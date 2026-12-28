@@ -1,0 +1,11 @@
+# configuration file for dotnet-releaser
+[msbuild]
+project = "XenoAtom.UI.slnx"
+[github]
+user = "XenoAtom"
+repo = "XenoAtom.UI"
+[changelog]
+publish = false # The CI is faster without it
+[nuget]
+user = "xoofx"
+trusted_publishing = true

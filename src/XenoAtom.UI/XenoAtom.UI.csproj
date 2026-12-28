@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <Description>A reactive UI framework for desktop applications in .NET, written in C# without markup, drawn on the GPU with XenoAtom.Drawing and ready for NativeAOT.</Description>
+    <PackageTags>ui;gui;desktop;reactive;declarative;controls;theming;animation;vulkan;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Tests" />
+  </ItemGroup>
+</Project>
