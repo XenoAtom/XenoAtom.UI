@@ -154,7 +154,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
 - [ ] "Where from" goes on through each `Computed` and `Command.CanExecute`, up to the values that somebody has written. Two answers find many faults: "the function reads nothing that can change", and "the command is still running".
-- [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works.
+- [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works. A picture covers it, unless the caller asks with `ShowSecrets`.
 
 ## 3. Why did this happen?
 

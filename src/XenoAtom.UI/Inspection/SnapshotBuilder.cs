@@ -10,8 +10,8 @@ namespace XenoAtom.UI.Inspection;
 /// <summary>Makes a <see cref="UISnapshot"/> on the UI thread.</summary>
 internal sealed class SnapshotBuilder
 {
-    // The texts that become the name of a button come into the list for a moment. They do not count for the limit.
-    private const int RoomForNames = 64;
+    // The texts that become the name of a button come into the list for a moment. They do not count for the limit. This many are more than a name has.
+    private const int RoomForNames = 1000;
 
     private readonly SnapshotTree _tree;
     private readonly int _maxNodes;
@@ -77,6 +77,12 @@ internal sealed class SnapshotBuilder
                 // Whoever gives a name wants to find it.
                 semantics.Role = Role.Group;
             }
+        }
+
+        if (semantics is { IsSecret: true, Role: Role.None })
+        {
+            // It needs a node, so that nothing of what is in it becomes a part of the one around it.
+            semantics.Role = Role.Group;
         }
 
         if (semantics.Role != Role.None && !visual.IsEffectivelyEnabled)
@@ -202,6 +208,15 @@ internal sealed class SnapshotBuilder
         if (isOutermost)
         {
             _isInName = false;
+            for (var i = index + 1; i < _nodes.Count; i++)
+            {
+                // A text that has not become a part of a name.
+                if (_nodes[i].Role == Role.Text)
+                {
+                    _nodes[i] = _nodes[i] with { Name = Cut(_nodes[i].Name) };
+                }
+            }
+
             var layers = _waitingLayers.ToArray();
             _waitingLayers.Clear();
             foreach (var layer in layers)
@@ -243,7 +258,8 @@ internal sealed class SnapshotBuilder
 
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)
     {
-        var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.Window, visual.Window) ? labeledBy : null;
+        var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.Window, visual.Window) && !IsSecret(labeledBy) ? labeledBy : null;
+        var name = semantics.Name ?? (label is null ? null : Describe(label).Name);
         return new UINode
         {
             Target = target,
@@ -251,8 +267,9 @@ internal sealed class SnapshotBuilder
             Type = GetTypeName(visual),
             Id = visual.Id,
             Role = semantics.Role,
-            Name = Cut(semantics.Name ?? (label is null ? null : Describe(label).Name)),
-            Value = semantics is { IsSecret: true, Value: { } secret } ? new string('•', Math.Min(secret.Length, _maxTextLength)) : Cut(semantics.Value),
+            // A text that can become a part of a name is cut together with the others.
+            Name = _isInName && semantics.Role == Role.Text ? name : Cut(name),
+            Value = Cut(semantics is { IsSecret: true, Value: { } secret } ? new string('•', secret.Length) : semantics.Value),
             Range = semantics.IsSecret ? null : semantics.Range,
             Toggle = semantics.Toggle,
             Selection = semantics.Selection,
@@ -303,11 +320,25 @@ internal sealed class SnapshotBuilder
     private void Trim(int index, int limit)
     {
         var first = Math.Max(index + 1, limit);
-        if (_nodes.Count > first)
+        if (_nodes.Count <= first)
         {
-            _omittedVisuals += _nodes.Count - first;
-            _nodes.RemoveRange(first, _nodes.Count - first);
-            _nodes[index] = _nodes[index] with { IsCut = true };
+            return;
+        }
+
+        var parents = new HashSet<int>();
+        for (var i = first; i < _nodes.Count; i++)
+        {
+            parents.Add(_nodes[i].Parent);
+        }
+
+        _omittedVisuals += _nodes.Count - first;
+        _nodes.RemoveRange(first, _nodes.Count - first);
+        for (var i = index; i < first; i++)
+        {
+            if (parents.Contains(_nodes[i].Number))
+            {
+                _nodes[i] = _nodes[i] with { IsCut = true };
+            }
         }
     }
 

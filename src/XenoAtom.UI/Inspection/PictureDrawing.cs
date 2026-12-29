@@ -102,12 +102,12 @@ internal sealed class PictureDrawing
         var (left, right) = GetPixels(area.Left, area.Right, window.Size.Width, scale);
         var (top, bottom) = GetPixels(area.Top, area.Bottom, window.Size.Height, scale);
         var (width, height) = (right - left, bottom - top);
-        if (!(width * height <= PictureRequest.MaxPixels))
+        var start = new Point32((int)(left % PatternSize), (int)(top % PatternSize));
+        if (!((start.X + width) * (start.Y + height) <= PictureRequest.MaxPixels))
         {
             throw new ArgumentException($"A picture of {Invariant(width)} × {Invariant(height)} pixels is too large. The limit is {PictureRequest.MaxPixels} pixels.", nameof(request));
         }
 
-        var start = new Point32((int)(left % PatternSize), (int)(top % PatternSize));
         var options = new RenderOptions
         {
             Background = group.Background,
@@ -119,13 +119,13 @@ internal sealed class PictureDrawing
             Scene = window.SceneNumber,
             Origin = new PointF64(left / scale, top / scale),
             Scale = scale,
-            IsCut = !visible.Contains(wanted),
+            IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !window.Bounds.Contains(whole)),
         };
-        return new PictureDrawing(Record(window, scale, request.ShowNumbers), start, new Size32((int)width, (int)height), options, result);
+        return new PictureDrawing(Record(window, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);
     }
 
     /// <summary>Copies the pictures of all groups. The window uses their memory again for the next scene.</summary>
-    private static Picture Record(Window window, double scale, bool showNumbers)
+    private static Picture Record(Window window, double scale, bool showNumbers, bool showSecrets)
     {
         var recorder = new PictureRecorder();
         var scene = new Scene();
@@ -140,12 +140,55 @@ internal sealed class PictureDrawing
             scene.Reset(default, default, 0, 0);
         }
 
+        if (!showSecrets)
+        {
+            CoverSecrets(recorder, window, window.Scope!.Theme[ThemeColor.InkOff]);
+        }
+
         if (showNumbers)
         {
             AddNumbers(recorder, window, scale);
         }
 
         return recorder.Finish();
+    }
+
+    /// <summary>Fills the places of all secrets. A control can show its text for a moment, and nobody should read it from a picture.</summary>
+    private static void CoverSecrets(PictureRecorder recorder, Visual visual, Color color)
+    {
+        if (!visual.IsVisible)
+        {
+            return;
+        }
+
+        if (SnapshotBuilder.Describe(visual).IsSecret)
+        {
+            Cover(visual);
+            return;
+        }
+
+        foreach (var child in visual.UntrackedChildren)
+        {
+            CoverSecrets(recorder, child, color);
+        }
+
+        if (visual is Window window)
+        {
+            foreach (var layer in window.Layers)
+            {
+                CoverSecrets(recorder, layer, color);
+            }
+        }
+
+        // What is in it can be larger than the visual itself.
+        void Cover(Visual part)
+        {
+            recorder.FillRect(SnapshotBuilder.GetVisibleBounds(part), color);
+            foreach (var child in part.UntrackedChildren)
+            {
+                Cover(child);
+            }
+        }
     }
 
     private static void AddNumbers(PictureRecorder recorder, Window window, double scale)
@@ -176,7 +219,7 @@ internal sealed class PictureDrawing
         // An edge that a rounding error puts beside a whole pixel is on it.
         const double tolerance = 1e-6;
         var end = Math.Max(1, Math.Round(window * scale));
-        var first = Math.Clamp(Math.Floor((from * scale) + tolerance), 0, end - 1);
+        var first = Math.Clamp(Math.Min(Math.Floor((from * scale) + tolerance), Math.Ceiling(to * scale) - 1), 0, end - 1);
         return (first, Math.Clamp(Math.Ceiling((to * scale) - tolerance), first + 1, end));
     }
 
