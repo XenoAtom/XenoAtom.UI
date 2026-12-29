@@ -116,6 +116,8 @@ AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 | `Memory` | Managed memory for each update and for each frame |
 | `App` | Whether the app is at rest, and how many frames it has drawn |
 
+The second press of the key also shows the innermost visual under the pointer, with a frame around it, its margin in one color and its padding in another. Three more lines tell its type, `Id` and number, its size and place, and its margin and padding. The third press hides everything. In code it is `ShowOverlay(window, OverlayContent.StatisticsAndVisual)`.
+
 - **It is no part of the app:** it takes no pointer and no focus, and is in no tree and in no picture of `Render`.
 - **It does not count itself.** A frame in which only the overlay is new is not in the statistics.
 - **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs.

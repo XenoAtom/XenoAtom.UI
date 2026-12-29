@@ -35,13 +35,19 @@ internal sealed class StatisticsOverlay : SceneOverlay
     private readonly ITimer _timer;
     private readonly TimeSpan[] _times = new TimeSpan[80];
     private Segment? _segment;
+
+    // The frame around the visual under the pointer. Its places are those of the window.
+    private Segment? _mark;
+    private OverlayContent _content;
+    private PointF64? _pointer;
     private SizeF64 _size;
     private bool _isWaiting;
     private bool _hasNewScene;
     private bool _isDisposed;
 
-    public StatisticsOverlay(Window window, FrameLog log)
+    public StatisticsOverlay(Window window, FrameLog log, OverlayContent content)
     {
+        _content = content;
         _window = window;
         _application = window.Application!;
         _log = log;
@@ -50,8 +56,37 @@ internal sealed class StatisticsOverlay : SceneOverlay
         Refresh(isAtRest: true);
     }
 
+    /// <summary>Gets or sets what it shows.</summary>
+    public OverlayContent Content
+    {
+        get => _content;
+        set
+        {
+            if (value != _content)
+            {
+                _content = value;
+                Refresh(isAtRest: !_isWaiting);
+            }
+        }
+    }
+
+    /// <summary>The pointer has moved, or has left the window.</summary>
+    public void MovePointer(PointF64? position)
+    {
+        _pointer = position;
+        if (_content == OverlayContent.StatisticsAndVisual)
+        {
+            Wait();
+        }
+    }
+
     public override void AddTo(Scene scene)
     {
+        if (_mark is { } mark)
+        {
+            scene.Add(mark, default);
+        }
+
         // An app has the least at the lower right.
         if (_segment is { } segment)
         {
@@ -74,7 +109,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
             _timer.Dispose();
             _listening.Dispose();
             _segment?.Release();
-            _segment = null;
+            _mark?.Release();
+            (_segment, _mark) = (null, null);
         }
     }
 
@@ -121,13 +157,102 @@ internal sealed class StatisticsOverlay : SceneOverlay
     {
         // The scenes that show the old picture still use it.
         _segment?.Release();
+        _mark?.Release();
         _segment = _window.Segments.Rent();
-        Draw(_segment.Recorder, isAtRest);
+        _mark = null;
+        var visual = _content == OverlayContent.StatisticsAndVisual && _pointer is { } position ? FindVisual(position) : null;
+        var padding = visual is null ? default : GetPadding(visual);
+        if (visual is not null)
+        {
+            _mark = _window.Segments.Rent();
+            DrawMark(_mark.Recorder, visual, padding, _window.Scope!.Theme);
+        }
+
+        Draw(_segment.Recorder, isAtRest, visual, padding);
         Version++;
         _window.InvalidateOverlay();
     }
 
-    private void Draw(PictureRecorder recorder, bool isAtRest)
+    /// <summary>Finds the innermost visual at a place, also one that takes no pointer. Of a secret it finds nothing that is in it.</summary>
+    private Visual? FindVisual(PointF64 position)
+    {
+        Visual? found = null;
+        for (var i = _window.Layers.Count - 1; i >= 0 && found is null; i--)
+        {
+            // A layer is as large as the window. What counts is in it.
+            found = Find(_window.Layers[i]) is { } inLayer and not Layer ? inLayer : null;
+        }
+
+        found ??= Find(_window);
+        for (var around = found; around is not null; around = around.Parent)
+        {
+            if (SnapshotBuilder.Describe(around).IsSecret)
+            {
+                found = around;
+            }
+        }
+
+        return found;
+
+        Visual? Find(Visual visual)
+        {
+            var isInside = SnapshotBuilder.GetBounds(visual).Contains(position);
+            if (!visual.IsVisible || (visual.ClipToBounds && !isInside))
+            {
+                return null;
+            }
+
+            var children = visual.UntrackedChildren;
+            for (var i = children.Length - 1; i >= 0; i--)
+            {
+                if (Find(children[i]) is { } inChild)
+                {
+                    return inChild;
+                }
+            }
+
+            return isInside ? visual : null;
+        }
+    }
+
+    /// <summary>Gets the padding of a visual, whatever its type is.</summary>
+    private static InsetsF64 GetPadding(Visual visual)
+    {
+        if (!SnapshotBuilder.IsSecret(visual))
+        {
+            foreach (var property in PropertyReader.Read(visual))
+            {
+                if (property.Name == "Padding" && InsetsF64.TryParse(property.Value, out var padding))
+                {
+                    return padding;
+                }
+            }
+        }
+
+        return default;
+    }
+
+    /// <summary>Draws the place of a visual, with its margin around it and its padding in it.</summary>
+    private static void DrawMark(PictureRecorder recorder, Visual visual, InsetsF64 padding, Theme theme)
+    {
+        var bounds = SnapshotBuilder.GetBounds(visual);
+        FillBetween(bounds.Inflate(visual.Margin), bounds, theme[ThemeColor.Caution].WithAlpha(.3));
+        FillBetween(bounds, bounds.Deflate(padding), theme[ThemeColor.Ok].WithAlpha(.3));
+        recorder.StrokeRect(bounds.Inflate(.5), new Stroke(1), theme[ThemeColor.Signal]);
+
+        void FillBetween(RectF64 outer, RectF64 inner, Color color)
+        {
+            if (outer != inner)
+            {
+                using (recorder.ClipOut(inner))
+                {
+                    recorder.FillRect(outer, color);
+                }
+            }
+        }
+    }
+
+    private void Draw(PictureRecorder recorder, bool isAtRest, Visual? visual, InsetsF64 padding)
     {
         var theme = _window.Scope!.Theme;
         var style = new ThemeText(10, LineHeight, 450, IsMono: true);
@@ -135,6 +260,16 @@ internal sealed class StatisticsOverlay : SceneOverlay
         var maxText = room.Width - (2 * (Distance + Padding)) - LabelWidth;
         var statistics = _log.GetStatistics(_window, s_span);
         var lines = new List<(string Label, TextLayout Text)>();
+        if (visual is not null)
+        {
+            var id = visual.Id is { } name ? $" #{name}" : "";
+            var bounds = SnapshotBuilder.GetBounds(visual);
+            Add("Visual", dropsFirst: false, $"{SnapshotBuilder.GetTypeName(visual)}{id} [{visual.GetNodeRef()}]");
+            Add("Place", dropsFirst: false, Text($"{bounds.Width:0.##} × {bounds.Height:0.##}"), Text($"at {bounds.Left:0.##}, {bounds.Top:0.##}"));
+            Add("Space", dropsFirst: false, Text($"margin {Insets(visual.Margin)}"), Text($"padding {Insets(padding)}"));
+        }
+
+        var frameLine = lines.Count;
         if (statistics.Frames > 0)
         {
             Add("Frame", dropsFirst: true, $"p50 {Ms(statistics.FrameTime.P50)}", $"p95 {Ms(statistics.FrameTime.P95)}", $"p99 {Ms(statistics.FrameTime.P99)} ms");
@@ -162,7 +297,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
         // It leaves a part of a low window to the app. The first lines are the most useful ones, and the state is the last to go.
         var maxHeight = (room.Height * .65) - (2 * Padding);
-        var hasBars = bars.Length > 0 && lines.Count > 1 && (2 * LineHeight) + BarsHeight <= maxHeight;
+        var hasBars = bars.Length > 0 && lines.Count > frameLine + 1 && ((frameLine + 2) * LineHeight) + BarsHeight <= maxHeight;
         while (lines.Count > 1 && (lines.Count * LineHeight) + (hasBars ? BarsHeight : 0) > maxHeight)
         {
             lines.RemoveAt(lines.Count - 2);
@@ -181,7 +316,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
             var isState = i == lines.Count - 1;
             text.Draw(recorder, new PointF64(Padding + LabelWidth, y), theme[isState ? (isAtRest ? ThemeColor.OkInk : ThemeColor.SignalInk) : ThemeColor.Ink]);
             y += LineHeight;
-            if (i == 0 && hasBars)
+            if (i == frameLine && hasBars)
             {
                 DrawBars(recorder, bars, statistics.RefreshInterval, RectF64.FromSize(Padding + LabelWidth, y + 2, textWidth, BarsHeight - 4), theme);
                 y += BarsHeight;
@@ -241,6 +376,10 @@ internal sealed class StatisticsOverlay : SceneOverlay
         var ms and < 100 => ms.ToString("0.0", CultureInfo.InvariantCulture),
         var ms => ms.ToString("0", CultureInfo.InvariantCulture),
     };
+
+    private static string Insets(InsetsF64 insets) => insets.Left == insets.Right && insets.Top == insets.Bottom
+        ? insets.Left == insets.Top ? Text($"{insets.Left:0.##}") : Text($"{insets.Left:0.##} {insets.Top:0.##}")
+        : Text($"{insets.Left:0.##} {insets.Top:0.##} {insets.Right:0.##} {insets.Bottom:0.##}");
 
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

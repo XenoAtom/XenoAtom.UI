@@ -62,6 +62,33 @@ public sealed class InspectionThreadTests
     }
 
     [TestMethod]
+    public void Overlay_RestsWithTheApp()
+    {
+        var probe = new Probe(50, 50);
+        using var app = new RunningApplication(() => new Window("Test") { Content = probe });
+        app.Get(() =>
+        {
+            AppInspector.Get(Application.Current).ShowOverlay(app.Window);
+            return true;
+        });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 40; i++)
+        {
+            app.Dispatcher.Post(() => probe.Fill = probe.Fill == ThemeColor.Signal ? ThemeColor.Ink : ThemeColor.Signal);
+            Thread.Sleep(10);
+        }
+
+        // One picture at the start, one for each quarter of a second, and two at the end. Then the frames stop.
+        var last = -1;
+        Assert.IsTrue(SpinWait.SpinUntil(() =>
+        {
+            Thread.Sleep(600);
+            return last == (last = app.FrameCount);
+        }, s_timeout), "The overlay keeps the app awake.");
+        Assert.IsLessThanOrEqualTo(4 + (clock.Elapsed / StatisticsOverlay.Interval), app.Get(() => app.Window.Overlay!.Version));
+    }
+
+    [TestMethod]
     public void TheEndOfTheApp_EndsRenderAsync()
     {
         using var isIn = new ManualResetEventSlim();

@@ -385,7 +385,8 @@ internal sealed class SnapshotBuilder
         return string.Concat(text.AsSpan(0, length), "…");
     }
 
-    private static string GetTypeName(Visual visual)
+    /// <summary>Gets the name of a type as in C#, without its arguments.</summary>
+    public static string GetTypeName(Visual visual)
     {
         var name = visual.GetType().Name;
         var end = name.IndexOf('`');
