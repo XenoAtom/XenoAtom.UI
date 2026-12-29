@@ -76,11 +76,12 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     public async Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(query.Skip);
-        var (id, details) = query.Snapshot != 0
-            ? (query.Snapshot, Find<VisualDetails>(query.Snapshot))
-            : Keep(await CallAsync(inspector => inspector.GetDetails(Resolve(inspector, query.Node)) ?? throw CreateGone(query.Node), cancellationToken).ConfigureAwait(false));
+        var (id, content) = query.Snapshot != 0
+            ? (query.Snapshot, Find<Details>(query.Snapshot))
+            : Keep(await CallAsync(inspector => ReadDetails(inspector, query.Node), cancellationToken).ConfigureAwait(false));
 
-        var node = CreateInfo(details.Node);
+        var details = content.Visual;
+        var node = CreateInfo(content.Node);
         var styles = details.Styles.Select(static style => $"{style.Name} from [{style.SetBy}]").ToArray();
         var size = GetSize(node) + styles.Sum(static style => style.Length * BytesOfCharacter);
         var properties = new List<PropertyInfo>();
@@ -653,6 +654,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
+    /// <summary>The name of a button is that of its label, which only the semantic tree knows. A panel is not in this tree.</summary>
+    private static Details ReadDetails(AppInspector inspector, string node)
+    {
+        var target = Resolve(inspector, node);
+        var details = inspector.GetDetails(target) ?? throw CreateGone(node);
+        var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
+        return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node);
+    }
+
     private static NodeRef Resolve(AppInspector inspector, string node)
     {
         if (node.StartsWith('#'))
@@ -777,4 +787,6 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private static JsonRpcException CreateGone(string node) => new(InspectedAppErrors.NotFound, $"{node} is not there any more. Look at the tree again.");
 
     private static JsonRpcException CreateEnded() => new(JsonRpcErrorCodes.Unavailable, "The app has ended.");
+
+    private sealed record Details(VisualDetails Visual, UINode Node);
 }
