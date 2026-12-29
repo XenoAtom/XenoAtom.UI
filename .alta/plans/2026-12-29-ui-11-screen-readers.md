@@ -23,14 +23,15 @@ flowchart LR
 ## 1. The binding
 
 - [ ] `XenoAtom.Interop.accesskit` in the repository XenoAtom.Interop, made by its generator from the C headers.
-- [ ] The native files come from the official releases (D4), with their licenses, for x64 and Arm on three systems. Write down the size: an app without the package has none of it.
+- [ ] The native files come from one official release (D4), with their hashes and licenses. Version 0.24.0 has x64 for the three systems, and Arm for Windows and macOS. Linux on Arm is missing (D6).
+- [ ] Write down the size: an app without the package has none of it.
 
 ## 2. Only what has changed
 
-While nobody listens, there is no tree. When a screen reader comes, each visual with a role gets one more run: it describes the visual, and runs again when a name, a value or a state that it has read is another one. So the engine finds the changes, as it does for drawing.
+While nobody listens, there is no per-reader tree. When a screen reader comes, each visual with a role gets one more run: it describes the visual, and runs again when a name, a value or a state that it has read is another one. So the engine finds the changes, as it does for drawing.
 
-- [ ] `SemanticUpdates` in `XenoAtom.UI.Inspection`: after a frame, the nodes that differ, the ones that are gone, and the focus. Scrolling changes the bounds of one node, not of all.
-- [ ] `ui_wait` and the tree after an action of [plan 8](2026-12-29-ui-08-agents.md) use the same source.
+- [ ] `SemanticUpdates` in `XenoAtom.UI.Inspection`: after a frame, the nodes that differ, the ones that are gone, and the focus. Use local bounds and ancestor transforms. For reorder or removal resend the parent's child list. Keep stable ids and valid focus.
+- [ ] `ui_wait` and the tree after an action of [plan 8](2026-12-29-ui-08-agents.md) use the same source. A reader that comes back, or has missed an update, gets the whole tree again.
 - [ ] Test: after each random action, the first tree with all updates equals a new snapshot.
 
 ## 3. The bridge
@@ -39,11 +40,11 @@ While nobody listens, there is no tree. When a screen reader comes, each visual 
 Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
 ```
 
-- [ ] An adapter for each window. The window thread owns it on Windows and macOS. A call of the reader that needs an answer gets it from the last tree, and never waits for the app.
+- [ ] An adapter for each window. Hook native creation before showing the window. Keep handles inside the platform bridge. Register activation, action and deactivation callbacks for the adapter lifetime. Return the last tree or request an initial update without blocking the UI.
 - [ ] Actions come on any thread, go to the UI thread, and are marked as from a program.
-- [ ] Roles, states and actions: a table with a test that each one has its counterpart.
+- [ ] Map roles, states and actions both ways where supported. Test fallbacks and `Click` on toggle controls. Convert units and origin in the adapter, never in the app.
 - [ ] Text fields: lines, words, caret, selection, so that a reader follows while a person types. A secret field says only the number of characters.
-- [ ] Lists: "3 of 100,000", also for rows without a visual. Tables: the headers of a cell.
+- [ ] Plan 13 adds virtual positions ("3 of 100,000"), scrolling to unrealized items and table headers. Test the mapping with fixtures now.
 - [ ] `Announce("Saved")` for what happens elsewhere. Toasts and errors of a field use it.
 - [ ] Popups, as a layer and as a window.
 
@@ -60,7 +61,7 @@ Melody gets its own screen reader later. It reads the same updates, as values, o
 ## Tests
 
 - [ ] On Windows a client of UI Automation, on macOS one of the accessibility API and on Linux one of AT-SPI find, read and press a button of a real window. In CI where the machine allows it.
-- [ ] A reader that comes and goes 100 times: no memory stays, and no run.
+- [ ] Repeat activation and teardown 100 times. Live callbacks, handles and runs return to baseline. Check late actions after close.
 
 ## Ends when
 

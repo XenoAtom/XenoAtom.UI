@@ -20,7 +20,7 @@ flowchart LR
     I --> O["Overlay F12,<br/>later a window"]
 ```
 
-It is in `XenoAtom.UI`, in the namespace `XenoAtom.UI.Inspection`. A program that does not use it does not contain it: this is a test, not a hope.
+It is in `XenoAtom.UI`, in the namespace `XenoAtom.UI.Inspection`. It is there only for who asks, and so are F12 and hot reload. A test looks into the native program.
 
 ## 1. Two trees, one number
 
@@ -29,7 +29,8 @@ It is in `XenoAtom.UI`, in the namespace `XenoAtom.UI.Inspection`. A program tha
 | **Semantic** | What a person perceives: role, name, value, states, actions | Tests, screen readers, agents that use the app |
 | **Visual** | How it is built: each panel, its type, its place | Developers, agents that change the code |
 
-- **Each visual has a number** that stays the same as long as it lives, unique in the app. Phase 0 gives numbers per window, so this changes. The scene uses the same number for the pointer.
+- **Each visual has a number**, unique in the app and never used again. In phase 0 it is unique in a window only.
+- **From outside, a node is a `NodeRef`:** its number, with a version that changes when it leaves the tree or shows another item. So an old click never hits a row that is used again.
 - **`Id` is a name for code**, such as `"save"`. Nobody sees it and nobody translates it. Tests of an app in several languages use it, and hot reload uses it to find a control again.
 
 ```csharp
@@ -42,10 +43,11 @@ public sealed class AppInspector
     public static AppInspector Get(Application application);          // One for each app, on its UI thread
 
     public UISnapshot Capture(in SnapshotOptions options);            // Can leave the thread
-    public VisualDetails GetDetails(int number);                      // Type, layout, renderer, properties
-    public void SetProperty(int number, string property, string value);
-    public bool Perform(int number, SemanticActions action, string? value);
-    public Bitmap Render(in PictureRequest request);                  // A window, a visual or a region, drawn by the CPU
+    public VisualDetails GetDetails(NodeRef target);                  // Type, layout, renderer, properties
+    public void SetProperty(NodeRef target, string property, PropertyEdit edit);
+    public bool Perform(NodeRef target, SemanticActions action, string? value);
+    public PictureResult Render(in PictureRequest request);           // Bitmap, frame, origin, scale
+    public Task<PictureResult> RenderAsync(PictureRequest request, CancellationToken cancellationToken = default);
 
     public ChangeLog Changes { get; }
     public FrameLog Frames { get; }
@@ -53,7 +55,8 @@ public sealed class AppInspector
 
 public readonly record struct UINode
 {
-    public int Number { get; init; }
+    public NodeRef Target { get; init; }                              // The number and its version
+    public int Number => Target.Number;
     public int Parent { get; init; }
     public string Type { get; init; }                                 // "Slider"
     public string? Id { get; init; }
@@ -68,24 +71,31 @@ public readonly record struct UINode
 
 public readonly record struct PictureRequest
 {
-    public int Number { get; init; }                                  // A window, or a visual with the space for its focus ring
-    public RectF64? Region { get; init; }                             // Only this part of it
+    public NodeRef Target { get; init; }                              // A window or a visual
+    public RectF64? Region { get; init; }                             // In window units, intersected with the target
     public double Scale { get; init; }                                // Pixels for each unit. 0: as the window
     public bool ShowNumbers { get; init; }                            // The number of each node on the picture
 }
 ```
 
-`SemanticNode` with its reference to a `Visual` goes away: a snapshot is an array of `UINode`, parents first.
+`SemanticNode` with its reference to a `Visual` goes away: a snapshot is an array of `UINode`, parents first. A root has the parent 0.
 
-- [ ] `Visual.Id`, numbers for the whole app, and a lookup by number that does not keep a visual alive.
-- [ ] `UISnapshot` of both trees, with limits for depth and count. A list tells how many items it has, also those without a visual. A snapshot lays out a hidden window first, so that it is never old.
-- [ ] **All roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**, named as in AccessKit, so that plan 11 is a table and not a translation.
+- [ ] `UINode` replaces `SemanticNode` in `GetSemanticTree`, `TestNode`, `Find` and their tests. How a visual describes itself and how names merge stays.
+- [ ] `NodeRef` and `Visual.Id`. Two equal ids in a window are reported. The lookup by number knows only what is in a tree, so it keeps nothing alive.
+- [ ] `UISnapshot` of both trees: frame, window, focus, help and errors. It has limits, tells what it left out, and how many items a list has. A signal after each turn that changed something, also when nothing was drawn.
+- [ ] `Perform` runs an action that the node offers, with its value and where it comes from. A node that is gone, disabled, or behind a dialog refuses it.
+- [ ] **Roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**. Plan 11 maps them to AccessKit (`Press` → `Click`).
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
   - Values: text, a number with its range and step, a selection, a position such as "3 of 100,000".
   - Relations: the label, the help and the error of a field.
-- [ ] **`Render` draws the last frame again**, so a picture shows what the window shows: what covers a control, the popups at their place, a motion at its moment. It works without a display and for a hidden window, and text is sharp at each scale.
-- [ ] `BitmapComparison`: how many pixels differ by more than a tolerance, in which areas, and a picture that marks them. Tests and agents share it.
-- [ ] `ToString` of a snapshot is a short text, one line for each node. It is the format of tests, agents and messages, so it is decided once:
+- [ ] **`Render` draws a frame again, on the CPU**, so a picture shows what the window shows. It works without a display, and text is sharp at each scale.
+  - It uses a copy of the recording and of the places, made on request together with the tree. The buffers of a scene are used again, so it never borrows them.
+  - `Render` takes the frame that is there. `RenderAsync` asks both threads for a new one, and blocks no handler.
+  - A hidden window gets one turn without a screen. Without metrics the answer is "not ready".
+  - Plan 3 adds the popups at their place, plan 5 a motion at its moment.
+- [ ] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory.
+- [ ] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
+- [ ] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
 
 ```text
 Window "Network"
@@ -100,12 +110,14 @@ Window "Network"
 The generator already sees each `[Bindable]` property of a visual. It also writes this method:
 
 ```csharp
-// Written into Slider
-protected internal override void VisitProperties(PropertyVisitor visitor)
+// Written into an app's control
+public sealed partial class GainControl
 {
-    base.VisitProperties(visitor);
-    visitor.Visit(Bind.Value);          // Binding<double>: the object, the name, the getter and the setter
-    visitor.Visit(Bind.Range);
+    protected override void VisitProperties(PropertyVisitor visitor)
+    {
+        base.VisitProperties(visitor);
+        visitor.Visit(Bind.Value);      // Binding<double>
+    }
 }
 
 public abstract class PropertyVisitor
@@ -114,24 +126,25 @@ public abstract class PropertyVisitor
 }
 ```
 
-Nobody calls it but the inspector. So NativeAOT removes the method of each control, as it does with renderers, and there is no reflection. The same method feeds agents, hot reload, `PropertyGrid` and a designer one day.
+Nobody calls it but the inspector. So NativeAOT removes the method of each control, as it does with renderers. Agents, hot reload and `PropertyGrid` read the same method. Values are read with `Binding<T>.Peek()`, and the generator writes the code between value and text for each type, so there is no reflection.
 
 | The inspector tells about a property | |
 | :--- | :--- |
 | Name, type, value as text | `Range`, `ValueRange`, `0..256` |
 | Can it be set? | Read-only, bound to a source that can be written, free |
 | Where the value comes from | A constant, `Service.Limit`, a function that reads `Service.Memory` and `Service.IsRunning` |
-| Is it the default? | Only the others are shown at first |
+| Is it the default? | Where the generator knows the default. Only the others are shown at first |
 
 - [ ] The generator writes `VisitProperties`, also for controls of an app and of a library.
 - [ ] Text to value and back, with the invariant culture: numbers, `bool`, enums, `string`, `ThemeColor` by role, colors, sizes, insets, records with `IParsable<T>`. Another type is shown and cannot be set.
-- [ ] Setting a property that follows a source writes to the source, as in code. One that follows a function is taken off it, and the inspector remembers the function to give it back.
+- [ ] `PropertyEdit` is a write, an override or a reset. A write goes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it.
+- [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
-- [ ] `[Bindable]` gets no option for secrets. `Semantics.IsSecret` marks a control such as `PasswordBox`: its value and the properties that hold it are never in a snapshot.
+- [ ] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works.
 
 ## 3. Why did this happen?
 
-XenoAtom.Reactive tells for each update which value changed and which run wrote it. The log keeps the last 1,000 updates while somebody listens:
+XenoAtom.Reactive only tells of a loop today (`RunQueue.LoopDetected`). It gets events for each write and each run that it wakes. The log keeps the last 1,000 while somebody listens:
 
 ```text
 Frame 812 · input to scene 0.4 ms
@@ -141,10 +154,10 @@ Frame 812 · input to scene 0.4 ms
     Record of the group of #9 (12 visuals), 84 × 20 pixels drawn
 ```
 
-- [ ] `ChangeLog`: a ring of structs. Without a listener an update pays one comparison with `null`. A test and a benchmark prove it.
-- [ ] `FrameLog`: the time of input, layout, recording and drawing, rounds, groups recorded, pixels drawn, frames missed.
+- [ ] `ChangeLog`: a ring of structs with numbers and texts, without references to visuals or sources. A benchmark compares an update without a listener with a build that has no log.
+- [ ] `FrameLog`: correlate input, layout, recording and drawing by scene id. Count rounds and recorded groups. Report pixel counts and missed frames only with presenter feedback (plan 3).
 - [ ] A message when layout repeats in a frame: which property, written by whom, read by whom.
-- [ ] Names of functions that a developer recognizes: file and line of the lambda from the debug information, when it is there.
+- [ ] Functions have names that a developer recognizes: the file and line where they were given, from the compiler (`CallerFilePath`), in development builds.
 
 ## 4. The overlay
 
@@ -156,16 +169,17 @@ F12 in a development build shows the control under the pointer: its bounds, marg
 
 `dotnet watch` changes the code of a running app. Then the app runs the function that creates its window again, and gives the new visuals what the user had done in the old ones: focus, scroll offsets, and each property that was changed by input. It finds a visual by `Id`, else by its place in the tree. State that must survive belongs outside of the function that creates the window, and the docs say so.
 
-- [ ] `MetadataUpdateHandler` in the library. A NativeAOT program does not contain it.
-- [ ] A test applies an update by hand: text in a field, a scroll offset and the focus are the same after it.
+- [ ] `MetadataUpdateHandler` in development only. Post to the dispatcher. Match compatible types, skip bound and secret values. Keep the old tree on failure.
+- [ ] Test focus now; add scroll in plan 5 and edited text in plan 7.
 
 ## Tests
 
-- [ ] The number of a visual is the same after 1,000 random changes around it.
-- [ ] Each property of each control: text → value → text gives the same.
+- [ ] After 1,000 tree edits numbers stay stable. An old action fails after detach, reattach or row reuse.
+- [ ] Round-trip supported properties. Test invalid input, write-through, reset and replacement of a source from another assembly.
+- [ ] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
 - [ ] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no change log. CI looks into the map file and fails with the name of what came in.
-- [ ] A hover with a listener, and without one: 0 bytes, and the same time as before this plan.
+- [ ] Measure hover with and without a listener: 0 bytes on both threads. Format logs only on read. Compare p99 with phase 0 on the same machine.
 
 ## Ends when
 
-`Counter` prints its two trees, the properties of its button and the reason of a hover. The native `Counter` is not larger than before by more than 16 KB.
+An opt-in `Counter` build prints its two trees, the properties of its button and the reason of a hover. The normal native `Counter` is not larger than before by more than 16 KB.
