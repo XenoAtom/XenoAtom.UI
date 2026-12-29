@@ -7,7 +7,38 @@ XenoAtom.UI is a reactive UI framework for desktop applications in .NET. Interfa
 It is made for Windows, macOS and Linux, and for [XenoAtom.Melody](https://github.com/XenoAtom/XenoAtom.Melody), an operating system written in C#.
 
 > [!NOTE]
-> This project is in development. There is no package yet.
+> This project is in development. There is no package yet, and only a few controls.
+
+```csharp
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Sdl;
+
+Application.Run(Desktop.Vulkan, static () =>
+{
+    var count = new State<int>(0);
+    return new Window("Counter")
+    {
+        Width = 320,
+        Height = 160,
+        Content = new VStack(
+            new TextBlock(() => $"Clicked {count.Value} times"),
+            new Button("Click").Primary().Click(() => count.Value++)).Spacing(12).Padding(16),
+    };
+});
+```
+
+## ✨ Features
+
+- **Built once.** The tree of visuals stays. A change of a value runs only the code that has read it, with [XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive).
+- **[Looks from outside](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/looks.md).** Change the colors, one renderer or all of them, for an app or for a part of a window. The controls do not know it.
+- **[Two threads](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md).** A slow handler never blocks the window.
+- **Quiet.** No allocation while a user moves the pointer, and no frame while nothing changes.
+- **[Any window system](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#your-own).** SDL on the desktop, or your own behind three small interfaces.
+- **[Tests without a window](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/testing.md).** Find a button as a screen reader does, click it, and look at the pixels.
+- **NativeAOT.** A program contains only the controls that it uses, and their renderers.
+
+![One window in four looks](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/img/looks.png)
 
 ## 📐 Requirements
 
@@ -15,7 +46,7 @@ XenoAtom.UI targets `net11.0`.
 
 ## 📖 Documentation
 
-See the [documentation](doc/readme.md).
+See the [documentation](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/readme.md).
 
 ## 🏗️ Build
 

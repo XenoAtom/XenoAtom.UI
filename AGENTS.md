@@ -8,8 +8,12 @@ Paths/commands below are relative to this directory.
 
 ## Orientation
 
-- Library: `src/XenoAtom.UI/`
-- Tests: `src/XenoAtom.UI.Tests/` (MSTest)
+- `src/XenoAtom.UI/`: visuals, phases, controls, renderers, themes, input, hosting
+- `src/XenoAtom.UI.Generators/`: the generator of the fluent methods, in the package `XenoAtom.UI`
+- `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
+- `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
+- `src/*.Tests/`: the tests (MSTest). None needs a display or a GPU
+- `samples/`: `Counter` is the app of the docs, `Looks` shows the themes, the skins and a renderer from outside
 - `src/Library.props`: what the projects of all packages have in common
 - Docs to keep in sync with behavior: `readme.md` and the docs under `doc/` (e.g., `doc/**/*.md`)
 
@@ -20,6 +24,7 @@ Paths/commands below are relative to this directory.
 cd src
 dotnet build -c Release
 dotnet test -c Release
+dotnet build -c Release -p:UIRuntimeAsync=false   # after a change of an async method, see below
 ```
 
 All tests must pass and docs must be updated before submitting.
@@ -54,6 +59,7 @@ All tests must pass and docs must be updated before submitting.
 - Exceptions: validate inputs early; throw specific exceptions (e.g., `ArgumentException`/`ArgumentNullException`) with meaningful messages.
 - Culture: the code and the tests run on computers with different cultures, such as one that writes `4,5`. Format and parse text that a test compares or a program reads with `CultureInfo.InvariantCulture`.
 - Async: `Async` suffix; no `async void` (except event handlers); use `ConfigureAwait(false)` in library code.
+- Runtime async: async methods run in the .NET 11 runtime (`src/Directory.Build.targets`). No spans in a method with an `await`: the compiler does not report one that is used after it (`doc/development.md`). The build with `UIRuntimeAsync=false` does.
 
 ## Performance / AOT / Trimming
 

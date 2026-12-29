@@ -15,9 +15,6 @@ Application.Run(Desktop.Vulkan, static () =>
         Height = 160,
         Content = new VStack(
             new TextBlock(() => $"Clicked {count.Value} times"),
-            new Button("Click").Primary().Click(() => count.Value++))
-        {
-            Spacing = 12,
-        }.Padding(16),
+            new Button("Click").Primary().Click(() => count.Value++)).Spacing(12).Padding(16),
     };
 });

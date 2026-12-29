@@ -1,3 +1,39 @@
 # XenoAtom.UI documentation
 
-This project is in development. The design comes first, and each part of the library adds its page here.
+| Page | What it is about |
+| :--- | :--- |
+| [Getting started](getting-started.md) | An app, its window, values that change, layout |
+| [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
+| [Controls](controls.md) | A visual or a control of your own |
+| [Testing](testing.md) | An app in a test, without a window |
+| [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
+| [Development](development.md) | How to build the project, and its rules for the code |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph ui [UI thread]
+        value["State, [Bindable]"] -->|"wakes who has read it"| phases["measure, arrange, render"]
+        phases --> scene[Scene]
+    end
+    subgraph window [Window thread]
+        events[Events] 
+        frame[Frame]
+    end
+    events -->|input| value
+    scene --> frame
+```
+
+An app builds its tree of visuals once. After that nothing is built again and nothing is compared. Each visual has a run for each phase, and [XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive) knows what a run has read. A change of a value wakes only those runs: another color draws one visual again and measures nothing. When no value changes, nothing runs.
+
+| Word | Meaning |
+| :--- | :--- |
+| Visual | A part of the window, with a size and a position |
+| Control | A visual whose look comes from a renderer |
+| Renderer | What measures and draws one type of control |
+| Skin | The renderers of all controls |
+| Theme | The colors and the sizes |
+| Scene | What the UI thread gives to the window thread to draw |
+
+The project has only a few controls: `Window`, `Plate`, `Button`, `TextBlock`, `VStack` and `HStack`. More controls, scrolling, text input, popups and animations come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
