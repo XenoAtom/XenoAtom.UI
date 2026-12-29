@@ -198,10 +198,12 @@ int missed = last.MissedFrames;
 
 The overlay, tests, agents and the inspector window read the same log, so they never show different numbers.
 
-- [ ] `FrameLog` has two rings of structs, one for each thread, with the last 1,000 entries of a window. The UI thread writes one entry for each scene, the window thread one for each frame, with the number of its scene. They are separate because motion draws one scene many times, and a newer scene can replace one that was never drawn.
-- [ ] `GetStatistics` calculates from the entries when somebody reads. Percentiles come from single frames, never from averages.
-- [ ] A step is timed as a whole, and a group when it is recorded. The time of each visual is only measured on request, because the clock then costs more than the work.
-- [ ] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.
+- [x] `FrameLog` has two rings of structs, one for each thread, with the last 1,000 entries of a window. The UI thread writes one entry for each scene, the window thread one for each frame, with the number of its scene. They are separate because motion draws one scene many times, and a newer scene can replace one that was never drawn.
+- [x] `GetStatistics` calculates from the entries when somebody reads. Percentiles come from single frames, never from averages.
+- [ ] A group is timed when it is recorded, and measure, arrange and record each as a whole. Today an update of a window has one time. The time of each visual is only measured on request, because the clock then costs more than the work.
+- [ ] The numbers that plan 3 can give now: the refresh rate, missed frames with the step that was late, and an input until its picture is on the display. `WindowView` has `FrameId`, `Timing` and `FrameWasShown` for it.
+- [ ] "Is it quiet?" and "What is there?" of the table: wakes with their reason, windows, visuals, groups and runs.
+- [x] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.
 
 ## 5. The overlay
 
@@ -235,9 +237,10 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] Round-trip supported properties. Test invalid input and write-through, also from another assembly.
 - [ ] Test the reset of an override, and the replacement of its source.
 - [x] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
-- [ ] Statistics with a clock that the test moves: 100 frames with known times give known percentiles. A click that changes one label of the same size records one group and arranges nothing. A scene that is replaced before it is drawn has no frame.
-- [ ] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no log. With code that reads only `Frames` it has the log, and still no `VisitProperties`. CI looks into the map file and fails with the name of what came in.
-- [ ] Measure hover with and without a listener: 0 bytes on both threads, and at most 5 µs more for each frame with one. The overlay also allocates nothing. Format logs only on read. Compare p99 with phase 0 on the same machine.
+- [x] Statistics with a clock that the test moves: 100 frames with known times give known percentiles. A click that changes one label of the same size records one group and arranges nothing. A scene that is replaced before it is drawn has no frame.
+- [x] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no log. With code that reads only `Frames` it has the log, and still no `VisitProperties`. CI looks into the map file with `eng/native/check.sh` and fails with the name of what came in.
+- [x] Hover with and without a listener of `FrameLog`: 0 bytes on both threads. Median of 60 rounds with 2,000 frames each, one process, on a busy Apple M4 Pro with .NET 11: 16.2 µs for a frame without, 16.5 µs with one. `GetStatistics` of 1,000 scenes and 1,000 frames takes 32 µs.
+- [ ] The same for `ChangeLog` and the overlay. Format logs only on read. Compare p99 with phase 0 on the same machine, at rest.
 
 ## Ends when
 

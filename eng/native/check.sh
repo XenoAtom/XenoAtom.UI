@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Publishes two programs with NativeAOT, and looks into their map files: an app has nothing of the inspection that it does not use.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+failed=0
+
+publish() { # project folder
+  dotnet publish "$1" -c Release -p:IlcGenerateMapFile=true --nologo -v:q
+  map=$(find "$1/obj/Release" -name '*.map.xml' | head -1)
+  [ -n "$map" ] || { echo "error: $1 has no map file"; exit 1; }
+}
+
+lacks() { # program, names
+  local program=$1 name
+  shift
+  for name in "$@"; do
+    if grep -q "$name" "$map"; then
+      echo "error: $program contains $name:"
+      grep -o "Name=\"[^\"]*$name[^\"]*\"" "$map" | head -5
+      failed=1
+    fi
+  done
+}
+
+has() { # program, name. Without it a wrong name in the lists above would find nothing, and nobody would know.
+  grep -q "$2" "$map" || { echo "error: $1 does not contain $2"; failed=1; }
+}
+
+publish samples/Counter
+has Counter TimbreButton
+lacks Counter VisitProperties PropertyText AppInspector SnapshotBuilder DetailsReader PictureDrawing BitmapComparison FrameLog FrameRing
+
+publish eng/native/Frames
+has Frames FrameLog
+has Frames FrameRing
+lacks Frames VisitProperties PropertyText SnapshotBuilder DetailsReader BitmapComparison
+
+[ $failed -eq 0 ] && echo "The native programs contain only what they use."
+exit $failed
