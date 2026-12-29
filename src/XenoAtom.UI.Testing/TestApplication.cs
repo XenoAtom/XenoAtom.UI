@@ -480,7 +480,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return isDone;
     }
 
-    void ITestDriver.Send(NodeRef window, in InputEvent input) => Send(FindPlatformWindow(window), input);
+    void ITestDriver.Send(NodeRef window, in InputEvent input)
+    {
+        if (TryFindPlatformWindow(window) is { } platformWindow)
+        {
+            Send(platformWindow, input);
+        }
+    }
 
     void ITestDriver.Resize(NodeRef window, SizeF64 size)
     {
@@ -570,8 +576,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
     }
 
-    /// <summary>Both sides have the same windows in the same order: the platform creates and closes them in the order in which the application asks.</summary>
     private TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)
+        => TryFindPlatformWindow(target) ?? throw new TestFailedException($"The window {target} is closed.");
+
+    /// <summary>Both sides have the same windows in the same order: the platform creates and closes them in the order in which the application asks.</summary>
+    private TestPlatform.PlatformWindow? TryFindPlatformWindow(NodeRef target)
     {
         SyncWindows();
         for (var i = 0; i < Application.Windows.Count; i++)
@@ -582,7 +591,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             }
         }
 
-        throw new TestFailedException($"The window {target} is closed.");
+        return null;
     }
 
     private TestPlatform.PlatformWindow FindActiveWindow()
