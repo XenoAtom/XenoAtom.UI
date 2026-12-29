@@ -36,6 +36,22 @@ public sealed class TestingActionTests
     }
 
     [TestMethod]
+    public void Click_BehindADialog_SaysWhatIsInTheWay()
+    {
+        var (behind, inDialog) = (0, 0);
+        var button = new Button("Behind").Click(() => behind++);
+        using var app = TestApplication.Show(button);
+        var layer = new Layer { Content = new Button("Yes").Click(() => inDialog++), IsModal = true };
+        layer.Open(button);
+
+        // Without a turn: the pointer goes to what a person sees, and that is laid out.
+        app.Find(Role.Button, "Yes").Click();
+        Assert.AreEqual(1, inDialog);
+        Assert.StartsWith("Dialog", Assert.ThrowsExactly<TestFailedException>(app.Find<Button>(candidate => ReferenceEquals(candidate, button)).Click).Message.Split(" covers ")[0]);
+        Assert.AreEqual(0, behind);
+    }
+
+    [TestMethod]
     public void Click_OutsideOfTheWindow_Fails()
     {
         using var app = TestApplication.Show(new Button("Go") { Margin = new InsetsF64(0, 300, 0, 0), Height = 40 });

@@ -400,6 +400,31 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return work;
     }
 
+    /// <summary>Verifies that nothing keeps an object in memory, such as a window after it was closed.</summary>
+    /// <param name="reference">
+    /// The object. Create it and this reference in a method of its own with <see cref="MethodImplOptions.NoInlining"/>, because a local variable of the
+    /// test keeps it too.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="reference"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TestFailedException">The object is still there.</exception>
+    public void ExpectCollected(WeakReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        Turn();
+
+        // A finalizer can hold on to it until the next collection.
+        for (var i = 0; i < 3 && reference.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        if (reference.Target is { } target)
+        {
+            throw new TestFailedException($"{target} is still in memory: something that lives longer has a reference to it, such as a handler of an event or a value of the application.");
+        }
+    }
+
     /// <summary>Ends the application.</summary>
     public void Dispose()
     {
@@ -439,6 +464,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
         return over;
     }
+
+    bool ITestDriver.HasPointer(NodeRef target) => Inspector.GetVisual(target) is { IsHovered: true };
 
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {
