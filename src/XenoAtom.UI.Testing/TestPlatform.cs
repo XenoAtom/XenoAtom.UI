@@ -19,6 +19,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private readonly Queue<(PlatformWindow Window, InputEvent Input)> _events = new();
     private readonly List<PlatformWindow> _windows = [];
     private readonly object _lock = new();
+    private PlatformWindow? _pointerWindow;
     private bool _isWoken;
 
     public PlatformFeatures Features => options.Features;
@@ -95,7 +96,21 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         return window;
     }
 
-    public void Send(PlatformWindow window, in InputEvent input) => _events.Enqueue((window, input));
+    public void Send(PlatformWindow window, in InputEvent input)
+    {
+        if (input.Kind is >= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled)
+        {
+            // There is one pointer. It leaves a window when it comes to another one.
+            if (_pointerWindow is { } old && old != window)
+            {
+                _events.Enqueue((old, new InputEvent { Kind = InputEventKind.PointerLeft, Time = input.Time }));
+            }
+
+            _pointerWindow = window;
+        }
+
+        _events.Enqueue((window, input));
+    }
 
     public void Wait(bool mayBlock)
     {
@@ -252,7 +267,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             return _frame.ToBitmap(metrics.Pixels, renderOptions);
         }
 
-        public void Dispose() => platform._windows.Remove(this);
+        public void Dispose()
+        {
+            platform._windows.Remove(this);
+            if (platform._pointerWindow == this)
+            {
+                platform._pointerWindow = null;
+            }
+        }
 
         private static WindowMetrics CreateMetrics(SizeF64 size, double scale)
             => new(size, new Size32(Math.Max(1, (int)Math.Round(size.Width * scale)), Math.Max(1, (int)Math.Round(size.Height * scale))), scale);

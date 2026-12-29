@@ -448,8 +448,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     /// <summary>Verifies that nothing keeps an object in memory, such as a window after it was closed.</summary>
     /// <param name="reference">
-    /// The object. It cannot be the first window, because <see cref="Window"/> keeps it. Create it and this reference in a method of its own with <see cref="MethodImplOptions.NoInlining"/>, because a local variable of the
-    /// test keeps it too.
+    /// The object. It cannot be the first window, because <see cref="Window"/> keeps it. Create it and this reference in a method of its own with
+    /// <see cref="MethodImplOptions.NoInlining"/>, because a local variable of the test keeps it too.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="reference"/> is <see langword="null"/>.</exception>
     /// <exception cref="TestFailedException">The object is still there.</exception>

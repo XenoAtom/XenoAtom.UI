@@ -52,6 +52,17 @@ public sealed partial class TestingFalseSuccessTests
     }
 
     [TestMethod]
+    public void Click_ThroughATextInALayer_IsNoClickOnTheText()
+    {
+        var clicked = 0;
+        var owner = new Button("Owner") { Width = 960, Height = 640 }.Click(() => clicked++);
+        using var app = TestApplication.Show(owner);
+        new Layer { Content = new TextBlock("Tip") { Id = "tip" } }.Open(owner);
+        AssertFails("covers", app.Find("tip").Click);
+        Assert.AreEqual(0, clicked);
+    }
+
+    [TestMethod]
     [DataRow(WindowState.Hidden)]
     [DataRow(WindowState.Covered)]
     public void Click_InAWindowThatNobodySees_Fails(WindowState state)
@@ -287,6 +298,22 @@ public sealed partial class TestingFalseSuccessTests
         Assert.AreEqual("Text", app.Find(Role.Text).Name);
         app.Dispose();
         using var next = TestApplication.Show("Next");
+    }
+
+    [TestMethod]
+    public void ThePointer_IsInOneWindow()
+    {
+        using var app = TestApplication.Show(new Button("First"));
+        app.Application.Show(new Window("Second") { Content = new Button("Second") });
+        var (first, second) = (app.FindWindow("Test").Find<Button>(), app.FindWindow("Second").Find<Button>());
+        first.Hover();
+        Assert.IsTrue(first.Visual.IsHovered);
+        second.Hover();
+        Assert.IsTrue(second.Visual.IsHovered);
+        Assert.IsFalse(first.Visual.IsHovered);
+        app.FindWindow("Second").RequestClose();
+        first.Hover();
+        Assert.IsTrue(first.Visual.IsHovered);
     }
 
     [TestMethod]
