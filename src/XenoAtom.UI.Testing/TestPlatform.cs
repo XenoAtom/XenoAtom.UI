@@ -211,6 +211,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         public PresentResult Present(in WindowFrame frame)
         {
             _shownFrame = frame.WantsShown ? frame.FrameId : 0;
+            platform.Options.Presenting?.Invoke();
             platform.FrameCount++;
             _frame.Clear();
             _frame.Draw(frame.Picture);

@@ -103,8 +103,9 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 
 ## Pictures and allocations
 
-- **Pictures:** `Capture` draws the window with the CPU. The font is in the library, so the picture is the same on each computer. `BitmapComparison` in `XenoAtom.UI.Inspection` says which pixels of two pictures differ.
-- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap. The method describes how to compile such a test, because code that is not optimized creates more.
+- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. The font is in the library, so the picture is the same on each computer but for rounding.
+- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. The method describes how to compile such a test, because code that is not optimized creates more.
+- **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
 
 ```csharp
 var position = button.Bounds.Center;
@@ -117,7 +118,7 @@ Assert.AreEqual(0, app.Allocations(() =>
 }));
 ```
 
-A picture is compared exactly. A tolerance and a mask leave out what may differ:
+`BitmapComparison` in `XenoAtom.UI.Inspection` says which pixels of two pictures differ. It compares exactly, and a tolerance and a mask leave out what may differ:
 
 ```csharp
 using var app = new TestApplication(() => new Window("Counter") { Content = new CounterView() });

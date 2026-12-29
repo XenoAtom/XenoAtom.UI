@@ -171,6 +171,25 @@ public abstract class TestScope
         }
     }
 
+    /// <summary>Draws a window or a control as the last frame has shown it, with the CPU and the font of the library.</summary>
+    private protected Bitmap Render(CaptureOptions options, NodeRef target)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var picture = Driver.Render(new PictureRequest { Target = target, Region = options.Region, Padding = options.Padding, Scale = options.Scale });
+        if (!picture.IsReady)
+        {
+            var reason = picture.Status switch
+            {
+                PictureStatus.NotVisible => "nothing of it can be seen",
+                PictureStatus.NotReady => "its window has shown no frame yet",
+                _ => "it has left its window",
+            };
+            throw new TestFailedException($"There is no picture of {Description ?? "the window"}: {reason}.");
+        }
+
+        return PictureMask.Apply(picture, options.Masks.AsSpan());
+    }
+
     /// <summary>Gets the visual around what is looked for, or none for the application.</summary>
     internal abstract NodeRef GetTarget();
 

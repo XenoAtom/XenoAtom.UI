@@ -35,6 +35,12 @@ public readonly record struct FrameStatistics
     /// <summary>Gets the newest update, or <see langword="null"/> when there was none.</summary>
     public UpdateStatistics? LastUpdate { get; init; }
 
+    /// <summary>
+    /// Gets the counts, the time and the memory of all updates together. <see cref="UpdateStatistics.Scene"/> is the one of the newest, or 0 when there was
+    /// none.
+    /// </summary>
+    public UpdateStatistics AllUpdates { get; init; }
+
     /// <summary>Gets the managed memory that the UI thread allocated for all updates, in bytes.</summary>
     public long AllocatedByUpdates { get; init; }
 

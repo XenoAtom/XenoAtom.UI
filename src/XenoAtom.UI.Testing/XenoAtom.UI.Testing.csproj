@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
   </ItemGroup>
 </Project>

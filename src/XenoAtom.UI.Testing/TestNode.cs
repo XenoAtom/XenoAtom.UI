@@ -206,6 +206,19 @@ public class TestNode : TestScope
         });
     }
 
+    /// <summary>Draws it with some room around it, without a GPU.</summary>
+    /// <returns>The picture, in pixels of the display.</returns>
+    /// <exception cref="TestFailedException">There is no match, more than one, or nothing of it can be seen.</exception>
+    public Bitmap Capture() => Capture(new CaptureOptions());
+
+    /// <summary>Draws it with options, without a GPU.</summary>
+    /// <param name="options">The scale, the part and the masks.</param>
+    /// <returns>The picture.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">A number of the options makes no sense, or the picture would be too large.</exception>
+    /// <exception cref="TestFailedException">There is no match, more than one, or nothing of it can be seen.</exception>
+    public Bitmap Capture(CaptureOptions options) => Render(options, Target);
+
     /// <summary>Gets what the test looks for.</summary>
     /// <returns>Such as <c>Button "Save" in Window "Notes"</c>.</returns>
     public override string ToString() => Description!;
