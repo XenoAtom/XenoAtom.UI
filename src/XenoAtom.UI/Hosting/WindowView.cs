@@ -158,11 +158,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 _frame.Draw(node.Segment.Recorder, Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y));
             }
 
+            // An event during the call can ask for another frame, so the result must not replace what the event has set.
             NeedsFrame = false;
             frames?.BeginPresent();
             var result = platformWindow.Present(_frame, scene.Background);
             frames?.EndFrame(isShown: result == PresentResult.Shown);
-            NeedsFrame = result == PresentResult.Again;
+            NeedsFrame |= result == PresentResult.Again;
         }
         finally
         {

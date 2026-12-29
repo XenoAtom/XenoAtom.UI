@@ -154,6 +154,27 @@ public sealed class FrameLogTests
         Assert.AreEqual(TimeSpan.Zero, statistics.FrameTime.Worst);
     }
 
+    /// <summary>The window system can tell in the middle of a frame that its pixels are lost.</summary>
+    [TestMethod]
+    public void WindowThatIsExposedDuringAFrame_GetsAnotherOne()
+    {
+        var probe = new Probe(10, 10);
+        using var app = new PlayedApplication(() => new Window("Test") { Content = probe });
+        var frames = 0;
+        app.Platform.Present = () =>
+        {
+            if (frames++ == 0)
+            {
+                app.Platform.Sink!.Exposed();
+            }
+
+            return PresentResult.Shown;
+        };
+        app.ChangeColor(probe);
+        app.Runner.Turn();
+        Assert.AreEqual(2, frames);
+    }
+
     [TestMethod]
     public void Listener_AllocatesNothing()
     {
