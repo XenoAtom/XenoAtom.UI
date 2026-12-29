@@ -99,3 +99,16 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 - Rows and columns that you do not declare are `Auto`.
 - A visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
 - `Cell` with a visual that is in the grid already moves it.
+
+`DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
+
+```csharp
+var frame = new DockLayout()
+    .Top(new TextBlock("All services").Margin(8))
+    .Left(new VStack(new Button("Overview"), new Button("Settings")))
+    .Center(form.Grow(1));
+```
+
+- The order counts at the corners: here the bar at the top goes over the whole width, and what is at the left is below it. An edge can have several visuals.
+- Each one gets the size that it asks for, and the center gets the rest.
+- `Grow(1)` of the center makes the frame fill the window. Without it, the frame is only as large as it needs to be.
