@@ -97,7 +97,15 @@ public abstract class Component : Structure
         }
 
         using var untracked = Run.Untracked();
-        SetContent(Build() ?? throw new InvalidOperationException($"{GetType()}.{nameof(Build)} has returned nothing."));
-        _isBuilt = true;
+        var content = Build() ?? throw new InvalidOperationException($"{GetType()}.{nameof(Build)} has returned nothing.");
+        try
+        {
+            SetContent(content);
+        }
+        finally
+        {
+            // Code of the app that runs when a visual comes into the window can fail, and then the content is there nevertheless.
+            _isBuilt = ReferenceEquals(Content, content);
+        }
     }
 }

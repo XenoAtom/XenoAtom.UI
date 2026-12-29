@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
@@ -371,6 +372,19 @@ public sealed class Application
 
     /// <summary>Gets a number for a visual that comes into a window for the first time.</summary>
     internal int TakeNumber() => ++_lastNumber;
+
+    /// <summary>Gives input of a program to a window. It takes the way of the input of a person, over the window thread, which finds what is under the pointer.</summary>
+    /// <returns>A task that ends when the window thread has passed it on.</returns>
+    internal Task SendInput(Window window, InputEvent input)
+    {
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _windowLoop.Post(() =>
+        {
+            window.View?.Input(input with { IsFromProgram = true });
+            sent.SetResult();
+        });
+        return sent.Task;
+    }
 
     internal void EndTurn()
     {

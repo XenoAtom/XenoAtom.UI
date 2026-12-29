@@ -108,9 +108,9 @@ public sealed class TwoPlacesAnalyzer : DiagnosticAnalyzer
                 return !method.Name.StartsWith("Remove", StringComparison.Ordinal) && !method.Name.StartsWith("Clear", StringComparison.Ordinal);
             }
 
+            // A method of the app can take a visual out of a panel that it knows, also when it gets none here.
             return Place.IsFluent(method)
-                || (method.MethodKind is not (MethodKind.LocalFunction or MethodKind.DelegateInvoke)
-                    && !types.IsVisual(instance?.Type)
+                || ((method.MethodKind == MethodKind.Constructor || method.ContainingNamespace?.ToDisplayString().StartsWith("System", StringComparison.Ordinal) == true)
                     && !arguments.Any(argument => argument.Value.DescendantsAndSelf().Any(value => types.IsVisual(value.Type))));
         }
     }

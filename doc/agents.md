@@ -1,0 +1,82 @@
+# Agents
+
+An agent that changes the code of an app can also look at the result: it starts the app, reads what is there, presses a button, takes a picture, and compares it with the one before. It does this through [MCP](https://modelcontextprotocol.io/).
+
+```mermaid
+flowchart LR
+    A[Agent] -- "MCP, standard input and output" --> T["xenoatom-ui-mcp"]
+    T -- "pipe of the same user" --> P["App with XenoAtom.UI.Mcp"]
+```
+
+The MCP server is a program beside the app. So the agent keeps its connection when the app ends and starts again.
+
+## In the app
+
+```xml
+<PackageReference Include="XenoAtom.UI.Mcp" Version="…" Condition="'$(Configuration)' == 'Debug'" />
+```
+
+```csharp
+Application.Run(Desktop.Vulkan, static () =>
+{
+#if DEBUG
+    McpEndpoint.Start(Application.Current);
+#endif
+    return new Window("Counter");
+});
+```
+
+- **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port.
+- **`McpEndpointOptions.IsReadOnly`** lets others look and refuses actions, input and new values. The app checks this, not the tool.
+- **`McpEndpoint.Serve`** takes a connection that somebody else has opened, and creates no pipe.
+
+> [!WARNING]
+> Who can use the endpoint can click everything in the app. Do not ship it. A Release build of an app with this package gives the warning `XUI100`, unless the project sets `AllowMcpEndpointInRelease` to `true`.
+
+## In the configuration of the agent
+
+There is no release yet, so use a build of this repository:
+
+```json
+{ "mcpServers": { "xenoatom-ui": { "command": "dotnet", "args": ["/path/to/XenoAtom.UI/src/XenoAtom.UI.Mcp.Tool/bin/Release/net11.0/XenoAtom.UI.Mcp.Tool.dll"] } } }
+```
+
+## The tools
+
+| Tool | Does |
+| :--- | :--- |
+| `app_list` | Lists the running apps |
+| `app_start`, `app_stop` | Starts a project or a program and waits for its first picture. Stops only what it has started |
+| `ui_tree` | What is there, as text |
+| `ui_find` | Nodes by role, name, id, type or text |
+| `ui_get` | All about one node, with its properties |
+| `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
+| `ui_act` | Press, focus, fill and more, as a screen reader does |
+| `ui_input` | The pointer, the wheel and keys, as a person does |
+| `ui_set` | Sets a property while the app runs |
+| `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
+| `ui_explain` | What the last frames have cost |
+
+```text
+ui_tree { }
+→ Window "Counter" [1]
+    Text "Clicked 0 times" [3]
+    Button "Click" [4]
+  frame 1 · 3 nodes
+
+ui_act { node: 4, action: "press" }
+→ Done.
+    ~ Text "Clicked 1 times" [3]
+  frame 2
+```
+
+- **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
+- **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. The app had up to one second to come to rest. For longer work there is `ui_wait`.
+- **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
+- **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
+- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer.
+- **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
+
+## Another MCP server
+
+The tools `ui_…` are in the package `XenoAtom.UI.Mcp.Server`. A server with another way to its apps implements `IInspectedApps`, lists `UITools.Tools`, and gives each call to `UITools.CallAsync`.

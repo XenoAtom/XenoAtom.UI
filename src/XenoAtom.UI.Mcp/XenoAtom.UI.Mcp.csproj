@@ -15,6 +15,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- In "build" and not in "buildTransitive": only the app that itself references the package gets the warning. -->
+    <None Include="build\XenoAtom.UI.Mcp.targets" Pack="true" PackagePath="build/XenoAtom.UI.Mcp.targets" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
   </ItemGroup>
 </Project>

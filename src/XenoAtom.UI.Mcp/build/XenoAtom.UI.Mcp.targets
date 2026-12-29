@@ -1,0 +1,9 @@
+<Project>
+  <!-- Who can use the endpoint can click everything in the app. So it does not belong into what users get. -->
+  <Target Name="WarnAboutMcpEndpoint"
+          BeforeTargets="CoreCompile"
+          Condition="'$(Configuration)' == 'Release' and '$(AllowMcpEndpointInRelease)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <Warning Code="XUI100"
+             Text="$(MSBuildProjectName) has the package XenoAtom.UI.Mcp in a Release build. Reference it only in Debug, with Condition=&quot;'%24(Configuration)' == 'Debug'&quot;, or set AllowMcpEndpointInRelease to true when users may have it." />
+  </Target>
+</Project>

@@ -112,7 +112,7 @@ public sealed class FixedFunctionAnalyzer : DiagnosticAnalyzer
         {
             { ConstantValue.HasValue: true } => true,
             IParenthesizedOperation parenthesized => IsFixed(parenthesized.Operand),
-            IConversionOperation conversion => (conversion.OperatorMethod is null || conversion.Type is { IsValueType: true }) && IsFixed(conversion.Operand),
+            IConversionOperation conversion => (conversion.OperatorMethod is null || (conversion.Type is { IsValueType: true } && IsKnown(conversion.OperatorMethod.ContainingType))) && IsFixed(conversion.Operand),
             ILocalReferenceOperation { Local.RefKind: RefKind.None } reference => !Variables.IsWritten(function, reference.Local),
             IParameterReferenceOperation { Parameter: { RefKind: RefKind.None, ContainingSymbol: IMethodSymbol method } parameter } => !IsOfClass(method) && !Variables.IsWritten(function, parameter),
             IFieldReferenceOperation { Field: { IsReadOnly: true } field } reference
@@ -121,11 +121,23 @@ public sealed class FixedFunctionAnalyzer : DiagnosticAnalyzer
             IUnaryOperation { OperatorMethod: null } unary => IsFixed(unary.Operand),
             IBinaryOperation { OperatorMethod: null } binary => IsFixedPart(binary.LeftOperand) && IsFixedPart(binary.RightOperand),
             IConditionalOperation { WhenFalse: { } whenFalse } conditional => IsFixed(conditional.Condition) && IsFixed(conditional.WhenTrue) && IsFixed(whenFalse),
-            IObjectCreationOperation { Type.IsValueType: true, Initializer: null, Arguments: { Length: > 0 } arguments } => AreFixed(arguments),
+            IObjectCreationOperation { Type.IsValueType: true, Initializer: null, Arguments: { Length: > 0 } arguments, Type: { } type } => IsKnown(type) && AreFixed(arguments),
             IInterpolatedStringHandlerCreationOperation { Content: IInterpolatedStringOperation text } => IsFixedPart(text),
             IInterpolatedStringOperation text => text.Parts.All(IsFixedText),
             _ => false,
         };
+
+        /// <summary>Gets whether a type comes from .NET or from the framework. One of the app can hold a state, and read it whenever it is used.</summary>
+        private static bool IsKnown(ITypeSymbol type)
+        {
+            var root = type.ContainingNamespace;
+            while (root is { ContainingNamespace.IsGlobalNamespace: false })
+            {
+                root = root.ContainingNamespace;
+            }
+
+            return root is { Name: "System" or "XenoAtom", IsGlobalNamespace: false };
+        }
 
         private bool AreFixed(ImmutableArray<IArgumentOperation> arguments)
         {

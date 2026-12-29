@@ -125,13 +125,16 @@ public sealed partial class Window : Visual
         }
         catch
         {
-            if (Window is not null)
+            // Code of the app has failed when the visuals were in the window already.
+            try
             {
-                // What has come in already goes out again.
                 Detach();
             }
+            finally
+            {
+                (Application, View) = (null, null);
+            }
 
-            (Application, View) = (null, null);
             throw;
         }
 
@@ -214,6 +217,11 @@ public sealed partial class Window : Visual
         try
         {
             Queue.Flush();
+            if (ReleaseHidden())
+            {
+                // The frame itself has hidden it, such as with another item in a list.
+                Queue.Flush();
+            }
         }
         finally
         {

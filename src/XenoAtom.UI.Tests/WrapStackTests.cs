@@ -31,7 +31,7 @@ public sealed class WrapStackTests
                 : FormattableString.Invariant($"{probe.Position.X},{probe.Position.Y}")));
             Assert.AreEqual(expected, places);
             Assert.AreEqual(isVertical ? new SizeF64(thickness, length) : new SizeF64(length, thickness), stack.Size);
-            Assert.AreEqual(Math.Min(50, room), isVertical ? probes[2].Size.Height : probes[2].Size.Width);
+            Assert.AreEqual(50, isVertical ? probes[2].Size.Height : probes[2].Size.Width);
 
             Probe Create(double along, double across) => isVertical ? new Probe(across, along) : new Probe(along, across);
         }

@@ -14,6 +14,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\XenoAtom.UI.Mcp\build\XenoAtom.UI.Mcp.targets" Link="XenoAtom.UI.Mcp.targets" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\XenoAtom.UI.Mcp.Server\XenoAtom.UI.Mcp.Server.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp.TestApp\XenoAtom.UI.Mcp.TestApp.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp.Tool\XenoAtom.UI.Mcp.Tool.csproj" />

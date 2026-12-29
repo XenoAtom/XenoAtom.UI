@@ -32,6 +32,8 @@ public partial class Window
     /// <summary>Handles an event of the window system.</summary>
     internal void Dispatch(in InputEvent input)
     {
+        // It can have been hidden since the last frame.
+        ReleaseHidden();
         if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))
         {
             // The system can keep the input away itself. Not each one does.
@@ -89,7 +91,7 @@ public partial class Window
     internal bool SetFocus(Visual? visual)
     {
         VerifyAccess();
-        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this) || IsBehindModalLayer(visual)))
+        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this) || visual.IsLeaving || IsBehindModalLayer(visual)))
         {
             return false;
         }
@@ -119,6 +121,8 @@ public partial class Window
     /// <summary>Gives a text to the visual with the keyboard.</summary>
     internal void Dispatch(in TextInputEvent input)
     {
+        // It can have been hidden since the last frame.
+        ReleaseHidden();
         if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
         {
             focused.OnTextInput(input);
@@ -375,24 +379,31 @@ public partial class Window
     }
 
     /// <summary>Takes the pointer and the keyboard away from a visual that is not visible any more.</summary>
-    internal void ReleaseHidden()
+    /// <returns>Whether there was one.</returns>
+    internal bool ReleaseHidden()
     {
+        var isReleased = false;
         if (_captured is { IsEffectivelyVisible: false } captured)
         {
             (_captured, _capturedButton) = (null, PointerButton.None);
             captured.OnPointerCanceled();
+            isReleased = true;
         }
 
         if (_focused is { IsEffectivelyVisible: false })
         {
             SetFocus(null);
+            isReleased = true;
         }
 
         // The menu of a button that nobody sees.
         while (_layers.FindLast(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false }) is { } layer)
         {
             layer.Close(CloseReason.Dismissed);
+            isReleased = true;
         }
+
+        return isReleased;
     }
 
     /// <summary>A visual leaves the window. Those in it come later, one by one.</summary>
