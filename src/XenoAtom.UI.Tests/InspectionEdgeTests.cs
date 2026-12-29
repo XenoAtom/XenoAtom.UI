@@ -222,6 +222,144 @@ public sealed partial class InspectionEdgeTests
         Assert.AreEqual(2, app.Inspector.Frames.GetStatistics(app.Window, TimeSpan.FromMinutes(1)).LastUpdate!.Value.Arranged);
     }
 
+    [TestMethod]
+    public void ASecretText_IsNoPartOfAName()
+    {
+        var secret = new Described { Semantics = new Semantics { Role = Role.Text, Name = "hunter2", IsSecret = true } };
+        using var app = new TestApplication(() => new Window("Test") { Content = new Button(secret) });
+        var snapshot = app.Window.GetSemanticTree();
+        Assert.DoesNotContain("hunter", snapshot.ToString());
+        Assert.AreEqual("•••••••", snapshot.Nodes[2].Value);
+        Assert.IsNull(snapshot.Nodes[1].Name);
+    }
+
+    [TestMethod]
+    public void WhatWasJustRemoved_IsStillInTheLastScene()
+    {
+        // So many visuals have a group of their own.
+        var many = new VStack([.. Enumerable.Range(0, 30).Select(static _ => new TextBlock("Other"))]);
+        var panel = new VStack("Test", many);
+        using var app = new TestApplication(() => new Window("Test") { Content = panel });
+        var before = app.Inspector.Render(default);
+        panel.Remove(many);
+        for (var i = 0; i < 2; i++)
+        {
+            var between = app.Inspector.Render(default);
+            Assert.AreEqual(before.Scene, between.Scene);
+            Assert.IsTrue(BitmapComparison.Compare(before.Bitmap!, between.Bitmap!).IsEqual);
+        }
+
+        app.Turn();
+        var after = app.Inspector.Render(default);
+        Assert.AreEqual(before.Scene + 1, after.Scene);
+        Assert.IsFalse(BitmapComparison.Compare(before.Bitmap!, after.Bitmap!).IsEqual);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASecretThatIsJustGone_StaysCovered(bool isRemoved)
+    {
+        // Before it goes, the picture with the cover. After it, a picture of the same scene.
+        var secret = new Secret { Content = new VStack([.. Enumerable.Range(0, 30).Select(static _ => new TextBlock("hunter2"))]) };
+        var panel = new VStack("Password", secret);
+        using var app = new TestApplication(() => new Window("Test") { Content = panel });
+        var covered = app.Inspector.Render(default).Bitmap!;
+        if (isRemoved)
+        {
+            panel.Remove(secret);
+        }
+        else
+        {
+            secret.IsVisible = false;
+        }
+
+        Assert.IsTrue(BitmapComparison.Compare(covered, app.Inspector.Render(default).Bitmap!).IsEqual);
+        app.Turn();
+        Assert.IsFalse(BitmapComparison.Compare(covered, app.Inspector.Render(default).Bitmap!).IsEqual);
+    }
+
+    [TestMethod]
+    public void TheFirstPicture_CoversWhatWasJustHidden()
+    {
+        Assert.IsTrue(BitmapComparison.Compare(Render(hides: false), Render(hides: true)).IsEqual);
+
+        static Bitmap Render(bool hides)
+        {
+            var secret = new Secret { Content = "hunter2" };
+            using var app = new TestApplication(() => new Window("Test") { Content = new VStack("Password", secret) });
+            secret.IsVisible = !hides;
+            return app.Inspector.Render(default).Bitmap!;
+        }
+    }
+
+    [TestMethod]
+    public void APictureInAHandler_CostsNoSecondTurn()
+    {
+        Task<PictureResult>? picture = null;
+        TestApplication? app = null;
+        var button = new Button("Go").Click(() => picture = app!.Inspector.RenderAsync(default));
+        using (app = new TestApplication(() => new Window("Test") { Content = button }))
+        {
+            var turns = 0;
+            app.Inspector.TurnEnded += () => turns++;
+            app.Application.Dispatcher.Post(button.Press);
+            app.Turn();
+            Assert.IsTrue(picture!.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult().IsReady);
+            Assert.AreEqual(1, turns);
+        }
+    }
+
+    [TestMethod]
+    public void ATinyScale_HasNumbersToo()
+    {
+        using var app = new TestApplication(static () => new Window("Test") { Content = "text" });
+        Assert.IsTrue(app.Inspector.Render(new PictureRequest { Scale = 1e-308, ShowNumbers = true }).IsReady);
+    }
+
+    [TestMethod]
+    public void APictureOfAClippedVisual_EndsAtTheClip()
+    {
+        var probe = new Probe(40, 60) { Name = "clipped" };
+        using var app = new TestApplication(() => new Window("Test")
+        {
+            Width = 200,
+            Height = 100,
+            Content = new VStack(new VStack(probe) { Width = 40, Height = 32, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Start }),
+        });
+        var target = app.Inspector.GetNode(probe);
+        Assert.AreEqual(new Size32(40, 32), app.Inspector.Render(new PictureRequest { Target = target, Padding = 0 }).Bitmap!.Size);
+        Assert.AreEqual(new Size32(45, 37), app.Inspector.Render(new PictureRequest { Target = target, Padding = 5 }).Bitmap!.Size);
+    }
+
+    [TestMethod]
+    public void ANumber_IsNoNameOfAnEnum()
+    {
+        var alignment = PropertyText.Enum<HorizontalAlignment>("HorizontalAlignment");
+        Assert.IsFalse(alignment.TryParse("1", out _));
+        Assert.IsFalse(alignment.TryParse("+1", out _));
+        Assert.IsFalse(alignment.TryParse(" 0", out _));
+        Assert.IsTrue(PropertyText.Enum<WithoutZero>("WithoutZero").TryParse("0", out var none), "The default has no name here.");
+        Assert.AreEqual(default, none);
+    }
+
+    [TestMethod]
+    public void AHiddenGroup_IsNotRecorded()
+    {
+        var many = new VStack([.. Enumerable.Range(0, 30).Select(static _ => new TextBlock("Other"))]);
+        var probe = new Probe(10, 10);
+        using var app = new TestApplication(() => new Window("Test") { Content = new VStack(probe, many) });
+        using var listening = app.Inspector.Frames.Listen();
+        many.IsVisible = false;
+        app.Turn();
+        Assert.AreEqual(1, app.Inspector.Frames.GetStatistics(app.Window, TimeSpan.FromMinutes(1)).LastUpdate!.Value.RecordedGroups);
+    }
+
+    private enum WithoutZero
+    {
+        One = 1,
+    }
+
     private enum Twins
     {
         Foo,

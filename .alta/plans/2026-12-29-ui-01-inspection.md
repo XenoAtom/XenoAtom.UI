@@ -95,7 +95,7 @@ public readonly record struct PictureRequest
   - Values: text, a number with its range and step, a selection, a position such as "3 of 100,000".
   - Relations: the label, the help and the error of a field.
 - [x] **`Render` draws a frame again, on the CPU**, so a picture shows what the window shows. It works without a display, and text is sharp at each scale.
-  - It uses a copy of the recording and of the places, made on request together with the tree. The buffers of a scene are used again, so it never borrows them.
+  - From the first picture on, each window keeps a copy of its last scene, with the places of its secrets at the same moment. So a visual that was just removed is still in it, and still covered. The buffers of a scene are used again, so it never borrows them.
   - `Render` takes the frame that is there. `RenderAsync` asks both threads for a new one, and blocks no handler.
   - A hidden window gets one turn without a screen from `RenderAsync`. Without metrics the answer is "not ready".
   - Plan 3 adds the popups at their place, plan 5 a motion at its moment.
@@ -105,7 +105,6 @@ public readonly record struct PictureRequest
   - **Why does it look like this?** Its renderer, the styles that hold here and who has set them, each color with its role and its value.
   - **What does it have?** Its properties, as in section 2.
 - [x] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control is outside of the window. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory. Only the part is drawn, so a large scale costs no memory for the rest. Because of this, single pixels can differ from the whole by one step of 255.
-- [ ] `Render` in a handler that has just removed visuals lacks a part of the last scene, but has its number. The recordings of a group end with it. `RenderAsync` is right. To be right too, `Render` needs the scene that was handed over, which costs a copy for each scene.
 - [ ] The answer also tells when something lies over the control, now that plan 3 has layers.
 - [x] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
 - [x] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
@@ -151,6 +150,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [x] The generator writes `VisitProperties`, also for controls of an app and of a library.
 - [x] Text to value and back, with the invariant culture: numbers, `bool`, enums, `string`, `ThemeColor` by role, colors, sizes, insets, records with `IParsable<T>`. Another type is shown and cannot be set.
 - [x] `SetProperty` writes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it. It takes a text. `PropertyEdit` comes with the override, because one kind of edit needs no type.
+- [ ] A property of the type `T?` with `where T : IParsable<T>` alone cannot be set to `null` by name, because the generator does not know whether `T` is a class.
 - [ ] `GetDetails` tells the range and the default of a property where the generator knows them, and "can be set" is also `false` for a source that can only be read.
 - [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.

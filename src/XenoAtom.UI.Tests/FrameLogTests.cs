@@ -326,8 +326,8 @@ public sealed partial class FrameLogTests
             ring.Add(i);
         }
 
-        CollectionAssert.AreEqual(Enumerable.Range(first, count).ToArray(), ring.CopyTo(new int[FrameRing<int>.Capacity]).ToArray());
-        Assert.AreEqual(written > 1000, ring.HasLost);
+        CollectionAssert.AreEqual(Enumerable.Range(first, count).ToArray(), ring.CopyTo(new int[FrameRing<int>.Capacity], out var hasLost).ToArray());
+        Assert.AreEqual(written > 1000, hasLost);
     }
 
     [TestMethod]
@@ -348,7 +348,7 @@ public sealed partial class FrameLogTests
         var until = Environment.TickCount64 + 500;
         while (Environment.TickCount64 < until)
         {
-            var copy = ring.CopyTo(buffer);
+            var copy = ring.CopyTo(buffer, out _);
             for (var i = 0; i < copy.Length; i++)
             {
                 var value = copy[0].A + i;

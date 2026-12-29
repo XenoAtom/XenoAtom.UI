@@ -76,6 +76,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
     public void RequestFrame() => _isFrameRequested = true;
 
+    /// <summary>Makes the turn that runs end with <see cref="Application.EndTurn"/>, or the next one, also when nothing else runs in it.</summary>
+    public void RequestTurn()
+    {
+        _hasRun = true;
+        Wake();
+    }
+
     /// <summary>Ends the application after this turn.</summary>
     public void End() => _isDone = true;
 
