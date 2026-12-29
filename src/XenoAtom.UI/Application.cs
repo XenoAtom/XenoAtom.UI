@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
@@ -92,6 +93,9 @@ public sealed class Application
 
     /// <summary>Gets or sets who wants a copy of each new scene, before the window thread gets it.</summary>
     internal Action<Window, Scene>? SceneIsMade { get; set; }
+
+    /// <summary>Gets or sets who gets each key before the window. It returns whether the key is used up.</summary>
+    internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
 
     /// <summary>Called when the application ends.</summary>
     internal event Action? Ended;
@@ -352,6 +356,8 @@ public sealed class Application
         foreach (var window in _windows)
         {
             _windowLoop.Post(window.View!.Destroy);
+            window.Overlay?.Dispose();
+            window.Overlay = null;
             window.Frames = null;
         }
 

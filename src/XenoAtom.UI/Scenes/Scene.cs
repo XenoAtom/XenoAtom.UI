@@ -32,6 +32,9 @@ internal sealed class Scene
     /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
     public long Number { get; private set; }
 
+    /// <summary>Gets or sets the number of the picture of the overlay in this scene, or 0 without one. See <see cref="SceneOverlay.Version"/>.</summary>
+    public long OverlayVersion { get; set; }
+
     /// <summary>Gets the places in the window that a picture must not show, when somebody has looked for them. Only a copy for pictures has them.</summary>
     public List<RectF64>? Secrets { get; set; }
 

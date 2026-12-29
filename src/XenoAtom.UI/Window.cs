@@ -24,6 +24,7 @@ public sealed partial class Window : Visual
     private WindowRequest _request;
     private bool _isSceneInvalid;
     private bool _isInFrame;
+    private bool _isOverlayInvalid;
     private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
@@ -81,6 +82,9 @@ public sealed partial class Window : Visual
     /// removed takes its recordings with it, and until the next scene the window still shows them.
     /// </summary>
     internal Scene? LastScene { get; set; }
+
+    /// <summary>Gets or sets what a tool shows above everything, or <see langword="null"/>.</summary>
+    internal SceneOverlay? Overlay { get; set; }
 
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
@@ -142,6 +146,8 @@ public sealed partial class Window : Visual
         _requestRun?.Dispose();
         (_groups, _requestRun) = (null, null);
         Detach();
+        Overlay?.Dispose();
+        Overlay = null;
         LastScene?.Reset(default, default, 0, 0);
         (Application, View, Frames, LastScene) = (null, null, null, null);
         LeaveHosting();
@@ -213,18 +219,37 @@ public sealed partial class Window : Visual
     /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
     private void Publish()
     {
-        if (!_isSceneInvalid || Group is null || View is not { } view)
+        // With another picture of the overlay alone it is the same scene for the app.
+        var isNew = _isSceneInvalid;
+        if ((!isNew && !(_isOverlayInvalid && SceneNumber > 0)) || Group is null || View is not { } view)
         {
             return;
         }
 
-        _isSceneInvalid = false;
+        (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
+        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         AddTo(scene);
-        Application!.SceneIsMade?.Invoke(this, scene);
+        if (isNew)
+        {
+            Application!.SceneIsMade?.Invoke(this, scene);
+        }
+
+        Overlay?.AddTo(scene);
+        scene.OverlayVersion = Overlay?.Version ?? 0;
         view.Publish();
-        Frames?.Published(SceneNumber);
+        if (isNew)
+        {
+            Frames?.Published(SceneNumber);
+            Overlay?.OnSceneMade();
+        }
+    }
+
+    /// <summary>Makes this frame show another picture of the overlay, or none.</summary>
+    internal void InvalidateOverlay()
+    {
+        _isOverlayInvalid = true;
+        Application?.Loop.RequestFrame();
     }
 
     /// <summary>Takes a visual out of all that the window knows of it.</summary>

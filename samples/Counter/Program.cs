@@ -4,10 +4,18 @@
 
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+#if DEBUG
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
+#endif
 using XenoAtom.UI.Sdl;
 
 Application.Run(Desktop.Vulkan, static () =>
 {
+#if DEBUG
+    // What each frame costs. A release build has nothing of it.
+    AppInspector.Get(Application.Current).OverlayKey = Key.F12;
+#endif
     var count = new State<int>(0);
     return new Window("Counter")
     {

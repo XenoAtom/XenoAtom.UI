@@ -32,6 +32,11 @@ public partial class Window
     /// <summary>Handles an event of the window system.</summary>
     internal void Dispatch(in InputEvent input)
     {
+        if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
+        {
+            return;
+        }
+
         if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))
         {
             // The system can keep the input away itself. Not each one does.
