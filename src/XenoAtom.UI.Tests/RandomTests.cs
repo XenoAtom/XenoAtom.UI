@@ -15,15 +15,17 @@ namespace XenoAtom.UI.Tests;
 /// </summary>
 /// <remarks>
 /// An action is four numbers that mean something in each tree, so any part of a list of actions can be played too. When a comparison fails, the test
-/// uses this to make the list as short as possible. <c>XAUI_RANDOM_ACTIONS</c> sets another number of actions for a long run, and
-/// <c>XAUI_RANDOM_SEED</c> other actions, so that each night looks somewhere else.
+/// uses this to make the list as short as possible. The variable <c>XAUI_RANDOM</c> sets the number of actions and a seed for a long run.
 /// </remarks>
 [TestClass]
 public sealed class RandomTests
 {
     private const int StepsPerCheck = 8;
 
-    private static int ActionCount => GetNumber("XAUI_RANDOM_ACTIONS", 5000);
+    // "100000,7" are 100,000 actions, others than with "100000,6".
+    private static (int Actions, int Seed) Settings { get; } = Environment.GetEnvironmentVariable("XAUI_RANDOM") is { } text
+        ? text.Split(',') is [var actions, var seed] ? (Parse(actions), Parse(seed)) : (Parse(text), 0)
+        : (5000, 0);
 
     [TestMethod]
     [DataRow(1, 1)]
@@ -33,8 +35,8 @@ public sealed class RandomTests
     {
         // Many short lives and not a single one: each starts with another tree, and a failure has a short list.
         const int ActionsPerLife = 200;
-        seed += GetNumber("XAUI_RANDOM_SEED", 0) * 10;
-        for (var life = 0; life * 3 * ActionsPerLife < ActionCount; life++)
+        seed += Settings.Seed * 10;
+        for (var life = 0; life * 3 * ActionsPerLife < Settings.Actions; life++)
         {
             var random = new Random(unchecked((seed * 1_000_003) + life));
             var actions = Enumerable.Range(0, ActionsPerLife).Select(_ => new RandomAction(random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20))).ToList();
@@ -50,8 +52,7 @@ public sealed class RandomTests
         }
     }
 
-    private static int GetNumber(string name, int other)
-        => int.TryParse(Environment.GetEnvironmentVariable(name), CultureInfo.InvariantCulture, out var number) ? number : other;
+    private static int Parse(string number) => int.Parse(number, CultureInfo.InvariantCulture);
 
     /// <summary>Plays the actions, and compares what is there after some of them with new applications.</summary>
     /// <returns>The number of actions after which something was different, or <see langword="null"/>.</returns>
