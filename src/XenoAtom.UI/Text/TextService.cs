@@ -24,11 +24,14 @@ internal sealed class TextService : IDisposable
     /// <param name="text">The text.</param>
     /// <param name="style">How it looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
-    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    /// <param name="isAtRight">
+    /// Whether the lines end at the same place. Otherwise they start at 0, also those of a text from right to left: the visual around decides on the side.
+    /// </param>
+    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight)
     {
         if (!_styles.TryGetValue(style, out var found))
         {
-            found = (CreateStyle(style), new TextLayoutOptions { LineHeight = style.LineHeight });
+            found = (CreateStyle(style), new TextLayoutOptions { LineHeight = style.LineHeight, Alignment = TextAlignment.Left });
             _styles.Add(style, found);
         }
 
@@ -42,7 +45,9 @@ internal sealed class TextService : IDisposable
             _builder.Append(text, found.Style);
         }
 
-        return _builder.Build(double.IsPositiveInfinity(maxWidth) ? found.Options : found.Options with { MaxWidth = maxWidth });
+        return _builder.Build(double.IsPositiveInfinity(maxWidth) && !isAtRight
+            ? found.Options
+            : found.Options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left });
     }
 
     /// <summary>Gets whether a layout has been made from a text.</summary>

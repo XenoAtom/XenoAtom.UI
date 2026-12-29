@@ -24,7 +24,8 @@ internal sealed class ChangeFinder(UITypes types)
     {
         // What the phase or the measuring before it writes is a cache.
         var reader = GetClosure(GetDeclarations(phase, cancellationToken), phase.ContainingType, cancellationToken);
-        var measure = phase.ContainingType.GetMembers(phase.Name.StartsWith("On", StringComparison.Ordinal) ? "OnMeasure" : "Measure")
+        var measure = GetSelfAndBases(phase.ContainingType)
+            .SelectMany(type => type.GetMembers(phase.Name.StartsWith("On", StringComparison.Ordinal) ? "OnMeasure" : "Measure"))
             .Where(types.IsPhase)
             .Cast<IMethodSymbol>()
             .SelectMany(method => GetDeclarations(method, cancellationToken));
@@ -41,6 +42,14 @@ internal sealed class ChangeFinder(UITypes types)
 
         var seen = GetNames(reader);
         return writers.Any(writer => !HasSign(writer, storage.ContainingType, seen, cancellationToken));
+    }
+
+    private static IEnumerable<INamedTypeSymbol> GetSelfAndBases(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            yield return current;
+        }
     }
 
     private static bool IsWritableOutside(ISymbol storage)
@@ -88,7 +97,7 @@ internal sealed class ChangeFinder(UITypes types)
             return false;
         }
 
-        if (method.Identifier.ValueText is "OnAttached" or "OnDetached" && method.Modifiers.Any(SyntaxKind.OverrideKeyword))
+        if (ComesOrLeaves(method))
         {
             return true;
         }
@@ -102,10 +111,14 @@ internal sealed class ChangeFinder(UITypes types)
             .Where(name => name.Identifier.ValueText == method.Identifier.ValueText)
             .ToList();
         return uses.Count > 0 && uses.All(static name =>
-            name.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not null
+            (name.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not null || (name.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } caller && ComesOrLeaves(caller)))
             && name.FirstAncestorOrSelf<AnonymousFunctionExpressionSyntax>() is null
             && (name.Parent is InvocationExpressionSyntax || name.Parent is MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax }));
     }
+
+    /// <summary>Gets whether a method is called when a visual comes into a window or leaves it. All phases run again when it comes.</summary>
+    private static bool ComesOrLeaves(MethodDeclarationSyntax method)
+        => method.Identifier.ValueText is "OnAttached" or "OnDetached" && method.Modifiers.Any(SyntaxKind.OverrideKeyword);
 
     /// <summary>Gets whether a writer also changes something that the phase reads, or may do so in a place that is not known here.</summary>
     private bool HasSign(SyntaxNode writer, INamedTypeSymbol type, HashSet<string> seen, CancellationToken cancellationToken)

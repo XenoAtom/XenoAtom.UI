@@ -32,7 +32,7 @@ internal static class WrapLayout
         for (var start = 0; start < children.Length;)
         {
             var line = FindLine(sizes, children, start, room, spacing, isVertical);
-            longest = Math.Max(longest, line.IsTooLong ? GetSize(sizes, children[line.First], room, isVertical).Along : line.Length);
+            longest = Math.Max(longest, line.IsTooLong ? GetSize(sizes, children[line.First], GetTooLong(GetItem(sizes, children[line.First], isVertical), room), isVertical).Along : line.Length);
             start = line.End;
         }
 
@@ -152,7 +152,7 @@ internal static class WrapLayout
 
         if (line.IsTooLong)
         {
-            lengths[line.First - line.Start] = room;
+            lengths[line.First - line.Start] = GetTooLong(items[line.First - line.Start], room);
         }
         else if (line.Length < room)
         {
@@ -170,6 +170,9 @@ internal static class WrapLayout
 
         return thickness;
     }
+
+    /// <summary>Gets the length of a visual that needs more than a line has. One that does not shrink keeps its length.</summary>
+    private static double GetTooLong(in FlexItem item, double room) => Math.Max(room, item.Shrink > 0 ? item.Min : item.Natural);
 
     private static FlexItem GetItem(ChildSizes sizes, Visual child, bool isVertical)
     {

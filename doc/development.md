@@ -50,14 +50,14 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
 | :--- | ---: | ---: | ---: | ---: |
-| One text, same size | 3 µs | 137 µs | 155 µs | 1,008 bytes |
+| One text, same size | 3 µs | 137 µs | 155 µs | 1,016 bytes |
 | One text, another height | 423 µs | 148 µs | 585 µs | 0 |
 | Another width of the window | 432 µs | 188 µs | 819 µs | 0 |
 | Another theme | 5.6 ms | 0.2 ms | 6.7 ms | 0 |
-| 1,000 rows of 4 visuals come, or go | 3.9 ms | 3 µs | 13.6 ms | 12.7 MB |
+| 1,000 rows of 4 visuals come and go, in two frames | | | 17.4 ms | 30 MB |
 | One row of 1,000 moves | 1.0 ms | 0.2 ms | 1.3 ms | 221 bytes |
 
-The 1,008 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
+The 1,016 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
 
 ## NativeAOT
 

@@ -66,7 +66,7 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
     public virtual SizeHints Measure(TControl control, MeasureContext context)
     {
         var content = context.Content(control, new InsetsF64(context.Sizes.ControlPadding, 0), TextKind.Label);
-        return content.AtLeast(new SizeF64(0, context.Sizes.Control));
+        return content.AtLeast(new SizeF64(0, Math.Max(context.Sizes.Control, context.MinSize.Height)));
     }
 
     /// <summary>Gives what is in the control its place.</summary>

@@ -45,17 +45,12 @@ Benchmark.Run("Another theme, 10,000 visuals", 100, static () => CreateRows(stat
 Benchmark.Run("1,000 rows come and go", 50, static () =>
 {
     var rows = new BindableList<int>();
-    var i = 0;
-    return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), _ =>
+    return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), app =>
     {
-        if (i++ % 2 == 0)
-        {
-            rows.AddRange(Enumerable.Range(0, 1000));
-        }
-        else
-        {
-            rows.Clear();
-        }
+        // Two frames, so "Update" and "Frame" are for one of them.
+        rows.AddRange(Enumerable.Range(0, 1000));
+        app.Turn();
+        rows.Clear();
     });
 });
 

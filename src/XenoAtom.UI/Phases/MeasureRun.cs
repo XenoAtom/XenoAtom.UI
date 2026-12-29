@@ -51,6 +51,9 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
         Invalidate();
     }
 
+    /// <summary>Makes sure that nobody uses this answer again, because what it depends on was not a value that it has read.</summary>
+    public void Forget() => HasResult = false;
+
     /// <summary>
     /// Gets whether this answer is right for less room too. It is when the visual does not need what is missing, see <see cref="Visual.OnMeasure"/>.
     /// </summary>
@@ -72,6 +75,12 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
         finally
         {
             _waiting = -1;
+        }
+
+        if (IsInvalid)
+        {
+            // It has corrected a value that it had read. The queue runs it again, and then the one who asked hears of it like all others.
+            visual.Window?.Queue.Enqueue(this);
         }
 
         return Result;

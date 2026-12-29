@@ -86,6 +86,7 @@ internal readonly ref struct GridLayout
         {
             Min = new SizeF64(x.Min, y.Min),
             Natural = new SizeF64(x.Natural, y.Natural),
+            Max = new SizeF64(x.Max, y.Max),
             GrowX = x.Grow,
             GrowY = y.Grow,
             ShrinkX = x.Shrink,
@@ -107,7 +108,7 @@ internal readonly ref struct GridLayout
         return new RectF64(left, top, right, bottom);
     }
 
-    private static (double Start, double End) GetEdges(ReadOnlySpan<GridTrack> tracks) => (tracks[0].Start, tracks[^1].Start + tracks[^1].Length);
+    private static (double Start, double End) GetEdges(ReadOnlySpan<GridTrack> tracks) => (tracks[0].Start, Math.Max(tracks[0].Start, tracks[^1].Start + tracks[^1].Length));
 
     private static (int Start, int Span) GetRange(in GridCell cell, bool isVertical) => isVertical ? (cell.Row, cell.RowSpan) : (cell.Column, cell.ColumnSpan);
 
@@ -168,14 +169,14 @@ internal readonly ref struct GridLayout
             }
         }
 
-        double min = 0, natural = 0, grow = 0, shrink = 0;
+        double min = 0, natural = 0, max = 0, grow = 0, shrink = 0;
         var count = 0;
         foreach (ref var track in tracks)
         {
             if (track.Kind == TrackKind.Share)
             {
                 track.Natural = Math.Clamp(Visual.RoundUp(share * track.Share, _sizes.Scale), track.Min, track.Limit);
-                grow = Math.Max(grow, 1);
+                grow = Math.Max(grow, track.Natural < track.Limit ? 1 : 0);
                 shrink = Math.Max(shrink, track.Natural > track.Min ? 1 : 0);
             }
 
@@ -184,6 +185,7 @@ internal readonly ref struct GridLayout
             natural += track.Natural;
             grow = Math.Max(grow, track.Grow);
             shrink = Math.Max(shrink, track.Shrink);
+            max += track.Kind == TrackKind.Share ? track.Limit : Math.Max(track.Natural, track.Max);
             count += track.IsUsed ? 1 : 0;
         }
 
@@ -204,7 +206,8 @@ internal readonly ref struct GridLayout
 
         // Negative spacing can take more than there is.
         (min, natural) = (Math.Max(0, min + gaps), Math.Max(0, natural + gaps));
-        return new FlexItem(min, natural, double.PositiveInfinity, grow, shrink);
+        // One that grows does so until all its tracks are at their maximum. One that does not can still be stretched.
+        return new FlexItem(min, natural, grow > 0 ? Math.Max(natural, max + gaps) : double.PositiveInfinity, grow, shrink);
     }
 
     private FlexItem GetItem(int index, bool isVertical)
@@ -235,7 +238,7 @@ internal readonly ref struct GridLayout
         if (shares > 0)
         {
             // They take what is missing, and the tracks beside them stay as small as they are.
-            share = Math.Max(share, (item.Natural - gaps - others) / shares);
+            share = Math.Max(share, GetNaturalShare(tracks, item.Natural - gaps - others, shares));
             return;
         }
 
@@ -248,6 +251,35 @@ internal readonly ref struct GridLayout
                 track.Grow = Math.Max(track.Grow, item.Grow);
                 track.Max = item.Grow > 0 ? Math.Max(track.Max, Math.Min(item.Max, track.Limit)) : track.Max;
             }
+        }
+    }
+
+    /// <summary>Gets how large a share of 1 is when some shares together have a length. Those at their maximum leave their part to the others.</summary>
+    private static double GetNaturalShare(ReadOnlySpan<GridTrack> tracks, double length, double shares)
+    {
+        var share = length / shares;
+        while (true)
+        {
+            double full = 0, open = 0;
+            foreach (ref readonly var track in tracks)
+            {
+                if (share * track.Share > track.Limit)
+                {
+                    full += track.Limit;
+                }
+                else
+                {
+                    open += track.Share;
+                }
+            }
+
+            // It only gets larger, so each round fills at least one more of them.
+            if (open <= 0 || (length - full) / open is var next && next <= share)
+            {
+                return share;
+            }
+
+            share = next;
         }
     }
 

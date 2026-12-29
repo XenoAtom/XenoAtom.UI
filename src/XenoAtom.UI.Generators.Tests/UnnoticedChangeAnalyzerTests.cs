@@ -38,6 +38,7 @@ public sealed class UnnoticedChangeAnalyzerTests
     [DataRow("private double _gain; public Dial() => _gain = 1;", "_gain", DisplayName = "Only the constructor writes")]
     [DataRow("private double _gain; public Dial() => Build(); private void Build() => _gain = 1;", "_gain", DisplayName = "A part of the constructor writes")]
     [DataRow("private double _gain; protected override void OnAttached() => _gain = 1;", "_gain", DisplayName = "Before the first run")]
+    [DataRow("private double _gain; protected override void OnAttached() => Init(); private void Init() => _gain = 1;", "_gain", DisplayName = "A part of what runs before the first run")]
     [DataRow("private State<double> _gain = new(1); public void Set() => _gain = new(2);", "_gain.Value", DisplayName = "State")]
     [DataRow("public Computed<double> Gain { get; set; } = new(() => 1);", "Gain.Value", DisplayName = "Computed")]
     [DataRow("private BindableList<double> _gains = new(); public void Clear() => _gains = new();", "_gains.Count", DisplayName = "List")]
@@ -114,6 +115,23 @@ public sealed class UnnoticedChangeAnalyzerTests
             public sealed class SmallDial : Dial
             {
                 protected override void OnRender(DrawContext context) => context.Fill(new RectF64(0, 0, [|Gain|], 1), ThemeColor.Ink);
+            }
+            """);
+    }
+
+    [TestMethod]
+    public async Task CacheOfTheBaseClass_IsNotReported()
+    {
+        await AnalyzerTest.VerifyAsync(new UnnoticedChangeAnalyzer(), """
+            public abstract class Scale : Visual
+            {
+                protected double Length;
+                protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(Length = context.Constraints.MaxWidth, 1));
+            }
+
+            public sealed class Ruler : Scale
+            {
+                protected override void OnRender(DrawContext context) => context.Fill(new RectF64(0, 0, Length, 1), ThemeColor.Ink);
             }
             """);
     }

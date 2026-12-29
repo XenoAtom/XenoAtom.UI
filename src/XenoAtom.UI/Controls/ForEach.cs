@@ -144,11 +144,21 @@ public sealed class ForEach<T, TKey> : Structure
             _nextVisuals.Add(visual);
         }
 
-        _panel.SetChildren(CollectionsMarshal.AsSpan(_nextVisuals));
-        (_rows, _nextRows) = (_nextRows, _rows);
-        for (var i = 0; i < _nextItems.Count; i++)
+        try
         {
-            _rows[_nextKeys[i]].Item.Value = _nextItems[i];
+            _panel.SetChildren(CollectionsMarshal.AsSpan(_nextVisuals));
+        }
+        finally
+        {
+            // Code of the app that runs when a visual comes or leaves can fail, and then the rows are other ones nevertheless.
+            if (_panel.UntrackedChildren.SequenceEqual(CollectionsMarshal.AsSpan(_nextVisuals)))
+            {
+                (_rows, _nextRows) = (_nextRows, _rows);
+                for (var i = 0; i < _nextItems.Count; i++)
+                {
+                    _rows[_nextKeys[i]].Item.Value = _nextItems[i];
+                }
+            }
         }
     }
 
