@@ -68,7 +68,7 @@ public partial class Window
     internal bool SetFocus(Visual? visual)
     {
         VerifyAccess();
-        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, this)))
+        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this)))
         {
             return false;
         }
@@ -292,6 +292,21 @@ public partial class Window
         for (; visual is not null; visual = visual.Parent)
         {
             visual.IsHovered = true;
+        }
+    }
+
+    /// <summary>Takes the pointer and the keyboard away from a visual that is not visible any more.</summary>
+    internal void ReleaseHidden()
+    {
+        if (_captured is { IsEffectivelyVisible: false } captured)
+        {
+            (_captured, _capturedButton) = (null, PointerButton.None);
+            captured.OnPointerCanceled();
+        }
+
+        if (_focused is { IsEffectivelyVisible: false })
+        {
+            SetFocus(null);
         }
     }
 

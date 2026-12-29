@@ -24,15 +24,15 @@ public abstract partial class Visual : DispatcherObject
 {
     private UnsafeList<Visual> _children = new();
     private int _version;
-    private MeasureRun? _measure;
     private ArrangeRun? _arrange;
     private StyleScope? _ownScope;
 
     /// <summary>Initializes a new instance of the <see cref="Visual"/> class.</summary>
     protected Visual()
     {
-        (Width, Height) = (double.NaN, double.NaN);
-        IsEnabled = true;
+        (Width, Height, Grow, Shrink) = (double.NaN, double.NaN, double.NaN, double.NaN);
+        (MaxWidth, MaxHeight) = (double.PositiveInfinity, double.PositiveInfinity);
+        (IsEnabled, IsVisible) = (true, true);
     }
 
     /// <summary>
@@ -237,13 +237,16 @@ public abstract partial class Visual : DispatcherObject
         }
 
         Scope = _ownScope ?? parentScope;
-        _measure = new MeasureRun(this);
+
+        // The parent starts it with the first place, so what is never shown costs nothing.
         _arrange = new ArrangeRun(this);
-        window.Queue.Enqueue(_arrange);
         if (Parent is null)
         {
-            // Nobody asks the window for its size.
-            window.Queue.Enqueue(_measure);
+            // Nobody asks the window for its size, or gives it a place.
+            window.Queue.Enqueue(_arrange);
+            var measure = new MeasureRun(this, index: 0) { Askers = 1u << MeasureRun.NoAsker };
+            _measures.Add(measure);
+            window.Queue.Enqueue(measure);
         }
 
         for (var i = 0; i < _children.Count; i++)
@@ -269,9 +272,14 @@ public abstract partial class Visual : DispatcherObject
         }
 
         Group = null;
-        _measure!.Dispose();
+        foreach (var measure in _measures.AsSpan())
+        {
+            measure.Dispose();
+        }
+
+        _measures.Clear();
         _arrange!.Dispose();
-        (_measure, _arrange) = (null, null);
+        _arrange = null;
         (Window, Scope, Depth) = (null, null, 0);
     }
 
@@ -296,7 +304,11 @@ public abstract partial class Visual : DispatcherObject
     private void SetScope(StyleScope scope)
     {
         Scope = scope;
-        _measure!.Invalidate();
+        foreach (var measure in _measures.AsSpan())
+        {
+            measure.Invalidate();
+        }
+
         _arrange!.Invalidate();
         Group?.Invalidate();
         foreach (var child in UntrackedChildren)

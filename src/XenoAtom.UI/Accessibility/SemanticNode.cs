@@ -62,7 +62,7 @@ public sealed class SemanticNode
             throw new ArgumentException($"{Visual} does not have the action {action}.", nameof(action));
         }
 
-        if (Visual.Window is null || !Visual.IsEffectivelyEnabled)
+        if (Visual.Window is null || !Visual.IsEffectivelyEnabled || !Visual.IsEffectivelyVisible)
         {
             return false;
         }
@@ -118,6 +118,11 @@ public sealed class SemanticNode
 
     private static void Add(Visual visual, List<SemanticNode> nodes)
     {
+        if (!visual.IsVisible)
+        {
+            return;
+        }
+
         var semantics = default(Semantics);
         visual.Describe(ref semantics);
         if (semantics.Role == Role.None && visual.Name is null)

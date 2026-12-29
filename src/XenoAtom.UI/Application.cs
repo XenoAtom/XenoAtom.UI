@@ -202,6 +202,11 @@ public sealed class Application
     /// <summary>Runs what has changed, and gives the new pictures to the window thread.</summary>
     internal void Frame()
     {
+        for (var i = 0; i < _windows.Count; i++)
+        {
+            _windows[i].ReleaseHidden();
+        }
+
         Queue.Flush();
         foreach (var window in _windows)
         {

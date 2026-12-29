@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Phases;
 /// </summary>
 internal sealed class RecordRun(Window window, Visual root) : Run
 {
-    // Pictures, and the groups between them, in the order in which they are drawn.
+    // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
     private ThemeColor _ink = ThemeColor.Ink;
@@ -41,6 +41,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     /// <param name="ink">The color that it inherits.</param>
     public void Record(Visual visual, PointF64 offset, ThemeColor ink)
     {
+        // Nobody has measured what is in a visual that is not there. A group does not hear of it from those around it.
+        if (!(ReferenceEquals(visual, root) ? visual.IsEffectivelyVisible : visual.IsVisible))
+        {
+            return;
+        }
+
         if (visual.StartsGroup && !ReferenceEquals(visual, root))
         {
             var group = visual.Group!;
@@ -51,11 +57,19 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             }
 
             _open = null;
-            _items.Add(new Item(null, group));
+            _items.Add(new Item(null, group, null));
             return;
         }
 
         var size = visual.Size;
+        var isClipped = visual.ClipToBounds;
+        if (isClipped)
+        {
+            // A group in it draws into pictures of its own, so the clip is around whole pictures.
+            _open = null;
+            _items.Add(new Item(null, null, RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height)));
+        }
+
         if (visual.IsPointerTarget)
         {
             GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual)));
@@ -63,6 +77,11 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
         var context = new DrawContext(this, visual, offset, ink);
         visual.Record(context);
+        if (isClipped)
+        {
+            _open = null;
+            _items.Add(default);
+        }
     }
 
     /// <summary>Adds the pictures of this group and of those below it to a scene.</summary>
@@ -75,9 +94,17 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             {
                 group.AddTo(scene);
             }
+            else if (item.Segment is { } segment)
+            {
+                scene.Add(segment, offset);
+            }
+            else if (item.Clip is { } clip)
+            {
+                scene.PushClip(clip.Offset(new SizeF64(offset.X, offset.Y)));
+            }
             else
             {
-                scene.Add(item.Segment!, offset);
+                scene.PopClip();
             }
         }
     }
@@ -104,7 +131,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (_open is null)
         {
             _open = window.Segments.Rent();
-            _items.Add(new Item(_open, null));
+            _items.Add(new Item(_open, null, null));
         }
 
         return _open;
@@ -121,5 +148,6 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         _open = null;
     }
 
-    private readonly record struct Item(Segment? Segment, RecordRun? Group);
+    /// <summary>One of the three, or none of them for the end of the last clip.</summary>
+    private readonly record struct Item(Segment? Segment, RecordRun? Group, RectF64? Clip);
 }

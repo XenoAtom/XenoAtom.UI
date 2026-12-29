@@ -18,10 +18,9 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class TextBlock : Visual
 {
-    // What the layout was made from.
-    private TextLayout? _layout;
-    private ThemeText _style;
-    private double _maxWidth;
+    // The lines for the last questions, the newest first: a panel asks first without a limit, and then with the width that it can give.
+    private Lines? _newest;
+    private Lines? _older;
 
     /// <summary>Initializes a new instance of the <see cref="TextBlock"/> class.</summary>
     public TextBlock()
@@ -56,7 +55,7 @@ public sealed partial class TextBlock : Visual
     [Bindable]
     public partial ThemeColor Color { get; set; }
 
-    /// <summary>What is drawn. It is written while the text is measured.</summary>
+    /// <summary>What is drawn. It is written when the text gets its size.</summary>
     [Bindable]
     private partial TextLayout? Layout { get; set; }
 
@@ -67,14 +66,10 @@ public sealed partial class TextBlock : Visual
         var style = context.Sizes.GetText(kind);
         var maxWidth = context.Constraints.MaxWidth;
         var text = Source is { } source ? source() : Text;
+        TextLayout layout;
         try
         {
-            if (_layout is null || style != _style || !IsRightFor(_layout, maxWidth) || !TextService.IsSame(text.Characters, _layout.Text, style))
-            {
-                _layout = context.Application.Texts.Create(text.Characters, style, maxWidth);
-                (_style, _maxWidth) = (style, maxWidth);
-                Layout = _layout;
-            }
+            layout = GetLines(context.Application, text.Characters, style, maxWidth);
         }
         finally
         {
@@ -83,9 +78,20 @@ public sealed partial class TextBlock : Visual
 
         return new SizeHints
         {
-            Natural = new SizeF64(_layout.Width, _layout.Height),
-            Baseline = _layout.Lines is [var line, ..] ? line.Baseline : null,
+            Natural = new SizeF64(layout.Width, layout.Height),
+            ShrinkX = 1,
+            Baseline = layout.Lines is [var line, ..] ? line.Baseline : null,
         };
+    }
+
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        // It was measured before, and all answers are from the same text.
+        if (_newest is { } newest)
+        {
+            Layout = GetLines(Window!.Application!, newest.Layout.Text, newest.Style, context.Bounds.Width);
+        }
     }
 
     /// <inheritdoc/>
@@ -104,6 +110,31 @@ public sealed partial class TextBlock : Visual
         semantics.Name = Source is null ? Text : Bind.Layout.Peek()?.Text;
     }
 
-    /// <summary>Gets whether the lines would end at the same places with another width.</summary>
-    private bool IsRightFor(TextLayout layout, double maxWidth) => maxWidth == _maxWidth || (layout.Lines.Length <= 1 && layout.Width <= maxWidth);
+    private TextLayout GetLines(Application application, ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    {
+        if (_newest is { } newest && newest.AreFor(text, style, maxWidth))
+        {
+            return newest.Layout;
+        }
+
+        if (_older is { } older && older.AreFor(text, style, maxWidth))
+        {
+            (_newest, _older) = (older, _newest);
+            return older.Layout;
+        }
+
+        var layout = application.Texts.Create(text, style, maxWidth);
+        (_newest, _older) = (new Lines(layout, style, maxWidth), _newest);
+        return layout;
+    }
+
+    /// <summary>A text in lines, and what they were made from.</summary>
+    private sealed record Lines(TextLayout Layout, ThemeText Style, double MaxWidth)
+    {
+        /// <summary>Gets whether the same text would get the same lines.</summary>
+        public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+            => (maxWidth == MaxWidth || (Layout.Width <= maxWidth && (maxWidth < MaxWidth || Layout.Lines.Length <= 1)))
+                && style == Style
+                && TextService.IsSame(text, Layout.Text, style);
+    }
 }
