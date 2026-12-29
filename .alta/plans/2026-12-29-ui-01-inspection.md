@@ -200,7 +200,8 @@ The overlay, tests, agents and the inspector window read the same log, so they n
 
 - [x] `FrameLog` has two rings of structs, one for each thread, with the last 1,000 entries of a window. The UI thread writes one entry for each scene, the window thread one for each frame, with the number of its scene. They are separate because motion draws one scene many times, and a newer scene can replace one that was never drawn.
 - [x] `GetStatistics` calculates from the entries when somebody reads. Percentiles come from single frames, never from averages.
-- [ ] A group is timed when it is recorded, and measure, arrange and record each as a whole. Today an update of a window has one time. The time of each visual is only measured on request, because the clock then costs more than the work.
+- [x] Measure, arrange and record are timed as a whole. The clock is read only when the step changes.
+- [ ] A group is timed when it is recorded, so the slowest ones have a name. The time of each visual is only measured on request, because the clock then costs more than the work.
 - [ ] The numbers that plan 3 can give now: the refresh rate, missed frames with the step that was late, and an input until its picture is on the display. `WindowView` has `FrameId`, `Timing` and `FrameWasShown` for it.
 - [ ] "Is it quiet?" and "What is there?" of the table: wakes with their reason, windows, visuals, groups and runs.
 - [x] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.
