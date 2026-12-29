@@ -9,18 +9,36 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>What a platform tells about a window. The framework implements it, and the platform calls it on the window thread.</summary>
 public interface IWindowSink
 {
-    /// <summary>The window has another size or another scale.</summary>
+    /// <summary>The window has its first size, another one or another scale.</summary>
     /// <param name="metrics">The new ones.</param>
     void Resized(in WindowMetrics metrics);
 
-    /// <summary>The user has done something.</summary>
+    /// <summary>The window has got or lost the keyboard, was hidden, or fills the display.</summary>
+    /// <param name="state">All that is true now. A window that was just created has none, also when it waits for its first frame.</param>
+    void StateChanged(WindowState state);
+
+    /// <summary>It is time to draw. It answers one <see cref="IPlatformWindow.RequestFrame"/>.</summary>
+    /// <param name="timing">When the frame that is drawn now will be seen.</param>
+    void FrameDue(in FrameTiming timing);
+
+    /// <summary>A frame was seen for the first time. It comes only for one with <see cref="WindowFrame.WantsShown"/>.</summary>
+    /// <param name="frameId">The number of the frame.</param>
+    /// <param name="timing">When it was seen.</param>
+    void FrameShown(long frameId, in FrameTiming timing);
+
+    /// <summary>The user has done something with the pointer or a key.</summary>
     /// <param name="input">What it was.</param>
     void Input(in InputEvent input);
 
-    /// <summary>The user wants to close the window.</summary>
-    void CloseRequested();
+    /// <summary>The user has written a text. The platform must copy it out of memory that the system uses again.</summary>
+    /// <param name="input">The text.</param>
+    void TextInput(in TextInputEvent input);
 
-    /// <summary>The window has lost its pixels, or can be seen again. The last frame has to be presented again.</summary>
+    /// <summary>Somebody wants to close the window. The application decides.</summary>
+    /// <param name="reason">Who wants it.</param>
+    void CloseRequested(CloseReason reason);
+
+    /// <summary>The window has lost its pixels. The last frame has to be presented again.</summary>
     void Exposed();
 
     /// <summary>

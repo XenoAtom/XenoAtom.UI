@@ -33,20 +33,21 @@ public sealed class Application
 
     private readonly List<Window> _windows = [];
     private readonly WindowLoop _windowLoop;
+    private readonly State<SystemSettings> _settings;
     private int _lastNumber;
 
     internal Application(UILoop loop, WindowLoop windowLoop)
     {
         Loop = loop;
         _windowLoop = windowLoop;
-        Queue = new RunQueue(loop.RequestFrame);
-        Queue.LoopDetected += static found => Trace.TraceWarning($"XenoAtom.UI: values change each other without an end. {found}");
+        _settings = new State<SystemSettings>(windowLoop.FirstSettings);
+        Queue = CreateQueue();
         t_current = this;
     }
 
     /// <summary>
     /// Called with an exception of a handler, or of a visual that measures, arranges or draws. With a method here the application goes on, without one
-    /// it ends, and <see cref="Run"/> throws the exception.
+    /// it ends, and <c>Run</c> throws the exception.
     /// </summary>
     public event Action<Exception>? Failed;
 
@@ -56,6 +57,21 @@ public sealed class Application
 
     /// <summary>Gets the way to the UI thread from another one.</summary>
     public Dispatcher Dispatcher => Loop.Dispatcher ?? throw new InvalidOperationException("The application has ended.");
+
+    /// <summary>Gets what the application says about itself. Where the system gives the id, it is in it.</summary>
+    public ApplicationInfo Info => _windowLoop.Application;
+
+    /// <summary>Gets the folders of the application, or <see langword="null"/> when the system or the application gives no id.</summary>
+    public AppIdentity? Identity => _windowLoop.Identity;
+
+    /// <summary>Gets what the window system can do.</summary>
+    public PlatformFeatures Features => _windowLoop.Features;
+
+    /// <summary>Gets the only clock of the application.</summary>
+    public TimeProvider TimeProvider => _windowLoop.TimeProvider;
+
+    /// <summary>Gets what the user has chosen for all applications. What reads it runs again after a change.</summary>
+    public SystemSettings SystemSettings => _settings.Value;
 
     /// <summary>Gets the windows that are open.</summary>
     public IReadOnlyList<Window> Windows => _windows;
@@ -71,6 +87,7 @@ public sealed class Application
 
     internal UILoop Loop { get; }
 
+    /// <summary>Gets the queue for what goes on while a window is hidden, such as its title. All other runs are in the queue of their window.</summary>
     internal RunQueue Queue { get; }
 
     internal StyleScope Scope { get; } = new();
@@ -85,14 +102,24 @@ public sealed class Application
     /// a thread of its own. So a slow handler never stops a window that is moved.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static void Run(IWindowPlatform platform, Func<Window> create)
+    public static void Run(IWindowPlatform platform, Func<Window> create) => Run(platform, new ApplicationInfo(), create);
+
+    /// <summary>Runs an application that says something about itself, until its last window is closed.</summary>
+    /// <param name="platform">The window system, such as <c>Desktop.Vulkan</c>. It is disposed at the end.</param>
+    /// <param name="info">What the application says about itself.</param>
+    /// <param name="create">Creates the first window. It runs on the UI thread, as all other code of the application.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The system knows the application by another id than <see cref="ApplicationInfo.AppId"/>.</exception>
+    public static void Run(IWindowPlatform platform, ApplicationInfo info, Func<Window> create)
     {
         ArgumentNullException.ThrowIfNull(platform);
+        ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(create);
         using (platform)
         {
-            var windows = new WindowLoop(platform);
+            var windows = new WindowLoop(platform, info);
             using var loop = new UILoop(windows, create);
+            windows.Start();
             var thread = new Thread(loop.RunThread) { Name = "XenoAtom.UI", IsBackground = true };
             thread.Start();
             try
@@ -158,7 +185,11 @@ public sealed class Application
     /// <summary>Opens a window.</summary>
     /// <param name="window">The window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The window is open already, or the calling thread is not the UI thread.</exception>
+    /// <exception cref="InvalidOperationException">The window or its owner cannot be opened now, or the calling thread is not the UI thread.</exception>
+    /// <exception cref="PlatformNotSupportedException">The window system has only one window. See <see cref="Features"/>.</exception>
+    /// <remarks>
+    /// The window opens later. When the system cannot create it, <see cref="Failed"/> gets the error, and the window is closed.
+    /// </remarks>
     public void Show(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -168,13 +199,21 @@ public sealed class Application
             throw new InvalidOperationException($"{window} is open already.");
         }
 
-        var size = new SizeF64(Choose(window.Width, 960), Choose(window.Height, 640));
-        var view = new WindowView(window, Loop, _windowLoop, new WindowRequest(window.Title, size));
+        // A window that is still opening counts.
+        if (_windows.Count > 0 && (Features & PlatformFeatures.SeveralWindows) == 0)
+        {
+            throw new PlatformNotSupportedException($"{window} cannot be opened: this window system shows one window at a time.");
+        }
+
+        if (window.Owner is { } owner && !ReferenceEquals(owner.Application, this))
+        {
+            throw new InvalidOperationException($"{owner}, the owner of {window}, is not open.");
+        }
+
+        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner?.View);
         window.Open(this, view);
         _windows.Add(window);
         _windowLoop.Post(view.Create);
-
-        static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
     }
 
     /// <summary>Closes all windows and ends the application.</summary>
@@ -192,10 +231,18 @@ public sealed class Application
 
     internal void Remove(Window window)
     {
-        if (!_windows.Remove(window))
+        if (!_windows.Contains(window))
         {
             return;
         }
+
+        // Those that belong to it go first.
+        while (_windows.FindLast(other => ReferenceEquals(other.Owner, window)) is { } owned)
+        {
+            Remove(owned);
+        }
+
+        _windows.Remove(window);
 
         var view = window.View!;
         window.Leave();
@@ -209,12 +256,35 @@ public sealed class Application
     /// <summary>Runs what has changed, and gives the new pictures to the window thread.</summary>
     internal void Frame()
     {
-        Queue.Flush();
-        foreach (var window in _windows)
+        var isDone = false;
+        try
         {
-            window.Publish();
+            Queue.Flush();
+            foreach (var window in _windows)
+            {
+                window.Frame();
+            }
+
+            isDone = true;
+        }
+        finally
+        {
+            if (!isDone)
+            {
+                // The windows after the one that has failed still wait, and their queues do not ask a second time.
+                Loop.RequestFrame();
+            }
         }
     }
+
+    internal RunQueue CreateQueue()
+    {
+        var queue = new RunQueue(Loop.RequestFrame);
+        queue.LoopDetected += static found => Trace.TraceWarning($"XenoAtom.UI: values change each other without an end. {found}");
+        return queue;
+    }
+
+    internal void ChangeSettings(in SystemSettings settings) => _settings.Value = settings;
 
     /// <summary>Gets a number for a visual that comes into a window for the first time.</summary>
     internal int TakeNumber() => ++_lastNumber;

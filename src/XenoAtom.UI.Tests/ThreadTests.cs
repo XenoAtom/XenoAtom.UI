@@ -269,7 +269,7 @@ public sealed class ThreadTests
             window.Sink.Input(new InputEvent { Kind = InputEventKind.PointerReleased, Position = position, Button = PointerButton.Left });
         });
 
-        public void Close() => Do(static window => window.Sink.CloseRequested());
+        public void Close() => Do(static window => window.Sink.CloseRequested(CloseReason.User));
 
         public void Until(Func<bool> condition) => Assert.IsTrue(SpinWait.SpinUntil(condition, s_timeout), $"It does not happen. {_failure}");
 
@@ -283,7 +283,7 @@ public sealed class ThreadTests
         {
             while (WindowThread.IsAlive && Platform.Windows.Count > 0)
             {
-                Platform.Post(() => Platform.Windows.FirstOrDefault()?.Sink.CloseRequested());
+                Platform.Post(() => Platform.Windows.FirstOrDefault()?.Sink.CloseRequested(CloseReason.User));
                 WindowThread.Join(10);
             }
 
@@ -312,6 +312,12 @@ public sealed class ThreadTests
         {
             _events.Enqueue(action);
             _signal.Set();
+        }
+
+        public PlatformFeatures Features => PlatformFeatures.SeveralWindows;
+
+        public void Start(IPlatformSink sink)
+        {
         }
 
         public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
@@ -354,12 +360,28 @@ public sealed class ThreadTests
 
         public WindowMetrics Metrics { get; private set; } = GetMetrics(request.Size);
 
-        public void SetTitle(string title) => Title = title;
+        WindowMetrics? IPlatformWindow.Metrics => Metrics;
 
-        public PresentResult Present(PictureRecorder frame, Color background)
+        public void Update(in WindowRequest newRequest) => Title = newRequest.Title;
+
+        public void SetState(WindowState state) => sink.StateChanged(state);
+
+        public void Activate() => sink.StateChanged(WindowState.Active);
+
+        public void RequestFrame() => platform.Post(() => sink.FrameDue(default));
+
+        public void SetCursor(CursorShape cursor)
+        {
+        }
+
+        public void SetTextInput(in TextInputRequest? textRequest)
+        {
+        }
+
+        public PresentResult Present(in WindowFrame frame)
         {
             _frame.Clear();
-            _frame.Draw(frame);
+            _frame.Draw(frame.Picture);
             platform.CountFrame();
             return PresentResult.Shown;
         }

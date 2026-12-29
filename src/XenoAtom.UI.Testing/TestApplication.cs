@@ -145,6 +145,14 @@ public sealed class TestApplication : IDisposable
         Turn();
     }
 
+    /// <summary>Tells the window how it is shown, as the system does: whether it has the keyboard, is hidden or covered.</summary>
+    /// <param name="state">All that is true now.</param>
+    public void ChangeState(WindowState state)
+    {
+        _platform.ChangeState(state);
+        Turn();
+    }
+
     /// <summary>Counts the bytes that the application allocates for something that a user does again and again.</summary>
     /// <param name="action">What the user does. It runs a few times before the bytes count, so that all memory that is used again is there.</param>
     /// <returns>The bytes that events, layout and drawing have allocated. What the action itself allocates does not count.</returns>

@@ -40,7 +40,7 @@ internal sealed class VulkanSurfaces : WindowSurfaces
 
         public Surface(VulkanGraphics graphics, nint window) => _presenter = new VulkanPresenter(graphics, GetSource(window));
 
-        public override PresentResult Present(PictureRecorder frame, Color background, in WindowMetrics metrics) => _presenter.Present(frame, background, metrics);
+        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics) => _presenter.Present(frame, metrics);
 
         public override void Invalidate() => _presenter.Invalidate();
 

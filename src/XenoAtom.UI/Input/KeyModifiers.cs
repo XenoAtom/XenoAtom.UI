@@ -22,4 +22,7 @@ public enum KeyModifiers
 
     /// <summary>The key of the system: the Windows key, Command on a Mac, or Super.</summary>
     System = 8,
+
+    /// <summary>The right Alt key where it writes other characters. Then <see cref="Control"/> and <see cref="Alt"/> are not set because of it.</summary>
+    AltGr = 16,
 }

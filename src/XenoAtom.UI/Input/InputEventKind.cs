@@ -19,6 +19,9 @@ public enum InputEventKind
     /// <summary>A button of the pointer went up.</summary>
     PointerReleased,
 
+    /// <summary>A wheel was turned, or fingers scroll on a touch pad.</summary>
+    PointerScrolled,
+
     /// <summary>The pointer is not over the window any more.</summary>
     PointerLeft,
 
@@ -31,9 +34,15 @@ public enum InputEventKind
     /// <summary>A key went up.</summary>
     KeyUp,
 
-    /// <summary>The window has got the keyboard.</summary>
-    Activated,
+    /// <summary>Something that the user drags has come over the window.</summary>
+    DragEntered,
 
-    /// <summary>The window has lost the keyboard.</summary>
-    Deactivated,
+    /// <summary>It is at another place of the window.</summary>
+    DragMoved,
+
+    /// <summary>It has left the window, or the user has canceled.</summary>
+    DragLeft,
+
+    /// <summary>The user has let it go over the window.</summary>
+    Dropped,
 }

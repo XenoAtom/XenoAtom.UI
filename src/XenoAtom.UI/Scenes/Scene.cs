@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Collections;
+using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Scenes;
 
@@ -19,8 +20,11 @@ internal sealed class Scene
 
     public Color Background { get; private set; }
 
-    /// <summary>Gets the number of the <see cref="Hosting.WindowMetrics"/> for which the layout was made.</summary>
+    /// <summary>Gets the number of the <see cref="Metrics"/>.</summary>
     public long MetricsVersion { get; private set; }
+
+    /// <summary>Gets the metrics for which the layout was made.</summary>
+    public WindowMetrics Metrics { get; private set; }
 
     /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
     public long Number { get; private set; }
@@ -29,7 +33,7 @@ internal sealed class Scene
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
 
     /// <summary>Starts a new scene in the memory of an old one.</summary>
-    public void Reset(Color background, long metricsVersion, long number)
+    public void Reset(Color background, in WindowMetrics metrics, long metricsVersion, long number)
     {
         foreach (ref readonly var node in _nodes.AsSpan())
         {
@@ -38,6 +42,7 @@ internal sealed class Scene
 
         _nodes.Clear();
         Background = background;
+        Metrics = metrics;
         MetricsVersion = metricsVersion;
         Number = number;
     }

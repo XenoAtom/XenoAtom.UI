@@ -11,14 +11,22 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
 {
     public InputEvent Input { get; init; }
 
+    public TextInputEvent Text { get; init; }
+
     public WindowMetrics Metrics { get; init; }
 
     public long MetricsVersion { get; init; }
+
+    public WindowState State { get; init; }
+
+    public CloseReason CloseReason { get; init; }
 }
 
 internal enum UIMessageKind
 {
     Input,
+    TextInput,
     Resized,
+    StateChanged,
     CloseRequested,
 }

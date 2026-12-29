@@ -6,7 +6,7 @@ namespace XenoAtom.UI.Hosting;
 
 /// <summary>
 /// Runs an application on one thread, together with its window system. This is for tests, for a system where a second thread is too much, and for a
-/// program with a loop of its own. Others call <see cref="Application.Run"/>.
+/// program with a loop of its own. Others call <c>Application.Run</c>.
 /// </summary>
 public sealed class ApplicationRunner : IDisposable
 {
@@ -19,16 +19,28 @@ public sealed class ApplicationRunner : IDisposable
     /// <param name="platform">The window system. It is disposed together with the runner.</param>
     /// <param name="create">Creates the first window.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public ApplicationRunner(IWindowPlatform platform, Func<Window> create)
+    public ApplicationRunner(IWindowPlatform platform, Func<Window> create) : this(platform, new ApplicationInfo(), create)
+    {
+    }
+
+    /// <summary>Starts an application that says something about itself, and creates its first window.</summary>
+    /// <param name="platform">The window system. It is disposed together with the runner.</param>
+    /// <param name="info">What the application says about itself.</param>
+    /// <param name="create">Creates the first window.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The system knows the application by another id, or the first window needs what the platform cannot do.</exception>
+    public ApplicationRunner(IWindowPlatform platform, ApplicationInfo info, Func<Window> create)
     {
         ArgumentNullException.ThrowIfNull(platform);
+        ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(create);
         _platform = platform;
-        _windows = new WindowLoop(platform);
+        _windows = new WindowLoop(platform, info);
         _ui = new UILoop(_windows, create);
         _windows.SingleThreadLoop = _ui;
         try
         {
+            _windows.Start();
             _ui.Open();
         }
         catch

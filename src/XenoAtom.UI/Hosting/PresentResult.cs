@@ -7,14 +7,21 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>What has become of a frame.</summary>
 public enum PresentResult
 {
-    /// <summary>The window shows it. When it is the same as the last one, nothing was done.</summary>
+    /// <summary>
+    /// The window has it. When it looks the same as the last one, nothing was done, except for a frame with <see cref="WindowFrame.WantsShown"/>.
+    /// Whether a person has seen it, only <see cref="IWindowSink.FrameShown"/> tells.
+    /// </summary>
     Shown,
 
-    /// <summary>The window has changed meanwhile. The same frame has to be presented again.</summary>
+    /// <summary>The window has changed meanwhile. The same frame is presented once more at once, and after a second time at the next <see cref="IWindowSink.FrameDue"/>.</summary>
     Again,
 
+    /// <summary>All images of the window wait for the display. The frame is presented again at the next <see cref="IWindowSink.FrameDue"/>.</summary>
+    Later,
+
     /// <summary>
-    /// The window cannot show it now: it is minimized or covered, or all its images wait for the screen. The platform calls <see cref="IWindowSink.Exposed"/> when it can, and gets the newest frame then.
+    /// Nobody can see the window. The platform calls <see cref="IWindowSink.StateChanged"/> or <see cref="IWindowSink.Exposed"/> when somebody can, and gets
+    /// the newest frame then.
     /// </summary>
     Hidden,
 }
