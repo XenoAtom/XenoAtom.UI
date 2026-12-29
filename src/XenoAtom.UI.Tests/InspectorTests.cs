@@ -121,6 +121,61 @@ public sealed class InspectorTests
     }
 
     [TestMethod]
+    public void BehindADialog_NothingCanBeDone()
+    {
+        var clicks = 0;
+        var (behind, inside, above) = (Create("behind"), Create("inside"), Create("above"));
+        using var app = new TestApplication(() => new Window("Test") { Content = behind });
+        var dialog = new Layer { Content = inside, IsModal = true };
+        var menu = new Layer { Content = above, Anchor = inside };
+        dialog.Open(app.Window);
+        menu.Open(inside);
+        app.Turn();
+        Assert.IsFalse(Press(behind));
+        Assert.IsTrue(Press(inside));
+        Assert.IsTrue(Press(above));
+        Assert.AreEqual(2, clicks);
+        Assert.IsTrue(app.Inspector.Capture(default).Nodes.Single(static node => node.Role == Role.Dialog).States.HasFlag(SemanticStates.Modal));
+        dialog.Close();
+        Assert.IsTrue(Press(behind));
+
+        Button Create(string name) => new Button(name).Click(() => clicks++);
+        bool Press(Visual visual) => app.Inspector.Perform(app.Inspector.GetNode(visual), SemanticActions.Press, ActionOrigin.Test);
+    }
+
+    [TestMethod]
+    public void ATooltip_IsNoPartOfTheName()
+    {
+        var button = new Button("Save");
+        using var app = new TestApplication(() => new Window("Test") { Content = button });
+        new Layer { Content = "Writes the file", Anchor = button }.Open(button);
+        app.Turn();
+        Assert.AreEqual("""
+            Window "Test"
+              Button "Save"
+                Text "Writes the file"
+            """.ReplaceLineEndings("\n"), app.Window.GetSemanticTree().ToString());
+        var other = new Button("Other");
+        new Layer { Content = other, Anchor = button }.Open(button);
+        new Layer { Content = "Another file", Anchor = other }.Open(other);
+        new Layer { Content = "Last", Anchor = button }.Open(button);
+        app.Turn();
+        Assert.AreEqual("""
+            Window "Test"
+              Button "Save"
+                Text "Writes the file"
+                Button "Other"
+                  Text "Another file"
+                Text "Last"
+            """.ReplaceLineEndings("\n"), app.Window.GetSemanticTree().ToString());
+        var icon = new Button(new Probe(8, 8));
+        app.Window.Content = icon;
+        new Layer { Content = "Writes the file", Anchor = icon }.Open(icon);
+        app.Turn();
+        Assert.IsNull(app.Window.GetSemanticTree().Nodes[1].Name);
+    }
+
+    [TestMethod]
     public void Perform_GivesValueAndOrigin()
     {
         var field = new Described

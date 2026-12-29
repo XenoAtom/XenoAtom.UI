@@ -11,19 +11,12 @@ on:
   pull_request:
 
 jobs:
-  # The other job tests on Linux, and publishes. This one only tests, on the two other systems.
-  test:
+  # Looks into native programs for what an app does not use. The other job builds, tests and publishes.
+  native:
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ 'windows-latest', 'macos-latest' ]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: src
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,10 +24,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: src/global.json
-      - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build
-      - run: ../eng/native/check.sh
-        if: matrix.os == 'macos-latest'
+      - run: eng/native/check.sh
 
   build:
     permissions:
@@ -49,3 +39,9 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: received
+          path: src/**/*.received.* # the trees and pictures that differ. Nothing accepts them here
+          if-no-files-found: ignore

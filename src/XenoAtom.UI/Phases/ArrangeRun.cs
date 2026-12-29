@@ -27,11 +27,17 @@ internal sealed class ArrangeRun(Visual visual) : Run
 
     protected override void Execute()
     {
-        visual.Window?.Frames?.Arranged(visual);
         visual.ForgetAnswersFor(MeasureRun.ArrangeAsker);
         if (visual.IsVisible)
         {
-            visual.ArrangeChildren(new ArrangeContext(visual));
+            visual.Window?.Frames?.Arranged(visual);
+            try
+            {
+                visual.ArrangeChildren(new ArrangeContext(visual));
+            }
+            catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+            {
+            }
         }
     }
 

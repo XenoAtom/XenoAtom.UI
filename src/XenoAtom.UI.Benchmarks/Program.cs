@@ -8,15 +8,16 @@ using System.Runtime.InteropServices;
 using XenoAtom.UI;
 using XenoAtom.UI.Benchmarks;
 using XenoAtom.UI.Controls;
-using XenoAtom.UI.Testing;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 
-// Measures what a change costs from the write of a value to the scene. The time has both threads of an app on one, so it is a little more than the
-// UI thread alone.
+// Measures what a change costs, with both threads of an app on one. "Update" is the time in which the UI thread measures, arranges and records. "Frame" is the time of the window
+// thread, which draws into a recorder here and not into a window. "All" has both, and the write of the value and the scene between them.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine($"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}");
 Console.WriteLine();
-Console.WriteLine($"| Change | Median | p99 | Allocated | Times |");
-Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: |");
+Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
+Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 
 Benchmark.Run("One text of 10,000 visuals, same size", 5000, static () =>
 {
@@ -64,7 +65,7 @@ Benchmark.Run("One row of 1,000 moves", 1000, static () =>
     return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), _ => rows.Move(0, 999));
 });
 
-static (Visual, Action<TestApplication>) CreateRows(Action<TestApplication, int> change)
+static (Visual, Action<BenchmarkApplication>) CreateRows(Action<BenchmarkApplication, int> change)
 {
     var rows = Enumerable.Range(0, 1000).Select(static row => new HStack([.. Enumerable.Range(0, 7).Select(column => new TextBlock($"{row * column}")), new Button("Stop")]).Spacing(4));
     var i = 0;
@@ -73,13 +74,45 @@ static (Visual, Action<TestApplication>) CreateRows(Action<TestApplication, int>
 
 namespace XenoAtom.UI.Benchmarks
 {
+    /// <summary>An application with one window, whose two threads take turns on this one.</summary>
+    internal sealed class BenchmarkApplication : IDisposable
+    {
+        private readonly BenchmarkPlatform _platform = new();
+        private readonly ApplicationRunner _runner;
+
+        public BenchmarkApplication(Window window)
+        {
+            Window = window;
+            _runner = new ApplicationRunner(_platform, () => window);
+            Application = Application.Current;
+            Turn();
+        }
+
+        public Application Application { get; }
+
+        public Window Window { get; }
+
+        public void Resize(SizeF64 size) => _platform.Resize(size);
+
+        public void Turn()
+        {
+            do
+            {
+                _runner.Turn();
+            }
+            while (_platform.HasWork);
+        }
+
+        public void Dispose() => _runner.Dispose();
+    }
+
     /// <summary>Does the same change again and again.</summary>
     internal static class Benchmark
     {
-        public static void Run(string name, int count, Func<(Visual Content, Action<TestApplication> Change)> create)
+        public static void Run(string name, int count, Func<(Visual Content, Action<BenchmarkApplication> Change)> create)
         {
             var (content, change) = create();
-            using var app = new TestApplication(() => new Window("Benchmark") { Width = 800, Height = 600, Content = content });
+            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = 800, Height = 600, Content = content });
             var times = new double[count];
             for (var i = 0; i < (count / 5) + 10; i++)
             {
@@ -99,7 +132,19 @@ namespace XenoAtom.UI.Benchmarks
 
             allocated = (GC.GetAllocatedBytesForCurrentThread() - allocated) / count;
             Array.Sort(times);
-            Console.WriteLine($"| {name} | {times[count / 2]:N1} µs | {times[count * 99 / 100]:N1} µs | {allocated:N0} bytes | {count:N0} |");
+
+            // In a pass of its own, because who listens costs something too.
+            var log = AppInspector.Get(app.Application).Frames;
+            using var listener = log.Listen();
+            for (var i = 0; i < Math.Min(count, 900); i++)
+            {
+                change(app);
+                app.Turn();
+            }
+
+            var statistics = log.GetStatistics(app.Window, TimeSpan.FromHours(1));
+            var (layout, frame) = (statistics.UpdateTime, statistics.FrameTime);
+            Console.WriteLine($"| {name} | {layout.P50.TotalMicroseconds:N1} µs | {layout.P99.TotalMicroseconds:N1} µs | {frame.P50.TotalMicroseconds:N1} µs | {times[count / 2]:N1} µs | {times[count * 99 / 100]:N1} µs | {allocated:N0} bytes | {count:N0} |");
         }
     }
 }

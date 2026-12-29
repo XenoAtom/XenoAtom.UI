@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Inspection;
 public sealed class AppInspector
 {
     private readonly Application _application;
-    private readonly List<(PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion)> _waiting = [];
+    private readonly List<WaitingPicture> _waiting = [];
 
     private AppInspector(Application application) => (_application, Frames) = (application, new FrameLog(application));
 
@@ -104,7 +104,7 @@ public sealed class AppInspector
     /// <param name="target">The visual.</param>
     /// <param name="action">One of its <see cref="UINode.Actions"/>.</param>
     /// <param name="origin">Who asks.</param>
-    /// <returns>Whether it was done. It is not when the visual has left its window, cannot be used now, or refuses.</returns>
+    /// <returns>Whether it was done. It is not when the visual has left its window, is behind a dialog, cannot be used now, or refuses.</returns>
     /// <exception cref="ArgumentException">The visual does not have this action, or the action needs a value.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool Perform(NodeRef target, SemanticActions action, in ActionOrigin origin) => Perform(target, action, value: null, origin);
@@ -114,7 +114,7 @@ public sealed class AppInspector
     /// <param name="action">One of its <see cref="UINode.Actions"/>.</param>
     /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>.</param>
     /// <param name="origin">Who asks.</param>
-    /// <returns>Whether it was done. It is not when the visual has left its window, cannot be used now, or refuses, for example because of the value.</returns>
+    /// <returns>Whether it was done. It is not when the visual has left its window, is behind a dialog, cannot be used now, or refuses, for example because of the value.</returns>
     /// <exception cref="ArgumentException">The visual does not have this action, or the value is missing or not expected.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin)
@@ -134,12 +134,14 @@ public sealed class AppInspector
             return false;
         }
 
-        if ((SnapshotBuilder.Describe(visual).Actions & action) == 0)
+        var semantics = SnapshotBuilder.Describe(visual);
+        if ((semantics.Actions & action) == 0)
         {
-            throw new ArgumentException($"{visual} does not have the action {action}.", nameof(action));
+            throw new ArgumentException($"{visual.GetType().Name} does not have the action {action}.", nameof(action));
         }
 
-        return visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && visual.OnAction(new SemanticRequest(action, value, origin));
+        return (semantics.States & SemanticStates.Disabled) == 0 && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && !visual.Window!.IsBehindModalLayer(visual)
+            && visual.OnAction(new SemanticRequest(action, value, origin));
     }
     /// <summary>Tells what a developer asks about one visual.</summary>
     /// <param name="target">The visual.</param>
@@ -172,7 +174,7 @@ public sealed class AppInspector
 
         if (SnapshotBuilder.IsSecret(visual))
         {
-            throw new InvalidOperationException($"{visual} is a secret, so its properties are neither read nor set by name.");
+            throw new InvalidOperationException($"{visual.GetType().Name} is a secret, so its properties are neither read nor set by name.");
         }
 
         PropertySetter.Set(visual, property, value);
@@ -187,7 +189,8 @@ public sealed class AppInspector
     /// <returns>The picture, or why there is none.</returns>
     /// <remarks>
     /// It draws on the UI thread, and a large picture takes a while. <see cref="RenderAsync"/> does not hold it up. The same request gives the same pixels.
-    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255.
+    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255. In a handler that has already removed visuals,
+    /// a part of the last scene can be missing.
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// A number of the request makes no sense, the picture would have more than <see cref="PictureRequest.MaxPixels"/>, or the request names no window and
@@ -217,30 +220,36 @@ public sealed class AppInspector
         PictureDrawing.Verify(request);
         cancellationToken.ThrowIfCancellationRequested();
         var completion = new TaskCompletionSource<PictureDrawing>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await _application.Dispatcher.InvokeAsync(() => Wait(request, completion)).WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _application.Dispatcher.InvokeAsync(() => Wait(new WaitingPicture(request, completion, cancellationToken))).WaitAsync(cancellationToken).ConfigureAwait(false);
         var drawing = await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         return await Task.Run(drawing.Draw, cancellationToken).ConfigureAwait(false);
     }
 
-    private void Wait(in PictureRequest request, TaskCompletionSource<PictureDrawing> completion)
+    private void Wait(WaitingPicture picture)
     {
         if (_waiting.Count == 0)
         {
-            _application.TurnEnded += CopyScenes;
+            _application.SceneIsReady += CopyScenes;
             _application.Ended += CancelWaiting;
 
             // The turn that runs can be the one of a handler, or none.
             _application.Dispatcher.Post(static () => { });
         }
 
-        _waiting.Add((request, completion));
+        _waiting.Add(picture);
     }
 
     /// <summary>At the end of a turn the scene has all that has changed.</summary>
     private void CopyScenes()
     {
-        foreach (var (request, completion) in TakeWaiting())
+        foreach (var (request, completion, cancellationToken) in TakeWaiting())
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                completion.TrySetCanceled(cancellationToken);
+                continue;
+            }
+
             try
             {
                 // A window that nobody can see was left out in the turn.
@@ -256,15 +265,15 @@ public sealed class AppInspector
 
     private void CancelWaiting()
     {
-        foreach (var (_, completion) in TakeWaiting())
+        foreach (var (_, completion, _) in TakeWaiting())
         {
             completion.TrySetCanceled();
         }
     }
 
-    private (PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion)[] TakeWaiting()
+    private WaitingPicture[] TakeWaiting()
     {
-        _application.TurnEnded -= CopyScenes;
+        _application.SceneIsReady -= CopyScenes;
         _application.Ended -= CancelWaiting;
         var waiting = _waiting.ToArray();
         _waiting.Clear();
@@ -284,4 +293,6 @@ public sealed class AppInspector
             ? window
             : throw new ArgumentException($"The app has {_application.Windows.Count} windows. Name one as the target.", nameof(request));
     }
+
+    private readonly record struct WaitingPicture(PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion, CancellationToken CancellationToken);
 }

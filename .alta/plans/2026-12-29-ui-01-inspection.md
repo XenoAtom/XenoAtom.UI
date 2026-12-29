@@ -88,7 +88,7 @@ public readonly record struct PictureRequest
 - [x] `NodeRef` and `Visual.Id`. Two equal ids in a window are reported in `UISnapshot.DuplicateIds`. The lookup by number knows only what is in a tree, so it keeps nothing alive.
 - [x] `UISnapshot` of both trees: scene, window, focus, help and errors. It has limits, tells what it left out, and how many items a list has. `TurnEnded` is a signal after each turn in which something ran, also when nothing was drawn. It cannot know whether a value changed before XenoAtom.Reactive tells of writes, so who waits compares two snapshots.
 - [x] `Perform` runs an action that the node offers. A node that is gone or disabled refuses it. `ActionOrigin` says who asks: a test, an agent or a screen reader. It can carry a number with which the window system vouches that a person has just pressed a key for it. Without this number the action is `IsFromProgram`. `Visual.OnAction` gets a `SemanticRequest` with the value and the origin, and returns whether it was done.
-- [ ] A node behind a dialog refuses each action. Needs the dialogs of plan 6, and `SemanticStates.Modal`.
+- [x] A node behind a modal layer refuses each action.
 - [ ] The version of a `NodeRef` also changes when a visual shows another item. Needs the lists of plan 13.
 - [x] **Roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**. Plan 11 maps them to AccessKit (`Press` → `Click`).
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
@@ -154,7 +154,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
 - [ ] "Where from" goes on through each `Computed` and `Command.CanExecute`, up to the values that somebody has written. Two answers find many faults: "the function reads nothing that can change", and "the command is still running".
-- [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works.
+- [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works. A picture covers it, unless the caller asks with `ShowSecrets`.
 
 ## 3. Why did this happen?
 

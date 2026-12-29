@@ -28,6 +28,12 @@ public readonly record struct PictureRequest
     /// <summary>Gets the pixels in one unit, or 0 for those of the window. Text is sharp with each.</summary>
     public double Scale { get; init; }
 
+    /// <summary>
+    /// Gets whether the picture shows what is in a secret, see <see cref="Accessibility.Semantics.IsSecret"/>. By default it is covered, together with what lies
+    /// over it.
+    /// </summary>
+    public bool ShowSecrets { get; init; }
+
     /// <summary>Gets whether the picture has a frame around each node of the semantic tree, with its number.</summary>
     public bool ShowNumbers { get; init; }
 }

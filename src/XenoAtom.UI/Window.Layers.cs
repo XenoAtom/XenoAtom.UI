@@ -17,13 +17,16 @@ public partial class Window
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
     private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
 
+    /// <summary>Gets whether a visual cannot be used, because a dialog has to be answered first.</summary>
+    internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
+
     /// <summary>Adds all pictures of the window to a scene: its content, and the layers above it.</summary>
     internal void AddTo(Scene scene)
     {
-        Group!.AddTo(scene);
+        Group!.AddTo(scene, default);
         foreach (var layer in _layers)
         {
-            layer.Group?.AddTo(scene);
+            layer.Group?.AddTo(scene, layer.GetPositionInWindow());
         }
     }
 

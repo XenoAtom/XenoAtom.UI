@@ -50,6 +50,9 @@ public sealed class Application
     /// Called with an exception of a handler, or of a visual that measures, arranges or draws. With a method here the application goes on, without one
     /// it ends, and <c>Run</c> throws the exception.
     /// </summary>
+    /// <remarks>
+    /// It is also called for a <see cref="Controls.Component"/> that has failed and shows this in its place. Then the application goes on in any case.
+    /// </remarks>
     public event Action<Exception>? Failed;
 
     /// <summary>Gets the application of the calling thread.</summary>
@@ -79,6 +82,9 @@ public sealed class Application
 
     /// <summary>Gets the theme of the application. A window or a visual can use another one.</summary>
     public Theme Theme => Scope.Theme;
+
+    /// <summary>Called at the end of a turn, before <see cref="TurnEnded"/>: each scene has all that has changed. Who listens must not throw.</summary>
+    internal event Action? SceneIsReady;
 
     /// <summary>Called after a turn in which something ran.</summary>
     internal event Action? TurnEnded;
@@ -300,7 +306,21 @@ public sealed class Application
     /// <summary>Gets a number for a visual that comes into a window for the first time.</summary>
     internal int TakeNumber() => ++_lastNumber;
 
-    internal void EndTurn() => TurnEnded?.Invoke();
+    internal void EndTurn()
+    {
+        SceneIsReady?.Invoke();
+        foreach (var handler in Delegate.EnumerateInvocationList(TurnEnded))
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception exception) when (Report(exception))
+            {
+                // The others hear of the turn too.
+            }
+        }
+    }
 
     /// <summary>Tells the application about an exception.</summary>
     /// <returns>Whether the application goes on.</returns>
@@ -315,12 +335,20 @@ public sealed class Application
         return true;
     }
 
+    /// <summary>Tells the application about a part of a window that has failed, after the frame that runs now.</summary>
+    internal void ReportPart(Exception exception, string part)
+    {
+        Trace.TraceError($"XenoAtom.UI: {part} has failed. {exception}");
+        Dispatcher.Post(() => Report(exception));
+    }
+
     /// <summary>The end on the UI thread, also after an exception.</summary>
     internal void Release()
     {
         foreach (var window in _windows)
         {
             _windowLoop.Post(window.View!.Destroy);
+            window.Frames = null;
         }
 
         _windows.Clear();
