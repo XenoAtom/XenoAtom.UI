@@ -91,6 +91,27 @@ public sealed class TestingActionTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AWindowThatClosesWhileAButtonIsDown_EndsTheClick(bool isLast)
+    {
+        using var app = new TestApplication(static () => new Window("Main"));
+        var pad = new Pad { Name = "Pad" };
+        var second = new Window("Second") { Content = pad };
+        pad.Pressed = second.Close;
+        app.Application.Show(second);
+        var node = app.FindWindow("Second").Find(Role.Group, "Pad");
+        if (isLast)
+        {
+            app.Window.Close();
+        }
+
+        node.DoubleClick();
+        Assert.AreEqual("Moved Pressed Left", string.Join(' ', pad.Take()));
+        Assert.AreEqual(!isLast, app.IsRunning);
+    }
+
+    [TestMethod]
     public void Pointer_SendsWhatAPersonDoes()
     {
         var pad = new Pad { Width = 100, Height = 100, Name = "Pad" };
@@ -254,6 +275,8 @@ public sealed class TestingActionTests
 
         public PointF64 Last { get; private set; }
 
+        public Action? Pressed { get; set; }
+
         protected internal override bool IsPointerTarget => true;
 
         public List<string> Take()
@@ -267,6 +290,7 @@ public sealed class TestingActionTests
         {
             CapturePointer();
             Add(e, $"Pressed {e.Button}");
+            Pressed?.Invoke();
         }
 
         protected internal override void OnPointerMoved(ref PointerEvent e) => Add(e, "Moved");

@@ -123,7 +123,11 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
     protected override void Execute()
     {
-        window.Frames?.Recorded();
+        if (root.IsEffectivelyVisible)
+        {
+            window.Frames?.Recorded();
+        }
+
         ReleaseSegments();
         window.InvalidateScene();
         if (ReferenceEquals(root, window))

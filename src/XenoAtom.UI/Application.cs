@@ -9,6 +9,7 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI;
@@ -34,6 +35,9 @@ public sealed class Application
     private static Application? t_current;
 
     private readonly List<Window> _windows = [];
+
+    // It counts the windows that were removed.
+    private int _changes;
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
     private int _lastNumber;
@@ -89,6 +93,9 @@ public sealed class Application
 
     /// <summary>Called after a turn in which something ran.</summary>
     internal event Action? TurnEnded;
+
+    /// <summary>Gets or sets who wants a copy of each new scene, before the window thread gets it.</summary>
+    internal Action<Window, Scene>? SceneIsMade { get; set; }
 
     /// <summary>Called when the application ends.</summary>
     internal event Action? Ended;
@@ -225,12 +232,34 @@ public sealed class Application
         }
 
         var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner?.View);
-        window.Open(this, view);
+
+        // It counts from here on, because its visuals can open and close windows while they come into it.
         _windows.Add(window);
         _windowLoop.Post(view.Create);
+        window.IsOpening = true;
+        try
+        {
+            window.Open(this, view);
+        }
+        catch
+        {
+            window.IsOpening = false;
+            RemoveOwned(window);
+            _windows.Remove(window);
+            _changes++;
+            _windowLoop.Post(view.Destroy);
+            throw;
+        }
+
+        window.IsOpening = false;
         if (window.IsModal)
         {
             window.Owner?.OnModalOpened();
+        }
+
+        if (window.HasToClose)
+        {
+            Remove(window);
         }
     }
 
@@ -249,26 +278,61 @@ public sealed class Application
 
     internal void Remove(Window window)
     {
-        if (!_windows.Contains(window))
+        if (!_windows.Contains(window) || window.IsClosing)
         {
             return;
         }
 
-        // Those that belong to it go first.
-        while (_windows.FindLast(other => ReferenceEquals(other.Owner, window)) is { } owned)
+        if (window.IsOpening)
         {
-            Remove(owned);
+            window.HasToClose = true;
+            return;
         }
 
+        // A visual that leaves can close other windows, or fail. The window goes in each case, and the first error comes at the end.
+        window.IsClosing = true;
+        var error = RemoveOwned(window);
         _windows.Remove(window);
-
+        _changes++;
         var view = window.View!;
-        window.Leave();
+        try
+        {
+            window.Leave();
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
+        window.IsClosing = false;
         _windowLoop.Post(view.Destroy);
         if (_windows.Count == 0)
         {
             Loop.End();
         }
+
+        error?.Throw();
+    }
+
+    /// <summary>Closes the windows that belong to another one, the last one first.</summary>
+    /// <returns>The first error.</returns>
+    private ExceptionDispatchInfo? RemoveOwned(Window window)
+    {
+        ExceptionDispatchInfo? error = null;
+        while (_windows.FindLast(other => ReferenceEquals(other.Owner, window) && !other.IsClosing) is { } owned)
+        {
+            try
+            {
+                owned.IsOpening = false;
+                Remove(owned);
+            }
+            catch (Exception exception)
+            {
+                error ??= ExceptionDispatchInfo.Capture(exception);
+            }
+        }
+
+        return error;
     }
 
     /// <summary>Runs what has changed, and gives the new pictures to the window thread.</summary>
@@ -278,18 +342,20 @@ public sealed class Application
         try
         {
             Queue.Flush();
-            foreach (var window in _windows)
+            var changes = _changes;
+            for (var i = 0; i < _windows.Count; i++)
             {
-                window.Frame();
+                _windows[i].Frame();
             }
 
-            isDone = true;
+            // When a window was closed meanwhile, another one can have been left out.
+            isDone = changes == _changes;
         }
         finally
         {
             if (!isDone)
             {
-                // The windows after the one that has failed still wait, and their queues do not ask a second time.
+                // The windows after one that has failed still wait, and their queues do not ask a second time.
                 Loop.RequestFrame();
             }
         }
@@ -359,10 +425,11 @@ public sealed class Application
     /// <summary>The end on the UI thread, also after an exception.</summary>
     internal void Release()
     {
-        foreach (var window in _windows)
+        // A window goes before its owner, which was open before it.
+        for (var i = _windows.Count - 1; i >= 0; i--)
         {
-            _windowLoop.Post(window.View!.Destroy);
-            window.Frames = null;
+            _windowLoop.Post(_windows[i].View!.Destroy);
+            _windows[i].Abandon();
         }
 
         _windows.Clear();

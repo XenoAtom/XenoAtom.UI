@@ -230,6 +230,33 @@ public sealed class FrameTests
     }
 
     [TestMethod]
+    public void EventDuringAFrame_IsNewerThanTheAnswer()
+    {
+        using var test = Start();
+        test.Window.Answers.Enqueue(PresentResult.Hidden);
+        test.Window.Presenting = () =>
+        {
+            test.Window.Presenting = null;
+            test.Window.Sink.Exposed();
+        };
+        var frames = test.Window.Frames.Count;
+        _text.Value = "b";
+        TurnTwice(test);
+        Assert.HasCount(frames + 2, test.Window.Frames);
+        test.Window.Answers.Enqueue(PresentResult.Later);
+        test.Window.Presenting = () => test.Window.Sink.StateChanged(WindowState.Hidden);
+        var requests = test.Window.Requests;
+        _text.Value = "c";
+        TurnTwice(test);
+        Assert.AreEqual(requests, test.Window.Requests, "A hidden window asks for nothing.");
+        test.Window.Presenting = null;
+        frames = test.Window.Frames.Count;
+        test.Window.Sink.StateChanged(WindowState.None);
+        test.Turn();
+        Assert.IsGreaterThan(frames, test.Window.Frames.Count);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void ErrorOfAFrame_IsForTheApplication(bool isHandled)

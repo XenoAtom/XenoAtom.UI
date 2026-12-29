@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 
@@ -15,6 +16,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>How long a message can wait before the application counts as hanging.</summary>
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
+    // How many frames one turn can have.
+    private const int MaxRounds = 16;
+
     private readonly WindowLoop _windows;
     private readonly Func<Window> _create;
     private readonly AutoResetEvent _signal = new(false);
@@ -23,6 +27,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private UnsafeList<UIMessage> _handled = new();
     private int _next;
     private bool _isFrameRequested;
+    private bool _isPostponed;
     private bool _hasRun;
     private bool _isDone;
     private volatile bool _isShutdownRequested;
@@ -30,6 +35,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     // Since when the first message waits, whether a timer looks after it, and whether the window thread has said that the application hangs.
     private long _waitingSince;
+
+    // The messages that were taken together with the one that runs now.
+    private int _remaining;
     private ITimer? _watch;
     private bool _isWatched;
     private bool _isReportedLate;
@@ -53,11 +61,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         lock (_lock)
         {
             // Of many moves only the last one counts.
-            if (_messages.Count == 0)
+            if (!IsWaiting)
             {
                 Watch();
             }
-            else
+
+            if (_messages.Count > 0)
             {
                 ref var last = ref _messages.UnsafeGetRefAt(_messages.Count - 1);
                 if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind == UIMessageKind.Input && message.Input.Replaces(last.Input))))
@@ -75,6 +84,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
     public void RequestFrame() => _isFrameRequested = true;
+
+    /// <summary>Makes the turn that runs end with <see cref="Application.EndTurn"/>, or the next one, also when nothing else runs in it.</summary>
+    public void RequestTurn()
+    {
+        _hasRun = true;
+        Wake();
+    }
 
     /// <summary>Ends the application after this turn.</summary>
     public void End() => _isDone = true;
@@ -130,9 +146,19 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
         Try(static loop => loop._hasRun |= loop.RunPosted());
         RunMessages();
-        while (_isFrameRequested && !_isDone)
+        _isFrameRequested |= _isPostponed;
+        _isPostponed = false;
+        for (var round = 0; _isFrameRequested && !_isDone; round++)
         {
             _isFrameRequested = false;
+            if (round == MaxRounds)
+            {
+                // Windows that keep changing each other show their last layout until something else happens. Otherwise no event and no end would come through.
+                _isPostponed = true;
+                Trace.TraceWarning("XenoAtom.UI: the windows change each other without an end.");
+                break;
+            }
+
             _hasRun = true;
             Try(static loop => loop.Application!.Frame());
         }
@@ -158,6 +184,26 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>Handles an error of the application that comes after an <c>await</c>, on the UI thread.</summary>
+    public void Fail(ExceptionDispatchInfo error)
+    {
+        if (Dispatcher is null)
+        {
+            // The application has ended, and nobody is left to hear of it.
+            return;
+        }
+
+        if (!_isDone)
+        {
+            Post(error.Throw);
+        }
+        else if (!Application!.Report(error.SourceException))
+        {
+            // It was the last window that has failed to close.
+            _failure ??= error;
+        }
+    }
+
     public void ThrowIfFailed() => _failure?.Throw();
 
     /// <summary>Gets whether a message has waited too long. The window thread asks, and is woken when the answer changes.</summary>
@@ -165,7 +211,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     {
         lock (_lock)
         {
-            return _isReportedLate = _messages.Count > 0 && _windows.TimeProvider.GetElapsedTime(_waitingSince) >= Patience;
+            return _isReportedLate = IsWaiting && _windows.TimeProvider.GetElapsedTime(_waitingSince) >= Patience;
         }
     }
 
@@ -201,6 +247,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>Gets whether a message waits. The one that runs does not.</summary>
+    private bool IsWaiting => _messages.Count > 0 || _remaining > 0;
+
     /// <summary>
     /// Looks after the first message that waits. A timer that is set does not move for each message, so it runs at most once in this time while the
     /// user does something, and not at all after it.
@@ -228,7 +277,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     {
         lock (_lock)
         {
-            if (_messages.Count == 0 || _isDone)
+            if (!IsWaiting || _isDone)
             {
                 _isWatched = false;
                 return;
@@ -246,25 +295,43 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
-    private void RunMessages()
+    /// <summary>The application goes on, so from here on the time counts for the next message.</summary>
+    private void TakeMessage()
     {
-        bool wasLate;
         lock (_lock)
         {
-            wasLate = _isReportedLate;
-            _isReportedLate = false;
-            (_handled, _messages) = (_messages, _handled);
-        }
+            _remaining--;
+            if (IsWaiting)
+            {
+                Watch();
+            }
 
-        if (wasLate)
+            if (_isReportedLate)
+            {
+                _isReportedLate = false;
+                _windows.Platform.Wake();
+            }
+        }
+    }
+
+    private void RunMessages()
+    {
+        lock (_lock)
         {
-            _windows.Platform.Wake();
+            (_handled, _messages) = (_messages, _handled);
+            _remaining = _handled.Count;
         }
 
         _hasRun |= _handled.Count > 0;
         for (_next = 0; _next < _handled.Count && !_isDone; _next++)
         {
+            TakeMessage();
             Try(static loop => loop.Handle(loop._handled[loop._next]));
+        }
+
+        lock (_lock)
+        {
+            _remaining = 0;
         }
 
         _handled.Clear();
@@ -296,7 +363,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 window.ChangeState(message.State);
                 break;
             case UIMessageKind.CloseRequested:
-                window.RequestClose(message.CloseReason);
+                window.RequestCloseBySystem(message.CloseReason);
                 break;
         }
     }

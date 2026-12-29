@@ -34,6 +34,7 @@ internal interface ITestDriver
 
     bool Perform(NodeRef target, SemanticActions action, string? value);
 
+    /// <summary>Gives an event to a window. When the event before it has closed the window, nothing gets it.</summary>
     void Send(NodeRef window, in InputEvent input);
 
     void Resize(NodeRef window, SizeF64 size);

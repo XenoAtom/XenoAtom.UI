@@ -75,7 +75,7 @@ internal sealed class PictureDrawing
             return new PictureDrawing(PictureStatus.Gone);
         }
 
-        if (window.SceneNumber == 0 || window.Group is not { } group)
+        if (window.LastScene is not { } scene)
         {
             return new PictureDrawing(PictureStatus.NotReady);
         }
@@ -96,7 +96,7 @@ internal sealed class PictureDrawing
         }
 
         var padding = request.Padding ?? (request.Region is not null || ReferenceEquals(target, window) ? 0 : PictureRequest.DefaultPadding);
-        var area = RectF64.Intersect(wanted.Inflate(padding), window.Bounds);
+        var area = RectF64.Intersect(seen.Inflate(padding), window.Bounds);
 
         // The pixels are those of the whole window, so the edges go outward to the next one.
         var (left, right) = GetPixels(area.Left, area.Right, window.Size.Width, scale);
@@ -110,39 +110,32 @@ internal sealed class PictureDrawing
 
         var options = new RenderOptions
         {
-            Background = group.Background,
+            Background = scene.Background,
             Transform = Matrix3x2F64.CreateScale(scale) * Matrix3x2F64.CreateTranslation(start.X - left, start.Y - top),
         };
         var result = new PictureResult(PictureStatus.Ready)
         {
             Window = window.GetNodeRef(),
-            Scene = window.SceneNumber,
+            Scene = scene.Number,
             Origin = new PointF64(left / scale, top / scale),
             Scale = scale,
             IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !window.Bounds.Contains(whole)),
         };
-        return new PictureDrawing(Record(window, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);
+        return new PictureDrawing(Record(window, scene, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);
     }
 
-    /// <summary>Copies the pictures of all groups. The window uses their memory again for the next scene.</summary>
-    private static Picture Record(Window window, double scale, bool showNumbers, bool showSecrets)
+    /// <summary>Copies the pictures of a scene. The window uses their memory again for the next one.</summary>
+    private static Picture Record(Window window, Scene scene, double scale, bool showNumbers, bool showSecrets)
     {
         var recorder = new PictureRecorder();
-        var scene = new Scene();
-        try
-        {
-            window.AddTo(scene);
-            scene.DrawTo(recorder);
-        }
-        finally
-        {
-            // It gives the pictures back.
-            scene.Reset(default, default, 0, 0);
-        }
-
+        scene.DrawTo(recorder);
         if (!showSecrets)
         {
-            CoverSecrets(recorder, window, window.Scope!.Theme[ThemeColor.InkOff]);
+            var cover = window.Scope!.Theme[ThemeColor.InkOff];
+            foreach (var secret in scene.Secrets ?? [])
+            {
+                recorder.FillRect(secret, cover);
+            }
         }
 
         if (showNumbers)
@@ -153,40 +146,37 @@ internal sealed class PictureDrawing
         return recorder.Finish();
     }
 
-    /// <summary>Fills the places of all secrets. A control can show its text for a moment, and nobody should read it from a picture.</summary>
-    private static void CoverSecrets(PictureRecorder recorder, Visual visual, Color color)
+    /// <summary>
+    /// Writes the places of all secrets into a scene that was just made. A control can show its text for a moment, and nobody should read it from a picture.
+    /// </summary>
+    public static void FindSecrets(Scene scene, Window window)
     {
-        if (!visual.IsVisible)
+        var secrets = scene.Secrets ??= [];
+        secrets.Clear();
+        Find(window, isInSecret: false);
+        foreach (var layer in window.Layers)
         {
-            return;
+            Find(layer, isInSecret: false);
         }
 
-        if (SnapshotBuilder.Describe(visual).IsSecret)
+        void Find(Visual visual, bool isInSecret)
         {
-            Cover(visual);
-            return;
-        }
-
-        foreach (var child in visual.UntrackedChildren)
-        {
-            CoverSecrets(recorder, child, color);
-        }
-
-        if (visual is Window window)
-        {
-            foreach (var layer in window.Layers)
+            // Layout gives no size to what is hidden. With one, it was hidden after the scene was made.
+            if (!visual.IsVisible && visual.Size == default)
             {
-                CoverSecrets(recorder, layer, color);
+                return;
             }
-        }
 
-        // What is in it can be larger than the visual itself.
-        void Cover(Visual part)
-        {
-            recorder.FillRect(SnapshotBuilder.GetVisibleBounds(part), color);
-            foreach (var child in part.UntrackedChildren)
+            isInSecret = isInSecret || SnapshotBuilder.Describe(visual).IsSecret;
+            if (isInSecret)
             {
-                Cover(child);
+                // What is in it can be larger than the visual itself.
+                secrets.Add(SnapshotBuilder.GetClippedBounds(visual));
+            }
+
+            foreach (var child in visual.UntrackedChildren)
+            {
+                Find(child, isInSecret);
             }
         }
     }
@@ -194,7 +184,7 @@ internal sealed class PictureDrawing
     private static void AddNumbers(PictureRecorder recorder, Window window, double scale)
     {
         // The same size in pixels with each scale, but never smaller than a person can read.
-        var unit = 1 / Math.Min(scale, 2);
+        var unit = 1 / Math.Clamp(scale, .1, 2);
         var style = new ThemeText(9 * unit, 11 * unit, 600, IsMono: true);
         var theme = window.Scope!.Theme;
         var (mark, ink) = (theme[ThemeColor.Signal], theme[ThemeColor.Plate]);
