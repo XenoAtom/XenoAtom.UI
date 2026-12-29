@@ -43,7 +43,8 @@ public sealed class AppInspector
     public static AppInspector Get(Application application);          // One for each app, on its UI thread
 
     public UISnapshot Capture(in SnapshotOptions options);            // Can leave the thread
-    public VisualDetails GetDetails(NodeRef target);                  // Type, layout, renderer, properties
+    public VisualDetails GetDetails(NodeRef target);                  // Type, layout, styles, renderer, properties
+    public IReadOnlyList<CommandInfo> GetCommands(NodeRef window);    // With plan 6: names, keys, can it run?
     public void SetProperty(NodeRef target, string property, PropertyEdit edit);
     public bool Perform(NodeRef target, SemanticActions action, string? value);
     public PictureResult Render(in PictureRequest request);           // Bitmap, frame, origin, scale
@@ -63,6 +64,8 @@ public readonly record struct UINode
     public Role Role { get; init; }
     public string? Name { get; init; }
     public string? Value { get; init; }
+    public string? Help { get; init; }
+    public string? Error { get; init; }
     public SemanticStates States { get; init; }
     public SemanticActions Actions { get; init; }
     public RectF64 Bounds { get; init; }                              // In the window
@@ -73,6 +76,7 @@ public readonly record struct PictureRequest
 {
     public NodeRef Target { get; init; }                              // A window or a visual
     public RectF64? Region { get; init; }                             // In window units, intersected with the target
+    public double Padding { get; init; }                              // Room around it. By default for the focus ring
     public double Scale { get; init; }                                // Pixels for each unit. 0: as the window
     public bool ShowNumbers { get; init; }                            // The number of each node on the picture
 }
@@ -93,7 +97,12 @@ public readonly record struct PictureRequest
   - `Render` takes the frame that is there. `RenderAsync` asks both threads for a new one, and blocks no handler.
   - A hidden window gets one turn without a screen. Without metrics the answer is "not ready".
   - Plan 3 adds the popups at their place, plan 5 a motion at its moment.
-- [ ] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory.
+- [ ] `GetDetails` answers what a developer asks first:
+  - **Where is it?** Its hints, margin, padding and size, and the part of it that can be seen.
+  - **Can it be used?** `IsEffectivelyEnabled`, and which visual around it is turned off.
+  - **Why does it look like this?** Its renderer, the styles that hold here and who has set them, each color with its role and its value.
+  - **What does it have?** Its properties, as in section 2.
+- [ ] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control cannot be seen. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory.
 - [ ] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
 - [ ] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
 
@@ -140,6 +149,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [ ] `PropertyEdit` is a write, an override or a reset. A write goes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it.
 - [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
+- [ ] "Where from" goes on through each `Computed` and `Command.CanExecute`, up to the values that somebody has written. Two answers find many faults: "the function reads nothing that can change", and "the command is still running".
 - [ ] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works.
 
 ## 3. Why did this happen?
@@ -155,7 +165,7 @@ Frame 812 · input to scene 0.4 ms
 ```
 
 - [ ] `ChangeLog`: a ring of structs with numbers and texts, without references to visuals or sources. A benchmark compares an update without a listener with a build that has no log.
-- [ ] `FrameLog`: correlate input, layout, recording and drawing by scene id. Count rounds and recorded groups. Report pixel counts and missed frames only with presenter feedback (plan 3).
+- [ ] `FrameLog`, for each scene: the time of measure, arrange, record, draw and present, what each thread has allocated, how many visuals and groups took part, and the slowest groups with what woke them. Plan 3 adds pixels and missed frames. Plan 5 adds scrolls that came to the end of what was recorded.
 - [ ] A message when layout repeats in a frame: which property, written by whom, read by whom.
 - [ ] Functions have names that a developer recognizes: the file and line where they were given, from the compiler (`CallerFilePath`), in development builds.
 

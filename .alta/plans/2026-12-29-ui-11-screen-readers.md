@@ -31,7 +31,7 @@ flowchart LR
 While nobody listens, there is no per-reader tree. When a screen reader comes, each visual with a role gets one more run: it describes the visual, and runs again when a name, a value or a state that it has read is another one. So the engine finds the changes, as it does for drawing.
 
 - [ ] `SemanticUpdates` in `XenoAtom.UI.Inspection`: after a frame, the nodes that differ, the ones that are gone, and the focus. Use local bounds and ancestor transforms. For reorder or removal resend the parent's child list. Keep stable ids and valid focus.
-- [ ] `ui_wait` and the tree after an action of [plan 8](2026-12-29-ui-08-agents.md) use the same source. A reader that comes back, or has missed an update, gets the whole tree again.
+- [ ] [Plan 8](2026-12-29-ui-08-agents.md) compares snapshots until now, for `ui_wait` and after an action. It moves onto `SemanticUpdates`. A reader that comes back, or has missed an update, gets the whole tree again.
 - [ ] Test: after each random action, the first tree with all updates equals a new snapshot.
 
 ## 3. The bridge
@@ -40,7 +40,8 @@ While nobody listens, there is no per-reader tree. When a screen reader comes, e
 Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
 ```
 
-- [ ] An adapter for each window. Hook native creation before showing the window. Keep handles inside the platform bridge. Register activation, action and deactivation callbacks for the adapter lifetime. Return the last tree or request an initial update without blocking the UI.
+- [ ] An adapter for each window. It is made while the window is still hidden, and ends before SDL destroys the window. The window thread owns it on Windows and macOS. On Linux it must be told when the window gets or loses the focus.
+- [ ] A call of the reader that needs an answer gets it from the last tree, and never waits for the app.
 - [ ] Actions come on any thread, go to the UI thread, and are marked as from a program.
 - [ ] Map roles, states and actions both ways where supported. Test fallbacks and `Click` on toggle controls. Convert units and origin in the adapter, never in the app.
 - [ ] Text fields: lines, words, caret, selection, so that a reader follows while a person types. A secret field says only the number of characters.
