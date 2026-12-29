@@ -27,6 +27,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         Surfaces = surfaces;
         _watch = Watch;
+        surfaces.Lost += () =>
+        {
+            foreach (var window in _windows)
+            {
+                window.Sink.Exposed();
+            }
+        };
     }
 
     public WindowSurfaces Surfaces { get; }

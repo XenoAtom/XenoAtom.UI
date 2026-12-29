@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 
@@ -254,7 +255,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             _isStale = false;
             AskForMotion();
-            Handle(platformWindow.Present(new WindowFrame
+            Handle(Present(platformWindow, new WindowFrame
             {
                 Picture = _frame,
                 Background = scene.Background,
@@ -266,6 +267,22 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         finally
         {
             _isDrawing = false;
+        }
+    }
+
+    private PresentResult Present(IPlatformWindow platformWindow, in WindowFrame frame)
+    {
+        try
+        {
+            return platformWindow.Present(frame);
+        }
+        catch (Exception exception)
+        {
+            // The application decides whether it goes on. The window tries it again only when something happens to it, so an error does not come
+            // with each frame.
+            var error = ExceptionDispatchInfo.Capture(exception);
+            ui.Post(error.Throw);
+            return PresentResult.Hidden;
         }
     }
 
