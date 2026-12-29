@@ -2,7 +2,7 @@
 title: "UI 1: inspection, one description of a running app"
 status: draft
 created: 2026-12-29
-summary: What tests, agents, the inspector and screen readers read and do - a snapshot of the app as plain values, properties by name, actions, and the reason of each update. It costs nothing when nobody listens.
+summary: What tests, agents, the inspector and screen readers read and do - a snapshot of the app as plain values, properties by name, actions, the reason of each update, and statistics of each frame. It costs nothing when nobody listens.
 ---
 
 # UI 1: inspection, one description of a running app
@@ -165,17 +165,60 @@ Frame 812 · input to scene 0.4 ms
 ```
 
 - [ ] `ChangeLog`: a ring of structs with numbers and texts, without references to visuals or sources. A benchmark compares an update without a listener with a build that has no log.
-- [ ] `FrameLog`, for each scene: the time of measure, arrange, record, draw and present, what each thread has allocated, how many visuals and groups took part, and the slowest groups with what woke them. Plan 3 adds pixels and missed frames. Plan 5 adds scrolls that came to the end of what was recorded.
 - [ ] A message when layout repeats in a frame: which property, written by whom, read by whom.
 - [ ] Functions have names that a developer recognizes: the file and line where they were given, from the compiler (`CallerFilePath`), in development builds.
 
-## 4. The overlay
+## 4. Statistics
 
-F12 in a development build shows the control under the pointer: its bounds, margin and padding, its type and number, what it reads, and the time of the last frames. The recipe is `inspector` in Timbre. It is drawn by the framework, without controls, and is the first user of this plan. The window with a tree and all properties comes with plan 15, which has the controls for it.
+Terminal.UI shows them with F12, and gives them to code with `GetFrameDiagnostics()`: frames per second, the time of each step, layout passes, calls and reused results. A desktop app needs more. Two threads and a GPU work on a frame, motion draws frames without the app, and a person notices the one late frame, not the average.
+
+| Question | Numbers | Plan |
+| :--- | :--- | :--- |
+| **Is it smooth?** | Refresh rate, frames shown, missed frames with the step that was late. The time of a frame as p50, p95, p99 and worst | 3 |
+| **Does it answer at once?** | From an input to its picture on the display, step by step: queue, handler, update, measure, arrange, record, wait, draw, GPU, display | 1, 3 |
+| **What was done?** | Rounds of layout. Visuals measured, arranged and reused. Groups recorded and reused, the slowest ones, and what woke them | 1 |
+| **What was drawn?** | Share of the pixels, draw calls, layers, new glyphs and shapes, limits that were reached, scrolls that came to the end of what is recorded | 3, 5 |
+| **What does it use?** | Bytes allocated by each thread, garbage collections and their pauses, GPU memory, caches and their budgets | 1, 3 |
+| **Is it quiet?** | Wakes and frames of the last second with their reason, or "nothing for 12 s" | 1, 3 |
+| **What is there?** | Windows, visuals, groups, runs, parts that move | 1, 5 |
+
+Frames per second are not the headline: an app at rest draws none, and that is right.
+
+```csharp
+using var listening = inspector.Frames.Listen();        // The first listener starts the log, the last one ends it
+
+FrameStatistics last = inspector.Frames.GetStatistics(window, TimeSpan.FromSeconds(2));
+TimeSpan p99 = last.FrameTime.P99;                      // Also P50, P95 and Worst
+int missed = last.MissedFrames;
+```
+
+The overlay, tests, agents and the inspector window read the same log, so they never show different numbers.
+
+- [ ] `FrameLog` has two rings of structs, one for each thread, with the last 1,000 entries of a window. The UI thread writes one entry for each scene, the window thread one for each frame, with the number of its scene. They are separate because motion draws one scene many times, and a newer scene can replace one that was never drawn.
+- [ ] `GetStatistics` calculates from the entries when somebody reads. Percentiles come from single frames, never from averages.
+- [ ] A step is timed as a whole, and a group when it is recorded. The time of each visual is only measured on request, because the clock then costs more than the work.
+- [ ] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.
+
+## 5. The overlay
+
+F12 in a development build shows the statistics of the window. F12 again adds the control under the pointer: its bounds, margin and padding, its type and number, and what it reads. The third time closes both. The numbers here are an example:
+
+```text
+120 Hz           p50 1.9 · p95 2.6 · p99 4.1 of 8.3 ms · 1 of 240 frames missed (draw 9.1 ms)
+                 ▁▁▂▁▁▁▁█▁▁▂▁▁▁▁▁▂▁▁▁▁▁▁▁
+Click to image   11.2 ms = queue 0.1 + app 0.3 + wait 4.6 + draw 0.4 + GPU 0.9 + display 4.9
+Last update      1 round · measured 3 of 214 visuals · recorded 1 of 38 groups · 4 % of the pixels
+Memory           0 bytes for each frame · GPU 38 MB · shapes 6 of 64 MB
+At rest          0 wakes in 5 s
+```
+
+It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it without controls, and it is the first user of this plan. The window with a tree, all properties and a time line comes with plan 15, which has the controls for it.
 
 - [ ] `AppInspector.ShowOverlay`, and a key that the app chooses. The overlay is a layer of its own, so it changes nothing below it.
+- [ ] **It does not count itself.** Its time and its pixels are shown apart. Its numbers change at most four times a second and once more when the app comes to rest, so it does not keep the app awake.
+- [ ] `ShowRedraws` colors the pixels that the last frame drew, and outlines each group that was recorded, with a count. So needless work is seen without reading a number.
 
-## 5. Hot reload
+## 6. Hot reload
 
 `dotnet watch` changes the code of a running app. Then the app runs the function that creates its window again, and gives the new visuals what the user had done in the old ones: focus, scroll offsets, and each property that was changed by input. It finds a visual by `Id`, else by its place in the tree. State that must survive belongs outside of the function that creates the window, and the docs say so.
 
@@ -187,9 +230,10 @@ F12 in a development build shows the control under the pointer: its bounds, marg
 - [ ] After 1,000 tree edits numbers stay stable. An old action fails after detach, reattach or row reuse.
 - [ ] Round-trip supported properties. Test invalid input, write-through, reset and replacement of a source from another assembly.
 - [ ] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
-- [ ] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no change log. CI looks into the map file and fails with the name of what came in.
-- [ ] Measure hover with and without a listener: 0 bytes on both threads. Format logs only on read. Compare p99 with phase 0 on the same machine.
+- [ ] Statistics with a clock that the test moves: 100 frames with known times give known percentiles. A click that changes one label of the same size records one group and arranges nothing. A scene that is replaced before it is drawn has no frame.
+- [ ] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no log. With code that reads only `Frames` it has the log, and still no `VisitProperties`. CI looks into the map file and fails with the name of what came in.
+- [ ] Measure hover with and without a listener: 0 bytes on both threads, and at most 5 µs more for each frame with one. The overlay also allocates nothing. Format logs only on read. Compare p99 with phase 0 on the same machine.
 
 ## Ends when
 
-An opt-in `Counter` build prints its two trees, the properties of its button and the reason of a hover. The normal native `Counter` is not larger than before by more than 16 KB.
+An opt-in `Counter` build prints its two trees, the properties of its button, and the reason and the cost of a hover. The normal native `Counter` is not larger than before by more than 16 KB.
