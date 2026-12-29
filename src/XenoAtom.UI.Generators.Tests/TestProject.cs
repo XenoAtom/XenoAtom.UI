@@ -25,12 +25,13 @@ internal sealed class TestProject
 
     private readonly Compilation _output;
 
-    public TestProject(string source)
+    public TestProject(string source, MetadataReference? library = null)
     {
+        // A library and the project that uses it need names of their own.
         Compilation = CSharpCompilation.Create(
-            "Test",
+            library is null ? "Test" : "TestApp",
             [Parse(source)],
-            s_references,
+            library is null ? s_references : s_references.Add(library),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         Driver = CSharpGeneratorDriver
             .Create(
@@ -58,6 +59,15 @@ internal sealed class TestProject
         .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)
         .Where(static diagnostic => diagnostic.Id != MissingDocumentation || diagnostic.Location.SourceTree?.FilePath != SourcePath)
         .Select(static diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(CultureInfo.InvariantCulture)}")];
+
+    /// <summary>Compiles the project without any warning, for another project that uses it.</summary>
+    public MetadataReference ToLibrary()
+    {
+        Assert.AreEqual("", string.Join("\n", GetProblems()), string.Join("\n", Generated));
+        using var stream = new MemoryStream();
+        Assert.IsTrue(_output.Emit(stream).Success);
+        return MetadataReference.CreateFromImage(stream.ToArray());
+    }
 
     /// <summary>Compiles the project without any warning, and calls the method <c>static string Run()</c> of its class <c>Program</c>.</summary>
     public string Run()

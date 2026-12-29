@@ -123,6 +123,25 @@ public sealed class VisitPropertiesGeneratorTests
     }
 
     [TestMethod]
+    [DataRow("", DisplayName = "Library")]
+    [DataRow("[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"TestApp\")]", DisplayName = "Library that shows its internals")]
+    public void ControlOfALibrary_CanBeDerivedFrom(string attribute)
+    {
+        // The compiler wants another accessibility for the method in each of these assemblies, so it is enough that all of it compiles.
+        var library = new TestProject(attribute + """
+            public partial class Knob<T> : Visual { [Bindable] public partial T? Item { get; set; } }
+            public class Plain : Visual;
+            """).ToLibrary();
+        var app = new TestProject("""
+            public partial class Dial : Knob<int> { [Bindable] public partial int Gain { get; set; } }
+            public sealed partial class Large : Dial { [Bindable] public partial int Size2 { get; set; } }
+            public sealed partial class Own : Plain { [Bindable] public partial int Count { get; set; } }
+            """, library);
+        Assert.HasCount(3, GetGenerated(app));
+        Assert.AreEqual("", string.Join("\n", app.GetProblems()));
+    }
+
+    [TestMethod]
     public void OwnMethod_IsKept()
     {
         var source = """
