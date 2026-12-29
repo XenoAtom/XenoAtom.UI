@@ -243,7 +243,8 @@ public partial class Window
     internal void Abandon()
     {
         Overlay?.Dispose();
-        (Application, View, Frames, Overlay) = (null, null, null, null);
+        LastScene?.Reset(default, default, 0, 0);
+        (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
     }
 
     internal WindowRequest CreateRequest()
