@@ -69,7 +69,10 @@ public readonly record struct UINode
     /// <summary>Gets its place in the window.</summary>
     public RectF64 Bounds { get; init; }
 
-    /// <summary>Gets whether a part of it is in the window.</summary>
+    /// <summary>
+    /// Gets whether a part of it can be seen: it is in the window, neither it nor what is around it is hidden, and nothing around it cuts it off
+    /// completely. What lies on top of it does not count.
+    /// </summary>
     public bool IsVisible { get; init; }
 
     /// <summary>Gets whether the limit of the snapshot has left out something in it.</summary>

@@ -18,7 +18,7 @@ public class DraftButton : ControlRenderer<Button>
         ArgumentNullException.ThrowIfNull(control);
         var height = context.Style(static (ButtonStyle style) => style.Height) ?? context.Sizes.Control;
         var side = context.Sizes.ControlPadding + (control.Kind == ButtonKind.Primary ? 8 : 0);
-        return context.Content(control, new InsetsF64(side, 0), TextKind.Numeric).AtLeast(new SizeF64(height, height));
+        return context.Content(control, new InsetsF64(side, 0), TextKind.Numeric).AtLeast(new SizeF64(height, height)) with { ShrinkX = 0 };
     }
 
     /// <inheritdoc/>

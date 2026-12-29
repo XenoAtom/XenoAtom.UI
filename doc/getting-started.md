@@ -77,11 +77,23 @@ All sizes are in units. One unit is one pixel on a display with a scale of 100 %
 | Property | Meaning |
 | :--- | :--- |
 | `Width`, `Height` | A size that is fixed. For a window, the size when it opens |
+| `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits for the size |
 | `Margin` | The space around a visual |
 | `Padding` | The space in a panel or a plate |
-| `HorizontalAlignment`, `VerticalAlignment` | Where a visual is in its place, or `Stretch` to fill it. With `Auto` the visual decides |
+| `HorizontalAlignment`, `VerticalAlignment` | Where a visual is in its place, or `Stretch` to fill it. With `Auto` the panel decides |
+| `Grow`, `Shrink` | Its share when a panel has too much or too little room |
+| `IsVisible` | With `false` it takes no room, draws nothing and gets no input |
+| `ClipToBounds` | Cuts off what is in it at its edges |
 
-`VStack` puts visuals below each other and `HStack` beside each other, with `Spacing` between them. In a row, texts of different sizes stand on the same line.
+`VStack` puts visuals below each other and `HStack` beside each other, with `Spacing` between them. `ZStack` puts them on top of each other.
 
-> [!NOTE]
-> A panel whose visuals share the free space does not exist yet.
+A stack gives each visual its natural size. When room is left, the visuals with `Grow` share it. When there is too little, texts get more lines first, and buttons keep their size:
+
+```csharp
+var row = new HStack(
+    new TextBlock("A long description that gets more lines in a narrow window."),
+    new ZStack().Grow(1),            // Takes the room that is left
+    new Button("Edit")).Spacing(8);
+```
+
+`Grow` counts in the direction of the stack. In the other direction, use `Stretch`.

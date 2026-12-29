@@ -11,26 +11,23 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed partial class PropertyVisitorTests
 {
-    private static readonly string[] s_ofVisual =
-    [
-        "Name:string? = null", "IsEnabled:bool = True", "IsHovered:bool = False (read-only)", "IsFocused:bool = False (read-only)",
-        "Margin:InsetsF64 = 0, 0, 0, 0", "HorizontalAlignment:HorizontalAlignment = Auto", "VerticalAlignment:VerticalAlignment = Auto",
-        "Width:double = NaN", "Height:double = NaN", "Size:SizeF64 = 0, 0 (read-only)", "Position:PointF64 = 0, 0 (read-only)",
-    ];
-
     [TestMethod]
     public void Button_ShowsItsPropertiesAfterThoseOfVisual()
     {
         var lines = Lines.Read(new Button("Save"));
-        CollectionAssert.AreEqual(s_ofVisual, lines.Take(s_ofVisual.Length).ToArray(), string.Join("\n", lines));
-        CollectionAssert.AreEqual(new[] { "Kind:ButtonKind = Normal", "IsPressed:bool = False (read-only)" }, lines.TakeLast(2).ToArray(), string.Join("\n", lines));
+        var ofVisual = Lines.Read(new Plain());
+        CollectionAssert.IsSubsetOf(
+            new[] { "Name:string? = null", "IsEnabled:bool = True", "IsHovered:bool = False (read-only)", "Margin:InsetsF64 = 0, 0, 0, 0", "Width:double = NaN", "Size:SizeF64 = 0, 0 (read-only)" },
+            ofVisual,
+            string.Join("\n", ofVisual));
+        CollectionAssert.AreEqual((string[])[.. ofVisual, "Kind:ButtonKind = Normal", "IsPressed:bool = False (read-only)"], lines, string.Join("\n", lines));
     }
 
     [TestMethod]
     public void ControlOfAnotherAssembly_ShowsItsProperties()
     {
         var lines = Lines.Read(new Probe(10, 20.5));
-        CollectionAssert.AreEqual(new[] { "Wanted:SizeF64 = 10, 20.5", "Fill:ThemeColor = Accent" }, lines.Skip(s_ofVisual.Length).ToArray(), string.Join("\n", lines));
+        CollectionAssert.AreEqual((string[])[.. Lines.Read(new Plain()), "Wanted:SizeF64 = 10, 20.5", "Fill:ThemeColor = Accent"], lines, string.Join("\n", lines));
     }
 
     [TestMethod]
@@ -172,6 +169,9 @@ public sealed partial class PropertyVisitorTests
     }
 
     /// <summary>A record of an app that reads and writes its text itself.</summary>
+    /// <summary>A visual without properties of its own.</summary>
+    private sealed class Plain : Visual;
+
     private readonly record struct Range(double From, double To) : IParsable<Range>, IFormattable
     {
         public override string ToString() => ToString(null, null);

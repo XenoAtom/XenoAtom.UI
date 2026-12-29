@@ -16,6 +16,6 @@ public enum PictureStatus
     /// <summary>The target has left its window.</summary>
     Gone,
 
-    /// <summary>Nothing of the target is in the window, so there is nothing to see.</summary>
+    /// <summary>Nothing of the target can be seen: it is hidden, outside of the window, or cut off by something around it.</summary>
     NotVisible,
 }

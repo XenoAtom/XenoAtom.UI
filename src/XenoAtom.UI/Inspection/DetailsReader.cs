@@ -13,14 +13,13 @@ internal static class DetailsReader
     public static VisualDetails Read(Visual visual)
     {
         var node = SnapshotBuilder.Create([visual], new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = 1 }).Nodes[0] with { IsCut = false };
-        var window = visual.Window!;
-        var visible = RectF64.Intersect(node.Bounds, window.Bounds);
+        var visible = SnapshotBuilder.GetVisibleBounds(visual);
         var theme = visual.Scope!.Theme;
         return new VisualDetails
         {
             Node = node,
             FullType = visual.GetType().FullName ?? node.Type,
-            Hints = visual.GetHints(),
+            Hints = visual.GetLastHints(),
             Margin = visual.Margin,
             VisibleBounds = visible.Width > 0 && visible.Height > 0 ? visible : default,
             DisabledBy = FindDisabled(visual)?.GetNodeRef() ?? default,

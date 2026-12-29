@@ -19,7 +19,6 @@ internal sealed class SnapshotBuilder
     private readonly List<UINode> _nodes = [];
     private readonly HashSet<string> _ids = [];
     private readonly SortedSet<string> _duplicateIds = new(StringComparer.Ordinal);
-    private RectF64 _window;
     private bool _isInSecret;
     private int _omittedVisuals;
     private int _cutTexts;
@@ -48,7 +47,6 @@ internal sealed class SnapshotBuilder
                 window.Scale,
                 window.IsActive,
                 window.FocusedVisual?.GetNodeRef() ?? default));
-            builder._window = window.Bounds;
             builder._ids.Clear();
             builder._isInSecret = root.Parent is { } around && IsSecret(around);
             builder.Add(root, parent: 0, builder._maxNodes);
@@ -99,6 +97,29 @@ internal sealed class SnapshotBuilder
 
         return semantics;
     }
+
+    /// <summary>Gets what is left of a visual when all that is around it has cut something off. It has no width or no height when nothing is.</summary>
+    public static RectF64 GetVisibleBounds(Visual visual)
+    {
+        var bounds = GetBounds(visual);
+        for (var around = visual; around is not null; around = around.Parent)
+        {
+            if (!around.IsVisible)
+            {
+                return default;
+            }
+
+            if (around.ClipToBounds || around is Window)
+            {
+                bounds = RectF64.Intersect(bounds, GetBounds(around));
+            }
+        }
+
+        return bounds;
+    }
+
+    /// <summary>Gets the place of a visual in its window.</summary>
+    public static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
 
     /// <summary>Gets whether a visual, or one around it, says that nobody may read it.</summary>
     public static bool IsSecret(Visual visual)
@@ -173,14 +194,16 @@ internal sealed class SnapshotBuilder
     {
         foreach (var child in visual.UntrackedChildren)
         {
-            Add(child, parent, limit);
+            // Nobody perceives what is not visible, but it is a part of the tree.
+            if (child.IsVisible || _tree == SnapshotTree.Visual)
+            {
+                Add(child, parent, limit);
+            }
         }
     }
 
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)
     {
-        var (position, size) = (visual.GetPositionInWindow(), visual.Size);
-        var bounds = RectF64.FromSize(position.X, position.Y, size.Width, size.Height);
         var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.Window, visual.Window) ? labeledBy : null;
         return new UINode
         {
@@ -202,9 +225,8 @@ internal sealed class SnapshotBuilder
             IsSecret = semantics.IsSecret,
             States = semantics.States,
             Actions = semantics.Actions,
-            Bounds = bounds,
-            IsVisible = bounds.Left < _window.Right && bounds.Top < _window.Bottom && bounds.Right > _window.Left && bounds.Bottom > _window.Top
-                && size.Width > 0 && size.Height > 0,
+            Bounds = GetBounds(visual),
+            IsVisible = GetVisibleBounds(visual) is { Width: > 0, Height: > 0 },
         };
     }
 

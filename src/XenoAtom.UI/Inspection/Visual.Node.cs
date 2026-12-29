@@ -37,6 +37,25 @@ public partial class Visual
     /// <summary>Gets what was set on this visual with <c>Use</c>, or <see langword="null"/>.</summary>
     internal StyleScope? OwnScope => _ownScope;
 
+    /// <summary>Gets the answer with which this visual got its place, or any other one that it has given.</summary>
+    internal SizeHints GetLastHints()
+    {
+        var hints = default(SizeHints);
+        foreach (var measure in _measures.AsSpan())
+        {
+            if (measure.HasResult && measure.Askers != 0)
+            {
+                hints = measure.Result;
+                if ((measure.Askers & (1u << Phases.MeasureRun.ArrangeAsker)) != 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        return hints;
+    }
+
     /// <summary>Gets the value by which the outside knows this visual. It has to be in a window.</summary>
     internal NodeRef GetNodeRef() => new(Window!.GetNumber(this), NodeVersion);
 }

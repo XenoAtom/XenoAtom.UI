@@ -16,7 +16,11 @@ internal sealed class ArrangeRun(Visual visual) : Run
     protected override void Execute()
     {
         visual.Window?.Frames?.Arranged(visual);
-        visual.ArrangeChildren(new ArrangeContext(visual));
+        visual.ForgetAnswersFor(MeasureRun.ArrangeAsker);
+        if (visual.IsVisible)
+        {
+            visual.ArrangeChildren(new ArrangeContext(visual));
+        }
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => visual.Window?.Queue.Enqueue(this, invalidation);

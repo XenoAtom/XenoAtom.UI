@@ -102,6 +102,25 @@ public sealed class PictureTests
     }
 
     [TestMethod]
+    public void AClip_CutsThePictureToo()
+    {
+        var wide = new Probe(150, 40) { Name = "wide" };
+        var hidden = new Probe(20, 20) { Name = "hidden", IsVisible = false };
+        using var app = new TestApplication(() => new Window("Test")
+        {
+            Width = 200,
+            Height = 100,
+            Content = new VStack(new VStack(wide) { Width = 60, Height = 32, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Start }, hidden),
+        }, scale: 1.25);
+        AssertEqual(app.Capture(), app.Inspector.Render(default).Bitmap!);
+        var target = app.Inspector.GetNode(wide);
+        var result = app.Inspector.Render(new PictureRequest { Target = target });
+        Assert.IsTrue(result.IsCut);
+        Assert.AreEqual(new SizeF64(60, 32), app.Inspector.GetDetails(target)!.VisibleBounds.Size);
+        Assert.AreEqual(PictureStatus.NotVisible, app.Inspector.Render(new PictureRequest { Target = app.Inspector.GetNode(hidden) }).Status);
+    }
+
+    [TestMethod]
     public void BadRequests_Fail()
     {
         using var app = Create(scale: 1);

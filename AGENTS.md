@@ -9,7 +9,7 @@ Paths/commands below are relative to this directory.
 ## Orientation
 
 - `src/XenoAtom.UI/`: visuals, phases, controls, renderers, themes, input, hosting
-- `src/XenoAtom.UI.Generators/`: the generator of the fluent methods, in the package `XenoAtom.UI`
+- `src/XenoAtom.UI.Generators/`: the generator of the fluent methods and the analyzers (`doc/analyzers.md`), in the package `XenoAtom.UI`
 - `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
 - `src/*.Tests/`: the tests (MSTest). None needs a display or a GPU

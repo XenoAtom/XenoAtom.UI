@@ -81,15 +81,15 @@ internal sealed class PictureDrawing
         }
 
         var scale = request.Scale == 0 ? window.Scale : request.Scale;
-        var (position, size) = (target.GetPositionInWindow(), target.Size);
-        var wanted = RectF64.FromSize(position.X, position.Y, size.Width, size.Height);
+        var wanted = SnapshotBuilder.GetBounds(target);
         if (request.Region is { } region)
         {
             wanted = RectF64.Intersect(wanted, region);
         }
 
         // What nobody sees has no surroundings either.
-        var seen = RectF64.Intersect(wanted, window.Bounds);
+        var visible = SnapshotBuilder.GetVisibleBounds(target);
+        var seen = RectF64.Intersect(wanted, visible);
         if (!(seen.Width > 0 && seen.Height > 0))
         {
             return new PictureDrawing(PictureStatus.NotVisible);
@@ -119,7 +119,7 @@ internal sealed class PictureDrawing
             Scene = window.SceneNumber,
             Origin = new PointF64(left / scale, top / scale),
             Scale = scale,
-            IsCut = !window.Bounds.Contains(wanted),
+            IsCut = !visible.Contains(wanted),
         };
         return new PictureDrawing(Record(window, scale, request.ShowNumbers), start, new Size32((int)width, (int)height), options, result);
     }
@@ -132,10 +132,7 @@ internal sealed class PictureDrawing
         try
         {
             window.Group!.AddTo(scene);
-            foreach (ref readonly var node in scene.Nodes)
-            {
-                recorder.Draw(node.Segment.Recorder, Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y));
-            }
+            scene.DrawTo(recorder);
         }
         finally
         {

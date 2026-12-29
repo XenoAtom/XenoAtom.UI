@@ -33,6 +33,6 @@ public sealed class PictureResult
     /// <summary>Gets the pixels in one unit.</summary>
     public double Scale { get; internal init; }
 
-    /// <summary>Gets whether a part of the target, or of the region, is outside of the window and so not in the picture.</summary>
+    /// <summary>Gets whether a part of the target, or of the region, cannot be seen, because it is outside of the window or cut off by something around it.</summary>
     public bool IsCut { get; internal init; }
 }

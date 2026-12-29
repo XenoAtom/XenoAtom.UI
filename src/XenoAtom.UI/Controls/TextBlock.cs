@@ -18,10 +18,9 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class TextBlock : Visual
 {
-    // What the layout was made from.
-    private TextLayout? _layout;
-    private ThemeText _style;
-    private double _maxWidth;
+    // The lines for the last questions, the newest first: a panel asks first without a limit, and then with the width that it can give.
+    private Lines? _newest;
+    private Lines? _older;
 
     /// <summary>Initializes a new instance of the <see cref="TextBlock"/> class.</summary>
     public TextBlock()
@@ -56,36 +55,30 @@ public sealed partial class TextBlock : Visual
     [Bindable]
     public partial ThemeColor Color { get; set; }
 
-    /// <summary>What is drawn. It is written while the text is measured.</summary>
+    /// <summary>What is drawn. It is written when the text gets its size.</summary>
     [Bindable]
     private partial TextLayout? Layout { get; set; }
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var kind = Kind is var own and not TextKind.Inherited ? own : context.TextKind;
-        var style = context.Sizes.GetText(kind);
-        var maxWidth = context.Constraints.MaxWidth;
-        var text = Source is { } source ? source() : Text;
-        try
-        {
-            if (_layout is null || style != _style || !IsRightFor(_layout, maxWidth) || !TextService.IsSame(text.Characters, _layout.Text, style))
-            {
-                _layout = context.Application.Texts.Create(text.Characters, style, maxWidth);
-                (_style, _maxWidth) = (style, maxWidth);
-                Layout = _layout;
-            }
-        }
-        finally
-        {
-            text.Dispose();
-        }
-
+        var layout = ReadLines(GetStyle(context.TextKind, context.Sizes), context.Constraints.MaxWidth);
         return new SizeHints
         {
-            Natural = new SizeF64(_layout.Width, _layout.Height),
-            Baseline = _layout.Lines is [var line, ..] ? line.Baseline : null,
+            Natural = new SizeF64(layout.Width, layout.Height),
+            ShrinkX = 1,
+            Baseline = layout.Lines is [var line, ..] ? line.Baseline : null,
         };
+    }
+
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        // The newest lines have the text of now, because each change of it measures again. Only their style can be another one, when the answer for
+        // this style was there from before. The function of the text runs only then a second time.
+        var style = GetStyle(context.TextKind, context.Sizes);
+        var width = context.Bounds.Width;
+        Layout = _newest is { } newest && newest.Style == style ? GetLines(newest.Layout.Text, style, width) : ReadLines(style, width);
     }
 
     /// <inheritdoc/>
@@ -104,6 +97,47 @@ public sealed partial class TextBlock : Visual
         semantics.Name = Source is null ? Text : Bind.Layout.Peek()?.Text;
     }
 
-    /// <summary>Gets whether the lines would end at the same places with another width.</summary>
-    private bool IsRightFor(TextLayout layout, double maxWidth) => maxWidth == _maxWidth || (layout.Lines.Length <= 1 && layout.Width <= maxWidth);
+    private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes) => sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
+
+    /// <summary>Gets the lines of the text of now.</summary>
+    private TextLayout ReadLines(in ThemeText style, double maxWidth)
+    {
+        var text = Source is { } source ? source() : Text;
+        try
+        {
+            return GetLines(text.Characters, style, maxWidth);
+        }
+        finally
+        {
+            text.Dispose();
+        }
+    }
+
+    private TextLayout GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    {
+        if (_newest is { } newest && newest.AreFor(text, style, maxWidth))
+        {
+            return newest.Layout;
+        }
+
+        if (_older is { } older && older.AreFor(text, style, maxWidth))
+        {
+            (_newest, _older) = (older, _newest);
+            return older.Layout;
+        }
+
+        var layout = Window!.Application!.Texts.Create(text, style, maxWidth);
+        (_newest, _older) = (new Lines(layout, style, maxWidth), _newest);
+        return layout;
+    }
+
+    /// <summary>A text in lines, and what they were made from.</summary>
+    private sealed record Lines(TextLayout Layout, ThemeText Style, double MaxWidth)
+    {
+        /// <summary>Gets whether the same text would get the same lines.</summary>
+        public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+            => (maxWidth == MaxWidth || (Layout.Width <= maxWidth && (maxWidth < MaxWidth || Layout.Lines.Length <= 1)))
+                && style == Style
+                && TextService.IsSame(text, Layout.Text, style);
+    }
 }

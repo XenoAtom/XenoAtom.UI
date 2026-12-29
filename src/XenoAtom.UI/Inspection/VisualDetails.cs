@@ -15,13 +15,13 @@ public sealed record VisualDetails
     /// <summary>Gets the name of the type with its namespace.</summary>
     public required string FullType { get; init; }
 
-    /// <summary>Gets the size that it wants, with its margin.</summary>
+    /// <summary>Gets the size that it wants, with its margin: the answer with which it got its place.</summary>
     public required SizeHints Hints { get; init; }
 
     /// <summary>Gets the space around it.</summary>
     public required InsetsF64 Margin { get; init; }
 
-    /// <summary>Gets the part of <see cref="UINode.Bounds"/> that is in the window. It is empty when nothing is.</summary>
+    /// <summary>Gets the part of <see cref="UINode.Bounds"/> that can be seen. It is empty when there is none.</summary>
     public required RectF64 VisibleBounds { get; init; }
 
     /// <summary>Gets whether it can be used.</summary>

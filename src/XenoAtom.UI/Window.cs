@@ -162,6 +162,7 @@ public sealed partial class Window : Visual
         {
             var frames = Frames;
             frames?.BeginUpdate();
+            ReleaseHidden();
             Queue.Flush();
             frames?.EndUpdate();
             Publish();
