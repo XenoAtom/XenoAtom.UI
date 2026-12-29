@@ -29,6 +29,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const string App = """ "app": { "type": "string", "description": "The app, by its name or its key from app_list. Leave it out when only one runs." } """;
     private const string Node = """ "node": { "type": "string", "description": "The number of the node in brackets, such as 12, or its id, such as #save." } """;
 
+    private const string Filter = """ "role": { "type": "string", "description": "Such as Button, Text or TextBox." }, "name": { "type": "string", "description": "A part of the name." }, "id": { "type": "string", "description": "The whole id." }, "type": { "type": "string", "description": "The name of the C# type." }, "text": { "type": "string", "description": "A part of the name or of the value." } """;
+
     // Two pictures of the same place, also before and after a restart of the application
     private readonly Dictionary<string, (byte[] Data, CaptureInfo Info)> _kept = [];
     private readonly Lock _lock = new();
@@ -47,7 +49,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "ui_find",
             "Finds nodes. All arguments that you give must match. Use it when the tree is large.",
             isReadOnly: true,
-            $$"""{ {{App}}, "role": { "type": "string", "description": "Such as Button, Text or TextBox." }, "name": { "type": "string", "description": "A part of the name." }, "id": { "type": "string", "description": "The whole id." }, "type": { "type": "string", "description": "The name of the C# type." }, "text": { "type": "string", "description": "A part of the name or of the value." } }"""),
+            $$"""{ {{App}}, {{Filter}} }"""),
         Create(
             "ui_get",
             "Tells all about one node: its place, the size that it wants, what draws it, what turns it off, its actions, and its properties with their values. Use it to learn why a node looks or behaves as it does.",
@@ -73,6 +75,22 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, {{Node}}, "property": { "type": "string" }, "value": { "type": "string", "description": "As ui_get shows it. Leave it out for null." } }""",
             "node",
             "property"),
+        Create(
+            "ui_input",
+            "Uses the pointer, the wheel or a key as a person does, and tells what has changed in the tree. Prefer ui_act to press a button. Use this to test hover, scrolling, dragging and the keyboard.",
+            isReadOnly: false,
+            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or the window." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
+            "kind"),
+        Create(
+            "ui_wait",
+            "Waits until a node is there, or gone, for example after work that takes time. Without role, name, id, type and text it waits until the app is at rest.",
+            isReadOnly: true,
+            $$"""{ {{App}}, {{Filter}}, "gone": { "type": "boolean", "description": "Waits until no node matches." }, "timeout": { "type": "integer", "description": "The seconds to wait at most, up to 60. The default is 10." } }"""),
+        Create(
+            "ui_explain",
+            "Tells what the last frames have cost: how many there were, their times, the newest update, and how much was measured and drawn again. Use it when an app is slow or never at rest. An app at rest draws no frames, and that is right. It counts from the first call of a tool on.",
+            isReadOnly: true,
+            $$"""{ {{App}}, "window": { "type": "string", "description": "The number of the window, when several are open." }, "seconds": { "type": "number", "description": "How far to look back. The default is 10." } }"""),
     ];
 
     /// <summary>Creates a tool. A server uses this for its own tools beside <see cref="Tools"/>.</summary>
@@ -124,6 +142,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 "ui_get" => CreateAnswer(await GetDetailsAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_screenshot" => await TakePictureAsync(values, cancellationToken).ConfigureAwait(false),
                 "ui_act" => CreateAnswer(await ActAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_input" => CreateAnswer(await InputAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_wait" => CreateAnswer(await WaitAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_explain" => CreateAnswer(await ExplainAsync(values, cancellationToken).ConfigureAwait(false)),
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
             };
         }
@@ -183,30 +204,15 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> FindAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
-        var role = arguments.GetText("role");
-        var name = arguments.GetText("name");
-        var id = arguments.GetText("id")?.TrimStart('#');
-        var type = arguments.GetText("type");
-        var text = arguments.GetText("text");
-        if (role is null && name is null && id is null && type is null && text is null)
+        var filter = GetFilter(arguments);
+        if (filter.IsEmpty)
         {
             throw new UIToolException("Give at least one of role, name, id, type and text. ui_tree shows everything.");
         }
 
-        if (role is not null && !Enum.TryParse<Role>(role, ignoreCase: true, out _))
-        {
-            throw new UIToolException($"There is no role \"{role}\". The roles are {string.Join(", ", Enum.GetNames<Role>().Skip(1))}.");
-        }
-
-        // Only the visual tree has the panels.
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var (page, nodes) = await ReadTreeAsync(app, new TreeQuery(IsVisual: id is not null || type is not null, MaxNodes: MaxSearchedNodes), cancellationToken).ConfigureAwait(false);
-        var found = nodes.Where(node =>
-            (role is null || node.Role.Equals(role, StringComparison.OrdinalIgnoreCase))
-            && (name is null || Contains(node.Name, name))
-            && (id is null || node.Id == id)
-            && (type is null || node.Type.Equals(type, StringComparison.OrdinalIgnoreCase))
-            && (text is null || Contains(node.Name, text) || Contains(node.Value, text))).ToArray();
+        var (page, nodes) = await ReadTreeAsync(app, new TreeQuery(IsVisual: filter.NeedsVisualTree, MaxNodes: MaxSearchedNodes), cancellationToken).ConfigureAwait(false);
+        var found = nodes.Where(filter.Matches).ToArray();
 
         var answer = new StringBuilder();
         foreach (var node in found.Take(MaxMatches))
@@ -229,8 +235,17 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         return answer.Append(CultureInfo.InvariantCulture, $"frame {page.Scene} · {found.Length} found").ToString();
+    }
 
-        static bool Contains(string? value, string part) => value is not null && value.Contains(part, StringComparison.OrdinalIgnoreCase);
+    private static NodeFilter GetFilter(UIToolArguments arguments)
+    {
+        var role = arguments.GetText("role");
+        if (role is not null && !Enum.GetNames<Role>().Contains(role, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new UIToolException($"There is no role \"{role}\". The roles are {string.Join(", ", Enum.GetNames<Role>().Skip(1))}.");
+        }
+
+        return new NodeFilter(role, arguments.GetText("name"), arguments.GetText("id")?.TrimStart('#'), arguments.GetText("type"), arguments.GetText("text"));
     }
 
     private async Task<string> GetDetailsAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -300,6 +315,75 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         var result = await app.SetPropertyAsync(request, cancellationToken).ConfigureAwait(false);
         return Write(result, "Set.", "It was not set: the node is gone.");
+    }
+
+    private async Task<string> InputAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var kind = arguments.GetRequiredText("kind");
+        if (!Enum.GetNames<InputKind>().Contains(kind, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new UIToolException($"There is no kind \"{kind}\". There are hover, click, drag, wheel and key.");
+        }
+
+        var request = new InputRequest(
+            Enum.Parse<InputKind>(kind, ignoreCase: true),
+            arguments.GetText("node"),
+            arguments.GetNumber("x"),
+            arguments.GetNumber("y"),
+            arguments.GetNumber("to_x"),
+            arguments.GetNumber("to_y"),
+            arguments.GetNumber("delta_x") ?? 0,
+            arguments.GetNumber("delta_y") ?? 0,
+            arguments.GetCount("count", 1, InputRequest.MaxCount),
+            arguments.GetText("key"),
+            arguments.GetText("modifiers"),
+            arguments.GetText("button"));
+        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        return Write(await app.InputAsync(request, cancellationToken).ConfigureAwait(false), "Sent.", "");
+    }
+
+    private async Task<string> WaitAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var filter = GetFilter(arguments);
+        var isGone = arguments.GetFlag("gone");
+        if (isGone && filter.IsEmpty)
+        {
+            throw new UIToolException("Say what must be gone, with role, name, id, type or text.");
+        }
+
+        var query = new WaitQuery(filter.IsEmpty ? null : filter, isGone, arguments.GetCount("timeout", 10, (int)WaitQuery.MaxSeconds));
+        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var result = await app.WaitAsync(query, cancellationToken).ConfigureAwait(false);
+        var text = (result.IsMet, filter.IsEmpty, isGone) switch
+        {
+            (true, true, _) => "The app is at rest.",
+            (true, _, true) => "It is gone.",
+            (true, _, _) => result.Node!.Line,
+            (false, true, _) => "The time is over, and the app still changes something. ui_explain tells what its frames cost.",
+            (false, _, true) => $"The time is over, and this is still there: {result.Node!.Line}",
+            _ => "The time is over, and nothing matches. ui_tree shows what is there.",
+        };
+        return string.Create(CultureInfo.InvariantCulture, $"{text}\nframe {result.Scene}");
+    }
+
+    private async Task<string> ExplainAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var seconds = arguments.GetNumber("seconds") ?? 10;
+        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var frames = await app.GetFramesAsync(new FrameQuery(arguments.GetText("window"), seconds), cancellationToken).ConfigureAwait(false);
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $"In the last {seconds} seconds:\n");
+        text.Append(CultureInfo.InvariantCulture, $"{frames.Frames} frames shown, {frames.HiddenFrames} hidden, each {Write(frames.FrameTime)}, {frames.AllocatedByFrames} bytes allocated by all\n");
+        text.Append(CultureInfo.InvariantCulture, $"{frames.Scenes} updates, {frames.ReplacedScenes} never drawn, each {Write(frames.UpdateTime)}, {frames.AllocatedByUpdates} bytes allocated by all\n");
+        if (frames.LastUpdate is { } update)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"The newest update made frame {update.Scene} in {update.Milliseconds:0.###} ms: {update.Measured} visuals measured, {update.Arranged} arranged, {update.RecordedGroups} of {update.RecordedGroups + update.ReusedGroups} groups drawn again");
+            text.Append(update.Rounds > 1 ? $", in {update.Rounds} rounds, so the layout has changed itself\n" : "\n");
+        }
+
+        return text.ToString().TrimEnd('\n');
+
+        static string Write(Times times) => string.Create(CultureInfo.InvariantCulture, $"{times.P50:0.###} ms (99 of 100 in {times.P99:0.###}, the worst {times.Worst:0.###})");
     }
 
     private async Task<CallToolResult> TakePictureAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -467,7 +551,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         return found.Count == 1
             ? await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false)
             : throw new UIToolException(found.Count == 0
-                ? $"{(name is null ? "No app runs that can be seen." : $"No app \"{name}\" runs.")} {await ListAsync(cancellationToken).ConfigureAwait(false)}"
+                ? $"{(name is null ? "" : $"No app \"{name}\" runs. ")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
                 : $"Several apps fit. Say which one with \"app\": {string.Join(", ", found.Select(static entry => $"\"{entry.Key}\" ({entry.Name})"))}.");
     }
 

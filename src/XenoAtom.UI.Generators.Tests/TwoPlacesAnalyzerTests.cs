@@ -31,6 +31,7 @@ public sealed class TwoPlacesAnalyzerTests
     [DataRow("var a = new TextBlock(\"a\"); new VStack(a); a.Text = \"b\"; Console.WriteLine(a);", DisplayName = "Other uses")]
     [DataRow("var a = new TextBlock(\"a\"); var stack = new VStack(a); stack.Remove(a); stack.Add(a);", DisplayName = "Removed")]
     [DataRow("var a = new TextBlock(\"a\"); var holder = new Plate(a); holder.Content = null; new VStack(a);", DisplayName = "Content without it")]
+    [DataRow("var a = new TextBlock(\"a\"); plate.Content = a; Make(); new VStack(a);", DisplayName = "Method of the app that can remove it")]
     [DataRow("var a = new TextBlock(\"a\"); var holder = new Plate(a); holder.Content = a; holder.Content = a;", DisplayName = "Same content again")]
     [DataRow("var a = new TextBlock(\"a\"); plate.Content = a; other.Content = a;", DisplayName = "Holders that can be the same")]
     [DataRow("var a = new TextBlock(\"a\"); new VStack(a); a = new TextBlock(\"b\"); new VStack(a);", DisplayName = "Another visual in the local")]

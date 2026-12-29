@@ -38,6 +38,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // The platform has said that a frame has no use now, and will tell when it has.
     private bool _isRefused;
 
+    // The platform has told something new about the window. It can do so while it shows a frame, and then its answer is older than this.
+    private bool _hasNews;
+
     // There is no image for a frame until the next FrameDue.
     private bool _waitsForFrame;
     private bool _isFrameRequested;
@@ -82,6 +85,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Creates the window. Its first scene makes it visible.</summary>
     public void Create()
     {
+        if (owner is { _platformWindow: null })
+        {
+            // The system could not create the owner. The UI thread hears of it, and closes this window too.
+            return;
+        }
+
         try
         {
             _platformWindow = windows.Platform.Create(GetRequest(), this);
@@ -106,8 +115,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _platformWindow = null;
             windows.Remove(this);
             platformWindow.Dispose();
-            _published.Dispose();
         }
+
+        _published.Dispose();
     }
 
     /// <summary>Called on the UI thread, with a scene in the buffers.</summary>
@@ -144,8 +154,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void Resized(in WindowMetrics metrics)
     {
         ui.Post(new UIMessage(this, UIMessageKind.Resized) { Metrics = metrics, MetricsVersion = ++_sentMetrics });
-        _isStale = true;
-        _isRefused = false;
+        (_isStale, _isRefused, _hasNews) = (true, false, true);
     }
 
     public void StateChanged(WindowState state)
@@ -158,7 +167,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
         }
 
-        (_isHidden, _isRefused) = (isHidden, false);
+        (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
         AskForMotion();
     }
 
@@ -185,7 +194,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
-        var pointer = input with { Target = isOver ? Scenes.Front.HitTest(input.Position) : 0 };
+        var pointer = input with { Target = isOver ? Scenes.Shown.HitTest(input.Position) : 0 };
         ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
@@ -199,8 +208,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Exposed()
     {
-        _isStale = true;
-        _isRefused = false;
+        (_isStale, _isRefused, _hasNews) = (true, false, true);
     }
 
     public void DrawNow()
@@ -255,7 +263,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             frames?.BeginFrame(scene.Number, isOfOverlay: scene.Number == _shownScene && scene.OverlayVersion != _shownOverlay, Timing.Interval);
             _frame.Clear();
             scene.DrawTo(_frame);
-            _isStale = false;
+            (_isStale, _hasNews) = (false, false);
             AskForMotion();
             frames?.BeginPresent();
             var result = Present(platformWindow, new WindowFrame
@@ -302,16 +310,23 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             case PresentResult.Shown:
                 _isSecondTry = false;
+                OnShown();
                 break;
             case PresentResult.Again when !_isSecondTry:
                 _isStale = _isSecondTry = true;
                 break;
             case PresentResult.Again or PresentResult.Later:
-                _isStale = _waitsForFrame = true;
-                RequestFrame();
+                _isStale = true;
+                if (!_isHidden)
+                {
+                    _waitsForFrame = true;
+                    RequestFrame();
+                }
+
                 break;
             case PresentResult.Hidden:
-                _isStale = _isRefused = true;
+                _isStale = true;
+                _isRefused = !_hasNews;
                 _isFrameRequested = _isSecondTry = false;
                 break;
         }
@@ -352,7 +367,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         _hasScene = true;
         _isStale = true;
-        if (_hasPointer && Scenes.Front.HitTest(_pointer.Position) is var target && target != _pointer.Target)
+    }
+
+    /// <summary>The user sees another scene. While the pointer rests, another visual can be under it now.</summary>
+    private void OnShown()
+    {
+        if (Scenes.SetShown() && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
             _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Button = PointerButton.None, Scroll = default, Target = target };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });

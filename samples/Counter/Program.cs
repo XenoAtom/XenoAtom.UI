@@ -7,13 +7,15 @@ using XenoAtom.UI.Controls;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp;
 #endif
 using XenoAtom.UI.Sdl;
 
 Application.Run(Desktop.Vulkan, static () =>
 {
 #if DEBUG
-    // What each frame costs. A release build has nothing of it.
+    // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.
+    McpEndpoint.Start(Application.Current);
     AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 #endif
     var count = new State<int>(0);

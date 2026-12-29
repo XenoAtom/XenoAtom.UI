@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Collections;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Rendering;
@@ -18,9 +19,11 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class TextBlock : Visual
 {
+    // More questions than a grid in a stack has open at the same time.
+    private const int MaxLines = 4;
+
     // The lines for the last questions, the newest first: a panel asks first without a limit, and then with the width that it can give.
-    private Lines? _newest;
-    private Lines? _older;
+    private UnsafeList<Lines> _lines = new();
 
     /// <summary>Initializes a new instance of the <see cref="TextBlock"/> class.</summary>
     public TextBlock()
@@ -76,9 +79,10 @@ public sealed partial class TextBlock : Visual
     {
         // The newest lines have the text of now, because each change of it measures again. Only their style can be another one, when the answer for
         // this style was there from before. The function of the text runs only then a second time.
+        _ = IsRightToLeft;
         var style = GetStyle(context.TextKind, context.Sizes);
         var width = context.Bounds.Width;
-        Layout = _newest is { } newest && newest.Style == style ? GetLines(newest.Layout.Text, style, width) : ReadLines(style, width);
+        Layout = _lines.Count > 0 && _lines[0] is var newest && newest.Style == style ? GetLines(newest.Layout.Text, style, width) : ReadLines(style, width);
     }
 
     /// <inheritdoc/>
@@ -86,7 +90,9 @@ public sealed partial class TextBlock : Visual
     {
         if (Layout is { } layout)
         {
-            context.Text(layout, new PointF64(IsRightToLeft ? Size.Width - layout.Width : 0, 0), Color);
+            // From right to left, all lines end at the same place, which is the right edge.
+            var left = IsRightToLeft && layout.Lines is [var line, ..] ? Size.Width - line.Left - line.Width : 0;
+            context.Text(layout, new PointF64(left, 0), Color);
         }
     }
 
@@ -117,29 +123,51 @@ public sealed partial class TextBlock : Visual
     {
         // A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.
         maxWidth += RoundingTolerance / Window!.Scale;
-        if (_newest is { } newest && newest.AreFor(text, style, maxWidth))
+        // The side is only read when the text gets its place, which measures nothing again.
+        var isAtRight = Bind.IsRightToLeft.Peek();
+        for (var i = 0; i < _lines.Count; i++)
         {
-            return newest.Layout;
+            var lines = _lines[i];
+            if (lines.AreFor(text, style, maxWidth, isAtRight))
+            {
+                if (i > 0)
+                {
+                    _lines.RemoveAt(i);
+                    _lines.Insert(0, lines);
+                }
+
+                return lines.Layout;
+            }
         }
 
-        if (_older is { } older && older.AreFor(text, style, maxWidth))
+        var texts = Window!.Application!.Texts;
+        var layout = texts.Create(text, style, maxWidth, isAtRight: false);
+        if (isAtRight && layout.Lines.Length > 1)
         {
-            (_newest, _older) = (older, _newest);
-            return older.Layout;
+            // One line starts at 0 and is moved as a whole. Several have different lengths.
+            layout = texts.Create(text, style, maxWidth, isAtRight);
         }
 
-        var layout = Window!.Application!.Texts.Create(text, style, maxWidth);
-        (_newest, _older) = (new Lines(layout, style, maxWidth), _newest);
+        if (_lines.Count == MaxLines)
+        {
+            _lines.RemoveAt(MaxLines - 1);
+        }
+
+        _lines.Insert(0, new Lines(layout, style, maxWidth, isAtRight));
         return layout;
     }
 
     /// <summary>A text in lines, and what they were made from.</summary>
-    private sealed record Lines(TextLayout Layout, ThemeText Style, double MaxWidth)
+    private sealed record Lines(TextLayout Layout, ThemeText Style, double MaxWidth, bool IsAtRight)
     {
-        /// <summary>Gets whether the same text would get the same lines.</summary>
-        public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
-            => (maxWidth == MaxWidth || (Layout.Width <= maxWidth && (maxWidth < MaxWidth || Layout.Lines.Length <= 1)))
+        /// <summary>Gets whether the same text would get the same lines at the same places.</summary>
+        public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight)
+        {
+            var isOneLine = Layout.Lines.Length <= 1;
+            return (maxWidth == MaxWidth || (Layout.Width <= maxWidth && (isOneLine || (maxWidth < MaxWidth && !isAtRight))))
+                && (isOneLine || isAtRight == IsAtRight)
                 && style == Style
                 && TextService.IsSame(text, Layout.Text, style);
+        }
     }
 }

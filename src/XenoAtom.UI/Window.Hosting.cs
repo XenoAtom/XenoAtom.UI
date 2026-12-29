@@ -114,6 +114,15 @@ public partial class Window
     // The state that the application has chosen before the window opens, or later.
     private WindowState _wantedState;
 
+    /// <summary>Gets or sets whether the visuals come into the window at this moment. A close waits for the end of this.</summary>
+    internal bool IsOpening { get; set; }
+
+    /// <summary>Gets or sets whether somebody has closed the window while it was opening.</summary>
+    internal bool HasToClose { get; set; }
+
+    /// <summary>Gets or sets whether the visuals leave the window at this moment.</summary>
+    internal bool IsClosing { get; set; }
+
     /// <summary>Gets whether there is a size, and somebody who can see the window.</summary>
     private bool CanFrame => View is { MetricsVersion: not 0 } && !_isHidden;
 
@@ -139,12 +148,39 @@ public partial class Window
         View?.Activate();
     }
 
+    /// <summary>The window system hands over the wish to close the window.</summary>
+    internal void RequestCloseBySystem(CloseReason reason)
+    {
+        if (reason == CloseReason.System && Owner?.Application is not null)
+        {
+            // The system asks all windows to close, and the owner asks this one.
+            return;
+        }
+
+        if (reason == CloseReason.User && GetModalWindow() is { } modal)
+        {
+            modal.Activate();
+            return;
+        }
+
+        RequestClose(reason);
+    }
+
     internal void RequestClose(CloseReason reason)
     {
         VerifyAccess();
         if (Application is { } application && !_isAsking)
         {
-            _ = CloseAsync(application, View!, reason);
+            var view = View!;
+            var canClose = AskAllAsync(view, reason);
+            if (!canClose.IsCompleted)
+            {
+                _ = CloseAsync(application, view, canClose.AsTask());
+            }
+            else if (canClose.GetAwaiter().GetResult() && ReferenceEquals(View, view))
+            {
+                Close();
+            }
         }
     }
 
@@ -177,18 +213,19 @@ public partial class Window
     internal void ChangeState(WindowState state)
     {
         var old = Bind.ShownState.Peek();
-        ShownState = state;
-        if ((old & ~state & WindowState.Active) != 0)
-        {
-            Deactivate();
-        }
-
         var wasHidden = _isHidden;
+        ShownState = state;
         _isHidden = (state & WindowState.Hidden) != 0;
         if (wasHidden && !_isHidden)
         {
             // What has changed meanwhile has asked for a frame only once, and got none.
             Application!.Loop.RequestFrame();
+        }
+
+        // The last step, because a handler of the application can fail.
+        if ((old & ~state & WindowState.Active) != 0)
+        {
+            Deactivate();
         }
     }
 
@@ -200,6 +237,13 @@ public partial class Window
             Close();
             ExceptionDispatchInfo.Throw(exception);
         }
+    }
+
+    /// <summary>The application has ended. Its visuals stay as they are, and answers that come later are for nobody.</summary>
+    internal void Abandon()
+    {
+        Overlay?.Dispose();
+        (Application, View, Frames, Overlay) = (null, null, null, null);
     }
 
     internal WindowRequest CreateRequest()
@@ -229,7 +273,7 @@ public partial class Window
 
     private void LeaveHosting()
     {
-        _isAsking = _isHidden = false;
+        _isAsking = _isHidden = HasToClose = false;
 
         // A window that opens again is seen, also when it was minimized.
         _wantedState = Bind.ShownState.Peek() & Choices & ~WindowState.Hidden;
@@ -245,29 +289,65 @@ public partial class Window
         }
     }
 
-    private async Task CloseAsync(Application application, WindowView view, CloseReason reason)
+    /// <summary>Waits for the answers of the application, and then closes the window.</summary>
+    private async Task CloseAsync(Application application, WindowView view, Task<bool> canClose)
     {
         try
         {
-            if (await AskAsync(view, reason).ConfigureAwait(true) && ReferenceEquals(View, view))
+            if (await canClose.ConfigureAwait(true) && ReferenceEquals(View, view))
             {
                 Close();
             }
         }
         catch (Exception exception)
         {
-            // The window stays open. The error goes the way of all others.
-            if (ReferenceEquals(View, view))
-            {
-                var error = ExceptionDispatchInfo.Capture(exception);
-                application.Loop.Post(error.Throw);
-            }
+            // The error goes the way of all others.
+            application.Loop.Fail(ExceptionDispatchInfo.Capture(exception));
         }
     }
 
-    /// <summary>Asks this window and those that belong to it, the last one first.</summary>
+    /// <summary>Asks this window and all that belong to it, also those that open while an answer is awaited.</summary>
     /// <returns>Whether it can close.</returns>
-    private async ValueTask<bool> AskAsync(WindowView view, CloseReason reason)
+    private async ValueTask<bool> AskAllAsync(WindowView view, CloseReason reason)
+    {
+        var asked = new List<WindowView>();
+        Window? next = this;
+        do
+        {
+            if (!await next.AskAsync(next.View!, reason, asked).ConfigureAwait(true) || !ReferenceEquals(View, view))
+            {
+                return false;
+            }
+
+            next = FindOwned(asked);
+        }
+        while (next is not null);
+
+        return true;
+    }
+
+    /// <summary>Finds a window that belongs to this one, or to one that does, and that nobody has asked.</summary>
+    private Window? FindOwned(List<WindowView> asked)
+    {
+        var windows = Application!.Windows;
+        for (var i = windows.Count - 1; i >= 0; i--)
+        {
+            var window = windows[i];
+            for (var owner = window.Owner; owner is not null; owner = owner.Owner)
+            {
+                if (ReferenceEquals(owner, this) && !asked.Contains(window.View!))
+                {
+                    return window;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Asks this window, and before it those that belong to it.</summary>
+    /// <returns>Whether it can close.</returns>
+    private async ValueTask<bool> AskAsync(WindowView view, CloseReason reason, List<WindowView> asked)
     {
         if (_isAsking)
         {
@@ -277,17 +357,17 @@ public partial class Window
         _isAsking = true;
         try
         {
-            foreach (var owned in Application!.Windows.Where(window => ReferenceEquals(window.Owner, this)).Reverse().ToArray())
+            while (FindOwned(asked) is { } owned)
             {
-                if (owned.View is { } ownedView)
+                var ownedView = owned.View!;
+                var canClose = await owned.AskAsync(ownedView, reason, asked).ConfigureAwait(true);
+                if (!ReferenceEquals(View, view) || (!canClose && ReferenceEquals(owned.View, ownedView)))
                 {
-                    if (!await owned.AskAsync(ownedView, reason).ConfigureAwait(true) || !ReferenceEquals(View, view))
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 
+            asked.Add(view);
             if (Closing is { } closing)
             {
                 var e = new WindowClosingEvent(reason);

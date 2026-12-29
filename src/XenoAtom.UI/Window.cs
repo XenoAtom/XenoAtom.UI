@@ -129,7 +129,16 @@ public sealed partial class Window : Visual
         }
         catch
         {
-            (Application, View) = (null, null);
+            // Code of the app has failed when the visuals were in the window already.
+            try
+            {
+                Detach();
+            }
+            finally
+            {
+                (Application, View) = (null, null);
+            }
+
             throw;
         }
 
@@ -145,12 +154,18 @@ public sealed partial class Window : Visual
         _groups?.Dispose();
         _requestRun?.Dispose();
         (_groups, _requestRun) = (null, null);
-        Detach();
-        Overlay?.Dispose();
-        Overlay = null;
-        LastScene?.Reset(default, default, 0, 0);
-        (Application, View, Frames, LastScene) = (null, null, null, null);
-        LeaveHosting();
+        try
+        {
+            Detach();
+            ForgetLost();
+        }
+        finally
+        {
+            Overlay?.Dispose();
+            LastScene?.Reset(default, default, 0, 0);
+            (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
+            LeaveHosting();
+        }
     }
 
     internal void Resize(in WindowMetrics metrics)
@@ -185,6 +200,7 @@ public sealed partial class Window : Visual
         if (CanFrame)
         {
             Update();
+            FocusModal();
         }
     }
 
@@ -206,6 +222,11 @@ public sealed partial class Window : Visual
         try
         {
             Queue.Flush();
+            if (ReleaseHidden())
+            {
+                // The frame itself has hidden it, such as with another item in a list.
+                Queue.Flush();
+            }
         }
         finally
         {

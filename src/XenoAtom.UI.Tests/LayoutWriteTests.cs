@@ -11,6 +11,7 @@ namespace XenoAtom.UI.Tests;
 
 /// <summary>Values that are written while the layout runs.</summary>
 [TestClass]
+[DoNotParallelize] // It listens to the trace, which all tests share.
 public sealed partial class LayoutWriteTests
 {
     [TestMethod]

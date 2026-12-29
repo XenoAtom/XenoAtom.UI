@@ -312,7 +312,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         for (var i = 0; i < lines.Count; i++)
         {
             var (label, text) = lines[i];
-            _application.Texts.Create(label, style, double.PositiveInfinity).Draw(recorder, new PointF64(Padding, y), theme[ThemeColor.InkSoft]);
+            _application.Texts.Create(label, style, double.PositiveInfinity, isAtRight: false).Draw(recorder, new PointF64(Padding, y), theme[ThemeColor.InkSoft]);
             var isState = i == lines.Count - 1;
             text.Draw(recorder, new PointF64(Padding + LabelWidth, y), theme[isState ? (isAtRest ? ThemeColor.OkInk : ThemeColor.SignalInk) : ThemeColor.Ink]);
             y += LineHeight;
@@ -328,7 +328,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         {
             while (true)
             {
-                var text = _application.Texts.Create(string.Join(" · ", parts), style, double.PositiveInfinity);
+                var text = _application.Texts.Create(string.Join(" · ", parts), style, double.PositiveInfinity, isAtRight: false);
                 if (text.Width <= maxText || parts.Length == 1)
                 {
                     lines.Add((label, text));

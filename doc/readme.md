@@ -8,6 +8,7 @@
 | [Analyzers](analyzers.md) | The warnings of the compiler for mistakes with visuals and renderers |
 | [Testing](testing.md) | An app in a test, without a window |
 | [Inspection](inspection.md) | What is in a running app, for tests, agents and screen readers |
+| [Agents](agents.md) | An agent sees and drives a running app through MCP |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
 | [Development](development.md) | How to build the project, and its rules for the code |
 

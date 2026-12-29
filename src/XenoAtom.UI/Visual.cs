@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Buffers;
+using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
@@ -29,6 +31,7 @@ public abstract partial class Visual : DispatcherObject
 
     // Only while the visuals around are replaced.
     private bool _isKept;
+    private bool _isLeaving;
 
     /// <summary>Initializes a new instance of the <see cref="Visual"/> class.</summary>
     protected Visual()
@@ -112,13 +115,15 @@ public abstract partial class Visual : DispatcherObject
         ArgumentNullException.ThrowIfNull(child);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)_children.Count, nameof(index));
         VerifyCanAdd(child);
+
+        // In a run that only reads this throws, and then nothing has changed.
+        ChildrenVersion = ++_version;
         _children.Insert(index, child);
         child.Parent = this;
-        ChildrenVersion = ++_version;
-        if (Window is not null)
+        if (Window is { } window)
         {
-            child.Attach(Window, Depth + 1, Scope!);
-            Window.InvalidateGroups();
+            window.InvalidateGroups();
+            child.Attach(window, Depth + 1, Scope!);
         }
     }
 
@@ -136,16 +141,15 @@ public abstract partial class Visual : DispatcherObject
             return false;
         }
 
-        if (Window is { } window)
-        {
-            child.Detach();
-            window.ForgetLostFocus();
-            window.InvalidateGroups();
-        }
-
-        _children.RemoveAt(index);
-        child.Parent = null;
+        // The code of the app that runs now sees the visuals as they are afterwards, and can change them again.
         ChildrenVersion = ++_version;
+        _children.RemoveAt(index);
+        ExceptionDispatchInfo? error = null;
+        child.Detach(ref error);
+        child.Parent = null;
+        Window?.ForgetLost();
+        Window?.InvalidateGroups();
+        error?.Throw();
         return true;
     }
 
@@ -195,61 +199,70 @@ public abstract partial class Visual : DispatcherObject
         }
 
         var isTwice = false;
+        var kept = 0;
         foreach (var child in children)
         {
             isTwice |= child._isKept;
             child._isKept = true;
+            kept += ReferenceEquals(child.Parent, this) ? 1 : 0;
         }
 
-        if (isTwice)
+        var removed = ArrayPool<Visual>.Shared.Rent(_children.Count - (isTwice ? 0 : kept));
+        var removedCount = 0;
+        try
         {
-            ClearKept(children);
-            throw new InvalidOperationException($"{this} cannot show the same visual twice.");
-        }
-
-        for (var i = 0; i < _children.Count; i++)
-        {
-            var child = _children[i];
-            if (!child._isKept)
+            if (isTwice)
             {
-                if (Window is not null)
-                {
-                    child.Detach();
-                }
-
-                child.Parent = null;
+                throw new InvalidOperationException($"{this} cannot show the same visual twice.");
             }
-        }
 
-        ClearKept(children);
-        _children.Clear();
-        foreach (var child in children)
-        {
-            _children.Add(child);
-        }
-
-        ChildrenVersion = ++_version;
-        Window?.ForgetLostFocus();
-        Window?.InvalidateGroups();
-        foreach (var child in children)
-        {
-            if (child.Parent is null)
+            // In a run that only reads this throws, and then nothing has changed.
+            ChildrenVersion = ++_version;
+            foreach (var child in _children.AsSpan())
             {
-                child.Parent = this;
-                if (Window is { } window)
+                if (!child._isKept)
                 {
-                    child.Attach(window, Depth + 1, Scope!);
+                    removed[removedCount++] = child;
                 }
             }
         }
-
-        static void ClearKept(ReadOnlySpan<Visual> children)
+        catch
+        {
+            ArrayPool<Visual>.Shared.Return(removed, clearArray: true);
+            throw;
+        }
+        finally
         {
             foreach (var child in children)
             {
                 child._isKept = false;
             }
         }
+
+        _children.Clear();
+        foreach (var child in children)
+        {
+            _children.Add(child);
+            child.Parent = this;
+        }
+
+        // From here on the code of the app runs, which can fail and can change the visuals again. All of them know their place already.
+        ExceptionDispatchInfo? error = null;
+        for (var i = 0; i < removedCount; i++)
+        {
+            removed[i].Detach(ref error);
+            removed[i].Parent = null;
+        }
+
+        ArrayPool<Visual>.Shared.Return(removed, clearArray: true);
+        if (Window is { } window)
+        {
+            window.ForgetLost();
+            window.InvalidateGroups();
+            AttachChildren(window, ref error);
+        }
+
+        error?.Throw();
     }
 
     /// <summary>Called when this visual, or one around it, has come into a window.</summary>
@@ -273,6 +286,23 @@ public abstract partial class Visual : DispatcherObject
     /// <returns>Whether it was done.</returns>
     protected internal virtual bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.Focus && Focus();
 
+    /// <summary>Gets whether this visual, or one around it, is on its way out of the window.</summary>
+    internal bool IsLeaving
+    {
+        get
+        {
+            for (var visual = this; visual is not null; visual = visual.Parent)
+            {
+                if (visual._isLeaving)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>Gets whether this visual is another one, or around it.</summary>
     internal bool IsSelfOrAround(Visual? visual)
     {
@@ -287,7 +317,15 @@ public abstract partial class Visual : DispatcherObject
         return false;
     }
 
+    /// <summary>Comes into a window with all that is in this visual. An exception of <see cref="OnAttached"/> comes out when all are there.</summary>
     private protected void Attach(Window window, int depth, StyleScope parentScope)
+    {
+        ExceptionDispatchInfo? error = null;
+        Attach(window, depth, parentScope, ref error);
+        error?.Throw();
+    }
+
+    private void Attach(Window window, int depth, StyleScope parentScope, ref ExceptionDispatchInfo? error)
     {
         if (!TryAcquire(window.Application!.Dispatcher))
         {
@@ -320,12 +358,33 @@ public abstract partial class Visual : DispatcherObject
         }
 
         StartBuild(window);
-        for (var i = 0; i < _children.Count; i++)
+        AttachChildren(window, ref error);
+        if (ReferenceEquals(Window, window))
         {
-            _children[i].Attach(window, depth + 1, Scope);
+            try
+            {
+                OnAttached();
+            }
+            catch (Exception exception)
+            {
+                error ??= ExceptionDispatchInfo.Capture(exception);
+            }
         }
+    }
 
-        OnAttached();
+    /// <summary>Brings all visuals in this one into the window that are not there yet. Their code can add and remove others meanwhile.</summary>
+    private void AttachChildren(Window window, ref ExceptionDispatchInfo? error)
+    {
+        var version = _version;
+        for (var i = 0; i < _children.Count && ReferenceEquals(Window, window);)
+        {
+            if (_children[i].Window is null)
+            {
+                _children[i].Attach(window, Depth + 1, Scope!, ref error);
+            }
+
+            (i, version) = version == _version ? (i + 1, version) : (0, _version);
+        }
     }
 
     /// <summary>Comes into the window of another visual without being one of its children.</summary>
@@ -342,13 +401,46 @@ public abstract partial class Visual : DispatcherObject
         Parent = null;
     }
 
+    /// <summary>Leaves the window with all that is in this visual. An exception of <see cref="OnDetached"/> comes out when all have left.</summary>
     private protected void Detach()
     {
-        Window!.Forget(this);
-        OnDetached();
-        for (var i = 0; i < _children.Count; i++)
+        ExceptionDispatchInfo? error = null;
+        Detach(ref error);
+        error?.Throw();
+    }
+
+    private void Detach(ref ExceptionDispatchInfo? error)
+    {
+        if (Window is null || _isLeaving)
         {
-            _children[i].Detach();
+            return;
+        }
+
+        _isLeaving = true;
+        try
+        {
+            Window.Forget(this);
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
+        try
+        {
+            OnDetached();
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
+        // Their code can add and remove others meanwhile.
+        var version = _version;
+        for (var i = 0; i < _children.Count;)
+        {
+            _children[i].Detach(ref error);
+            (i, version) = version == _version ? (i + 1, version) : (0, _version);
         }
 
         if (StartsGroup)
@@ -371,6 +463,7 @@ public abstract partial class Visual : DispatcherObject
         Window.ForgetNumber(this);
         NodeVersion++;
         (Window, Scope, Depth) = (null, null, 0);
+        _isLeaving = false;
     }
 
     /// <summary>For a structure: decides from now on what is in it.</summary>
