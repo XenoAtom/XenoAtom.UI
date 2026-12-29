@@ -2,12 +2,18 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Collections;
+using XenoAtom.UI.Layout;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI;
 
 public partial class Visual
 {
+    // The answers for the parent. Most visuals have one.
+    private UnsafeList<MeasureRun> _measures = new();
+
     /// <summary>Gets or sets the space around this visual.</summary>
     [Bindable]
     public partial InsetsF64 Margin { get; set; }
@@ -20,13 +26,82 @@ public partial class Visual
     [Bindable]
     public partial VerticalAlignment VerticalAlignment { get; set; }
 
-    /// <summary>Gets or sets the width, or <see cref="double.NaN"/> for the one that the content needs. This is the default.</summary>
+    /// <summary>
+    /// Gets or sets the width, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a width neither
+    /// grows nor shrinks.
+    /// </summary>
     [Bindable]
     public partial double Width { get; set; }
 
-    /// <summary>Gets or sets the height, or <see cref="double.NaN"/> for the one that the content needs. This is the default.</summary>
+    /// <summary>
+    /// Gets or sets the height, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a height neither
+    /// grows nor shrinks.
+    /// </summary>
     [Bindable]
     public partial double Height { get; set; }
+
+    /// <summary>Gets or sets the smallest width. It wins over <see cref="Width"/>, over <see cref="MaxWidth"/>, and over the room that there is.</summary>
+    [Bindable]
+    public partial double MinWidth { get; set; }
+
+    /// <summary>Gets or sets the largest width. By default it is infinite. It wins over <see cref="Width"/>.</summary>
+    [Bindable]
+    public partial double MaxWidth { get; set; }
+
+    /// <summary>
+    /// Gets or sets the smallest height. It wins over <see cref="Height"/>, over <see cref="MaxHeight"/>, and over the room that there is.
+    /// </summary>
+    [Bindable]
+    public partial double MinHeight { get; set; }
+
+    /// <summary>Gets or sets the largest height. By default it is infinite. It wins over <see cref="Height"/>.</summary>
+    [Bindable]
+    public partial double MaxHeight { get; set; }
+
+    /// <summary>
+    /// Gets or sets the share of the room that is left which this visual takes, compared with the others in a panel such as an <c>HStack</c>. With
+    /// 0 it takes none. With <see cref="double.NaN"/>, the default, the content decides.
+    /// </summary>
+    /// <remarks>
+    /// It counts in the direction in which the panel puts its visuals one after another. In the other one, and in a panel without a direction,
+    /// use <see cref="HorizontalAlignment.Stretch"/>.
+    /// </remarks>
+    [Bindable]
+    public partial double Grow { get; set; }
+
+    /// <summary>
+    /// Gets or sets how much this visual gives up when a panel has too little room, compared with others of its size. With 0 it gives up nothing. With
+    /// <see cref="double.NaN"/>, the default, the content decides: a text shrinks and gets more lines, a button does not.
+    /// </summary>
+    [Bindable]
+    public partial double Shrink { get; set; }
+
+    /// <summary>Gets or sets whether this visual is there. When it is not, it takes no room, draws nothing and gets no input.</summary>
+    [Bindable]
+    public partial bool IsVisible { get; set; }
+
+    /// <summary>Gets whether this visual and all around it are visible.</summary>
+    public bool IsEffectivelyVisible
+    {
+        get
+        {
+            for (var visual = this; visual is not null; visual = visual.Parent)
+            {
+                if (!visual.IsVisible)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether what is in this visual ends at its edges. What is cut off is not drawn, and the pointer does not find it.
+    /// </summary>
+    [Bindable]
+    public partial bool ClipToBounds { get; set; }
 
     /// <summary>Gets the size that this visual has got, without its <see cref="Margin"/>.</summary>
     [Bindable]
@@ -57,7 +132,10 @@ public partial class Visual
     /// <summary>Says how large this visual wants to be, without its <see cref="Margin"/>.</summary>
     /// <param name="context">The room that there is. With it, the visual measures what is in it.</param>
     /// <returns>The size. By default the one of the largest visual in it.</returns>
-    /// <remarks>It runs again when something has changed that it has read.</remarks>
+    /// <remarks>
+    /// It runs again when something has changed that it has read. An answer also counts for less room, as long as it fits in there. So do not make it
+    /// from the room, such as half of it: say <see cref="SizeHints.GrowX"/> to get more than the natural size.
+    /// </remarks>
     protected virtual SizeHints OnMeasure(MeasureContext context) => context.MeasureChildren(context.Constraints, context.TextKind);
 
     /// <summary>Gives the visuals in this one their places.</summary>
@@ -82,37 +160,152 @@ public partial class Visual
         }
     }
 
-    internal void InvalidateMeasure() => _measure?.Invalidate();
+    /// <summary>Gets the kind of text of the last question. It does not depend on the constraints, so all answers in use have the same.</summary>
+    internal TextKind InheritedText { get; private set; }
 
     internal void InvalidateArrange() => _arrange?.Invalidate();
 
-    /// <summary>Asks for the size with the margin.</summary>
-    internal SizeHints Measure(in LayoutConstraints constraints, TextKind text)
-        => (_measure ?? throw new InvalidOperationException($"{this} is not in a window.")).Ask(constraints, text);
+    /// <summary>Answers of visuals in this one have changed, and these answers of this one were made with them.</summary>
+    /// <param name="askers">One bit for each, as in <see cref="MeasureRun.Askers"/>.</param>
+    internal void InvalidateAnswers(uint askers)
+    {
+        if ((askers & (1u << MeasureRun.ArrangeAsker)) != 0)
+        {
+            InvalidateArrange();
+        }
 
-    /// <summary>Gets the last answer of <see cref="Measure"/>.</summary>
-    internal SizeHints GetHints() => _measure?.Result ?? default;
+        foreach (var measure in _measures.AsSpan())
+        {
+            if ((askers & (1u << measure.Index)) != 0)
+            {
+                measure.Invalidate();
+            }
+        }
+    }
+
+    /// <summary>An answer of this visual, or its arrange run, starts again. What it has asked those in it does not count any more.</summary>
+    internal void ForgetAnswersFor(int asker)
+    {
+        foreach (var child in UntrackedChildren)
+        {
+            foreach (var measure in child._measures.AsSpan())
+            {
+                measure.Askers &= ~(1u << asker);
+            }
+        }
+    }
+
+    /// <summary>Asks for the size with the margin.</summary>
+    /// <param name="constraints">The room for it.</param>
+    /// <param name="text">The kind for a text that has none of its own, or <see langword="null"/> for the one of the last question.</param>
+    /// <param name="asker">Who asks, see <see cref="MeasureRun.Askers"/>.</param>
+    internal SizeHints Measure(LayoutConstraints constraints, TextKind? text, int asker)
+    {
+        if (Window is not { } window)
+        {
+            throw new InvalidOperationException($"{this} is not in a window.");
+        }
+
+        var kind = text ?? InheritedText;
+        if (kind != InheritedText)
+        {
+            // An answer for this kind can be there from before, and then nothing else tells the arrange run.
+            InheritedText = kind;
+            InvalidateArrange();
+        }
+
+        constraints = new LayoutConstraints(RoundUp(constraints.MaxWidth, window.Scale), RoundUp(constraints.MaxHeight, window.Scale));
+        MeasureRun? free = null;
+        foreach (var measure in _measures.AsSpan())
+        {
+            if ((measure.HasResult && measure.Constraints == constraints && measure.Text == kind) || measure.IsRightFor(constraints, kind))
+            {
+                return measure.Get(asker);
+            }
+
+            if (measure.Askers == 0)
+            {
+                free = measure;
+            }
+        }
+
+        if (free is null)
+        {
+            if (_measures.Count == MeasureRun.NoAsker)
+            {
+                throw new InvalidOperationException($"{Parent} asks {this} for more than {MeasureRun.NoAsker} sizes at the same time.");
+            }
+
+            free = new MeasureRun(this, _measures.Count);
+            _measures.Add(free);
+        }
+
+        free.Reset(constraints, kind);
+        return free.Get(asker);
+    }
 
     internal SizeHints MeasureWithMargin(MeasureContext context)
     {
-        var margin = Margin;
+        if (!IsVisible)
+        {
+            return default;
+        }
+
+        var margin = context.Round(Margin);
+        var (minWidth, minHeight) = (GetMin(MinWidth), GetMin(MinHeight));
+        var (maxWidth, maxHeight) = (GetMax(MaxWidth, minWidth), GetMax(MaxHeight, minHeight));
         var (width, height) = (Width, Height);
-        var constraints = context.Constraints.Deflate(margin);
-        if (!double.IsNaN(width))
-        {
-            constraints = constraints with { MaxWidth = Math.Max(0, width) };
-        }
-
-        if (!double.IsNaN(height))
-        {
-            constraints = constraints with { MaxHeight = Math.Max(0, height) };
-        }
-
-        var hints = OnMeasure(new MeasureContext(this, constraints, context.TextKind));
+        var (hasWidth, hasHeight) = (!double.IsNaN(width), !double.IsNaN(height));
+        var room = context.Constraints.Deflate(margin);
+        var constraints = context.RoundUp(new LayoutConstraints(
+            Math.Clamp(hasWidth ? width : room.MaxWidth, minWidth, maxWidth),
+            Math.Clamp(hasHeight ? height : room.MaxHeight, minHeight, maxHeight)));
+        var hints = OnMeasure(context.With(constraints));
+        var min = SizeF64.Max(hints.Min, new SizeF64(minWidth, minHeight));
+        var max = SizeF64.Max(SizeF64.Min(hints.Max, new SizeF64(maxWidth, maxHeight)), min);
         var natural = context.RoundUp(new SizeF64(
-            double.IsNaN(width) ? hints.Natural.Width : constraints.MaxWidth,
-            double.IsNaN(height) ? hints.Natural.Height : constraints.MaxHeight));
-        return (hints with { Natural = natural }).Inflate(margin);
+            hasWidth ? constraints.MaxWidth : Math.Clamp(hints.Natural.Width, min.Width, max.Width),
+            hasHeight ? constraints.MaxHeight : Math.Clamp(hints.Natural.Height, min.Height, max.Height)));
+        if (!natural.IsFinite)
+        {
+            throw new InvalidOperationException($"{this} asks for the size {natural}. Use {nameof(HorizontalAlignment)}.Stretch or {nameof(Grow)} for all the room that there is.");
+        }
+
+        return new SizeHints
+        {
+            Min = SizeF64.Min(context.RoundUp(new SizeF64(hasWidth ? natural.Width : min.Width, hasHeight ? natural.Height : min.Height)), natural),
+            Natural = natural,
+            Max = SizeF64.Max(context.RoundUp(new SizeF64(hasWidth ? natural.Width : max.Width, hasHeight ? natural.Height : max.Height)), natural),
+            GrowX = hasWidth ? 0 : hints.GrowX,
+            GrowY = hasHeight ? 0 : hints.GrowY,
+            ShrinkX = hasWidth ? 0 : hints.ShrinkX,
+            ShrinkY = hasHeight ? 0 : hints.ShrinkY,
+            Baseline = hints.Baseline,
+        }.Inflate(margin);
+
+        // A value that is not a number is like one that nobody has set.
+        static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
+
+        static double GetMax(double value, double min) => double.IsNaN(value) ? double.PositiveInfinity : Math.Max(value, min);
+    }
+
+    /// <summary>Gets how a panel can change the length of this visual.</summary>
+    /// <param name="hints">Its answer.</param>
+    /// <param name="isVertical">The direction of the panel.</param>
+    internal FlexItem GetFlexItem(in SizeHints hints, bool isVertical)
+    {
+        if (!double.IsNaN(isVertical ? Height : Width))
+        {
+            var length = isVertical ? hints.Natural.Height : hints.Natural.Width;
+            return new FlexItem(length, length, length, 0, 0);
+        }
+
+        var (grow, shrink) = (GetShare(Grow), GetShare(Shrink));
+        return isVertical
+            ? new FlexItem(hints.Min.Height, hints.Natural.Height, hints.Max.Height, grow ?? hints.GrowY, shrink ?? hints.ShrinkY)
+            : new FlexItem(hints.Min.Width, hints.Natural.Width, hints.Max.Width, grow ?? hints.GrowX, shrink ?? hints.ShrinkX);
+
+        static double? GetShare(double value) => double.IsNaN(value) ? null : Math.Clamp(value, 0, float.MaxValue);
     }
 
     internal void ArrangeChildren(ArrangeContext context) => OnArrange(context);
@@ -124,27 +317,29 @@ public partial class Visual
     /// <param name="defaultVertical">What <see cref="VerticalAlignment.Auto"/> means here.</param>
     internal void ArrangeIn(RectF64 slot, double scale, HorizontalAlignment defaultHorizontal, VerticalAlignment defaultVertical)
     {
-        if (_measure is not { } measure)
+        // Edges are rounded, and not lengths: so two that share an edge have no gap between them.
+        var (left, top) = (Round(slot.Left, scale), Round(slot.Top, scale));
+        var room = new SizeF64(Math.Max(0, Round(slot.Right, scale) - left), Math.Max(0, Round(slot.Bottom, scale) - top));
+        var hints = Measure(new LayoutConstraints(room), text: null, MeasureRun.ArrangeAsker);
+        if (!IsVisible)
         {
-            throw new InvalidOperationException($"{this} is not in a window.");
+            (Position, Size) = (new PointF64(left, top), default);
+            return;
         }
 
-        // Where the edges of the place are rounded, a part of a pixel can be missing. A text must not get a second line for this.
-        var pixel = 1 / scale;
-        var hints = measure.Result;
-        if (hints.Natural.Width > slot.Width + pixel || hints.Natural.Height > slot.Height + pixel)
-        {
-            hints = measure.Ask(new LayoutConstraints(slot.Size), measure.Text);
-        }
-
-        var margin = Margin;
-        var area = slot.Deflate(margin);
-        var horizontal = HorizontalAlignment is var h and not HorizontalAlignment.Auto ? h : defaultHorizontal;
-        var vertical = VerticalAlignment is var v and not VerticalAlignment.Auto ? v : defaultVertical;
+        var margin = Round(Margin, scale);
+        var horizontal = HorizontalAlignment is var h and not HorizontalAlignment.Auto ? h
+            : hints.GrowX > 0 ? HorizontalAlignment.Stretch
+            : defaultHorizontal;
+        var vertical = VerticalAlignment is var v and not VerticalAlignment.Auto ? v
+            : hints.GrowY > 0 ? VerticalAlignment.Stretch
+            : defaultVertical;
         var (x, width) = Place(
-            area.Left,
-            area.Width,
+            left + margin.Left,
+            room.Width - margin.Size.Width,
             hints.Natural.Width - margin.Size.Width,
+            hints.Max.Width - margin.Size.Width,
+            MinWidth,
             horizontal switch
             {
                 HorizontalAlignment.Center => .5,
@@ -154,9 +349,11 @@ public partial class Visual
             horizontal == HorizontalAlignment.Stretch && double.IsNaN(Width),
             scale);
         var (y, height) = Place(
-            area.Top,
-            area.Height,
+            top + margin.Top,
+            room.Height - margin.Size.Height,
             hints.Natural.Height - margin.Size.Height,
+            hints.Max.Height - margin.Size.Height,
+            MinHeight,
             vertical switch
             {
                 VerticalAlignment.Center => .5,
@@ -167,22 +364,40 @@ public partial class Visual
             scale);
         Position = new PointF64(x, y);
         Size = new SizeF64(width, height);
+        if (_arrange!.IsInvalid)
+        {
+            // It is new, or was not visible.
+            Window!.Queue.Enqueue(_arrange);
+        }
     }
 
     internal void Record(DrawContext context) => OnRender(context);
 
     /// <summary>Finds the start and the length in one direction, both on whole pixels.</summary>
-    private static (double Start, double Length) Place(double start, double room, double natural, double alignment, bool isStretched, double scale)
+    private static (double Start, double Length) Place(
+        double start,
+        double room,
+        double natural,
+        double max,
+        double min,
+        double alignment,
+        bool isStretched,
+        double scale)
     {
-        if (isStretched)
-        {
-            var from = Round(start);
-            return (from, Math.Max(0, Round(start + room) - from));
-        }
-
-        var length = Math.Max(0, natural > room + (1 / scale) ? Math.Floor(room * scale) / scale : natural);
-        return (Round(start + (Math.Max(0, room - length) * alignment)), length);
-
-        double Round(double value) => Math.Round(value * scale, MidpointRounding.AwayFromZero) / scale;
+        var length = Math.Min(room, isStretched ? max : natural);
+        length = Math.Max(0, min > length && double.IsFinite(min) ? RoundUp(min, scale) : length);
+        return (Round(start + (Math.Max(0, room - length) * alignment), scale), length);
     }
+
+    /// <summary>Brings an edge to the nearest pixel.</summary>
+    internal static double Round(double value, double scale) => Math.Round(value * scale, MidpointRounding.AwayFromZero) / scale;
+
+    /// <summary>Brings the space at each side to whole pixels.</summary>
+    internal static InsetsF64 Round(InsetsF64 insets, double scale)
+        => new(Round(insets.Left, scale), Round(insets.Top, scale), Round(insets.Right, scale), Round(insets.Bottom, scale));
+
+    /// <summary>Makes a length a little larger, so that it ends on a pixel.</summary>
+    internal static double RoundUp(double value, double scale)
+        // A length that is whole already must stay as it is, also after a division has made it a little larger.
+        => Math.Ceiling((value * scale) - 1e-6) / scale;
 }

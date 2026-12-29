@@ -250,7 +250,18 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _frame.Clear();
             foreach (ref readonly var node in scene.Nodes)
             {
-                _frame.Draw(node.Segment.Recorder, Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y));
+                var place = Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y);
+                if (node.Clip is { } clip)
+                {
+                    using (_frame.Clip(clip))
+                    {
+                        _frame.Draw(node.Segment.Recorder, place);
+                    }
+                }
+                else
+                {
+                    _frame.Draw(node.Segment.Recorder, place);
+                }
             }
 
             _isStale = false;

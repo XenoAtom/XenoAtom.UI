@@ -13,7 +13,14 @@ internal sealed class ArrangeRun(Visual visual) : Run
 
     public override string ToString() => $"Arrange {visual}";
 
-    protected override void Execute() => visual.ArrangeChildren(new ArrangeContext(visual));
+    protected override void Execute()
+    {
+        visual.ForgetAnswersFor(MeasureRun.ArrangeAsker);
+        if (visual.IsVisible)
+        {
+            visual.ArrangeChildren(new ArrangeContext(visual));
+        }
+    }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => visual.Window?.Queue.Enqueue(this, invalidation);
 }

@@ -5,6 +5,7 @@
 | [Getting started](getting-started.md) | An app, its window, values that change, layout |
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
+| [Analyzers](analyzers.md) | The warnings of the compiler for mistakes with visuals and renderers |
 | [Testing](testing.md) | An app in a test, without a window |
 | [Inspection](inspection.md) | What is in a running app, for tests, agents and screen readers |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |

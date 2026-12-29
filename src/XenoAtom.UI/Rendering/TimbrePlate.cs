@@ -23,7 +23,7 @@ public class TimbrePlate : ControlRenderer<Plate>
     public override void Arrange(Plate control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var place = context.Bounds.Deflate(control.Padding);
+        var place = context.Bounds.Deflate(context.Round(control.Padding));
         foreach (var child in control.Children)
         {
             context.Arrange(child, place);

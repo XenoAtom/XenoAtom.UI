@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -67,7 +68,7 @@ public partial class Window
     internal bool SetFocus(Visual? visual)
     {
         VerifyAccess();
-        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, this) || ModalLayer?.IsSelfOrAround(visual) == false))
+        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this) || ModalLayer?.IsSelfOrAround(visual) == false))
         {
             return false;
         }
@@ -334,6 +335,27 @@ public partial class Window
         {
             _focused = null;
             lost.IsFocused = false;
+        }
+    }
+
+    /// <summary>Takes the pointer and the keyboard away from a visual that is not visible any more.</summary>
+    internal void ReleaseHidden()
+    {
+        if (_captured is { IsEffectivelyVisible: false } captured)
+        {
+            (_captured, _capturedButton) = (null, PointerButton.None);
+            captured.OnPointerCanceled();
+        }
+
+        if (_focused is { IsEffectivelyVisible: false })
+        {
+            SetFocus(null);
+        }
+
+        // The menu of a button that is not there any more.
+        while (_layers.FindLast(static layer => layer.Parent is { IsEffectivelyVisible: false }) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
         }
     }
 

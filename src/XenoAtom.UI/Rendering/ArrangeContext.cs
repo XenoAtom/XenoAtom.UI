@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Phases;
+
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>What a visual and its renderer can do while they give the visuals in it their places.</summary>
@@ -17,16 +19,32 @@ public readonly ref struct ArrangeContext
     /// <summary>Gets the sizes of the theme.</summary>
     public ThemeSizes Sizes => _visual.Scope!.Sizes;
 
-    /// <summary>Gets the size that a visual has asked for, with its margin.</summary>
+    /// <summary>Gets the kind of text that the visual around gives.</summary>
+    public TextKind TextKind => _visual.InheritedText;
+
+    /// <summary>Asks a visual for its size, with its margin.</summary>
     /// <param name="child">A visual in this one.</param>
-    /// <returns>Its last answer.</returns>
+    /// <param name="constraints">The room for it. With the same as before, or when the answer from then fits, this costs nothing.</param>
+    /// <returns>Its size.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="child"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="child"/> is not in this visual.</exception>
-    public SizeHints GetHints(Visual child)
+    public SizeHints Measure(Visual child, in LayoutConstraints constraints)
     {
         Verify(child);
-        return child.GetHints();
+        return child.Measure(constraints, text: null, MeasureRun.ArrangeAsker);
     }
+
+    /// <summary>Brings a distance to whole pixels of the window, as <see cref="MeasureContext.Round(double)"/> does.</summary>
+    /// <param name="value">The distance.</param>
+    /// <returns>The nearest one on a pixel.</returns>
+    public double Round(double value) => Visual.Round(value, _visual.Window!.Scale);
+
+    /// <summary>Brings the space at each side to whole pixels of the window.</summary>
+    /// <param name="insets">The space.</param>
+    /// <returns>The nearest one on pixels.</returns>
+    public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.Window!.Scale);
+
+    internal double Scale => _visual.Window!.Scale;
 
     /// <summary>Gives a visual its place. Its alignment says where it stands in there, by default at the start and at the top.</summary>
     /// <param name="child">A visual in this one.</param>

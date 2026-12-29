@@ -118,17 +118,13 @@ internal sealed class Layer : Visual
         }
     }
 
-    protected override SizeHints OnMeasure(MeasureContext context)
-    {
-        var size = Size;
-        context.MeasureChildren(new LayoutConstraints(size), context.TextKind);
-        return new SizeHints(size);
-    }
+    // The window gives it its size, and the content is measured together with its place.
+    protected override SizeHints OnMeasure(MeasureContext context) => new(Size);
 
     protected override void OnArrange(ArrangeContext context)
     {
-        var size = context.GetHints(Content).Natural;
         var room = context.Bounds;
+        var size = context.Measure(Content, new LayoutConstraints(room.Size)).Natural;
         RectF64 place;
         if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
         {

@@ -11,7 +11,7 @@ dotnet test -c Release
 | Project | |
 | :--- | :--- |
 | `XenoAtom.UI` | Visuals, phases, controls, renderers, themes, input, hosting |
-| `XenoAtom.UI.Generators` | The generator of the fluent methods. It is in the package `XenoAtom.UI` |
+| `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](analyzers.md). They are in the package `XenoAtom.UI` |
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
 | `XenoAtom.UI.Testing` | Runs an app in a test |

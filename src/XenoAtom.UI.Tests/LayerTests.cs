@@ -204,6 +204,19 @@ public sealed class LayerTests
     }
 
     [TestMethod]
+    public void OwnerThatIsHidden_ClosesItsLayers()
+    {
+        var button = new Button("Go");
+        using var app = new TestApplication(() => new Window("Test") { Content = new VStack(button, new Button("Other")) });
+        var layer = new Layer { Content = new Probe(10, 10), Anchor = button };
+        layer.Open(button);
+        app.Turn();
+        button.IsVisible = false;
+        app.Turn();
+        Assert.IsFalse(layer.IsOpen);
+    }
+
+    [TestMethod]
     public void WindowThatLosesTheUser_ClosesPopupsAndKeepsDialogs()
     {
         using var app = new TestApplication(() => new Window("Test") { Content = new Probe(10, 10) });

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Layout;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -22,37 +23,11 @@ public sealed partial class HStack : Panel
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var (padding, spacing) = (Padding, Spacing);
-        var constraints = context.Constraints.Deflate(padding);
-        double width = 0, height = 0;
-        var isFirst = true;
-        foreach (var child in Children)
-        {
-            if (!isFirst)
-            {
-                width += spacing;
-            }
-
-            isFirst = false;
-            var hints = context.Measure(child, constraints with { MaxWidth = Math.Max(0, constraints.MaxWidth - width) });
-            width += hints.Natural.Width;
-            height = Math.Max(height, hints.Natural.Height);
-        }
-
-        return new SizeHints(new SizeF64(Math.Max(0, width), height)).Inflate(padding);
+        var padding = context.Round(Padding);
+        return StackLayout.Measure(context.Deflate(padding), Children, Spacing, isVertical: false).Inflate(padding);
     }
 
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
-    {
-        var area = context.Bounds.Deflate(Padding);
-        var spacing = Spacing;
-        var left = area.Left;
-        foreach (var child in Children)
-        {
-            var width = context.GetHints(child).Natural.Width;
-            context.Arrange(child, new RectF64(left, area.Top, left + width, area.Bottom), HorizontalAlignment.Start, VerticalAlignment.Center);
-            left += width + spacing;
-        }
-    }
+        => StackLayout.Arrange(context, Children, context.Bounds.Deflate(context.Round(Padding)), Spacing, isVertical: false);
 }
