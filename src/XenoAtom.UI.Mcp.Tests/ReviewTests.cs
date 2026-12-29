@@ -260,7 +260,7 @@ public class ReviewTests
 
     private sealed class Keys : Visual
     {
-        public Keys() => IsFocusable = true;
+        protected internal override bool IsFocusable => true;
 
         public List<string> Log { get; } = [];
 
