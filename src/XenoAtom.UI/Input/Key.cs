@@ -198,4 +198,79 @@ public enum Key
 
     /// <summary>The function key F12.</summary>
     F12,
+
+    /// <summary>The key that opens a menu.</summary>
+    Menu,
+
+    /// <summary>The function key F13.</summary>
+    F13,
+
+    /// <summary>The function key F14.</summary>
+    F14,
+
+    /// <summary>The function key F15.</summary>
+    F15,
+
+    /// <summary>The function key F16.</summary>
+    F16,
+
+    /// <summary>The function key F17.</summary>
+    F17,
+
+    /// <summary>The function key F18.</summary>
+    F18,
+
+    /// <summary>The function key F19.</summary>
+    F19,
+
+    /// <summary>The function key F20.</summary>
+    F20,
+
+    /// <summary>The function key F21.</summary>
+    F21,
+
+    /// <summary>The function key F22.</summary>
+    F22,
+
+    /// <summary>The function key F23.</summary>
+    F23,
+
+    /// <summary>The function key F24.</summary>
+    F24,
+
+    /// <summary>The character +. Where it needs Shift, the key is the one without it, such as <see cref="Equal"/> on a keyboard of the USA.</summary>
+    Plus,
+
+    /// <summary>The character -.</summary>
+    Minus,
+
+    /// <summary>The character =.</summary>
+    Equal,
+
+    /// <summary>The comma.</summary>
+    Comma,
+
+    /// <summary>The period.</summary>
+    Period,
+
+    /// <summary>The character /.</summary>
+    Slash,
+
+    /// <summary>The character \.</summary>
+    Backslash,
+
+    /// <summary>The semicolon.</summary>
+    Semicolon,
+
+    /// <summary>The character '.</summary>
+    Quote,
+
+    /// <summary>The character `.</summary>
+    Backquote,
+
+    /// <summary>The character [.</summary>
+    BracketLeft,
+
+    /// <summary>The character ].</summary>
+    BracketRight,
 }
