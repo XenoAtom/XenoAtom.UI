@@ -463,7 +463,7 @@ a.say:hover { background: linear-gradient(var(--ds-color-hover), var(--ds-color-
 .tick li { position: relative; padding-left: 24px; }
 .tick li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 11px; height: 11px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--ds-color-line-strong); }
 
-/* Evidence, roadmap, questions -------------------------------------------------------------------- */
+/* Evidence, roadmap, answers -------------------------------------------------------------------- */
 
 .fw th[scope="row"], .fw td:nth-child(2) { white-space: nowrap; }
 .differ td.k b { font-weight: 650; }
@@ -486,12 +486,7 @@ a.say:hover { background: linear-gradient(var(--ds-color-hover), var(--ds-color-
 .track h3 { margin-top: -6px; }
 .track .ends { padding-top: 8px; border-top: 1px solid var(--ds-color-line); }
 .track b { color: var(--ds-color-ink); font-weight: 600; }
-.ask h3 { max-width: 40ch; }
-.ask .line { margin-top: auto; padding-top: 6px; }
-.rec { color: var(--ds-color-accent-ink) !important; }
-.rec code { color: inherit; }
-.say-more { flex: 1; min-width: 150px; }
-.answers { display: block; width: 100%; height: auto; padding: 12px 14px; font: var(--ds-typography-code); line-height: 19px; color: var(--ds-color-ink); resize: vertical; }
+.answer h3 { max-width: 40ch; }
 
 /* The palette ------------------------------------------------------------------------------------------- */
 
@@ -608,7 +603,7 @@ a.say:hover { background: linear-gradient(var(--ds-color-hover), var(--ds-color-
     --ds-shadow-well: var(--line) !important; --ds-shadow-float: var(--line) !important; --ds-shadow-window: var(--line) !important; --ds-shadow-sm: none !important; --ds-shadow-md: var(--line) !important; --ds-shadow-lg: var(--line) !important;
   }
   html { background: none; }
-  .title-bar, .status-bar, .nav, .skip, .palette, #answers, .js-only, .cut-seam, .gallery .axis { display: none !important; }
+  .title-bar, .status-bar, .nav, .skip, .palette, .js-only, .cut-seam, .gallery .axis { display: none !important; }
   .window { display: block; padding: 0; }
   .part { display: block; }
   .part + .part { margin-top: 22px; }

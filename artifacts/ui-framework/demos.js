@@ -341,31 +341,3 @@ function spring(y0, v0, t, d, b) {
   });
 })();
 for (const a of $$('.exps, a[href^="#e"]')) a.addEventListener('click', e => { const d = $(e.target.closest('a')?.hash || null); if (d?.matches('details')) d.open = true; });
-
-/* Your answers ---------------------------------------------------------------------------------------------------------------- */
-(function answers() {
-  const asked = $$('.ask'), out = $('#answer-text'), copy = $('#copy-answers');
-  const WORDS = { agree: 'I agree', other: 'Something else', talk: 'Let us talk' };
-  function write() {
-    let open = 0;
-    const lines = asked.map((q, i) => {
-      const chosen = $('input[type=radio]:checked', q)?.value, note = $('input[type=text]', q).value.trim();
-      if (!chosen && !note) open++;
-      const advice = $('.rec', q).textContent.replace(/\.$/, '');
-      return `Q${i + 1}. ${$('h3', q).textContent.trim()}\n    ${chosen ? WORDS[chosen] + (chosen === 'agree' ? `: ${advice}` : '') : note ? '' : 'No answer yet'}${note ? (chosen ? '. ' : '') + note : ''}`;
-    });
-    out.value = 'My answers to the questions about XenoAtom.UI\n\n' + lines.join('\n');
-    const left = open === asked.length ? 'No answer yet' : open ? `${open} still open` : 'All answered';
-    $('[data-answer-state]').textContent = left;
-    $('[data-open-questions]').textContent = open || '✓';
-  }
-  for (const q of asked) q.addEventListener('input', write);
-  $('#accept-all').addEventListener('click', () => { for (const q of asked) { const chosen = $('input[type=radio]:checked', q); if (!chosen) $('input[value=agree]', q).checked = true; } write(); });
-  copy.addEventListener('click', async () => {
-    let fine = true;
-    try { await navigator.clipboard.writeText(out.value); } catch { out.focus(); out.select(); fine = document.execCommand('copy'); }
-    const label = $('span', copy); label.textContent = fine ? 'Copied' : 'Select and copy';
-    setTimeout(() => { label.textContent = 'Copy'; }, 2000);
-  });
-  write();
-})();

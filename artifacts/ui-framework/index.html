@@ -56,7 +56,7 @@
     <a href="#measured"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 5v3.2l2.3 1.4"/></svg>Measurements<span>10</span></a>
     <span class="engraved">What comes next</span>
     <a href="#roadmap"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.8M9 4l4 4-4 4"/></svg>Roadmap</a>
-    <a href="#questions"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 7.4v3.5M8 5.1h.01"/></svg>Questions for you<span data-open-questions>6</span></a>
+    <a href="#answers"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.2 6.6 11.3 12.5 4.8"/></svg>Six answers</a>
   </div>
 </nav>
 
@@ -76,7 +76,7 @@
       <input class="js-only" type="range" min="0" max="100" value="56" step="1" aria-label="Where the light theme begins, in percent">
       <span class="cut-seam js-only" aria-hidden="true"><i></i></span>
     </figure>
-    <p class="note">This is no mockup in a browser. XenoAtom.Drawing drew both halves, with the theme and the skin that are proposed here. <span class="js-only">Drag the seam.</span></p>
+    <p class="note">This is no mockup in a browser. XenoAtom.Drawing drew both halves, with the theme and the skin of this proposal. <span class="js-only">Drag the seam.</span></p>
   </div>
 
   <a class="plate c4 say" href="#model">
@@ -107,13 +107,13 @@
 
   <div class="plate c7 stack">
     <h3>What this is</h3>
-    <p class="text">A plan with proof. The repository holds two empty projects, and this page says what goes into them. Three agents worked on it without reading each other, and where they disagreed, small programs measured the answer. All numbers here come from prototypes on an Apple M4 Pro, not from a finished framework.</p>
+    <p class="text">A plan with proof. Three agents worked on it without reading each other, and where they disagreed, small programs measured the answer. The first part of the framework is written: windows, scenes, layout and one button. Its numbers are in the <a href="#budgets">budgets</a>. All others come from prototypes, on the same Apple M4 Pro.</p>
     <p class="text js-only">The page follows its own rules. The plate with the keyboard has light in its seam. The keys and faders are the ones of the design system. When nothing moves, nothing is drawn: the bar at the bottom counts the frames.</p>
   </div>
   <div class="plate c5 stack">
-    <h3>Six questions wait for you</h3>
-    <p class="text">Each has a recommendation. The first one is the hardest to change later: the code of an app does not run on the main thread.</p>
-    <p class="line"><a class="key main" href="#questions">Answer the questions</a><a class="key" href="#decisions">See the ten decisions</a></p>
+    <h3>Phase 0 runs on the desktop</h3>
+    <p class="text">A button works with the pointer, the keys and a semantic action, in two skins and three themes. The six questions of the first version of this page are answered.</p>
+    <p class="line"><a class="key main" href="#roadmap">See the roadmap</a><a class="key" href="#decisions">See the ten decisions</a></p>
   </div>
 </section>
 
@@ -524,7 +524,6 @@
       <li><b>Who waits:</b> the UI thread never waits for the window, so reading the clipboard is asynchronous. The window waits in one case, a live resize, and at most for one frame. Then it draws the last scene.</li>
       <li><b>One thread stays possible.</b> The scene is the only bridge, so both roles can run on one thread: in tests, and in a small app of Melody.</li>
     </ul>
-    <p class="line"><a class="key" href="#q1">Question 1</a></p>
   </div>
 
   <div class="plate c7 stack" id="scene">
@@ -595,28 +594,25 @@
 
   <div class="plate c7 stack" id="windows">
     <h3>What a platform implements</h3>
-<pre class="cs" tabindex="0"><code><span class="kw">public</span> <span class="kw">interface</span> IWindowPlatform
+<pre class="cs" tabindex="0"><code><span class="kw">public</span> <span class="kw">interface</span> IWindowPlatform : IDisposable
 {
-    PlatformFeatures Features { <span class="kw">get</span>; }
-
-    <span class="co">// A window, or a popup of a window</span>
+    <span class="co">// What happens to the window goes to its sink</span>
     IPlatformWindow Create(<span class="kw">in</span> WindowRequest request, IWindowSink sink);
 
-    <span class="co">// Until an event, a wake or the time. Any thread can wake it</span>
-    <span class="kw">void</span> Wait(<span class="kw">long</span> deadline);
+    <span class="co">// Until an event or a wake. Any thread can wake it</span>
+    <span class="kw">void</span> Wait(<span class="kw">bool</span> mayBlock);
     <span class="kw">void</span> Wake();
 }
 
 <span class="kw">public</span> <span class="kw">interface</span> IPlatformWindow : IDisposable
 {
-    <span class="co">// Size, pixels, scale, refresh rate</span>
+    <span class="co">// Size, pixels, scale</span>
     WindowMetrics Metrics { <span class="kw">get</span>; }
 
+    <span class="kw">void</span> SetTitle(<span class="kw">string</span> title);
     PresentResult Present(PictureRecorder frame, Color background);
-    <span class="kw">void</span> SetCursor(<span class="kw">int</span> cursor);
-    <span class="kw">void</span> SetTextInput(RectF64? caret);
 }</code></pre>
-    <p class="text">The app picks one in one line: <code>Desktop.Vulkan</code> or <code>Desktop.Software</code>. <code>XenoAtom.UI</code> has no type of SDL, Vulkan or Melody.</p>
+    <p class="text">The app picks one in one line: <code>Desktop.Vulkan</code> or <code>Desktop.Software</code>. <code>XenoAtom.UI</code> has no type of SDL, Vulkan or Melody. Popups, cursors and text input come in phase 1.</p>
   </div>
   <div class="plate c5 stack">
     <h3>Four platforms</h3>
@@ -653,7 +649,6 @@
             <tr><th scope="row">Melody</th><td>Always</td><td>Not there yet: a surface fills the screen</td></tr>
           </tbody>
         </table></div>
-        <p class="line"><a class="key" href="#q2">Question 2</a></p>
       </div>
       <div class="stage" id="stage" style="--h:262px">
         <div class="stage-win">
@@ -726,7 +721,6 @@
       </ol>
     </div>
     <p class="text">For the bridge, AccessKit is the first choice: one C API for the three systems, but no official .NET binding.<sup class="src"><a href="#s-accesskit" aria-label="Source 3">3</a></sup> SDL has none.<sup class="src"><a href="#s-sdl" aria-label="Source 4">4</a></sup> CushtyUI shows that own bridges in C# are possible, if a native library is not wanted.</p>
-    <p class="line"><a class="key" href="#q4">Question 4</a></p>
   </div>
   <div class="plate c5 stack" id="failures">
     <h3>When code fails, the window goes on</h3>
@@ -834,13 +828,14 @@
 
     <span class="kw">public</span> <span class="kw">override</span> <span class="kw">void</span> Render(Button button, DrawContext context)
     {
-        <span class="kw">var</span> bounds = button.Bounds;
+        <span class="kw">var</span> bounds = context.Bounds;
         context.Fill(bounds,
             button.IsPressed ? ThemeColor.KeyDown : ThemeColor.Plate);
-        context.Fill(bounds.TakeLeft(<span class="nu">3</span>),
+        context.Fill(<span class="kw">new</span> RectF64(bounds.Left, bounds.Top,
+                bounds.Left + <span class="nu">3</span>, bounds.Bottom),
             button.IsHovered ? ThemeColor.Accent : ThemeColor.Line);
-        context.Content(button,
-            button.IsEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
+        context.Content(button, button.IsEffectivelyEnabled
+            ? ThemeColor.Ink : ThemeColor.InkOff);
     }
 }</code></pre>
     <h4>One part of a renderer that exists</h4>
@@ -1168,7 +1163,7 @@
       <p class="w-row other"><span class="w-t" style="font-weight:400">Restart all services</span><output class="num"></output></p>
     </div>
     <label class="set js-only"><span>Weight</span><input class="fader" type="range" min="300" max="800" value="400" step="10" id="weight" style="--p:20%"><output class="num">400</output></label>
-    <p class="note">The third line is the font of your system, for comparison. The built-in subset has 264 characters in 210 KB, with an open license. For other scripts the font of the system follows, and a theme can name another font. <a href="#q4">Question 4</a></p>
+    <p class="note">The third line is the font of your system, for comparison. The built-in subset has 264 characters in 210 KB, with an open license. For other scripts the font of the system follows, and a theme can name another font.</p>
   </div>
 
   <div class="plate stack" id="themes">
@@ -1508,7 +1503,7 @@
 
   <div class="plate">
     <ol class="track">
-      <li><span class="num">0</span><h3>Proof</h3><p>One button with its state, the generator, two skins, the scene, two threads, SDL3. On Melody: a plate and a text</p><p class="ends"><b>Ends when</b> the button works with pointer, key and semantic action. <code>Use</code> changes color and drawing. A NativeAOT program has one renderer. Hover costs 0 bytes</p></li>
+      <li><span class="num">0</span><h3>Proof</h3><p>One button with its state, the generator, two skins, the scene, two threads, SDL3. On Melody: a plate and a text</p><p class="ends"><b>Ends when</b> the button works with pointer, key and semantic action. <code>Use</code> changes color and drawing. A NativeAOT program has one renderer. Hover costs 0 bytes</p><p><b>Reached</b> on the desktop, tested on macOS. Melody is next</p></li>
       <li><span class="num">1</span><h3>Core</h3><p>Phases on <code>XenoAtom.Reactive</code>, layout, text, scrolling, popups, motion, test host, inspector</p><p class="ends"><b>Ends when</b> 100,000 random actions give the same tree as a new layout. A form scrolls at the rate of the display while a handler sleeps</p></li>
       <li><span class="num">2</span><h3>Settings</h3><p>Wave 1, three themes, densities, the bridge for screen readers</p><p class="ends"><b>Ends when</b> Settings runs on Windows, macOS, Linux and Melody. A person can use it without a pointer, and another without the screen</p></li>
       <li><span class="num">3</span><h3>System</h3><p>Wave 2, live data, commands, the palette</p><p class="ends"><b>Ends when</b> 100,000 rows and 50 live values cost 0 bytes, on a processor without a GPU too</p></li>
@@ -1521,15 +1516,15 @@
     <h3>Budgets</h3>
     <p class="text">On the reference machine, in Release, checked in CI where a machine can check them.</p>
     <div class="scroll"><table>
-      <thead><tr><th></th><th class="n">Limit</th><th>Today, in a prototype</th></tr></thead>
+      <thead><tr><th></th><th class="n">Limit</th><th>Today</th></tr></thead>
       <tbody>
-        <tr><td>Allocated in steady state, by each thread</td><td class="n">0 bytes</td><td>0 bytes</td></tr>
-        <tr><td>Input to scene, UI thread, p99</td><td class="n">2 ms</td><td>0.07 ms for 60 µs of work</td></tr>
-        <tr><td>Frame of a dense window without a GPU</td><td class="n">4 ms</td><td>2 ms</td></tr>
-        <tr><td>Frames missed while a handler sleeps</td><td class="n">0</td><td>0</td></tr>
-        <tr><td>Processor use of an idle window</td><td class="n">0 %</td><td>No timer exists</td></tr>
-        <tr><td>Smallest NativeAOT app, without fonts</td><td class="n">12 MB</td><td>Not measured yet. CushtyUI says 10.3 MB</td></tr>
-        <tr><td>Memory of a control, without its text</td><td class="n">400 bytes</td><td>232 bytes for 40 properties</td></tr>
+        <tr><td>Allocated in steady state, by each thread</td><td class="n">0 bytes</td><td>0 bytes for hover, press, focus and layout</td></tr>
+        <tr><td>Input to scene, UI thread, p99</td><td class="n">2 ms</td><td>0.07 ms for 60 µs of work, in a prototype</td></tr>
+        <tr><td>Frame of a dense window without a GPU</td><td class="n">4 ms</td><td>2 ms, in a prototype</td></tr>
+        <tr><td>Frames missed while a handler sleeps</td><td class="n">0</td><td>0, in a prototype</td></tr>
+        <tr><td>Processor use of an idle window</td><td class="n">0 %</td><td>No timer exists. 2 ms of processor time in 2 s</td></tr>
+        <tr><td>Smallest NativeAOT app, without fonts</td><td class="n">12 MB</td><td>11.6 MB with the font: a window with a button and a number</td></tr>
+        <tr><td>Memory of a control, without its text</td><td class="n">400 bytes</td><td>232 bytes for 40 properties, in a prototype</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -1550,13 +1545,13 @@
 
   <div class="plate stack" id="needs">
     <h3>What the other projects must add</h3>
-    <p class="text">Each one was checked in the source. None blocks the button of phase 0. G5 comes first, for its part on Melody.</p>
+    <p class="text">Each one was checked in the source. None blocks the button of phase 0.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="What the other projects must add"><table class="needs">
       <thead><tr><th></th><th>Project</th><th>What</th><th>Why</th><th class="n">Phase</th></tr></thead>
       <tbody>
-        <tr><td class="num">G1</td><td class="k">Drawing</td><td>Draw what a recorder holds into another recorder, or <code>Finish</code> into memory that is used again</td><td><code>Finish</code> allocates 720 bytes each time. This is the only known obstacle to 0 bytes when a group changes</td><td class="n">1</td></tr>
+        <tr><td class="num">G1</td><td class="k">Drawing</td><td>Draw what a recorder holds into another recorder, or <code>Finish</code> into memory that is used again</td><td><code>Finish</code> allocated 720 bytes each time. This was the only known obstacle to 0 bytes when a group changes</td><td class="n">done</td></tr>
         <tr><td class="num">G2</td><td class="k">Drawing</td><td>Build a <code>TextLayout</code> again in place</td><td><code>LineComposer.cs:108-124</code> makes new arrays for each layout</td><td class="n">3</td></tr>
-        <tr><td class="num">G3</td><td class="k">Drawing</td><td>A package on NuGet</td><td>XenoAtom.UI cannot be published before it</td><td class="n">2</td></tr>
+        <tr><td class="num">G3</td><td class="k">Drawing</td><td>A package on NuGet</td><td>XenoAtom.UI cannot be published before it</td><td class="n">done</td></tr>
         <tr><td class="num">G4</td><td class="k">Graphics</td><td>A choice for a transparent swapchain</td><td><code>SurfaceSwapchain.cs:528-530</code> takes an opaque one first. Shadows and round corners outside of the window need it</td><td class="n">2</td></tr>
         <tr><td class="num">G5</td><td class="k">Melody</td><td>The same version of XenoAtom.Graphics as Drawing</td><td>1.0.0 there, 1.4.0 in Drawing. One program needs one version. The code of Melody builds with 1.4.0 as it is</td><td class="n">0</td></tr>
         <tr><td class="num">G6</td><td class="k">Melody</td><td>An sRGB view on <code>MelodySwapchain</code>, the age of an image on <code>PixelSwapchain</code>, no new <code>PixelFrame</code> for each frame</td><td>Blending without a copy, drawing only what changed, 0 bytes</td><td class="n">2</td></tr>
@@ -1584,76 +1579,42 @@
   </div>
 </section>
 
-<!-- Questions =============================================================== -->
-<section id="questions" class="part" aria-labelledby="questions-h">
+<!-- Answers ================================================================= -->
+<section id="answers" class="part" aria-labelledby="answers-h">
   <header class="plate head">
-    <span class="engraved">Questions for you</span>
-    <h2 id="questions-h">Six decisions are&nbsp;yours</h2>
-    <p class="lead">Each has a recommendation. <span class="js-only">Choose, add a word where you want, and copy your answers into the next prompt. The page keeps them only while it is open.</span></p>
+    <span class="engraved">Six answers</span>
+    <h2 id="answers-h">What was open is&nbsp;decided</h2>
+    <p class="lead">The first version of this page asked six questions. These are the answers, of 29 December 2026.</p>
   </header>
-  <div class="plate c6 stack ask" id="q1">
-    <span class="engraved">Question 1</span>
-    <h3>The code of an app does not run on the main thread. Is that fine?</h3>
-    <p class="text"><b class="rec">Yes.</b> It is the decision that is hardest to change later. It costs 7 µs for an event, and a slow handler never stops the window. An app calls the window system only through the framework. <a href="#threads">Two threads</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 1">
-      <label><input type="radio" name="q1" value="agree">I agree</label>
-      <label><input type="radio" name="q1" value="other">Something else</label>
-      <label><input type="radio" name="q1" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n1" placeholder="A word about it" aria-label="A word about question 1"></span></div>
+  <div class="plate c6 stack answer" id="a1">
+    <span class="engraved">Answer 1</span>
+    <h3>The code of an app runs on a thread of its own</h3>
+    <p class="text">This is hard to change later. It costs 7 µs for an event, and a slow handler never stops the window. An app calls the window system only through the framework. <a href="#threads">Two threads</a></p>
   </div>
-  <div class="plate c6 stack ask" id="q2">
-    <span class="engraved">Question 2</span>
-    <h3>You asked for borderless windows for menus. May a menu stay inside the window when it fits?</h3>
-    <p class="text"><b class="rec">Yes.</b> The borderless window comes when the menu does not fit. The rest is the same on Melody, and faster. <a href="#popups">Popups</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 2">
-      <label><input type="radio" name="q2" value="agree">I agree</label>
-      <label><input type="radio" name="q2" value="other">Something else</label>
-      <label><input type="radio" name="q2" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n2" placeholder="A word about it" aria-label="A word about question 2"></span></div>
+  <div class="plate c6 stack answer" id="a2">
+    <span class="engraved">Answer 2</span>
+    <h3>A menu stays inside the window when it fits</h3>
+    <p class="text">The borderless window comes when the menu does not fit. The rest is the same on Melody, and faster. <a href="#popups">Popups</a></p>
   </div>
-  <div class="plate c6 stack ask" id="q3">
-    <span class="engraved">Question 3</span>
-    <h3>Is Recursive the built-in font?</h3>
-    <p class="text"><b class="rec">Yes.</b> 210 KB with an open license. The same width in each weight, and the same look on each system. A theme can name another font. <a href="#voices">One font, two voices</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 3">
-      <label><input type="radio" name="q3" value="agree">I agree</label>
-      <label><input type="radio" name="q3" value="other">Something else</label>
-      <label><input type="radio" name="q3" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n3" placeholder="A word about it" aria-label="A word about question 3"></span></div>
+  <div class="plate c6 stack answer" id="a3">
+    <span class="engraved">Answer 3</span>
+    <h3>Recursive is the built-in font</h3>
+    <p class="text">210 KB with an open license. The same width in each weight, and the same look on each system. A theme can name another font. <a href="#voices">One font, two voices</a></p>
   </div>
-  <div class="plate c6 stack ask" id="q4">
-    <span class="engraved">Question 4</span>
-    <h3>AccessKit, or own bridges for screen readers?</h3>
-    <p class="text"><b class="rec">AccessKit first.</b> In a package of its own, because it brings a native library. Own bridges can replace it later, without a change in an app. <a href="#semantic">One semantic tree</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 4">
-      <label><input type="radio" name="q4" value="agree">I agree</label>
-      <label><input type="radio" name="q4" value="other">Something else</label>
-      <label><input type="radio" name="q4" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n4" placeholder="A word about it" aria-label="A word about question 4"></span></div>
+  <div class="plate c6 stack answer" id="a4">
+    <span class="engraved">Answer 4</span>
+    <h3>AccessKit comes first, for screen readers</h3>
+    <p class="text">In a package of its own, because it brings a native library. Own bridges can replace it later, without a change in an app. <a href="#semantic">One semantic tree</a></p>
   </div>
-  <div class="plate c6 stack ask" id="q5">
-    <span class="engraved">Question 5</span>
-    <h3>The first change in XenoAtom.Drawing is G1: record into memory that is used again. Before phase 1?</h3>
-    <p class="text"><b class="rec">Yes.</b> It is the only known obstacle to 0 bytes when a group changes. <a href="#needs">What the others must add</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 5">
-      <label><input type="radio" name="q5" value="agree">I agree</label>
-      <label><input type="radio" name="q5" value="other">Something else</label>
-      <label><input type="radio" name="q5" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n5" placeholder="A word about it" aria-label="A word about question 5"></span></div>
+  <div class="plate c6 stack answer" id="a5">
+    <span class="engraved">Answer 5</span>
+    <h3>XenoAtom.Drawing records into memory that is used again</h3>
+    <p class="text">This was the only known obstacle to 0 bytes when a group changes. It is in version 0.1.0. <a href="#needs">What the others must add</a></p>
   </div>
-  <div class="plate c6 stack ask" id="q6">
-    <span class="engraved">Question 6</span>
-    <h3>Do you like the names Timbre, Nocturne, Aubade, Marcato and Draft?</h3>
-    <p class="text"><b class="rec">Keep them.</b> They fit Melody. They are easy to change now, and hard to change later. <a href="#timbre">Timbre</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 6">
-      <label><input type="radio" name="q6" value="agree">I agree</label>
-      <label><input type="radio" name="q6" value="other">Something else</label>
-      <label><input type="radio" name="q6" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n6" placeholder="A word about it" aria-label="A word about question 6"></span></div>
-  </div>
-  <div class="plate stack js-only" id="answers">
-    <div class="line far"><h3>Your answers</h3><span class="grow"></span><span class="note" data-answer-state aria-live="polite">No answer yet</span><button class="key" type="button" id="accept-all">Accept all recommendations</button><button class="key main" type="button" id="copy-answers"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5h8v8h-8zM3.6 10.5H2.5v-8h8v1.1"/></svg><span>Copy</span></button></div>
-    <textarea class="well answers" id="answer-text" rows="8" readonly aria-label="Your answers as text"></textarea>
+  <div class="plate c6 stack answer" id="a6">
+    <span class="engraved">Answer 6</span>
+    <h3>The names Timbre, Nocturne, Aubade, Marcato and Draft stay</h3>
+    <p class="text">They fit Melody. <a href="#timbre">Timbre</a></p>
   </div>
 </section>
 
