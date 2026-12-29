@@ -107,7 +107,7 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 - **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. The method describes how to compile such a test, because code that is not optimized creates more.
 - **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
 - **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
-- **Many tests:** an app belongs to its thread, so tests run at the same time. 1,000 tests that click a button take 0.2 seconds on an Apple M4 Pro.
+- **Many tests:** an app belongs to its thread, so tests run at the same time. 1,000 apps with a button and a click take 0.2 seconds on an Apple M4 Pro.
 
 ```csharp
 var position = button.Bounds.Center;
