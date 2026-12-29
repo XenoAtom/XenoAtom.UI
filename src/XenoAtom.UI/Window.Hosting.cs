@@ -203,7 +203,9 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = false;
-        _wantedState = Bind.ShownState.Peek() & Choices;
+
+        // A window that opens again is seen, also when it was minimized.
+        _wantedState = Bind.ShownState.Peek() & Choices & ~WindowState.Hidden;
         ShownState = _wantedState;
     }
 

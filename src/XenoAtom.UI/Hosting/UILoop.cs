@@ -171,7 +171,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     public void Dispose()
     {
-        _watch?.Dispose();
+        lock (_lock)
+        {
+            // From here on the timer does not wake a platform that is gone.
+            _isDone = true;
+            _watch?.Dispose();
+        }
+
         _signal.Dispose();
     }
 
@@ -236,9 +242,8 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             }
 
             _isWatched = false;
+            _windows.Platform.Wake();
         }
-
-        _windows.Platform.Wake();
     }
 
     private void RunMessages()
