@@ -224,6 +224,10 @@ public sealed class Application
         window.Open(this, view);
         _windows.Add(window);
         _windowLoop.Post(view.Create);
+        if (window.IsModal)
+        {
+            window.Owner?.OnModalOpened();
+        }
     }
 
     /// <summary>Closes all windows and ends the application.</summary>

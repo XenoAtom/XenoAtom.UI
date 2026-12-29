@@ -73,7 +73,45 @@ public enum WindowFrameKind
 /// <param name="Anchor">The place in the owner to which the popup belongs, such as the button of a menu, in units.</param>
 /// <param name="Side">The side of the anchor on which it opens.</param>
 /// <param name="Changes">What can happen when there is no room.</param>
-public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, PopupChanges Changes);
+public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, PopupChanges Changes)
+{
+    /// <summary>Finds the place, for a platform or a layer that has to do it itself.</summary>
+    /// <param name="size">The size that the popup wants.</param>
+    /// <param name="room">Where a popup can be, in the same coordinates as <see cref="Anchor"/>: the window, or the display without its bars.</param>
+    /// <returns>The place. It can be outside of the room when <see cref="Changes"/> does not allow enough.</returns>
+    public RectF64 Find(SizeF64 size, RectF64 room)
+    {
+        var isVertical = Side is PopupSide.Bottom or PopupSide.Top;
+        var isAfter = Side is PopupSide.Bottom or PopupSide.Right;
+
+        // Along is the direction in which the popup opens, and across the one of the edge where it starts.
+        var (along, across) = isVertical ? (size.Height, size.Width) : (size.Width, size.Height);
+        var (roomStart, roomEnd) = isVertical ? (room.Top, room.Bottom) : (room.Left, room.Right);
+        var (edgeStart, edgeEnd) = isVertical ? (room.Left, room.Right) : (room.Top, room.Bottom);
+        var (anchorStart, anchorEnd) = isVertical ? (Anchor.Top, Anchor.Bottom) : (Anchor.Left, Anchor.Right);
+        var start = isVertical ? Anchor.Left : Anchor.Top;
+
+        var (before, after) = (anchorStart - roomStart, roomEnd - anchorEnd);
+        if ((Changes & PopupChanges.Flip) != 0 && along > (isAfter ? after : before) && (isAfter ? before > after : after > before))
+        {
+            isAfter = !isAfter;
+        }
+
+        if ((Changes & PopupChanges.Shrink) != 0)
+        {
+            along = Math.Min(along, Math.Max(0, isAfter ? after : before));
+            across = Math.Min(across, Math.Max(0, (Changes & PopupChanges.Slide) != 0 ? edgeEnd - edgeStart : edgeEnd - start));
+        }
+
+        if ((Changes & PopupChanges.Slide) != 0)
+        {
+            start = Math.Max(edgeStart, Math.Min(start, edgeEnd - across));
+        }
+
+        var position = isAfter ? anchorEnd : anchorStart - along;
+        return isVertical ? RectF64.FromSize(start, position, across, along) : RectF64.FromSize(position, start, along, across);
+    }
+}
 
 /// <summary>A side of the anchor of a popup.</summary>
 public enum PopupSide

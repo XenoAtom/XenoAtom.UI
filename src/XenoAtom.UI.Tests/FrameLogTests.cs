@@ -12,7 +12,7 @@ using XenoAtom.UI.Testing;
 namespace XenoAtom.UI.Tests;
 
 [TestClass]
-public sealed class FrameLogTests
+public sealed partial class FrameLogTests
 {
     private static readonly TimeSpan s_ever = TimeSpan.MaxValue;
 
@@ -92,6 +92,22 @@ public sealed class FrameLogTests
         update = log.GetStatistics(app.Window, s_ever).LastUpdate!.Value;
         Assert.IsGreaterThan(0, update.Arranged);
         Assert.AreEqual(1, update.Rounds);
+    }
+
+    [TestMethod]
+    public void EachStep_HasItsTime()
+    {
+        PlayedApplication? app = null;
+        var slow = new Slow(milliseconds => app?.Clock.Advance(TimeSpan.FromMilliseconds(milliseconds)));
+        using (app = new PlayedApplication(() => new Window("Test") { Content = new VStack(slow) }))
+        {
+            using var listening = app.Log.Listen();
+            slow.Wanted = 30;
+            app.Runner.Turn();
+            var update = app.Log.GetStatistics(app.Window, s_ever).LastUpdate!.Value;
+            Assert.AreEqual((TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(3), TimeSpan.FromMilliseconds(100)), (update.MeasureTime, update.ArrangeTime, update.RecordTime));
+            Assert.AreEqual(TimeSpan.FromMilliseconds(123), update.Time);
+        }
     }
 
     [TestMethod]
@@ -350,6 +366,23 @@ public sealed class FrameLogTests
     private sealed class Follower(Visual other) : Visual
     {
         protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(10, other.Size.Height));
+    }
+
+    /// <summary>A visual whose steps take 20, 3 and 100 ms.</summary>
+    private sealed partial class Slow(Action<int> wait) : Visual
+    {
+        [Bindable]
+        public partial double Wanted { get; set; }
+
+        protected override SizeHints OnMeasure(Rendering.MeasureContext context)
+        {
+            wait(20);
+            return new(new SizeF64(10, Wanted));
+        }
+
+        protected override void OnArrange(Rendering.ArrangeContext context) => wait(3);
+
+        protected override void OnRender(Rendering.DrawContext context) => wait(100);
     }
 
     private sealed class PlayedClock : TimeProvider

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -15,6 +16,10 @@ public partial class Window
     private PointerButton _capturedButton;
     private PointerButton _pressedButton;
 
+    // The mouse, or one of the fingers.
+    private (PointerKind Kind, long Id) _capturedPointer;
+    private (PointerKind Kind, long Id) _pressedPointer;
+
     /// <summary>Gets the visual that has the keyboard, or <see langword="null"/>.</summary>
     public Visual? FocusedVisual => _focused;
 
@@ -27,6 +32,23 @@ public partial class Window
     /// <summary>Handles an event of the window system.</summary>
     internal void Dispatch(in InputEvent input)
     {
+        if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))
+        {
+            // The system can keep the input away itself. Not each one does.
+            if (input.Kind == InputEventKind.PointerPressed)
+            {
+                modal.Activate();
+            }
+
+            return;
+        }
+
+        if (_captured is not null && input.IsPointer && (input.PointerKind, input.PointerId) != _capturedPointer)
+        {
+            // Another finger does nothing while a visual has the first one.
+            return;
+        }
+
         switch (input.Kind)
         {
             case InputEventKind.PointerMoved:
@@ -53,20 +75,21 @@ public partial class Window
     {
         CancelPointer();
         _focused?.OnFocusLost();
+        DismissLayers();
     }
 
     internal void Capture(Visual visual)
     {
         if (_pressedButton != PointerButton.None)
         {
-            (_captured, _capturedButton) = (visual, _pressedButton);
+            (_captured, _capturedButton, _capturedPointer) = (visual, _pressedButton, _pressedPointer);
         }
     }
 
     internal bool SetFocus(Visual? visual)
     {
         VerifyAccess();
-        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this)))
+        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this) || ModalLayer?.IsSelfOrAround(visual) == false))
         {
             return false;
         }
@@ -96,7 +119,7 @@ public partial class Window
     /// <summary>Gives a text to the visual with the keyboard.</summary>
     internal void Dispatch(in TextInputEvent input)
     {
-        if (_focused is { IsEffectivelyEnabled: true } focused)
+        if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
         {
             focused.OnTextInput(input);
         }
@@ -113,10 +136,15 @@ public partial class Window
             IsFocusVisible = false;
             if (_captured is null)
             {
+                if (DismissLayers(target, input.Position))
+                {
+                    return;
+                }
+
                 FocusFrom(target);
             }
 
-            _pressedButton = input.Button;
+            (_pressedButton, _pressedPointer) = (input.Button, (input.PointerKind, input.PointerId));
         }
 
         try
@@ -140,7 +168,7 @@ public partial class Window
             else if (target is not null)
             {
                 var e = new PointerEvent(target, input, isInside: true);
-                for (var visual = target; visual is not null && !e.IsHandled; visual = visual.Parent)
+                for (var visual = target; visual is not null && !e.IsHandled; visual = visual.PlaceParent)
                 {
                     if (visual.IsEffectivelyEnabled)
                     {
@@ -182,7 +210,7 @@ public partial class Window
             IsFocusVisible = true;
         }
 
-        for (var visual = _focused ?? this; visual is not null && !e.IsHandled; visual = visual.Parent)
+        for (var visual = _focused ?? GetFocusRoot(); visual is not null && !e.IsHandled; visual = visual is Layer { IsModal: true } ? null : visual.Parent)
         {
             if (!visual.IsEffectivelyEnabled)
             {
@@ -218,7 +246,8 @@ public partial class Window
     /// <summary>Gives the keyboard to the nearest visual that can have it. When there is none, it stays where it is.</summary>
     private void FocusFrom(Visual? visual)
     {
-        for (; visual is not null; visual = visual.Parent)
+        // The keyboard stays where it is while the user presses on a popup that cannot have it.
+        for (; visual is not null; visual = visual.PlaceParent)
         {
             if (SetFocus(visual))
             {
@@ -230,11 +259,12 @@ public partial class Window
     /// <summary>Gives the keyboard to the next visual in the order of the tree.</summary>
     private void MoveFocus(bool isBackwards)
     {
-        Visual start = _focused ?? this;
+        var root = GetFocusRoot();
+        var start = _focused ?? root;
         var visual = start;
         do
         {
-            visual = isBackwards ? GetPrevious(visual) : GetNext(visual);
+            visual = isBackwards ? GetPrevious(visual) : GetNext(visual, root);
             if (SetFocus(visual))
             {
                 return;
@@ -243,14 +273,14 @@ public partial class Window
         while (!ReferenceEquals(visual, start));
     }
 
-    private Visual GetNext(Visual visual)
+    private static Visual GetNext(Visual visual, Visual root)
     {
         if (visual.UntrackedChildren is [var first, ..])
         {
             return first;
         }
 
-        for (; visual.Parent is { } parent; visual = parent)
+        for (; visual.PlaceParent is { } parent; visual = parent)
         {
             var siblings = parent.UntrackedChildren;
             var index = siblings.IndexOf(visual) + 1;
@@ -260,12 +290,12 @@ public partial class Window
             }
         }
 
-        return this;
+        return root;
     }
 
-    private Visual GetPrevious(Visual visual)
+    private static Visual GetPrevious(Visual visual)
     {
-        if (visual.Parent is { } parent)
+        if (visual.PlaceParent is { } parent)
         {
             var siblings = parent.UntrackedChildren;
             var index = siblings.IndexOf(visual) - 1;
@@ -294,14 +324,38 @@ public partial class Window
 
         var old = _hovered;
         _hovered = visual;
-        for (; old is not null && !old.IsSelfOrAround(visual); old = old.Parent)
+        for (; old is not null && !IsBelow(old, visual); old = old.PlaceParent)
         {
             old.IsHovered = false;
         }
 
-        for (; visual is not null; visual = visual.Parent)
+        for (; visual is not null; visual = visual.PlaceParent)
         {
             visual.IsHovered = true;
+        }
+
+        // A button with a menu does not show that the pointer is over it while the pointer is over the menu.
+        static bool IsBelow(Visual old, Visual? visual)
+        {
+            for (; visual is not null; visual = visual.PlaceParent)
+            {
+                if (ReferenceEquals(visual, old))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>A layer that closes with its owner can give the keyboard back to a visual that is on its way out too.</summary>
+    internal void ForgetLostFocus()
+    {
+        if (_focused is { Window: null } lost)
+        {
+            _focused = null;
+            lost.IsFocused = false;
         }
     }
 
@@ -317,6 +371,12 @@ public partial class Window
         if (_focused is { IsEffectivelyVisible: false })
         {
             SetFocus(null);
+        }
+
+        // The menu of a button that nobody sees.
+        while (_layers.FindLast(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false }) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
         }
     }
 

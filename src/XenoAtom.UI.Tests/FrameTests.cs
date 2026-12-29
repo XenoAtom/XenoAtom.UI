@@ -229,6 +229,37 @@ public sealed class FrameTests
         Assert.AreEqual(metrics, test.Window.Frames[^1].Metrics);
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ErrorOfAFrame_IsForTheApplication(bool isHandled)
+    {
+        using var test = Start();
+        var failures = new List<Exception>();
+        if (isHandled)
+        {
+            Application.Current.Failed += failures.Add;
+        }
+
+        test.Window.Error = new NotSupportedException("The GPU is gone");
+        _text.Value = "b";
+        if (!isHandled)
+        {
+            Assert.AreEqual("The GPU is gone", Assert.ThrowsExactly<NotSupportedException>(test.Turn).Message);
+            return;
+        }
+
+        test.Turn();
+        _text.Value = "c";
+        TurnTwice(test);
+        Assert.HasCount(1, failures, "Not with each frame.");
+        test.Window.Error = null;
+        var frames = test.Window.Frames.Count;
+        test.Window.Sink.Exposed();
+        test.Turn();
+        Assert.HasCount(frames + 1, test.Window.Frames);
+    }
+
     private static WindowView View => Application.Current.Windows[0].View!;
 
     private ScriptedRun Start()

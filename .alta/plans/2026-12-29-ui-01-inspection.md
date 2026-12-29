@@ -97,7 +97,7 @@ public readonly record struct PictureRequest
 - [x] **`Render` draws a frame again, on the CPU**, so a picture shows what the window shows. It works without a display, and text is sharp at each scale.
   - It uses a copy of the recording and of the places, made on request together with the tree. The buffers of a scene are used again, so it never borrows them.
   - `Render` takes the frame that is there. `RenderAsync` asks both threads for a new one, and blocks no handler.
-  - Without metrics the answer is "not ready". Plan 3 gives a hidden window one turn without a screen.
+  - A hidden window gets one turn without a screen from `RenderAsync`. Without metrics the answer is "not ready".
   - Plan 3 adds the popups at their place, plan 5 a motion at its moment.
 - [x] `GetDetails` answers what a developer asks first:
   - **Where is it?** Its hints, margin, padding and size, and the part of it that can be seen.
@@ -200,7 +200,8 @@ The overlay, tests, agents and the inspector window read the same log, so they n
 
 - [x] `FrameLog` has two rings of structs, one for each thread, with the last 1,000 entries of a window. The UI thread writes one entry for each scene, the window thread one for each frame, with the number of its scene. They are separate because motion draws one scene many times, and a newer scene can replace one that was never drawn.
 - [x] `GetStatistics` calculates from the entries when somebody reads. Percentiles come from single frames, never from averages.
-- [ ] A group is timed when it is recorded, and measure, arrange and record each as a whole. Today an update of a window has one time. The time of each visual is only measured on request, because the clock then costs more than the work.
+- [x] Measure, arrange and record are timed as a whole. The clock is read only when the step changes.
+- [ ] A group is timed when it is recorded, so the slowest ones have a name. The time of each visual is only measured on request, because the clock then costs more than the work.
 - [ ] The numbers that plan 3 can give now: the refresh rate, missed frames with the step that was late, and an input until its picture is on the display. `WindowView` has `FrameId`, `Timing` and `FrameWasShown` for it.
 - [ ] "Is it quiet?" and "What is there?" of the table: wakes with their reason, windows, visuals, groups and runs.
 - [x] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.

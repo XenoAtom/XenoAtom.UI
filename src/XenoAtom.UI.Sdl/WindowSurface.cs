@@ -13,10 +13,15 @@ internal abstract class WindowSurfaces : IDisposable
     /// <summary>Gets what SDL has to know when it creates a window.</summary>
     public abstract SDL.WindowFlags WindowFlags { get; }
 
+    /// <summary>Called when all windows have lost their pixels, inside of the frame of one of them.</summary>
+    public event Action? Lost;
+
     public abstract WindowSurface Create(nint window);
 
     /// <summary>Called after all windows are closed.</summary>
     public abstract void Dispose();
+
+    protected void OnLost() => Lost?.Invoke();
 }
 
 /// <summary>Shows the frames of one window.</summary>

@@ -206,8 +206,8 @@ public sealed class AppInspector
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>The picture, or why there is none.</returns>
     /// <remarks>
-    /// The UI thread only copies what it has recorded, at the end of a turn. The pixels are made on another thread. When the application ends before, the
-    /// task is canceled.
+    /// The UI thread only copies what it has recorded, at the end of a turn. The pixels are made on another thread. A window that nobody can see is laid
+    /// out once for it. When the application ends before, the task is canceled.
     /// </remarks>
     /// <exception cref="ArgumentException">As with <see cref="Render"/>.</exception>
     /// <exception cref="InvalidOperationException">The application has ended.</exception>
@@ -243,6 +243,8 @@ public sealed class AppInspector
         {
             try
             {
+                // A window that nobody can see was left out in the turn.
+                FindTarget(request)?.Window?.FrameUnseen();
                 completion.TrySetResult(CreateDrawing(request));
             }
             catch (Exception exception)
@@ -269,15 +271,17 @@ public sealed class AppInspector
         return waiting;
     }
 
-    private PictureDrawing CreateDrawing(in PictureRequest request)
+    private PictureDrawing CreateDrawing(in PictureRequest request) => PictureDrawing.Create(FindTarget(request), request);
+
+    private Visual? FindTarget(in PictureRequest request)
     {
         if (!request.Target.IsNone)
         {
-            return PictureDrawing.Create(GetVisual(request.Target), request);
+            return GetVisual(request.Target);
         }
 
         return _application.Windows is [var window]
-            ? PictureDrawing.Create(window, request)
+            ? window
             : throw new ArgumentException($"The app has {_application.Windows.Count} windows. Name one as the target.", nameof(request));
     }
 }

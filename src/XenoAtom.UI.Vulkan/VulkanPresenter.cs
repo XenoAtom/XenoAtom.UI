@@ -9,13 +9,18 @@ namespace XenoAtom.UI.Vulkan;
 
 /// <summary>Shows the frames of one window. It draws only the pixels that have changed, and does nothing for a frame that is the same as the last one.</summary>
 /// <remarks>
-/// It has no wait of its own: when frames come faster than the display shows them, <see cref="Present"/> returns when there is room for the next one.
+/// When frames come faster than the display shows them, <see cref="Present"/> waits for the next image of a window, but not long: then it answers
+/// <see cref="PresentResult.Later"/>. For a swapchain from outside it never waits.
 /// </remarks>
 public sealed class VulkanPresenter : IDisposable
 {
+    // An image is free after one or two refreshes. When none is, something is wrong, and the other windows must not wait for it.
+    private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(100);
+
     private readonly VulkanGraphics _graphics;
-    private readonly SwapchainDescription _description;
-    private readonly CommandBuffer _commands;
+    private readonly Func<GraphicsDevice, Size32, Swapchain> _createSwapchain;
+    private readonly TimeSpan _patience;
+    private CommandBuffer? _commands;
     private readonly RedrawHistory _history = new();
     private Swapchain? _swapchain;
 
@@ -33,10 +38,33 @@ public sealed class VulkanPresenter : IDisposable
         ArgumentNullException.ThrowIfNull(graphics);
         ArgumentNullException.ThrowIfNull(source);
         _graphics = graphics;
+        _patience = s_patience;
 
         // With a depth, the GPU skips what an opaque shape hides. With sRGB, transparent colors are mixed in linear light.
-        _description = new SwapchainDescription(source, 0, 0, PixelFormat.R32_Float, syncToVerticalBlank: true) { ColorSrgb = true };
-        _commands = graphics.Device.CreateCommandBuffer();
+        _createSwapchain = (device, size) => device.CreateSwapchain(
+            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, PixelFormat.R32_Float, syncToVerticalBlank: true) { ColorSrgb = true });
+        graphics.Add(this);
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class with a swapchain from outside, such as the one of a compositor.</summary>
+    /// <param name="graphics">The GPU.</param>
+    /// <param name="createSwapchain">
+    /// Creates the swapchain for a size in pixels. This object disposes it. It is called for the first frame, and again when the swapchain or the device
+    /// was lost.
+    /// </param>
+    /// <remarks>
+    /// <see cref="Present"/> asks for an image without waiting, and answers <see cref="PresentResult.Later"/> when none is free. The platform then calls
+    /// <see cref="IWindowSink.FrameDue"/> when there is one.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public VulkanPresenter(VulkanGraphics graphics, Func<GraphicsDevice, Size32, Swapchain> createSwapchain)
+    {
+        ArgumentNullException.ThrowIfNull(graphics);
+        ArgumentNullException.ThrowIfNull(createSwapchain);
+        _graphics = graphics;
+        _createSwapchain = createSwapchain;
+        _patience = TimeSpan.Zero;
+        graphics.Add(this);
     }
 
     /// <summary>Shows a frame.</summary>
@@ -44,12 +72,35 @@ public sealed class VulkanPresenter : IDisposable
     /// <param name="metrics">How large the window is now, which can differ from <see cref="WindowFrame.Metrics"/>.</param>
     /// <returns>What has become of it.</returns>
     /// <exception cref="ArgumentNullException">The picture of <paramref name="frame"/> is <see langword="null"/>.</exception>
-    /// <exception cref="GraphicsException">The GPU or its driver has failed.</exception>
+    /// <exception cref="GraphicsException">The GPU or its driver has failed. When the device is lost, this happens only after a second try with a new one.</exception>
     /// <exception cref="ObjectDisposedException">This object is disposed.</exception>
     public PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
     {
         ArgumentNullException.ThrowIfNull(frame.Picture);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
+        try
+        {
+            var result = PresentOnDevice(frame, metrics);
+            if (result == PresentResult.Shown)
+            {
+                _graphics.OnShown();
+            }
+
+            return result;
+        }
+        catch (GraphicsDeviceLostException)
+        {
+            if (!_graphics.Restart())
+            {
+                throw;
+            }
+
+            return PresentResult.Again;
+        }
+    }
+
+    private PresentResult PresentOnDevice(in WindowFrame frame, in WindowMetrics metrics)
+    {
         if (!TryGetSwapchain(metrics.Pixels, out var swapchain))
         {
             return PresentResult.Hidden;
@@ -63,10 +114,18 @@ public sealed class VulkanPresenter : IDisposable
             return PresentResult.Shown;
         }
 
-        var acquired = swapchain.Acquire();
+        var acquired = swapchain.Acquire(_patience);
+        if (acquired == SwapchainStatus.Timeout)
+        {
+            return PresentResult.Later;
+        }
+
         var status = acquired;
         if (acquired is SwapchainStatus.Success or SwapchainStatus.Suboptimal)
         {
+            // A swapchain from outside can give an image with another size.
+            size = new Size32((int)swapchain.Width, (int)swapchain.Height);
+            _commands ??= _graphics.Device.CreateCommandBuffer();
             _commands.Begin();
             var result = _graphics.Renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
             _commands.End();
@@ -107,9 +166,18 @@ public sealed class VulkanPresenter : IDisposable
         if (!_isDisposed)
         {
             _isDisposed = true;
-            _swapchain?.Dispose();
-            _commands.Dispose();
+            _graphics.Remove(this);
+            Release();
         }
+    }
+
+    /// <summary>Lets all go that is on the device.</summary>
+    internal void Release()
+    {
+        _swapchain?.Dispose();
+        _commands?.Dispose();
+        (_swapchain, _commands, _size, _isSuboptimal) = (null, null, default, false);
+        _history.Invalidate();
     }
 
     private bool TryGetSwapchain(Size32 size, out Swapchain swapchain)
@@ -123,7 +191,7 @@ public sealed class VulkanPresenter : IDisposable
         var (width, height) = ((uint)size.Width, (uint)size.Height);
         if (swapchain is null)
         {
-            swapchain = _swapchain = _graphics.Device.CreateSwapchain(_description with { Width = width, Height = height });
+            swapchain = _swapchain = _createSwapchain(_graphics.Device, size);
             _history.Invalidate();
         }
         else if (size != _size || swapchain.State == SwapchainState.NeedsResize)

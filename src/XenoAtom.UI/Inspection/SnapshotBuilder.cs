@@ -102,6 +102,9 @@ internal sealed class SnapshotBuilder
     public static RectF64 GetVisibleBounds(Visual visual)
     {
         var bounds = GetBounds(visual);
+
+        // A layer is not cut by what is around its owner.
+        var isInLayer = false;
         for (var around = visual; around is not null; around = around.Parent)
         {
             if (!around.IsVisible)
@@ -109,10 +112,12 @@ internal sealed class SnapshotBuilder
                 return default;
             }
 
-            if (around.ClipToBounds || around is Window)
+            if ((around.ClipToBounds && !isInLayer) || around is Window)
             {
                 bounds = RectF64.Intersect(bounds, GetBounds(around));
             }
+
+            isInLayer |= around is Layer;
         }
 
         return bounds;
@@ -198,6 +203,15 @@ internal sealed class SnapshotBuilder
             if (child.IsVisible || _tree == SnapshotTree.Visual)
             {
                 Add(child, parent, limit);
+            }
+        }
+
+        // A menu belongs to its button.
+        foreach (var layer in visual.Window!.Layers)
+        {
+            if (ReferenceEquals(layer.Parent, visual))
+            {
+                Add(layer, parent, limit);
             }
         }
     }

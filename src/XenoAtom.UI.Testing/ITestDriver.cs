@@ -38,5 +38,9 @@ internal interface ITestDriver
 
     void RequestClose(NodeRef window);
 
+    /// <summary>Gets the last frame that the window has shown.</summary>
     Bitmap Capture(NodeRef window);
+
+    /// <summary>Draws the last scene again, with other options.</summary>
+    PictureResult Render(in PictureRequest request);
 }

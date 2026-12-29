@@ -144,6 +144,11 @@ public sealed partial class Window : Visual
     {
         Scale = metrics.Scale;
         Size = metrics.Size;
+        foreach (var layer in _layers)
+        {
+            layer.Size = metrics.Size;
+        }
+
         InvalidateScene();
     }
 
@@ -166,22 +171,36 @@ public sealed partial class Window : Visual
     {
         if (CanFrame)
         {
-            var frames = Frames;
-            frames?.BeginUpdate();
-            ReleaseHidden();
-            _isInFrame = true;
-            try
-            {
-                Queue.Flush();
-            }
-            finally
-            {
-                _isInFrame = false;
-            }
-
-            frames?.EndUpdate();
-            Publish();
+            Update();
         }
+    }
+
+    /// <summary>Does the same for a window that nobody can see, when somebody wants a picture of it.</summary>
+    internal void FrameUnseen()
+    {
+        if (View is { MetricsVersion: not 0 } && !CanFrame)
+        {
+            Update();
+        }
+    }
+
+    private void Update()
+    {
+        var frames = Frames;
+        frames?.BeginUpdate();
+        ReleaseHidden();
+        _isInFrame = true;
+        try
+        {
+            Queue.Flush();
+        }
+        finally
+        {
+            _isInFrame = false;
+        }
+
+        frames?.EndUpdate();
+        Publish();
     }
 
     /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
@@ -195,7 +214,7 @@ public sealed partial class Window : Visual
         _isSceneInvalid = false;
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
-        Group.AddTo(scene, default);
+        AddTo(scene);
         view.Publish();
         Frames?.Published(SceneNumber);
     }
@@ -203,6 +222,7 @@ public sealed partial class Window : Visual
     /// <summary>Takes a visual out of all that the window knows of it.</summary>
     internal void Forget(Visual visual)
     {
+        CloseLayersOf(visual);
         ForgetInput(visual);
         _targets.Remove(visual.Number);
     }

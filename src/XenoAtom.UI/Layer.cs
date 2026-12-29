@@ -1,0 +1,176 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI;
+
+/// <summary>
+/// What lies above a window: the place of a menu, a hint or a dialog. It fills the window, and its content stands somewhere in it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// In the tree it belongs to the visual that has opened it. So it inherits the theme, keys go on to its owner, and it closes when its owner leaves the
+/// window. It is not one of the children of its owner, which knows nothing of it when it measures, arranges and draws. The window draws all layers after
+/// its content, the last one on top.
+/// </para>
+/// <para>The pointer never goes from a layer to its owner: a click in a menu is no click on the button of the menu.</para>
+/// </remarks>
+internal sealed class Layer : Visual
+{
+    private Visual? _lastFocused;
+
+    /// <summary>Called once when the layer has closed.</summary>
+    public event Action<CloseReason>? Closed;
+
+    /// <summary>Gets what lies above the window.</summary>
+    public required Visual Content
+    {
+        get => GetOnlyChild()!;
+        init => SetOnlyChild(value);
+    }
+
+    /// <summary>Gets whether nothing behind it can be used: no pointer, no key and no focus goes there.</summary>
+    public bool IsModal { get; init; }
+
+    /// <summary>
+    /// Gets whether it closes when the user presses outside of it, or works with another window. The press does nothing else.
+    /// </summary>
+    public bool IsDismissedOutside { get; init; }
+
+    /// <summary>Gets the visual at which the content stands, or <see langword="null"/> for the center of the window.</summary>
+    public Visual? Anchor { get; init; }
+
+    /// <summary>Gets the side of the <see cref="Anchor"/>. From right to left, <see cref="PopupSide.Right"/> is at the left: where a line ends.</summary>
+    public PopupSide Side { get; init; }
+
+    /// <summary>Gets what can happen when there is no room.</summary>
+    public PopupChanges Changes { get; init; } = PopupChanges.Flip | PopupChanges.Slide | PopupChanges.Shrink;
+
+    /// <summary>Gets the color over all that is behind it.</summary>
+    public Color Scrim { get; init; }
+
+    /// <summary>Gets the shadow below the content.</summary>
+    public Shadow Shadow { get; init; }
+
+    /// <summary>Gets the radius of the corners of the shadow.</summary>
+    public double ShadowRadius { get; init; }
+
+    public bool IsOpen => Window is not null;
+
+    protected internal override bool IsPointerTarget => IsModal || IsDismissedOutside;
+
+    /// <summary>Opens the layer above all others of the window.</summary>
+    /// <param name="owner">The visual to which it belongs.</param>
+    /// <exception cref="InvalidOperationException">The layer is open, or the owner is not in a window.</exception>
+    public void Open(Visual owner)
+    {
+        VerifyAccess();
+        if (owner.Window is not { } window)
+        {
+            throw new InvalidOperationException($"{owner} is not in a window.");
+        }
+
+        if (IsOpen)
+        {
+            throw new InvalidOperationException($"{this} is open already.");
+        }
+
+        _lastFocused = window.FocusedVisual;
+        AttachLayer(owner);
+        window.OnLayerOpened(this);
+    }
+
+    /// <summary>Closes the layer, and those that belong to it. The keyboard goes back to where it was before.</summary>
+    public void Close() => Close(CloseReason.User);
+
+    /// <summary>Gets whether a place in the window is on the content.</summary>
+    public bool IsOnContent(PointF64 position) => RectF64.FromSize(Content.Position.X, Content.Position.Y, Content.Size.Width, Content.Size.Height).Contains(position);
+
+    internal void Close(CloseReason reason)
+    {
+        if (Window is not { } window)
+        {
+            return;
+        }
+
+        VerifyAccess();
+        var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
+        window.OnLayerClosing(this);
+        DetachLayer();
+        if (hadFocus && _lastFocused is { } last && ReferenceEquals(last.Window, window))
+        {
+            window.SetFocus(last);
+        }
+
+        _lastFocused = null;
+        Closed?.Invoke(reason);
+    }
+
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        if (IsModal)
+        {
+            semantics.Role = Role.Dialog;
+        }
+    }
+
+    // The window gives it its size, and the content is measured together with its place.
+    protected override SizeHints OnMeasure(MeasureContext context) => new(Size);
+
+    protected override void OnArrange(ArrangeContext context)
+    {
+        var room = context.Bounds;
+        var size = context.Measure(Content, new LayoutConstraints(room.Size)).Natural;
+        RectF64 place;
+        if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
+        {
+            // As in each layout, the calculation begins at the left, and the place is mirrored at the end. So Right is the side where a line ends.
+            var area = GetArea(anchor);
+            area = IsRightToLeft ? RectF64.FromSize(room.Width - area.Right, area.Top, area.Width, area.Height) : area;
+            place = new PopupPlacement(area, Side, Changes).Find(size, room);
+        }
+        else
+        {
+            var (width, height) = (Math.Min(size.Width, room.Width), Math.Min(size.Height, room.Height));
+            place = RectF64.FromSize((room.Width - width) / 2, (room.Height - height) / 2, width, height);
+        }
+
+        context.Arrange(Content, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+    }
+
+    protected override void OnRender(DrawContext context)
+    {
+        if (Scrim.A > 0)
+        {
+            context.Recorder.FillRect(context.Bounds, Scrim);
+        }
+
+        var (position, size) = (Content.Position, Content.Size);
+        context.Shadow(RectF64.FromSize(position.X, position.Y, size.Width, size.Height), ShadowRadius, Shadow);
+        context.Draw(Content);
+    }
+
+    /// <summary>Gets the place of a visual in the window. Unlike <see cref="Visual.GetPositionInWindow"/>, the run that reads it runs again when it moves.</summary>
+    private static RectF64 GetArea(Visual anchor)
+    {
+        // A structure can have more room than what is in it.
+        while (anchor is { HasContentOnly: true, Children: [var content, ..] })
+        {
+            anchor = content;
+        }
+
+        double x = 0, y = 0;
+        for (var visual = anchor; visual is not null; visual = visual.PlaceParent)
+        {
+            var position = visual.Position;
+            x += position.X;
+            y += position.Y;
+        }
+
+        return RectF64.FromSize(x, y, anchor.Size.Width, anchor.Size.Height);
+    }
+}

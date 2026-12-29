@@ -30,6 +30,9 @@ public sealed record TestOptions
     /// </summary>
     public bool ShowsFailedParts { get; init; }
 
+    /// <summary>Gets what runs for each frame on the window thread, to test this library.</summary>
+    internal Action? Presenting { get; init; }
+
     internal static void VerifyScale(double scale, string name)
     {
         if (!(scale > 0 && double.IsFinite(scale)))

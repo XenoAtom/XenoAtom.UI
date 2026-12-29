@@ -170,16 +170,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         ArgumentNullException.ThrowIfNull(action);
         VerifyThread();
-        var outer = Enter();
-        try
-        {
-            action();
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(outer);
-        }
-
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        RunAsApplication(action);
+        _allocated += GC.GetAllocatedBytesForCurrentThread() - before;
         Turn();
     }
 
@@ -321,12 +314,31 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public Bitmap Capture() => OnlyWindow.Capture();
 
+    /// <summary>Draws a part of the window, without a GPU. It works while one window is open.</summary>
+    /// <param name="region">The part, in units of the window.</param>
+    /// <returns>The picture, in pixels of the display.</returns>
+    /// <exception cref="ArgumentException">The region makes no sense.</exception>
+    /// <exception cref="TestFailedException">There is no window, more than one, or nothing to see.</exception>
+    public Bitmap Capture(RectF64 region) => OnlyWindow.Capture(region);
+
+    /// <summary>Draws the window with options, without a GPU. It works while one window is open.</summary>
+    /// <param name="options">The scale, the part and the masks.</param>
+    /// <returns>The picture.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">A number of the options makes no sense, or the picture would be too large.</exception>
+    /// <exception cref="TestFailedException">There is no window, more than one, or nothing to see.</exception>
+    public Bitmap Capture(CaptureOptions options) => OnlyWindow.Capture(options);
+
     /// <summary>Counts the bytes that the application allocates for something that a user does again and again.</summary>
     /// <param name="action">What the user does. It runs a few times before the bytes count, so that all memory that is used again is there.</param>
-    /// <returns>The bytes that events, layout and drawing have allocated. What the action itself allocates does not count.</returns>
+    /// <returns>The bytes that both parts have allocated: events, handlers and layout of the UI thread, and the frames of the window thread.</returns>
     /// <remarks>
+    /// What the action itself allocates does not count, and with it what an action of a screen reader such as <see cref="TestNode.Press"/> does before the
+    /// application is quiet again. Use the pointer, a key or <see cref="Run"/>, and look for a <see cref="TestNode"/> before.
+    /// <para>
     /// Set two properties in the project of the tests to <c>false</c>. With <c>ConcurrentGarbageCollection</c>, a collection in the background changes
     /// the counter of .NET. With <c>TieredCompilation</c>, a method is compiled quickly at first, and such code allocates more.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
     public long Allocations(Action action)
@@ -340,6 +352,52 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         _allocated = 0;
         action();
         return _allocated;
+    }
+
+    /// <summary>Counts what the application does for an action, in all windows that are open after it.</summary>
+    /// <param name="action">What the user does. It runs once.</param>
+    /// <returns>The counts.</returns>
+    /// <remarks>
+    /// <code>
+    /// Assert.AreEqual(1, app.CountWork(() => button.Hover()).RecordedGroups);
+    /// </code>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TestFailedException">The action was too long: a window has made 1,000 scenes or more.</exception>
+    public WorkCount CountWork(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        Turn();
+
+        // The log keeps the last scenes and frames, and somebody else can listen since a while.
+        const int capacity = 1000;
+        var log = Inspector.Frames;
+        using var listener = log.Listen();
+        var before = Application.Windows.ToDictionary(static window => window, window => log.GetStatistics(window, TimeSpan.MaxValue));
+        action();
+        Turn();
+        var work = default(WorkCount);
+        foreach (var window in Application.Windows)
+        {
+            var (start, end) = (before.GetValueOrDefault(window), log.GetStatistics(window, TimeSpan.MaxValue));
+            if (end.Scenes >= capacity || end.Frames + end.HiddenFrames >= capacity)
+            {
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"{window} has made {capacity} scenes or more, and the log does not keep them. Count a shorter action."));
+            }
+
+            work = new WorkCount
+            {
+                Scenes = work.Scenes + end.Scenes - start.Scenes,
+                Frames = work.Frames + end.Frames - start.Frames,
+                Rounds = work.Rounds + end.AllUpdates.Rounds - start.AllUpdates.Rounds,
+                Measured = work.Measured + end.AllUpdates.Measured - start.AllUpdates.Measured,
+                Arranged = work.Arranged + end.AllUpdates.Arranged - start.AllUpdates.Arranged,
+                RecordedGroups = work.RecordedGroups + end.AllUpdates.RecordedGroups - start.AllUpdates.RecordedGroups,
+                ReusedGroups = work.ReusedGroups + end.AllUpdates.ReusedGroups - start.AllUpdates.ReusedGroups,
+            };
+        }
+
+        return work;
     }
 
     /// <summary>Ends the application.</summary>
@@ -385,7 +443,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {
         var isDone = false;
-        Run(() => isDone = Inspector.Perform(target, action, value, ActionOrigin.Test));
+        VerifyThread();
+        RunAsApplication(() => isDone = Inspector.Perform(target, action, value, ActionOrigin.Test));
+        Turn();
         return isDone;
     }
 
@@ -423,6 +483,12 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     Bitmap ITestDriver.Capture(NodeRef window) => FindPlatformWindow(window).Capture();
 
+    PictureResult ITestDriver.Render(in PictureRequest request)
+    {
+        VerifyThread();
+        return Inspector.Render(request);
+    }
+
     private static TestOptions CreateOptions(double scale)
     {
         TestOptions.VerifyScale(scale, nameof(scale));
@@ -439,6 +505,19 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         var (timer, frame) = (_clock.NextTimer, _platform.NextFrame);
         return timer is null || frame < timer ? frame : timer;
+    }
+
+    private void RunAsApplication(Action action)
+    {
+        var outer = Enter();
+        try
+        {
+            action();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
     }
 
     /// <summary>Makes an await of what runs now come back to the application.</summary>

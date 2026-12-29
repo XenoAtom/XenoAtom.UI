@@ -94,11 +94,15 @@ public sealed partial class FailureTests
     [TestMethod]
     public void FailureInAClip_DoesNotCutOffTheRest()
     {
-        var fails = new State<Step>(Step.Render);
+        var fails = new State<Step>(Step.None);
         var after = new Probe(20, 20);
-        using var app = Show(new VStack(new ZStack(new Failing(fails)) { ClipToBounds = true }, after));
+        var group = new ZStack([.. Enumerable.Range(0, 30).Select(static _ => new Probe(5, 5)), new Failing(fails)]) { ClipToBounds = true };
+        using var app = Show(new VStack(group, after));
+        Assert.IsTrue(group.StartsGroup, "What comes after it is recorded somewhere else.");
         app.Application.Failed += static _ => { };
+        fails.Value = Step.Render;
         after.Fill = ThemeColor.Signal;
+        app.Turn();
         app.Turn();
         var picture = app.Capture();
         var pixel = picture.Pixels.Length / (300 * 300);

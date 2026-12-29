@@ -29,6 +29,14 @@ internal sealed class GroupRun(Window window) : Run
         Count(window);
         Split(window);
         Assign(window, window.Group);
+
+        // Each layer has pictures of its own, so opening one records nothing else.
+        foreach (var layer in window.Layers)
+        {
+            Count(layer);
+            Split(layer);
+            Assign(layer, layer.Group);
+        }
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
@@ -55,7 +63,7 @@ internal sealed class GroupRun(Window window) : Run
             }
         }
 
-        return visual.GroupSize = count >= MinSize || ReferenceEquals(visual, window) ? 0 : count;
+        return visual.GroupSize = count >= MinSize || visual.PlaceParent is null ? 0 : count;
     }
 
     /// <summary>Starts and ends the groups.</summary>
