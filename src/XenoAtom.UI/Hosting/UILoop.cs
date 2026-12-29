@@ -239,7 +239,8 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
-    private bool HasWork()
+    /// <summary>Gets whether the next turn has something to do without any event.</summary>
+    public bool HasWork()
     {
         lock (_lock)
         {

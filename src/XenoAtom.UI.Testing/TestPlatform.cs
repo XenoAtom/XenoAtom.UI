@@ -131,7 +131,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         {
             if (!_isWoken)
             {
-                Monitor.Wait(_lock, timeout);
+                // The longest time that it takes.
+                Monitor.Wait(_lock, (int)Math.Min(Math.Ceiling(timeout.TotalMilliseconds), int.MaxValue));
             }
         }
     }
@@ -144,6 +145,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     {
         private readonly PictureRecorder _frame = new();
         private Color _background;
+        private WindowMetrics? _frameMetrics;
         private WindowMetrics _metrics = CreateMetrics(request.Size, platform.Options.Scale);
         private long _shownFrame;
 
@@ -156,6 +158,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         /// <summary>Gets when the frame comes that the window has asked for.</summary>
         public TimeSpan? FrameDue { get; private set; }
 
+        public int FrameCount { get; private set; }
+
         public bool HasNews => _shownFrame != 0 || FrameDue <= platform.Clock.Now;
 
         public void Update(in WindowRequest newRequest)
@@ -167,6 +171,18 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         public void ChangeState(WindowState state)
         {
             State = state;
+            if ((state & WindowState.Active) != 0)
+            {
+                // Only one window has the keyboard.
+                foreach (var window in platform._windows)
+                {
+                    if (window != this && (window.State & WindowState.Active) != 0)
+                    {
+                        window.ChangeState(window.State & ~WindowState.Active);
+                    }
+                }
+            }
+
             if ((state & WindowState.Hidden) != 0)
             {
                 FrameDue = null;
@@ -176,24 +192,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         }
 
         /// <summary>Gives the window the keyboard, and takes it from the others.</summary>
-        public void Activate()
-        {
-            foreach (var window in platform._windows)
-            {
-                if (window != this && (window.State & WindowState.Active) != 0)
-                {
-                    window.ChangeState(window.State & ~WindowState.Active);
-                }
-            }
-
-            ChangeState((State | WindowState.Active) & ~WindowState.Hidden);
-        }
+        public void Activate() => ChangeState((State | WindowState.Active) & ~(WindowState.Hidden | WindowState.Covered));
 
         public void RequestFrame()
         {
             // The first refresh of the display after now.
-            var number = platform.Clock.Now.Ticks * FramesPerSecond / TimeSpan.TicksPerSecond + 1;
-            FrameDue ??= new TimeSpan((number * TimeSpan.TicksPerSecond + FramesPerSecond - 1) / FramesPerSecond);
+            var number = (Int128)platform.Clock.Now.Ticks * FramesPerSecond / TimeSpan.TicksPerSecond + 1;
+            var due = (number * TimeSpan.TicksPerSecond + FramesPerSecond - 1) / FramesPerSecond;
+            FrameDue ??= new TimeSpan((long)Int128.Min(due, long.MaxValue));
         }
 
         public void SetCursor(CursorShape cursor)
@@ -226,9 +232,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             _shownFrame = frame.WantsShown ? frame.FrameId : 0;
             platform.Options.Presenting?.Invoke();
             platform.FrameCount++;
+            FrameCount++;
             _frame.Clear();
             _frame.Draw(frame.Picture);
             _background = frame.Background;
+            _frameMetrics = frame.Metrics;
             return PresentResult.Shown;
         }
 
@@ -236,16 +244,18 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void SetScale(double scale) => ChangeMetrics(_metrics.Size, scale);
 
+        /// <summary>Draws the last frame, which can have another size than the window: a hidden one gets no new frame.</summary>
         public Bitmap Capture()
         {
-            var renderOptions = new RenderOptions { Background = _background, Transform = Matrix3x2F64.CreateScale(_metrics.Scale) };
-            return _frame.ToBitmap(_metrics.Pixels, renderOptions);
+            var metrics = _frameMetrics ?? throw new TestFailedException("There is no picture: the window has shown no frame yet.");
+            var renderOptions = new RenderOptions { Background = _background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
+            return _frame.ToBitmap(metrics.Pixels, renderOptions);
         }
 
         public void Dispose() => platform._windows.Remove(this);
 
         private static WindowMetrics CreateMetrics(SizeF64 size, double scale)
-            => new(size, new Size32((int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale)), scale);
+            => new(size, new Size32(Math.Max(1, (int)Math.Round(size.Width * scale)), Math.Max(1, (int)Math.Round(size.Height * scale))), scale);
 
         private void ChangeMetrics(SizeF64 size, double scale)
         {

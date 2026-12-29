@@ -140,6 +140,12 @@ public sealed class FrameLog
         private TimeSpan _arrangeTime;
         private TimeSpan _recordTime;
 
+        // All since the start. The UI thread writes it, and each thread reads it.
+        private readonly Lock _allLock = new();
+        private UpdateStatistics _allUpdates;
+        private long _allScenes;
+        private long _lastScene;
+
         // Of the window thread, for the frame that it draws.
         private long _scene;
         private long _drawStart;
@@ -163,6 +169,7 @@ public sealed class FrameLog
             Enter(Step.Other);
             _updateTime = owner.Clock.GetElapsedTime(_updateStart, _stepStart);
             _hasUpdate = true;
+            AddToAll(new SceneEntry(_lastScene, 0, _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, 0, GC.GetAllocatedBytesForCurrentThread() - _allocatedBeforeUpdate), scenes: 0);
         }
 
         public override void Measured(bool isAsked)
@@ -203,6 +210,9 @@ public sealed class FrameLog
                 return;
             }
 
+            // The update itself is counted already.
+            _lastScene = scene;
+            AddToAll(new SceneEntry(scene, 0, default, default, default, default, 0, 0, 0, 0, Math.Max(0, _groups - _recorded), 0), scenes: 1);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBeforeUpdate;
             _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated));
         }
@@ -237,8 +247,9 @@ public sealed class FrameLog
                 var frames = allFrames[GetStart(allFrames, static (in FrameEntry entry) => entry.End, now, span)..];
                 var scenes = allScenes[GetStart(allScenes, static (in SceneEntry entry) => entry.End, now, span)..];
 
+                var all = GetAll();
                 long allocatedByFrames = 0;
-                var updates = default(UpdateStatistics);
+                long allocatedByUpdates = 0;
                 var shown = 0;
                 foreach (ref readonly var frame in frames)
                 {
@@ -248,7 +259,7 @@ public sealed class FrameLog
 
                 foreach (ref readonly var scene in scenes)
                 {
-                    updates = Add(updates, Describe(scene));
+                    allocatedByUpdates += scene.AllocatedBytes;
                 }
 
                 return new FrameStatistics
@@ -262,8 +273,9 @@ public sealed class FrameLog
                     ReplacedScenes = CountReplaced(scenes, allFrames, hasLostFrames),
                     UpdateTime = GetTimes(scenes, timeBuffer, static (in SceneEntry entry) => entry.Time),
                     LastUpdate = scenes.IsEmpty ? null : Describe(scenes[^1]),
-                    AllUpdates = updates,
-                    AllocatedByUpdates = updates.AllocatedBytes,
+                    AllUpdates = all.Updates,
+                    AllScenes = all.Scenes,
+                    AllocatedByUpdates = allocatedByUpdates,
                     AllocatedByFrames = allocatedByFrames,
                 };
             }
@@ -315,6 +327,23 @@ public sealed class FrameLog
             ReusedGroups = Math.Max(0, entry.Groups - entry.RecordedGroups),
             AllocatedBytes = entry.AllocatedBytes,
         };
+
+        private void AddToAll(in SceneEntry entry, int scenes)
+        {
+            lock (_allLock)
+            {
+                _allUpdates = Add(_allUpdates, Describe(entry));
+                _allScenes += scenes;
+            }
+        }
+
+        private (UpdateStatistics Updates, long Scenes) GetAll()
+        {
+            lock (_allLock)
+            {
+                return (_allUpdates, _allScenes);
+            }
+        }
 
         private static UpdateStatistics Add(in UpdateStatistics sum, in UpdateStatistics next) => new()
         {

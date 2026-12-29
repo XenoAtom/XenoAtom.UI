@@ -10,6 +10,8 @@ namespace XenoAtom.UI.Testing;
 /// <summary>Paints over the places of a picture that a comparison must not see.</summary>
 internal static class PictureMask
 {
+    private const double Tolerance = 1e-6;
+
     private static readonly ColorRgba8 s_color = new(128, 128, 128);
 
     public static Bitmap Apply(PictureResult picture, ReadOnlySpan<RectF64> masks)
@@ -26,6 +28,16 @@ internal static class PictureMask
         {
             // A pixel with only a part in the mask belongs to it.
             var (mask, origin, scale) = (masks[i], picture.Origin, picture.Scale);
+            if (double.IsNaN(mask.Left + mask.Top + mask.Right + mask.Bottom))
+            {
+                throw new ArgumentException($"A mask has no place: {mask}.", nameof(masks));
+            }
+
+            if (!(mask.Width > 0 && mask.Height > 0))
+            {
+                continue;
+            }
+
             var (left, top) = (Floor((mask.Left - origin.X) * scale), Floor((mask.Top - origin.Y) * scale));
             var (right, bottom) = (Ceiling((mask.Right - origin.X) * scale), Ceiling((mask.Bottom - origin.Y) * scale));
             parts[i] = Rect32.Intersect(Rect32.FromSize(left, top, Math.Max(0, right - left), Math.Max(0, bottom - top)), all);
@@ -51,7 +63,8 @@ internal static class PictureMask
         });
 
         // Far outside is as good as the edge, and has no number of 32 bits.
-        static int Floor(double value) => (int)Math.Clamp(Math.Floor(value), -1e8, 1e8);
-        static int Ceiling(double value) => (int)Math.Clamp(Math.Ceiling(value), -1e8, 1e8);
+        // An edge that is on a pixel stays there, although the calculation is a little off.
+        static int Floor(double value) => (int)Math.Clamp(Math.Floor(value + Tolerance), -1e8, 1e8);
+        static int Ceiling(double value) => (int)Math.Clamp(Math.Ceiling(value - Tolerance), -1e8, 1e8);
     }
 }

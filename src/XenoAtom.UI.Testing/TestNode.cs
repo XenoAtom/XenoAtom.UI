@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 
@@ -16,6 +17,9 @@ namespace XenoAtom.UI.Testing;
 /// </remarks>
 public class TestNode : TestScope
 {
+    // What lies above a window. The visual to which it belongs is around it in the tree, and not on the screen.
+    private const string LayerType = "Layer";
+
     private readonly ITestDriver _driver;
     private readonly TestScope? _around;
     private readonly NodeQuery _query;
@@ -81,7 +85,7 @@ public class TestNode : TestScope
 
     /// <summary>Gets whether it can be used.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
-    public bool IsEnabled => (States & SemanticStates.Disabled) == 0;
+    public bool IsEnabled => _driver.IsEnabled(Target);
 
     /// <summary>Gets whether a part of it is inside of the window. Something else can still cover it.</summary>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
@@ -141,15 +145,15 @@ public class TestNode : TestScope
     /// <exception cref="TestFailedException">Nothing around it scrolls, or it is not there.</exception>
     public void ScrollIntoView() => Perform(SemanticActions.ScrollIntoView);
 
-    /// <summary>Moves the pointer to its center.</summary>
+    /// <summary>Moves the pointer to its center. When it can be pressed or changed, it has to get the pointer there.</summary>
     /// <exception cref="TestFailedException">It cannot be seen there, something covers it, or it is not there.</exception>
-    public void Hover() => MovePointerToCenter();
+    public void Hover() => MovePointerToCenter(needsPointer: (Node.Actions & ~SemanticActions.Focus) != 0);
 
     /// <summary>Moves the pointer to its center, presses the left button and lets it go.</summary>
     /// <exception cref="TestFailedException">It cannot be seen there, something covers it, or it is not there.</exception>
     public void Click() => Click(PointerButton.Left, count: 1);
 
-    /// <summary>Clicks twice, without time between the clicks.</summary>
+    /// <summary>Clicks twice, without time between the clicks. What the first one opens at this place gets the second one, as for a person.</summary>
     /// <exception cref="TestFailedException">It cannot be seen there, something covers it, or it is not there.</exception>
     public void DoubleClick() => Click(PointerButton.Left, count: 2);
 
@@ -164,32 +168,13 @@ public class TestNode : TestScope
     public void DragTo(TestNode target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (target.FindWindow() != FindWindow())
-        {
-            throw new TestFailedException($"{target} is in another window than {this}.");
-        }
-
-        DragTo(target.GetVisibleCenter());
+        Drag(window => target.FindWindow() == window ? target.GetVisibleCenter() : throw new TestFailedException($"{target} is in another window than {this}."));
     }
 
     /// <summary>Presses the left button over its center, moves the pointer, and lets the button go.</summary>
     /// <param name="position">The place in the window where the button goes up.</param>
     /// <exception cref="TestFailedException">It cannot be seen, something covers it, or it is not there.</exception>
-    public void DragTo(PointF64 position)
-    {
-        var (window, start) = MovePointerToCenter();
-        SendPointer(window, InputEventKind.PointerPressed, start, PointerButton.Left, PointerButtons.Left);
-
-        // A person does not jump, and what starts a drag waits for a small way.
-        const int steps = 4;
-        for (var i = 1; i <= steps; i++)
-        {
-            var place = new PointF64(start.X + (position.X - start.X) * i / steps, start.Y + (position.Y - start.Y) * i / steps);
-            SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.Left);
-        }
-
-        SendPointer(window, InputEventKind.PointerReleased, position, PointerButton.Left, PointerButtons.None);
-    }
+    public void DragTo(PointF64 position) => Drag(_ => position);
 
     /// <summary>Turns the wheel with the pointer over its center.</summary>
     /// <param name="x">The steps to the right end of the content.</param>
@@ -197,7 +182,7 @@ public class TestNode : TestScope
     /// <exception cref="TestFailedException">It cannot be seen there, something covers it, or it is not there.</exception>
     public void Wheel(double x, double y)
     {
-        var (window, center) = MovePointerToCenter();
+        var (window, center) = MovePointerToCenter(needsPointer: true);
         _driver.Send(window, new InputEvent
         {
             Kind = InputEventKind.PointerScrolled,
@@ -258,9 +243,27 @@ public class TestNode : TestScope
         }
     }
 
+    /// <summary>Finds the end of the way when the pointer is over the start: until then the layout can change.</summary>
+    private void Drag(Func<NodeRef, PointF64> getEnd)
+    {
+        var (window, start) = MovePointerToCenter(needsPointer: true);
+        var end = getEnd(window);
+        SendPointer(window, InputEventKind.PointerPressed, start, PointerButton.Left, PointerButtons.Left);
+
+        // A person does not jump, and what starts a drag waits for a small way.
+        const int steps = 4;
+        for (var i = 1; i <= steps; i++)
+        {
+            var place = new PointF64(start.X + (end.X - start.X) * i / steps, start.Y + (end.Y - start.Y) * i / steps);
+            SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.Left);
+        }
+
+        SendPointer(window, InputEventKind.PointerReleased, end, PointerButton.Left, PointerButtons.None);
+    }
+
     private void Click(PointerButton button, int count)
     {
-        var (window, center) = MovePointerToCenter();
+        var (window, center) = MovePointerToCenter(needsPointer: true);
         var held = button == PointerButton.Right ? PointerButtons.Right : PointerButtons.Left;
         for (var i = 0; i < count; i++)
         {
@@ -273,63 +276,88 @@ public class TestNode : TestScope
         => _driver.Send(window, new InputEvent { Kind = kind, Position = position, Button = button, HeldButtons = held });
 
     /// <summary>Moves the pointer as a person does, who only goes to what can be seen.</summary>
-    private (NodeRef Window, PointF64 Center) MovePointerToCenter()
+    /// <param name="needsPointer">Whether it is a failure when nothing takes the pointer there.</param>
+    private (NodeRef Window, PointF64 Center) MovePointerToCenter(bool needsPointer)
     {
         // The test can have opened a window or changed a value itself, and a person sees the result before the hand moves.
         _driver.Turn();
         var node = Node;
-        if (!IsCenterInWindow(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0)
+        if (!IsCenterVisible(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0 && _driver.IsEnabled(node.Target))
         {
             ScrollIntoView();
         }
 
-        var center = GetVisibleCenter();
+        // What the pointer shows or enlarges can move the control.
+        const int maxMoves = 10;
         var window = FindWindow();
-        Move(center);
-
-        // What the pointer has shown or enlarged can have moved the control.
-        if (GetVisibleCenter() is var moved && moved != center)
+        var center = GetVisibleCenter();
+        for (var i = 0; i < maxMoves; i++)
         {
+            _driver.Send(window, new InputEvent { Kind = InputEventKind.PointerMoved, Position = center });
+            var moved = GetVisibleCenter();
+            if (moved == center)
+            {
+                VerifyHasPointer(window, center, needsPointer);
+                return (window, center);
+            }
+
             center = moved;
-            Move(center);
         }
 
-        VerifyIsNotCovered(window, center);
-        return (window, center);
-
-        void Move(PointF64 position) => _driver.Send(window, new InputEvent { Kind = InputEventKind.PointerMoved, Position = position });
+        throw new TestFailedException($"{this} does not rest: it moves away each time the pointer comes to it.");
     }
 
     private PointF64 GetVisibleCenter()
     {
         var node = FindNode();
-        return IsCenterInWindow(node)
-            ? node.Bounds.Center
-            : throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The center of {this} is not in its window: its bounds are {node.Bounds}. The tree:\n{NodeQuery.WriteTree(_driver, FindWindow(node.Target), SnapshotTree.Semantic)}"));
+        var window = FindWindow(node.Target);
+        if ((_driver.GetState(window) & (WindowState.Hidden | WindowState.Covered)) is not 0 and var state)
+        {
+            throw new TestFailedException($"Nobody can point at {this}: the state of its window is {state}.");
+        }
+
+        if (!IsCenterVisible(node))
+        {
+            throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The center of {this} is not in its window, or it is cut off by what is around it: its bounds are {node.Bounds}. The tree:\n{NodeQuery.WriteTree(_driver, window, SnapshotTree.Semantic)}"));
+        }
+
+        return node.Bounds.Center;
     }
 
-    private bool IsCenterInWindow(in UINode node)
+    /// <summary>Asks for a picture of the center, which knows the window and everything that cuts something off.</summary>
+    private bool IsCenterVisible(in UINode node)
     {
-        var size = _driver.Capture(new SnapshotOptions { Target = node.Target, MaxNodes = 1 }).Windows[0].Size;
+        const double size = .01;
         var center = node.Bounds.Center;
-        return node.IsVisible && center.X >= 0 && center.Y >= 0 && center.X < size.Width && center.Y < size.Height;
+        return node.IsVisible
+            && _driver.Render(new PictureRequest { Target = node.Target, Region = RectF64.FromSize(center.X - size / 2, center.Y - size / 2, size, size) }).IsReady;
     }
 
     /// <summary>
-    /// What has the pointer is this visual, one in it, or one around it: a text does not take the pointer, and the button with the text does. Nothing has
-    /// it over a panel, or while another visual holds the pointer.
+    /// What has the pointer is this visual, one in it, or one around it: a text does not take the pointer, and the button with the text does. A menu or a
+    /// dialog is not in the visual to which it belongs.
     /// </summary>
-    private void VerifyIsNotCovered(NodeRef window, PointF64 center)
+    private void VerifyHasPointer(NodeRef window, PointF64 center, bool needsPointer)
     {
         var target = Target;
-        var over = _driver.GetPointerTarget(window);
-        if (over.IsNone || _driver.HasPointer(target))
+        if (_driver.HasPointer(target))
         {
             return;
         }
 
+        var over = _driver.GetPointerTarget(window);
+        if (over.IsNone)
+        {
+            if (needsPointer)
+            {
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"Nothing takes the pointer over {this} at {center.X},{center.Y}. Another control holds it, a dialog has to be answered first, or nothing there is made for the pointer. The tree:\n{NodeQuery.WriteTree(_driver, scope: default, SnapshotTree.Visual)}"));
+            }
+
+            return;
+        }
+
         var tree = NodeQuery.Capture(_driver, window, SnapshotTree.Visual);
-        for (var number = target.Number; tree.TryGetNode(number, out var node); number = node.Parent)
+        for (var number = target.Number; tree.TryGetNode(number, out var node) && node.Type != LayerType; number = node.Parent)
         {
             if (node.Target == over)
             {
