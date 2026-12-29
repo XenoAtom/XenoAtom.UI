@@ -88,4 +88,5 @@ All tests must pass and docs must be updated before submitting.
 - `../XenoAtom.Reactive/`: the reactive values, the bindable properties and the dispatcher that this framework builds on. What needs no UI belongs there.
 - `XenoAtom.Terminal.UI` is the UI framework for terminals whose ideas this one continues.
 - The proposal for the framework, with its decisions, measurements and roadmap: `artifacts/ui-framework/` (a page).
+- The plans for the next phases: `.alta/plans/`. Start with `2026-12-29-ui-00-overview.md`, which has their order, the shared decisions and the rules.
 - The design system, Timbre: `artifacts/timbre/`. Start with its `DESIGN.md`. CodeAlta makes `generated/` from the other files, and it is not in git.
