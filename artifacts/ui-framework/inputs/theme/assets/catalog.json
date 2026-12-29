@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "assets/fonts/Recursive-Mono.woff2",
+      "kind": "font",
+      "rights": "redistributable",
+      "family": "Recursive Mono",
+      "weight": "300 800",
+      "style": "normal",
+      "license": "OFL-1.1"
+    },
+    {
+      "path": "assets/fonts/Recursive-Sans.woff2",
+      "kind": "font",
+      "rights": "redistributable",
+      "family": "Recursive",
+      "weight": "300 800",
+      "style": "normal",
+      "license": "OFL-1.1"
+    },
+    {
+      "path": "assets/images/logo.svg",
+      "kind": "logo",
+      "rights": "redistributable",
+      "license": "BSD-2-Clause"
+    },
+    {
+      "path": "assets/images/window-aubade.webp",
+      "kind": "image",
+      "rights": "redistributable",
+      "license": "BSD-2-Clause"
+    },
+    {
+      "path": "assets/images/window-nocturne.webp",
+      "kind": "image",
+      "rights": "redistributable",
+      "license": "BSD-2-Clause"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2bf09-39b5-74c5-a1da-087734d48186",
+  "type": "page",
+  "typeVersion": 1,
+  "bridgeVersion": "1.0",
+  "entry": "index.html",
+  "card": {
+    "title": "XenoAtom.UI: the proposal",
+    "description": "A UI framework in C# for Windows, macOS, Linux and Melody: the ideas, the measurements, the look and the way there.",
+    "icon": "panel-top",
+    "color": "#1769F0",
+    "banner": "card/banner.jpg"
+  },
+  "labels": [
+    "proposal",
+    "ui"
+  ],
+  "uses": [
+    {
+      "slot": "theme",
+      "protocol": "design.tokens/v1",
+      "source": {
+        "id": "01a2beee-5703-7a56-8a5b-e15985dc3650",
+        "name": "Timbre",
+        "project": "xenoatom-ui",
+        "key": "timbre"
+      },
+      "policy": "pinned",
+      "lock": {
+        "digest": "sha256:03d67d67e0c18540f8ca865117d503be83ae5b86f7dac845faec96e41561e699",
+        "path": "inputs/theme"
+      }
+    }
+  ],
+  "provenance": {
+    "createdAt": "2026-12-28T23:43:02.581395+00:00",
+    "updatedAt": "2026-12-29T00:21:56.232619+00:00",
+    "appVersion": "5.4.1"
+  }
+}

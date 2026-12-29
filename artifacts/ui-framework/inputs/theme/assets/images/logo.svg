@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">XenoAtom.UI</title>
+  <desc id="desc">Two blue panes that meet at an edge, and an orange element that stands between them. Together they are the letters U and I.</desc>
+  <!-- After a change, export the PNG with 512 x 512 pixels and a transparent background. -->
+  <defs>
+    <!-- The light comes from the upper left, so the left plane of each letter is lit, and the right one is shaded. -->
+    <linearGradient id="lit" x1="40" y1="16" x2="230" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7BE6FF"/>
+      <stop offset="0.45" stop-color="#34AFFF"/>
+      <stop offset="1" stop-color="#1969F1"/>
+    </linearGradient>
+    <linearGradient id="shaded" x1="420" y1="16" x2="330" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2F9DFF"/>
+      <stop offset="0.45" stop-color="#1769F0"/>
+      <stop offset="1" stop-color="#0B2FA6"/>
+    </linearGradient>
+    <linearGradient id="element-lit" x1="216" y1="16" x2="230" y2="329" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD774"/>
+      <stop offset="0.45" stop-color="#FFA531"/>
+      <stop offset="1" stop-color="#FA6A1C"/>
+    </linearGradient>
+    <linearGradient id="element-shaded" x1="296" y1="16" x2="290" y2="329" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB03A"/>
+      <stop offset="0.45" stop-color="#FB7A1E"/>
+      <stop offset="1" stop-color="#E03A1E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- All slanted edges have the same slope, 3 to 8, and all gaps the same width, 40. One half is the mirror image of the other. -->
+  <!-- The panes: the letter U -->
+  <path d="M16 73.36A20 20 0 0 1 28.98 54.63L104.98 26.13A20 20 0 0 1 132 44.86V318.57A10 10 0 0 0 138.49 327.93L256 372V496L28.98 410.87A20 20 0 0 1 16 392.14Z" fill="url(#lit)"/>
+  <path d="M496 73.36A20 20 0 0 0 483.02 54.63L407.02 26.13A20 20 0 0 0 380 44.86V318.57A10 10 0 0 1 373.51 327.93L256 372V496L483.02 410.87A20 20 0 0 0 496 392.14Z" fill="url(#shaded)"/>
+  <!-- The element: the letter I -->
+  <path d="M256 16V329L184.98 302.37A20 20 0 0 1 172 283.64V61.36A20 20 0 0 1 184.98 42.63Z" fill="url(#element-lit)"/>
+  <path d="M256 16V329L327.02 302.37A20 20 0 0 0 340 283.64V61.36A20 20 0 0 0 327.02 42.63Z" fill="url(#element-shaded)"/>
+</svg>
