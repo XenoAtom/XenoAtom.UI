@@ -63,6 +63,18 @@ public static class Fluent
             return self;
         }
 
+        /// <summary>Gives the visual a name for code. See <see cref="Visual.Id"/>.</summary>
+        /// <param name="id">The name. No other visual in the window has it.</param>
+        /// <returns>The visual.</returns>
+        /// <exception cref="ArgumentException"><paramref name="id"/> is empty.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="id"/> is <see langword="null"/>.</exception>
+        public T Id(string id)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(id);
+            self.Id = id;
+            return self;
+        }
+
         /// <summary>Sets the same space at all sides around the visual.</summary>
         /// <param name="margin">The space.</param>
         /// <returns>The visual.</returns>

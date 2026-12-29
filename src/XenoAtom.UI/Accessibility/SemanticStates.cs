@@ -12,11 +12,35 @@ public enum SemanticStates
     None = 0,
 
     /// <summary>It cannot be used now.</summary>
-    Disabled = 1,
+    Disabled = 1 << 0,
 
     /// <summary>It has the keyboard.</summary>
-    Focused = 2,
+    Focused = 1 << 1,
 
     /// <summary>It is down, such as a button under the pointer.</summary>
-    Pressed = 4,
+    Pressed = 1 << 2,
+
+    /// <summary>It is chosen, such as an item of a list.</summary>
+    Selected = 1 << 3,
+
+    /// <summary>What is in it can be seen.</summary>
+    Expanded = 1 << 4,
+
+    /// <summary>What is in it is hidden, and can be shown.</summary>
+    Collapsed = 1 << 5,
+
+    /// <summary>Its value is wrong. <see cref="Semantics.Error"/> says why.</summary>
+    Invalid = 1 << 6,
+
+    /// <summary>It needs a value.</summary>
+    Required = 1 << 7,
+
+    /// <summary>Its value can be read, and not changed.</summary>
+    ReadOnly = 1 << 8,
+
+    /// <summary>It works on something, and changes soon.</summary>
+    Busy = 1 << 9,
+
+    /// <summary>What lies behind it cannot be used now.</summary>
+    Modal = 1 << 10,
 }

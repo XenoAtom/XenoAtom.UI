@@ -42,7 +42,7 @@ public sealed partial class Steps : Visual
 - **Writes:** set properties in handlers. The methods for the phases only read.
 - **Memory:** the phases run often. Do not create objects in them. The contexts are structs that live only during the call.
 - **Input:** an event goes to the visual below the pointer, then to its parents until one sets `IsHandled`. `CapturePointer` sends all events to this visual until the button is released. Keys go to the visual with the focus, which needs `IsFocusable`.
-- **Accessibility:** `Describe` says what the visual is, for screen readers and for [tests](testing.md). `OnAction` does what they ask for.
+- **Accessibility:** `Describe` says what the visual is, for screen readers and for [tests](testing.md). `OnAction` does what they ask for, and returns whether it did. [Inspection](inspection.md) shows both from outside.
 
 A visual with others in it calls `AddChild` and `RemoveChild`, or derives from `Panel`.
 

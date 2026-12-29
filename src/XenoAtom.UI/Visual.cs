@@ -199,14 +199,9 @@ public abstract partial class Visual : DispatcherObject
     }
 
     /// <summary>Does what a screen reader or a test asks for.</summary>
-    /// <param name="action">One of the actions that <see cref="Describe"/> has named.</param>
-    protected internal virtual void OnAction(SemanticActions action)
-    {
-        if (action == SemanticActions.Focus)
-        {
-            Focus();
-        }
-    }
+    /// <param name="request">One of the actions that <see cref="Describe"/> has named, and who asks.</param>
+    /// <returns>Whether it was done.</returns>
+    protected internal virtual bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.Focus && Focus();
 
     /// <summary>Gets whether this visual is another one, or around it.</summary>
     internal bool IsSelfOrAround(Visual? visual)
@@ -227,6 +222,11 @@ public abstract partial class Visual : DispatcherObject
         if (!TryAcquire(window.Application!.Dispatcher))
         {
             throw new InvalidOperationException($"{this} belongs to another app.");
+        }
+
+        if (Number == 0)
+        {
+            Number = window.Application.TakeNumber();
         }
 
         Window = window;
@@ -260,6 +260,7 @@ public abstract partial class Visual : DispatcherObject
     private protected void Detach()
     {
         Window!.Forget(this);
+        NodeVersion++;
         OnDetached();
         for (var i = 0; i < _children.Count; i++)
         {

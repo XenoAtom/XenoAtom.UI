@@ -11,12 +11,43 @@ public struct Semantics
     public Role Role { get; set; }
 
     /// <summary>
-    /// Gets or sets its name. <see cref="Visual.Name"/> comes first, and without any name it is the text in the visual.
+    /// Gets or sets its name. <see cref="Visual.Name"/> comes first. Without any name it is the one of <see cref="LabeledBy"/>, and for a control such
+    /// as a button the text in it.
     /// </summary>
     public string? Name { get; set; }
 
-    /// <summary>Gets or sets its value, such as the text in a field.</summary>
+    /// <summary>Gets or sets its value as text, such as the text in a field.</summary>
     public string? Value { get; set; }
+
+    /// <summary>Gets or sets its number and the range of it, or <see langword="null"/>.</summary>
+    public SemanticRange? Range { get; set; }
+
+    /// <summary>Gets or sets whether it is on.</summary>
+    public SemanticToggle Toggle { get; set; }
+
+    /// <summary>Gets or sets the part of <see cref="Value"/> that is selected, or <see langword="null"/>.</summary>
+    public SemanticSelection? Selection { get; set; }
+
+    /// <summary>Gets or sets its place in a list, or <see langword="null"/>.</summary>
+    public SemanticPosition? Position { get; set; }
+
+    /// <summary>Gets or sets how many items it has, also those without a visual, or <see langword="null"/> when it is not a list.</summary>
+    public int? ItemCount { get; set; }
+
+    /// <summary>Gets or sets what helps to use it, or <see langword="null"/>.</summary>
+    public string? Help { get; set; }
+
+    /// <summary>Gets or sets what is wrong with its value, or <see langword="null"/>. With a text here the framework adds <see cref="SemanticStates.Invalid"/>.</summary>
+    public string? Error { get; set; }
+
+    /// <summary>Gets or sets the visual that is its label, or <see langword="null"/>.</summary>
+    public Visual? LabeledBy { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether nobody may read it, such as a password. Then only the number of characters of <see cref="Value"/> is told, and nothing of
+    /// what is in the visual.
+    /// </summary>
+    public bool IsSecret { get; set; }
 
     /// <summary>Gets or sets its states. The framework adds <see cref="SemanticStates.Disabled"/> and <see cref="SemanticStates.Focused"/>.</summary>
     public SemanticStates States { get; set; }

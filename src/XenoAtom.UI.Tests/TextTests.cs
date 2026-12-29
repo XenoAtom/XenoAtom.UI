@@ -69,7 +69,7 @@ public sealed class TextTests
         plain.Kind = TextKind.Overline;
         app.Turn();
         Assert.AreEqual(16, plain.Size.Height);
-        Assert.AreEqual("Text", app.Window.GetSemanticTree().Children[0].Name, "The capitals are only for the eye.");
+        Assert.AreEqual("Text", app.Window.GetSemanticTree().Nodes[1].Name, "The capitals are only for the eye.");
     }
 
     private static string Write(UIText text)

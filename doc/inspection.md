@@ -1,0 +1,39 @@
+# Inspection
+
+`AppInspector` tells what is in a running app, and does what a person could do. Tests, agents and screen readers use it, so they all see the same. An app that does not call it does not contain it: NativeAOT removes it.
+
+```csharp
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Inspection;
+
+// On the UI thread
+var inspector = AppInspector.Get(Application.Current);
+var snapshot = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Semantic });
+Console.WriteLine(snapshot.ToString(includeNumbers: true));
+
+foreach (var node in snapshot.Nodes)
+{
+    if (node is { Role: Role.Button, Name: "Click" })
+    {
+        inspector.Perform(node.Target, SemanticActions.Press, ActionOrigin.Agent);
+    }
+}
+```
+
+```text
+Window "Counter" [1]
+  Text "Clicked 0 times" [3]
+  Button "Click" [4]
+```
+
+- **Two trees:** the semantic one has what a person perceives. The visual one has each visual, also each panel.
+- **A snapshot is a value.** It can go to another thread, does not change, and keeps no visual alive.
+- **Limits:** `MaxNodes` and `MaxTextLength`. `OmittedVisuals` and `CutTexts` tell what is missing.
+- **A visual has a number** that is unique in the app and never used again. `NodeRef` adds a version, which changes when the visual leaves its window. So an old one finds nothing, and `Perform` returns `false`.
+- **`Id` is a name for code:** `new Button("Save").Id("save")`. Nobody sees it and nobody translates it. `DuplicateIds` lists the ones that a window has twice.
+- **`Perform`** does one of the actions that a node offers, and says who asks. `ActionOrigin.IsFromProgram` is true for each test and each agent. A visual gets the origin in `OnAction`.
+- **`TurnEnded`** is called after each turn in which something ran, also when nothing was drawn.
+
+## What a visual tells
+
+`Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual.

@@ -84,11 +84,13 @@ public readonly record struct PictureRequest
 
 `SemanticNode` with its reference to a `Visual` goes away: a snapshot is an array of `UINode`, parents first. A root has the parent 0.
 
-- [ ] `UINode` replaces `SemanticNode` in `GetSemanticTree`, `TestNode`, `Find` and their tests. How a visual describes itself and how names merge stays.
-- [ ] `NodeRef` and `Visual.Id`. Two equal ids in a window are reported. The lookup by number knows only what is in a tree, so it keeps nothing alive.
-- [ ] `UISnapshot` of both trees: frame, window, focus, help and errors. It has limits, tells what it left out, and how many items a list has. A signal after each turn that changed something, also when nothing was drawn.
-- [ ] `Perform` runs an action that the node offers. A node that is gone, disabled, or behind a dialog refuses it. `ActionOrigin` says who asks: a test, an agent or a screen reader. It can carry a number with which the window system vouches that a person has just pressed a key for it. Without this number the action is `IsFromProgram`.
-- [ ] **Roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**. Plan 11 maps them to AccessKit (`Press` → `Click`).
+- [x] `UINode` replaces `SemanticNode` in `GetSemanticTree`, `TestNode`, `Find` and their tests. How a visual describes itself and how names merge stays.
+- [x] `NodeRef` and `Visual.Id`. Two equal ids in a window are reported in `UISnapshot.DuplicateIds`. The lookup by number knows only what is in a tree, so it keeps nothing alive.
+- [x] `UISnapshot` of both trees: scene, window, focus, help and errors. It has limits, tells what it left out, and how many items a list has. `TurnEnded` is a signal after each turn in which something ran, also when nothing was drawn. It cannot know whether a value changed before XenoAtom.Reactive tells of writes, so who waits compares two snapshots.
+- [x] `Perform` runs an action that the node offers. A node that is gone or disabled refuses it. `ActionOrigin` says who asks: a test, an agent or a screen reader. It can carry a number with which the window system vouches that a person has just pressed a key for it. Without this number the action is `IsFromProgram`. `Visual.OnAction` gets a `SemanticRequest` with the value and the origin, and returns whether it was done.
+- [ ] A node behind a dialog refuses each action. Needs the dialogs of plan 6, and `SemanticStates.Modal`.
+- [ ] The version of a `NodeRef` also changes when a visual shows another item. Needs the lists of plan 13.
+- [x] **Roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**. Plan 11 maps them to AccessKit (`Press` → `Click`).
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
   - Values: text, a number with its range and step, a selection, a position such as "3 of 100,000".
   - Relations: the label, the help and the error of a field.
@@ -104,7 +106,7 @@ public readonly record struct PictureRequest
   - **What does it have?** Its properties, as in section 2.
 - [ ] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control cannot be seen. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory.
 - [ ] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
-- [ ] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
+- [x] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
 
 ```text
 Window "Network"
@@ -227,7 +229,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 
 ## Tests
 
-- [ ] After 1,000 tree edits numbers stay stable. An old action fails after detach, reattach or row reuse.
+- [x] After 1,000 tree edits numbers stay stable. An old action fails after detach and reattach.
 - [ ] Round-trip supported properties. Test invalid input, write-through, reset and replacement of a source from another assembly.
 - [ ] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
 - [ ] Statistics with a clock that the test moves: 100 frames with known times give known percentiles. A click that changes one label of the same size records one group and arranges nothing. A scene that is replaced before it is drawn has no frame.
