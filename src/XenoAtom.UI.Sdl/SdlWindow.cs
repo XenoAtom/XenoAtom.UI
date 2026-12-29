@@ -24,7 +24,7 @@ internal sealed class SdlWindow : IPlatformWindow
     private WindowState _firstState;
 
     // When the last frame was due. The next ones follow it in the rhythm of the display.
-    private TimeSpan _lastDue;
+    private TimeSpan? _lastDue;
     private TimeSpan _interval;
 
     public SdlWindow(SdlPlatform platform, in WindowRequest request, IWindowSink sink)
@@ -142,7 +142,7 @@ internal sealed class SdlWindow : IPlatformWindow
         {
             var now = _platform.Now;
             _interval = GetInterval();
-            FrameDueAt = _lastDue + _interval is var next && next > now ? next : now;
+            FrameDueAt = _lastDue + _interval is { } next && next > now ? next : now;
         }
     }
 
@@ -157,10 +157,11 @@ internal sealed class SdlWindow : IPlatformWindow
         FrameDueAt = null;
 
         // After a long pause the rhythm starts again.
-        _lastDue = now - due < _interval ? due : now;
+        var start = now - due < _interval ? due : now;
+        _lastDue = start;
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
-        Sink.FrameDue(new FrameTiming(_lastDue + _interval, _interval) { IsEstimated = true });
+        Sink.FrameDue(new FrameTiming(start + _interval, _interval) { IsEstimated = true });
     }
 
     public void SetCursor(CursorShape cursor)

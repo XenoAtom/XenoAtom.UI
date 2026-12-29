@@ -64,10 +64,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         set
         {
             field = value;
-            if (value && _hasScene && !_isHidden && !_isRefused)
-            {
-                RequestFrame();
-            }
+            AskForMotion();
         }
     }
 
@@ -157,6 +154,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         (_isHidden, _isRefused) = (isHidden, false);
+        AskForMotion();
     }
 
     public void FrameDue(in FrameTiming timing)
@@ -255,11 +253,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
 
             _isStale = false;
-            if (IsMoving)
-            {
-                RequestFrame();
-            }
-
+            AskForMotion();
             Handle(platformWindow.Present(new WindowFrame
             {
                 Picture = _frame,
@@ -293,6 +287,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 _isStale = _isRefused = true;
                 _isFrameRequested = _isSecondTry = false;
                 break;
+        }
+    }
+
+    /// <summary>Asks for the next frame of something that moves, when somebody can see it.</summary>
+    private void AskForMotion()
+    {
+        if (IsMoving && _hasScene && !_isHidden && !_isRefused)
+        {
+            RequestFrame();
         }
     }
 
