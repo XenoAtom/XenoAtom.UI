@@ -182,6 +182,7 @@ pre.cs code { font: inherit; }
 .key.main { background: var(--ds-color-accent); box-shadow: var(--ds-shadow-key-accent); color: var(--ds-color-on-accent); font-weight: 600; }
 .key.main:hover { background: var(--ds-color-accent-hover); }
 .key.main:active { background: var(--ds-color-accent-down); box-shadow: none; }
+.key.main:disabled { background: none; box-shadow: inset 0 0 0 1px var(--ds-color-line); color: var(--ds-color-ink-off); }
 .key.quiet { background: none; box-shadow: none; color: var(--ds-color-ink-soft); }
 .key.quiet:hover { background: var(--ds-color-choice); box-shadow: var(--ds-shadow-choice); color: var(--ds-color-ink); }
 .key[aria-pressed="true"] { background: var(--ds-color-key-down); box-shadow: var(--ds-shadow-key-down), inset 0 -2px 0 0 var(--ds-color-accent); color: var(--ds-color-accent-ink); }
@@ -365,6 +366,29 @@ a.say:hover { background: linear-gradient(var(--ds-color-hover), var(--ds-color-
 .readers li { display: flex; gap: 10px; }
 .readers b { color: var(--ds-color-ink); font-weight: 600; }
 .readers .icon { margin-top: 1px; }
+
+/* One window, three readers ---------------------------------------------------------- */
+
+.probe-win { max-width: 380px; }
+.probe-field { display: grid; gap: 6px; }
+.probe-error { display: flex; align-items: center; gap: 8px; margin-top: -2px; font: var(--ds-typography-body-sm); color: var(--ds-color-fault-ink); }
+.probe-error[hidden] { display: flex; visibility: hidden; }          /* the window keeps its size */
+.readings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.readings figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.readings figcaption { color: var(--ds-color-ink-soft); }
+.js .readings figure { grid-area: 1 / 1; visibility: hidden; }
+.js .readings figure.is-on { visibility: visible; }
+.js .readings pre.cs { height: 206px; overflow-y: auto; }
+.readings mark { display: inline-block; min-width: 100%; margin: 0 -6px; padding: 0 6px; border-radius: 2px; background: var(--ds-color-accent-soft); color: inherit; }
+
+.shots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.shots figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.shots .wide { grid-column: span 2; }
+.shots img { display: block; width: 100%; height: auto; border-radius: var(--ds-radius-control); box-shadow: 0 0 0 1px var(--ds-color-line-strong); }
+.shots .wide img { aspect-ratio: 520 / 250; object-fit: cover; object-position: top; }
+.shots figcaption { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--ds-color-ink-soft); }
+.shots figcaption b { color: var(--ds-color-ink); font-weight: 600; }
+.shots .note { grid-column: 1 / -1; }
 
 /* Use -------------------------------------------------------------------------------- */
 

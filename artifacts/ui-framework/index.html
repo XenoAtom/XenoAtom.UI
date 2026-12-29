@@ -40,11 +40,12 @@
 <nav class="nav" aria-label="Sections">
   <div class="plate low">
     <a href="#overview"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4.5v5H2.5zM9 2.5h4.5v3H9zM2.5 9.5H7v4H2.5zM9 7.5h4.5v6H9z"/></svg>Overview</a>
-    <a href="#decisions"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.2 6.6 11.3 12.5 4.8"/></svg>Ten decisions</a>
+    <a href="#decisions"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.2 6.6 11.3 12.5 4.8"/></svg>Eleven decisions</a>
     <span class="engraved">How it works</span>
     <a href="#model"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.3-2.3a2.6 2.6 0 0 0-3.7-3.7l-.9.9M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.2 9.1a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>Model</a>
     <a href="#threads"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM9 3v10"/></svg>Two threads</a>
     <a href="#architecture"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5h7v7h-7zM6.2 2.2v2.3M9.8 2.2v2.3M6.2 11.5v2.3M9.8 11.5v2.3M2.2 6.2h2.3M2.2 9.8h2.3M11.5 6.2h2.3M11.5 9.8h2.3"/></svg>Architecture</a>
+    <a href="#tools"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM4.6 6l2 2-2 2M8.6 10.2h3"/></svg>Tests and agents</a>
     <span class="engraved">How it looks</span>
     <a href="#looks"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8C3.2 5.3 5.4 3.9 8 3.9s4.8 1.4 6.2 4.1c-1.4 2.7-3.6 4.1-6.2 4.1S3.2 10.7 1.8 8M8 6.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6"/></svg>Renderers</a>
     <a href="#motion"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8h2.1l1.8-4.5 3 9L10.6 8h3.6"/></svg>Motion</a>
@@ -112,33 +113,34 @@
   </div>
   <div class="plate c5 stack">
     <h3>Phase 0 runs</h3>
-    <p class="text">A button works with the pointer, the keys and a semantic action, in two skins and three themes, on macOS and on Melody. The six questions of the first version of this page are answered.</p>
-    <p class="line"><a class="key main" href="#roadmap">See the roadmap</a><a class="key" href="#decisions">See the ten decisions</a></p>
+    <p class="text">A button works with the pointer, the keys and a semantic action, in two skins and three themes, on macOS and on Melody. The way from here to version 1.0 is written down in <a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/.alta/plans">seventeen plans</a>.</p>
+    <p class="line"><a class="key main" href="#roadmap">See the roadmap</a><a class="key" href="#decisions">See the eleven decisions</a></p>
   </div>
 </section>
 
 <!-- Decisions =============================================================== -->
 <section id="decisions" class="part" aria-labelledby="decisions-h">
   <header class="plate head">
-    <span class="engraved">Ten decisions</span>
-    <h2 id="decisions-h">The whole proposal in ten lines</h2>
+    <span class="engraved">Eleven decisions</span>
+    <h2 id="decisions-h">The whole proposal in eleven lines</h2>
     <p class="lead">Each line is a decision with its reason. The last column leads to the explanation.</p>
   </header>
   <div class="plate">
-    <div class="scroll" tabindex="0" role="region" aria-label="Ten decisions">
+    <div class="scroll" tabindex="0" role="region" aria-label="Eleven decisions">
     <table class="decide">
       <thead><tr><th class="n">No.</th><th>Decision</th><th>Why</th><th>More</th></tr></thead>
       <tbody>
         <tr><td class="n">1</td><td class="k">Keep the model of Terminal.UI, with a new engine</td><td>It is proven. A tracked read costs 2.5 ns instead of 27</td><td><a href="#model">Model</a></td></tr>
         <tr><td class="n">2</td><td class="k">New words: <code>If</code>, <code>ForEach</code>, <code>Computed&lt;T&gt;</code>, <code>LiveState&lt;T&gt;</code>, <code>AsyncState&lt;T&gt;</code></td><td>Structure, other threads and waiting need their own words</td><td><a href="#structure">Structure</a></td></tr>
         <tr><td class="n">3</td><td class="k">Two threads, and a scene that crosses between them</td><td>7 µs more for an event, 0 instead of 30 missed frames</td><td><a href="#threads">Two threads</a></td></tr>
-        <tr><td class="n">4</td><td class="k">Four packages: Reactive, UI, Vulkan, SDL. The Melody platform lives with Melody</td><td>A package only for a dependency that some app does not want</td><td><a href="#packages">Packages</a></td></tr>
+        <tr><td class="n">4</td><td class="k">An app needs four packages: Reactive, UI, Vulkan, SDL. The Melody platform lives with Melody</td><td>A package only for a dependency that some app does not want</td><td><a href="#packages">Packages</a></td></tr>
         <tr><td class="n">5</td><td class="k">Theme, style, renderer, skin. No registry</td><td>One button in the app: one renderer in the program</td><td><a href="#looks">Renderers</a></td></tr>
         <tr><td class="n">6</td><td class="k">Springs as formulas, times in note values</td><td>A missed frame changes nothing. One tempo for all</td><td><a href="#motion">Motion</a></td></tr>
         <tr><td class="n">7</td><td class="k">Popups inside the window when they fit, in a borderless window when they must</td><td>The same on Melody, and faster</td><td><a href="#popups">Popups</a></td></tr>
         <tr><td class="n">8</td><td class="k">Timbre: three themes, one font with two voices, a second skin as a test</td><td>A look of our own, and proof that it can change</td><td><a href="#timbre">Timbre</a></td></tr>
         <tr><td class="n">9</td><td class="k">75 controls in four waves. Each wave ends with an app: Settings, System, Files, Editor</td><td>Melody needs these apps</td><td><a href="#controls">Controls</a></td></tr>
-        <tr><td class="n">10</td><td class="k">Phase 0 is one button that touches every risk</td><td>No catalog on an unproven base</td><td><a href="#roadmap">Roadmap</a></td></tr>
+        <tr><td class="n">10</td><td class="k">Tests and agents read one description of the app. The MCP server stands beside it</td><td>What a person can do, they can do. An app that nobody inspects pays nothing</td><td><a href="#tools">Tests and agents</a></td></tr>
+        <tr><td class="n">11</td><td class="k">Phase 0 is one button that touches every risk</td><td>No catalog on an unproven base</td><td><a href="#roadmap">Roadmap</a></td></tr>
       </tbody>
     </table>
     </div>
@@ -539,10 +541,10 @@
       </tbody>
     </table></div>
   </div>
-  <div class="plate c5 stack">
-    <h3>A later chance for Melody</h3>
-    <p class="text">A scene has no reference to the app. One day the display of Melody could take the scenes of all apps and be the window thread of them all. An app that hangs would still scroll, and motion would wake no app.</p>
-    <p class="text">This is not for the first version. It only needs the rule to hold that a visual never crosses.</p>
+  <div class="plate c5 stack" id="compositor">
+    <h3>Melody gets a compositor</h3>
+    <p class="text">Its display will put the windows of all apps together, with shadows and round corners. An app gives it <b>an image of its window</b>. This is enough: the window thread of the app already scrolls and moves while its own code is busy.</p>
+    <p class="text">Later comes an experiment. A scene has no reference to the app, so the display could take scenes instead of images, and an app that hangs would still scroll.</p>
   </div>
 </section>
 
@@ -575,7 +577,7 @@
       <rect class="d-well" x="144" y="350" width="130" height="36" rx="6"/><text x="209" y="373" class="d-t mid">XenoAtom.Drawing</text>
       <rect class="d-well" x="320" y="350" width="186" height="36" rx="6"/><text x="413" y="373" class="d-t mid">XenoAtom.Drawing.Vulkan</text>
     </svg></div>
-    <p class="text">There is one more: <code>XenoAtom.UI.Testing</code>, an app without a window. Controls are not split into packages, because a control that is not used is not in the program. The bridge for screen readers has a package of its own, because it brings a native library.</p>
+    <p class="text">Beside them stand <code>XenoAtom.UI.Testing</code> for <a href="#levels">tests</a>, <code>XenoAtom.UI.Mcp</code> for <a href="#agents">agents</a>, and the bridge for screen readers, which brings a native library. Controls are not split into packages, because a control that is not used is not in the program.</p>
   </div>
   <div class="plate c6 stack">
     <h3>Two <code>using</code> lines for an app</h3>
@@ -612,15 +614,16 @@
     <span class="kw">void</span> SetTitle(<span class="kw">string</span> title);
     PresentResult Present(PictureRecorder frame, Color background);
 }</code></pre>
-    <p class="text">The app picks one in one line: <code>Desktop.Vulkan</code> or <code>Desktop.Software</code>. <code>XenoAtom.UI</code> has no type of SDL, Vulkan or Melody. Popups, cursors and text input come in phase 1.</p>
+    <p class="text">The app picks one in one line: <code>Desktop.Vulkan</code> or <code>Desktop.Software</code>. <code>XenoAtom.UI</code> has no type of SDL, Vulkan or Melody.</p>
+    <p class="text">This is phase 0. Phase 1 adds more windows, popups, text input, and a frame at the right time. One rule keeps the door open for any compositor: <b>an app never learns its place on the screen</b>. The window system places windows and popups.</p>
   </div>
   <div class="plate c5 stack">
     <h3>Four platforms</h3>
     <div class="scroll" tabindex="0" role="region" aria-label="Four platforms"><table>
       <thead><tr><th></th><th>Windows, macOS, Linux</th><th>Melody</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Windows, popups, file dialogs</th><td>SDL3. X11 and Wayland on Linux</td><td>Surfaces, with popups inside</td></tr>
-        <tr><th scope="row">Text input</th><td>SDL3, with input methods</td><td>Keys only, today</td></tr>
+        <tr><th scope="row">Windows, popups, file dialogs</th><td>SDL3. X11 and Wayland on Linux</td><td>One window that fills the screen today. Then the same as the others, with <a href="#compositor">its compositor</a></td></tr>
+        <tr><th scope="row">Text input</th><td>SDL3, with input methods</td><td>Keys only, today. Keyboard layouts in phase 2, input methods in phase 5</td></tr>
         <tr><th scope="row">Vulkan</th><td>The driver. KosmicKrisp on macOS</td><td><code>MelodySwapchain</code></td></tr>
         <tr><th scope="row">Without a GPU</th><td>Yes</td><td><code>PixelSwapchain</code></td></tr>
         <tr><th scope="row">Dark mode</th><td>SDL3</td><td>Settings service</td></tr>
@@ -637,7 +640,7 @@
         <div class="js-only stack" style="gap:6px">
           <div class="set" style="grid-template-columns:auto minmax(0,1fr);gap:16px"><span>Platform</span><span><span class="well seg" role="radiogroup" aria-label="Platform">
             <label><input type="radio" name="platform" value="desktop" checked>Windows, macOS, Linux</label>
-            <label><input type="radio" name="platform" value="melody">Melody</label></span></span></div>
+            <label><input type="radio" name="platform" value="melody">Melody, today</label></span></span></div>
           <label class="set" style="grid-template-columns:auto minmax(0,1fr);gap:16px"><span>Height of the window</span><input class="fader" type="range" min="118" max="286" value="262" id="stage-height"></label>
         </div>
         <div class="scroll"><table>
@@ -646,7 +649,7 @@
             <tr><th scope="row">When</th><td>It fits. Nearly always</td><td>It would be cut, and the platform has popup windows</td></tr>
             <tr><th scope="row">Costs</th><td>One more group</td><td>A native window with its own images</td></tr>
             <tr><th scope="row">Keyboard</th><td>Nothing changes</td><td>The system decides. SDL gives the keyboard to a popup menu<sup class="src"><a href="#s-sdlpopup" aria-label="Source 2">2</a></sup></td></tr>
-            <tr><th scope="row">Melody</th><td>Always</td><td>Not there yet: a surface fills the screen</td></tr>
+            <tr><th scope="row">Melody</th><td>Always, today: one window fills the screen</td><td>With its compositor</td></tr>
           </tbody>
         </table></div>
       </div>
@@ -717,7 +720,7 @@
         <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2v3.6H5L8.5 13V3L5 6.2zM11 6c.9 1.1.9 2.9 0 4M12.8 4.2c1.9 2.1 1.9 5.5 0 7.6"/></svg><div><b>A screen reader</b>, through a bridge</div></li>
         <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.2 6.6 11.3 12.5 4.8"/></svg><div><b>A test:</b> <code>app.Find(Role.Button, "Restart").Press()</code></div></li>
         <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8C3.2 5.3 5.4 3.9 8 3.9s4.8 1.4 6.2 4.1c-1.4 2.7-3.6 4.1-6.2 4.1S3.2 10.7 1.8 8M8 6.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6"/></svg><div><b>The inspector</b></div></li>
-        <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM4.6 6l2 2-2 2M8.6 10.2h3"/></svg><div><b>An agent</b>, over XenoAtom.JsonRpc, in development builds only</div></li>
+        <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM4.6 6l2 2-2 2M8.6 10.2h3"/></svg><div><b>An agent</b>, <a href="#agents">through MCP</a>, in development builds only</div></li>
       </ol>
     </div>
     <p class="text">For the bridge, AccessKit is the first choice: one C API for the three systems, but no official .NET binding.<sup class="src"><a href="#s-accesskit" aria-label="Source 3">3</a></sup> SDL has none.<sup class="src"><a href="#s-sdl" aria-label="Source 4">4</a></sup> CushtyUI shows that own bridges in C# are possible, if a native library is not wanted.</p>
@@ -732,15 +735,159 @@
     <div class="live"><template shadowrootmode="open"><style>:host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .pad{padding:var(--ds-space-md);} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .strong{font:var(--ds-typography-subheading);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .i-warning{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.8 14 13.2H2zM8 6.7v3.1M8 11.5h.01'/%3E%3C/svg%3E");} .two{grid-template-columns:104px 1fr;} .read{font:var(--ds-typography-readout);margin-top:var(--ds-space-xs);} .fail{display:grid;gap:var(--ds-space-sm);padding:var(--ds-space-md);} .l1{display:flex;align-items:center;gap:var(--ds-space-sm);} .l1 .icon{color:var(--ds-color-fault-ink);} .msg{color:var(--ds-color-ink-soft);}</style><div class="frame two"><div class="plate pad"><span class="engraved">Memory</span><div class="read">412</div><span class="keys">MiB</span></div><div class="plate fail"><div class="l1"><span class="icon i-warning"></span><span class="strong">This part has failed</span></div><div class="msg">The service &quot;melody.sensors&quot; gave no answer in 2 s.</div><div class="line"><button class="key" type="button">Try again</button><button class="key quiet" type="button">Copy the details</button></div></div></div></template></div>
   </div>
 
-  <div class="plate stack" id="tools">
-    <h3>Tools from the first phase</h3>
+</section>
+<!-- Tests and agents ======================================================== -->
+<section id="tools" class="part" aria-labelledby="tools-h">
+  <header class="plate head">
+    <span class="engraved">Tests and agents</span>
+    <h2 id="tools-h">A test and an agent see what a person&nbsp;sees</h2>
+    <p class="lead">A button with a name, not a pixel and not a panel. Both read one description of the running app, and neither has a private way into a control.</p>
+  </header>
+
+  <div class="plate" id="probe">
+    <div class="two fig">
+      <div class="stack">
+        <h3>Use the window, and read along</h3>
+        <p class="text">Whatever you do on the left is a line of a test and a call of an agent on the right.</p>
+        <form class="look-panel probe-win" autocomplete="off">
+          <div class="plate low stage-title"><b>Network</b></div>
+          <div class="plate look-body">
+            <label class="probe-field"><span>Host name</span><span class="well"><input type="text" name="host" value="my host" spellcheck="false" maxlength="24" aria-describedby="probe-error"></span></label>
+            <p class="probe-error" id="probe-error"><i class="lamp fault"></i><span>A host name has no spaces.</span></p>
+            <label class="set-sw"><span>Use DHCP</span><input type="checkbox" class="sw" role="switch" name="dhcp" checked></label>
+            <div class="line look-end"><button class="key main" type="submit" disabled>Save</button></div>
+          </div>
+        </form>
+      </div>
+      <div class="stack">
+        <span class="well seg js-only" role="radiogroup" aria-label="Read as">
+          <label><input type="radio" name="reader" value="tree" checked>The tree</label>
+          <label><input type="radio" name="reader" value="test">A test</label>
+          <label><input type="radio" name="reader" value="agent">An agent</label>
+        </span>
+        <div class="readings">
+          <figure class="is-on" data-reading="tree"><figcaption>What is there. The marked lines have just changed</figcaption><pre class="cs" tabindex="0"><code>Window "Network"
+<mark>  TextBox "Host name" [15] = "my host" (Invalid)</mark>
+  Switch "Use DHCP" [18] = on
+  Button "Save" [21] (Disabled)</code></pre></figure>
+          <figure data-reading="test"><figcaption>In C#, without a window. The app is quiet after each line, so a test never waits</figcaption><pre class="cs" tabindex="0"><code>using var app = new TestApplication(() => new NetworkWindow());
+app.Find(Role.TextBox, "Host name").Fill("my host");</code></pre></figure>
+          <figure data-reading="agent"><figcaption>Through MCP, in the running app. The answer has only what changed</figcaption><pre class="cs" tabindex="0"><code>ui_act { node: 15, action: "fill", value: "my host" }
+→ TextBox "Host name" [15] = "my host" (Invalid)</code></pre></figure>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="plate c6 stack" id="levels">
+    <h3>From one value to a whole app</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>What is tested</th><th>With</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">A model</th><td><code>XenoAtom.Reactive</code> alone. No UI at all</td></tr>
+        <tr><th scope="row">A control</th><td><code>TestApplication</code>. <code>ControlContract</code> checks keys, focus, scale, direction and 0 bytes in one line</td></tr>
+        <tr><th scope="row">A look</th><td>A sheet of <a href="#pictures">pictures</a>: all states, themes and densities</td></tr>
+        <tr><th scope="row">A window</th><td><code>TestApplication</code> with a fake model</td></tr>
+        <tr><th scope="row">A whole app</th><td>The same test, with both threads</td></tr>
+        <tr><th scope="row">A program that runs</th><td><code>RemoteApplication</code>: the same lines for a native app in another process</td></tr>
+      </tbody>
+    </table></div>
+    <p class="text">When a test fails, it keeps the last inputs, the tree before and after, and a picture. A person can read this folder, and an agent too.</p>
+  </div>
+  <div class="plate c6 stack">
+    <h3>The test holds the clock</h3>
+    <p class="text">Timers, motion and the delay of a tooltip take their time from the test. So a test of a motion takes no time, and it does not fail at random.</p>
+<pre class="cs" tabindex="0"><code>app.Find(Role.Button, <span class="st">"Save"</span>).Hover();
+app.Advance(TimeSpan.FromMilliseconds(<span class="nu">500</span>));
+Assert.IsTrue(app.Exists(Role.Tooltip));
+
+<span class="co">// The system belongs to the test too</span>
+app.System.IsDark = <span class="kw">true</span>;
+app.Resize(<span class="kw">new</span> SizeF64(<span class="nu">400</span>, <span class="nu">300</span>));
+
+app.ExpectTree(<span class="st">"""
+    Window "Network"
+      …
+      Button "Save" (Disabled)
+    """</span>);</code></pre>
+  </div>
+
+  <div class="plate" id="pictures">
+    <div class="two fig">
+      <div class="stack">
+        <h3>A picture of the app, a control or a region</h3>
+        <p class="text">Drawn by the processor from the frame on screen. So it works without a display, for a hidden window, and at any scale.</p>
+<pre class="cs" tabindex="0"><code>app.Capture();                               <span class="co">// The window</span>
+app.Find(Role.Slider).Capture();             <span class="co">// One control</span>
+app.Capture(<span class="kw">new</span> RectF64(<span class="nu">8</span>, <span class="nu">8</span>, <span class="nu">120</span>, <span class="nu">80</span>));     <span class="co">// A region</span>
+
+app.Verify();    <span class="co">// The tree and the picture, with Verify</span></code></pre>
+        <p class="text">Our tests keep both files with Verify, as in Terminal.UI. It shows each change of the look for a person to accept. The framework brings only the comparison, so your tests can use what they like.</p>
+        <p class="text">An agent does the same: <code>ui_screenshot</code> keeps a picture before a change of the code, and then shows what is different.</p>
+      </div>
+      <div class="shots">
+        <figure><img src="img/picture-before.webp" width="520" height="360" alt="A dark window: the text Clicked 0 times, a blue button Click, and the buttons Normal, Quiet and Off."><figcaption><b>Before</b></figcaption></figure>
+        <figure><img src="img/picture-after.webp" width="520" height="360" alt="The same window with the text Clicked 1 times. The blue button is lighter and glows."><figcaption><b>After a click</b></figcaption></figure>
+        <figure class="wide"><img src="img/picture-difference.webp" width="520" height="360" alt="The window in gray. Orange frames mark the digit 1 and the button."><figcaption><b>What is different</b><span>2 places: 6.5 × 10 at (66, 20), and 55 × 28 at (16, 46)</span></figcaption></figure>
+        <p class="note">Before and after are drawn by phase 0. The difference is a trial.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="plate c7 stack" id="agents">
+    <h3>An agent looks into a running app</h3>
+    <p class="text">It starts the app, looks, clicks, finds the fault, changes the code, and looks again. The app has only a small endpoint. The MCP server is a tool beside it, so the agent keeps its connection while the app restarts.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="How an agent reaches an app">
+    <svg class="dia" viewBox="0 0 620 156" style="min-width:540px" role="img" aria-labelledby="ag-t">
+      <title id="ag-t">An agent talks MCP with the tool xenoatom-ui-mcp. The tool talks JSON-RPC over a named pipe with each app, which contains XenoAtom.UI.Mcp.</title>
+      <g class="d-flow">
+        <path d="M112 78h62"/>
+        <path d="M332 78h84q8 0 8-8v-32q0-8 8-8h18"/><path d="M332 78h84q8 0 8 8v32q0 8 8 8h18"/>
+      </g>
+      <text x="142" y="68" class="d-s mid">MCP</text><text x="376" y="68" class="d-s mid">JSON-RPC</text><text x="376" y="95" class="d-s mid">named pipe</text>
+      <rect class="d-you" x="4" y="56" width="108" height="44" rx="6"/><text x="58" y="83" class="d-on mid">Agent</text>
+      <rect class="d-key" x="176" y="56" width="156" height="44" rx="6"/><text x="254" y="74" class="d-t mid">xenoatom-ui-mcp</text><text x="254" y="91" class="d-s mid">finds, starts, stops apps</text>
+      <rect class="d-key" x="452" y="8" width="164" height="44" rx="6"/><text x="534" y="26" class="d-t mid">Your app</text><text x="534" y="43" class="d-s mid">with XenoAtom.UI.Mcp</text>
+      <rect class="d-key" x="452" y="104" width="164" height="44" rx="6"/><text x="534" y="122" class="d-t mid">Another app</text><text x="534" y="139" class="d-s mid">with XenoAtom.UI.Mcp</text>
+    </svg></div>
+    <div class="scroll"><table class="bars">
+      <thead><tr><th>A native program on macOS</th><th>Size</th></tr></thead>
+      <tbody>
+        <tr><td>Empty</td><td class="b"><span><i style="--v:.21"></i><b>1.9 MB</b></span></td></tr>
+        <tr class="taken"><td>With the endpoint: XenoAtom.JsonRpc</td><td class="b"><span><i style="--v:.433"></i><b>3.8 MB</b></span></td></tr>
+        <tr><td>With an MCP server inside</td><td class="b"><span><i style="--v:1"></i><b>8.8 MB</b></span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Measured with NativeAOT and small programs, before the endpoint exists. ModelContextProtocol.Core 2.5.0, XenoAtom.JsonRpc 1.5.0.</p>
+  </div>
+  <div class="plate c5 stack">
+    <h3>What it can do</h3>
+    <div class="scroll"><table>
+      <tbody>
+        <tr><th scope="row">Look</th><td><code>ui_screenshot</code> of a window, a control or a region, and what is different from the last one. <code>ui_tree</code>, <code>ui_find</code></td></tr>
+        <tr><th scope="row">Understand</th><td><code>ui_get</code> gives each property and where its value comes from. <code>ui_explain</code> tells why something was drawn</td></tr>
+        <tr><th scope="row">Act</th><td><code>ui_act</code> as a screen reader, <code>ui_input</code> as a person</td></tr>
+        <tr><th scope="row">Change</th><td><code>ui_set</code> for a property, <code>ui_look</code> for theme, density, skin, scale and size</td></tr>
+        <tr><th scope="row">Keep</th><td><code>ui_test</code> writes the last steps as a test in C#</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="text">
+      <li><b>Never by accident:</b> an app has no endpoint until its code starts one, and a Release build warns.</li>
+      <li><b>Only for you:</b> a pipe for the same user, no network. A password is never in an answer.</li>
+      <li><b>On Melody</b> the tools have the same names, and only a development image has them.</li>
+    </ul>
+  </div>
+
+  <div class="plate stack">
+    <h3>And for the developer</h3>
     <div class="three">
       <div class="stack"><h4>Why did this draw?</h4><p class="text">The core knows which value was another one, and who wrote it. The inspector, <kbd class="cap-key">F12</kbd>, shows it for each visual.</p></div>
-      <div class="stack"><h4>An app without a window</h4><p class="text">Pictures from the CPU renderer, a clock that the test moves, input from a script. A test finds controls in the semantic tree.</p></div>
-      <div class="stack"><h4>Hot reload</h4><p class="text">It builds the window again and keeps the states.</p></div>
+      <div class="stack"><h4>Hot reload</h4><p class="text">It builds the window again, and gives it back its focus, its scroll offsets and what was typed.</p></div>
+      <div class="stack"><h4>Random actions</h4><p class="text"><code>app.Explore()</code> does what no person would think of. A failure prints the shortest list of actions that still fails.</p></div>
     </div>
   </div>
 </section>
+
 
 <!-- Renderers =============================================================== -->
 <section id="looks" class="part" aria-labelledby="looks-h">
@@ -1498,14 +1645,14 @@
   <header class="plate head">
     <span class="engraved">Roadmap</span>
     <h2 id="roadmap-h">Phase 0 is one button that touches every risk</h2>
-    <p class="lead">No dates. Each phase ends with something that runs, and with numbers that must hold. There is no catalog of controls before phase 0 holds.</p>
+    <p class="lead">No dates. Each phase ends with something that runs, and with numbers that must hold. <a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/.alta/plans">Seventeen plans</a> have the steps.</p>
   </header>
 
   <div class="plate">
     <ol class="track">
       <li><span class="num">0</span><h3>Proof</h3><p>One button with its state, the generator, two skins, the scene, two threads, SDL3. On Melody: a plate and a text</p><p class="ends"><b>Ends when</b> the button works with pointer, key and semantic action. <code>Use</code> changes color and drawing. A NativeAOT program has one renderer. Hover costs 0 bytes</p><p><b>Reached</b> on macOS, and on Melody in a virtual machine</p></li>
-      <li><span class="num">1</span><h3>Core</h3><p>Phases on <code>XenoAtom.Reactive</code>, layout, text, scrolling, popups, motion, test host, inspector</p><p class="ends"><b>Ends when</b> 100,000 random actions give the same tree as a new layout. A form scrolls at the rate of the display while a handler sleeps</p></li>
-      <li><span class="num">2</span><h3>Settings</h3><p>Wave 1, three themes, densities, the bridge for screen readers</p><p class="ends"><b>Ends when</b> Settings runs on Windows, macOS, Linux and Melody. A person can use it without a pointer, and another without the screen</p></li>
+      <li><span class="num">1</span><h3>Core</h3><p>Tests and agents first. Windows and popups, layout, motion, input, text</p><p class="ends"><b>Ends when</b> 100,000 random actions give the same tree as a new layout. A form scrolls while a handler sleeps. A field takes Japanese on three systems. An agent finds a hidden fault through MCP alone</p></li>
+      <li><span class="num">2</span><h3>Settings</h3><p>Wave 1, three themes, densities, the bridge for screen readers</p><p class="ends"><b>Ends when</b> Settings runs on Windows, macOS, Linux and Melody. A person can use it without a pointer, and another without the screen. Melody has no sound yet, so this one waits there</p></li>
       <li><span class="num">3</span><h3>System</h3><p>Wave 2, live data, commands, the palette</p><p class="ends"><b>Ends when</b> 100,000 rows and 50 live values cost 0 bytes, on a processor without a GPU too</p></li>
       <li><span class="num">4</span><h3>Files</h3><p>Wave 3, drag and drop, dialogs, background work</p><p class="ends"><b>Ends when</b> it shows the tree of a real disk while files change</p></li>
       <li><span class="num">5</span><h3>Editor, 1.0</h3><p>Wave 4, documentation, API review</p><p class="ends"><b>Ends when</b> it opens a file of 100 MB. The names are frozen for 1.0</p></li>
@@ -1550,9 +1697,9 @@
       <thead><tr><th></th><th>Project</th><th>What</th><th>Why</th><th class="n">Phase</th></tr></thead>
       <tbody>
         <tr><td class="num">G1</td><td class="k">Drawing</td><td>Draw what a recorder holds into another recorder, or <code>Finish</code> into memory that is used again</td><td><code>Finish</code> allocated 720 bytes each time. This was the only known obstacle to 0 bytes when a group changes</td><td class="n">done</td></tr>
-        <tr><td class="num">G2</td><td class="k">Drawing</td><td>Build a <code>TextLayout</code> again in place</td><td><code>LineComposer.cs:108-124</code> makes new arrays for each layout</td><td class="n">3</td></tr>
+        <tr><td class="num">G2</td><td class="k">Drawing</td><td>Build a <code>TextLayout</code> again in place</td><td><code>LineComposer.cs:108-124</code> makes new arrays for each layout</td><td class="n">1</td></tr>
         <tr><td class="num">G3</td><td class="k">Drawing</td><td>A package on NuGet</td><td>XenoAtom.UI cannot be published before it</td><td class="n">done</td></tr>
-        <tr><td class="num">G4</td><td class="k">Graphics</td><td>A choice for a transparent swapchain</td><td><code>SurfaceSwapchain.cs:528-530</code> takes an opaque one first. Shadows and round corners outside of the window need it</td><td class="n">2</td></tr>
+        <tr><td class="num">G4</td><td class="k">Graphics</td><td>A choice for a transparent swapchain</td><td><code>SurfaceSwapchain.cs:528-530</code> takes an opaque one first. Shadows and round corners outside of the window need it</td><td class="n">1</td></tr>
         <tr><td class="num">G5</td><td class="k">Melody</td><td>The same version of XenoAtom.Graphics as Drawing</td><td>1.0.0 there, 1.4.0 in Drawing. One program needs one version, as soon as an app of XenoAtom.UI draws with the GPU there. The code of Melody builds with 1.4.0 as it is</td><td class="n">2</td></tr>
         <tr><td class="num">G6</td><td class="k">Melody</td><td>An sRGB view on <code>MelodySwapchain</code>, and an image from it without a wait. A message to the display that allocates nothing</td><td>Blending without a copy, a window thread that never stops, and 0 bytes: each frame allocates 910 today, and 610 of them are the message</td><td class="n">2</td></tr>
         <tr><td class="num">G7</td><td class="k">macOS</td><td>The Vulkan driver inside the app</td><td>Users do not have the Vulkan SDK</td><td class="n">2</td></tr>

@@ -168,6 +168,54 @@ for (const cut of $$('[data-cut]')) $('input', cut).addEventListener('input', e 
   });
 })();
 
+/* One window, three readers ------------------------------------------------------------------------------
+   The window is a real form. Each change of it becomes a new tree, and the difference is what an agent gets. */
+(function probe() {
+  const win = $('.probe-win'), host = win.elements.host, dhcp = win.elements.dhcp, save = $('[type=submit]', win), error = $('.probe-error', win);
+  const pane = Object.fromEntries($$('[data-reading]').map(f => [f.dataset.reading, $('code', f)]));
+  const saved = { host: 'melody', dhcp: true }, steps = [], calls = [];
+  const quote = s => JSON.stringify(s);
+
+  function tree() {
+    const bad = /\s/.test(host.value) || !host.value, same = host.value === saved.host && dhcp.checked === saved.dhcp;
+    error.hidden = !bad; $('span', error).textContent = host.value ? 'A host name has no spaces.' : 'A host needs a name.';
+    host.setAttribute('aria-invalid', bad); save.disabled = bad || same;
+    return ['Window "Network"', `  TextBox "Host name" [15] = ${quote(host.value)}${bad ? ' (Invalid)' : ''}`, `  Switch "Use DHCP" [18] = ${dhcp.checked ? 'on' : 'off'}`, `  Button "Save" [21]${save.disabled ? ' (Disabled)' : ''}`];
+  }
+  function put(code, lines, isNew) {       // Strings get their color, new lines a mark
+    code.replaceChildren(...lines.flatMap((line, i) => {
+      const parts = line.split(/("(?:[^"\\]|\\.)*")/).map((s, k) => { if (k % 2 === 0) return s; const e = document.createElement('span'); e.className = 'st'; e.textContent = s; return e; });
+      if (!isNew(i)) return [...parts, '\n'];
+      const m = document.createElement('mark'); m.append(...parts); return [m, '\n'];
+    }));
+    const box = code.parentElement; box.scrollTop = box.scrollHeight;
+  }
+  let now = [], before = [];
+  function happen(test, call, goesOn = false) {      // goesOn: more of the last step, so it is told again as a whole
+    if (goesOn) { steps.pop(); calls.pop(); } else before = now;
+    const next = tree(), isNew = i => next[i] !== before[i], changed = next.filter((l, i) => isNew(i));
+    steps.push(test); calls.push([call, ...(changed.length ? changed : ['nothing changed']).map((l, i) => (i ? '  ' : '→ ') + l.trim())]);
+    if (steps.length > 8) steps.shift(); if (calls.length > 5) calls.shift();
+    put(pane.tree, next, isNew);
+    put(pane.test, ['using var app = new TestApplication(() => new NetworkWindow());', ...steps], i => i === steps.length);
+    put(pane.agent, calls.flat(), i => i >= calls.flat().length - calls.at(-1).length);
+    now = next;
+  }
+  host.value = saved.host; now = tree(); host.value = 'my host'; dhcp.checked = true;
+  const fill = goesOn => happen(`app.Find(Role.TextBox, "Host name").Fill(${quote(host.value)});`, `ui_act { node: 15, action: "fill", value: ${quote(host.value)} }`, goesOn);
+  fill(false);
+  let isTyping = false;
+  host.addEventListener('input', () => { fill(isTyping); isTyping = true; });
+  host.addEventListener('blur', () => { isTyping = false; });
+  dhcp.addEventListener('change', () => { isTyping = false; happen('app.Find(Role.Switch, "Use DHCP").Toggle();', 'ui_act { node: 18, action: "toggle" }'); });
+  win.addEventListener('submit', e => {
+    e.preventDefault(); if (save.disabled) return;
+    isTyping = false; saved.host = host.value; saved.dhcp = dhcp.checked;
+    happen('app.Find(Role.Button, "Save").Press();', 'ui_act { node: 21, action: "press" }');
+  });
+  for (const r of $$('input[name=reader]')) r.addEventListener('change', () => { for (const f of $$('[data-reading]')) f.classList.toggle('is-on', f.dataset.reading === r.value); });
+})();
+
 /* Popups -------------------------------------------------------------------------------------------------- */
 (function popups() {
   const stage = $('#stage'), win = $('.stage-win', stage), menu = $('.stage-menu', stage), height = $('#stage-height'), text = $('[data-say]', stage);
@@ -178,7 +226,7 @@ for (const cut of $$('[data-cut]')) $('input', cut).addEventListener('input', e 
     stage.style.setProperty('--h', height.value + 'px');
     const inside = menu.offsetTop + menu.offsetHeight + 3 <= win.offsetTop + win.offsetHeight;
     stage.classList.toggle('is-out', !inside);
-    text.textContent = melody ? 'Melody: a surface fills the screen, so popups live inside' : inside ? 'Inside the window: one more group in the scene' : 'It would be cut: a borderless window of its own';
+    text.textContent = melody ? 'Melody, today: one window fills the screen, so popups live inside' : inside ? 'Inside the window: one more group in the scene' : 'It would be cut: a borderless window of its own';
   }
   height.addEventListener('input', place);
   for (const r of $$('input[name=platform]')) r.addEventListener('change', place);
