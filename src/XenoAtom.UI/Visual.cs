@@ -305,7 +305,7 @@ public abstract partial class Visual : DispatcherObject
         if (Parent is null)
         {
             // Nobody asks the window for its size, or gives it a place.
-            window.Queue.Enqueue(_arrange);
+            _arrange.Start();
             var measure = new MeasureRun(this, index: 0) { Askers = 1u << MeasureRun.NoAsker };
             _measures.Add(measure);
             window.Queue.Enqueue(measure);

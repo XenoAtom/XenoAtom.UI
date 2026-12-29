@@ -23,6 +23,7 @@ public sealed partial class Window : Visual
     private RunQueue? _queue;
     private WindowRequest _request;
     private bool _isSceneInvalid;
+    private bool _isInFrame;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
     /// <param name="title">The title.</param>
@@ -143,7 +144,12 @@ public sealed partial class Window : Visual
     internal void InvalidateScene()
     {
         _isSceneInvalid = true;
-        Application?.Loop.RequestFrame();
+
+        // This frame shows what it records itself. If it asked for another one, runs that do not settle would keep the app busy.
+        if (!_isInFrame)
+        {
+            Application?.Loop.RequestFrame();
+        }
     }
 
     /// <summary>Lays out and records what has changed, when somebody can see it.</summary>
@@ -152,7 +158,16 @@ public sealed partial class Window : Visual
         if (CanFrame)
         {
             ReleaseHidden();
-            Queue.Flush();
+            _isInFrame = true;
+            try
+            {
+                Queue.Flush();
+            }
+            finally
+            {
+                _isInFrame = false;
+            }
+
             Publish();
         }
     }
