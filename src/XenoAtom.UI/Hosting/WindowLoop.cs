@@ -5,20 +5,56 @@
 namespace XenoAtom.UI.Hosting;
 
 /// <summary>The work of the window thread: events of the system, and frames. It waits until there is one of them.</summary>
-internal sealed class WindowLoop(IWindowPlatform platform)
+internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info) : IPlatformSink
 {
     private readonly Lock _lock = new();
     private readonly List<WindowView> _views = [];
     private List<Action> _posted = [];
     private List<Action> _running = [];
+    private bool _isResponding = true;
+    private bool _isStarted;
     private volatile bool _isDone;
 
     public IWindowPlatform Platform => platform;
+
+    /// <summary>Gets what the platform can do. It is known after <see cref="Start"/>, and the UI thread reads it too.</summary>
+    public PlatformFeatures Features { get; private set; }
+
+    public ApplicationInfo Application => info;
+
+    public AppIdentity? Identity { get; private set; }
+
+    /// <summary>Gets the settings of the system that were known before the application runs.</summary>
+    public SystemSettings FirstSettings { get; private set; }
+
+    public TimeProvider TimeProvider => info.TimeProvider;
+
+    /// <summary>Gets or sets the work of the UI thread.</summary>
+    public UILoop UI { get; set; } = null!;
 
     /// <summary>Gets or sets the UI thread's work, when it is done on the window thread too.</summary>
     public UILoop? SingleThreadLoop { get; set; }
 
     public bool IsDone => _isDone;
+
+    /// <summary>Starts the window system, before the application runs.</summary>
+    /// <exception cref="InvalidOperationException">The system knows the application by another id.</exception>
+    public void Start()
+    {
+        platform.Start(this);
+        _isStarted = true;
+        Features = platform.Features;
+        Identity = platform.Identity;
+        if (Identity is { AppId: var id })
+        {
+            if (Application.AppId is { } own && own != id)
+            {
+                throw new InvalidOperationException($"The application says that its id is \"{own}\", but the system knows it as \"{id}\".");
+            }
+
+            info = info with { AppId = id };
+        }
+    }
 
     /// <summary>Runs something on the window thread. Any thread can call it.</summary>
     public void Post(Action action)
@@ -51,6 +87,7 @@ internal sealed class WindowLoop(IWindowPlatform platform)
     public void Turn()
     {
         RunPosted();
+        CheckResponding();
         for (var i = 0; i < _views.Count; i++)
         {
             _views[i].Draw();
@@ -71,7 +108,14 @@ internal sealed class WindowLoop(IWindowPlatform platform)
         return false;
     }
 
-    public void Add(WindowView view) => _views.Add(view);
+    public void Add(WindowView view)
+    {
+        _views.Add(view);
+        if (!_isResponding)
+        {
+            view.SetResponding(false);
+        }
+    }
 
     public void Remove(WindowView view) => _views.Remove(view);
 
@@ -81,6 +125,32 @@ internal sealed class WindowLoop(IWindowPlatform platform)
         while (_views.Count > 0)
         {
             _views[^1].Destroy();
+        }
+    }
+
+    void IPlatformSink.Stopping() => UI.RequestShutdown();
+
+    void IPlatformSink.SettingsChanged(in SystemSettings settings)
+    {
+        if (!_isStarted)
+        {
+            FirstSettings = settings;
+            return;
+        }
+
+        var copy = settings;
+        UI.Post(() => UI.Application?.ChangeSettings(copy));
+    }
+
+    private void CheckResponding()
+    {
+        if (SingleThreadLoop is null && UI.CheckIsLate() == _isResponding)
+        {
+            _isResponding = !_isResponding;
+            foreach (var view in _views)
+            {
+                view.SetResponding(_isResponding);
+            }
         }
     }
 

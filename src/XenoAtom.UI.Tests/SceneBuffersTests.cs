@@ -16,7 +16,7 @@ public sealed class SceneBuffersTests
         Assert.IsFalse(buffers.TryTake());
         for (var i = 1; i <= 3; i++)
         {
-            buffers.Back.Reset(default, i);
+            buffers.Back.Reset(default, default, i);
             buffers.Publish();
         }
 
@@ -37,7 +37,7 @@ public sealed class SceneBuffersTests
             for (var i = 1; i <= Count; i++)
             {
                 var scene = buffers.Back;
-                scene.Reset(default, i);
+                scene.Reset(default, default, i);
                 var segment = pool.Rent();
                 segment.Areas.Add(new PointerArea(RectF64.FromSize(0, 0, 10, 10), i));
                 scene.Add(segment, default);

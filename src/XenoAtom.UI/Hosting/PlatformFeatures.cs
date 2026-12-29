@@ -1,0 +1,40 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Hosting;
+
+/// <summary>What an <see cref="IWindowPlatform"/> can do. It is known before the first window, and does not change.</summary>
+[Flags]
+public enum PlatformFeatures
+{
+    /// <summary>One window with a frame of the system.</summary>
+    None = 0,
+
+    /// <summary>An application can have more than one window at a time.</summary>
+    SeveralWindows = 1,
+
+    /// <summary>A window of the kind <see cref="WindowKind.Popup"/>, which can be larger than its owner. Without it, popups are drawn in the window.</summary>
+    Popups = 2,
+
+    /// <summary>What is behind a popup can be seen through it.</summary>
+    Transparency = 4,
+
+    /// <summary>Text comes as <see cref="IWindowSink.TextInput"/>, also from an input method.</summary>
+    TextInput = 8,
+
+    /// <summary>The input method can ask for the text around the caret, and delete a part of it.</summary>
+    TextAroundCaret = 16,
+
+    /// <summary>The system uses <see cref="WindowFrame.Parts"/>, so an application can draw its own title bar.</summary>
+    WindowParts = 32,
+
+    /// <summary>Files and other things can be dropped on a window.</summary>
+    DragAndDrop = 64,
+
+    /// <summary>The platform tells when a frame was seen, with <see cref="IWindowSink.FrameShown"/>.</summary>
+    FrameShown = 128,
+
+    /// <summary>The platform tells when a window is covered by others, with <see cref="WindowState.Covered"/>.</summary>
+    Covered = 256,
+}

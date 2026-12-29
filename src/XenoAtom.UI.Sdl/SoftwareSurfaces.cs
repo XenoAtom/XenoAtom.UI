@@ -27,7 +27,7 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
         // The pixels of the last frame. SDL keeps them until the window has another size.
         private nint _pixels;
 
-        public override PresentResult Present(PictureRecorder frame, Color background, in WindowMetrics metrics)
+        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
         {
             if (metrics.Pixels.Width <= 0 || metrics.Pixels.Height <= 0)
             {
@@ -42,9 +42,9 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             }
 
             var size = new Size32(surface.Width, surface.Height);
-            var options = new RenderOptions { Background = background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
-            _history.Update(frame, options);
-            if (!_history.HasChanges(size))
+            var options = new RenderOptions { Background = frame.Background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
+            _history.Update(frame.Picture, options);
+            if (!_history.HasChanges(size) && !frame.WantsShown)
             {
                 return PresentResult.Shown;
             }
@@ -57,7 +57,7 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             };
             var area = _history.GetArea(size, age: 1);
             var target = new BitmapSpan(size, format, BitmapAlpha.Opaque, new Span<byte>((void*)surface.Pixels, checked(surface.Pitch * surface.Height)), surface.Pitch);
-            var result = renderer.Render(target, frame, options with { Area = area });
+            var result = renderer.Render(target, frame.Picture, options with { Area = area });
             Show(area, size);
             _history.EndFrame(result);
             return PresentResult.Shown;

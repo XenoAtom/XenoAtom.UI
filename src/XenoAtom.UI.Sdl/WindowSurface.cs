@@ -22,7 +22,7 @@ internal abstract class WindowSurfaces : IDisposable
 /// <summary>Shows the frames of one window.</summary>
 internal abstract class WindowSurface : IDisposable
 {
-    public abstract PresentResult Present(PictureRecorder frame, Color background, in WindowMetrics metrics);
+    public abstract PresentResult Present(in WindowFrame frame, in WindowMetrics metrics);
 
     /// <summary>The window has lost its pixels.</summary>
     public abstract void Invalidate();

@@ -80,6 +80,12 @@ public partial class Visual
     {
     }
 
+    /// <summary>Called when a wheel is turned or fingers scroll while the pointer is over this visual, or over one in it that has not handled it.</summary>
+    /// <param name="e">The event, with <see cref="PointerEvent.Scroll"/>.</param>
+    protected internal virtual void OnPointerScrolled(ref PointerEvent e)
+    {
+    }
+
     /// <summary>
     /// Called instead of <see cref="OnPointerReleased"/> when the button will not go up for this visual, which has captured the pointer: it leaves
     /// the window, or the system takes the pointer away.
@@ -97,6 +103,12 @@ public partial class Visual
     /// <summary>Called when a key goes up.</summary>
     /// <param name="e">The event.</param>
     protected internal virtual void OnKeyUp(ref KeyEvent e)
+    {
+    }
+
+    /// <summary>Called when the keyboard or an input method writes a text while this visual has the keyboard.</summary>
+    /// <param name="e">The text.</param>
+    protected internal virtual void OnTextInput(in TextInputEvent e)
     {
     }
 

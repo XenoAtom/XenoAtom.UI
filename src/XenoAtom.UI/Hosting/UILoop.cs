@@ -4,25 +4,44 @@
 
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
-using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Hosting;
 
 /// <summary>
 /// The work of the UI thread: what was posted, events, and then one frame for all changes. It waits until there is one of them.
 /// </summary>
-internal sealed class UILoop(WindowLoop windows, Func<Window> create) : DispatcherHost, IDisposable
+internal sealed class UILoop : DispatcherHost, IDisposable
 {
+    /// <summary>How long a message can wait before the application counts as hanging.</summary>
+    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+
+    private readonly WindowLoop _windows;
+    private readonly Func<Window> _create;
     private readonly AutoResetEvent _signal = new(false);
     private readonly Lock _lock = new();
     private UnsafeList<UIMessage> _messages = new();
     private UnsafeList<UIMessage> _handled = new();
     private int _next;
-    private Application? _application;
     private bool _isFrameRequested;
     private bool _isDone;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
+
+    // Since when the first message waits, whether a timer looks after it, and whether the window thread has said that the application hangs.
+    private long _waitingSince;
+    private ITimer? _watch;
+    private bool _isWatched;
+    private bool _isReportedLate;
+
+    public UILoop(WindowLoop windows, Func<Window> create)
+    {
+        _windows = windows;
+        _create = create;
+        windows.UI = this;
+    }
+
+    /// <summary>Gets the application, from its start on.</summary>
+    public Application? Application { get; private set; }
 
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
@@ -33,10 +52,14 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         lock (_lock)
         {
             // Of many moves only the last one counts.
-            if (_messages.Count > 0)
+            if (_messages.Count == 0)
+            {
+                Watch();
+            }
+            else
             {
                 ref var last = ref _messages.UnsafeGetRefAt(_messages.Count - 1);
-                if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || IsMove(message) && IsMove(last)))
+                if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind == UIMessageKind.Input && message.Input.Replaces(last.Input))))
                 {
                     last = message;
                     return;
@@ -47,8 +70,6 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         }
 
         Wake();
-
-        static bool IsMove(in UIMessage message) => message is { Kind: UIMessageKind.Input, Input.Kind: InputEventKind.PointerMoved };
     }
 
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
@@ -86,7 +107,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         finally
         {
             Close();
-            windows.End();
+            _windows.End();
         }
     }
 
@@ -94,8 +115,8 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
     public void Open()
     {
         Start();
-        _application = new Application(this, windows);
-        _application.Show(create() ?? throw new InvalidOperationException("The application has created no window."));
+        Application = new Application(this, _windows);
+        Application.Show(_create() ?? throw new InvalidOperationException("The application has created no window."));
     }
 
     /// <summary>Does what is there to do, without waiting.</summary>
@@ -103,7 +124,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
     {
         if (_isShutdownRequested && !_isDone)
         {
-            _application!.Shutdown();
+            Application!.Shutdown();
         }
 
         Try(static loop => loop.RunPosted());
@@ -111,7 +132,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         while (_isFrameRequested && !_isDone)
         {
             _isFrameRequested = false;
-            Try(static loop => loop._application!.Frame());
+            Try(static loop => loop.Application!.Frame());
         }
     }
 
@@ -121,7 +142,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         _isDone = true;
         try
         {
-            _application?.Release();
+            Application?.Release();
         }
         finally
         {
@@ -131,17 +152,30 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
 
     public void ThrowIfFailed() => _failure?.Throw();
 
-    public void Dispose() => _signal.Dispose();
+    /// <summary>Gets whether a message has waited too long. The window thread asks, and is woken when the answer changes.</summary>
+    public bool CheckIsLate()
+    {
+        lock (_lock)
+        {
+            return _isReportedLate = _messages.Count > 0 && _windows.TimeProvider.GetElapsedTime(_waitingSince) >= Patience;
+        }
+    }
+
+    public void Dispose()
+    {
+        _watch?.Dispose();
+        _signal.Dispose();
+    }
 
     protected override void Wake()
     {
-        if (windows.SingleThreadLoop is null)
+        if (_windows.SingleThreadLoop is null)
         {
             _signal.Set();
         }
         else
         {
-            windows.Platform.Wake();
+            _windows.Platform.Wake();
         }
     }
 
@@ -153,11 +187,65 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         }
     }
 
-    private void RunMessages()
+    /// <summary>
+    /// Looks after the first message that waits. A timer that is set does not move for each message, so it runs at most once in this time while the
+    /// user does something, and not at all after it.
+    /// </summary>
+    private void Watch()
+    {
+        _waitingSince = _windows.TimeProvider.GetTimestamp();
+        if (_isWatched || _windows.SingleThreadLoop is not null)
+        {
+            return;
+        }
+
+        _isWatched = true;
+        if (_watch is null)
+        {
+            _watch = _windows.TimeProvider.CreateTimer(static loop => ((UILoop)loop!).OnWatch(), this, Patience, Timeout.InfiniteTimeSpan);
+        }
+        else
+        {
+            _watch.Change(Patience, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void OnWatch()
     {
         lock (_lock)
         {
+            if (_messages.Count == 0 || _isDone)
+            {
+                _isWatched = false;
+                return;
+            }
+
+            var rest = Patience - _windows.TimeProvider.GetElapsedTime(_waitingSince);
+            if (rest > TimeSpan.Zero)
+            {
+                _watch!.Change(rest, Timeout.InfiniteTimeSpan);
+                return;
+            }
+
+            _isWatched = false;
+        }
+
+        _windows.Platform.Wake();
+    }
+
+    private void RunMessages()
+    {
+        bool wasLate;
+        lock (_lock)
+        {
+            wasLate = _isReportedLate;
+            _isReportedLate = false;
             (_handled, _messages) = (_messages, _handled);
+        }
+
+        if (wasLate)
+        {
+            _windows.Platform.Wake();
         }
 
         for (_next = 0; _next < _handled.Count && !_isDone; _next++)
@@ -182,12 +270,19 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
             case UIMessageKind.Input:
                 window.Dispatch(message.Input);
                 break;
+            case UIMessageKind.TextInput:
+                window.Dispatch(message.Text);
+                break;
             case UIMessageKind.Resized:
                 message.View.MetricsVersion = message.MetricsVersion;
+                message.View.Metrics = message.Metrics;
                 window.Resize(message.Metrics);
                 break;
+            case UIMessageKind.StateChanged:
+                window.ChangeState(message.State);
+                break;
             case UIMessageKind.CloseRequested:
-                window.Close();
+                window.RequestClose(message.CloseReason);
                 break;
         }
     }
@@ -199,7 +294,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         {
             action(this);
         }
-        catch (Exception exception) when (_application!.Report(exception))
+        catch (Exception exception) when (Application!.Report(exception))
         {
             // What has not run yet comes in the next turn.
         }

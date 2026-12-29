@@ -40,16 +40,15 @@ public sealed class VulkanPresenter : IDisposable
     }
 
     /// <summary>Shows a frame.</summary>
-    /// <param name="frame">The whole content, in units.</param>
-    /// <param name="background">What is behind it.</param>
-    /// <param name="metrics">How large the window is now.</param>
+    /// <param name="frame">The frame.</param>
+    /// <param name="metrics">How large the window is now, which can differ from <see cref="WindowFrame.Metrics"/>.</param>
     /// <returns>What has become of it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="frame"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">The picture of <paramref name="frame"/> is <see langword="null"/>.</exception>
     /// <exception cref="GraphicsException">The GPU or its driver has failed.</exception>
     /// <exception cref="ObjectDisposedException">This object is disposed.</exception>
-    public PresentResult Present(PictureRecorder frame, Color background, in WindowMetrics metrics)
+    public PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
     {
-        ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(frame.Picture);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         if (!TryGetSwapchain(metrics.Pixels, out var swapchain))
         {
@@ -57,9 +56,9 @@ public sealed class VulkanPresenter : IDisposable
         }
 
         var size = new Size32((int)swapchain.Width, (int)swapchain.Height);
-        var options = new RenderOptions { Background = background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
-        _history.Update(frame, options);
-        if (!_history.HasChanges(size))
+        var options = new RenderOptions { Background = frame.Background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
+        _history.Update(frame.Picture, options);
+        if (!_history.HasChanges(size) && !frame.WantsShown)
         {
             return PresentResult.Shown;
         }
@@ -69,7 +68,7 @@ public sealed class VulkanPresenter : IDisposable
         if (acquired is SwapchainStatus.Success or SwapchainStatus.Suboptimal)
         {
             _commands.Begin();
-            var result = _graphics.Renderer.Render(_commands, swapchain.Framebuffer, frame, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
+            var result = _graphics.Renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
             _commands.End();
             _graphics.Device.Submit(_commands, swapchain);
             status = swapchain.Present();
