@@ -10,7 +10,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
-/// <summary>What two reviews have found in the endpoint. Each test failed before.</summary>
+/// <summary>What two reviews have found in the endpoint.</summary>
 [TestClass]
 public class ReviewTests
 {
