@@ -112,3 +112,11 @@ var frame = new DockLayout()
 - The order counts at the corners: here the bar at the top goes over the whole width, and what is at the left is below it. An edge can have several visuals.
 - Each one gets the size that it asks for, and the center gets the rest.
 - `Grow(1)` of the center makes the frame fill the window. Without it, the frame is only as large as it needs to be.
+
+`WrapStack` puts visuals into rows, as many as fit into each. With `IsVertical` it makes columns.
+
+```csharp
+var tags = new WrapStack("desktop", "reactive", "no markup", new Button("Add")).Spacing(8).LineSpacing(4);
+```
+
+A visual that is wider than the row gets a row of its own. Something around it must limit the width, or the height for columns: a `VStack` limits the width only.
