@@ -71,7 +71,7 @@ public sealed class InputTests
         var (first, second) = (new Button("First"), new Button("Second"));
         using var app = Show(new HStack(first, second));
         Send(app, InputEventKind.PointerPressed, app.Find(Role.Button, "First").Bounds.Center);
-        app.Find(Role.Button, "Second").Hover();
+        app.MovePointer(app.Find(Role.Button, "Second").Bounds.Center);
         Assert.IsFalse(first.IsHovered);
         Assert.IsFalse(second.IsHovered);
         Send(app, InputEventKind.PointerReleased, app.Find(Role.Button, "Second").Bounds.Center);

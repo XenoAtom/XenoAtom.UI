@@ -145,6 +145,7 @@ public sealed class DockLayoutTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void NewSize_AllocatesNothing()
     {
         var bar = new Probe(10, 10);

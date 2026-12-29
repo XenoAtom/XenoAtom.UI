@@ -40,7 +40,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly TestPlatform _platform;
     private readonly ApplicationRunner _runner;
     private readonly SynchronizationContext? _context;
+    private readonly Action _turn;
+    private bool _isDisposed;
+
+    // What the application has allocated. The code of a test can run in the one of the application and the other way around, and each byte counts once.
     private long _allocated;
+    private int _countDepth;
+    private bool _isCounting;
 
     /// <summary>Starts an application, and draws its first frame.</summary>
     /// <param name="create">Creates the window.</param>
@@ -72,6 +78,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         var outer = SynchronizationContext.Current;
         Window? window = null;
         _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts }, () => window = create());
+        _turn = _runner.Turn;
         Window = window!;
         try
         {
@@ -142,29 +149,32 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     public void Turn()
     {
         VerifyThread();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var turns = 0;
-        do
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (!_runner.IsRunning)
         {
-            if (++turns > MaxTurns)
-            {
-                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The application is not quiet after {MaxTurns} turns: in each one it posts something, sets a timer for now, or changes a value that asks for a frame."));
-            }
-
-            _clock.RunDueTimer();
-            var outer = Enter();
-            try
-            {
-                _runner.Turn();
-            }
-            finally
-            {
-                SynchronizationContext.SetSynchronizationContext(outer);
-            }
+            return;
         }
-        while (_runner.IsRunning && (_platform.HasWork || _clock.HasDueTimer));
 
-        _allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+        var before = BeginCount();
+        try
+        {
+            var turns = 0;
+            do
+            {
+                if (++turns > MaxTurns)
+                {
+                    throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The application is not quiet after {MaxTurns} turns: in each one it posts something, sets a timer for now, or changes a value that asks for a frame."));
+                }
+
+                _clock.RunDueTimers();
+                RunAsApplication(_turn);
+            }
+            while (_runner.IsRunning && (_platform.HasWork || _runner.HasWork || _clock.HasDueTimer));
+        }
+        finally
+        {
+            EndCount(before);
+        }
     }
 
     /// <summary>Runs code as the application does, and then the application until it is quiet: an <see langword="await"/> in the code comes back to it.</summary>
@@ -174,9 +184,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         ArgumentNullException.ThrowIfNull(action);
         VerifyThread();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        RunAsApplication(action);
-        _allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+        var before = BeginCount();
+        try
+        {
+            RunAsApplication(action);
+        }
+        finally
+        {
+            EndCount(before);
+        }
+
         Turn();
     }
 
@@ -194,11 +211,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         var end = _clock.Now + time;
         while (IsRunning && GetNextDeadline() is { } next && next <= end)
         {
-            _clock.MoveTo(next);
+            // A timer can call this method too.
+            MoveClock(next);
             Turn();
         }
 
-        _clock.MoveTo(end);
+        // Another thread can have set a timer meanwhile.
+        MoveClock(end);
+        Turn();
     }
 
     /// <summary>Waits for work of other threads, at most 5 seconds of real time.</summary>
@@ -226,14 +246,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         var start = Stopwatch.GetTimestamp();
         while (true)
         {
-            // The time is read first, so what came at the last moment still counts.
-            var rest = timeout - Stopwatch.GetElapsedTime(start);
             Turn();
             if (condition())
             {
                 return;
             }
 
+            var rest = timeout - Stopwatch.GetElapsedTime(start);
             if (rest <= TimeSpan.Zero)
             {
                 var tree = IsRunning ? $"The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}" : "The application has ended.";
@@ -267,9 +286,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
 
         // The key can have closed the window. Then it goes up in another one, or nowhere.
-        if (IsRunning)
+        if (IsRunning && GetKeyWindow() is { } window)
         {
-            Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+            Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
         }
     }
 
@@ -283,7 +302,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         SyncWindows();
         var isKey = input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp;
-        var window = _platform.Windows is [var only] ? only : isKey ? FindActiveWindow() : FindPlatformWindow(OnlyWindow.GetTarget());
+        var window = isKey ? GetKeyWindow() ?? throw CreateNoKeyWindow() : FindPlatformWindow(OnlyWindow.GetTarget());
         Send(window, input);
     }
 
@@ -339,25 +358,37 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <param name="action">What the user does. It runs a few times before the bytes count, so that all memory that is used again is there.</param>
     /// <returns>The bytes that both parts have allocated: events, handlers and layout of the UI thread, and the frames of the window thread.</returns>
     /// <remarks>
-    /// What the action itself allocates does not count, and with it what an action of a screen reader such as <see cref="TestNode.Press"/> does before the
-    /// application is quiet again. Use the pointer, a key or <see cref="Run"/>, and look for a <see cref="TestNode"/> before.
+    /// What the test itself allocates does not count. An action of a screen reader such as <see cref="TestNode.Press"/> cannot be counted, because it looks
+    /// into the application first: use the pointer, a key or <see cref="Run"/>, and look for a <see cref="TestNode"/> before.
     /// <para>
     /// Set two properties in the project of the tests to <c>false</c>. With <c>ConcurrentGarbageCollection</c>, a collection in the background changes
     /// the counter of .NET. With <c>TieredCompilation</c>, a method is compiled quickly at first, and such code allocates more.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The action uses one of a screen reader.</exception>
     public long Allocations(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        for (var i = 0; i < 8; i++)
+        Turn();
+        _isCounting = true;
+        try
         {
-            action();
-        }
+            for (var i = 0; i < 8; i++)
+            {
+                action();
+                Turn();
+            }
 
-        _allocated = 0;
-        action();
-        return _allocated;
+            _allocated = 0;
+            action();
+            Turn();
+            return _allocated;
+        }
+        finally
+        {
+            _isCounting = false;
+        }
     }
 
     /// <summary>Counts what the application does for an action, in all windows that are open after it.</summary>
@@ -369,47 +400,56 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// </code>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
-    /// <exception cref="TestFailedException">The action was too long: a window has made 1,000 scenes or more.</exception>
     public WorkCount CountWork(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
         Turn();
 
-        // The log keeps the last scenes and frames, and somebody else can listen since a while.
-        const int capacity = 1000;
         var log = Inspector.Frames;
         using var listener = log.Listen();
-        var before = Application.Windows.ToDictionary(static window => window, window => log.GetStatistics(window, TimeSpan.MaxValue));
+
+        // A window that closes and opens again gets another node, and its counts start again.
+        var before = Application.Windows.ToDictionary(Inspector.GetNode, Read);
         action();
         Turn();
         var work = default(WorkCount);
         foreach (var window in Application.Windows)
         {
-            var (start, end) = (before.GetValueOrDefault(window), log.GetStatistics(window, TimeSpan.MaxValue));
-            if (end.Scenes >= capacity || end.Frames + end.HiddenFrames >= capacity)
-            {
-                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"{window} has made {capacity} scenes or more, and the log does not keep them. Count a shorter action."));
-            }
-
+            var (start, end) = (before.GetValueOrDefault(Inspector.GetNode(window)), Read(window));
             work = new WorkCount
             {
                 Scenes = work.Scenes + end.Scenes - start.Scenes,
                 Frames = work.Frames + end.Frames - start.Frames,
-                Rounds = work.Rounds + end.AllUpdates.Rounds - start.AllUpdates.Rounds,
-                Measured = work.Measured + end.AllUpdates.Measured - start.AllUpdates.Measured,
-                Arranged = work.Arranged + end.AllUpdates.Arranged - start.AllUpdates.Arranged,
-                RecordedGroups = work.RecordedGroups + end.AllUpdates.RecordedGroups - start.AllUpdates.RecordedGroups,
-                ReusedGroups = work.ReusedGroups + end.AllUpdates.ReusedGroups - start.AllUpdates.ReusedGroups,
+                Rounds = work.Rounds + end.Rounds - start.Rounds,
+                Measured = work.Measured + end.Measured - start.Measured,
+                Arranged = work.Arranged + end.Arranged - start.Arranged,
+                RecordedGroups = work.RecordedGroups + end.RecordedGroups - start.RecordedGroups,
+                ReusedGroups = work.ReusedGroups + end.ReusedGroups - start.ReusedGroups,
             };
         }
 
         return work;
+
+        WorkCount Read(Window window)
+        {
+            var statistics = log.GetStatistics(window, TimeSpan.MaxValue);
+            return new WorkCount
+            {
+                Scenes = (int)statistics.AllScenes,
+                Frames = FindPlatformWindow(Inspector.GetNode(window)).FrameCount,
+                Rounds = statistics.AllUpdates.Rounds,
+                Measured = statistics.AllUpdates.Measured,
+                Arranged = statistics.AllUpdates.Arranged,
+                RecordedGroups = statistics.AllUpdates.RecordedGroups,
+                ReusedGroups = statistics.AllUpdates.ReusedGroups,
+            };
+        }
     }
 
     /// <summary>Verifies that nothing keeps an object in memory, such as a window after it was closed.</summary>
     /// <param name="reference">
-    /// The object. Create it and this reference in a method of its own with <see cref="MethodImplOptions.NoInlining"/>, because a local variable of the
-    /// test keeps it too.
+    /// The object. It cannot be the first window, because <see cref="Window"/> keeps it. Create it and this reference in a method of its own with
+    /// <see cref="MethodImplOptions.NoInlining"/>, because a local variable of the test keeps it too.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="reference"/> is <see langword="null"/>.</exception>
     /// <exception cref="TestFailedException">The object is still there.</exception>
@@ -432,8 +472,18 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     }
 
     /// <summary>Ends the application.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the one of the application.</exception>
     public void Dispose()
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        // Another thread could end only a half of it. So it goes on, and its own thread can still end it.
+        VerifyThread();
+        _isDisposed = true;
+
         // The application ends as it runs, and takes its context away itself.
         var outer = Enter();
         try
@@ -473,10 +523,21 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     bool ITestDriver.HasPointer(NodeRef target) => Inspector.GetVisual(target) is { IsHovered: true };
 
+    bool ITestDriver.IsShown(NodeRef target) => Inspector.GetVisual(target) is { IsEffectivelyVisible: true };
+
+    bool ITestDriver.IsEnabled(NodeRef target) => Inspector.GetVisual(target) is { IsEffectivelyEnabled: true };
+
+    WindowState ITestDriver.GetState(NodeRef window) => FindPlatformWindow(window).State;
+
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {
         var isDone = false;
         VerifyThread();
+        if (_isCounting)
+        {
+            throw new InvalidOperationException($"{nameof(Allocations)} cannot count what {action} allocates. Use the pointer, a key or {nameof(Run)}.");
+        }
+
         RunAsApplication(() => isDone = Inspector.Perform(target, action, value, ActionOrigin.Test));
         Turn();
         return isDone;
@@ -540,6 +601,28 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Turn();
     }
 
+    private void MoveClock(TimeSpan time)
+    {
+        if (time > _clock.Now)
+        {
+            _clock.MoveTo(time);
+        }
+    }
+
+    private long BeginCount()
+    {
+        _countDepth++;
+        return GC.GetAllocatedBytesForCurrentThread();
+    }
+
+    private void EndCount(long before)
+    {
+        if (--_countDepth == 0)
+        {
+            _allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
     private TimeSpan? GetNextDeadline()
     {
         var (timer, frame) = (_clock.NextTimer, _platform.NextFrame);
@@ -571,11 +654,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <summary>Lets the platform create and close the windows that a test has opened or closed itself.</summary>
     private void SyncWindows()
     {
-        VerifyThread();
-        if (_platform.Windows.Count != Application.Windows.Count)
-        {
-            Turn();
-        }
+        // Equal numbers do not tell that both have the same ones.
+        Turn();
     }
 
     private TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)
@@ -596,20 +676,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return null;
     }
 
-    private TestPlatform.PlatformWindow FindActiveWindow()
-    {
-        foreach (var window in _platform.Windows)
-        {
-            if ((window.State & WindowState.Active) != 0)
-            {
-                return window;
-            }
-        }
+    /// <summary>Gets the window that gets the keys: the only one, or the active one of several.</summary>
+    private TestPlatform.PlatformWindow? GetKeyWindow()
+        => _platform.Windows is [var only] ? only : _platform.Windows.FirstOrDefault(static window => (window.State & WindowState.Active) != 0);
 
-        throw new TestFailedException(_platform.Windows.Count == 0
-            ? "No window is open that could get a key."
-            : $"Several windows are open, and none is active to get a key. Call Activate of one:{string.Concat(Application.Windows.Select(static window => $"\n  Window \"{window.Name ?? window.Title}\""))}");
-    }
+    private TestFailedException CreateNoKeyWindow() => new(_platform.Windows.Count == 0
+        ? "No window is open that could get a key."
+        : $"Several windows are open, and none is active to get a key. Call Activate of one:{string.Concat(Application.Windows.Select(static window => $"\n  Window \"{window.Name ?? window.Title}\""))}");
 
     private void VerifyThread()
     {

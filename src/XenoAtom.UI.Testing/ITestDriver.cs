@@ -32,6 +32,14 @@ internal interface ITestDriver
     /// </summary>
     bool HasPointer(NodeRef target);
 
+    /// <summary>Gets whether a visual and all around it can be seen, wherever they are.</summary>
+    bool IsShown(NodeRef target);
+
+    /// <summary>Gets whether a visual and all around it can be used.</summary>
+    bool IsEnabled(NodeRef target);
+
+    WindowState GetState(NodeRef window);
+
     bool Perform(NodeRef target, SemanticActions action, string? value);
 
     /// <summary>Gives an event to a window. When the event before it has closed the window, nothing gets it.</summary>

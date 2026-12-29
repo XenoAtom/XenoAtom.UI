@@ -47,8 +47,8 @@ public sealed class AppInspector
     public FrameLog Frames { get; }
 
     /// <summary>
-    /// Gets or sets the key that shows and hides the statistics of the window with the keyboard, usually <see cref="Key.F12"/>. By default there is none. The
-    /// app does not get this key any more.
+    /// Gets or sets the key for the overlay of the window with the keyboard, usually <see cref="Key.F12"/>: first it shows the statistics, then the visual under
+    /// the pointer too, and the third time it hides both. By default there is none. The app does not get this key any more.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public Key? OverlayKey
@@ -58,7 +58,7 @@ public sealed class AppInspector
         {
             _application.Dispatcher.VerifyAccess();
             field = value;
-            _application.PreviewKey = value is null ? null : PreviewKey;
+            _application.PreviewInput = PreviewInput;
         }
     }
 
@@ -255,13 +255,35 @@ public sealed class AppInspector
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The window is not open in this application.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void ShowOverlay(Window window)
+    public void ShowOverlay(Window window) => ShowOverlay(window, OverlayContent.Statistics);
+
+    /// <summary>Shows the statistics of a window above everything in it, or the visual under the pointer too.</summary>
+    /// <param name="window">The window.</param>
+    /// <param name="content">What it shows. It can change while the overlay is there.</param>
+    /// <remarks>See <see cref="ShowOverlay(Window)"/>.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The window is not open in this application, or the content is not one of the enum.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ShowOverlay(Window window, OverlayContent content)
     {
         Verify(window);
-        window.Overlay ??= new StatisticsOverlay(window, Frames);
+        if (content is not (OverlayContent.Statistics or OverlayContent.StatisticsAndVisual))
+        {
+            throw new ArgumentException($"There is no content {content}.", nameof(content));
+        }
+
+        _application.PreviewInput = PreviewInput;
+        if (window.Overlay is StatisticsOverlay overlay)
+        {
+            overlay.Content = content;
+        }
+        else
+        {
+            window.Overlay = new StatisticsOverlay(window, Frames, content);
+        }
     }
 
-    /// <summary>Hides what <see cref="ShowOverlay"/> has shown.</summary>
+    /// <summary>Hides what <see cref="ShowOverlay(Window)"/> has shown.</summary>
     /// <param name="window">The window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The window is not open in this application.</exception>
@@ -299,22 +321,36 @@ public sealed class AppInspector
         }
     }
 
-    private bool PreviewKey(Window window, InputEvent input)
+    private bool PreviewInput(Window window, InputEvent input)
     {
-        if (input.Key != OverlayKey || input.Modifiers != KeyModifiers.None)
+        if (input.Kind is not (InputEventKind.KeyDown or InputEventKind.KeyUp))
+        {
+            if (input.IsPointer && window.Overlay is StatisticsOverlay overlay)
+            {
+                overlay.MovePointer(input.Kind is InputEventKind.PointerLeft or InputEventKind.PointerCanceled ? null : input.Position);
+            }
+
+            return false;
+        }
+
+        if (OverlayKey is null || input.Key != OverlayKey || input.Modifiers != KeyModifiers.None)
         {
             return false;
         }
 
         if (input is { Kind: InputEventKind.KeyDown, IsRepeat: false })
         {
-            if (IsOverlayShown(window))
+            switch (window.Overlay)
             {
-                HideOverlay(window);
-            }
-            else
-            {
-                ShowOverlay(window);
+                case null:
+                    ShowOverlay(window);
+                    break;
+                case StatisticsOverlay { Content: OverlayContent.Statistics }:
+                    ShowOverlay(window, OverlayContent.StatisticsAndVisual);
+                    break;
+                default:
+                    HideOverlay(window);
+                    break;
             }
         }
 

@@ -33,6 +33,9 @@ public abstract partial class Visual : DispatcherObject
     private bool _isKept;
     private bool _isLeaving;
 
+    // Whether OnAttached was called, and OnDetached was not.
+    private bool _isAttached;
+
     /// <summary>Initializes a new instance of the <see cref="Visual"/> class.</summary>
     protected Visual()
     {
@@ -198,33 +201,41 @@ public abstract partial class Visual : DispatcherObject
             }
         }
 
-        var isTwice = false;
-        var kept = 0;
-        foreach (var child in children)
-        {
-            isTwice |= child._isKept;
-            child._isKept = true;
-            kept += ReferenceEquals(child.Parent, this) ? 1 : 0;
-        }
-
-        var removed = ArrayPool<Visual>.Shared.Rent(_children.Count - (isTwice ? 0 : kept));
-        var removedCount = 0;
+        var removed = ArrayPool<Visual>.Shared.Rent(_children.Count);
+        var (removedCount, stays) = (0, 0);
         try
         {
-            if (isTwice)
+            foreach (var child in children)
             {
-                throw new InvalidOperationException($"{this} cannot show the same visual twice.");
+                if (child._isKept)
+                {
+                    throw new InvalidOperationException($"{this} cannot show {child} twice.");
+                }
+
+                child._isKept = true;
+                stays += child.Parent is null ? 0 : 1;
             }
 
-            // In a run that only reads this throws, and then nothing has changed.
-            ChildrenVersion = ++_version;
             foreach (var child in _children.AsSpan())
             {
-                if (!child._isKept)
+                if (child._isKept)
+                {
+                    stays--;
+                }
+                else
                 {
                     removed[removedCount++] = child;
                 }
             }
+
+            if (stays != 0)
+            {
+                // Its parent is still this one, but it is not among the visuals any more.
+                throw new InvalidOperationException($"{this} cannot show a visual again that is on its way out.");
+            }
+
+            // In a run that only reads this throws, and then nothing has changed.
+            ChildrenVersion = ++_version;
         }
         catch
         {
@@ -359,10 +370,13 @@ public abstract partial class Visual : DispatcherObject
 
         StartBuild(window);
         AttachChildren(window, ref error);
-        if (ReferenceEquals(Window, window))
+
+        // Something in this visual can have taken it out meanwhile, and even back in.
+        if (ReferenceEquals(Window, window) && !_isAttached)
         {
             try
             {
+                _isAttached = true;
                 OnAttached();
             }
             catch (Exception exception)
@@ -428,7 +442,12 @@ public abstract partial class Visual : DispatcherObject
 
         try
         {
-            OnDetached();
+            // Something in this visual can have taken it out before it heard that it is in.
+            if (_isAttached)
+            {
+                _isAttached = false;
+                OnDetached();
+            }
         }
         catch (Exception exception)
         {

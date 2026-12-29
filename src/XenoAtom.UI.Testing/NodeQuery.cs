@@ -67,6 +67,11 @@ internal sealed class NodeQuery
     public List<UINode> FindAll(ITestDriver driver, NodeRef scope)
     {
         var found = new List<UINode>();
+        if (_tree == SnapshotTree.Semantic && !scope.IsNone && !driver.IsShown(scope))
+        {
+            return found;
+        }
+
         foreach (var node in Capture(driver, scope, _tree).Nodes)
         {
             if (node.Target != scope && _matches(driver, node))
@@ -166,7 +171,7 @@ internal sealed class NodeQuery
         }
 
         var (a, b) = (wanted.ToUpperInvariant(), name.ToUpperInvariant());
-        var row = new int[b.Length + 1];
+        Span<int> row = stackalloc int[maxLength + 1];
         for (var j = 0; j <= b.Length; j++)
         {
             row[j] = j;

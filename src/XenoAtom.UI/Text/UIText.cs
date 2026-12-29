@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
@@ -16,34 +17,23 @@ public ref struct UIText
 {
     private const int MinLength = 256;
 
-    // The buffer of this thread, while no text has it.
-    [ThreadStatic]
-    private static char[]? t_free;
-
     private readonly string? _text;
-    private char[]? _buffer;
+
+    // Without memory, the text is the string.
+    private PooledBuffer<char> _buffer;
     private int _length;
 
     /// <summary>Starts an interpolated string. The compiler calls it.</summary>
     /// <param name="literalLength">The number of characters outside of the holes.</param>
     /// <param name="formattedCount">The number of holes.</param>
-    public UIText(int literalLength, int formattedCount)
-    {
-        var length = Math.Max(MinLength, literalLength + (formattedCount * 16));
-        _buffer = t_free;
-        t_free = null;
-        if (_buffer is null || _buffer.Length < length)
-        {
-            _buffer = new char[length];
-        }
-    }
+    public UIText(int literalLength, int formattedCount) => _buffer.RentAtLeast(Math.Max(MinLength, literalLength + (formattedCount * 16)));
 
     /// <summary>Creates a text from a string.</summary>
     /// <param name="text">The string.</param>
     public UIText(string? text) => _text = text;
 
     /// <summary>Gets the characters. They are valid until the method that has got the text ends.</summary>
-    public readonly ReadOnlySpan<char> Characters => _buffer is null ? _text : _buffer.AsSpan(0, _length);
+    public readonly ReadOnlySpan<char> Characters => _buffer.Length == 0 ? _text : _buffer.Span[.._length];
 
     /// <summary>Creates a text from a string.</summary>
     /// <param name="text">The string.</param>
@@ -57,7 +47,7 @@ public ref struct UIText
     /// <param name="value">The characters.</param>
     public void AppendFormatted(ReadOnlySpan<char> value)
     {
-        while (!value.TryCopyTo(_buffer.AsSpan(_length)))
+        while (!value.TryCopyTo(_buffer.Span[_length..]))
         {
             Grow();
         }
@@ -83,7 +73,7 @@ public ref struct UIText
         if (value is ISpanFormattable)
         {
             int written;
-            while (!((ISpanFormattable)value).TryFormat(_buffer.AsSpan(_length), out written, format, CultureInfo.CurrentCulture))
+            while (!((ISpanFormattable)value).TryFormat(_buffer.Span[_length..], out written, format, CultureInfo.CurrentCulture))
             {
                 Grow();
             }
@@ -117,36 +107,29 @@ public ref struct UIText
             return;
         }
 
-        while (_buffer!.Length - _length < spaces)
+        while (_buffer.Length - _length < spaces)
         {
             Grow();
         }
 
         if (alignment > 0)
         {
-            _buffer.AsSpan(start, _length - start).CopyTo(_buffer.AsSpan(start + spaces));
-            _buffer.AsSpan(start, spaces).Fill(' ');
+            _buffer.Span[start.._length].CopyTo(_buffer.Span[(start + spaces)..]);
+            _buffer.Span.Slice(start, spaces).Fill(' ');
         }
         else
         {
-            _buffer.AsSpan(_length, spaces).Fill(' ');
+            _buffer.Span.Slice(_length, spaces).Fill(' ');
         }
 
         _length += spaces;
     }
 
     /// <inheritdoc/>
-    public override readonly string ToString() => _buffer is null ? _text ?? "" : new string(_buffer, 0, _length);
+    public override readonly string ToString() => _buffer.Length == 0 ? _text ?? "" : new string(Characters);
 
     /// <summary>Gives the memory back. The characters are not valid any more.</summary>
-    internal void Dispose()
-    {
-        if (_buffer is not null)
-        {
-            t_free = _buffer;
-            _buffer = null;
-        }
-    }
+    internal void Dispose() => _buffer.Dispose();
 
-    private void Grow() => Array.Resize(ref _buffer, _buffer!.Length * 2);
+    private void Grow() => _buffer.Grow(_buffer.Span[.._length], _buffer.Length * 2);
 }

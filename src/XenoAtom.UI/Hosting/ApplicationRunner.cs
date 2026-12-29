@@ -53,6 +53,12 @@ public sealed class ApplicationRunner : IDisposable
     /// <summary>Gets whether the application goes on. It ends with its last window.</summary>
     public bool IsRunning => !_ui.IsDone;
 
+    /// <summary>
+    /// Gets whether the next <see cref="Turn()"/> has something to do although nothing happens, such as a frame for a value that has changed at the end of
+    /// the last one.
+    /// </summary>
+    public bool HasWork => _ui.HasWork() || _windows.HasWork();
+
     /// <summary>Does all that is there to do, and returns.</summary>
     /// <remarks>An exception of the application comes out of this method, unless <see cref="Application.Failed"/> has a method.</remarks>
     /// <exception cref="ObjectDisposedException">The runner is disposed.</exception>
@@ -65,7 +71,7 @@ public sealed class ApplicationRunner : IDisposable
         Turn();
         while (IsRunning)
         {
-            Turn(mayBlock: !_windows.HasWork());
+            Turn(mayBlock: !HasWork);
         }
     }
 

@@ -2,7 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Buffers;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Layout;
@@ -21,13 +21,13 @@ internal readonly record struct GridCell(int Row, int Column, int RowSpan, int C
 /// exactly the natural width, and not with others that only a grid without a limit has.
 /// </para>
 /// </remarks>
-internal readonly ref struct GridLayout
+internal ref struct GridLayout
 {
     private readonly ChildSizes _sizes;
     private readonly ReadOnlySpan<Visual> _children;
-    private readonly GridCell[] _cellBuffer;
-    private readonly GridTrack[] _columnBuffer;
-    private readonly GridTrack[] _rowBuffer;
+    private PooledBuffer<GridCell> _cellBuffer;
+    private PooledBuffer<GridTrack> _columnBuffer;
+    private PooledBuffer<GridTrack> _rowBuffer;
 
     // Those of a visual that is not visible have no span.
     private readonly Span<GridCell> _cells;
@@ -42,8 +42,8 @@ internal readonly ref struct GridLayout
         _children = grid.Children;
         _columnSpacing = sizes.Round(grid.ColumnSpacing);
         _rowSpacing = sizes.Round(grid.RowSpacing);
-        _cellBuffer = ArrayPool<GridCell>.Shared.Rent(_children.Length);
-        _cells = _cellBuffer.AsSpan(0, _children.Length);
+        _cellBuffer.Rent(_children.Length);
+        _cells = _cellBuffer.Span;
         var (columnCount, rowCount) = (columns.Length, rows.Length);
         for (var i = 0; i < _children.Length; i++)
         {
@@ -60,19 +60,19 @@ internal readonly ref struct GridLayout
             rowCount = Math.Max(rowCount, cell.Row + cell.RowSpan);
         }
 
-        _columnBuffer = ArrayPool<GridTrack>.Shared.Rent(columnCount);
-        _rowBuffer = ArrayPool<GridTrack>.Shared.Rent(rowCount);
-        _columns = _columnBuffer.AsSpan(0, columnCount);
-        _rows = _rowBuffer.AsSpan(0, rowCount);
+        _columnBuffer.Rent(columnCount);
+        _rowBuffer.Rent(rowCount);
+        _columns = _columnBuffer.Span;
+        _rows = _rowBuffer.Span;
         Start(_columns, columns, isVertical: false);
         Start(_rows, rows, isVertical: true);
     }
 
     public void Dispose()
     {
-        ArrayPool<GridCell>.Shared.Return(_cellBuffer);
-        ArrayPool<GridTrack>.Shared.Return(_columnBuffer);
-        ArrayPool<GridTrack>.Shared.Return(_rowBuffer);
+        _cellBuffer.Dispose();
+        _columnBuffer.Dispose();
+        _rowBuffer.Dispose();
     }
 
     /// <summary>Gives all tracks their places.</summary>

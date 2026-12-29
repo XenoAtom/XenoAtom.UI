@@ -63,8 +63,15 @@ internal static class Snapshots
             settings.DisableRequireUniquePrefix();
         }
 
-        // From an earlier run that has failed.
-        File.Delete(GetMarkedPath(path));
+        // They can be from an earlier run that has failed.
+        foreach (var file in new[] { $"{path}.received.txt", $"{path}.received.png", GetMarkedPath(path) })
+        {
+            if (File.Exists(file))
+            {
+                File.Delete(file);
+            }
+        }
+
         using var stream = new MemoryStream();
         picture.Save(stream, PngEncodeOptions.Default);
         stream.Position = 0;
@@ -83,7 +90,16 @@ internal static class Snapshots
         }
         catch (Exception)
         {
-            MarkDifferences(path);
+            try
+            {
+                MarkDifferences(path);
+            }
+            catch (Exception exception)
+            {
+                // Such as a file that is no picture. What differs is more important.
+                Console.WriteLine($"There is no marked picture: {exception.Message}");
+            }
+
             throw;
         }
         finally

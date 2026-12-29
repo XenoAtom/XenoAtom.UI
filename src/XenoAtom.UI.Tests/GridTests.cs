@@ -249,6 +249,7 @@ public sealed partial class GridTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void NewSize_AllocatesNothing()
     {
         var probe = new Probe(10, 10);

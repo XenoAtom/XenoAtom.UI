@@ -57,6 +57,10 @@ public sealed class OverlayTests
         app.Inspector.ShowOverlay(app.Window);
         app.Turn();
         Assert.AreEqual((0, 0), Count(), "It has drawn itself, and the app nothing.");
+        app.Inspector.HideOverlay(app.Window);
+        app.Inspector.ShowOverlay(app.Window);
+        app.Turn();
+        Assert.AreEqual((0, 0), Count(), "Another overlay in the same turn is not the app either.");
         var scene = app.Window.SceneNumber;
         for (var i = 0; i < 10; i++)
         {
@@ -144,12 +148,60 @@ public sealed class OverlayTests
         Assert.IsTrue(app.Inspector.IsOverlayShown(app.Window));
         app.PressKey(Key.F12, KeyModifiers.Control);
         app.PressKey(Key.F11);
-        Assert.IsTrue(app.Inspector.IsOverlayShown(app.Window));
+        Assert.AreEqual(OverlayContent.Statistics, ((StatisticsOverlay)app.Window.Overlay!).Content);
+        app.PressKey(Key.F12);
+        Assert.AreEqual(OverlayContent.StatisticsAndVisual, ((StatisticsOverlay)app.Window.Overlay!).Content);
         app.PressKey(Key.F12);
         Assert.IsFalse(app.Inspector.IsOverlayShown(app.Window));
         app.Inspector.OverlayKey = null;
         app.PressKey(Key.F12);
         Assert.IsFalse(app.Inspector.IsOverlayShown(app.Window));
+    }
+
+    [TestMethod]
+    public void VisualUnderThePointer_IsMarked()
+    {
+        var text = new TextBlock("a text") { Margin = new InsetsF64(4) };
+        var panel = new VStack(text, new Button("Go").Id("go")).Padding(16);
+        using var app = Create(panel);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Turn();
+        var without = Screen(app);
+        var overlay = app.Window.Overlay!;
+        var version = overlay.Version;
+        var place = app.Find(Role.Text, "a text").Bounds.Center;
+        for (var i = 0; i < 20; i++)
+        {
+            app.MovePointer(new PointF64(place.X + (i % 3), place.Y));
+        }
+
+        Assert.AreEqual(version, overlay.Version, "It waits also for the pointer.");
+        app.Advance(TimeSpan.FromSeconds(10));
+        Assert.AreEqual(version + 1, overlay.Version, "One picture is enough when nothing else happens.");
+        Assert.IsFalse(BitmapComparison.Compare(without, Screen(app)).IsEqual);
+
+        // The visual goes, and nobody holds it.
+        panel.Remove(text);
+        app.Turn();
+        app.Advance(TimeSpan.FromSeconds(10));
+        app.LeavePointer();
+        app.Advance(TimeSpan.FromSeconds(10));
+        var last = (overlay.Version, app.FrameCount);
+        app.Advance(TimeSpan.FromMinutes(1));
+        Assert.AreEqual(last, (overlay.Version, app.FrameCount));
+        Assert.ThrowsExactly<ArgumentException>(() => app.Inspector.ShowOverlay(app.Window, (OverlayContent)7));
+    }
+
+    [TestMethod]
+    public void Pointer_DoesNotWakeTheStatistics()
+    {
+        using var app = Create(new Probe(50, 20));
+        app.Inspector.ShowOverlay(app.Window);
+        app.Turn();
+        var version = app.Window.Overlay!.Version;
+        app.MovePointer(new PointF64(10, 10));
+        app.Advance(TimeSpan.FromSeconds(10));
+        Assert.AreEqual(version, app.Window.Overlay!.Version);
     }
 
     [TestMethod]
@@ -162,9 +214,10 @@ public sealed class OverlayTests
     {
         var probe = new Probe(5, 5);
         using var app = new TestApplication(() => new Window("Test") { Width = width, Height = height, Content = probe });
-        app.Inspector.ShowOverlay(app.Window);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
         for (var i = 0; i < 5; i++)
         {
+            app.MovePointer(new PointF64(i, i));
             Change(probe);
             app.Resize(new SizeF64(width + i, height + i));
             app.Advance(TimeSpan.FromSeconds(1));

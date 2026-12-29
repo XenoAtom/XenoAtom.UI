@@ -85,15 +85,17 @@ public sealed partial class TestingMeasureTests
         var work = app.CountWork(() => app.Application.Show(new Window("Second") { Content = "Text" }));
         Assert.AreEqual((1, 1), (work.Scenes, work.Frames), $"{work}");
         Assert.IsGreaterThan(0, work.Measured);
-        var failure = Assert.ThrowsExactly<TestFailedException>(() => app.CountWork(() =>
+
+        // More than the log keeps.
+        var many = app.CountWork(() =>
         {
             var window = app.FindWindow("Second");
             for (var i = 0; i < 1001; i++)
             {
                 window.Resize(new SizeF64(100 + i % 2, 100));
             }
-        }));
-        Assert.Contains("Window", failure.Message);
+        });
+        Assert.AreEqual((1001, 1001), (many.Scenes, many.RecordedGroups), $"{many}");
     }
 
     [TestMethod]

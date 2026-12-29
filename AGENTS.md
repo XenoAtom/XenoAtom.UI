@@ -65,6 +65,7 @@ All tests must pass and docs must be updated before submitting.
 ## Performance / AOT / Trimming
 
 - **No managed allocation in the steady state** of layout, rendering, input and animation. Tests check it with `GC.GetAllocatedBytesForCurrentThread()`.
+- **Temporary arrays** of values without references come from `PooledBuffer<T>` (`src/XenoAtom.UI/Helpers/`). It rents them as bytes from `ArrayPool<byte>.Shared`, the one pool that all code shares, and each thread keeps some of its arrays. So no `new T[]`, no `ArrayPool<T>` of another type, and no array in a `[ThreadStatic]` field. A short one with a fixed limit is a `stackalloc`. Only references need an `ArrayPool<T>` of their own, and are cleared when they go back.
 - **Nothing runs while nothing changes:** no timer and no frame.
 - **Measure.** A change for speed comes with a benchmark before and after, on a hot path that somebody uses. Leave out what does not help.
 - No reflection, and no warning about trimming or NativeAOT.
