@@ -90,6 +90,30 @@ public sealed class FixedFunctionAnalyzerTests
             messages);
     }
 
+    /// <summary>A structure of the app can hold a state, and read it when it becomes a number.</summary>
+    [TestMethod]
+    public async Task StructureOfTheApp_IsNotReported()
+    {
+        await AnalyzerTest.VerifyAsync(new FixedFunctionAnalyzer(), """
+            public sealed class Box { public double Current { get; set; } public static implicit operator double(Box box) => box.Current; }
+
+            public readonly struct Doubled(State<double> source)
+            {
+                private readonly State<double> _source = source;
+                public static implicit operator double(Doubled value) => value._source.Value * 2;
+            }
+
+            public static class Program
+            {
+                public static void Build(Box box, State<double> width)
+                {
+                    new Button("a").Width(() => box);
+                    new Button("b").Width(() => new Doubled(width));
+                }
+            }
+            """);
+    }
+
     private static string Program(string code) => $$"""
         public sealed partial class Dial : Visual
         {

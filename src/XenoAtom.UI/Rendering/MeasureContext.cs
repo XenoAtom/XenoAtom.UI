@@ -14,8 +14,9 @@ public readonly ref struct MeasureContext
     // Which of its answers the visual makes now.
     private readonly int _index;
 
-    internal MeasureContext(Visual visual, LayoutConstraints constraints, TextKind textKind, int index)
+    internal MeasureContext(Visual visual, LayoutConstraints constraints, TextKind textKind, int index, SizeF64 minSize = default)
     {
+        MinSize = minSize;
         _visual = visual;
         _index = index;
         Constraints = constraints;
@@ -24,6 +25,12 @@ public readonly ref struct MeasureContext
 
     /// <summary>Gets the room that there is.</summary>
     public LayoutConstraints Constraints { get; }
+
+    /// <summary>
+    /// Gets the size that the visual gets at least, from its <c>Width</c>, <c>MinWidth</c> and so on. The framework makes the answer that large itself. Only
+    /// one who says where a text stands in there needs it, such as a button with its text in the middle.
+    /// </summary>
+    public SizeF64 MinSize { get; }
 
     /// <summary>Gets the kind of text that the visual around gives.</summary>
     public TextKind TextKind { get; }
@@ -128,5 +135,5 @@ public readonly ref struct MeasureContext
     internal MeasureContext Deflate(InsetsF64 insets) => With(Constraints.Deflate(insets));
 
     /// <summary>Gets the same with other constraints.</summary>
-    internal MeasureContext With(LayoutConstraints constraints) => new(_visual, constraints, TextKind, _index);
+    internal MeasureContext With(LayoutConstraints constraints, SizeF64 minSize = default) => new(_visual, constraints, TextKind, _index, minSize);
 }

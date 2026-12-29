@@ -28,14 +28,14 @@ public partial class Visual
 
     /// <summary>
     /// Gets or sets the width, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a width neither
-    /// grows nor shrinks.
+    /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
     [Bindable]
     public partial double Width { get; set; }
 
     /// <summary>
     /// Gets or sets the height, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a height neither
-    /// grows nor shrinks.
+    /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
     [Bindable]
     public partial double Height { get; set; }
@@ -218,6 +218,23 @@ public partial class Visual
         }
     }
 
+    /// <summary>
+    /// Frees the answers of the visuals in this one that only answers without a use hold, from the window down. This is work, and only somebody with
+    /// very many questions needs it.
+    /// </summary>
+    private void ForgetUnusedAnswers()
+    {
+        PlaceParent?.ForgetUnusedAnswers();
+        foreach (var measure in _measures.AsSpan())
+        {
+            if (measure.Askers == 0)
+            {
+                measure.Forget();
+                ForgetAnswersFor(measure.Index);
+            }
+        }
+    }
+
     /// <summary>Asks for the size with the margin.</summary>
     /// <param name="constraints">The room for it.</param>
     /// <param name="text">The kind for a text that has none of its own, or <see langword="null"/> for the one of the last question.</param>
@@ -232,12 +249,21 @@ public partial class Visual
         var kind = text ?? InheritedText;
         if (kind != InheritedText)
         {
-            // An answer for this kind can be there from before, and then nothing else tells the arrange run.
+            // No run has read it, so the answers for this kind from before are not right any more: those in this visual have the other kind now.
             InheritedText = kind;
             InvalidateArrange();
+            foreach (var measure in _measures.AsSpan())
+            {
+                measure.Forget();
+            }
         }
 
         constraints = new LayoutConstraints(RoundUp(constraints.MaxWidth, window.Scale), RoundUp(constraints.MaxHeight, window.Scale));
+        if (_measures.Count == MeasureRun.NoAsker)
+        {
+            PlaceParent?.ForgetUnusedAnswers();
+        }
+
         MeasureRun? free = null;
         foreach (var measure in _measures.AsSpan())
         {
@@ -283,8 +309,8 @@ public partial class Visual
         var constraints = context.RoundUp(new LayoutConstraints(
             Math.Clamp(hasWidth ? width : room.MaxWidth, minWidth, maxWidth),
             Math.Clamp(hasHeight ? height : room.MaxHeight, minHeight, maxHeight)));
-        var hints = OnMeasure(context.With(constraints));
-        var min = SizeF64.Max(hints.Min, new SizeF64(minWidth, minHeight));
+        var hints = OnMeasure(context.With(constraints, new SizeF64(hasWidth ? constraints.MaxWidth : minWidth, hasHeight ? constraints.MaxHeight : minHeight)));
+        var min = SizeF64.Min(SizeF64.Max(hints.Min, new SizeF64(minWidth, minHeight)), new SizeF64(maxWidth, maxHeight));
         var max = SizeF64.Max(SizeF64.Min(hints.Max, new SizeF64(maxWidth, maxHeight)), min);
         var natural = context.RoundUp(new SizeF64(
             hasWidth ? constraints.MaxWidth : Math.Clamp(hints.Natural.Width, min.Width, max.Width),
@@ -306,9 +332,14 @@ public partial class Visual
             Baseline = hints.Baseline is { } baseline ? context.Round(baseline) : null,
         }.Inflate(margin);
 
-        // A value that is not a number is like one that nobody has set.
-        static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
     }
+
+    // A value that is not a number is like one that nobody has set.
+    private static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
+
+    /// <summary>Gets the length that the app has asked for, so that it wins over the room: the fixed one, or else the smallest one.</summary>
+    private static double GetFixed(double length, double min, double max)
+        => double.IsNaN(length) ? GetMin(min) : Math.Clamp(length, GetMin(min), GetMax(max, GetMin(min)));
 
     private static double GetMax(double value, double min) => double.IsNaN(value) ? double.PositiveInfinity : Math.Max(value, min);
 
@@ -385,8 +416,8 @@ public partial class Visual
             left + margin.Left,
             room.Width - margin.Size.Width,
             hints.Natural.Width - margin.Size.Width,
-            fillsWidth ? GetMax(MaxWidth, 0) : hints.Max.Width - margin.Size.Width,
-            MinWidth,
+            fillsWidth ? RoundUp(GetMax(MaxWidth, 0), scale) : hints.Max.Width - margin.Size.Width,
+            GetFixed(Width, MinWidth, MaxWidth),
             horizontal switch
             {
                 HorizontalAlignment.Center => .5,
@@ -399,8 +430,8 @@ public partial class Visual
             top + margin.Top,
             room.Height - margin.Size.Height,
             hints.Natural.Height - margin.Size.Height,
-            fillsHeight ? GetMax(MaxHeight, 0) : hints.Max.Height - margin.Size.Height,
-            MinHeight,
+            fillsHeight ? RoundUp(GetMax(MaxHeight, 0), scale) : hints.Max.Height - margin.Size.Height,
+            GetFixed(Height, MinHeight, MaxHeight),
             vertical switch
             {
                 VerticalAlignment.Center => .5,

@@ -31,24 +31,35 @@ public sealed class InspectionThreadTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
     public void Log_AllocatesNothingOnBothThreads()
     {
         var probe = new Probe(50, 50);
         using var app = new RunningApplication(() => new Window("Test") { Content = probe });
         var frames = app.Get(static () => AppInspector.Get(Application.Current).Frames);
         Change(50);
-        using var listening = app.Get(frames.Listen);
-        Change(200);
-        var statistics = frames.GetStatistics(app.Window, s_timeout);
-        Assert.AreEqual(200, statistics.Scenes);
-        Assert.AreEqual(200, statistics.Frames + statistics.ReplacedScenes);
-        Assert.AreEqual(0, statistics.AllocatedByUpdates);
-        Assert.AreEqual(0, statistics.AllocatedByFrames);
-        app.Get(() =>
+        var listening = app.Get(frames.Listen);
+        try
         {
-            listening.Dispose();
-            return true;
-        });
+            Change(200);
+
+            // The platform counts a frame while it shows it, and its entry comes after that.
+            var statistics = frames.GetStatistics(app.Window, s_timeout);
+            Assert.IsTrue(SpinWait.SpinUntil(
+                () => (statistics = frames.GetStatistics(app.Window, s_timeout)).Frames + statistics.ReplacedScenes == 200, s_timeout), $"{statistics}");
+            Assert.AreEqual(200, statistics.Scenes);
+            Assert.AreEqual(0, statistics.AllocatedByUpdates);
+            Assert.AreEqual(0, statistics.AllocatedByFrames);
+        }
+        finally
+        {
+            // Only the UI thread can end it. A "using" would end it here, and its exception would hide the one of the test.
+            app.Get(() =>
+            {
+                listening.Dispose();
+                return true;
+            });
+        }
 
         void Change(int count)
         {
