@@ -33,6 +33,8 @@ jobs:
           global-json-file: src/global.json
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
+      - run: ../eng/native/check.sh
+        if: matrix.os == 'macos-latest'
 
   build:
     permissions:

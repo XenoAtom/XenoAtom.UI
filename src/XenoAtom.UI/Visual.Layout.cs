@@ -410,11 +410,7 @@ public partial class Visual
             scale);
         Position = Parent!.Mirror(x, y, width);
         Size = new SizeF64(width, height);
-        if (_arrange!.IsInvalid)
-        {
-            // It is new, or was not visible.
-            Window!.Queue.Enqueue(_arrange);
-        }
+        _arrange!.Start();
     }
 
     internal void Record(DrawContext context) => OnRender(context);

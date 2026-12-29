@@ -45,6 +45,29 @@ public sealed class DetailsTests
     }
 
     [TestMethod]
+    public void AHiddenVisual_HasDetailsToo()
+    {
+        var button = new Button("Save");
+        var panel = new VStack(button) { IsVisible = false };
+        using var app = new TestApplication(() => new Window("Test") { Content = panel });
+        Check();
+        panel.IsVisible = true;
+        app.Turn();
+        Assert.AreEqual(button.Size, app.Inspector.GetDetails(app.Inspector.GetNode(button))!.VisibleBounds.Size);
+        panel.IsVisible = false;
+        app.Turn();
+        Check();
+
+        void Check()
+        {
+            var details = app.Inspector.GetDetails(app.Inspector.GetNode(button))!;
+            Assert.IsFalse(details.Node.IsVisible);
+            Assert.AreEqual(default, details.VisibleBounds);
+            Assert.IsNotEmpty(details.Properties);
+        }
+    }
+
+    [TestMethod]
     public void Properties_AreReadAndSetByName()
     {
         var button = new Button("Save");

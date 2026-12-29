@@ -39,10 +39,14 @@ internal sealed class RandomWorld
         ("ClipToBounds", 2, static (visual, value) => visual.ClipToBounds = value == 1),
         ("IsEnabled", 2, static (visual, value) => visual.IsEnabled = value == 0),
         ("FlowDirection", 3, static (visual, value) => visual.FlowDirection = (FlowDirection)value),
+        ("Place", 40, static (visual, value) => SetPlace(visual.Parent as Panel, visual, value)),
         ("Theme", 4, static (visual, value) => visual.Use(s_themes[value])),
         ("ButtonStyle", 20, static (visual, value) => visual.Use(new ButtonStyle { Height = 10 + value })),
         ("Skin", 2, static (visual, value) => visual.Use(value == 0 ? new Skin() : new DraftSkin())),
     ];
+
+    /// <summary>Gets the number of the property that says where a visual is in its panel.</summary>
+    public static int PlaceProperty { get; } = Array.FindIndex(s_properties, static property => property.Name == "Place");
 
     private RandomNode _root = new(0);
     private SizeF64 _size = new(300, 300);
@@ -95,6 +99,20 @@ internal sealed class RandomWorld
         }
     }
 
+    /// <summary>Gives a visual a place in a panel that has some.</summary>
+    public static void SetPlace(Panel? panel, Visual visual, int value)
+    {
+        switch (panel)
+        {
+            case Grid grid:
+                grid.Cell(value % 4, value / 4 % 5, 1 + (value / 20), 1 + (value % 3 / 2), visual);
+                break;
+            case DockLayout dock:
+                _ = (value % 5) switch { 0 => dock.Center(visual), 1 => dock.Left(visual), 2 => dock.Top(visual), 3 => dock.Right(visual), _ => dock.Bottom(visual) };
+                break;
+        }
+    }
+
     /// <summary>What only one type has.</summary>
     private static void SetOwn(Visual visual, int value)
     {
@@ -105,6 +123,13 @@ internal sealed class RandomWorld
                 break;
             case HStack stack:
                 (stack.Spacing, stack.Padding) = (value * 1.3, new InsetsF64(0, value * .9));
+                break;
+            case WrapStack stack:
+                (stack.Spacing, stack.LineSpacing, stack.IsVertical) = (value * 1.3, value, value % 2 == 1);
+                break;
+            case Grid grid:
+                (grid.ColumnSpacing, grid.RowSpacing) = (value, value * .7);
+                grid.Columns([.. Enumerable.Range(0, value % 4).Select(i => (i + value) % 3 == 0 ? Track.Auto : Track.Share(1 + i))]);
                 break;
             case Panel panel:
                 panel.Padding = new InsetsF64(value);
@@ -129,8 +154,9 @@ internal sealed class RandomNode(int kind)
     public const int Own = 0;
 
     private const int FirstStructure = 7;
+    private const int LastStructure = 11;
 
-    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate", "If", "ComputedVisual", "Component", "ForEach", "ForEach in a row"];
+    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate", "If", "ComputedVisual", "Component", "ForEach", "ForEach in a row", "Grid", "DockLayout", "WrapStack"];
 
     private readonly SortedDictionary<int, (Action<Visual, int> Set, int Value)> _properties = [];
 
@@ -150,7 +176,9 @@ internal sealed class RandomNode(int kind)
 
     public bool HasChildren => kind is not (3 or 4 or 5);
 
-    private bool IsList => kind >= 10;
+    private bool IsStructure => kind is >= FirstStructure and <= LastStructure;
+
+    private bool IsList => kind is 10 or 11;
 
     public static string GetName(int kind) => s_names[kind];
 
@@ -196,11 +224,14 @@ internal sealed class RandomNode(int kind)
             }),
             9 => new RandomComponent(() => _panel = CreateStack()),
             10 => new ForEach<RandomNode, RandomNode>(_items, static node => node, static node => node.Value.Create()),
+            12 => _panel = CreateGrid(),
+            13 => _panel = Place(new DockLayout()),
+            14 => _panel = new WrapStack(CreateChildren()),
             _ => new ForEach<RandomNode, RandomNode>(() => _items.Where(_ => _own.Value != 1), static node => node, static node => node.Value.Create(), new HStack { Spacing = 3 }),
         };
         foreach (var (place, (set, value)) in _properties)
         {
-            if (place != Own || kind < FirstStructure)
+            if (place != Own || !IsStructure)
             {
                 set(_visual, value);
             }
@@ -216,6 +247,7 @@ internal sealed class RandomNode(int kind)
         if (!IsList)
         {
             _panel?.Insert(index, child.Create());
+            child.SetPlace(_panel);
         }
     }
 
@@ -240,13 +272,14 @@ internal sealed class RandomNode(int kind)
             var visual = panel.Children[from];
             panel.Remove(visual);
             panel.Insert(to, visual);
+            child.SetPlace(panel);
         }
     }
 
     public void Set(int place, Action<Visual, int> set, int value)
     {
         _properties[place] = (set, value);
-        if (place == Own && kind >= FirstStructure)
+        if (place == Own && IsStructure)
         {
             _own.Value = value;
         }
@@ -254,6 +287,27 @@ internal sealed class RandomNode(int kind)
         {
             set(_visual, value);
         }
+    }
+
+    /// <summary>Says where the visual is in a panel that has places.</summary>
+    private void SetPlace(Panel? panel)
+    {
+        var place = _properties.TryGetValue(RandomWorld.PlaceProperty, out var property) ? property.Value : 0;
+        RandomWorld.SetPlace(panel, _visual!, place);
+    }
+
+    private Grid CreateGrid() => Place(new Grid { ColumnSpacing = 2 }.Columns(Track.Auto, Track.Share(1), Track.Share(2).Min(10).Max(70)).Rows(Track.Share(1), Track.Fixed(13.3)));
+
+    private T Place<T>(T panel)
+        where T : Panel
+    {
+        foreach (var child in Children)
+        {
+            panel.Add(child.Create());
+            child.SetPlace(panel);
+        }
+
+        return panel;
     }
 
     // A structure calls this in its run, and must not depend on the list of the model.
