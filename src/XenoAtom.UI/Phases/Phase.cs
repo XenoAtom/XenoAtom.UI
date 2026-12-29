@@ -7,6 +7,9 @@ namespace XenoAtom.UI.Phases;
 /// <summary>What the UI thread does for a frame, in this order. A run of a later phase never runs before one of an earlier phase.</summary>
 internal enum Phase
 {
+    /// <summary>Adds and removes visuals, those around first.</summary>
+    Build,
+
     /// <summary>Asks the visuals for their sizes, those deep in the tree first.</summary>
     Measure,
 

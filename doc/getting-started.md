@@ -97,3 +97,45 @@ var row = new HStack(
 ```
 
 `Grow` counts in the direction of the stack. In the other direction, use `Stretch`.
+
+## Visuals that come and go
+
+The function that builds a window runs once. These visuals change the tree later:
+
+```csharp
+var isOpen = new State<bool>(false);
+var details = new If(isOpen, () => new Details(), () => "Nothing is selected");
+
+var services = new BindableList<Service>();
+var rows = new ForEach<Service, string>(services, s => s.Name, s => new TextBlock(() => $"{s.Value.Name}: {s.Value.Memory}"));
+
+var log = new State<object?>(null);
+var text = new ComputedVisual(() => log.Value switch
+{
+    null => "Loading…",
+    Exception e => new TextBlock(e.Message),
+    var value => new TextBlock($"{value}"),
+});
+```
+
+- **`If`** makes a visual each time it is shown. With `.KeepsContent(true)` it keeps the old one, with all that the user has done in it. To hide something that is always there, `IsVisible` is simpler.
+- **`ForEach`** needs a key that is different for each item. The visual of a key stays as long as the key is in the list. A new order only moves it. The visual gets its item as a `State<T>`, so read `s.Value` in a function: then another item with the same key changes the text. By default the visuals are below each other, and a last argument such as `new HStack()` puts them somewhere else.
+- **`ComputedVisual`** makes its visual again whenever something changes that its function has read. Read there only what decides which visual it is.
+
+For the layout, the content stands there as if it were in the panel itself. Without a content there is no room and no spacing.
+
+A **`Component`** gives a part of a window a name and properties of its own:
+
+```csharp
+public sealed partial class ServiceRow : Component
+{
+    [Bindable]
+    public partial string? Title { get; set; }
+
+    protected override Visual Build() => new HStack(
+        new TextBlock(() => Title),
+        new Button("Stop")).Spacing(8);
+}
+```
+
+`Build` runs once, when the component comes into a window for the first time.

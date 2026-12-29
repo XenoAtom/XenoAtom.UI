@@ -98,6 +98,12 @@ public partial class Visual
     }
 
     /// <summary>
+    /// Gets whether this visual takes no part in the layout: it is not visible, or it is a <see cref="Controls.Structure"/> with nothing in it. A panel
+    /// gives it no room and no spacing.
+    /// </summary>
+    public bool IsCollapsed => !IsVisible || IsEmpty;
+
+    /// <summary>
     /// Gets or sets whether what is in this visual ends at its edges. What is cut off is not drawn, and the pointer does not find it.
     /// </summary>
     [Bindable]
@@ -159,6 +165,12 @@ public partial class Visual
             context.Draw(child);
         }
     }
+
+    /// <summary>Gets whether this is a structure with nothing in it.</summary>
+    private protected virtual bool IsEmpty => false;
+
+    /// <summary>Gets whether this is a structure: its content stands in its place as if it were there itself.</summary>
+    internal virtual bool HasContentOnly => false;
 
     /// <summary>Gets the kind of text of the last question. It does not depend on the constraints, so all answers in use have the same.</summary>
     internal TextKind InheritedText { get; private set; }
@@ -246,7 +258,7 @@ public partial class Visual
 
     internal SizeHints MeasureWithMargin(MeasureContext context)
     {
-        if (!IsVisible)
+        if (IsCollapsed)
         {
             return default;
         }
@@ -285,27 +297,29 @@ public partial class Visual
 
         // A value that is not a number is like one that nobody has set.
         static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
-
-        static double GetMax(double value, double min) => double.IsNaN(value) ? double.PositiveInfinity : Math.Max(value, min);
     }
+
+    private static double GetMax(double value, double min) => double.IsNaN(value) ? double.PositiveInfinity : Math.Max(value, min);
 
     /// <summary>Gets how a panel can change the length of this visual.</summary>
     /// <param name="hints">Its answer.</param>
     /// <param name="isVertical">The direction of the panel.</param>
     internal FlexItem GetFlexItem(in SizeHints hints, bool isVertical)
     {
-        if (!double.IsNaN(isVertical ? Height : Width))
-        {
-            var length = isVertical ? hints.Natural.Height : hints.Natural.Width;
-            return new FlexItem(length, length, length, 0, 0);
-        }
-
-        var (grow, shrink) = (GetShare(Grow), GetShare(Shrink));
+        var (grow, shrink) = GetShares(isVertical);
         return isVertical
-            ? new FlexItem(hints.Min.Height, hints.Natural.Height, hints.Max.Height, grow ?? hints.GrowY, shrink ?? hints.ShrinkY)
-            : new FlexItem(hints.Min.Width, hints.Natural.Width, hints.Max.Width, grow ?? hints.GrowX, shrink ?? hints.ShrinkX);
+            ? new FlexItem(hints.Min.Height, hints.Natural.Height, hints.Max.Height, Choose(grow, hints.GrowY), Choose(shrink, hints.ShrinkY))
+            : new FlexItem(hints.Min.Width, hints.Natural.Width, hints.Max.Width, Choose(grow, hints.GrowX), Choose(shrink, hints.ShrinkX));
 
-        static double? GetShare(double value) => double.IsNaN(value) ? null : Math.Clamp(value, 0, float.MaxValue);
+        static double Choose(double value, double other) => double.IsNaN(value) ? other : Math.Clamp(value, 0, float.MaxValue);
+    }
+
+    /// <summary>Gets <see cref="Grow"/> and <see cref="Shrink"/> as they count in one direction. <see cref="double.NaN"/> leaves it to the hints.</summary>
+    internal virtual (double Grow, double Shrink) GetShares(bool isVertical) => double.IsNaN(isVertical ? Height : Width) ? (Grow, Shrink) : (0, 0);
+
+    /// <summary>For a structure: says what <see cref="HorizontalAlignment.Auto"/> means for its content.</summary>
+    internal virtual void SetDefaultAlignment(HorizontalAlignment horizontal, VerticalAlignment vertical)
+    {
     }
 
     internal void ArrangeChildren(ArrangeContext context) => OnArrange(context);
@@ -321,24 +335,30 @@ public partial class Visual
         var (left, top) = (Round(slot.Left, scale), Round(slot.Top, scale));
         var room = new SizeF64(Math.Max(0, Round(slot.Right, scale) - left), Math.Max(0, Round(slot.Bottom, scale) - top));
         var hints = Measure(new LayoutConstraints(room), text: null, MeasureRun.ArrangeAsker);
-        if (!IsVisible)
+        if (IsCollapsed)
         {
             (Position, Size) = (new PointF64(left, top), default);
             return;
         }
 
+        // A structure takes the whole place, and its content stands in there as it would without the structure.
+        SetDefaultAlignment(defaultHorizontal, defaultVertical);
         var margin = Round(Margin, scale);
+        var fillsWidth = HasContentOnly && HorizontalAlignment == HorizontalAlignment.Auto;
+        var fillsHeight = HasContentOnly && VerticalAlignment == VerticalAlignment.Auto;
         var horizontal = HorizontalAlignment is var h and not HorizontalAlignment.Auto ? h
+            : fillsWidth ? HorizontalAlignment.Stretch
             : hints.GrowX > 0 ? HorizontalAlignment.Stretch
             : defaultHorizontal;
         var vertical = VerticalAlignment is var v and not VerticalAlignment.Auto ? v
+            : fillsHeight ? VerticalAlignment.Stretch
             : hints.GrowY > 0 ? VerticalAlignment.Stretch
             : defaultVertical;
         var (x, width) = Place(
             left + margin.Left,
             room.Width - margin.Size.Width,
             hints.Natural.Width - margin.Size.Width,
-            hints.Max.Width - margin.Size.Width,
+            fillsWidth ? GetMax(MaxWidth, 0) : hints.Max.Width - margin.Size.Width,
             MinWidth,
             horizontal switch
             {
@@ -352,7 +372,7 @@ public partial class Visual
             top + margin.Top,
             room.Height - margin.Size.Height,
             hints.Natural.Height - margin.Size.Height,
-            hints.Max.Height - margin.Size.Height,
+            fillsHeight ? GetMax(MaxHeight, 0) : hints.Max.Height - margin.Size.Height,
             MinHeight,
             vertical switch
             {

@@ -23,7 +23,7 @@ internal static class StackLayout
         foreach (var child in children)
         {
             var hints = context.Measure(child, Join(double.PositiveInfinity, across, isVertical));
-            if (!child.IsVisible)
+            if (child.IsCollapsed)
             {
                 continue;
             }
@@ -54,7 +54,7 @@ internal static class StackLayout
             (natural, naturalAcross, minAcross) = (0, 0, 0);
             for (var i = 0; i < children.Length; i++)
             {
-                if (children[i].IsVisible)
+                if (!children[i].IsCollapsed)
                 {
                     natural += buffer.Lengths[i];
                     AddAcross(context.Measure(children[i], Join(buffer.Lengths[i], across, isVertical)));
@@ -96,7 +96,7 @@ internal static class StackLayout
         foreach (var child in children)
         {
             var item = GetItem(child, context.Measure(child, Join(double.PositiveInfinity, across, isVertical)), isVertical);
-            if (child.IsVisible)
+            if (!child.IsCollapsed)
             {
                 count++;
                 natural += item.Natural;
@@ -132,12 +132,12 @@ internal static class StackLayout
                 context.Arrange(child, new RectF64(start, area.Top, start + length, area.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Center);
             }
 
-            start += child.IsVisible ? length + spacing : 0;
+            start += child.IsCollapsed ? 0 : length + spacing;
         }
     }
 
     private static FlexItem GetItem(Visual child, in SizeHints hints, bool isVertical)
-        => child.IsVisible ? child.GetFlexItem(hints, isVertical) : default;
+        => child.IsCollapsed ? default : child.GetFlexItem(hints, isVertical);
 
     private static LayoutConstraints Join(double along, double across, bool isVertical)
         => isVertical ? new LayoutConstraints(across, along) : new LayoutConstraints(along, across);
