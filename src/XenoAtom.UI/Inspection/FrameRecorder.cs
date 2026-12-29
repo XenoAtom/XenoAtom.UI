@@ -1,0 +1,50 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>
+/// Hears what an application does for its frames. Only <see cref="FrameLog"/> creates one, so an application that never asks for the log does not
+/// contain it: the rest of the framework knows this class alone.
+/// </summary>
+internal abstract class FrameRecorder
+{
+    /// <summary>Called on the UI thread before the runs of a frame.</summary>
+    public abstract void BeginFlush();
+
+    /// <summary>Called on the UI thread after them, when none has failed.</summary>
+    public abstract void EndFlush();
+
+    /// <summary>Called on the UI thread when a window opens.</summary>
+    public abstract WindowFrameRecorder Open(Window window);
+}
+
+/// <summary>Hears what happens for the frames of one window.</summary>
+internal abstract class WindowFrameRecorder
+{
+    /// <summary>Called on the UI thread when a visual is measured.</summary>
+    /// <param name="isAsked">Whether the visual around it asks. Otherwise something has changed that the visual has read.</param>
+    public abstract void Measured(bool isAsked);
+
+    /// <summary>Called on the UI thread when a visual gives those in it their places, or would if there were some.</summary>
+    public abstract void Arranged(Visual visual);
+
+    /// <summary>Called on the UI thread when a group is recorded.</summary>
+    public abstract void Recorded();
+
+    /// <summary>Called on the UI thread when a group comes into a scene, recorded now or before.</summary>
+    public abstract void Added();
+
+    /// <summary>Called on the UI thread when the window thread has got a scene.</summary>
+    public abstract void Published(long scene);
+
+    /// <summary>Called on the window thread before it draws a scene.</summary>
+    public abstract void BeginFrame(long scene);
+
+    /// <summary>Called on the window thread before it gives the frame to the window system.</summary>
+    public abstract void BeginPresent();
+
+    /// <summary>Called on the window thread after this.</summary>
+    public abstract void EndFrame(bool isShown);
+}

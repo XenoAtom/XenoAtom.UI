@@ -150,6 +150,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         try
         {
             var scene = Scenes.Front;
+            var frames = window.Frames;
+            frames?.BeginFrame(scene.Number);
             _frame.Clear();
             foreach (ref readonly var node in scene.Nodes)
             {
@@ -157,7 +159,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
 
             NeedsFrame = false;
-            NeedsFrame |= platformWindow.Present(_frame, scene.Background) == PresentResult.Again;
+            frames?.BeginPresent();
+            var result = platformWindow.Present(_frame, scene.Background);
+            frames?.EndFrame(isShown: result == PresentResult.Shown);
+            NeedsFrame = result == PresentResult.Again;
         }
         finally
         {

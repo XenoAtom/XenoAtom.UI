@@ -22,11 +22,14 @@ internal sealed class Scene
     /// <summary>Gets the number of the <see cref="Hosting.WindowMetrics"/> for which the layout was made.</summary>
     public long MetricsVersion { get; private set; }
 
+    /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
+    public long Number { get; private set; }
+
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
 
     /// <summary>Starts a new scene in the memory of an old one.</summary>
-    public void Reset(Color background, long metricsVersion)
+    public void Reset(Color background, long metricsVersion, long number)
     {
         foreach (ref readonly var node in _nodes.AsSpan())
         {
@@ -36,6 +39,7 @@ internal sealed class Scene
         _nodes.Clear();
         Background = background;
         MetricsVersion = metricsVersion;
+        Number = number;
     }
 
     public void Add(Segment segment, PointF64 offset)

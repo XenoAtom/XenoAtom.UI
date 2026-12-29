@@ -1,0 +1,43 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>What the frames of a window cost in some time. See <see cref="FrameLog.GetStatistics"/>.</summary>
+/// <remarks>A window with nothing to show draws no frames, so all numbers can be 0.</remarks>
+public readonly record struct FrameStatistics
+{
+    /// <summary>Gets the number of frames that the window system has taken. A scene can have more than one.</summary>
+    public int Frames { get; init; }
+
+    /// <summary>Gets the number of frames that were drawn, but could not be shown, for example because the window was minimized or has changed meanwhile.</summary>
+    public int HiddenFrames { get; init; }
+
+    /// <summary>Gets the time of the frames on the window thread: <see cref="DrawTime"/> and <see cref="PresentTime"/> together.</summary>
+    public TimeDistribution FrameTime { get; init; }
+
+    /// <summary>Gets the time for putting the pictures of the scene together.</summary>
+    public TimeDistribution DrawTime { get; init; }
+
+    /// <summary>Gets the time in the window system, which draws the frame and shows it. When it waits for the display, this counts too.</summary>
+    public TimeDistribution PresentTime { get; init; }
+
+    /// <summary>Gets the number of scenes that the UI thread has made.</summary>
+    public int Scenes { get; init; }
+
+    /// <summary>Gets the number of scenes that were never drawn, because a newer one came first.</summary>
+    public int ReplacedScenes { get; init; }
+
+    /// <summary>Gets the time of the updates on the UI thread. See <see cref="UpdateStatistics.Time"/>.</summary>
+    public TimeDistribution UpdateTime { get; init; }
+
+    /// <summary>Gets the newest update, or <see langword="null"/> when there was none.</summary>
+    public UpdateStatistics? LastUpdate { get; init; }
+
+    /// <summary>Gets the managed memory that the UI thread allocated for all updates, in bytes.</summary>
+    public long AllocatedByUpdates { get; init; }
+
+    /// <summary>Gets the managed memory that the window thread allocated for all frames, in bytes. The window system of the application is part of it.</summary>
+    public long AllocatedByFrames { get; init; }
+}

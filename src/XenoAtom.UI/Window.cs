@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
@@ -20,6 +21,7 @@ public sealed partial class Window : Visual
     private GroupRun? _groups;
     private Run? _titleRun;
     private bool _isSceneInvalid;
+    private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
     /// <param name="title">The title.</param>
@@ -60,6 +62,16 @@ public sealed partial class Window : Visual
     public Application? Application { get; private set; }
 
     internal RunQueue Queue => Application!.Queue;
+
+    /// <summary>Gets the number of the last scene that the window thread has got, or 0.</summary>
+    internal long SceneNumber { get; private set; }
+
+    /// <summary>Gets or sets who writes down what the scenes and frames of this window cost, while somebody listens. Both threads read it.</summary>
+    internal WindowFrameRecorder? Frames
+    {
+        get => _frames;
+        set => _frames = value;
+    }
 
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
@@ -112,6 +124,7 @@ public sealed partial class Window : Visual
             throw;
         }
 
+        Frames = application.Frames?.Open(this);
         _groups = new GroupRun(this);
         Queue.Enqueue(_groups);
         _titleRun = Queue.Add(() => View?.SetTitle(Title));
@@ -124,7 +137,7 @@ public sealed partial class Window : Visual
         _titleRun?.Dispose();
         (_groups, _titleRun) = (null, null);
         Detach();
-        (Application, View) = (null, null);
+        (Application, View, Frames) = (null, null, null);
         IsActive = false;
     }
 
@@ -154,9 +167,10 @@ public sealed partial class Window : Visual
 
         _isSceneInvalid = false;
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.MetricsVersion);
+        scene.Reset(Group.Background, view.MetricsVersion, ++SceneNumber);
         Group.AddTo(scene);
         view.Publish();
+        Frames?.Published(SceneNumber);
     }
 
     /// <summary>Takes a visual out of all that the window knows of it.</summary>

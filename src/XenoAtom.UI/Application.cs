@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Text;
 
@@ -69,6 +70,12 @@ public sealed class Application
     internal StyleScope Scope { get; } = new();
 
     internal TextService Texts { get; } = new();
+
+    /// <summary>Gets or sets the only clock of the application.</summary>
+    internal TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
+    /// <summary>Gets or sets who writes down what each frame costs, while somebody listens.</summary>
+    internal FrameRecorder? Frames { get; set; }
 
     /// <summary>Runs an application, until its last window is closed.</summary>
     /// <param name="platform">The window system, such as <c>Desktop.Vulkan</c>. It is disposed at the end.</param>
@@ -202,7 +209,10 @@ public sealed class Application
     /// <summary>Runs what has changed, and gives the new pictures to the window thread.</summary>
     internal void Frame()
     {
+        var frames = Frames;
+        frames?.BeginFlush();
         Queue.Flush();
+        frames?.EndFlush();
         foreach (var window in _windows)
         {
             window.Publish();

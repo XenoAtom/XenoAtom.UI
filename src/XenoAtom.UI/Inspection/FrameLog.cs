@@ -1,0 +1,342 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Buffers;
+using System.Diagnostics;
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>Writes down what each frame of an application costs, while somebody listens. It keeps the last 1,000 scenes and frames of each window.</summary>
+/// <remarks>
+/// <code>
+/// using var listening = frames.Listen();
+/// // Later, on any thread:
+/// FrameStatistics last = frames.GetStatistics(window, TimeSpan.FromSeconds(2));
+/// Console.WriteLine($"{last.Frames} frames, 99 of 100 in {last.FrameTime.P99.TotalMilliseconds} ms");
+/// </code>
+/// <para>
+/// The UI thread writes one entry for each scene that it makes, and the window thread one for each frame that it draws. Neither waits for the other one
+/// or for a reader, and neither allocates memory.
+/// </para>
+/// </remarks>
+public sealed class FrameLog
+{
+    private readonly Application _application;
+    private Recorder? _recorder;
+    private int _listeners;
+
+    /// <summary>Creates the log of an application. There is one for each.</summary>
+    internal FrameLog(Application application) => _application = application;
+
+    /// <summary>Starts the log, unless somebody listens already.</summary>
+    /// <returns>Dispose it on the UI thread to stop listening. The last one ends the log and frees its memory.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the application has ended.</exception>
+    public IDisposable Listen()
+    {
+        _application.Dispatcher.VerifyAccess();
+        if (_listeners++ == 0)
+        {
+            Debug.Assert(_application.Frames is null, "An application has one log.");
+            _recorder = new Recorder(_application);
+            _application.Frames = _recorder;
+            foreach (var window in _application.Windows)
+            {
+                window.Frames = _recorder.Open(window);
+            }
+        }
+
+        return new Listener(this);
+    }
+
+    /// <summary>Calculates what the scenes and frames of a window have cost. Any thread can call this.</summary>
+    /// <param name="window">The window.</param>
+    /// <param name="span">How far to look back from now. A scene or a frame counts when it was finished in this time.</param>
+    /// <returns>The statistics. They know at most the last 1,000 scenes and the last 1,000 frames since the start of the log.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="span"/> is not positive.</exception>
+    /// <exception cref="InvalidOperationException">Nobody listens, or the window is not open in this application.</exception>
+    public FrameStatistics GetStatistics(Window window, TimeSpan span)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(span, TimeSpan.Zero);
+        if (window.Frames is not WindowRecorder recorder || !ReferenceEquals(recorder.Application, _application))
+        {
+            throw new InvalidOperationException($"There are no statistics of {window}. Call {nameof(Listen)} first, while the window is open.");
+        }
+
+        return recorder.GetStatistics(span);
+    }
+
+    private void Leave()
+    {
+        // After the end of the application no thread writes any more, so each one can come here.
+        _application.Loop.Dispatcher?.VerifyAccess();
+        if (--_listeners > 0)
+        {
+            return;
+        }
+
+        _recorder = null;
+        _application.Frames = null;
+        foreach (var window in _application.Windows)
+        {
+            window.Frames = null;
+        }
+    }
+
+    /// <summary>What the UI thread did for a scene. Times are those of the clock.</summary>
+    private readonly record struct SceneEntry(
+        long Scene, long End, TimeSpan Time, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes);
+
+    /// <summary>What the window thread did for a frame.</summary>
+    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, long AllocatedBytes, bool IsShown);
+
+    private sealed class Listener(FrameLog log) : IDisposable
+    {
+        private FrameLog? _log = log;
+
+        public void Dispose()
+        {
+            if (_log is { } log)
+            {
+                log.Leave();
+                _log = null;
+            }
+        }
+    }
+
+    private sealed class Recorder(Application application) : FrameRecorder
+    {
+        private long _start;
+
+        public Application Application => application;
+
+        // One clock for the whole log, so that all its times can be compared.
+        public TimeProvider Clock { get; } = application.TimeProvider;
+
+        /// <summary>Gets whether the runs of this frame were seen from their start to their end.</summary>
+        public bool HasFlush { get; private set; }
+
+        public TimeSpan FlushTime { get; private set; }
+
+        public long AllocatedBefore { get; private set; }
+
+        public override void BeginFlush()
+        {
+            HasFlush = false;
+            var windows = application.Windows;
+            for (var i = 0; i < windows.Count; i++)
+            {
+                (windows[i].Frames as WindowRecorder)?.Reset();
+            }
+
+            AllocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+            _start = Clock.GetTimestamp();
+        }
+
+        public override void EndFlush()
+        {
+            FlushTime = Clock.GetElapsedTime(_start, Clock.GetTimestamp());
+            HasFlush = true;
+        }
+
+        public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this);
+    }
+
+    private sealed class WindowRecorder(Recorder owner) : WindowFrameRecorder
+    {
+        private readonly FrameRing<SceneEntry> _scenes = new();
+        private readonly FrameRing<FrameEntry> _frames = new();
+
+        // Of the UI thread, for the scene that it makes.
+        private int _rounds;
+        private int _measured;
+        private int _arranged;
+        private int _recorded;
+        private int _groups;
+        private bool _hasArranged;
+
+        // Of the window thread, for the frame that it draws.
+        private long _scene;
+        private long _drawStart;
+        private long _presentStart;
+        private long _allocatedBefore;
+
+        public Application Application => owner.Application;
+
+        public void Reset()
+        {
+            (_rounds, _measured, _arranged, _recorded, _groups) = (0, 0, 0, 0, 0);
+            _hasArranged = false;
+        }
+
+        public override void Measured(bool isAsked)
+        {
+            if (_rounds == 0 || _hasArranged && !isAsked)
+            {
+                _rounds++;
+                _hasArranged = false;
+            }
+
+            _measured++;
+        }
+
+        public override void Arranged(Visual visual)
+        {
+            _rounds = Math.Max(_rounds, 1);
+            _hasArranged = true;
+
+            // This also runs after each measure of a visual that has nothing in it, and then nothing gets a place.
+            _arranged += visual.UntrackedChildren.IsEmpty ? 0 : 1;
+        }
+
+        public override void Recorded() => _recorded++;
+
+        public override void Added() => _groups++;
+
+        public override void Published(long scene)
+        {
+            if (!owner.HasFlush)
+            {
+                // Somebody has begun to listen in the middle of this frame.
+                return;
+            }
+
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - owner.AllocatedBefore;
+            _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), owner.FlushTime, _rounds, _measured, _arranged, _recorded, _groups, allocated));
+        }
+
+        public override void BeginFrame(long scene)
+        {
+            _scene = scene;
+            _allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+            _drawStart = owner.Clock.GetTimestamp();
+        }
+
+        public override void BeginPresent() => _presentStart = owner.Clock.GetTimestamp();
+
+        public override void EndFrame(bool isShown)
+        {
+            var end = owner.Clock.GetTimestamp();
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBefore;
+            _frames.Add(new FrameEntry(_scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), allocated, isShown));
+        }
+
+        public FrameStatistics GetStatistics(TimeSpan span)
+        {
+            var sceneBuffer = ArrayPool<SceneEntry>.Shared.Rent(FrameRing<SceneEntry>.Capacity);
+            var frameBuffer = ArrayPool<FrameEntry>.Shared.Rent(FrameRing<FrameEntry>.Capacity);
+            var timeBuffer = ArrayPool<TimeSpan>.Shared.Rent(FrameRing<FrameEntry>.Capacity);
+            try
+            {
+                // The frames first: each scene that they name is then among the scenes, unless it is too old.
+                var now = owner.Clock.GetTimestamp();
+                var allFrames = _frames.CopyTo(frameBuffer);
+                var allScenes = _scenes.CopyTo(sceneBuffer);
+                var frames = allFrames[GetStart(allFrames, static (in FrameEntry entry) => entry.End, now, span)..];
+                var scenes = allScenes[GetStart(allScenes, static (in SceneEntry entry) => entry.End, now, span)..];
+
+                long allocatedByFrames = 0, allocatedByUpdates = 0;
+                var shown = 0;
+                foreach (ref readonly var frame in frames)
+                {
+                    allocatedByFrames += frame.AllocatedBytes;
+                    shown += frame.IsShown ? 1 : 0;
+                }
+
+                foreach (ref readonly var scene in scenes)
+                {
+                    allocatedByUpdates += scene.AllocatedBytes;
+                }
+
+                return new FrameStatistics
+                {
+                    Frames = shown,
+                    HiddenFrames = frames.Length - shown,
+                    FrameTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.DrawTime + entry.PresentTime : null),
+                    DrawTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.DrawTime : null),
+                    PresentTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.PresentTime : null),
+                    Scenes = scenes.Length,
+                    ReplacedScenes = CountReplaced(scenes, allFrames, _frames.HasLost),
+                    UpdateTime = GetTimes(scenes, timeBuffer, static (in SceneEntry entry) => entry.Time),
+                    LastUpdate = scenes.IsEmpty ? null : Describe(scenes[^1]),
+                    AllocatedByUpdates = allocatedByUpdates,
+                    AllocatedByFrames = allocatedByFrames,
+                };
+            }
+            finally
+            {
+                ArrayPool<SceneEntry>.Shared.Return(sceneBuffer);
+                ArrayPool<FrameEntry>.Shared.Return(frameBuffer);
+                ArrayPool<TimeSpan>.Shared.Return(timeBuffer);
+            }
+        }
+
+        private static UpdateStatistics Describe(in SceneEntry entry) => new()
+        {
+            Scene = entry.Scene,
+            Time = entry.Time,
+            Rounds = entry.Rounds,
+            Measured = entry.Measured,
+            Arranged = entry.Arranged,
+            RecordedGroups = entry.RecordedGroups,
+            ReusedGroups = Math.Max(0, entry.Groups - entry.RecordedGroups),
+            AllocatedBytes = entry.AllocatedBytes,
+        };
+
+        /// <summary>Finds the first entry in the time that counts.</summary>
+        private int GetStart<T>(ReadOnlySpan<T> entries, Getter<T, long> getEnd, long now, TimeSpan span)
+        {
+            var start = entries.Length;
+            while (start > 0 && owner.Clock.GetElapsedTime(getEnd(entries[start - 1]), now) <= span)
+            {
+                start--;
+            }
+
+            return start;
+        }
+
+        private static TimeDistribution GetTimes<T>(ReadOnlySpan<T> entries, Span<TimeSpan> buffer, Getter<T, TimeSpan?> getTime)
+        {
+            var count = 0;
+            foreach (ref readonly var entry in entries)
+            {
+                if (getTime(entry) is { } time)
+                {
+                    buffer[count++] = time;
+                }
+            }
+
+            return TimeDistribution.Create(buffer[..count]);
+        }
+
+        /// <summary>
+        /// Counts the scenes without a frame. The window thread takes scenes in their order, so one before the newest that has a frame will never get its
+        /// own. A newer one can still get it. When the log has lost frames, nobody knows about the scenes before its oldest one.
+        /// </summary>
+        private static int CountReplaced(ReadOnlySpan<SceneEntry> scenes, ReadOnlySpan<FrameEntry> frames, bool hasLostFrames)
+        {
+            var count = 0;
+            var next = 0;
+            foreach (ref readonly var scene in scenes)
+            {
+                while (next < frames.Length && frames[next].Scene < scene.Scene)
+                {
+                    next++;
+                }
+
+                if (next == frames.Length)
+                {
+                    break;
+                }
+
+                count += frames[next].Scene != scene.Scene && (next > 0 || !hasLostFrames) ? 1 : 0;
+            }
+
+            return count;
+        }
+
+        private delegate TResult Getter<T, out TResult>(in T entry);
+    }
+}

@@ -56,6 +56,7 @@ internal sealed class MeasureRun(Visual visual) : Run
 
     protected override void Execute()
     {
+        visual.Window?.Frames?.Measured(isAsked: _isAsked);
         var result = visual.MeasureWithMargin(new MeasureContext(visual, _constraints, _text));
         var isChanged = !_hasResult || result != Result || _hasOtherAnswers;
         Result = result;

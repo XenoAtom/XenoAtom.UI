@@ -68,6 +68,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     /// <summary>Adds the pictures of this group and of those below it to a scene.</summary>
     public void AddTo(Scene scene)
     {
+        window.Frames?.Added();
         var offset = root.GetPositionInWindow();
         foreach (ref readonly var item in _items.AsSpan())
         {
@@ -84,6 +85,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
     protected override void Execute()
     {
+        window.Frames?.Recorded();
         ReleaseSegments();
         window.InvalidateScene();
         if (ReferenceEquals(root, window))
