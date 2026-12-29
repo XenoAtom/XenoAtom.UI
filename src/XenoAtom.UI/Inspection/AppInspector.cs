@@ -18,7 +18,7 @@ public sealed class AppInspector
     private readonly Application _application;
     private readonly List<(PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion)> _waiting = [];
 
-    private AppInspector(Application application) => _application = application;
+    private AppInspector(Application application) => (_application, Frames) = (application, new FrameLog(application));
 
     /// <summary>
     /// Called on the UI thread after each turn in which something ran: an event, code that was posted, a frame. So something can have changed, also when
@@ -39,6 +39,9 @@ public sealed class AppInspector
             _application.TurnEnded -= value;
         }
     }
+
+    /// <summary>Gets what the scenes and frames of each window cost. It writes down nothing until somebody calls <see cref="FrameLog.Listen"/>.</summary>
+    public FrameLog Frames { get; }
 
     /// <summary>Gets the inspector of an application. There is one for each.</summary>
     /// <param name="application">The application.</param>

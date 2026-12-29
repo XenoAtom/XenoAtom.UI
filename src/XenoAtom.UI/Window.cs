@@ -23,6 +23,7 @@ public sealed partial class Window : Visual
     private RunQueue? _queue;
     private WindowRequest _request;
     private bool _isSceneInvalid;
+    private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
     /// <param name="title">The title.</param>
@@ -66,6 +67,13 @@ public sealed partial class Window : Visual
 
     /// <summary>Gets the number of the last scene that the window thread has got, or 0.</summary>
     internal long SceneNumber { get; private set; }
+
+    /// <summary>Gets or sets who writes down what the scenes and frames of this window cost, while somebody listens. Both threads read it.</summary>
+    internal WindowFrameRecorder? Frames
+    {
+        get => _frames;
+        set => _frames = value;
+    }
 
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
@@ -114,6 +122,7 @@ public sealed partial class Window : Visual
             throw;
         }
 
+        Frames = application.Frames?.Open(this);
         _groups = new GroupRun(this);
         Queue.Enqueue(_groups);
         _requestRun = application.Queue.Add(SendRequest);
@@ -126,7 +135,7 @@ public sealed partial class Window : Visual
         _requestRun?.Dispose();
         (_groups, _requestRun) = (null, null);
         Detach();
-        (Application, View) = (null, null);
+        (Application, View, Frames) = (null, null, null);
         LeaveHosting();
     }
 
@@ -151,7 +160,10 @@ public sealed partial class Window : Visual
     {
         if (CanFrame)
         {
+            var frames = Frames;
+            frames?.BeginUpdate();
             Queue.Flush();
+            frames?.EndUpdate();
             Publish();
         }
     }
@@ -169,6 +181,7 @@ public sealed partial class Window : Visual
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
         Group.AddTo(scene);
         view.Publish();
+        Frames?.Published(SceneNumber);
     }
 
     /// <summary>Takes a visual out of all that the window knows of it.</summary>
