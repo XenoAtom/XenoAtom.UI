@@ -18,28 +18,33 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     private const int MaxLines = 40;
 
     private static readonly TimeSpan s_connectTime = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_endTime = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _connecting = new(1);
     private readonly Dictionary<string, JsonRpcConnection> _connections = [];
     private readonly ConcurrentDictionary<string, StartedApp> _started = new();
 
-    public Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<InspectedAppEntry>>(RunningApp.Find(folder).Select(static app => new InspectedAppEntry(GetKey(app), app.Name, app.Program)).ToArray());
-
-    public async Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
     {
-        var app = RunningApp.Find(folder).FirstOrDefault(app => GetKey(app) == key) ?? throw new UIToolException($"The app {key} does not run any more. app_list shows which do.");
         await _connecting.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            foreach (var (instance, old) in _connections)
-            {
-                if (old.Closed.IsCancellationRequested)
-                {
-                    _connections.Remove(instance);
-                }
-            }
+            var running = await FindRunningAsync(cancellationToken).ConfigureAwait(false);
+            return running.Select(static app => new InspectedAppEntry(GetKey(app), app.Name, app.Program)).ToArray();
+        }
+        finally
+        {
+            _connecting.Release();
+        }
+    }
 
+    public async Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)
+    {
+        await _connecting.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var running = await FindRunningAsync(cancellationToken).ConfigureAwait(false);
+            var app = running.FirstOrDefault(app => GetKey(app) == key) ?? throw new UIToolException($"The app {key} does not run any more. app_list shows which do.");
             if (_connections.TryGetValue(app.Instance, out var connection))
             {
                 return connection.GetClient<IInspectedApp>();
@@ -126,6 +131,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
                         if (await HasPictureAsync(app, end.Token).ConfigureAwait(false))
                         {
                             var key = GetKey(app);
+                            started.AppProcessId = app.ProcessId;
                             _started[key] = started;
                             isKept = true;
                             return $"{app.Name} runs, app: \"{key}\". It has drawn its first picture.";
@@ -189,7 +195,12 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         }
 
         var hadExited = started.Process.HasExited;
-        await started.StopAsync().ConfigureAwait(false);
+        if (!await started.StopAsync().ConfigureAwait(false))
+        {
+            _started.TryAdd(key, started);
+            throw new UIToolException($"{key} was told to end, but its process is still there. Try app_stop again.");
+        }
+
         return hadExited ? $"{key} had ended already." : $"{key} is stopped.";
     }
 
@@ -203,6 +214,53 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         foreach (var started in _started.Values)
         {
             await started.StopAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Finds the applications that run. The connection of one that ends is closed before its process has ended, for example while the system writes a dump.
+    /// So an application that has closed its connection has some time to end before it counts as running. The caller has the lock.
+    /// </summary>
+    private async Task<IReadOnlyList<RunningApp>> FindRunningAsync(CancellationToken cancellationToken)
+    {
+        var running = RunningApp.Find(folder);
+        var hasWaited = false;
+        foreach (var (instance, connection) in _connections)
+        {
+            if (!connection.Closed.IsCancellationRequested)
+            {
+                continue;
+            }
+
+            if (running.FirstOrDefault(app => app.Instance == instance) is { } app)
+            {
+                await WaitForEndAsync(app.ProcessId, cancellationToken).ConfigureAwait(false);
+                hasWaited = true;
+            }
+
+            _connections.Remove(instance);
+        }
+
+        return hasWaited ? RunningApp.Find(folder) : running;
+    }
+
+    /// <summary>Waits until a process has ended.</summary>
+    /// <returns>Whether it has. Otherwise it goes on.</returns>
+    private static async Task<bool> WaitForEndAsync(int processId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            await process.WaitForExitAsync(cancellationToken).WaitAsync(s_endTime, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return true;
+        }
+        catch (Exception exception) when (exception is TimeoutException or Win32Exception)
+        {
+            return false;
         }
     }
 
@@ -254,6 +312,9 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
 
         public Process Process { get; }
 
+        /// <summary>Gets or sets the process of the application, when it is known.</summary>
+        public int? AppProcessId { get; set; }
+
         public string GetOutput()
         {
             lock (_lines)
@@ -262,19 +323,28 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
             }
         }
 
-        public async Task StopAsync()
+        /// <summary>Ends the process and those that it has started.</summary>
+        /// <returns>Whether all of them that matter have ended: the process, and the one of the application.</returns>
+        public async Task<bool> StopAsync()
         {
             try
             {
                 Process.Kill(entireProcessTree: true);
-                await Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException or TimeoutException)
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
             {
-                // It has ended already, or the system ends it later.
+                // Some or all of them have ended already. What counts comes now.
+            }
+
+            // With "dotnet run" the application is another process, which can end later.
+            if (!await WaitForEndAsync(Process.Id, CancellationToken.None).ConfigureAwait(false)
+                || (AppProcessId is { } app && app != Process.Id && !await WaitForEndAsync(app, CancellationToken.None).ConfigureAwait(false)))
+            {
+                return false;
             }
 
             Process.Dispose();
+            return true;
         }
 
         private void Add(string? line)

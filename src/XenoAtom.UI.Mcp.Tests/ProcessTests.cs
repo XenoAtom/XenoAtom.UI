@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using XenoAtom.JsonRpc;
 using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
 
@@ -115,6 +116,29 @@ public class ProcessTests
                 Assert.AreEqual(isError, result!.IsError ?? false, ToolScope.GetText(result));
                 return ToolScope.GetText(result);
             }
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
+    /// <summary>The connection of an app that crashes ends before its process does. An agent that lists the apps then must not see it any more.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AnAppThatIsEndingDoesNotRunAnyMore()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            await apps.StartAsync(s_app, ["linger"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var key = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
+            var client = await apps.ConnectAsync(key, TestContext.CancellationToken);
+            var node = (await client.GetTreeAsync(new TreeQuery(), TestContext.CancellationToken)).Nodes.First(static node => node.Name == "Crash").Node;
+            await Assert.ThrowsExactlyAsync<JsonRpcException>(() => client.ActAsync(new ActRequest(node, "Press"), TestContext.CancellationToken));
+            Assert.IsEmpty(await apps.ListAsync(TestContext.CancellationToken));
+            await Assert.ThrowsExactlyAsync<UIToolException>(() => apps.ConnectAsync(key, TestContext.CancellationToken));
         }
         finally
         {
