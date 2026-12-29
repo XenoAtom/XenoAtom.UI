@@ -19,7 +19,6 @@ internal sealed class SnapshotBuilder
     private readonly List<UINode> _nodes = [];
     private readonly HashSet<string> _ids = [];
     private readonly SortedSet<string> _duplicateIds = new(StringComparer.Ordinal);
-    private RectF64 _window;
     private int _omittedVisuals;
     private int _cutTexts;
 
@@ -47,7 +46,6 @@ internal sealed class SnapshotBuilder
                 window.Scale,
                 window.IsActive,
                 window.FocusedVisual?.GetNodeRef() ?? default));
-            builder._window = window.Bounds;
             builder._ids.Clear();
             builder.Add(root, parent: 0, builder._maxNodes);
         }
@@ -151,7 +149,11 @@ internal sealed class SnapshotBuilder
     {
         foreach (var child in visual.UntrackedChildren)
         {
-            Add(child, parent, limit);
+            // Nobody perceives what is not visible, but it is a part of the tree.
+            if (child.IsVisible || _tree == SnapshotTree.Visual)
+            {
+                Add(child, parent, limit);
+            }
         }
     }
 
@@ -181,9 +183,28 @@ internal sealed class SnapshotBuilder
             States = semantics.States,
             Actions = semantics.Actions,
             Bounds = bounds,
-            IsVisible = bounds.Left < _window.Right && bounds.Top < _window.Bottom && bounds.Right > _window.Left && bounds.Bottom > _window.Top
-                && size.Width > 0 && size.Height > 0,
+            IsVisible = CanBeSeen(visual, bounds),
         };
+    }
+
+    /// <summary>Gets whether a part of a visual is left when all that is around it has cut something off.</summary>
+    private static bool CanBeSeen(Visual visual, RectF64 bounds)
+    {
+        for (var around = visual; around is not null; around = around.Parent)
+        {
+            if (!around.IsVisible)
+            {
+                return false;
+            }
+
+            if (around.ClipToBounds || around is Window)
+            {
+                var (position, size) = (around.GetPositionInWindow(), around.Size);
+                bounds = RectF64.Intersect(bounds, RectF64.FromSize(position.X, position.Y, size.Width, size.Height));
+            }
+        }
+
+        return bounds.Width > 0 && bounds.Height > 0;
     }
 
     /// <summary>Removes the texts of a visual from the list.</summary>

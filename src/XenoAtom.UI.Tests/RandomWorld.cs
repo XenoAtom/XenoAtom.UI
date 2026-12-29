@@ -1,0 +1,204 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>A change of a <see cref="RandomWorld"/>. Each number is taken modulo what is possible, so it means something in each world.</summary>
+internal readonly record struct RandomAction(int Kind, int Target, int What, int Value);
+
+/// <summary>Says what a window contains, and changes this together with a window that shows it.</summary>
+internal sealed class RandomWorld
+{
+    private const int MaxNodes = 60;
+
+    private static readonly Theme[] s_themes = [Theme.Nocturne, Theme.Aubade, Theme.Marcato, Theme.Nocturne with { Density = Density.Compact }];
+
+    private static readonly double[] s_lengths = [double.NaN, 0, 7.3, 20, 45.5, 90, 400];
+
+    /// <summary>What can be set on each visual. A value is a small number.</summary>
+    private static readonly (string Name, int Count, Action<Visual, int> Set)[] s_properties =
+    [
+        ("Margin", 5, static (visual, value) => visual.Margin = new InsetsF64(value * .7, value)),
+        ("HorizontalAlignment", 5, static (visual, value) => visual.HorizontalAlignment = (HorizontalAlignment)value),
+        ("VerticalAlignment", 5, static (visual, value) => visual.VerticalAlignment = (VerticalAlignment)value),
+        ("Width", 7, static (visual, value) => visual.Width = s_lengths[value]),
+        ("Height", 7, static (visual, value) => visual.Height = s_lengths[value]),
+        ("MinWidth", 5, static (visual, value) => visual.MinWidth = value * 11.1),
+        ("MinHeight", 5, static (visual, value) => visual.MinHeight = value * 8),
+        ("MaxWidth", 7, static (visual, value) => visual.MaxWidth = s_lengths[value]),
+        ("MaxHeight", 7, static (visual, value) => visual.MaxHeight = s_lengths[value]),
+        ("Grow", 4, static (visual, value) => visual.Grow = value == 0 ? double.NaN : value - 1),
+        ("Shrink", 4, static (visual, value) => visual.Shrink = value == 0 ? double.NaN : value - 1),
+        ("IsVisible", 3, static (visual, value) => visual.IsVisible = value != 1),
+        ("ClipToBounds", 2, static (visual, value) => visual.ClipToBounds = value == 1),
+        ("IsEnabled", 2, static (visual, value) => visual.IsEnabled = value == 0),
+        ("Theme", 4, static (visual, value) => visual.Use(s_themes[value])),
+        ("ButtonStyle", 20, static (visual, value) => visual.Use(new ButtonStyle { Height = 10 + value })),
+        ("Skin", 2, static (visual, value) => visual.Use(value == 0 ? new Skin() : new DraftSkin())),
+        ("Own", 6, static (visual, value) => SetOwn(visual, value)),
+    ];
+
+    private RandomNode _root = new(0);
+    private SizeF64 _size = new(300, 300);
+
+    /// <summary>Gets the visual that shows the tree.</summary>
+    public Visual? Shown { get; private set; }
+
+    public RandomWorld Copy() => new() { _root = _root.Copy(), _size = _size };
+
+    public Window CreateWindow() => new("Test") { Width = _size.Width, Height = _size.Height, Content = Shown = _root.Create() };
+
+    /// <summary>Changes the tree, and what an application shows of it.</summary>
+    /// <returns>What it was.</returns>
+    public string Apply(RandomAction action, TestApplication? app)
+    {
+        var all = new List<RandomNode>();
+        _root.AddTo(all);
+        var panels = all.Where(static node => node.HasChildren).ToList();
+        var panel = panels[action.Target % panels.Count];
+        switch (action.Kind % 12)
+        {
+            case 0 or 1 or 2 or 3 when all.Count < MaxNodes:
+                var (kind, index) = (action.What % RandomNode.KindCount, action.Value % (panel.Children.Count + 1));
+                panel.Insert(index, new RandomNode(kind));
+                return $"insert a {RandomNode.GetName(kind)} at {index} of {all.IndexOf(panel)}";
+            case 4:
+                if (panel.Children.Count == 0)
+                {
+                    return "nothing";
+                }
+
+                index = action.Value % panel.Children.Count;
+                panel.RemoveAt(index);
+                return $"remove {index} of {all.IndexOf(panel)}";
+            case 5:
+                _size = new SizeF64(20 + (action.What % 380), 20 + (action.Value % 380));
+                app?.Resize(_size);
+                return $"resize to {_size}";
+            default:
+                var node = all[action.Target % all.Count];
+                var place = action.What % s_properties.Length;
+                var (name, count, set) = s_properties[place];
+                node.Set(place, set, action.Value % count);
+                return $"set {name} of {all.IndexOf(node)}, a {RandomNode.GetName(node.Kind)}, to {action.Value % count}";
+        }
+    }
+
+    /// <summary>What only one type has.</summary>
+    private static void SetOwn(Visual visual, int value)
+    {
+        switch (visual)
+        {
+            case VStack stack:
+                (stack.Spacing, stack.Padding) = (value * 1.3, new InsetsF64(value, 0));
+                break;
+            case HStack stack:
+                (stack.Spacing, stack.Padding) = (value * 1.3, new InsetsF64(0, value * .9));
+                break;
+            case Panel panel:
+                panel.Padding = new InsetsF64(value);
+                break;
+            case TextBlock text:
+                text.Text = RandomNode.GetText(value);
+                break;
+            case Probe probe:
+                (probe.Wanted, probe.Fill) = (new SizeF64(5 + (value * 9.7), 21 - (value * 3)), value % 2 == 0 ? ThemeColor.Accent : ThemeColor.Signal);
+                break;
+            case Button button:
+                button.Kind = (ButtonKind)(value % 4);
+                break;
+        }
+    }
+}
+
+/// <summary>One visual of a <see cref="RandomWorld"/>.</summary>
+internal sealed class RandomNode(int kind)
+{
+    private readonly SortedDictionary<int, (Action<Visual, int> Set, int Value)> _properties = [];
+    private Visual? _visual;
+
+    public static int KindCount => s_names.Length;
+
+    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate"];
+
+    public int Kind => kind;
+
+    public List<RandomNode> Children { get; } = [];
+
+    public bool HasChildren => kind is 0 or 1 or 2 or 6;
+
+    // The visual around the children.
+    private Panel? Panel => _visual is Plate plate ? (Panel)plate.Content! : _visual as Panel;
+
+    public static string GetName(int kind) => s_names[kind];
+
+    public static string GetText(int value) => string.Join(' ', Enumerable.Range(0, 1 + (value * 2)).Select(static i => new string((char)('a' + i), 1 + (i % 5))));
+
+    public void AddTo(List<RandomNode> all)
+    {
+        all.Add(this);
+        Children.ForEach(child => child.AddTo(all));
+    }
+
+    public RandomNode Copy()
+    {
+        var copy = new RandomNode(kind);
+        foreach (var (place, property) in _properties)
+        {
+            copy._properties.Add(place, property);
+        }
+
+        copy.Children.AddRange(Children.Select(static child => child.Copy()));
+        return copy;
+    }
+
+    public Visual Create()
+    {
+        Visual[] children = [.. Children.Select(static child => child.Create())];
+        _visual = kind switch
+        {
+            0 => new VStack(children),
+            1 => new HStack(children),
+            2 => new ZStack(children),
+            3 => new TextBlock(GetText(2)),
+            4 => new Probe(20, 9),
+            5 => new Button(GetText(1)),
+            _ => new Plate(new VStack(children)),
+        };
+        foreach (var (set, value) in _properties.Values)
+        {
+            set(_visual, value);
+        }
+
+        return _visual;
+    }
+
+    public void Insert(int index, RandomNode child)
+    {
+        Children.Insert(index, child);
+        Panel?.Insert(index, child.Create());
+    }
+
+    public void RemoveAt(int index)
+    {
+        Children.RemoveAt(index);
+        if (Panel is { } panel)
+        {
+            panel.Remove(panel.Children[index]);
+        }
+    }
+
+    public void Set(int place, Action<Visual, int> set, int value)
+    {
+        _properties[place] = (set, value);
+        if (_visual is not null)
+        {
+            set(_visual, value);
+        }
+    }
+}

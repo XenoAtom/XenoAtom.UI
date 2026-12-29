@@ -135,6 +135,6 @@ public sealed class AppInspector
             throw new ArgumentException($"{visual} does not have the action {action}.", nameof(action));
         }
 
-        return visual.IsEffectivelyEnabled && visual.OnAction(new SemanticRequest(action, value, origin));
+        return visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && visual.OnAction(new SemanticRequest(action, value, origin));
     }
 }

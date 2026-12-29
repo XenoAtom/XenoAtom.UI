@@ -7,48 +7,71 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Phases;
 
 /// <summary>
-/// Asks a visual for its size. Its parent starts it with new constraints. When something changes that the visual has read, the queue runs it
-/// with the same constraints again, and the parent hears of it only when the size is another one.
+/// One answer of a visual to the question for its size: the constraints, the size, and all that was read for it. When something of this changes, the
+/// queue runs it with the same constraints again, and those who have used the answer hear of it only when the size is another one.
 /// </summary>
-internal sealed class MeasureRun(Visual visual) : Run
+/// <remarks>
+/// A visual has as many of them as its parent has questions, and each one is a run of its own. With a single one, a value that was read only for the
+/// first question would be forgotten with the second one.
+/// </remarks>
+internal sealed class MeasureRun(Visual visual, int index) : Run
 {
-    private LayoutConstraints _constraints;
-    private TextKind _text;
-    private bool _hasResult;
+    /// <summary>The bit in <see cref="Askers"/> for the arrange run of the parent. The bits below are for its answers.</summary>
+    public const int ArrangeAsker = 31;
+
+    /// <summary>The bit for a window, which nobody asks.</summary>
+    public const int NoAsker = 30;
 
     // Its parent waits for the answer, so it needs no message.
-    private bool _isAsked;
+    private int _waiting = -1;
 
-    // The parent has used an answer for other constraints too. What that one has read is not known any more.
-    private bool _hasOtherAnswers;
+    /// <summary>Gets the place among the answers of the visual. It is the bit in the <see cref="Askers"/> of the visuals in it.</summary>
+    public int Index => index;
 
-    public SizeHints Result { get; private set; }
+    /// <summary>Gets or sets who has used this answer, one bit for each.</summary>
+    public uint Askers { get; set; }
+
+    public LayoutConstraints Constraints { get; private set; }
 
     /// <summary>Gets the kind of text that the visual around gives.</summary>
-    public TextKind Text => _text;
+    public TextKind Text { get; private set; }
+
+    public bool HasResult { get; private set; }
+
+    public SizeHints Result { get; private set; }
 
     public override int Order => Phase.Measure.GetOrder(visual.Depth);
 
     public override string ToString() => $"Measure {visual}";
 
-    public SizeHints Ask(in LayoutConstraints constraints, TextKind text)
+    /// <summary>Makes this the answer to another question.</summary>
+    public void Reset(in LayoutConstraints constraints, TextKind text)
     {
-        _isAsked = true;
+        (Constraints, Text, HasResult) = (constraints, text, false);
+        Invalidate();
+    }
+
+    /// <summary>
+    /// Gets whether this answer is right for less room too. It is when the visual does not need what is missing, see <see cref="Visual.OnMeasure"/>.
+    /// </summary>
+    public bool IsRightFor(in LayoutConstraints constraints, TextKind text)
+        => HasResult && !IsInvalid && text == Text
+            && Constraints.MaxWidth >= constraints.MaxWidth && Result.Natural.Width <= constraints.MaxWidth
+            && Constraints.MaxHeight >= constraints.MaxHeight && Result.Natural.Height <= constraints.MaxHeight;
+
+    /// <summary>Gets the answer of now.</summary>
+    /// <param name="asker">Who needs it.</param>
+    public SizeHints Get(int asker)
+    {
+        Askers |= 1u << asker;
+        _waiting = asker;
         try
         {
-            if (!_hasResult || constraints != _constraints || text != _text)
-            {
-                _hasOtherAnswers |= _hasResult;
-                _constraints = constraints;
-                _text = text;
-                Invalidate();
-            }
-
             Update();
         }
         finally
         {
-            _isAsked = false;
+            _waiting = -1;
         }
 
         return Result;
@@ -56,21 +79,21 @@ internal sealed class MeasureRun(Visual visual) : Run
 
     protected override void Execute()
     {
-        var result = visual.MeasureWithMargin(new MeasureContext(visual, _constraints, _text));
-        var isChanged = !_hasResult || result != Result || _hasOtherAnswers;
-        Result = result;
-        _hasResult = true;
+        visual.ForgetAnswersFor(index);
+        var result = visual.MeasureWithMargin(new MeasureContext(visual, Constraints, Text, index));
+        var isChanged = !HasResult || result != Result;
+        (Result, HasResult) = (result, true);
         visual.InvalidateArrange();
-        if (isChanged && !_isAsked)
+        if (isChanged)
         {
-            _hasOtherAnswers = false;
-            visual.Parent?.InvalidateMeasure();
+            visual.Parent?.InvalidateAnswers(_waiting < 0 ? Askers : Askers & ~(1u << _waiting));
         }
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation)
     {
-        if (!_isAsked)
+        // An answer that nobody uses runs again when somebody asks for it.
+        if (_waiting < 0 && Askers != 0)
         {
             visual.Window?.Queue.Enqueue(this, invalidation);
         }

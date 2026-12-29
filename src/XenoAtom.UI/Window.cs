@@ -151,6 +151,7 @@ public sealed partial class Window : Visual
     {
         if (CanFrame)
         {
+            ReleaseHidden();
             Queue.Flush();
             Publish();
         }

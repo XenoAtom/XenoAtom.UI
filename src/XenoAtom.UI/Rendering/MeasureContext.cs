@@ -11,9 +11,13 @@ public readonly ref struct MeasureContext
 {
     private readonly Visual _visual;
 
-    internal MeasureContext(Visual visual, LayoutConstraints constraints, TextKind textKind)
+    // Which of its answers the visual makes now.
+    private readonly int _index;
+
+    internal MeasureContext(Visual visual, LayoutConstraints constraints, TextKind textKind, int index)
     {
         _visual = visual;
+        _index = index;
         Constraints = constraints;
         TextKind = textKind;
     }
@@ -52,7 +56,7 @@ public readonly ref struct MeasureContext
             throw new ArgumentException($"{child} is not in {_visual}.", nameof(child));
         }
 
-        return child.Measure(constraints, textKind);
+        return child.Measure(constraints, textKind, _index);
     }
 
     /// <summary>Asks what is in a control for its size.</summary>
@@ -70,6 +74,7 @@ public readonly ref struct MeasureContext
             throw new ArgumentException($"This context measures {_visual}, and not {control}.", nameof(control));
         }
 
+        padding = Round(padding);
         return MeasureChildren(Constraints.Deflate(padding), textKind).Inflate(padding);
     }
 
@@ -92,24 +97,36 @@ public readonly ref struct MeasureContext
         var result = default(SizeHints);
         foreach (var child in _visual.Children)
         {
-            var hints = child.Measure(constraints, textKind);
-            result = new SizeHints
-            {
-                Natural = new SizeF64(Math.Max(result.Natural.Width, hints.Natural.Width), Math.Max(result.Natural.Height, hints.Natural.Height)),
-                Baseline = result.Baseline ?? hints.Baseline,
-            };
+            result = result.Union(child.Measure(constraints, textKind, _index));
         }
 
         return result;
     }
 
+    /// <summary>Brings a distance to whole pixels of the window. Round what you put between visuals, here and when they get their places.</summary>
+    /// <param name="value">The distance.</param>
+    /// <returns>The nearest one on a pixel.</returns>
+    public double Round(double value) => Visual.Round(value, _visual.Window!.Scale);
+
+    /// <summary>Brings the space at each side to whole pixels of the window.</summary>
+    /// <param name="insets">The space.</param>
+    /// <returns>The nearest one on pixels.</returns>
+    public InsetsF64 Round(InsetsF64 insets) => Visual.Round(insets, _visual.Window!.Scale);
+
     /// <summary>Makes a size a little larger, so that it ends on a pixel.</summary>
     internal SizeF64 RoundUp(SizeF64 size)
     {
         var scale = _visual.Window!.Scale;
-        return new SizeF64(Round(size.Width, scale), Round(size.Height, scale));
-
-        // A size that is whole already must stay as it is, also after a division has made it a little larger.
-        static double Round(double value, double scale) => Math.Ceiling((value * scale) - 1e-6) / scale;
+        return new SizeF64(Visual.RoundUp(size.Width, scale), Visual.RoundUp(size.Height, scale));
     }
+
+    internal LayoutConstraints RoundUp(LayoutConstraints constraints) => new(RoundUp(new SizeF64(constraints.MaxWidth, constraints.MaxHeight)));
+
+    internal double Scale => _visual.Window!.Scale;
+
+    /// <summary>Gets the same with space taken off each side.</summary>
+    internal MeasureContext Deflate(InsetsF64 insets) => With(Constraints.Deflate(insets));
+
+    /// <summary>Gets the same with other constraints.</summary>
+    internal MeasureContext With(LayoutConstraints constraints) => new(_visual, constraints, TextKind, _index);
 }
