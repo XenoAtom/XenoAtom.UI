@@ -1,6 +1,19 @@
 # Testing
 
-The package `XenoAtom.UI.Testing` runs an app in a test, without a window and on one thread. It needs no display and no GPU.
+A test of a UI is as easy to write as a test of a method, and it does not fail at random. The package `XenoAtom.UI.Testing` runs an app without a window, on the thread of the test. It needs no display, no GPU and no test framework: a failure is a `TestFailedException`.
+
+## A model needs no app
+
+Most of an app is values, and they need only XenoAtom.Reactive. Test them first:
+
+```csharp
+var count = new State<int>(1);
+var text = new Computed<string>(() => $"Clicked {count.Value} times");
+count.Value++;
+Assert.AreEqual("Clicked 2 times", text.Value);
+```
+
+## A control, a view, an app
 
 ```csharp
 using XenoAtom.UI.Accessibility;
@@ -18,9 +31,78 @@ button.Press();                    // as a screen reader does
 Assert.AreEqual("Clicked 3 times", app.Find(Role.Text).Name);
 ```
 
-- **Find:** a test finds a visual by its role and its name, as a screen reader does, so it does not depend on how the tree is built.
-- **Trees:** `app.Window.GetSemanticTree()` has all nodes as values, and `app.Inspector` [more](inspection.md).
-- **Turns:** each input runs the app until it is quiet. Call `Turn` after a change of a value in the test itself.
+`TestApplication.Show(new Button("Save"))` puts one control into a window. A view gets a fake model: a change of the model shows in the view, and an action in the view changes the model.
+
+## Find
+
+```csharp
+var save = app.Find(Role.Button, "Save");                 // as a person does
+var byId = app.Find("save");                              // by Visual.Id, the same in all languages
+var button = app.Find<Button>();                          // for tests of controls: button.Visual is the control
+var row = app.Find(Role.Group, "resolver");
+row.Find(Role.Button, "Restart").Click();                 // inside of another one
+var failed = app.Find(Role.Status, node => node.Value == "failed");
+var all = app.FindAll(Role.Button).Count;
+var isOpen = app.Exists(Role.Dialog);
+```
+
+- **It is strict.** No match and two matches both fail. The message has the tree, and what has almost the same name.
+- **What `Find` returns is a question.** A `TestNode` looks again each time it is used, so it always says how things are now, also when another control has taken the place. The nodes of `FindAll` stay the same visuals.
+- **By role and name** a test sees what a screen reader sees. By id and by type it also finds panels.
+- **Several windows:** `app.FindWindow("Details")` has the same methods for one window, and `Resize`, `SetScale`, `ChangeState`, `Activate`, `RequestClose` and `Capture`. On `app` these work while one window is open.
+
+## Act
+
+| With | Methods | Is the same as |
+| :--- | :--- | :--- |
+| The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control is outside of the window or something covers it, and says what |
+| Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
+| An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Expand`, `Collapse`, `ScrollIntoView` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
+
+After each of them the app runs until it is quiet: nothing is posted, no timer is due, and layout and frame are done. Call `Turn` after a change of a value in the test itself.
+
+## Compare the tree
+
+A tree is the better test for most things, because a change is one line in a diff. A line with only `…` stands for any number of lines. `GetTree` writes the text for a new test.
+
+```csharp
+app.ExpectTree("""
+    Window "Counter"
+      …
+      Button "Click"
+    """);
+```
+
+`app.Window.GetSemanticTree()` has all nodes as values, and `app.Inspector` [more](inspection.md).
+
+## Time
+
+The clock of the app, `Application.TimeProvider`, stands still until the test moves it. So a test of two seconds takes no time:
+
+```csharp
+app.Find(Role.Button, "Save").Click();                    // await Task.Delay(TimeSpan.FromSeconds(2), application.TimeProvider)
+Assert.AreEqual("Saving…", app.Find(Role.Text).Name);
+app.Advance(TimeSpan.FromSeconds(2));                     // timers and frames in their order
+Assert.AreEqual("Saved", app.Find(Role.Text).Name);
+```
+
+**Work that takes time** is in the hands of the test too. A fake service returns the task of a `TaskCompletionSource`:
+
+```csharp
+var answer = new TaskCompletionSource<string>();          // the view awaits answer.Task
+Assert.AreEqual("Loading…", app.Find(Role.Text).Name);
+answer.SetResult("melody");
+app.Turn();
+Assert.AreEqual("melody", app.Find(Role.Text).Name);
+```
+
+For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` sleeps until something is posted, at most 5 seconds.
+
+> [!IMPORTANT]
+> Do not use `await` in a test while an app runs: the test would go on on another thread, and the app says so with an exception. When a test calls an asynchronous method of a view or a model itself, `app.Run(() => _ = model.LoadAsync())` makes it come back to the app.
+
+## Pictures and allocations
+
 - **Pictures:** `Capture` draws the window with the CPU. The font is in the library, so the picture is the same on each computer. `BitmapComparison` in `XenoAtom.UI.Inspection` says which pixels of two pictures differ.
 - **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap. The method describes how to compile such a test, because code that is not optimized creates more.
 

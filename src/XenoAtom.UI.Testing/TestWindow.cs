@@ -1,0 +1,100 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
+
+namespace XenoAtom.UI.Testing;
+
+/// <summary>A window that a test looks for. As <see cref="TestNode"/>, it is a question that is asked again each time.</summary>
+public sealed class TestWindow : TestScope
+{
+    private readonly ITestDriver _driver;
+    private readonly string? _title;
+
+    /// <summary>Looks for a window.</summary>
+    /// <param name="driver">The application.</param>
+    /// <param name="title">The title, or <see langword="null"/> for the only window.</param>
+    internal TestWindow(ITestDriver driver, string? title) => (_driver, _title) = (driver, title);
+
+    /// <summary>Gets the title.</summary>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public string Title => FindNode().Name ?? "";
+
+    /// <summary>Gets the size, in units of the layout.</summary>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public SizeF64 Size => FindWindow().Size;
+
+    /// <summary>Gets the pixels of the display in one unit.</summary>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public double Scale => FindWindow().Scale;
+
+    /// <summary>Gets whether the user works with it.</summary>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public bool IsActive => FindWindow().IsActive;
+
+    private protected override ITestDriver Driver => _driver;
+
+    internal override string? Description => _title is null ? "the only window" : $"Window \"{_title}\"";
+
+    /// <summary>Changes the size, as a user does.</summary>
+    /// <param name="size">The new size.</param>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public void Resize(SizeF64 size) => _driver.Resize(GetTarget(), size);
+
+    /// <summary>Moves the window to a display with another scale. Its size in units stays.</summary>
+    /// <param name="scale">The pixels in one unit.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not a positive number.</exception>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public void SetScale(double scale)
+    {
+        TestOptions.VerifyScale(scale, nameof(scale));
+        _driver.SetScale(GetTarget(), scale);
+    }
+
+    /// <summary>Tells the window how it is shown, as the system does: whether it has the keyboard, is hidden or covered.</summary>
+    /// <param name="state">All that is true now.</param>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public void ChangeState(WindowState state) => _driver.ChangeState(GetTarget(), state);
+
+    /// <summary>Gives the window the keyboard, as a user does who clicks on its title. The other windows lose it.</summary>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public void Activate() => _driver.Activate(GetTarget());
+
+    /// <summary>Closes the window, as a user does. The application can say no.</summary>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public void RequestClose() => _driver.RequestClose(GetTarget());
+
+    /// <summary>Draws what the window shows now, without a GPU.</summary>
+    /// <returns>The picture, in pixels of the display.</returns>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public Bitmap Capture() => _driver.Capture(GetTarget());
+
+    /// <summary>Gets what the test looks for.</summary>
+    /// <returns>Such as <c>Window "Details"</c>.</returns>
+    public override string ToString() => Description!;
+
+    internal void Verify() => FindNode();
+
+    internal override NodeRef GetTarget() => FindNode().Target;
+
+    private SnapshotWindow FindWindow() => _driver.Capture(new SnapshotOptions { Target = GetTarget(), MaxNodes = 1 }).Windows[0];
+
+    private UINode FindNode()
+    {
+        // A window has a role and no parent, whatever is in it.
+        var nodes = NodeQuery.Capture(_driver, scope: default, SnapshotTree.Visual).Nodes.Where(static node => node.Parent == 0).ToArray();
+        var found = _title is null ? nodes : [.. nodes.Where(node => node.Name == _title)];
+        if (found is [var window])
+        {
+            return window;
+        }
+
+        var open = nodes.Length == 0 ? " No window is open." : $" Open are:{string.Concat(nodes.Select(static node => $"\n  {Role.Window} \"{node.Name}\""))}";
+        throw new TestFailedException(_title is null
+            ? $"This works while one window is open. With more, choose one with FindWindow.{open}"
+            : $"There {(found.Length == 0 ? "is no" : $"are {found.Length} of")} {this}.{open}");
+    }
+}
