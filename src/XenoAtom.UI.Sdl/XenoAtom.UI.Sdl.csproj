@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>The windows of XenoAtom.UI on Windows, macOS and Linux, made with SDL. Frames come from the GPU with Vulkan, or from the CPU.</Description>
+    <PackageTags>ui;gui;desktop;sdl;sdl3;window;windows;macos;linux;vulkan</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SDL3-CS" />
+    <PackageReference Include="SDL3-CS.Linux" />
+    <PackageReference Include="SDL3-CS.MacOS" />
+    <PackageReference Include="SDL3-CS.Windows" />
+    <PackageReference Include="XenoAtom.Graphics" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Vulkan\XenoAtom.UI.Vulkan.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+  </ItemGroup>
+</Project>

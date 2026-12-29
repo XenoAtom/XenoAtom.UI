@@ -1,0 +1,31 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using SDL3;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Sdl;
+
+/// <summary>What draws the frames of all windows.</summary>
+internal abstract class WindowSurfaces : IDisposable
+{
+    /// <summary>Gets what SDL has to know when it creates a window.</summary>
+    public abstract SDL.WindowFlags WindowFlags { get; }
+
+    public abstract WindowSurface Create(nint window);
+
+    /// <summary>Called after all windows are closed.</summary>
+    public abstract void Dispose();
+}
+
+/// <summary>Shows the frames of one window.</summary>
+internal abstract class WindowSurface : IDisposable
+{
+    public abstract PresentResult Present(PictureRecorder frame, Color background, in WindowMetrics metrics);
+
+    /// <summary>The window has lost its pixels.</summary>
+    public abstract void Invalidate();
+
+    public abstract void Dispose();
+}

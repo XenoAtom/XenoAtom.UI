@@ -1,0 +1,90 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using SDL3;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Sdl;
+
+/// <summary>Draws the frames with the CPU, right into the pixels that SDL shows.</summary>
+internal sealed class SoftwareSurfaces : WindowSurfaces
+{
+    private readonly BitmapRenderer _renderer = new();
+
+    public override SDL.WindowFlags WindowFlags => 0;
+
+    public override WindowSurface Create(nint window) => new Surface(_renderer, window);
+
+    public override void Dispose()
+    {
+    }
+
+    private sealed unsafe class Surface(BitmapRenderer renderer, nint window) : WindowSurface
+    {
+        private readonly RedrawHistory _history = new();
+
+        // The pixels of the last frame. SDL keeps them until the window has another size.
+        private nint _pixels;
+
+        public override PresentResult Present(PictureRecorder frame, Color background, in WindowMetrics metrics)
+        {
+            if (metrics.Pixels.Width <= 0 || metrics.Pixels.Height <= 0)
+            {
+                return PresentResult.Hidden;
+            }
+
+            ref readonly var surface = ref *(SDL.Surface*)SdlException.Check(SDL.GetWindowSurface(window));
+            if (surface.Pixels != _pixels)
+            {
+                _pixels = surface.Pixels;
+                _history.Invalidate();
+            }
+
+            var size = new Size32(surface.Width, surface.Height);
+            var options = new RenderOptions { Background = background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
+            _history.Update(frame, options);
+            if (!_history.HasChanges(size))
+            {
+                return PresentResult.Shown;
+            }
+
+            var format = surface.Format switch
+            {
+                SDL.PixelFormat.XRGB8888 or SDL.PixelFormat.ARGB8888 => BitmapFormat.Bgra8Srgb,
+                SDL.PixelFormat.XBGR8888 or SDL.PixelFormat.ABGR8888 => BitmapFormat.Rgba8Srgb,
+                var other => throw new PlatformNotSupportedException($"The window has pixels of the format {other}."),
+            };
+            var area = _history.GetArea(size, age: 1);
+            var target = new BitmapSpan(size, format, BitmapAlpha.Opaque, new Span<byte>((void*)surface.Pixels, checked(surface.Pitch * surface.Height)), surface.Pitch);
+            var result = renderer.Render(target, frame, options with { Area = area });
+            Show(area, size);
+            _history.EndFrame(result);
+            return PresentResult.Shown;
+        }
+
+        public override void Invalidate() => _history.Invalidate();
+
+        public override void Dispose()
+        {
+        }
+
+        private void Show(in PixelArea area, Size32 size)
+        {
+            if (area.IsEverything)
+            {
+                SdlException.Check(SDL.UpdateWindowSurface(window));
+                return;
+            }
+
+            Span<SDL.Rect> rects = stackalloc SDL.Rect[area.Count];
+            for (var i = 0; i < rects.Length; i++)
+            {
+                var rect = area[i];
+                rects[i] = new SDL.Rect { X = rect.Left, Y = rect.Top, W = rect.Width, H = rect.Height };
+            }
+
+            SdlException.Check(SDL.UpdateWindowSurfaceRects(window, rects, rects.Length));
+        }
+    }
+}
