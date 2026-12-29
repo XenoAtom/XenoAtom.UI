@@ -73,6 +73,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets or sets the group that records this visual.</summary>
     internal RecordRun? Group { get; set; }
 
+    /// <summary>Gets or sets the number of visuals that this one adds to the group around it, or 0 when it starts a group. Only the group run uses it.</summary>
+    internal int GroupSize { get; set; }
+
     /// <summary>Gets whether <see cref="Group"/> starts at this visual.</summary>
     internal bool StartsGroup => Group is not null && ReferenceEquals(Group.Root, this);
 
