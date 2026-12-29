@@ -5,4 +5,17 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!--
+    Many tests expect that a thread allocates nothing. As in XenoAtom.Drawing, they run without background collections, which change
+    GC.GetAllocatedBytesForCurrentThread() of the other threads, and with a thread pool that keeps its threads, because the start of a new one allocates.
+    Methods are optimized from their first call: the code that comes before boxes values that the optimized code does not.
+  -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.ThreadsToKeepAlive" Value="-1" />
+  </ItemGroup>
 </Project>
