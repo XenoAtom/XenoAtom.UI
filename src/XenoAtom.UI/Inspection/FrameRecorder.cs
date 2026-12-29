@@ -40,7 +40,10 @@ internal abstract class WindowFrameRecorder
     public abstract void Published(long scene);
 
     /// <summary>Called on the window thread before it draws a scene.</summary>
-    public abstract void BeginFrame(long scene);
+    /// <param name="scene">The number of the scene.</param>
+    /// <param name="isOfOverlay">Whether only the overlay has another picture than in the last frame. Then the frame does not count.</param>
+    /// <param name="interval">The time between two frames of the display, or zero when nobody has told it.</param>
+    public abstract void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval);
 
     /// <summary>Called on the window thread before it gives the frame to the window system.</summary>
     public abstract void BeginPresent();

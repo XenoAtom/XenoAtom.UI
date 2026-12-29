@@ -97,6 +97,9 @@ public sealed class Application
     /// <summary>Gets or sets who wants a copy of each new scene, before the window thread gets it.</summary>
     internal Action<Window, Scene>? SceneIsMade { get; set; }
 
+    /// <summary>Gets or sets who gets each key before the window. It returns whether the key is used up.</summary>
+    internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
+
     /// <summary>Called when the application ends.</summary>
     internal event Action? Ended;
 
