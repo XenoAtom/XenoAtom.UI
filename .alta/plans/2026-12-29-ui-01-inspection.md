@@ -105,7 +105,8 @@ public readonly record struct PictureRequest
   - **Why does it look like this?** Its renderer, the styles that hold here and who has set them, each color with its role and its value.
   - **What does it have?** Its properties, as in section 2.
 - [x] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control is outside of the window. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory. Only the part is drawn, so a large scale costs no memory for the rest. Because of this, single pixels can differ from the whole by one step of 255.
-- [ ] The answer also tells when something lies over the control. Needs the popups of plan 3.
+- [ ] `Render` in a handler that has just removed visuals lacks a part of the last scene, but has its number. The recordings of a group end with it. `RenderAsync` is right. To be right too, `Render` needs the scene that was handed over, which costs a copy for each scene.
+- [ ] The answer also tells when something lies over the control, now that plan 3 has layers.
 - [x] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
 - [x] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
 
