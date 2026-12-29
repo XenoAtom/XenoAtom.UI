@@ -108,16 +108,21 @@ public partial class Window
 
         var old = _focused;
         _focused = visual;
-        if (old is not null)
+        try
         {
-            old.IsFocused = false;
-            old.OnFocusLost();
+            if (old is not null)
+            {
+                old.IsFocused = false;
+                old.OnFocusLost();
+            }
         }
-
-        // The visual that has lost the keyboard can have given it to a third one.
-        if (visual is not null && ReferenceEquals(_focused, visual))
+        finally
         {
-            visual.IsFocused = true;
+            // The visual that has lost the keyboard can have given it to a third one. It can also have failed, and the new one has the keyboard nevertheless.
+            if (visual is not null && ReferenceEquals(_focused, visual))
+            {
+                visual.IsFocused = true;
+            }
         }
 
         return ReferenceEquals(_focused, visual);

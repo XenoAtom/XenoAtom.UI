@@ -297,6 +297,7 @@ public sealed partial class SizeTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void SharingRoom_AllocatesNothing()
     {
         var probe = new Probe(10, 10) { Grow = 1 };

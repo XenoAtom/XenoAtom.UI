@@ -279,6 +279,7 @@ public sealed partial class StructureTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void MovingRows_AllocatesNothing()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 50));

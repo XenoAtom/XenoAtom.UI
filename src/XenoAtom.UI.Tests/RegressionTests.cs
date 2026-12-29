@@ -312,6 +312,7 @@ public sealed class RegressionTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void TextWithSeveralQuestions_AllocatesNothing()
     {
         var value = new State<double>(1);

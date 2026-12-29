@@ -15,6 +15,7 @@ namespace XenoAtom.UI.Tests;
 public sealed class AllocationTests
 {
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     [DataRow(false)]
     [DataRow(true)]
     public void Hover_AllocatesNothing(bool isDraft)
@@ -35,6 +36,7 @@ public sealed class AllocationTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void PressAndFocus_AllocateNothing()
     {
         using var app = new TestApplication(CounterTests.CreateCounter);
@@ -49,6 +51,7 @@ public sealed class AllocationTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void Layout_AllocatesNothing()
     {
         var probe = new Probe(10, 10);
@@ -62,6 +65,7 @@ public sealed class AllocationTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void TextThatStaysTheSame_AllocatesNothing()
     {
         var value = new State<double>(1);
