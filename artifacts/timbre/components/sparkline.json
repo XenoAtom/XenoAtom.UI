@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "id": "sparkline",
+  "name": "Sparkline",
+  "category": "Show",
+  "description": "A curve without axes, as high as a line of text. It answers one question: quiet, busy or rising? For a value there is the number beside it. Gray in a table, ember when the row works.",
+  "states": [
+    "quiet",
+    "live",
+    "chosen"
+  ],
+  "variants": [
+    {
+      "id": "rows",
+      "label": "In a list",
+      "root": {
+        "tag": "div",
+        "children": [
+          {
+            "tag": "div",
+            "className": "row is-selected",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.display"
+              },
+              {
+                "tag": "span",
+                "className": "sp s0",
+                "attributes": {
+                  "role": "img",
+                  "aria-label": "Load, 60 seconds"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "w",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "14.2"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "MiB"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "row",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.packages"
+              },
+              {
+                "tag": "span",
+                "className": "sp s1 live",
+                "attributes": {
+                  "role": "img",
+                  "aria-label": "Load, 60 seconds"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "w",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "22.6"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "MiB"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "row",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.search"
+              },
+              {
+                "tag": "span",
+                "className": "sp s2",
+                "attributes": {
+                  "role": "img",
+                  "aria-label": "Load, 60 seconds"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "w",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "18.3"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "MiB"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-color-ink);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .row{display:flex;align-items:center;gap:var(--ds-space-sm);min-height:var(--ds-size-row);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);color:var(--ds-color-ink-soft);} .is-selected{background:var(--ds-color-accent-soft);box-shadow:var(--ds-shadow-selection);color:var(--ds-color-ink);} .is-selected .unit,.is-selected .faint{color:var(--ds-color-ink-soft);} .sp{flex:none;width:76px;height:16px;background:var(--ds-color-ink-faint);} .is-selected .sp{background:var(--ds-color-accent-ink);} .sp.live{background:var(--ds-color-signal);} .w{width:76px;text-align:right;} .s0{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 9.9L4.0 9.3L8.0 5.9L12.0 7.1L16.0 7.6L20.0 7.4L24.0 10.5L28.0 10.2L32.0 9.0L36.0 6.7L40.0 10.7L44.0 12.0L48.0 14.6L52.0 10.8L56.0 8.9L60.0 12.8L64.0 8.0L68.0 4.6L72.0 4.6L76.0 4.9'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 9.9L4.0 9.3L8.0 5.9L12.0 7.1L16.0 7.6L20.0 7.4L24.0 10.5L28.0 10.2L32.0 9.0L36.0 6.7L40.0 10.7L44.0 12.0L48.0 14.6L52.0 10.8L56.0 8.9L60.0 12.8L64.0 8.0L68.0 4.6L72.0 4.6L76.0 4.9'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .s1{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 5.5L4.0 4.1L8.0 3.0L12.0 6.5L16.0 10.2L20.0 10.0L24.0 10.7L28.0 6.8L32.0 4.8L36.0 4.1L40.0 3.9L44.0 2.9L48.0 6.4L52.0 6.6L56.0 9.0L60.0 4.8L64.0 8.5L68.0 5.1L72.0 8.6L76.0 6.2'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 5.5L4.0 4.1L8.0 3.0L12.0 6.5L16.0 10.2L20.0 10.0L24.0 10.7L28.0 6.8L32.0 4.8L36.0 4.1L40.0 3.9L44.0 2.9L48.0 6.4L52.0 6.6L56.0 9.0L60.0 4.8L64.0 8.5L68.0 5.1L72.0 8.6L76.0 6.2'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .s2{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 14.1L4.0 12.1L8.0 10.6L12.0 8.1L16.0 11.7L20.0 14.0L24.0 14.6L28.0 14.6L32.0 12.1L36.0 14.6L40.0 13.7L44.0 14.6L48.0 14.6L52.0 14.6L56.0 11.2L60.0 10.5L64.0 14.6L68.0 14.6L72.0 14.6L76.0 11.0'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 14.1L4.0 12.1L8.0 10.6L12.0 8.1L16.0 11.7L20.0 14.0L24.0 14.6L28.0 14.6L32.0 12.1L36.0 14.6L40.0 13.7L44.0 14.6L48.0 14.6L52.0 14.6L56.0 11.2L60.0 10.5L64.0 14.6L68.0 14.6L72.0 14.6L76.0 11.0'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;}"
+}

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "id": "lamp",
+  "name": "Lamp",
+  "category": "Show",
+  "description": "A small light with a word beside it. Color is never alone: a lamp that is off is an empty square, and the word says the state. Only ember shines, because only ember says that work goes on.",
+  "states": [
+    "runs",
+    "works",
+    "warns",
+    "failed",
+    "off"
+  ],
+  "variants": [
+    {
+      "id": "states",
+      "label": "States",
+      "root": {
+        "tag": "div",
+        "className": "line wide",
+        "children": [
+          {
+            "tag": "span",
+            "className": "l",
+            "children": [
+              {
+                "tag": "span",
+                "className": "lamp ok"
+              },
+              {
+                "tag": "span",
+                "text": "Running"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "l",
+            "children": [
+              {
+                "tag": "span",
+                "className": "lamp busy"
+              },
+              {
+                "tag": "span",
+                "text": "Updating"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "l",
+            "children": [
+              {
+                "tag": "span",
+                "className": "lamp warn"
+              },
+              {
+                "tag": "span",
+                "text": "Almost full"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "l",
+            "children": [
+              {
+                "tag": "span",
+                "className": "lamp fault"
+              },
+              {
+                "tag": "span",
+                "text": "Failed"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "l",
+            "children": [
+              {
+                "tag": "span",
+                "className": "lamp off"
+              },
+              {
+                "tag": "span",
+                "text": "Stopped"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .lamp.warn{background:var(--ds-color-caution);} .lamp.fault{background:var(--ds-color-fault);} .lamp.off{background:none;box-shadow:inset 0 0 0 1.5px var(--ds-color-line-strong);} .wide{gap:var(--ds-space-sm) var(--ds-space-lg);} .l{display:inline-flex;align-items:center;gap:var(--ds-space-sm);}"
+}

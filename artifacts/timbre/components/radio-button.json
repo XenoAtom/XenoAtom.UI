@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "id": "radio-button",
+  "name": "RadioButton",
+  "category": "Edit",
+  "description": "One choice out of a few, when each needs a word of explanation. Without one, a SegmentedControl is shorter. The arrow keys move the choice, Tab leaves the group.",
+  "states": [
+    "off",
+    "on",
+    "focus",
+    "disabled"
+  ],
+  "variants": [
+    {
+      "id": "radio",
+      "label": "RadioButton",
+      "root": {
+        "tag": "div",
+        "className": "stack2",
+        "children": [
+          {
+            "tag": "label",
+            "className": "opt top",
+            "children": [
+              {
+                "tag": "input",
+                "className": "tick dot",
+                "attributes": {
+                  "type": "radio",
+                  "name": "update",
+                  "checked": "checked"
+                }
+              },
+              {
+                "tag": "span",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "t",
+                    "text": "Install at night"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "small faint d",
+                    "text": "When the machine is not in use"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "label",
+            "className": "opt top",
+            "children": [
+              {
+                "tag": "input",
+                "className": "tick dot is-focus",
+                "attributes": {
+                  "type": "radio",
+                  "name": "update"
+                }
+              },
+              {
+                "tag": "span",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "t",
+                    "text": "Ask me"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "small faint d",
+                    "text": "A message, never in the middle of work"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "label",
+            "className": "opt top",
+            "children": [
+              {
+                "tag": "input",
+                "className": "tick dot",
+                "attributes": {
+                  "type": "radio",
+                  "name": "update"
+                }
+              },
+              {
+                "tag": "span",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "t",
+                    "text": "Never"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "small faint d",
+                    "text": "You look for updates yourself"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "attributes": {
+          "role": "radiogroup",
+          "aria-label": "Updates"
+        }
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .small{font:var(--ds-typography-body-sm);} .faint{color:var(--ds-color-ink-faint);} .tick{appearance:none;flex:none;width:16px;height:16px;border-radius:4px;background:var(--ds-color-well);box-shadow:inset 0 0 0 1px var(--ds-color-line-strong);display:grid;place-items:center;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .tick::before{content:\"\";width:12px;height:12px;background:var(--ds-color-on-accent);-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat;transform:scale(0);transition:transform var(--ds-duration-sixteenth) var(--ds-easing-spring);} .tick:checked,.tick.is-mixed{background:var(--ds-color-accent);box-shadow:none;} .tick:checked::before,.tick.is-mixed::before{transform:none;} .tick:focus-visible,.tick.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .tick:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);} .tick:disabled::before{background:var(--ds-color-ink-off);} .dot{border-radius:50%;} .dot::before{width:6px;height:6px;border-radius:50%;-webkit-mask:none;mask:none;} .opt{display:flex;align-items:center;gap:var(--ds-space-sm);min-height:var(--ds-size-control);} .opt.is-off{color:var(--ds-color-ink-off);} .stack2{display:grid;gap:var(--ds-space-sm);} .opt.top{align-items:flex-start;} .opt.top .tick{margin-top:1px;} .t,.d{display:block;}"
+}

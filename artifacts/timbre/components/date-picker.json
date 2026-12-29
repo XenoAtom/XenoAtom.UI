@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "id": "date-picker",
+  "name": "DatePicker",
+  "category": "Edit",
+  "description": "A month on a small plate. The day that you choose is azure. Today is a mark of ember, because the machine says it. TimePicker has the same shape with two columns.",
+  "states": [
+    "today",
+    "chosen",
+    "another month"
+  ],
+  "variants": [
+    {
+      "id": "month",
+      "label": "A month",
+      "root": {
+        "tag": "div",
+        "className": "float cal",
+        "children": [
+          {
+            "tag": "div",
+            "className": "top",
+            "children": [
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "January 2027"
+              },
+              {
+                "tag": "span",
+                "className": "grow"
+              },
+              {
+                "tag": "button",
+                "className": "key quiet square",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-chevron-left"
+                  }
+                ],
+                "attributes": {
+                  "type": "button",
+                  "aria-label": "Month before"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key quiet square",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-chevron-right"
+                  }
+                ],
+                "attributes": {
+                  "type": "button",
+                  "aria-label": "Next month"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "days",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "Mo"
+              },
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "Tu"
+              },
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "We"
+              },
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "Th"
+              },
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "Fr"
+              },
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "Sa"
+              },
+              {
+                "tag": "span",
+                "className": "engraved wd",
+                "text": "Su"
+              },
+              {
+                "tag": "span",
+                "className": "day o",
+                "text": "28"
+              },
+              {
+                "tag": "span",
+                "className": "day o",
+                "text": "29"
+              },
+              {
+                "tag": "span",
+                "className": "day o",
+                "text": "30"
+              },
+              {
+                "tag": "span",
+                "className": "day o",
+                "text": "31"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "1"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "2"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "3"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "4"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "5"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "6"
+              },
+              {
+                "tag": "span",
+                "className": "day today",
+                "text": "7"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "8"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "9"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "10"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "11"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "12"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "13"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "14"
+              },
+              {
+                "tag": "span",
+                "className": "day sel",
+                "text": "15"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "16"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "17"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "18"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "19"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "20"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "21"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "22"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "23"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "24"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "25"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "26"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "27"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "28"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "29"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "30"
+              },
+              {
+                "tag": "span",
+                "className": "day",
+                "text": "31"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .grow{flex:1;min-width:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .strong{font:var(--ds-typography-subheading);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .key.square{width:var(--ds-size-control);padding:0;} .float{padding:var(--ds-space-xs);min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-float);box-shadow:var(--ds-shadow-float);} .i-chevron-left{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4 6 8l4 4'/%3E%3C/svg%3E\");} .i-chevron-right{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l4 4-4 4'/%3E%3C/svg%3E\");} .cal{width:252px;max-width:100%;padding:var(--ds-space-sm);} .top{display:flex;align-items:center;padding-left:var(--ds-space-sm);} .days{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center;margin-top:var(--ds-space-xs);} .wd{line-height:24px;} .day{position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:var(--ds-radius-control);font:var(--ds-typography-numeric);} .day:hover{background:var(--ds-color-choice);} .day.o{color:var(--ds-color-ink-faint);} .day.today::after{content:\"\";position:absolute;bottom:3px;width:10px;height:2px;border-radius:1px;background:var(--ds-color-signal);} .day.sel{background:var(--ds-color-accent);color:var(--ds-color-on-accent);font-weight:600;}"
+}

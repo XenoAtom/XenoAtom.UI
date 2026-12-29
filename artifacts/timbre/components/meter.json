@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "id": "meter",
+  "name": "Meter",
+  "category": "Show",
+  "description": "A level against a limit, in segments, as on a mixing desk. The thin line holds the highest value of the last two seconds. Yellow and red begin at fixed places, so the place alone says it too.",
+  "states": [
+    "normal",
+    "near the limit",
+    "over the limit"
+  ],
+  "variants": [
+    {
+      "id": "levels",
+      "label": "Levels",
+      "root": {
+        "tag": "div",
+        "className": "rows",
+        "children": [
+          {
+            "tag": "div",
+            "className": "m",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "L"
+              },
+              {
+                "tag": "div",
+                "className": "level a",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "seg"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "peak"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "L"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "num",
+                "text": "-8.2"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "m",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "R"
+              },
+              {
+                "tag": "div",
+                "className": "level b",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "seg"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "peak"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "R"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "num",
+                "text": "-2.6"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "m",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "MEM"
+              },
+              {
+                "tag": "div",
+                "className": "level c",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "seg"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "peak"
+                  }
+                ],
+                "attributes": {
+                  "role": "meter",
+                  "aria-label": "MEM"
+                }
+              },
+              {
+                "tag": "span",
+                "className": "num",
+                "text": "61 %"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .rows{display:grid;gap:6px;} .m{display:grid;grid-template-columns:30px 1fr 44px;gap:var(--ds-space-sm);align-items:center;} .m .num{text-align:right;} .level{position:relative;height:10px;} .seg{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,#0000 4px 6px) 0 0/100% 100% no-repeat;mask:repeating-linear-gradient(90deg,#000 0 4px,#0000 4px 6px) 0 0/100% 100% no-repeat;background:linear-gradient(90deg,var(--ds-color-signal) 74%,var(--ds-color-caution) 0 90%,var(--ds-color-fault) 0);} .seg::after{content:\"\";position:absolute;inset:0;background:var(--ds-color-rest);} .peak{position:absolute;top:-1px;bottom:-1px;width:2px;background:var(--ds-color-ink-soft);} .a .seg::after{left:60%;} .a .peak{left:72%;} .b .seg::after{left:84%;} .b .peak{left:93%;} .c .seg::after{left:61.2%;} .c .peak{left:66%;}"
+}

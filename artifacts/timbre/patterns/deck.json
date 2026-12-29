@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "slideWidth": 1920,
+  "slideHeight": 1080,
+  "marginX": 96,
+  "marginY": 72,
+  "chartSeries": [
+    "color.chart-1",
+    "color.chart-2",
+    "color.chart-3",
+    "color.chart-4",
+    "color.chart-5",
+    "color.chart-6"
+  ],
+  "masters": [
+    {
+      "id": "title",
+      "name": "Title",
+      "layout": "title",
+      "tone": "accent-invert",
+      "sampleHeading": "XenoAtom.UI",
+      "sampleBody": "A UI framework for Windows, macOS, Linux and Melody, down to the pixels in C#"
+    },
+    {
+      "id": "agenda",
+      "name": "Agenda",
+      "layout": "agenda",
+      "tone": "surface",
+      "sampleHeading": "Four questions",
+      "sampleBody": "How does a value reach the screen? How does a look change? What moves while the app is busy? What do we build first?"
+    },
+    {
+      "id": "section",
+      "name": "Section",
+      "layout": "section",
+      "tone": "surface-elevated",
+      "sampleHeading": "Values flow",
+      "sampleBody": "The tree is built once. A value knows who has read it."
+    },
+    {
+      "id": "content-chart",
+      "name": "Content and chart",
+      "layout": "content-chart",
+      "tone": "surface",
+      "sampleHeading": "A picture for each row records 60 times faster",
+      "sampleBody": "2,000 buttons, two of them change. Everything recorded again takes 120 µs, a picture for each row of 20 takes 2 µs."
+    },
+    {
+      "id": "big-number",
+      "name": "Big number",
+      "layout": "big-number",
+      "tone": "surface",
+      "sampleHeading": "0 frames",
+      "sampleBody": "missed while a handler of the app sleeps for 250 ms, because the window has a thread of its own"
+    },
+    {
+      "id": "two-column",
+      "name": "Two columns",
+      "layout": "two-column",
+      "tone": "surface-elevated",
+      "sampleHeading": "One thread, or two",
+      "sampleBody": "With one thread, an event takes 60 µs, and a slow handler stops 30 frames. With two, it takes 67 µs, and a slow handler stops none."
+    },
+    {
+      "id": "table",
+      "name": "Table",
+      "layout": "table",
+      "tone": "surface",
+      "sampleHeading": "Which renderers stay in the program",
+      "sampleBody": "A registry keeps all three. A skin with virtual methods keeps the one of the button."
+    },
+    {
+      "id": "quote",
+      "name": "Quote",
+      "layout": "quote",
+      "tone": "surface-elevated",
+      "sampleHeading": "“it proved too tempting to build foundational functionality”",
+      "sampleBody": "The Flutter team about design libraries, August 2026"
+    },
+    {
+      "id": "closing",
+      "name": "Closing",
+      "layout": "closing",
+      "tone": "accent-invert",
+      "sampleHeading": "One button first",
+      "sampleBody": "Phase 0 touches every risk once: state, generator, two skins, two threads, Melody."
+    }
+  ]
+}

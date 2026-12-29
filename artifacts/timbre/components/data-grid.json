@@ -1,0 +1,451 @@
+{
+  "schemaVersion": 1,
+  "id": "data-grid",
+  "name": "DataGrid",
+  "category": "Data",
+  "description": "100,000 rows, and only those that are seen exist. Numbers stand right, with their unit once in the row or in the title. A click on a title sorts, and the arrow stays there. The chosen row is blue where the keyboard is. A column that does not fit goes, in the order of its priority.",
+  "states": [
+    "rest",
+    "hover",
+    "chosen",
+    "sorted"
+  ],
+  "variants": [
+    {
+      "id": "services",
+      "label": "Services",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate lit g",
+            "children": [
+              {
+                "tag": "div",
+                "className": "tr th",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "Name"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "State"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved wide",
+                    "text": "Load"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right sorted",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "engraved",
+                        "text": "Memory"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "icon i-chevron-down"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.display"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft",
+                    "text": "Running"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "sp s0"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "14.2"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr is-hover",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.audio"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft",
+                    "text": "Running"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "sp s1"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "10.8"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr is-selected",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.network"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft",
+                    "text": "Running"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "sp s2"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "26.1"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp busy"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.packages"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft t-busy",
+                    "text": "Updating"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "sp s3 live"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "22.6"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp off"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name faint",
+                        "text": "melody.bluetooth"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft faint",
+                    "text": "Stopped"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "none"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num faint",
+                        "text": "—"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp fault"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.printing"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft t-bad",
+                    "text": "Failed"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "none"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num faint",
+                        "text": "—"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "tr",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "nm",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.session"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "soft",
+                    "text": "Running"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "wide",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "sp s6"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "span",
+                    "className": "right",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "12.0"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "attributes": {
+              "role": "grid",
+              "aria-label": "Services"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.lit{box-shadow:var(--ds-shadow-lit);z-index:var(--ds-z-index-lit);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-color-ink);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .soft{color:var(--ds-color-ink-soft);} .faint{color:var(--ds-color-ink-faint);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .lamp.fault{background:var(--ds-color-fault);} .lamp.off{background:none;box-shadow:inset 0 0 0 1.5px var(--ds-color-line-strong);} .is-selected{background:var(--ds-color-accent-soft);box-shadow:var(--ds-shadow-selection);color:var(--ds-color-ink);} .is-selected .unit,.is-selected .faint{color:var(--ds-color-ink-soft);} .i-chevron-down{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E\");} .g{padding:var(--ds-space-xs) var(--ds-space-sm) var(--ds-space-sm);container-type:inline-size;} .tr{display:grid;grid-template-columns:1fr 70px 84px;align-items:center;gap:var(--ds-space-sm);height:var(--ds-size-row);padding:0 var(--ds-space-sm);border-radius:var(--ds-radius-control);} .wide{display:none;} @container (min-width:460px){.tr{grid-template-columns:1fr 84px 84px 92px;} .wide{display:block;}} .nm{display:flex;align-items:center;gap:9px;min-width:0;} .right{display:flex;justify-content:flex-end;align-items:center;} .sorted .icon{width:12px;height:12px;margin-right:-3px;color:var(--ds-color-accent-ink);} .tr.is-hover{background:var(--ds-color-hover);} .soft.t-busy{color:var(--ds-color-signal-ink);} .soft.t-bad{color:var(--ds-color-fault-ink);} .is-selected .soft{color:var(--ds-color-ink);} .sp{display:block;width:76px;height:16px;background:var(--ds-color-ink-faint);} .sp.live{background:var(--ds-color-signal);} .is-selected .sp{background:var(--ds-color-accent-ink);} .none{display:block;width:76px;height:1px;background:var(--ds-color-line);} .s0{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 12.3L4.0 10.0L8.0 8.8L12.0 9.2L16.0 11.6L20.0 8.7L24.0 6.4L28.0 7.1L32.0 7.6L36.0 10.3L40.0 14.2L44.0 14.1L48.0 12.2L52.0 14.6L56.0 10.9L60.0 12.8L64.0 14.2L68.0 14.6L72.0 9.3L76.0 7.4'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 12.3L4.0 10.0L8.0 8.8L12.0 9.2L16.0 11.6L20.0 8.7L24.0 6.4L28.0 7.1L32.0 7.6L36.0 10.3L40.0 14.2L44.0 14.1L48.0 12.2L52.0 14.6L56.0 10.9L60.0 12.8L64.0 14.2L68.0 14.6L72.0 9.3L76.0 7.4'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .s1{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 8.9L4.0 12.8L8.0 14.6L12.0 10.0L16.0 13.3L20.0 14.6L24.0 12.9L28.0 14.1L32.0 10.5L36.0 13.3L40.0 9.4L44.0 11.7L48.0 11.1L52.0 7.9L56.0 7.6L60.0 5.4L64.0 5.5L68.0 11.0L72.0 8.3L76.0 8.6'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 8.9L4.0 12.8L8.0 14.6L12.0 10.0L16.0 13.3L20.0 14.6L24.0 12.9L28.0 14.1L32.0 10.5L36.0 13.3L40.0 9.4L44.0 11.7L48.0 11.1L52.0 7.9L56.0 7.6L60.0 5.4L64.0 5.5L68.0 11.0L72.0 8.3L76.0 8.6'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .s2{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 7.6L4.0 4.8L8.0 3.2L12.0 8.6L16.0 8.4L20.0 9.7L24.0 9.8L28.0 13.2L32.0 14.6L36.0 14.2L40.0 14.6L44.0 14.1L48.0 14.6L52.0 14.6L56.0 12.0L60.0 12.4L64.0 12.0L68.0 9.9L72.0 11.3L76.0 14.6'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 7.6L4.0 4.8L8.0 3.2L12.0 8.6L16.0 8.4L20.0 9.7L24.0 9.8L28.0 13.2L32.0 14.6L36.0 14.2L40.0 14.6L44.0 14.1L48.0 14.6L52.0 14.6L56.0 12.0L60.0 12.4L64.0 12.0L68.0 9.9L72.0 11.3L76.0 14.6'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .s3{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 3.5L4.0 2.0L8.0 5.4L12.0 2.0L16.0 5.3L20.0 3.9L24.0 7.6L28.0 4.9L32.0 7.8L36.0 5.5L40.0 3.6L44.0 2.0L48.0 3.3L52.0 2.0L56.0 2.0L60.0 6.0L64.0 5.6L68.0 2.0L72.0 2.0L76.0 3.3'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 3.5L4.0 2.0L8.0 5.4L12.0 2.0L16.0 5.3L20.0 3.9L24.0 7.6L28.0 4.9L32.0 7.8L36.0 5.5L40.0 3.6L44.0 2.0L48.0 3.3L52.0 2.0L56.0 2.0L60.0 6.0L64.0 5.6L68.0 2.0L72.0 2.0L76.0 3.3'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .s6{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 12.2L4.0 10.9L8.0 7.8L12.0 11.7L16.0 14.6L20.0 11.7L24.0 13.5L28.0 14.5L32.0 11.7L36.0 14.6L40.0 11.0L44.0 11.7L48.0 14.6L52.0 10.9L56.0 10.9L60.0 14.6L64.0 11.5L68.0 9.8L72.0 8.7L76.0 8.6'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 16' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.0 12.2L4.0 10.9L8.0 7.8L12.0 11.7L16.0 14.6L20.0 11.7L24.0 13.5L28.0 14.5L32.0 11.7L36.0 14.6L40.0 11.0L44.0 11.7L48.0 14.6L52.0 10.9L56.0 10.9L60.0 14.6L64.0 11.5L68.0 9.8L72.0 8.7L76.0 8.6'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;}"
+}

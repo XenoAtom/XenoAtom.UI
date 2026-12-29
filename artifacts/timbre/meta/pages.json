@@ -1,0 +1,327 @@
+{
+  "schemaVersion": 1,
+  "customPages": [
+    {
+      "id": "themes",
+      "name": "Three themes"
+    },
+    {
+      "id": "scales",
+      "name": "Sizes and times"
+    },
+    {
+      "id": "guides",
+      "name": "Guides"
+    },
+    {
+      "id": "slides",
+      "name": "Slides"
+    }
+  ],
+  "customArtboards": [
+    {
+      "id": "colors-light",
+      "page": "themes",
+      "title": "Colors, Aubade",
+      "kind": "tokens",
+      "group": "color",
+      "width": 760,
+      "height": 3258,
+      "mode": "light"
+    },
+    {
+      "id": "colors-dark",
+      "page": "themes",
+      "title": "Colors, Nocturne",
+      "kind": "tokens",
+      "group": "color",
+      "width": 760,
+      "height": 3258,
+      "mode": "dark"
+    },
+    {
+      "id": "colors-high-contrast",
+      "page": "themes",
+      "title": "Colors, Marcato",
+      "kind": "tokens",
+      "group": "color",
+      "width": 760,
+      "height": 3258,
+      "mode": "high-contrast"
+    },
+    {
+      "id": "light-light",
+      "page": "themes",
+      "title": "Depth, Aubade",
+      "kind": "tokens",
+      "group": "shadow",
+      "width": 760,
+      "height": 1029,
+      "mode": "light"
+    },
+    {
+      "id": "light-dark",
+      "page": "themes",
+      "title": "Depth, Nocturne",
+      "kind": "tokens",
+      "group": "shadow",
+      "width": 760,
+      "height": 1029,
+      "mode": "dark"
+    },
+    {
+      "id": "light-high-contrast",
+      "page": "themes",
+      "title": "Depth, Marcato",
+      "kind": "tokens",
+      "group": "shadow",
+      "width": 760,
+      "height": 831,
+      "mode": "high-contrast"
+    },
+    {
+      "id": "doc-color",
+      "page": "guides",
+      "title": "Color",
+      "kind": "doc",
+      "docId": "color",
+      "width": 1120,
+      "height": 3053
+    },
+    {
+      "id": "doc-type",
+      "page": "guides",
+      "title": "Type",
+      "kind": "doc",
+      "docId": "type",
+      "width": 1120,
+      "height": 1420
+    },
+    {
+      "id": "doc-layout",
+      "page": "guides",
+      "title": "Plates and density",
+      "kind": "doc",
+      "docId": "layout",
+      "width": 1120,
+      "height": 1380
+    },
+    {
+      "id": "doc-motion",
+      "page": "guides",
+      "title": "Motion",
+      "kind": "doc",
+      "docId": "motion",
+      "width": 1120,
+      "height": 1193
+    },
+    {
+      "id": "doc-theming",
+      "page": "guides",
+      "title": "Themes and skins",
+      "kind": "doc",
+      "docId": "theming",
+      "width": 1120,
+      "height": 1009
+    },
+    {
+      "id": "doc-accessibility",
+      "page": "guides",
+      "title": "Accessibility",
+      "kind": "doc",
+      "docId": "accessibility",
+      "width": 1120,
+      "height": 1405
+    },
+    {
+      "id": "doc-words",
+      "page": "guides",
+      "title": "Words",
+      "kind": "doc",
+      "docId": "words",
+      "width": 1120,
+      "height": 1195
+    },
+    {
+      "id": "doc-data",
+      "page": "guides",
+      "title": "Numbers and charts",
+      "kind": "doc",
+      "docId": "data",
+      "width": 1120,
+      "height": 1389
+    },
+    {
+      "id": "doc-controls",
+      "page": "guides",
+      "title": "Controls",
+      "kind": "doc",
+      "docId": "controls",
+      "width": 1120,
+      "height": 1236
+    },
+    {
+      "id": "doc-slides",
+      "page": "slides",
+      "title": "Slides",
+      "kind": "doc",
+      "docId": "slides",
+      "width": 1120,
+      "height": 864
+    },
+    {
+      "id": "t-size",
+      "page": "scales",
+      "title": "Sizes",
+      "kind": "tokens",
+      "group": "size",
+      "width": 760,
+      "height": 741
+    },
+    {
+      "id": "t-space",
+      "page": "scales",
+      "title": "Space",
+      "kind": "tokens",
+      "group": "space",
+      "width": 760,
+      "height": 510
+    },
+    {
+      "id": "t-radius",
+      "page": "scales",
+      "title": "Corners",
+      "kind": "tokens",
+      "group": "radius",
+      "width": 760,
+      "height": 576
+    },
+    {
+      "id": "t-border-width",
+      "page": "scales",
+      "title": "Lines",
+      "kind": "tokens",
+      "group": "border-width",
+      "width": 760,
+      "height": 345
+    },
+    {
+      "id": "t-duration",
+      "page": "scales",
+      "title": "Times",
+      "kind": "tokens",
+      "group": "duration",
+      "width": 760,
+      "height": 345
+    },
+    {
+      "id": "t-easing",
+      "page": "scales",
+      "title": "Curves",
+      "kind": "tokens",
+      "group": "easing",
+      "width": 760,
+      "height": 348
+    },
+    {
+      "id": "t-breakpoint",
+      "page": "scales",
+      "title": "Widths of a window",
+      "kind": "tokens",
+      "group": "breakpoint",
+      "width": 760,
+      "height": 330
+    },
+    {
+      "id": "t-font-weight",
+      "page": "scales",
+      "title": "Weights",
+      "kind": "tokens",
+      "group": "font-weight",
+      "width": 760,
+      "height": 396
+    },
+    {
+      "id": "t-opacity",
+      "page": "scales",
+      "title": "Opacity",
+      "kind": "tokens",
+      "group": "opacity",
+      "width": 760,
+      "height": 312
+    },
+    {
+      "id": "t-z-index",
+      "page": "scales",
+      "title": "What stands above what",
+      "kind": "tokens",
+      "group": "z-index",
+      "width": 760,
+      "height": 378
+    }
+  ],
+  "pageRenames": {
+    "foundations": "Foundations",
+    "specimens": "Controls",
+    "guidelines": "Brief"
+  },
+  "artboardRenames": {
+    "overview": "Timbre",
+    "colors": "Colors and contrast",
+    "typography": "One font, two voices",
+    "spacing-elevation": "Space, corners, depth",
+    "components-light": "Controls, Aubade",
+    "components-dark": "Controls, Nocturne",
+    "assets": "Logo, fonts, windows",
+    "deck-masters": "Slide masters",
+    "guidelines": "The brief and the audit"
+  },
+  "hiddenBuiltInArtboards": [],
+  "pageOrder": [
+    "foundations",
+    "specimens",
+    "themes",
+    "scales",
+    "guides",
+    "slides",
+    "guidelines"
+  ],
+  "artboardPages": {
+    "doc-color": "guides",
+    "doc-type": "guides",
+    "doc-layout": "guides",
+    "doc-motion": "guides",
+    "doc-theming": "guides",
+    "doc-accessibility": "guides",
+    "doc-words": "guides",
+    "doc-data": "guides",
+    "doc-controls": "guides",
+    "doc-slides": "slides",
+    "deck-masters": "slides"
+  },
+  "artboardOrder": {
+    "slides": [
+      "deck-masters",
+      "doc-slides"
+    ],
+    "guides": [
+      "doc-color",
+      "doc-type",
+      "doc-layout",
+      "doc-motion",
+      "doc-theming",
+      "doc-accessibility",
+      "doc-words",
+      "doc-data",
+      "doc-controls"
+    ],
+    "themes": [
+      "colors-light",
+      "colors-dark",
+      "colors-high-contrast",
+      "light-light",
+      "light-dark",
+      "light-high-contrast"
+    ]
+  }
+}

@@ -1,0 +1,955 @@
+{
+  "color": {
+    "chassis": {
+      "$value": "#060911",
+      "$type": "color",
+      "$description": "The window itself. It shows in the seams between plates. Never put text on it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c45d075561",
+          "provenance": "oklch(0.140 0.018 266)"
+        }
+      }
+    },
+    "plate": {
+      "$value": "#141923",
+      "$type": "color",
+      "$description": "A pane of the window. Text and controls stand on it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2f90e1d1d0",
+          "provenance": "oklch(0.212 0.021 264)"
+        }
+      }
+    },
+    "plate-low": {
+      "$value": "#0E121B",
+      "$type": "color",
+      "$description": "A quieter pane: navigation, title bar, status bar.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-575c7f38fe",
+          "provenance": "oklch(0.184 0.020 265)"
+        }
+      }
+    },
+    "key": {
+      "$value": "#272F3E",
+      "$type": "color",
+      "$description": "A control that can be pressed. It stands above its plate.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9c748ff8d5",
+          "provenance": "oklch(0.305 0.029 262)"
+        }
+      }
+    },
+    "key-hover": {
+      "$value": "#333C4D",
+      "$type": "color",
+      "$description": "A key under the pointer.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-6e77ee0da7",
+          "provenance": "oklch(0.355 0.032 262)"
+        }
+      }
+    },
+    "key-down": {
+      "$value": "#1B222E",
+      "$type": "color",
+      "$description": "A key that is pressed, or that stays down.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-30b586c8b5",
+          "provenance": "oklch(0.250 0.026 263)"
+        }
+      }
+    },
+    "well": {
+      "$value": "#05070E",
+      "$type": "color",
+      "$description": "A field cut into the plate: a text box, the track of a slider, the screen of a scope.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-879a8398d1",
+          "provenance": "oklch(0.130 0.017 266)"
+        }
+      }
+    },
+    "float": {
+      "$value": "#1E2531",
+      "$type": "color",
+      "$description": "What floats above the plates: menus, tooltips, dialogs, toasts.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-0145648434",
+          "provenance": "oklch(0.262 0.026 263)"
+        }
+      }
+    },
+    "edge": {
+      "$value": "#262C38",
+      "$type": "color",
+      "$description": "The light on the upper edge of a plate, and on the lower edge of a well.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-16ab4ce7c0",
+          "provenance": "oklch(0.292 0.024 263)"
+        }
+      }
+    },
+    "key-edge": {
+      "$value": "#465063",
+      "$type": "color",
+      "$description": "The light on the upper edge of a key and of a menu.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-8408796ea9",
+          "provenance": "oklch(0.430 0.034 262)"
+        }
+      }
+    },
+    "accent-edge": {
+      "$value": "#9CDAFF",
+      "$type": "color",
+      "$description": "The light on the upper edge of an azure key.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bfd21f1a0c",
+          "provenance": "oklch(0.860 0.085 235)"
+        }
+      }
+    },
+    "choice": {
+      "$value": "#222A38",
+      "$type": "color",
+      "$description": "What is chosen in a list that does not have the keyboard.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2c96d6cd99",
+          "provenance": "oklch(0.285 0.028 262)"
+        }
+      }
+    },
+    "line": {
+      "$value": "#232A37",
+      "$type": "color",
+      "$description": "A hairline between groups, the grid of a scope. Never the only sign of a control.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-f9e9ef8e77",
+          "provenance": "oklch(0.285 0.026 263)"
+        }
+      }
+    },
+    "line-strong": {
+      "$value": "#667187",
+      "$type": "color",
+      "$description": "An outline that must be seen: an empty check box, a lamp that is off. At least 3 : 1.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-db544511db",
+          "provenance": "oklch(0.548 0.036 262)"
+        }
+      }
+    },
+    "ink": {
+      "$value": "#EDF0F6",
+      "$type": "color",
+      "$description": "Text that is read first, and values.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-df7656ad12",
+          "provenance": "oklch(0.955 0.008 258)"
+        }
+      }
+    },
+    "ink-soft": {
+      "$value": "#C0C9D5",
+      "$type": "color",
+      "$description": "Text that goes with it, and icons.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-380fd5c179",
+          "provenance": "oklch(0.832 0.020 259)"
+        }
+      }
+    },
+    "ink-faint": {
+      "$value": "#ADB7C7",
+      "$type": "color",
+      "$description": "Units, hints and engraved labels. It is still text: at least 4.5 : 1 and Lc 60.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4fcfbf94d6",
+          "provenance": "oklch(0.777 0.025 260)"
+        }
+      }
+    },
+    "ink-off": {
+      "$value": "#60697A",
+      "$type": "color",
+      "$description": "A control that cannot be used now. Not for text that somebody needs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-adf9d2c93b",
+          "provenance": "oklch(0.520 0.028 261)"
+        }
+      }
+    },
+    "accent": {
+      "$value": "#4BB6FF",
+      "$type": "color",
+      "$description": "Azure: what you do. Focus, the main action, a value that you set.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-8a9ff75b46",
+          "provenance": "oklch(0.747 0.145 242)"
+        }
+      }
+    },
+    "accent-hover": {
+      "$value": "#6AC7FF",
+      "$type": "color",
+      "$description": "An azure key under the pointer.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c87659f7f9",
+          "provenance": "oklch(0.795 0.122 237)"
+        }
+      }
+    },
+    "accent-down": {
+      "$value": "#2191E7",
+      "$type": "color",
+      "$description": "An azure key that is pressed.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-6f3f290937",
+          "provenance": "oklch(0.640 0.160 248)"
+        }
+      }
+    },
+    "accent-soft": {
+      "$value": "#163F6D",
+      "$type": "color",
+      "$description": "The selection, where the keyboard is.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bf4680c879",
+          "provenance": "oklch(0.365 0.092 254)"
+        }
+      }
+    },
+    "on-accent": {
+      "$value": "#01040F",
+      "$type": "color",
+      "$description": "Text and marks on azure.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d941bf457e",
+          "provenance": "oklch(0.110 0.030 262)"
+        }
+      }
+    },
+    "accent-ink": {
+      "$value": "#7ECDFF",
+      "$type": "color",
+      "$description": "Azure as text or as a thin line: a link, the icon of the chosen place.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ef74e69cd8",
+          "provenance": "oklch(0.815 0.110 238)"
+        }
+      }
+    },
+    "signal": {
+      "$value": "#FFA532",
+      "$type": "color",
+      "$description": "Ember: what the machine does now. Progress, live curves, an update that runs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-10eb6368c9",
+          "provenance": "oklch(0.794 0.160 67)"
+        }
+      }
+    },
+    "signal-soft": {
+      "$value": "#55310F",
+      "$type": "color",
+      "$description": "A quiet ground for a message about work that runs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-313ac8a874",
+          "provenance": "oklch(0.350 0.070 60)"
+        }
+      }
+    },
+    "signal-ink": {
+      "$value": "#FFBC66",
+      "$type": "color",
+      "$description": "Ember as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4206f973bb",
+          "provenance": "oklch(0.840 0.135 71)"
+        }
+      }
+    },
+    "ok": {
+      "$value": "#4BDC9B",
+      "$type": "color",
+      "$description": "A lamp: it runs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-334211172f",
+          "provenance": "oklch(0.800 0.155 160)"
+        }
+      }
+    },
+    "ok-ink": {
+      "$value": "#68E3A8",
+      "$type": "color",
+      "$description": "A good state as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-74f5e1d471",
+          "provenance": "oklch(0.830 0.140 160)"
+        }
+      }
+    },
+    "caution": {
+      "$value": "#F0D94F",
+      "$type": "color",
+      "$description": "A lamp: somebody should look at it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-483f57a53c",
+          "provenance": "oklch(0.880 0.155 100)"
+        }
+      }
+    },
+    "caution-ink": {
+      "$value": "#F1DD60",
+      "$type": "color",
+      "$description": "A warning as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-3988cc4468",
+          "provenance": "oklch(0.890 0.145 100)"
+        }
+      }
+    },
+    "fault": {
+      "$value": "#F94F64",
+      "$type": "color",
+      "$description": "A lamp: it failed.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-12f1d14c31",
+          "provenance": "oklch(0.670 0.205 18)"
+        }
+      }
+    },
+    "fault-ink": {
+      "$value": "#FFA0A3",
+      "$type": "color",
+      "$description": "An error as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a877332334",
+          "provenance": "oklch(0.802 0.120 18)"
+        }
+      }
+    },
+    "cap": {
+      "$value": "#485367",
+      "$type": "color",
+      "$description": "The part that the hand takes: the cap of a slider, the thumb of a switch. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-305d2dce11"
+        }
+      }
+    },
+    "cap-edge": {
+      "$value": "#758196",
+      "$type": "color",
+      "$description": "The light on the upper edge of a cap. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-761ae1b1e3"
+        }
+      }
+    },
+    "cap-line": {
+      "$value": "#ADB7C7",
+      "$type": "color",
+      "$description": "The line on the thumb of a switch that is off, so that the thumb is seen on each ground. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-dac0461779"
+        }
+      }
+    },
+    "cap-value": {
+      "$value": "#4BB6FF",
+      "$type": "color",
+      "$description": "The line on the cap of a slider: the value is where it stands. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bc41d860ba"
+        }
+      }
+    },
+    "hover": {
+      "$value": "#B3BED212",
+      "$type": "color",
+      "$description": "A row under the pointer, and the line with the caret. It lies over each ground. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4b6392f94d"
+        }
+      }
+    },
+    "shade": {
+      "$value": "#00000059",
+      "$type": "color",
+      "$description": "The shade around a key. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-dc135975b4"
+        }
+      }
+    },
+    "rest": {
+      "$value": "#05070E",
+      "$type": "color",
+      "$description": "What is not done yet: the marks of a progress bar that are off. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d8629c84b9"
+        }
+      }
+    },
+    "glow-accent": {
+      "$value": "#4BB6FF33",
+      "$type": "color",
+      "$description": "The light in the seam around the plate with the keyboard. Only in the dark. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-7050fc6587"
+        }
+      }
+    },
+    "glow-signal": {
+      "$value": "#FFA53280",
+      "$type": "color",
+      "$description": "The light of what is live. Only in the dark. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-25822510f8"
+        }
+      }
+    },
+    "ok-soft": {
+      "$value": "#143A28",
+      "$type": "color",
+      "$description": "A quiet ground for a message that all is well. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9f88f66ffe"
+        }
+      }
+    },
+    "caution-soft": {
+      "$value": "#40360C",
+      "$type": "color",
+      "$description": "A quiet ground for a warning, and the mark of a match in a search. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d273101f81"
+        }
+      }
+    },
+    "fault-soft": {
+      "$value": "#4B1D20",
+      "$type": "color",
+      "$description": "A quiet ground for an error. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-146594c366"
+        }
+      }
+    },
+    "on-fault": {
+      "$value": "#110304",
+      "$type": "color",
+      "$description": "Text on a fill of `fault-ink`, for pages. A key that destroys has red text and no red fill. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-7b98d9fd66"
+        }
+      }
+    },
+    "on-signal": {
+      "$value": "#120601",
+      "$type": "color",
+      "$description": "Text on a fill of `signal-ink`, for pages. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4ceb089fbd"
+        }
+      }
+    },
+    "scrim": {
+      "$value": "#0000008C",
+      "$type": "color",
+      "$description": "It dims a window behind a dialog. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2b08dd8a9d"
+        }
+      }
+    },
+    "chart-1": {
+      "$value": "#1C98F0",
+      "$type": "color",
+      "$description": "Azure, series 1 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9aaf88b8f6"
+        }
+      }
+    },
+    "chart-2": {
+      "$value": "#E67E06",
+      "$type": "color",
+      "$description": "Ember, series 2 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4fda8630f7"
+        }
+      }
+    },
+    "chart-3": {
+      "$value": "#DA3870",
+      "$type": "color",
+      "$description": "Rose, series 3 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bb99a786e2"
+        }
+      }
+    },
+    "chart-4": {
+      "$value": "#AE9F24",
+      "$type": "color",
+      "$description": "Yellow, series 4 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a91a53455e"
+        }
+      }
+    },
+    "chart-5": {
+      "$value": "#9964E5",
+      "$type": "color",
+      "$description": "Violet, series 5 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1e32a8e0f1"
+        }
+      }
+    },
+    "chart-6": {
+      "$value": "#25A473",
+      "$type": "color",
+      "$description": "Green, series 6 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9b3b9add8d"
+        }
+      }
+    }
+  },
+  "shadow": {
+    "plate": {
+      "$value": [
+        {
+          "color": "#262C38",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A plate: a line of light along its upper edge.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2d143efd7a"
+        }
+      }
+    },
+    "lit": {
+      "$value": [
+        {
+          "color": "#262C38",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#4BB6FF",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "2px"
+        },
+        {
+          "color": "#4BB6FF33",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "16px",
+          "spread": "2px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The plate that has the keyboard: the seam around it is azure.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-babb75c99b"
+        }
+      }
+    },
+    "key": {
+      "$value": [
+        {
+          "color": "#465063",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#00000059",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "1.5px",
+          "spread": "0px"
+        },
+        {
+          "color": "#00000059",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0.5px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A key: light above, a thin shade around.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-fa8f7badce"
+        }
+      }
+    },
+    "key-accent": {
+      "$value": [
+        {
+          "color": "#9CDAFF",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#00000059",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "1.5px",
+          "spread": "0px"
+        },
+        {
+          "color": "#4BB6FF21",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "14px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "An azure key. In the dark it shines a little.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ab46c82918"
+        }
+      }
+    },
+    "key-down": {
+      "$value": [
+        {
+          "color": "#00000073",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": true
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A key that is pressed: the light is gone.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4d20834aeb"
+        }
+      }
+    },
+    "well": {
+      "$value": [
+        {
+          "color": "#0000008C",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2.5px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#262C38",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A well: shade below its upper edge, light on its lower one.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-62288e3558"
+        }
+      }
+    },
+    "cap": {
+      "$value": [
+        {
+          "color": "#758196",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#00000080",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "3px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A cap: it stands above its track.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4fd70e0b4f"
+        }
+      }
+    },
+    "selection": {
+      "$value": [
+        {
+          "color": "#00000000",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The chosen row. Only high contrast needs a line.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-259bd2f540"
+        }
+      }
+    },
+    "choice": {
+      "$value": [
+        {
+          "color": "#00000000",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The chosen row where the keyboard is not.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d328721eef"
+        }
+      }
+    },
+    "float": {
+      "$value": [
+        {
+          "color": "#465063",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#00000073",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px"
+        },
+        {
+          "color": "#0000008C",
+          "offsetX": "0px",
+          "offsetY": "14px",
+          "blur": "38px",
+          "spread": "0px"
+        },
+        {
+          "color": "#00000066",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "9px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "Menus, tooltips, dialogs, toasts: the only thing that throws a shadow.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5a2b53daad"
+        }
+      }
+    },
+    "window": {
+      "$value": [
+        {
+          "color": "#00000099",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px"
+        },
+        {
+          "color": "#00000099",
+          "offsetX": "0px",
+          "offsetY": "30px",
+          "blur": "80px",
+          "spread": "-10px"
+        },
+        {
+          "color": "#00000080",
+          "offsetX": "0px",
+          "offsetY": "6px",
+          "blur": "18px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A window on the desktop.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-47e732f764"
+        }
+      }
+    },
+    "live": {
+      "$value": [
+        {
+          "color": "#FFA53280",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "10px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "What is live shines, in the dark.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-03aabf4b02"
+        }
+      }
+    },
+    "focus": {
+      "$value": [
+        {
+          "color": "#141923",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1.5px"
+        },
+        {
+          "color": "#4BB6FF",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "3.5px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The focus ring of a control, for pages. In CSS, prefer an outline.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a94bfd0e33"
+        }
+      }
+    },
+    "sm": {
+      "$value": [
+        {
+          "color": "#00000059",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A small step above a plate, for pages.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1d6782832e"
+        }
+      }
+    },
+    "md": {
+      "$value": [
+        {
+          "color": "#00000066",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "9px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A larger step, for pages.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-51159eada1"
+        }
+      }
+    }
+  }
+}

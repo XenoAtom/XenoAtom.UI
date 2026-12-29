@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "id": "status-bar",
+  "name": "StatusBar",
+  "category": "Window",
+  "description": "The lowest plate, in the voice of the machine. Left: what goes on. Right: what is measured. Each part is a command: a click on \"1 failed\" shows the service. Parts that do not fit go, the first ones stay.",
+  "states": [
+    "rest",
+    "with work"
+  ],
+  "variants": [
+    {
+      "id": "system",
+      "label": "System",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate low sb",
+            "children": [
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp ok"
+                  },
+                  {
+                    "tag": "span",
+                    "text": "45 running"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp busy"
+                  },
+                  {
+                    "tag": "span",
+                    "text": "1 updating"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp fault"
+                  },
+                  {
+                    "tag": "span",
+                    "text": "1 failed"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "grow"
+              },
+              {
+                "tag": "span",
+                "className": "p wide",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "MEM"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "v",
+                    "text": "412"
+                  },
+                  {
+                    "tag": "span",
+                    "text": "MiB"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "21:47"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.low{background:var(--ds-color-plate-low);} .grow{flex:1;min-width:0;} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .lamp.fault{background:var(--ds-color-fault);} .sb{display:flex;align-items:center;gap:var(--ds-space-lg);height:var(--ds-size-status-bar);padding:0 var(--ds-space-md);overflow:hidden;font:var(--ds-typography-caption);color:var(--ds-color-ink-soft);container-type:inline-size;} .p{display:flex;align-items:center;gap:6px;white-space:nowrap;} .v{color:var(--ds-color-ink);font-weight:600;} @container (max-width:380px){.wide{display:none;}}"
+}

@@ -1,0 +1,43 @@
+# Motion
+
+> The value changes at once. Only the picture takes time.
+
+A switch that you press is on, also while its thumb still moves. The next click counts.
+
+## One tempo
+
+| Note | At 120 beats | Token | For |
+|---|---|---|---|
+| Grace | 62 ms | `duration.grace` | A press, a menu that closes |
+| Sixteenth | 125 ms | `duration.sixteenth` | Hover that leaves, the thumb of a switch, a menu that opens |
+| Eighth | 250 ms | `duration.eighth` | A pane that opens, a row that moves |
+| Quarter | 500 ms | `duration.quarter` | A page, a large plate |
+
+An app sets the tempo, never a single time. At 144 beats everything is faster, and still fits together.
+
+## What moves
+
+| Event | Picture | Time |
+|---|---|---|
+| The pointer comes, a key goes down | Changes at once | 0 |
+| The pointer leaves | Cross-fade | Sixteenth |
+| A switch | The thumb glides, its ground fades | Sixteenth |
+| A menu opens, closes | Fades, with a slide of 4 units from its key | Sixteenth, grace |
+| A tooltip | Waits an eighth, then fades in. The next ones come at once | Sixteenth |
+| A pane, a group | The plate grows and shows more. Text never stretches | Eighth |
+| A row that moves | Glides to its place | Eighth |
+| A dialog | Grows from the place that asked | Eighth |
+| A toast | Stays for eight beats, longer below the pointer | Eighth |
+| Waiting | A spinner, but only after an eighth | Three sixteenths and a rest |
+
+## Rules
+
+1. **Motion explains a change**: where it came from, what it belongs to. Nothing moves as decoration.
+2. **The hand wins.** A drag, a slider and a scroll follow the hand without a spring. The spring begins at release, with the speed of the hand.
+3. **A way can turn.** A new target starts from the present place and speed.
+4. **Less motion**, when the system asks for it: ways become fades, loops stop. The framework does this in one place.
+5. **What is idle draws nothing.**
+
+## In CSS
+
+A spring is a formula in the framework. For pages, `easing.spring` is its closest curve, with an error of at most 1.6 %. `easing.bounce` goes 4.6 % too far and comes back: only for things that the hand has thrown. A fade is linear: `easing.fade`.

@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "id": "button",
+  "name": "Button",
+  "category": "Act",
+  "description": "A key that stands above its plate. One azure key for each plate: the main action. A key that destroys has red text, never a red fill, so that nothing shouts louder than the main action.",
+  "states": [
+    "rest",
+    "hover",
+    "pressed",
+    "focus",
+    "off"
+  ],
+  "variants": [
+    {
+      "id": "kinds",
+      "label": "Kinds",
+      "root": {
+        "tag": "div",
+        "className": "line",
+        "children": [
+          {
+            "tag": "button",
+            "className": "key main",
+            "text": "Restart",
+            "attributes": {
+              "type": "button"
+            }
+          },
+          {
+            "tag": "button",
+            "className": "key",
+            "text": "Stop",
+            "attributes": {
+              "type": "button"
+            }
+          },
+          {
+            "tag": "button",
+            "className": "key quiet",
+            "text": "Details",
+            "attributes": {
+              "type": "button"
+            }
+          },
+          {
+            "tag": "button",
+            "className": "key risk",
+            "text": "Remove…",
+            "attributes": {
+              "type": "button"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "icons",
+      "label": "With icons",
+      "root": {
+        "tag": "div",
+        "className": "line",
+        "children": [
+          {
+            "tag": "button",
+            "className": "key",
+            "children": [
+              {
+                "tag": "span",
+                "className": "icon i-plus"
+              },
+              {
+                "tag": "span",
+                "text": "Install"
+              }
+            ],
+            "attributes": {
+              "type": "button"
+            }
+          },
+          {
+            "tag": "button",
+            "className": "key",
+            "children": [
+              {
+                "tag": "span",
+                "className": "icon i-folder"
+              },
+              {
+                "tag": "span",
+                "text": "Open"
+              }
+            ],
+            "attributes": {
+              "type": "button"
+            }
+          },
+          {
+            "tag": "button",
+            "className": "key quiet",
+            "children": [
+              {
+                "tag": "span",
+                "className": "icon i-filter"
+              },
+              {
+                "tag": "span",
+                "text": "Filter"
+              }
+            ],
+            "attributes": {
+              "type": "button"
+            }
+          },
+          {
+            "tag": "button",
+            "className": "key square",
+            "children": [
+              {
+                "tag": "span",
+                "className": "icon i-more"
+              }
+            ],
+            "attributes": {
+              "type": "button",
+              "aria-label": "More"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "states",
+      "label": "States",
+      "root": {
+        "tag": "div",
+        "className": "states",
+        "children": [
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Rest"
+              },
+              {
+                "tag": "button",
+                "className": "key main",
+                "text": "Save",
+                "attributes": {
+                  "type": "button"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key",
+                "text": "Stop",
+                "attributes": {
+                  "type": "button"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Hover"
+              },
+              {
+                "tag": "button",
+                "className": "key main is-hover",
+                "text": "Save",
+                "attributes": {
+                  "type": "button"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key is-hover",
+                "text": "Stop",
+                "attributes": {
+                  "type": "button"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Pressed"
+              },
+              {
+                "tag": "button",
+                "className": "key main is-down",
+                "text": "Save",
+                "attributes": {
+                  "type": "button"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key is-down",
+                "text": "Stop",
+                "attributes": {
+                  "type": "button"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Focus"
+              },
+              {
+                "tag": "button",
+                "className": "key main is-focus",
+                "text": "Save",
+                "attributes": {
+                  "type": "button"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key is-focus",
+                "text": "Stop",
+                "attributes": {
+                  "type": "button"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cell",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Off"
+              },
+              {
+                "tag": "button",
+                "className": "key main",
+                "text": "Save",
+                "attributes": {
+                  "type": "button",
+                  "disabled": "disabled"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key",
+                "text": "Stop",
+                "attributes": {
+                  "type": "button",
+                  "disabled": "disabled"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.main{background:var(--ds-color-accent);box-shadow:var(--ds-shadow-key-accent);color:var(--ds-color-on-accent);font-weight:600;} .key.main:hover,.key.main.is-hover{background:var(--ds-color-accent-hover);} .key.main:active,.key.main.is-down{background:var(--ds-color-accent-down);box-shadow:none;} .key.main:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .key.risk{color:var(--ds-color-fault-ink);} .key.square{width:var(--ds-size-control);padding:0;} .i-filter{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4h11M4.5 8h7M6.5 12h3'/%3E%3C/svg%3E\");} .i-folder{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12.2V4.3c0-.5.4-.8.8-.8h3.4L7.8 5h5.4c.5 0 .8.4.8.8v6.4c0 .5-.4.8-.8.8H2.8c-.5 0-.8-.4-.8-.8z'/%3E%3C/svg%3E\");} .i-more{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8h.01M8 8h.01M12.5 8h.01'/%3E%3C/svg%3E\");} .i-plus{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E\");} .states{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:var(--ds-space-md) var(--ds-space-sm);} .cell{display:grid;gap:var(--ds-space-sm);align-content:start;} .cell .key{width:100%;padding:0;}"
+}

@@ -72,3 +72,4 @@ All tests must pass and docs must be updated before submitting.
 
 - `XenoAtom` libraries (`XenoAtom.Drawing`, `XenoAtom.Graphics`, `XenoAtom.Terminal.UI`...etc.) at `..` (e.g. `../XenoAtom.Drawing/`). Read their `AGENTS.md` for how they are organized.
 - `XenoAtom.Terminal.UI` is the UI framework for terminals whose ideas this one continues.
+- The design system, Timbre: `artifacts/timbre/`. Start with its `DESIGN.md`. CodeAlta makes `generated/` from the other files, and it is not in git.

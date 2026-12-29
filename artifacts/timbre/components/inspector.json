@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "id": "inspector",
+  "name": "Inspector",
+  "category": "Patterns",
+  "description": "The plate with details, as System uses it. Name and state above, groups with engraved names, the actions below. It has the same place in each app, so the hand finds it.",
+  "states": [
+    "one object",
+    "several objects",
+    "nothing chosen"
+  ],
+  "variants": [
+    {
+      "id": "network",
+      "label": "melody.network",
+      "root": {
+        "tag": "div",
+        "className": "frame ins",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate pad col",
+            "children": [
+              {
+                "tag": "div",
+                "className": "hd",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp ok"
+                  },
+                  {
+                    "tag": "div",
+                    "children": [
+                      {
+                        "tag": "div",
+                        "className": "strong",
+                        "text": "melody.network"
+                      },
+                      {
+                        "tag": "div",
+                        "className": "small faint",
+                        "text": "Wi-Fi, Ethernet and names"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "engraved g",
+                "text": "Limits"
+              },
+              {
+                "tag": "div",
+                "className": "lim",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Processor"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "fader v62",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0"
+                    }
+                  },
+                  {
+                    "tag": "div",
+                    "className": "well val",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "62"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "%"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "lim",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Memory"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "fader v31",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0"
+                    }
+                  },
+                  {
+                    "tag": "div",
+                    "className": "well val",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "80"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "engraved g",
+                "text": "Behavior"
+              },
+              {
+                "tag": "label",
+                "className": "set",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Start with the system"
+                  },
+                  {
+                    "tag": "input",
+                    "className": "sw",
+                    "attributes": {
+                      "type": "checkbox",
+                      "role": "switch",
+                      "checked": "checked"
+                    }
+                  }
+                ]
+              },
+              {
+                "tag": "label",
+                "className": "set",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Keep a full log"
+                  },
+                  {
+                    "tag": "input",
+                    "className": "sw",
+                    "attributes": {
+                      "type": "checkbox",
+                      "role": "switch"
+                    }
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "engraved g",
+                "text": "Update 1.8.2"
+              },
+              {
+                "tag": "div",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "pg",
+                    "children": [
+                      {
+                        "tag": "div",
+                        "className": "marks"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "head"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "pct",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "Copying files"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "64"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "%"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "act",
+                "children": [
+                  {
+                    "tag": "button",
+                    "className": "key main",
+                    "text": "Restart",
+                    "attributes": {
+                      "type": "button"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key",
+                    "text": "Stop",
+                    "attributes": {
+                      "type": "button"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key square",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-more"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "More"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .pad{padding:var(--ds-space-md);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .small{font:var(--ds-typography-body-sm);} .strong{font:var(--ds-typography-subheading);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .faint{color:var(--ds-color-ink-faint);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.main{background:var(--ds-color-accent);box-shadow:var(--ds-shadow-key-accent);color:var(--ds-color-on-accent);font-weight:600;} .key.main:hover,.key.main.is-hover{background:var(--ds-color-accent-hover);} .key.main:active,.key.main.is-down{background:var(--ds-color-accent-down);box-shadow:none;} .key.main:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.square{width:var(--ds-size-control);padding:0;} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .i-more{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8h.01M8 8h.01M12.5 8h.01'/%3E%3C/svg%3E\");} .sw{appearance:none;position:relative;flex:none;width:34px;height:18px;border-radius:var(--ds-radius-choice);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .sw::before{content:\"\";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:var(--ds-radius-cap);background:linear-gradient(var(--ds-color-cap-line),var(--ds-color-cap-line)) center/1.5px 7px no-repeat var(--ds-color-cap);box-shadow:var(--ds-shadow-cap);transition:transform var(--ds-duration-sixteenth) var(--ds-easing-spring);} .sw:checked{background:var(--ds-color-accent);box-shadow:none;} .sw:checked::before{transform:translateX(16px);background:var(--ds-color-on-accent);box-shadow:none;} .sw:focus-visible,.sw.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .sw:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);} .sw:disabled::before{background:var(--ds-color-line);box-shadow:none;} .set{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-lg);min-height:32px;padding:3px 0;} .set small{display:block;font:var(--ds-typography-body-sm);color:var(--ds-color-ink-faint);} .set.is-off{color:var(--ds-color-ink-off);} .fader{position:relative;height:20px;min-width:60px;} .fader::before,.fader .fill{content:\"\";position:absolute;left:0;top:8px;height:4px;border-radius:2px;} .fader::before{right:0;background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);} .fader .fill{background:var(--ds-color-accent);} .fader .cap{position:absolute;top:1px;width:12px;height:18px;margin-left:-6px;border-radius:var(--ds-radius-cap);background:linear-gradient(var(--ds-color-cap-value),var(--ds-color-cap-value)) center/1.5px 10px no-repeat var(--ds-color-cap);box-shadow:var(--ds-shadow-cap);} .fader.is-focus .cap{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .v62 .fill{width:62%;} .v62 .cap{left:calc(6px + (62 * (100% - 12px) / 100));} .v31 .fill{width:31%;} .v31 .cap{left:calc(6px + (31 * (100% - 12px) / 100));} .pg{position:relative;height:8px;} .marks{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);background:var(--ds-color-rest);} .pct{display:flex;justify-content:space-between;gap:var(--ds-space-sm);margin-top:var(--ds-space-xs);color:var(--ds-color-ink-soft);} .marks{background:linear-gradient(90deg,var(--ds-color-signal) 64%,var(--ds-color-rest) 0);} .head{position:absolute;left:calc(64% - 5px);top:0;width:4px;height:8px;border-radius:2px;box-shadow:var(--ds-shadow-live);} .ins{max-width:300px;margin:0 auto;} .col{display:flex;flex-direction:column;} .hd{display:flex;gap:10px;} .hd .lamp{margin-top:6px;} .g{margin-top:var(--ds-space-md);padding:var(--ds-space-md) 0 6px;border-top:1px solid var(--ds-color-line);} .lim{display:grid;grid-template-columns:66px 1fr 62px;gap:10px;align-items:center;min-height:32px;} .val{height:24px;justify-content:flex-end;} .act{display:flex;gap:6px;margin-top:var(--ds-space-lg);} .act .key:not(.square){flex:1;}"
+}

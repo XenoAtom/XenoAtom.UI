@@ -1,0 +1,504 @@
+{
+  "schemaVersion": 1,
+  "id": "window",
+  "name": "Window",
+  "category": "Patterns",
+  "description": "All parts together. Below 640 units the window shows one plate at a time, with a way back. Above, navigation and content stand side by side. The width of the window decides, never the kind of machine.",
+  "states": [
+    "compact",
+    "regular"
+  ],
+  "variants": [
+    {
+      "id": "system",
+      "label": "System",
+      "root": {
+        "tag": "div",
+        "className": "win",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate low tb",
+            "children": [
+              {
+                "tag": "span",
+                "className": "logo",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lo"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "li"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "System"
+              },
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Cedar"
+              },
+              {
+                "tag": "span",
+                "className": "grow"
+              },
+              {
+                "tag": "span",
+                "className": "wb",
+                "children": [
+                  {
+                    "tag": "button",
+                    "className": "key quiet cb",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-minus"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Minimize"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key quiet cb",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-maximize"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Maximize"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key quiet cb",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-close"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Close"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "mid",
+            "children": [
+              {
+                "tag": "div",
+                "className": "plate low nav",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "engraved h",
+                    "text": "Machine"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row nv",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-overview"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "Overview"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row nv is-chosen",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-services"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "Services"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "keys",
+                        "text": "48"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row nv",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-network"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "Network"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row nv",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-storage"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "Storage"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "engraved h",
+                    "text": "Care"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row nv",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-update"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "Updates"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "keys",
+                        "text": "3"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "plate lit main",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "hb",
+                    "children": [
+                      {
+                        "tag": "button",
+                        "className": "key quiet square back",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "className": "icon i-chevron-left"
+                          }
+                        ],
+                        "attributes": {
+                          "type": "button",
+                          "aria-label": "Back"
+                        }
+                      },
+                      {
+                        "tag": "span",
+                        "className": "heading",
+                        "text": "Services"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "grow"
+                      },
+                      {
+                        "tag": "div",
+                        "className": "well ft",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "className": "icon i-search"
+                          },
+                          {
+                            "tag": "input",
+                            "attributes": {
+                              "type": "text",
+                              "placeholder": "Filter",
+                              "aria-label": "Filter"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.display"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "14.2"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.audio"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "10.8"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row is-selected",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.network"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "26.1"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp busy"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.packages"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "22.6"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp off"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name faint",
+                        "text": "melody.bluetooth"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num faint",
+                        "text": "—"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp fault"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.printing"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num faint",
+                        "text": "—"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "row",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "lamp ok"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "name",
+                        "text": "melody.session"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "12.0"
+                          },
+                          {
+                            "tag": "span",
+                            "className": "unit",
+                            "text": "MiB"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "plate low sb",
+            "children": [
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp ok"
+                  },
+                  {
+                    "tag": "span",
+                    "text": "45 running"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp busy"
+                  },
+                  {
+                    "tag": "span",
+                    "text": "1 updating"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "grow"
+              },
+              {
+                "tag": "span",
+                "className": "p",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "21:47"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.low{background:var(--ds-color-plate-low);} .plate.lit{box-shadow:var(--ds-shadow-lit);z-index:var(--ds-z-index-lit);} .grow{flex:1;min-width:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .strong{font:var(--ds-typography-subheading);} .heading{font:var(--ds-typography-heading);letter-spacing:var(--ds-typography-heading-tracking);} .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-color-ink);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .faint{color:var(--ds-color-ink-faint);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .lamp.fault{background:var(--ds-color-fault);} .lamp.off{background:none;box-shadow:inset 0 0 0 1.5px var(--ds-color-line-strong);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.main{background:var(--ds-color-accent);box-shadow:var(--ds-shadow-key-accent);color:var(--ds-color-on-accent);font-weight:600;} .key.main:hover,.key.main.is-hover{background:var(--ds-color-accent-hover);} .key.main:active,.key.main.is-down{background:var(--ds-color-accent-down);box-shadow:none;} .key.main:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .key.square{width:var(--ds-size-control);padding:0;} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .row{display:flex;align-items:center;gap:var(--ds-space-sm);min-height:var(--ds-size-row);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);color:var(--ds-color-ink-soft);} .is-selected{background:var(--ds-color-accent-soft);box-shadow:var(--ds-shadow-selection);color:var(--ds-color-ink);} .is-selected .unit,.is-selected .faint{color:var(--ds-color-ink-soft);} .is-chosen{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .is-chosen .unit,.is-chosen .faint{color:var(--ds-color-ink-soft);} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .i-chevron-left{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4 6 8l4 4'/%3E%3C/svg%3E\");} .i-close{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E\");} .i-maximize{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h8v8H4z'/%3E%3C/svg%3E\");} .i-minus{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E\");} .i-network{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5v4M8 6.5 3.5 10M8 6.5l4.5 3.5M2.3 10.2h2.6v2.8H2.3zM11.1 10.2h2.6v2.8h-2.6z'/%3E%3C/svg%3E\");} .i-overview{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5h4.5v5H2.5zM9 2.5h4.5v3H9zM2.5 9.5H7v4H2.5zM9 7.5h4.5v6H9z'/%3E%3C/svg%3E\");} .i-search{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.2 3.2'/%3E%3C/svg%3E\");} .i-services{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 3h11v3.6h-11zM2.5 9.4h11V13h-11zM5 4.8h.01M5 11.2h.01'/%3E%3C/svg%3E\");} .i-storage{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.2C3 3.2 5.2 2.5 8 2.5s5 .7 5 1.7v7.6c0 1-2.2 1.7-5 1.7s-5-.7-5-1.7zM3 4.2c0 1 2.2 1.7 5 1.7s5-.7 5-1.7M3 8c0 1 2.2 1.7 5 1.7S13 9 13 8'/%3E%3C/svg%3E\");} .i-update{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 8a5 5 0 1 1-1.6-3.7M13.2 2.5v2.9h-2.9'/%3E%3C/svg%3E\");} .logo{position:relative;width:18px;height:18px;flex:none;} .logo span{position:absolute;inset:0;} .lo{background:linear-gradient(90deg,#34AFFF 50%,#1769F0 50%);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M16 73.36A20 20 0 0 1 28.98 54.63L104.98 26.13A20 20 0 0 1 132 44.86V318.57A10 10 0 0 0 138.49 327.93L256 372L373.51 327.93A10 10 0 0 0 380 318.57V44.86A20 20 0 0 1 407.02 26.13L483.02 54.63A20 20 0 0 1 496 73.36V392.14A20 20 0 0 1 483.02 410.87L256 496L28.98 410.87A20 20 0 0 1 16 392.14Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M16 73.36A20 20 0 0 1 28.98 54.63L104.98 26.13A20 20 0 0 1 132 44.86V318.57A10 10 0 0 0 138.49 327.93L256 372L373.51 327.93A10 10 0 0 0 380 318.57V44.86A20 20 0 0 1 407.02 26.13L483.02 54.63A20 20 0 0 1 496 73.36V392.14A20 20 0 0 1 483.02 410.87L256 496L28.98 410.87A20 20 0 0 1 16 392.14Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .li{background:linear-gradient(90deg,#FFA531 50%,#FB7A1E 50%);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M256 16L327.02 42.63A20 20 0 0 1 340 61.36V283.64A20 20 0 0 1 327.02 302.37L256 329L184.98 302.37A20 20 0 0 1 172 283.64V61.36A20 20 0 0 1 184.98 42.63Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M256 16L327.02 42.63A20 20 0 0 1 340 61.36V283.64A20 20 0 0 1 327.02 302.37L256 329L184.98 302.37A20 20 0 0 1 172 283.64V61.36A20 20 0 0 1 184.98 42.63Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} :host{container-type:inline-size;} .win{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);box-shadow:var(--ds-shadow-window);} .tb{display:flex;align-items:center;gap:var(--ds-space-sm);height:var(--ds-size-title-bar);padding:0 5px 0 var(--ds-space-md);} .wb{display:flex;gap:2px;} .cb{width:30px;height:26px;padding:0;} .key.cb .icon{width:13px;height:13px;} .mid{display:grid;gap:var(--ds-size-seam);} .nav{display:none;padding:6px;} .h{padding:var(--ds-space-sm) var(--ds-space-sm) 6px;} .nv{gap:9px;} .nv .name{color:inherit;} .nv.is-chosen{font-weight:600;} .nv.is-chosen .icon{color:var(--ds-color-accent-ink);} .main{padding:0 var(--ds-space-sm) var(--ds-space-sm);} .hb{display:flex;align-items:center;gap:var(--ds-space-xs);height:44px;} .main .row{color:var(--ds-color-ink);} .ft{width:132px;} .sb{display:flex;align-items:center;gap:var(--ds-space-lg);height:var(--ds-size-status-bar);padding:0 var(--ds-space-md);font:var(--ds-typography-caption);color:var(--ds-color-ink-soft);} .p{display:flex;align-items:center;gap:6px;white-space:nowrap;} @container (min-width:560px){.mid{grid-template-columns:var(--ds-size-navigation) 1fr;} .nav{display:block;} .back{display:none;} .heading{padding-left:6px;}}"
+}

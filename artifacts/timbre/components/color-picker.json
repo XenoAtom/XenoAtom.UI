@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "id": "color-picker",
+  "name": "ColorPicker",
+  "category": "Edit",
+  "description": "Three faders in OKLCH: lightness, chroma, hue. Two colors with the same lightness look equally light, so a theme from a new accent keeps its contrast. The picker says at once if text on this color can be read.",
+  "states": [
+    "rest",
+    "low contrast"
+  ],
+  "variants": [
+    {
+      "id": "oklch",
+      "label": "OKLCH",
+      "root": {
+        "tag": "div",
+        "className": "float pick",
+        "children": [
+          {
+            "tag": "div",
+            "className": "top",
+            "children": [
+              {
+                "tag": "span",
+                "className": "swatch"
+              },
+              {
+                "tag": "div",
+                "className": "grow",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "well",
+                    "children": [
+                      {
+                        "tag": "input",
+                        "attributes": {
+                          "type": "text",
+                          "value": "#4BB6FF",
+                          "aria-label": "Hexadecimal"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "small ok",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-check"
+                      },
+                      {
+                        "tag": "span",
+                        "text": "Black text: 9.4 : 1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "ch",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "L"
+              },
+              {
+                "tag": "div",
+                "className": "ramp l",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "cap"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "well val",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "0.747"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "ch",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "C"
+              },
+              {
+                "tag": "div",
+                "className": "ramp c",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "cap"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "well val",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "0.145"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "ch",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "H"
+              },
+              {
+                "tag": "div",
+                "className": "ramp h",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "cap"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "well val",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "242"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "°"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .grow{flex:1;min-width:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .small{font:var(--ds-typography-body-sm);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .float{padding:var(--ds-space-xs);min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-float);box-shadow:var(--ds-shadow-float);} .i-check{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2 6.6 11.3 12.5 4.8'/%3E%3C/svg%3E\");} .pick{display:grid;gap:var(--ds-space-sm);width:280px;max-width:100%;padding:var(--ds-space-md);} .top{display:flex;gap:var(--ds-space-md);} .swatch{width:52px;height:52px;border-radius:var(--ds-radius-control);background:#4BB6FF;box-shadow:var(--ds-shadow-key-down);} .ok{display:flex;align-items:center;gap:5px;padding-top:6px;color:var(--ds-color-ok-ink);} .ok .icon{width:13px;height:13px;} .ch{display:grid;grid-template-columns:12px 1fr 62px;align-items:center;gap:var(--ds-space-sm);} .val{height:24px;justify-content:flex-end;} .ramp{position:relative;height:12px;border-radius:var(--ds-radius-cap);box-shadow:var(--ds-shadow-key-down);} .ramp .cap{position:absolute;top:-3px;width:12px;height:18px;margin-left:-6px;border-radius:var(--ds-radius-cap);background:linear-gradient(var(--ds-color-ink-soft),var(--ds-color-ink-soft)) center/1.5px 10px no-repeat var(--ds-color-cap);box-shadow:var(--ds-shadow-cap);} .l{background:linear-gradient(90deg,#000C19,#001C30,#002D48,#003E62,#00517D,#006499,#0078B6,#068DD4,#30A2EA,#4EB7FF,#87CBFF,#B5DEFF,#E0F1FF);} .l .cap{left:75%;} .c{background:linear-gradient(90deg,#ADADAD,#A4AFB7,#9BB0C1,#92B2CA,#88B3D4,#7DB4DE,#71B5E7,#64B6F0,#55B6FA,#4BB6FF,#4BB6FF,#4BB6FF,#4BB6FF);} .c .cap{left:72%;} .h{background:linear-gradient(90deg,#F683A9,#FA838F,#FB8775,#F78D5B,#EF9541,#E29E2B,#D1A821,#BBB12D,#A2BA44,#84C15F,#60C67A,#31C996,#00C8B0,#00C5C6,#00C2DA,#00BEF0,#43B8FF,#71B0FF,#8DA8FF,#A5A0FF,#BB96FB,#CF8FEC,#E089D8,#ED85C2,#F683A9);} .h .cap{left:67%;}"
+}

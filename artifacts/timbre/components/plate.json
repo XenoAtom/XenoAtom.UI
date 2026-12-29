@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "id": "plate",
+  "name": "Plate",
+  "category": "Window",
+  "description": "A pane of the window. Plates meet at a seam of 3 units, and the seam around the plate with the keyboard is azure. So one look says where a key will go. A Splitter is the seam itself: it is 3 units to see and 9 to grab.",
+  "states": [
+    "rest",
+    "lit",
+    "low",
+    "splitter hover"
+  ],
+  "variants": [
+    {
+      "id": "seam",
+      "label": "The light in the seam",
+      "root": {
+        "tag": "div",
+        "className": "frame three",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate low pad",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Low"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "plate lit pad",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Has the keyboard"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "plate pad",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Rest"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "split",
+      "label": "Splitter under the pointer",
+      "root": {
+        "tag": "div",
+        "className": "frame split",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate pad",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Left"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "grip"
+          },
+          {
+            "tag": "div",
+            "className": "plate pad",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Right"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.low{background:var(--ds-color-plate-low);} .plate.lit{box-shadow:var(--ds-shadow-lit);z-index:var(--ds-z-index-lit);} .pad{padding:var(--ds-space-md);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .three{grid-template-columns:1fr 2fr 1fr;grid-auto-rows:72px;} .split{position:relative;grid-template-columns:2fr 1fr;grid-auto-rows:56px;} .grip{position:absolute;top:3px;bottom:3px;left:calc(66.667% - 2px);width:3px;background:var(--ds-color-accent);cursor:col-resize;}"
+}

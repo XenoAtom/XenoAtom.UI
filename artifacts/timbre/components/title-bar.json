@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "id": "title-bar",
+  "name": "TitleBar",
+  "category": "Window",
+  "description": "The upper plate of the window: app, place, search, buttons. The free part moves the window. On macOS the system draws its three buttons in the place that is kept free. Elsewhere the buttons are ours.",
+  "states": [
+    "active",
+    "inactive",
+    "macOS"
+  ],
+  "variants": [
+    {
+      "id": "ours",
+      "label": "Windows, Linux, Melody",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate low tb",
+            "children": [
+              {
+                "tag": "span",
+                "className": "logo",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lo"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "li"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "System"
+              },
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Cedar"
+              },
+              {
+                "tag": "span",
+                "className": "grow"
+              },
+              {
+                "tag": "span",
+                "className": "wb",
+                "children": [
+                  {
+                    "tag": "button",
+                    "className": "key quiet cb",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-minus"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Minimize"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key quiet cb",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-maximize"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Maximize"
+                    }
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key quiet cb",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-close"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Close"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mac",
+      "label": "macOS",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate low tb",
+            "children": [
+              {
+                "tag": "span",
+                "className": "kept",
+                "children": [
+                  {
+                    "tag": "span"
+                  },
+                  {
+                    "tag": "span"
+                  },
+                  {
+                    "tag": "span"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "System"
+              },
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Cedar"
+              },
+              {
+                "tag": "span",
+                "className": "grow"
+              },
+              {
+                "tag": "button",
+                "className": "key quiet square",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-search"
+                  }
+                ],
+                "attributes": {
+                  "type": "button",
+                  "aria-label": "Search"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.low{background:var(--ds-color-plate-low);} .grow{flex:1;min-width:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .strong{font:var(--ds-typography-subheading);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .key.square{width:var(--ds-size-control);padding:0;} .i-close{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E\");} .i-maximize{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h8v8H4z'/%3E%3C/svg%3E\");} .i-minus{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E\");} .i-search{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.2 3.2'/%3E%3C/svg%3E\");} .logo{position:relative;width:18px;height:18px;flex:none;} .logo span{position:absolute;inset:0;} .lo{background:linear-gradient(90deg,#34AFFF 50%,#1769F0 50%);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M16 73.36A20 20 0 0 1 28.98 54.63L104.98 26.13A20 20 0 0 1 132 44.86V318.57A10 10 0 0 0 138.49 327.93L256 372L373.51 327.93A10 10 0 0 0 380 318.57V44.86A20 20 0 0 1 407.02 26.13L483.02 54.63A20 20 0 0 1 496 73.36V392.14A20 20 0 0 1 483.02 410.87L256 496L28.98 410.87A20 20 0 0 1 16 392.14Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M16 73.36A20 20 0 0 1 28.98 54.63L104.98 26.13A20 20 0 0 1 132 44.86V318.57A10 10 0 0 0 138.49 327.93L256 372L373.51 327.93A10 10 0 0 0 380 318.57V44.86A20 20 0 0 1 407.02 26.13L483.02 54.63A20 20 0 0 1 496 73.36V392.14A20 20 0 0 1 483.02 410.87L256 496L28.98 410.87A20 20 0 0 1 16 392.14Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .li{background:linear-gradient(90deg,#FFA531 50%,#FB7A1E 50%);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M256 16L327.02 42.63A20 20 0 0 1 340 61.36V283.64A20 20 0 0 1 327.02 302.37L256 329L184.98 302.37A20 20 0 0 1 172 283.64V61.36A20 20 0 0 1 184.98 42.63Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath d='M256 16L327.02 42.63A20 20 0 0 1 340 61.36V283.64A20 20 0 0 1 327.02 302.37L256 329L184.98 302.37A20 20 0 0 1 172 283.64V61.36A20 20 0 0 1 184.98 42.63Z'/%3E%3C/svg%3E\") 0 0/100% 100% no-repeat;} .tb{display:flex;align-items:center;gap:var(--ds-space-sm);height:var(--ds-size-title-bar);padding:0 5px 0 var(--ds-space-md);} .wb{display:flex;gap:2px;} .cb{width:30px;height:26px;padding:0;} .key.cb .icon{width:13px;height:13px;} .kept{display:flex;gap:8px;margin-right:var(--ds-space-xs);} .kept span{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ds-color-line-strong);}"
+}

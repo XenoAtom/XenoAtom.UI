@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "tooltip",
+  "name": "Tooltip",
+  "category": "Window",
+  "description": "A name and a key for something that shows only an icon. It waits half a beat, and then the next ones come at once. It never holds something that is nowhere else, because a finger and a screen reader cannot hover.",
+  "states": [
+    "with a key",
+    "with a text"
+  ],
+  "variants": [
+    {
+      "id": "two",
+      "label": "Two tooltips",
+      "root": {
+        "tag": "div",
+        "className": "line top",
+        "children": [
+          {
+            "tag": "div",
+            "className": "float tt",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Restart"
+              },
+              {
+                "tag": "span",
+                "className": "keys",
+                "text": "⌘R"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "float tt long",
+            "children": [
+              {
+                "tag": "span",
+                "text": "The limit counts all threads of the service. "
+              },
+              {
+                "tag": "span",
+                "className": "faint",
+                "text": "Now: 26.1 MiB"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .faint{color:var(--ds-color-ink-faint);} .float{padding:var(--ds-space-xs);min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-float);box-shadow:var(--ds-shadow-float);} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .top{align-items:flex-start;gap:var(--ds-space-md);} .tt{display:flex;align-items:center;gap:var(--ds-space-md);padding:4px 9px;border-radius:var(--ds-radius-control);font:var(--ds-typography-body-sm);} .tt.long{display:block;max-width:190px;padding:7px 10px;}"
+}

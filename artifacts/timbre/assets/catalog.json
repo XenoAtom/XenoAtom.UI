@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "assets/fonts/Recursive-Sans.woff2",
+      "kind": "font",
+      "family": "Recursive",
+      "weight": "300 800",
+      "style": "normal",
+      "rights": "redistributable",
+      "sha256": "3bb3ba40239408c09cd197b2c6f2cc07f61c65e0f4468f16c694a008ebc9c895",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/recursive",
+      "license": "OFL-1.1"
+    },
+    {
+      "path": "assets/fonts/Recursive-Mono.woff2",
+      "kind": "font",
+      "family": "Recursive Mono",
+      "weight": "300 800",
+      "style": "normal",
+      "rights": "redistributable",
+      "sha256": "526d47d93997069157b8078263bf16db15f4ff78560c6fcd542b06f4fe721e3f",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/recursive",
+      "license": "OFL-1.1"
+    },
+    {
+      "path": "assets/images/logo.svg",
+      "kind": "logo",
+      "title": "XenoAtom.UI",
+      "rights": "redistributable",
+      "license": "BSD-2-Clause",
+      "sha256": "6066ffda62f34c9aef790ed95a50a42fd5fc5464cb36276c178baf14a3bff746"
+    },
+    {
+      "path": "assets/images/window-nocturne.webp",
+      "kind": "image",
+      "title": "The System window in Nocturne, drawn by XenoAtom.Drawing",
+      "rights": "redistributable",
+      "license": "BSD-2-Clause",
+      "sha256": "ee4267d0d58723f0443856fa9de00f9401cc98439b684f6cdf53771c0f09fdce"
+    },
+    {
+      "path": "assets/images/window-aubade.webp",
+      "kind": "image",
+      "title": "The System window in Aubade, drawn by XenoAtom.Drawing",
+      "rights": "redistributable",
+      "license": "BSD-2-Clause",
+      "sha256": "f76ed1243df7890f1e1539c0851d580cdf60f290bcc16b3da58c7af96b477aa8"
+    }
+  ]
+}

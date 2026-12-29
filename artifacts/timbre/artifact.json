@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "01a2beee-5703-7a56-8a5b-e15985dc3650",
+  "type": "design-system",
+  "typeVersion": 1,
+  "bridgeVersion": "1.0",
+  "entry": "generated/index.html",
+  "card": {
+    "title": "Timbre",
+    "description": "The design system of XenoAtom.UI: an instrument, not a page. Three themes, one font with two voices, 52 recipes, ten guides.",
+    "icon": "palette",
+    "color": "#1769F0",
+    "banner": "card/banner.jpg"
+  },
+  "labels": [
+    "design-system",
+    "ui"
+  ],
+  "provenance": {
+    "createdAt": "2026-12-28T23:13:40.611007+00:00",
+    "updatedAt": "2026-12-28T23:43:02.556883+00:00",
+    "appVersion": "5.4.1"
+  }
+}

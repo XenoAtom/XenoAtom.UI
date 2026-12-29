@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "id": "key-cap",
+  "name": "KeyCap",
+  "category": "Show",
+  "description": "A key of the keyboard. One gesture has two spellings: signs in the order of Apple on macOS, words with a space on Windows, Linux and Melody. In a menu the same text stands without a cap.",
+  "states": [
+    "alone",
+    "sequence"
+  ],
+  "variants": [
+    {
+      "id": "both",
+      "label": "macOS, and the others",
+      "root": {
+        "tag": "div",
+        "className": "two-col",
+        "children": [
+          {
+            "tag": "span",
+            "className": "engraved",
+            "text": "macOS"
+          },
+          {
+            "tag": "span",
+            "className": "engraved",
+            "text": "Windows, Linux, Melody"
+          },
+          {
+            "tag": "span",
+            "className": "seq",
+            "children": [
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "⌘"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "K"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "seq",
+            "children": [
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "Ctrl"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "K"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "seq",
+            "children": [
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "⌥"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "⌘"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "F"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "seq",
+            "children": [
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "Ctrl"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "Alt"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "F"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "seq",
+            "children": [
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "⌘"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "K"
+              },
+              {
+                "tag": "span",
+                "className": "small faint",
+                "text": "then"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "⌘"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "S"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "className": "seq",
+            "children": [
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "Ctrl"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "K"
+              },
+              {
+                "tag": "span",
+                "className": "small faint",
+                "text": "then"
+              },
+              {
+                "tag": "span",
+                "className": "cap-key",
+                "text": "S"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .small{font:var(--ds-typography-body-sm);} .faint{color:var(--ds-color-ink-faint);} .cap-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:var(--ds-radius-cap);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink-soft);font:var(--ds-typography-caption);font-weight:500;} .two-col{display:grid;grid-template-columns:auto 1fr;gap:var(--ds-space-sm) var(--ds-space-xl);align-items:center;} .seq{display:inline-flex;align-items:center;gap:3px;} .seq .small{padding:0 4px;}"
+}

@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 1,
+  "id": "slider",
+  "name": "Slider",
+  "category": "Edit",
+  "description": "A fader. The line on its cap says the value, and the track is azure up to it, because you set it. The hand moves it without a spring. The small mark is the default, and a double click goes back to it.",
+  "states": [
+    "rest",
+    "focus",
+    "with a mark"
+  ],
+  "variants": [
+    {
+      "id": "rows",
+      "label": "With a value",
+      "root": {
+        "tag": "div",
+        "className": "rows",
+        "children": [
+          {
+            "tag": "div",
+            "className": "lim",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Processor"
+              },
+              {
+                "tag": "div",
+                "className": "fader v62",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap"
+                  }
+                ],
+                "attributes": {
+                  "role": "slider",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "well val",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "62"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "%"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lim",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Memory"
+              },
+              {
+                "tag": "div",
+                "className": "fader v31 is-focus",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap"
+                  }
+                ],
+                "attributes": {
+                  "role": "slider",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "well val",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "80"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "MiB"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "lim",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Priority"
+              },
+              {
+                "tag": "div",
+                "className": "fader v36 marked",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap"
+                  }
+                ],
+                "attributes": {
+                  "role": "slider",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "well val",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "-3"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "bank",
+      "label": "A bank of faders",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate bank",
+            "children": [
+              {
+                "tag": "div",
+                "className": "strip",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "-3.1"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "vf h72",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0",
+                      "aria-label": "Drums"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "lamp ok"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "Drums"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "strip",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "-6.0"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "vf h58",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0",
+                      "aria-label": "Bass"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "lamp ok"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "Bass"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "strip",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "+1.4"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "vf h86",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0",
+                      "aria-label": "Voice"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "lamp busy"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "Voice"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "strip",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "-12"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "vf h40",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0",
+                      "aria-label": "Keys"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "lamp ok"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "Keys"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "strip",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "-38"
+                  },
+                  {
+                    "tag": "div",
+                    "className": "vf h12",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "fill"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "cap"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "slider",
+                      "tabindex": "0",
+                      "aria-label": "Room"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "lamp off"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "engraved",
+                    "text": "Room"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .lamp.off{background:none;box-shadow:inset 0 0 0 1.5px var(--ds-color-line-strong);} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .fader{position:relative;height:20px;min-width:60px;} .fader::before,.fader .fill{content:\"\";position:absolute;left:0;top:8px;height:4px;border-radius:2px;} .fader::before{right:0;background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);} .fader .fill{background:var(--ds-color-accent);} .fader .cap{position:absolute;top:1px;width:12px;height:18px;margin-left:-6px;border-radius:var(--ds-radius-cap);background:linear-gradient(var(--ds-color-cap-value),var(--ds-color-cap-value)) center/1.5px 10px no-repeat var(--ds-color-cap);box-shadow:var(--ds-shadow-cap);} .fader.is-focus .cap{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .v62 .fill{width:62%;} .v62 .cap{left:calc(6px + (62 * (100% - 12px) / 100));} .v31 .fill{width:31%;} .v31 .cap{left:calc(6px + (31 * (100% - 12px) / 100));} .v36 .fill{width:36%;} .v36 .cap{left:calc(6px + (36 * (100% - 12px) / 100));} .marked::after{content:\"\";position:absolute;left:50%;top:15px;width:1px;height:4px;background:var(--ds-color-line-strong);} .rows{display:grid;gap:var(--ds-space-xs);} .lim{display:grid;grid-template-columns:70px 1fr 64px;gap:var(--ds-space-sm);align-items:center;min-height:32px;} .val{height:24px;justify-content:flex-end;} .bank{display:grid;grid-template-columns:repeat(5,1fr);padding:var(--ds-space-md) var(--ds-space-sm);} .strip{display:grid;justify-items:center;gap:var(--ds-space-sm);} .vf{position:relative;width:20px;height:104px;} .vf::before,.vf .fill{content:\"\";position:absolute;left:8px;width:4px;bottom:0;border-radius:2px;} .vf::before{top:0;background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);} .vf .fill{background:var(--ds-color-accent);} .vf .cap{position:absolute;left:1px;width:18px;height:12px;margin-bottom:-6px;border-radius:var(--ds-radius-cap);background:linear-gradient(var(--ds-color-cap-value),var(--ds-color-cap-value)) center/10px 1.5px no-repeat var(--ds-color-cap);box-shadow:var(--ds-shadow-cap);} .h72 .fill{height:72%;} .h72 .cap{bottom:calc(6px + (72 * (100% - 12px) / 100));} .h58 .fill{height:58%;} .h58 .cap{bottom:calc(6px + (58 * (100% - 12px) / 100));} .h86 .fill{height:86%;} .h86 .cap{bottom:calc(6px + (86 * (100% - 12px) / 100));} .h40 .fill{height:40%;} .h40 .cap{bottom:calc(6px + (40 * (100% - 12px) / 100));} .h12 .fill{height:12%;} .h12 .cap{bottom:calc(6px + (12 * (100% - 12px) / 100));}"
+}

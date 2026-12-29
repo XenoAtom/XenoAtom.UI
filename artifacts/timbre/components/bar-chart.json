@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "id": "bar-chart",
+  "name": "BarChart",
+  "category": "Show",
+  "description": "For amounts side by side. Bars begin at zero and are thin, with a round end only where the value is. The value stands at the end of its bar, so there is no axis to read. One series has one color.",
+  "states": [
+    "rest",
+    "hover"
+  ],
+  "variants": [
+    {
+      "id": "five",
+      "label": "One series",
+      "root": {
+        "tag": "div",
+        "children": [
+          {
+            "tag": "div",
+            "className": "cap-t",
+            "children": [
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "Most memory"
+              },
+              {
+                "tag": "span",
+                "className": "keys",
+                "text": "MiB"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "br",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.packages"
+              },
+              {
+                "tag": "span",
+                "className": "tk",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill f0"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "22.6"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "br is-hover",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.search"
+              },
+              {
+                "tag": "span",
+                "className": "tk",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill f1"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "18.3"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "br",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.files"
+              },
+              {
+                "tag": "span",
+                "className": "tk",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill f2"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "15.5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "br",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.display"
+              },
+              {
+                "tag": "span",
+                "className": "tk",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill f3"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "14.2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "br",
+            "children": [
+              {
+                "tag": "span",
+                "className": "name",
+                "text": "melody.session"
+              },
+              {
+                "tag": "span",
+                "className": "tk",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "fill f4"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "text": "12.0"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .strong{font:var(--ds-typography-subheading);} .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-color-ink);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .cap-t{display:flex;align-items:baseline;gap:var(--ds-space-sm);margin-bottom:var(--ds-space-sm);} .br{display:grid;grid-template-columns:112px 1fr;gap:var(--ds-space-sm);align-items:center;height:26px;padding:0 var(--ds-space-sm);margin:0 calc(-1*var(--ds-space-sm));border-radius:var(--ds-radius-control);} .br .name{color:var(--ds-color-ink-soft);} .br.is-hover,.br:hover{background:var(--ds-color-hover);} .is-hover .name{color:var(--ds-color-ink);} .tk{display:flex;align-items:center;gap:var(--ds-space-sm);} .fill{height:12px;border-radius:0 4px 4px 0;background:var(--ds-color-chart-1);} .f0{width:75.3%;} .f1{width:61%;} .f2{width:51.7%;} .f3{width:47.3%;} .f4{width:40%;}"
+}

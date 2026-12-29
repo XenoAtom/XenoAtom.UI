@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "id": "segmented-control",
+  "name": "SegmentedControl",
+  "category": "Act",
+  "description": "One choice out of two to five, all visible. The chosen key stands in the well, and it glides to its new place. Bold and regular letters have the same width, so nothing moves.",
+  "states": [
+    "rest",
+    "chosen",
+    "hover"
+  ],
+  "variants": [
+    {
+      "id": "text",
+      "label": "With text",
+      "root": {
+        "tag": "div",
+        "className": "line",
+        "children": [
+          {
+            "tag": "div",
+            "className": "well seg",
+            "children": [
+              {
+                "tag": "button",
+                "className": "key quiet is-on",
+                "text": "All",
+                "attributes": {
+                  "type": "button",
+                  "role": "radio",
+                  "data-state": "on"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key quiet",
+                "text": "Running",
+                "attributes": {
+                  "type": "button",
+                  "role": "radio",
+                  "data-state": "off"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key quiet",
+                "text": "Stopped",
+                "attributes": {
+                  "type": "button",
+                  "role": "radio",
+                  "data-state": "off"
+                }
+              }
+            ],
+            "attributes": {
+              "role": "radiogroup",
+              "aria-label": "View"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "icons",
+      "label": "Icons only",
+      "root": {
+        "tag": "div",
+        "className": "line",
+        "children": [
+          {
+            "tag": "div",
+            "className": "well seg",
+            "children": [
+              {
+                "tag": "button",
+                "className": "key quiet",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-list"
+                  }
+                ],
+                "attributes": {
+                  "type": "button",
+                  "role": "radio",
+                  "data-state": "off",
+                  "aria-label": "list"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key quiet is-on",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-grid"
+                  }
+                ],
+                "attributes": {
+                  "type": "button",
+                  "role": "radio",
+                  "data-state": "on",
+                  "aria-label": "grid"
+                }
+              },
+              {
+                "tag": "button",
+                "className": "key quiet",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-split"
+                  }
+                ],
+                "attributes": {
+                  "type": "button",
+                  "role": "radio",
+                  "data-state": "off",
+                  "aria-label": "split"
+                }
+              }
+            ],
+            "attributes": {
+              "role": "radiogroup",
+              "aria-label": "View"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-sm);min-width:0;} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .i-grid{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5h4.2v4.2H2.5zM9.3 2.5h4.2v4.2H9.3zM2.5 9.3h4.2v4.2H2.5zM9.3 9.3h4.2v4.2H9.3z'/%3E%3C/svg%3E\");} .i-list{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 4h8M5.5 8h8M5.5 12h8M2.7 4h.01M2.7 8h.01M2.7 12h.01'/%3E%3C/svg%3E\");} .i-split{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h12v10H2zM9 3v10'/%3E%3C/svg%3E\");} .seg{display:inline-flex;gap:0;padding:2px;} .seg .key{height:24px;padding:0 11px;border-radius:var(--ds-radius-choice);} .seg .key .icon{margin:0 -3px;} .seg .key.is-on{background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);}"
+}

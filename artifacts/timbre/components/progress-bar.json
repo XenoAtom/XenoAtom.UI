@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "id": "progress-bar",
+  "name": "ProgressBar",
+  "category": "Show",
+  "description": "Marks with the slope of the logo, 3 : 8. The last mark that is on shines. When the length is unknown, a group of marks runs from left to right in one beat. It ends without a flash: the text says that it is done.",
+  "states": [
+    "running",
+    "unknown length",
+    "failed",
+    "reduced motion"
+  ],
+  "variants": [
+    {
+      "id": "states",
+      "label": "States",
+      "root": {
+        "tag": "div",
+        "className": "stack",
+        "children": [
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "div",
+                "className": "pg p64",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "marks"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "head"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Copying files"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "pct",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Copying files"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "64"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "unit",
+                        "text": "%"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "div",
+                "className": "pg wait",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "marks"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "Looking for updates"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "pct",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "Looking for updates"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "num faint",
+                    "text": "00:03"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "children": [
+              {
+                "tag": "div",
+                "className": "pg bad",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "marks"
+                  }
+                ],
+                "attributes": {
+                  "role": "progressbar",
+                  "aria-label": "No space left"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "pct",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "No space left"
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key quiet",
+                    "text": "Try again",
+                    "attributes": {
+                      "type": "button"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .stack{display:grid;gap:var(--ds-space-md);min-width:0;} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .unit{font-weight:400;color:var(--ds-color-ink-faint);margin-left:3px;} .faint{color:var(--ds-color-ink-faint);} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .pg{position:relative;height:8px;} .marks{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;mask:repeating-linear-gradient(110.556deg,#000 0 2.809px,#0000 2.809px 4.682px) 3px 0/100% 100%;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);background:var(--ds-color-rest);} .pct{display:flex;justify-content:space-between;gap:var(--ds-space-sm);margin-top:var(--ds-space-xs);color:var(--ds-color-ink-soft);} .p64 .marks{background:linear-gradient(90deg,var(--ds-color-signal) 64%,var(--ds-color-rest) 0);} .head{position:absolute;left:calc(64% - 5px);top:0;width:4px;height:8px;border-radius:2px;box-shadow:var(--ds-shadow-live);} .wait .marks{background:linear-gradient(90deg,var(--ds-color-rest) 35%,var(--ds-color-signal) 0 65%,var(--ds-color-rest) 0) 0 0/300% 100%;animation:go 1.5s linear infinite;} .bad .marks{background:linear-gradient(90deg,var(--ds-color-fault) 40%,var(--ds-color-rest) 0);} .pct{align-items:center;min-height:20px;} .pct .key{height:20px;padding:0 6px;margin-right:-6px;} @keyframes go{from{background-position:100% 0;}to{background-position:0 0;}} @media (prefers-reduced-motion:reduce){.wait .marks{animation:none;background:linear-gradient(90deg,var(--ds-color-rest) 40%,var(--ds-color-signal) 0 60%,var(--ds-color-rest) 0);}}"
+}

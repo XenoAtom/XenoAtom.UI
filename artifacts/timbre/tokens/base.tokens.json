@@ -1,0 +1,2120 @@
+{
+  "color": {
+    "chassis": {
+      "$value": "#C4CAD3",
+      "$type": "color",
+      "$description": "The window itself. It shows in the seams between plates. Never put text on it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c45d075561",
+          "provenance": "oklch(0.838 0.014 256)"
+        }
+      }
+    },
+    "plate": {
+      "$value": "#EFF1F4",
+      "$type": "color",
+      "$description": "A pane of the window. Text and controls stand on it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2f90e1d1d0",
+          "provenance": "oklch(0.958 0.005 256)"
+        }
+      }
+    },
+    "plate-low": {
+      "$value": "#E3E6EC",
+      "$type": "color",
+      "$description": "A quieter pane: navigation, title bar, status bar.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-575c7f38fe",
+          "provenance": "oklch(0.925 0.008 256)"
+        }
+      }
+    },
+    "key": {
+      "$value": "#FCFDFE",
+      "$type": "color",
+      "$description": "A control that can be pressed. It stands above its plate.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9c748ff8d5",
+          "provenance": "oklch(0.993 0.002 256)"
+        }
+      }
+    },
+    "key-hover": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "A key under the pointer.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-6e77ee0da7",
+          "provenance": "oklch(1.000 0.000 0)"
+        }
+      }
+    },
+    "key-down": {
+      "$value": "#D5DBE3",
+      "$type": "color",
+      "$description": "A key that is pressed, or that stays down.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-30b586c8b5",
+          "provenance": "oklch(0.890 0.013 256)"
+        }
+      }
+    },
+    "well": {
+      "$value": "#DBE0E6",
+      "$type": "color",
+      "$description": "A field cut into the plate: a text box, the track of a slider, the screen of a scope.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-879a8398d1",
+          "provenance": "oklch(0.905 0.010 256)"
+        }
+      }
+    },
+    "float": {
+      "$value": "#F9FAFC",
+      "$type": "color",
+      "$description": "What floats above the plates: menus, tooltips, dialogs, toasts.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-0145648434",
+          "provenance": "oklch(0.985 0.003 256)"
+        }
+      }
+    },
+    "edge": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "The light on the upper edge of a plate, and on the lower edge of a well.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-16ab4ce7c0",
+          "provenance": "oklch(1.000 0.000 0)"
+        }
+      }
+    },
+    "key-edge": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "The light on the upper edge of a key and of a menu.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-8408796ea9",
+          "provenance": "oklch(1.000 0.000 0)"
+        }
+      }
+    },
+    "accent-edge": {
+      "$value": "#4E9FF5",
+      "$type": "color",
+      "$description": "The light on the upper edge of an azure key.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bfd21f1a0c",
+          "provenance": "oklch(0.690 0.150 252)"
+        }
+      }
+    },
+    "choice": {
+      "$value": "#C8CED7",
+      "$type": "color",
+      "$description": "What is chosen in a list that does not have the keyboard.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2c96d6cd99",
+          "provenance": "oklch(0.850 0.014 256)"
+        }
+      }
+    },
+    "line": {
+      "$value": "#D3D8DF",
+      "$type": "color",
+      "$description": "A hairline between groups, the grid of a scope. Never the only sign of a control.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-f9e9ef8e77",
+          "provenance": "oklch(0.880 0.011 256)"
+        }
+      }
+    },
+    "line-strong": {
+      "$value": "#6C798C",
+      "$type": "color",
+      "$description": "An outline that must be seen: an empty check box, a lamp that is off. At least 3 : 1.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-db544511db",
+          "provenance": "oklch(0.572 0.034 258)"
+        }
+      }
+    },
+    "ink": {
+      "$value": "#141C2A",
+      "$type": "color",
+      "$description": "Text that is read first, and values.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-df7656ad12",
+          "provenance": "oklch(0.225 0.030 263)"
+        }
+      }
+    },
+    "ink-soft": {
+      "$value": "#414C5F",
+      "$type": "color",
+      "$description": "Text that goes with it, and icons.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-380fd5c179",
+          "provenance": "oklch(0.415 0.035 261)"
+        }
+      }
+    },
+    "ink-faint": {
+      "$value": "#546075",
+      "$type": "color",
+      "$description": "Units, hints and engraved labels. It is still text: at least 4.5 : 1 and Lc 60.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4fcfbf94d6",
+          "provenance": "oklch(0.488 0.036 261)"
+        }
+      }
+    },
+    "ink-off": {
+      "$value": "#9099A6",
+      "$type": "color",
+      "$description": "A control that cannot be used now. Not for text that somebody needs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-adf9d2c93b",
+          "provenance": "oklch(0.680 0.022 259)"
+        }
+      }
+    },
+    "accent": {
+      "$value": "#0369E1",
+      "$type": "color",
+      "$description": "Azure: what you do. Focus, the main action, a value that you set.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-8a9ff75b46",
+          "provenance": "oklch(0.545 0.200 258)"
+        }
+      }
+    },
+    "accent-hover": {
+      "$value": "#0058C9",
+      "$type": "color",
+      "$description": "An azure key under the pointer.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c87659f7f9",
+          "provenance": "oklch(0.490 0.195 259)"
+        }
+      }
+    },
+    "accent-down": {
+      "$value": "#0048B0",
+      "$type": "color",
+      "$description": "An azure key that is pressed.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-6f3f290937",
+          "provenance": "oklch(0.435 0.180 260)"
+        }
+      }
+    },
+    "accent-soft": {
+      "$value": "#BBDCFB",
+      "$type": "color",
+      "$description": "The selection, where the keyboard is.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bf4680c879",
+          "provenance": "oklch(0.880 0.055 247)"
+        }
+      }
+    },
+    "on-accent": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "Text and marks on azure.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d941bf457e",
+          "provenance": "oklch(1.000 0.000 0)"
+        }
+      }
+    },
+    "accent-ink": {
+      "$value": "#0053BF",
+      "$type": "color",
+      "$description": "Azure as text or as a thin line: a link, the icon of the chosen place.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ef74e69cd8",
+          "provenance": "oklch(0.472 0.188 259)"
+        }
+      }
+    },
+    "signal": {
+      "$value": "#CF5800",
+      "$type": "color",
+      "$description": "Ember: what the machine does now. Progress, live curves, an update that runs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-10eb6368c9",
+          "provenance": "oklch(0.603 0.180 46)"
+        }
+      }
+    },
+    "signal-soft": {
+      "$value": "#FADEBC",
+      "$type": "color",
+      "$description": "A quiet ground for a message about work that runs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-313ac8a874",
+          "provenance": "oklch(0.915 0.055 72)"
+        }
+      }
+    },
+    "signal-ink": {
+      "$value": "#A34300",
+      "$type": "color",
+      "$description": "Ember as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4206f973bb",
+          "provenance": "oklch(0.505 0.145 46)"
+        }
+      }
+    },
+    "ok": {
+      "$value": "#048B56",
+      "$type": "color",
+      "$description": "A lamp: it runs.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-334211172f",
+          "provenance": "oklch(0.560 0.130 158)"
+        }
+      }
+    },
+    "ok-ink": {
+      "$value": "#006D42",
+      "$type": "color",
+      "$description": "A good state as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-74f5e1d471",
+          "provenance": "oklch(0.470 0.110 158)"
+        }
+      }
+    },
+    "caution": {
+      "$value": "#AA8100",
+      "$type": "color",
+      "$description": "A lamp: somebody should look at it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-483f57a53c",
+          "provenance": "oklch(0.625 0.128 86)"
+        }
+      }
+    },
+    "caution-ink": {
+      "$value": "#805C00",
+      "$type": "color",
+      "$description": "A warning as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-3988cc4468",
+          "provenance": "oklch(0.500 0.105 82)"
+        }
+      }
+    },
+    "fault": {
+      "$value": "#D31E3D",
+      "$type": "color",
+      "$description": "A lamp: it failed.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-12f1d14c31",
+          "provenance": "oklch(0.560 0.210 20)"
+        }
+      }
+    },
+    "fault-ink": {
+      "$value": "#BC082E",
+      "$type": "color",
+      "$description": "An error as text.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a877332334",
+          "provenance": "oklch(0.505 0.200 21)"
+        }
+      }
+    },
+    "cap": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "The part that the hand takes: the cap of a slider, the thumb of a switch. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-305d2dce11"
+        }
+      }
+    },
+    "cap-edge": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "The light on the upper edge of a cap. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-761ae1b1e3"
+        }
+      }
+    },
+    "cap-line": {
+      "$value": "#546075",
+      "$type": "color",
+      "$description": "The line on the thumb of a switch that is off, so that the thumb is seen on each ground. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-dac0461779"
+        }
+      }
+    },
+    "cap-value": {
+      "$value": "#0369E1",
+      "$type": "color",
+      "$description": "The line on the cap of a slider: the value is where it stands. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bc41d860ba"
+        }
+      }
+    },
+    "hover": {
+      "$value": "#27395216",
+      "$type": "color",
+      "$description": "A row under the pointer, and the line with the caret. It lies over each ground. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4b6392f94d"
+        }
+      }
+    },
+    "shade": {
+      "$value": "#2739522B",
+      "$type": "color",
+      "$description": "The shade around a key. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-dc135975b4"
+        }
+      }
+    },
+    "rest": {
+      "$value": "#D3D8DF",
+      "$type": "color",
+      "$description": "What is not done yet: the marks of a progress bar that are off. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d8629c84b9"
+        }
+      }
+    },
+    "glow-accent": {
+      "$value": "#0369E100",
+      "$type": "color",
+      "$description": "The light in the seam around the plate with the keyboard. Only in the dark. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-7050fc6587"
+        }
+      }
+    },
+    "glow-signal": {
+      "$value": "#CF580000",
+      "$type": "color",
+      "$description": "The light of what is live. Only in the dark. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-25822510f8"
+        }
+      }
+    },
+    "ok-soft": {
+      "$value": "#CCF1DA",
+      "$type": "color",
+      "$description": "A quiet ground for a message that all is well. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9f88f66ffe"
+        }
+      }
+    },
+    "caution-soft": {
+      "$value": "#F9EAB1",
+      "$type": "color",
+      "$description": "A quiet ground for a warning, and the mark of a match in a search. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d273101f81"
+        }
+      }
+    },
+    "fault-soft": {
+      "$value": "#FFDDDD",
+      "$type": "color",
+      "$description": "A quiet ground for an error. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-146594c366"
+        }
+      }
+    },
+    "on-fault": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "Text on a fill of `fault-ink`, for pages. A key that destroys has red text and no red fill. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-7b98d9fd66"
+        }
+      }
+    },
+    "on-signal": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "Text on a fill of `signal-ink`, for pages. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4ceb089fbd"
+        }
+      }
+    },
+    "scrim": {
+      "$value": "#27395257",
+      "$type": "color",
+      "$description": "It dims a window behind a dialog. Derived: the theme computes it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2b08dd8a9d"
+        }
+      }
+    },
+    "chart-1": {
+      "$value": "#0369E1",
+      "$type": "color",
+      "$description": "Azure, series 1 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9aaf88b8f6"
+        }
+      }
+    },
+    "chart-2": {
+      "$value": "#D36300",
+      "$type": "color",
+      "$description": "Ember, series 2 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4fda8630f7"
+        }
+      }
+    },
+    "chart-3": {
+      "$value": "#CB1E5A",
+      "$type": "color",
+      "$description": "Rose, series 3 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bb99a786e2"
+        }
+      }
+    },
+    "chart-4": {
+      "$value": "#9B7F15",
+      "$type": "color",
+      "$description": "Yellow, series 4 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a91a53455e"
+        }
+      }
+    },
+    "chart-5": {
+      "$value": "#7D40C8",
+      "$type": "color",
+      "$description": "Violet, series 5 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1e32a8e0f1"
+        }
+      }
+    },
+    "chart-6": {
+      "$value": "#18875E",
+      "$type": "color",
+      "$description": "Green, series 6 of a chart. The order is fixed, so that neighbours stay apart for color-blind readers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9b3b9add8d"
+        }
+      }
+    },
+    "surface": {
+      "$value": "{color.plate}",
+      "$type": "color",
+      "$description": "A general name for `plate`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-f8f0c538dc"
+        }
+      }
+    },
+    "surface-elevated": {
+      "$value": "{color.float}",
+      "$type": "color",
+      "$description": "A general name for `float`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-799868b542"
+        }
+      }
+    },
+    "surface-subtle": {
+      "$value": "{color.plate-low}",
+      "$type": "color",
+      "$description": "A general name for `plate-low`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-e8b7bb7541"
+        }
+      }
+    },
+    "surface-inset": {
+      "$value": "{color.well}",
+      "$type": "color",
+      "$description": "A general name for `well`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-3142e1c9ea"
+        }
+      }
+    },
+    "ink-muted": {
+      "$value": "{color.ink-soft}",
+      "$type": "color",
+      "$description": "A general name for `ink-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d2b1ce6974"
+        }
+      }
+    },
+    "ink-subtle": {
+      "$value": "{color.ink-faint}",
+      "$type": "color",
+      "$description": "A general name for `ink-faint`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-762bf1ffc3"
+        }
+      }
+    },
+    "border": {
+      "$value": "{color.line}",
+      "$type": "color",
+      "$description": "A general name for `line`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-0005a87d10"
+        }
+      }
+    },
+    "border-strong": {
+      "$value": "{color.line-strong}",
+      "$type": "color",
+      "$description": "A general name for `line-strong`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9ca8725841"
+        }
+      }
+    },
+    "focus-ring": {
+      "$value": "{color.accent}",
+      "$type": "color",
+      "$description": "A general name for `accent`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c2331c1ac4"
+        }
+      }
+    },
+    "highlight": {
+      "$value": "{color.caution-soft}",
+      "$type": "color",
+      "$description": "A general name for `caution-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4ebb26fd1b"
+        }
+      }
+    },
+    "accent-subtle": {
+      "$value": "{color.accent-soft}",
+      "$type": "color",
+      "$description": "A general name for `accent-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c3696aa7ae"
+        }
+      }
+    },
+    "secondary": {
+      "$value": "{color.signal-ink}",
+      "$type": "color",
+      "$description": "A general name for `signal-ink`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c6ee4d1dce"
+        }
+      }
+    },
+    "secondary-subtle": {
+      "$value": "{color.signal-soft}",
+      "$type": "color",
+      "$description": "A general name for `signal-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-761d2cef67"
+        }
+      }
+    },
+    "on-secondary": {
+      "$value": "{color.on-signal}",
+      "$type": "color",
+      "$description": "A general name for `on-signal`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d908b0b4b6"
+        }
+      }
+    },
+    "success": {
+      "$value": "{color.ok-ink}",
+      "$type": "color",
+      "$description": "A general name for `ok-ink`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-e03513a6f5"
+        }
+      }
+    },
+    "success-subtle": {
+      "$value": "{color.ok-soft}",
+      "$type": "color",
+      "$description": "A general name for `ok-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-233ba154cb"
+        }
+      }
+    },
+    "warning": {
+      "$value": "{color.caution-ink}",
+      "$type": "color",
+      "$description": "A general name for `caution-ink`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ec6297756e"
+        }
+      }
+    },
+    "warning-subtle": {
+      "$value": "{color.caution-soft}",
+      "$type": "color",
+      "$description": "A general name for `caution-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-00b0e9948a"
+        }
+      }
+    },
+    "danger": {
+      "$value": "{color.fault-ink}",
+      "$type": "color",
+      "$description": "A general name for `fault-ink`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4f8baa92be"
+        }
+      }
+    },
+    "danger-subtle": {
+      "$value": "{color.fault-soft}",
+      "$type": "color",
+      "$description": "A general name for `fault-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ab53cf1104"
+        }
+      }
+    },
+    "on-danger": {
+      "$value": "{color.on-fault}",
+      "$type": "color",
+      "$description": "A general name for `on-fault`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-6b9b075c29"
+        }
+      }
+    },
+    "info": {
+      "$value": "{color.accent-ink}",
+      "$type": "color",
+      "$description": "A general name for `accent-ink`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a1f11276ff"
+        }
+      }
+    },
+    "info-subtle": {
+      "$value": "{color.accent-soft}",
+      "$type": "color",
+      "$description": "A general name for `accent-soft`, for pages and decks that bind Timbre.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5e0993b04a"
+        }
+      }
+    }
+  },
+  "shadow": {
+    "plate": {
+      "$value": [
+        {
+          "color": "#FFFFFF",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A plate: a line of light along its upper edge.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2d143efd7a"
+        }
+      }
+    },
+    "lit": {
+      "$value": [
+        {
+          "color": "#FFFFFF",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#0369E1",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "2px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The plate that has the keyboard: the seam around it is azure.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-babb75c99b"
+        }
+      }
+    },
+    "key": {
+      "$value": [
+        {
+          "color": "#FFFFFF",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#2739522B",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "1.5px",
+          "spread": "0px"
+        },
+        {
+          "color": "#2739522B",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0.5px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A key: light above, a thin shade around.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-fa8f7badce"
+        }
+      }
+    },
+    "key-accent": {
+      "$value": [
+        {
+          "color": "#4E9FF5",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#2739522B",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "1.5px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "An azure key. In the dark it shines a little.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ab46c82918"
+        }
+      }
+    },
+    "key-down": {
+      "$value": [
+        {
+          "color": "#27395238",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px",
+          "inset": true
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A key that is pressed: the light is gone.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4d20834aeb"
+        }
+      }
+    },
+    "well": {
+      "$value": [
+        {
+          "color": "#27395233",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2.5px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#FFFFFF",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A well: shade below its upper edge, light on its lower one.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-62288e3558"
+        }
+      }
+    },
+    "cap": {
+      "$value": [
+        {
+          "color": "#2739525C",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "3px",
+          "spread": "0px"
+        },
+        {
+          "color": "#2739522B",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0.5px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A cap: it stands above its track.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4fd70e0b4f"
+        }
+      }
+    },
+    "selection": {
+      "$value": [
+        {
+          "color": "#00000000",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The chosen row. Only high contrast needs a line.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-259bd2f540"
+        }
+      }
+    },
+    "choice": {
+      "$value": [
+        {
+          "color": "#00000000",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The chosen row where the keyboard is not.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d328721eef"
+        }
+      }
+    },
+    "float": {
+      "$value": [
+        {
+          "color": "#FFFFFF",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "0px",
+          "spread": "0px",
+          "inset": true
+        },
+        {
+          "color": "#27395233",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px"
+        },
+        {
+          "color": "#27395242",
+          "offsetX": "0px",
+          "offsetY": "14px",
+          "blur": "38px",
+          "spread": "0px"
+        },
+        {
+          "color": "#27395229",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "9px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "Menus, tooltips, dialogs, toasts: the only thing that throws a shadow.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5a2b53daad"
+        }
+      }
+    },
+    "window": {
+      "$value": [
+        {
+          "color": "#2739524C",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px"
+        },
+        {
+          "color": "#27395257",
+          "offsetX": "0px",
+          "offsetY": "30px",
+          "blur": "80px",
+          "spread": "-10px"
+        },
+        {
+          "color": "#27395238",
+          "offsetX": "0px",
+          "offsetY": "6px",
+          "blur": "18px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A window on the desktop.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-47e732f764"
+        }
+      }
+    },
+    "live": {
+      "$value": [
+        {
+          "color": "#00000000",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "What is live shines, in the dark.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-03aabf4b02"
+        }
+      }
+    },
+    "focus": {
+      "$value": [
+        {
+          "color": "#EFF1F4",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1.5px"
+        },
+        {
+          "color": "#0369E1",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "3.5px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "The focus ring of a control, for pages. In CSS, prefer an outline.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a94bfd0e33"
+        }
+      }
+    },
+    "sm": {
+      "$value": [
+        {
+          "color": "#27395229",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A small step above a plate, for pages.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1d6782832e"
+        }
+      }
+    },
+    "md": {
+      "$value": [
+        {
+          "color": "#2739522E",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "9px",
+          "spread": "0px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "A larger step, for pages.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-51159eada1"
+        }
+      }
+    },
+    "lg": {
+      "$value": "{shadow.float}",
+      "$type": "shadow",
+      "$description": "The same as `float`.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ed5925564d"
+        }
+      }
+    }
+  },
+  "font": {
+    "body": {
+      "$value": [
+        "Recursive",
+        "Segoe UI",
+        "system-ui",
+        "sans-serif"
+      ],
+      "$type": "fontFamily",
+      "$description": "The first voice: text, labels, titles.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-54296795f9"
+        }
+      }
+    },
+    "display": {
+      "$value": [
+        "Recursive",
+        "Segoe UI",
+        "system-ui",
+        "sans-serif"
+      ],
+      "$type": "fontFamily",
+      "$description": "Large titles use the same font.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-50ae37a174"
+        }
+      }
+    },
+    "mono": {
+      "$value": [
+        "Recursive Mono",
+        "ui-monospace",
+        "SF Mono",
+        "Menlo",
+        "Consolas",
+        "monospace"
+      ],
+      "$type": "fontFamily",
+      "$description": "The second voice, for what the machine says: numbers, units, keys, code, engraved labels.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5f19eb0d0b"
+        }
+      }
+    }
+  },
+  "typography": {
+    "display": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "34px",
+        "fontWeight": 700,
+        "lineHeight": 1.1765,
+        "letterSpacing": "-0.02em"
+      },
+      "$type": "typography",
+      "$description": "The one large title of a page or of a first run. Never in a window with work in it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5165ec016a"
+        }
+      }
+    },
+    "headline": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "26px",
+        "fontWeight": 650,
+        "lineHeight": 1.2308,
+        "letterSpacing": "-0.015em"
+      },
+      "$type": "typography",
+      "$description": "The title of a page in Settings, the title of a large dialog.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a2731b98e8"
+        }
+      }
+    },
+    "title": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "20px",
+        "fontWeight": 650,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.01em"
+      },
+      "$type": "typography",
+      "$description": "The title of a dialog.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-799ad98f6f"
+        }
+      }
+    },
+    "heading": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "16px",
+        "fontWeight": 650,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.005em"
+      },
+      "$type": "typography",
+      "$description": "The title of a plate.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-f44366e7f6"
+        }
+      }
+    },
+    "subheading": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 600,
+        "lineHeight": 1.3846,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "The name of a thing above its details.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-22045ea1fb"
+        }
+      }
+    },
+    "body-lg": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "15px",
+        "fontWeight": 400,
+        "lineHeight": 1.6,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Text to read: help, release notes.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d7d455b4a7"
+        }
+      }
+    },
+    "body": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "lineHeight": 1.3846,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "The text of the interface.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-60b2a4dabd"
+        }
+      }
+    },
+    "body-sm": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "12px",
+        "fontWeight": 400,
+        "lineHeight": 1.3333,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "The second line of a row, a help text below a field.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-abe0fc0a14"
+        }
+      }
+    },
+    "label": {
+      "$value": {
+        "fontFamily": "Recursive, 'Segoe UI', system-ui, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 500,
+        "lineHeight": 1.3846,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "The text on a key.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4d172156d7"
+        }
+      }
+    },
+    "caption": {
+      "$value": {
+        "fontFamily": "'Recursive Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+        "fontSize": "11.5px",
+        "fontWeight": 400,
+        "lineHeight": 1.3913,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "The status bar, times, small numbers.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-7a18919bbc"
+        }
+      }
+    },
+    "overline": {
+      "$value": {
+        "fontFamily": "'Recursive Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+        "fontSize": "10.5px",
+        "fontWeight": 500,
+        "lineHeight": 1.5238,
+        "letterSpacing": "0.06em"
+      },
+      "$type": "typography",
+      "$description": "Engraved labels, in capitals: the name of a group or of a column.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-7a840814bd"
+        }
+      }
+    },
+    "code": {
+      "$value": {
+        "fontFamily": "'Recursive Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+        "fontSize": "12.5px",
+        "fontWeight": 400,
+        "lineHeight": 1.44,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "Code, paths, names of services in a log.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-578d8e7b91"
+        }
+      }
+    },
+    "numeric": {
+      "$value": {
+        "fontFamily": "'Recursive Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+        "fontSize": "12.5px",
+        "fontWeight": 500,
+        "lineHeight": 1.44,
+        "letterSpacing": "0em"
+      },
+      "$type": "typography",
+      "$description": "A value in a table or in a field. All digits have one width.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-76c421c600"
+        }
+      }
+    },
+    "readout": {
+      "$value": {
+        "fontFamily": "'Recursive Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+        "fontSize": "20px",
+        "fontWeight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.01em"
+      },
+      "$type": "typography",
+      "$description": "The number that a plate is about.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d6dc6d13d2"
+        }
+      }
+    }
+  },
+  "space": {
+    "2xs": {
+      "$value": "2px",
+      "$type": "dimension",
+      "$description": "Inside a control.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d56b988cc9"
+        }
+      }
+    },
+    "xs": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "Between an icon and a neighbour of the same control.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bcac5f7d44"
+        }
+      }
+    },
+    "sm": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "Between controls.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1ccec1b4c7"
+        }
+      }
+    },
+    "md": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "The padding of a plate.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5ca5934150"
+        }
+      }
+    },
+    "lg": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "Between groups in a form.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-824e4de749"
+        }
+      }
+    },
+    "xl": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Around the content of a dialog.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-864d4d09fc"
+        }
+      }
+    },
+    "2xl": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$description": "Between sections of a page.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-919f057942"
+        }
+      }
+    },
+    "3xl": {
+      "$value": "48px",
+      "$type": "dimension",
+      "$description": "Large pages only.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a52ff78007"
+        }
+      }
+    },
+    "4xl": {
+      "$value": "64px",
+      "$type": "dimension",
+      "$description": "Large pages only.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-ccbb937825"
+        }
+      }
+    }
+  },
+  "radius": {
+    "none": {
+      "$value": "0px",
+      "$type": "dimension",
+      "$description": "A plate at the edge of the screen.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-c0d76b1033"
+        }
+      }
+    },
+    "cap": {
+      "$value": "3px",
+      "$type": "dimension",
+      "$description": "A cap, a key cap, a lamp has 2.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-601ff00dac"
+        }
+      }
+    },
+    "choice": {
+      "$value": "5px",
+      "$type": "dimension",
+      "$description": "The chosen row of a menu: 9 - 4.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-0ea671f17b"
+        }
+      }
+    },
+    "control": {
+      "$value": "6px",
+      "$type": "dimension",
+      "$description": "Keys, wells, chosen rows.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1d728bad66"
+        }
+      }
+    },
+    "plate": {
+      "$value": "9px",
+      "$type": "dimension",
+      "$description": "Plates and menus: 12 - 3.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4e5be2759a"
+        }
+      }
+    },
+    "window": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "The window.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2a57ec923d"
+        }
+      }
+    },
+    "xs": {
+      "$value": "{radius.cap}",
+      "$type": "dimension",
+      "$description": "A general name for `cap`.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2adac4d416"
+        }
+      }
+    },
+    "sm": {
+      "$value": "{radius.choice}",
+      "$type": "dimension",
+      "$description": "A general name for `choice`.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-cd3699d8bd"
+        }
+      }
+    },
+    "md": {
+      "$value": "{radius.control}",
+      "$type": "dimension",
+      "$description": "A general name for `control`.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-53878bb0ff"
+        }
+      }
+    },
+    "lg": {
+      "$value": "{radius.plate}",
+      "$type": "dimension",
+      "$description": "A general name for `plate`.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-454a168605"
+        }
+      }
+    },
+    "xl": {
+      "$value": "{radius.window}",
+      "$type": "dimension",
+      "$description": "A general name for `window`.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-0402859ea1"
+        }
+      }
+    }
+  },
+  "size": {
+    "seam": {
+      "$value": "3px",
+      "$type": "dimension",
+      "$description": "The gap between two plates. The light of the focus is in it.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4ced015a61"
+        }
+      }
+    },
+    "control": {
+      "$value": "28px",
+      "$type": "dimension",
+      "$description": "The height of a control. Regular density.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-fc03e7bfba"
+        }
+      }
+    },
+    "control-compact": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Compact density.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d461dbe24e"
+        }
+      }
+    },
+    "control-touch": {
+      "$value": "40px",
+      "$type": "dimension",
+      "$description": "Touch density.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9fe278ed8e"
+        }
+      }
+    },
+    "row": {
+      "$value": "28px",
+      "$type": "dimension",
+      "$description": "A row of a list. Regular density.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-2daf7216f5"
+        }
+      }
+    },
+    "row-compact": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Compact density.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-e635d8e9ef"
+        }
+      }
+    },
+    "row-touch": {
+      "$value": "44px",
+      "$type": "dimension",
+      "$description": "Touch density.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-29aec157b9"
+        }
+      }
+    },
+    "icon": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "An icon in a list.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-16f60f0791"
+        }
+      }
+    },
+    "icon-small": {
+      "$value": "14px",
+      "$type": "dimension",
+      "$description": "An icon on a key or in a menu.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-e942211948"
+        }
+      }
+    },
+    "lamp": {
+      "$value": "7px",
+      "$type": "dimension",
+      "$description": "A lamp.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d7e70760a2"
+        }
+      }
+    },
+    "title-bar": {
+      "$value": "38px",
+      "$type": "dimension",
+      "$description": "The title bar.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-132675e6e3"
+        }
+      }
+    },
+    "status-bar": {
+      "$value": "26px",
+      "$type": "dimension",
+      "$description": "The status bar.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-fda564165f"
+        }
+      }
+    },
+    "menu-row": {
+      "$value": "26px",
+      "$type": "dimension",
+      "$description": "A row of a menu.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-49a9841949"
+        }
+      }
+    },
+    "navigation": {
+      "$value": "186px",
+      "$type": "dimension",
+      "$description": "The navigation of a window.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d83b108647"
+        }
+      }
+    },
+    "inspector": {
+      "$value": "268px",
+      "$type": "dimension",
+      "$description": "The plate with details.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-25e0468518"
+        }
+      }
+    },
+    "measure": {
+      "$value": "640px",
+      "$type": "dimension",
+      "$description": "The longest line of text to read.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1be8b39f6b"
+        }
+      }
+    }
+  },
+  "border-width": {
+    "hair": {
+      "$value": "0.5px",
+      "$type": "dimension",
+      "$description": "The shade around a key.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-1801c84853"
+        }
+      }
+    },
+    "line": {
+      "$value": "1px",
+      "$type": "dimension",
+      "$description": "Hairlines, and every line of Marcato and Draft.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5900b53e6f"
+        }
+      }
+    },
+    "trace": {
+      "$value": "1.6px",
+      "$type": "dimension",
+      "$description": "A live curve.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a45efef20c"
+        }
+      }
+    },
+    "focus": {
+      "$value": "2px",
+      "$type": "dimension",
+      "$description": "The focus ring, and the light in the seam.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4b8069c522"
+        }
+      }
+    }
+  },
+  "breakpoint": {
+    "compact": {
+      "$value": "640px",
+      "$type": "dimension",
+      "$description": "Below this width a window shows one plate at a time. The width of the window counts, not the screen.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-a5f2bf98c8"
+        }
+      }
+    },
+    "regular": {
+      "$value": "960px",
+      "$type": "dimension",
+      "$description": "Navigation and content. The width of the window counts, not the screen.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-23823a3c5e"
+        }
+      }
+    },
+    "wide": {
+      "$value": "1200px",
+      "$type": "dimension",
+      "$description": "Navigation, content and details. The width of the window counts, not the screen.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-92c5640ed5"
+        }
+      }
+    }
+  },
+  "font-weight": {
+    "regular": {
+      "$value": 400,
+      "$type": "fontWeight",
+      "$description": "Text. A letter keeps its width in each weight, so nothing moves.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-f87eb9df40"
+        }
+      }
+    },
+    "medium": {
+      "$value": 500,
+      "$type": "fontWeight",
+      "$description": "Keys, values. A letter keeps its width in each weight, so nothing moves.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-16cdd942ff"
+        }
+      }
+    },
+    "semibold": {
+      "$value": 600,
+      "$type": "fontWeight",
+      "$description": "What is chosen, the main action. A letter keeps its width in each weight, so nothing moves.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5081acd524"
+        }
+      }
+    },
+    "heading": {
+      "$value": 650,
+      "$type": "fontWeight",
+      "$description": "Titles of plates. A letter keeps its width in each weight, so nothing moves.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-47a7fbb251"
+        }
+      }
+    },
+    "bold": {
+      "$value": 700,
+      "$type": "fontWeight",
+      "$description": "The one large title. A letter keeps its width in each weight, so nothing moves.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-fd6b557764"
+        }
+      }
+    }
+  },
+  "opacity": {
+    "area": {
+      "$value": 0.13,
+      "$type": "number",
+      "$description": "The ground below a live curve.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-6cea4fbe66"
+        }
+      }
+    },
+    "grid": {
+      "$value": 0.6,
+      "$type": "number",
+      "$description": "The grid of a scope.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-bf96d2f813"
+        }
+      }
+    },
+    "off": {
+      "$value": 0.5,
+      "$type": "number",
+      "$description": "An image or an icon of a control that is off.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-777e829991"
+        }
+      }
+    }
+  },
+  "z-index": {
+    "base": {
+      "$value": 0,
+      "$type": "number",
+      "$description": "Plates.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-07f6b8639d"
+        }
+      }
+    },
+    "lit": {
+      "$value": 1,
+      "$type": "number",
+      "$description": "The plate with the keyboard. Its light covers the seams.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-d4fe89e1cb"
+        }
+      }
+    },
+    "popup": {
+      "$value": 100,
+      "$type": "number",
+      "$description": "Menus, lists, tooltips.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-19ec9e4b79"
+        }
+      }
+    },
+    "dialog": {
+      "$value": 200,
+      "$type": "number",
+      "$description": "Dialogs, with a scrim.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-86b9532e4a"
+        }
+      }
+    },
+    "toast": {
+      "$value": 300,
+      "$type": "number",
+      "$description": "Toasts.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-13b6515b23"
+        }
+      }
+    }
+  },
+  "duration": {
+    "grace": {
+      "$value": "62ms",
+      "$type": "duration",
+      "$description": "A press, a menu that closes.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-922f380a72"
+        }
+      }
+    },
+    "sixteenth": {
+      "$value": "125ms",
+      "$type": "duration",
+      "$description": "Hover that leaves, the thumb of a switch, a menu that opens.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5d5fef7a80"
+        }
+      }
+    },
+    "eighth": {
+      "$value": "250ms",
+      "$type": "duration",
+      "$description": "A pane that opens, a row that moves.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-736d6f394e"
+        }
+      }
+    },
+    "quarter": {
+      "$value": "500ms",
+      "$type": "duration",
+      "$description": "A page, a large plate. One beat at 120 beats per minute.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-9741b38415"
+        }
+      }
+    }
+  },
+  "easing": {
+    "spring": {
+      "$value": [
+        0.3,
+        0.287,
+        0.162,
+        0.916
+      ],
+      "$type": "cubicBezier",
+      "$description": "A spring without bounce, as a curve. The largest error against the formula is 1.6 %.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-4cade6c3f8"
+        }
+      }
+    },
+    "bounce": {
+      "$value": [
+        0.298,
+        0.27,
+        0.173,
+        1.251
+      ],
+      "$type": "cubicBezier",
+      "$description": "A spring with a bounce of 0.3: 4.6 % too far, then back. Only for things that the hand has thrown.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-5660393d8f"
+        }
+      }
+    },
+    "fade": {
+      "$value": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "$type": "cubicBezier",
+      "$description": "A cross-fade of two pictures is linear.",
+      "$extensions": {
+        "io.codealta": {
+          "id": "tok-e1680e401e"
+        }
+      }
+    }
+  }
+}

@@ -373,6 +373,9 @@ tmp/
 # Remove artifacts produced by dotnet-releaser
 artifacts-dotnet-releaser/
 
+# What CodeAlta makes from the sources of a design system
+artifacts/*/generated/
+
 # Verify
 *.received.*
 

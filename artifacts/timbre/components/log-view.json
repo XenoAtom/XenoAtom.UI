@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "id": "log-view",
+  "name": "LogView",
+  "category": "Data",
+  "description": "Lines that arrive while you read. It follows the end until you scroll up. Then it stays, and says how many lines came. A line has a color only when somebody must look at it. The time goes first when the place is narrow.",
+  "states": [
+    "following",
+    "paused",
+    "with a filter"
+  ],
+  "variants": [
+    {
+      "id": "log",
+      "label": "A log",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate v",
+            "children": [
+              {
+                "tag": "div",
+                "className": "lines",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "lg",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:02.114"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "network"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "Wi-Fi: joined \"cedar\", channel 36"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:02.360"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "network"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "Address 192.168.1.24 from the router"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg info",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:03.007"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "packages"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "Update 1.8.2: 64 % copied"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg warn_",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:03.512"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "printing"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "No printer answers on the network"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg err",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:03.513"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "printing"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "Stopped after 3 tries"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:04.020"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "time"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "Clock moved by 0.4 ms"
+                      }
+                    ]
+                  }
+                ],
+                "attributes": {
+                  "role": "log",
+                  "aria-label": "Log"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "more",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "lamp busy"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "small soft",
+                    "text": "12 new lines"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "grow"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "small faint",
+                    "text": "to the end"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "cap-key",
+                    "text": "End"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .grow{flex:1;min-width:0;} .small{font:var(--ds-typography-body-sm);} .soft{color:var(--ds-color-ink-soft);} .faint{color:var(--ds-color-ink-faint);} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .cap-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:var(--ds-radius-cap);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink-soft);font:var(--ds-typography-caption);font-weight:500;} .v{font:var(--ds-typography-code);container-type:inline-size;} .lines{padding:var(--ds-space-sm) 0;} .lg{display:grid;grid-template-columns:64px 1fr;gap:var(--ds-space-md);padding:1px var(--ds-space-md);} .lg .ti{display:none;} @container (min-width:460px){.lg{grid-template-columns:auto 64px 1fr;} .lg .ti{display:block;}} .ti,.so{color:var(--ds-color-ink-faint);} .so{overflow:hidden;text-overflow:ellipsis;} .ms{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .info .so{color:var(--ds-color-signal-ink);} .warn_ .so,.warn_ .ms{color:var(--ds-color-caution-ink);} .err{background:var(--ds-color-fault-soft);} .err .so,.err .ms{color:var(--ds-color-fault-ink);} .more{display:flex;align-items:center;gap:var(--ds-space-sm);height:32px;padding:0 6px 0 var(--ds-space-md);border-top:1px solid var(--ds-color-line);}"
+}

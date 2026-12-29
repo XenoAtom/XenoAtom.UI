@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "id": "navigation-list",
+  "name": "NavigationList",
+  "category": "Window",
+  "description": "The places of an app, in groups with engraved names. The present place is gray, because the keyboard is mostly in the content. It turns blue when the keyboard is here. A number says how many, in ember when the machine wants something.",
+  "states": [
+    "rest",
+    "hover",
+    "present place",
+    "with the keyboard"
+  ],
+  "variants": [
+    {
+      "id": "system",
+      "label": "System",
+      "root": {
+        "tag": "div",
+        "className": "frame halves",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate low n",
+            "children": [
+              {
+                "tag": "div",
+                "className": "engraved h",
+                "text": "Machine"
+              },
+              {
+                "tag": "div",
+                "className": "row",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-overview"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Overview"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "row is-chosen",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-services"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Services"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "keys",
+                    "text": "48"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "row",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-network"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Network"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "row",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-storage"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Storage"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "plate low n",
+            "children": [
+              {
+                "tag": "div",
+                "className": "engraved h",
+                "text": "Care"
+              },
+              {
+                "tag": "div",
+                "className": "row",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-update"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Updates"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "keys live",
+                    "text": "3"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "row is-hover",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-key"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Permissions"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              },
+              {
+                "tag": "div",
+                "className": "row",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "icon i-log"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "name",
+                    "text": "Logs"
+                  }
+                ],
+                "attributes": {
+                  "role": "link",
+                  "tabindex": "0"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.low{background:var(--ds-color-plate-low);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-color-ink);} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .row{display:flex;align-items:center;gap:var(--ds-space-sm);min-height:var(--ds-size-row);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);color:var(--ds-color-ink-soft);} .is-chosen{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .is-chosen .unit,.is-chosen .faint{color:var(--ds-color-ink-soft);} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .i-key{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2.8a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 6 2.8M8.3 8.3l5.2 5.2M11 11l1.6-1.6'/%3E%3C/svg%3E\");} .i-log{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 2.5h9v11h-9zM5.8 5.5h4.4M5.8 8h4.4M5.8 10.5h2.4'/%3E%3C/svg%3E\");} .i-network{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5v4M8 6.5 3.5 10M8 6.5l4.5 3.5M2.3 10.2h2.6v2.8H2.3zM11.1 10.2h2.6v2.8h-2.6z'/%3E%3C/svg%3E\");} .i-overview{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5h4.5v5H2.5zM9 2.5h4.5v3H9zM2.5 9.5H7v4H2.5zM9 7.5h4.5v6H9z'/%3E%3C/svg%3E\");} .i-services{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 3h11v3.6h-11zM2.5 9.4h11V13h-11zM5 4.8h.01M5 11.2h.01'/%3E%3C/svg%3E\");} .i-storage{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.2C3 3.2 5.2 2.5 8 2.5s5 .7 5 1.7v7.6c0 1-2.2 1.7-5 1.7s-5-.7-5-1.7zM3 4.2c0 1 2.2 1.7 5 1.7s5-.7 5-1.7M3 8c0 1 2.2 1.7 5 1.7S13 9 13 8'/%3E%3C/svg%3E\");} .i-update{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 8a5 5 0 1 1-1.6-3.7M13.2 2.5v2.9h-2.9'/%3E%3C/svg%3E\");} .halves{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));} .n{padding:6px;} .h{padding:var(--ds-space-sm) var(--ds-space-sm) 6px;} .row{gap:9px;} .row .name{color:inherit;} .row.is-hover{background:var(--ds-color-hover);color:var(--ds-color-ink);} .is-chosen{font-weight:600;} .is-chosen .icon{color:var(--ds-color-accent-ink);} .is-chosen .keys{color:var(--ds-color-ink);} .live{color:var(--ds-color-signal-ink);}"
+}

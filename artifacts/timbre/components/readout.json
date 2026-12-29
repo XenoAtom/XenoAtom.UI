@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "id": "readout",
+  "name": "Readout",
+  "category": "Show",
+  "description": "The number that a plate is about: large, in the second voice, with a quiet unit. Below it, what changed. It is a TextBlock with the style readout, not a control of its own.",
+  "states": [
+    "value",
+    "changed",
+    "no value"
+  ],
+  "variants": [
+    {
+      "id": "three",
+      "label": "Three readouts",
+      "root": {
+        "tag": "div",
+        "className": "frame three",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate r",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Processor"
+              },
+              {
+                "tag": "span",
+                "className": "read",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "12.4"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "u",
+                    "text": "%"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "keys",
+                "text": "+0.3 in 60 s"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "plate r",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Memory"
+              },
+              {
+                "tag": "span",
+                "className": "read",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "412"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "u",
+                    "text": "MiB"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "keys",
+                "text": "of 16 GiB"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "plate r",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Network"
+              },
+              {
+                "tag": "span",
+                "className": "read",
+                "children": [
+                  {
+                    "tag": "span",
+                    "text": "1.8"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "u",
+                    "text": "MB/s"
+                  }
+                ]
+              },
+              {
+                "tag": "span",
+                "className": "keys",
+                "text": "2 of 3 up"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .three{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));} .r{display:grid;gap:2px;padding:var(--ds-space-sm) var(--ds-space-md) var(--ds-space-md);} .read{font:var(--ds-typography-readout);letter-spacing:var(--ds-typography-readout-tracking);} .u{margin-left:4px;font-size:12px;font-weight:400;color:var(--ds-color-ink-faint);}"
+}

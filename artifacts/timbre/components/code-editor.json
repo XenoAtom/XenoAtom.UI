@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "id": "code-editor",
+  "name": "CodeEditor",
+  "category": "Data",
+  "description": "The text of TextArea and CodeEditor. Lines are shaped only when they are seen, so a file of 100 MB opens at once. Code has four colors from the roles, not a rainbow. FindBar stands in the upper corner, and matches are marked in yellow.",
+  "states": [
+    "rest",
+    "find",
+    "error"
+  ],
+  "variants": [
+    {
+      "id": "sample",
+      "label": "With FindBar",
+      "root": {
+        "tag": "div",
+        "className": "frame",
+        "children": [
+          {
+            "tag": "div",
+            "className": "plate lit ed",
+            "children": [
+              {
+                "tag": "div",
+                "className": "find",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "well is-focus",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-search"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "num",
+                        "text": "count"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "keys",
+                        "text": "1 of 3"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "button",
+                    "className": "key quiet square",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-close"
+                      }
+                    ],
+                    "attributes": {
+                      "type": "button",
+                      "aria-label": "Close"
+                    }
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "1"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "kw",
+                        "text": "var"
+                      },
+                      {
+                        "tag": "span",
+                        "text": " "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "hit",
+                        "text": "count"
+                      },
+                      {
+                        "tag": "span",
+                        "text": " = "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "kw",
+                        "text": "new"
+                      },
+                      {
+                        "tag": "span",
+                        "text": " State<"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "kw",
+                        "text": "int"
+                      },
+                      {
+                        "tag": "span",
+                        "text": ">("
+                      },
+                      {
+                        "tag": "span",
+                        "className": "nu",
+                        "text": "0"
+                      },
+                      {
+                        "tag": "span",
+                        "text": ");"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "2"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "text": " "
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "3"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "kw",
+                        "text": "return new"
+                      },
+                      {
+                        "tag": "span",
+                        "text": " VStack("
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "4"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "    "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "kw",
+                        "text": "new"
+                      },
+                      {
+                        "tag": "span",
+                        "text": " TextBlock(() =>"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "5"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "        "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "st",
+                        "text": "$\"Clicked {"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "hit",
+                        "text": "count"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "st",
+                        "text": ".Value} times\""
+                      },
+                      {
+                        "tag": "span",
+                        "text": "),"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl here",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "6"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "    "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "kw",
+                        "text": "new"
+                      },
+                      {
+                        "tag": "span",
+                        "text": " Button("
+                      },
+                      {
+                        "tag": "span",
+                        "className": "st",
+                        "text": "\"Click\""
+                      },
+                      {
+                        "tag": "span",
+                        "text": ")"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "7"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "        .Click(() => "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "hit",
+                        "text": "count"
+                      },
+                      {
+                        "tag": "span",
+                        "text": ".Value++))"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "cl",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "gut",
+                    "text": "8"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "src",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "text": "    .Spacing("
+                      },
+                      {
+                        "tag": "span",
+                        "className": "nu",
+                        "text": "8"
+                      },
+                      {
+                        "tag": "span",
+                        "text": ");  "
+                      },
+                      {
+                        "tag": "span",
+                        "className": "co",
+                        "text": "// one beat"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .plate.lit{box-shadow:var(--ds-shadow-lit);z-index:var(--ds-z-index-lit);} .num{font:var(--ds-typography-numeric);color:var(--ds-color-ink);white-space:nowrap;} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .key{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ds-size-control);padding:0 var(--ds-space-md);border:0;border-radius:var(--ds-radius-control);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink);font:var(--ds-typography-label);white-space:nowrap;cursor:default;transition:background-color var(--ds-duration-sixteenth) var(--ds-easing-fade);} .key .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .key:hover,.key.is-hover{background:var(--ds-color-key-hover);transition-duration:0s;} .key:active,.key.is-down{background:var(--ds-color-key-down);box-shadow:var(--ds-shadow-key-down);transition-duration:0s;} .key:focus-visible,.key.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;} .key:disabled{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .key.quiet{background:none;box-shadow:none;color:var(--ds-color-ink-soft);} .key.quiet:hover,.key.quiet.is-hover{background:var(--ds-color-choice);box-shadow:var(--ds-shadow-choice);color:var(--ds-color-ink);} .key.quiet:disabled{box-shadow:none;color:var(--ds-color-ink-off);} .key.square{width:var(--ds-size-control);padding:0;} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .keys{font:var(--ds-typography-caption);color:var(--ds-color-ink-faint);white-space:nowrap;} .i-close{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E\");} .i-search{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.2 3.2'/%3E%3C/svg%3E\");} .ed{padding:var(--ds-space-sm) 0;font:var(--ds-typography-code);overflow:hidden;} .cl{display:flex;min-height:19px;line-height:19px;} .gut{flex:none;width:38px;padding-right:var(--ds-space-md);text-align:right;color:var(--ds-color-ink-faint);} .src{white-space:pre;} .here{background:var(--ds-color-hover);} .here .gut{color:var(--ds-color-ink);} .kw{color:var(--ds-color-accent-ink);} .st{color:var(--ds-color-ok-ink);} .nu{color:var(--ds-color-caution-ink);} .co{color:var(--ds-color-ink-faint);} .hit{border-radius:2px;background:var(--ds-color-caution-soft);box-shadow:0 0 0 1px var(--ds-color-caution-soft);color:var(--ds-color-ink);} .find{display:flex;gap:2px;justify-content:flex-end;padding:0 var(--ds-space-sm) var(--ds-space-sm);} .find .well{width:190px;} .find .keys{margin-left:auto;}"
+}
