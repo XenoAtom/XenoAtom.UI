@@ -15,6 +15,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The generator of the fluent methods is in this package, so that an app gets them for its own controls too. -->
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <None Include="..\XenoAtom.UI.Generators\bin\$(Configuration)\netstandard2.0\XenoAtom.UI.Generators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="buildTransitive\XenoAtom.UI.props" Pack="true" PackagePath="buildTransitive/XenoAtom.UI.props" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />
   </ItemGroup>

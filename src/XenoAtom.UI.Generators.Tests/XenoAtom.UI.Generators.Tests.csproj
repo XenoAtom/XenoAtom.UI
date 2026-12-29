@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The generated methods use what the generator of XenoAtom.Reactive writes. -->
+    <Reference Include="$(PkgXenoAtom_Reactive)\analyzers\dotnet\cs\XenoAtom.Reactive.Generators.dll" />
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" />
+  </ItemGroup>
+</Project>

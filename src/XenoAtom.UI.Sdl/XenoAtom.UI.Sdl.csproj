@@ -16,7 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <!-- An app that names only this package gets the generators of the other ones too. -->
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" PrivateAssets="none" />
     <ProjectReference Include="..\XenoAtom.UI.Vulkan\XenoAtom.UI.Vulkan.csproj" />
   </ItemGroup>
 

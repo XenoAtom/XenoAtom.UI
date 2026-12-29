@@ -20,6 +20,8 @@
     <File Path="../samples/Directory.Packages.props" />
     <Project Path="../samples/Counter/Counter.csproj" />
   </Folder>
+  <Project Path="XenoAtom.UI.Generators.Tests/XenoAtom.UI.Generators.Tests.csproj" />
+  <Project Path="XenoAtom.UI.Generators/XenoAtom.UI.Generators.csproj" />
   <Project Path="XenoAtom.UI.Sdl.Tests/XenoAtom.UI.Sdl.Tests.csproj" />
   <Project Path="XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" />
   <Project Path="XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" />
