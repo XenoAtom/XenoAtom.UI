@@ -169,7 +169,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         }
 
         Draw(_segment.Recorder, isAtRest, visual, padding);
-        Version++;
+        Version = _window.TakeOverlayVersion();
         _window.InvalidateOverlay();
     }
 

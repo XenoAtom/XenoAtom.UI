@@ -57,6 +57,10 @@ public sealed class OverlayTests
         app.Inspector.ShowOverlay(app.Window);
         app.Turn();
         Assert.AreEqual((0, 0), Count(), "It has drawn itself, and the app nothing.");
+        app.Inspector.HideOverlay(app.Window);
+        app.Inspector.ShowOverlay(app.Window);
+        app.Turn();
+        Assert.AreEqual((0, 0), Count(), "Another overlay in the same turn is not the app either.");
         var scene = app.Window.SceneNumber;
         for (var i = 0; i < 10; i++)
         {

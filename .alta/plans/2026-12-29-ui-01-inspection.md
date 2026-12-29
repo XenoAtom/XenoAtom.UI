@@ -227,6 +227,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [ ] What the control under the pointer reads. Needs `ReactiveInspector.GetReads` of XenoAtom.Reactive.
 - [ ] The lines that wait: from a click to the image, the share of the pixels, GPU memory and caches, the wakes at rest. They are left out until they are measured. The refresh time is only known after `FrameDue`, so an app without motion has no line `Late` yet.
 - [ ] The own cost of the overlay, shown apart.
+- [ ] With plan 5: motion draws frames without a scene, and the overlay only hears of scenes. It then says "at rest" and shows no new numbers.
 - [ ] A review of the overlay. The next session starts with it: `StatisticsOverlay`, `SceneOverlay`, `Window.Publish`, the shown scene in `WindowView`, and `AppInspector.OverlayKey`. It was built on 2026-12-29 after both reviews of this plan.
 - [x] **It does not count itself.** Its numbers change at most four times a second and once more when the app comes to rest, so it does not keep the app awake.
 - [ ] `ShowRedraws` colors the pixels that the last frame drew, and outlines each group that was recorded, with a count. So needless work is seen without reading a number.
