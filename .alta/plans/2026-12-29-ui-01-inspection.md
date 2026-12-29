@@ -97,7 +97,7 @@ public readonly record struct PictureRequest
 - [x] **`Render` draws a frame again, on the CPU**, so a picture shows what the window shows. It works without a display, and text is sharp at each scale.
   - It uses a copy of the recording and of the places, made on request together with the tree. The buffers of a scene are used again, so it never borrows them.
   - `Render` takes the frame that is there. `RenderAsync` asks both threads for a new one, and blocks no handler.
-  - Without metrics the answer is "not ready". Plan 3 gives a hidden window one turn without a screen.
+  - A hidden window gets one turn without a screen from `RenderAsync`. Without metrics the answer is "not ready".
   - Plan 3 adds the popups at their place, plan 5 a motion at its moment.
 - [x] `GetDetails` answers what a developer asks first:
   - **Where is it?** Its hints, margin, padding and size, and the part of it that can be seen.

@@ -160,13 +160,27 @@ public sealed partial class Window : Visual
     {
         if (CanFrame)
         {
-            var frames = Frames;
-            frames?.BeginUpdate();
-            ReleaseHidden();
-            Queue.Flush();
-            frames?.EndUpdate();
-            Publish();
+            Update();
         }
+    }
+
+    /// <summary>Does the same for a window that nobody can see, when somebody wants a picture of it.</summary>
+    internal void FrameUnseen()
+    {
+        if (View is { MetricsVersion: not 0 } && !CanFrame)
+        {
+            Update();
+        }
+    }
+
+    private void Update()
+    {
+        var frames = Frames;
+        frames?.BeginUpdate();
+        ReleaseHidden();
+        Queue.Flush();
+        frames?.EndUpdate();
+        Publish();
     }
 
     /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
