@@ -14,7 +14,7 @@ public enum PresentResult
     Again,
 
     /// <summary>
-    /// Nobody can see the window: it is minimized or covered. The platform calls <see cref="IWindowSink.Exposed"/> when this ends.
+    /// The window cannot show it now: it is minimized or covered, or all its images wait for the screen. The platform calls <see cref="IWindowSink.Exposed"/> when it can, and gets the newest frame then.
     /// </summary>
     Hidden,
 }
