@@ -1,6 +1,6 @@
 ---
 title: "UI 1: inspection, one description of a running app"
-status: draft
+status: in-progress
 created: 2026-12-29
 summary: What tests, agents, the inspector and screen readers read and do - a snapshot of the app as plain values, properties by name, actions, the reason of each update, and statistics of each frame. It costs nothing when nobody listens.
 ---
