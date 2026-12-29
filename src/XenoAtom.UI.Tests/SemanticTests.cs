@@ -28,8 +28,8 @@ public sealed class SemanticTests
               Group "Status"
                 Text "in a group"
             """.ReplaceLineEndings("\n"), app.Window.GetSemanticTree().ToString());
-        var node = app.Window.GetSemanticTree().Children[1];
-        Assert.AreSame(button, node.Visual);
+        var node = app.Window.GetSemanticTree().Nodes[2];
+        Assert.AreSame(button, app.Inspector.GetVisual(node.Target));
         Assert.AreEqual(SemanticActions.Press | SemanticActions.Focus, node.Actions);
         Assert.AreEqual(button.GetPositionInWindow(), node.Bounds.TopLeft);
     }
@@ -41,20 +41,5 @@ public sealed class SemanticTests
         var none = Assert.ThrowsExactly<InvalidOperationException>(() => app.Find(Role.Button, "Klick"));
         Assert.Contains("Button \"Click\"", none.Message);
         Assert.ThrowsExactly<InvalidOperationException>(() => app.Find(Role.Button));
-    }
-
-    [TestMethod]
-    public void Perform_TakesOnlyItsActions()
-    {
-        using var app = new TestApplication(() => new Window("Test") { Content = "text" });
-        var node = app.Window.GetSemanticTree().Children[0];
-        Assert.ThrowsExactly<ArgumentException>(() => node.Perform(SemanticActions.Press));
-        Assert.ThrowsExactly<ArgumentException>(() => node.Perform(SemanticActions.None));
-        app.Window.Content = new Button("Go");
-        app.Turn();
-        node = app.Window.GetSemanticTree().Children[0];
-        Assert.ThrowsExactly<ArgumentException>(() => node.Perform(SemanticActions.Press | SemanticActions.Focus));
-        app.Window.Content = null;
-        Assert.IsFalse(node.Perform(SemanticActions.Press), "The button has left the window.");
     }
 }

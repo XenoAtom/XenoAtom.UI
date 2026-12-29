@@ -12,8 +12,38 @@ public enum SemanticActions
     None = 0,
 
     /// <summary>Give it the keyboard.</summary>
-    Focus = 1,
+    Focus = 1 << 0,
 
     /// <summary>Press it.</summary>
-    Press = 2,
+    Press = 1 << 1,
+
+    /// <summary>Turn it on or off.</summary>
+    Toggle = 1 << 2,
+
+    /// <summary>Give it a value. This is the only action that takes one.</summary>
+    SetValue = 1 << 3,
+
+    /// <summary>Make its value larger by one step.</summary>
+    Increase = 1 << 4,
+
+    /// <summary>Make its value smaller by one step.</summary>
+    Decrease = 1 << 5,
+
+    /// <summary>Show what is in it.</summary>
+    Expand = 1 << 6,
+
+    /// <summary>Hide what is in it.</summary>
+    Collapse = 1 << 7,
+
+    /// <summary>Choose it.</summary>
+    Select = 1 << 8,
+
+    /// <summary>Scroll what is around it, until it can be seen.</summary>
+    ScrollIntoView = 1 << 9,
+
+    /// <summary>Show its menu.</summary>
+    ShowMenu = 1 << 10,
+
+    /// <summary>Close it without an answer.</summary>
+    Dismiss = 1 << 11,
 }

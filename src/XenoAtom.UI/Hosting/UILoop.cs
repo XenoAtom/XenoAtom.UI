@@ -20,6 +20,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
     private int _next;
     private Application? _application;
     private bool _isFrameRequested;
+    private bool _hasRun;
     private bool _isDone;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
@@ -106,12 +107,19 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
             _application!.Shutdown();
         }
 
-        Try(static loop => loop.RunPosted());
+        Try(static loop => loop._hasRun |= loop.RunPosted());
         RunMessages();
         while (_isFrameRequested && !_isDone)
         {
             _isFrameRequested = false;
+            _hasRun = true;
             Try(static loop => loop._application!.Frame());
+        }
+
+        if (_hasRun && !_isDone)
+        {
+            _hasRun = false;
+            Try(static loop => loop._application!.EndTurn());
         }
     }
 
@@ -160,6 +168,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
             (_handled, _messages) = (_messages, _handled);
         }
 
+        _hasRun |= _handled.Count > 0;
         for (_next = 0; _next < _handled.Count && !_isDone; _next++)
         {
             Try(static loop => loop.Handle(loop._handled[loop._next]));
@@ -202,6 +211,7 @@ internal sealed class UILoop(WindowLoop windows, Func<Window> create) : Dispatch
         catch (Exception exception) when (_application!.Report(exception))
         {
             // What has not run yet comes in the next turn.
+            _hasRun = true;
         }
     }
 }
