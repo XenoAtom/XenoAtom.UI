@@ -135,3 +135,18 @@ var bounds = button.Bounds;
 var mask = Rect32.FromSize((int)bounds.Left, (int)bounds.Top, (int)bounds.Width, (int)bounds.Height);
 Assert.IsTrue(BitmapComparison.Compare(before, app.Capture(), tolerance: 0, mask).IsEqual);
 ```
+
+## Keep trees and pictures in files
+
+`XenoAtom.UI.Testing` compares, and a tool of your choice keeps the files. Our own tests use [Verify](https://github.com/VerifyTests/Verify) with one short file, [Snapshots.cs](../src/XenoAtom.UI.Tests/Snapshots.cs), that you can copy:
+
+```csharp
+app.Verify();                                             // the tree and the picture of the window
+app.Find(Role.Button, "Click").Verify("Hovered");         // of one control
+app.Verify("Corner", RectF64.FromSize(0, 0, 80, 40));     // the picture of a region
+```
+
+A test that differs leaves `.received.txt` and `.received.png` beside the files with `.verified`, and `.received.marked.png` shows where. Look at them, and rename the received ones when they are right. Only the files with `.verified` are in git.
+
+> [!NOTE]
+> The packages of Verify cost a fee for organizations with revenue, so `XenoAtom.UI.Testing` does not depend on them. Pictures are compared exactly: x64 and Arm have drawn the same pixels in our measurements.
