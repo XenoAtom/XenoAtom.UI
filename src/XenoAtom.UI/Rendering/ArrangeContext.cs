@@ -19,6 +19,9 @@ public readonly ref struct ArrangeContext
     /// <summary>Gets the sizes of the theme.</summary>
     public ThemeSizes Sizes => _visual.Scope!.Sizes;
 
+    /// <summary>Gets the kind of text that the visual around gives.</summary>
+    public TextKind TextKind => _visual.InheritedText;
+
     /// <summary>Asks a visual for its size, with its margin.</summary>
     /// <param name="child">A visual in this one.</param>
     /// <param name="constraints">The room for it. With the same as before, or when the answer from then fits, this costs nothing.</param>

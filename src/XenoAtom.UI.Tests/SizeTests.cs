@@ -267,6 +267,21 @@ public sealed partial class SizeTests
         Assert.AreEqual(isForFirst ? new SizeF64(30, 10) : new SizeF64(10, 30), panel.Size);
     }
 
+    /// <summary>The answer for a kind of text can be there from before. The text must not keep the lines of the other kind.</summary>
+    [TestMethod]
+    public void TextKindThatComesBack_IsDrawnAgain()
+    {
+        var stack = new VStack(new Button("words"));
+        using var app = Show(stack);
+        var before = app.Capture();
+        stack.Use(new DraftSkin());
+        app.Turn();
+        Assert.IsFalse(app.Capture().Pixels.SequenceEqual(before.Pixels));
+        stack.Use(new Skin());
+        app.Turn();
+        Assert.IsTrue(app.Capture().Pixels.SequenceEqual(before.Pixels));
+    }
+
     [TestMethod]
     public void Resizing_AsksOnlyThoseForWhomItCounts()
     {

@@ -14,9 +14,6 @@ public partial class Visual
     // The answers for the parent. Most visuals have one.
     private UnsafeList<MeasureRun> _measures = new();
 
-    // The kind of text of the last question. It does not depend on the constraints, so all answers in use have the same.
-    private TextKind _askedText;
-
     /// <summary>Gets or sets the space around this visual.</summary>
     [Bindable]
     public partial InsetsF64 Margin { get; set; }
@@ -163,6 +160,9 @@ public partial class Visual
         }
     }
 
+    /// <summary>Gets the kind of text of the last question. It does not depend on the constraints, so all answers in use have the same.</summary>
+    internal TextKind InheritedText { get; private set; }
+
     internal void InvalidateArrange() => _arrange?.Invalidate();
 
     /// <summary>Answers of visuals in this one have changed, and these answers of this one were made with them.</summary>
@@ -206,7 +206,14 @@ public partial class Visual
             throw new InvalidOperationException($"{this} is not in a window.");
         }
 
-        var kind = _askedText = text ?? _askedText;
+        var kind = text ?? InheritedText;
+        if (kind != InheritedText)
+        {
+            // An answer for this kind can be there from before, and then nothing else tells the arrange run.
+            InheritedText = kind;
+            InvalidateArrange();
+        }
+
         constraints = new LayoutConstraints(RoundUp(constraints.MaxWidth, window.Scale), RoundUp(constraints.MaxHeight, window.Scale));
         MeasureRun? free = null;
         foreach (var measure in _measures.AsSpan())

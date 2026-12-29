@@ -1,0 +1,208 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using System.Text;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>
+/// Changes a tree at random, and compares it with a new application that starts with the same tree. This finds a run that should have run, a group that
+/// has kept something, and a place that depends on what was there before.
+/// </summary>
+/// <remarks>
+/// An action is four numbers that mean something in each tree, so any part of a list of actions can be played too. When a comparison fails, the test
+/// uses this to make the list as short as possible. <c>XAUI_RANDOM_ACTIONS</c> sets another number of actions for a long run.
+/// </remarks>
+[TestClass]
+public sealed class RandomTests
+{
+    private const int StepsPerCheck = 8;
+
+    private static int ActionCount => int.TryParse(Environment.GetEnvironmentVariable("XAUI_RANDOM_ACTIONS"), CultureInfo.InvariantCulture, out var count) ? count : 5000;
+
+    [TestMethod]
+    [DataRow(1, 1)]
+    [DataRow(2, 1.25)]
+    [DataRow(3, 1.5)]
+    public void RandomActions_EndAsANewWindow(int seed, double scale)
+    {
+        // Many short lives and not a single one: each starts with another tree, and a failure has a short list.
+        const int ActionsPerLife = 200;
+        for (var life = 0; life * 3 * ActionsPerLife < ActionCount; life++)
+        {
+            var random = new Random((seed * 1_000_003) + life);
+            var actions = Enumerable.Range(0, ActionsPerLife).Select(_ => new RandomAction(random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20))).ToList();
+            var start = random.Next(ActionsPerLife / 2);
+            if (FindFailure(start, actions, scale, StepsPerCheck) is not { } failure)
+            {
+                continue;
+            }
+
+            actions = Shorten(ref start, actions[..failure.Actions], scale);
+            failure = FindFailure(start, actions, scale, actions.Count) ?? failure;
+            Assert.Fail($"Seed {seed}, life {life}: {actions.Count} actions, the first {start} before the start.\n{Describe(start, actions)}\n{failure.Message}");
+        }
+    }
+
+    /// <summary>Plays the actions, and compares what is there after some of them with new applications.</summary>
+    /// <returns>The number of actions after which something was different, or <see langword="null"/>.</returns>
+    private static (int Actions, string Message)? FindFailure(int start, List<RandomAction> actions, double scale, int stepsPerCheck)
+    {
+        var world = new RandomWorld();
+        foreach (var action in actions.Take(start))
+        {
+            world.Apply(action, app: null);
+        }
+
+        // A thread runs one application at a time, so the new ones come after this one.
+        var states = new List<(int Actions, RandomWorld World, Seen Seen)>();
+        try
+        {
+            using var app = new TestApplication(world.CreateWindow, scale);
+            for (var i = start; i < actions.Count; i++)
+            {
+                world.Apply(actions[i], app);
+                app.Turn();
+                if (i == actions.Count - 1 || (i - start) % stepsPerCheck == stepsPerCheck - 1)
+                {
+                    states.Add((i + 1, world.Copy(), Seen.Create(app, world)));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is not UnitTestAssertException)
+        {
+            return (actions.Count, exception.ToString());
+        }
+
+        foreach (var (count, copy, state) in states)
+        {
+            using var app = new TestApplication(copy.CreateWindow, scale);
+            if (Seen.Create(app, copy).Compare(state) is { } message)
+            {
+                return (count, message);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Leaves out actions as long as the rest still fails, first many at once and then one by one.</summary>
+    private static List<RandomAction> Shorten(ref int start, List<RandomAction> actions, double scale)
+    {
+        for (var size = actions.Count / 2; size > 0; size /= 2)
+        {
+            for (var i = 0; i + size <= actions.Count;)
+            {
+                var fewer = actions.ToList();
+                fewer.RemoveRange(i, size);
+                var newStart = start - Math.Clamp(start - i, 0, size);
+                if (FindFailure(newStart, fewer, scale, int.MaxValue) is null)
+                {
+                    i += size;
+                    continue;
+                }
+
+                (start, actions) = (newStart, fewer);
+            }
+        }
+
+        return actions;
+    }
+
+    private static string Describe(int start, List<RandomAction> actions)
+    {
+        var (world, text) = (new RandomWorld(), new StringBuilder());
+        for (var i = 0; i < actions.Count; i++)
+        {
+            text.Append(i < start ? "  before " : "  then ").AppendLine(world.Apply(actions[i], app: null));
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>What can be seen of an application.</summary>
+    private sealed record Seen(string Tree, string Hits, byte[] Pixels, int Width, int BytesPerPixel)
+    {
+        public static Seen Create(TestApplication app, RandomWorld world)
+        {
+            var tree = new StringBuilder();
+            Write(world.Shown!, 0);
+            var hits = new StringBuilder();
+            for (var y = 5; y < 300; y += 29)
+            {
+                for (var x = 5; x < 300; x += 29)
+                {
+                    hits.Append(GetPath(app.Window, app.Window.View!.Scenes.Front.HitTest(new PointF64(x, y)))).Append(' ');
+                }
+
+                hits.AppendLine();
+            }
+
+            var picture = app.Capture();
+            return new Seen(tree.ToString(), hits.ToString(), picture.Pixels.ToArray(), picture.Size.Width, picture.Pixels.Length / (picture.Size.Width * picture.Size.Height));
+
+            void Write(Visual visual, int depth)
+            {
+                tree.Append(' ', depth * 2).Append(CultureInfo.InvariantCulture, $"{visual.GetType().Name} {visual.Position} {visual.Size} {(visual.IsVisible ? "" : "hidden")}").AppendLine();
+                if (visual.IsVisible)
+                {
+                    foreach (var child in visual.UntrackedChildren)
+                    {
+                        Write(child, depth + 1);
+                    }
+                }
+            }
+        }
+
+        public string? Compare(Seen other)
+            => Tree != other.Tree ? $"Expected:\n{Tree}\nActual:\n{other.Tree}"
+                : Hits != other.Hits ? $"The pointer finds other visuals. Expected:\n{Hits}\nActual:\n{other.Hits}\n{Tree}"
+                : !Pixels.AsSpan().SequenceEqual(other.Pixels) ? $"The pictures differ {GetDifference(other)}.\n{Tree}"
+                : null;
+
+        /// <summary>Says where and how much.</summary>
+        private string GetDifference(Seen other)
+        {
+            var (left, top, right, bottom, most) = (int.MaxValue, int.MaxValue, 0, 0, 0);
+            for (var i = 0; i < Pixels.Length; i++)
+            {
+                if (Pixels[i] != other.Pixels[i])
+                {
+                    var (x, y) = (i / BytesPerPixel % Width, i / BytesPerPixel / Width);
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                    most = Math.Max(most, Math.Abs(Pixels[i] - other.Pixels[i]));
+                }
+            }
+
+            return $"by {most} of 255 at most, from {left}, {top} to {right}, {bottom}";
+        }
+
+        private static string GetPath(Visual visual, int number)
+        {
+            if (number == 0)
+            {
+                return "-";
+            }
+
+            if (visual.Number == number)
+            {
+                return "*";
+            }
+
+            var children = visual.UntrackedChildren;
+            for (var i = 0; i < children.Length; i++)
+            {
+                if (GetPath(children[i], number) is not "-" and var path)
+                {
+                    return $"{i}{path}";
+                }
+            }
+
+            return "-";
+        }
+    }
+}
