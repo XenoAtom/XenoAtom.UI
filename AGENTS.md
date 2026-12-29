@@ -40,6 +40,14 @@ All tests must pass and docs must be updated before submitting.
 
 ## C# Conventions (Project Defaults)
 
+- License: each C# file, also of tests and benchmarks, starts with these lines and an empty line:
+
+  ```csharp
+  // Copyright (c) Alexandre Mutel. All rights reserved.
+  // Licensed under the BSD-Clause 2 license.
+  // See license.txt file in the project root for full license information.
+  ```
+
 - Naming: `PascalCase` public/types/namespaces, `camelCase` locals/params, `_camelCase` private fields, `s_camelCase` private static fields, `I*` interfaces.
 - Style: file-scoped namespaces; `using` outside namespace (`System` first); `var` when the type is obvious.
 - Nullability: enabled — respect annotations; use `ArgumentNullException.ThrowIfNull()`; prefer `is null`/`is not null`; don't suppress warnings without a justification comment.
