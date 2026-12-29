@@ -1,0 +1,125 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Collections;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
+
+namespace XenoAtom.UI.Phases;
+
+/// <summary>
+/// Records a visual and those below it that have no group of their own. When one of them looks different, all are recorded again, which takes
+/// some microseconds.
+/// </summary>
+internal sealed class RecordRun(Window window, Visual root) : Run
+{
+    // Pictures, and the groups between them, in the order in which they are drawn.
+    private UnsafeList<Item> _items = new();
+    private Segment? _open;
+    private ThemeColor _ink = ThemeColor.Ink;
+
+    public Visual Root => root;
+
+    /// <summary>Gets what is drawn before the pictures, when this is the group of the window.</summary>
+    public Color Background { get; private set; }
+
+    /// <summary>Gets the recorder for the next command. It is another one after a group has been drawn.</summary>
+    public PictureRecorder Recorder => GetOpenSegment().Recorder;
+
+    public override int Order => Phase.Record.GetOrder(root.Depth);
+
+    // A renderer reads. When it writes, the write throws.
+    public override bool IsPure => true;
+
+    public override string ToString() => $"Record {root}";
+
+    /// <summary>Records a visual of this group, or remembers that another group comes here.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="offset">Its place in this group.</param>
+    /// <param name="ink">The color that it inherits.</param>
+    public void Record(Visual visual, PointF64 offset, ThemeColor ink)
+    {
+        if (visual.StartsGroup && !ReferenceEquals(visual, root))
+        {
+            var group = visual.Group!;
+            if (group._ink != ink)
+            {
+                group._ink = ink;
+                group.Invalidate();
+            }
+
+            _open = null;
+            _items.Add(new Item(null, group));
+            return;
+        }
+
+        var size = visual.Size;
+        if (visual.IsPointerTarget)
+        {
+            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual)));
+        }
+
+        var context = new DrawContext(this, visual, offset, ink);
+        visual.Record(context);
+    }
+
+    /// <summary>Adds the pictures of this group and of those below it to a scene.</summary>
+    public void AddTo(Scene scene)
+    {
+        var offset = root.GetPositionInWindow();
+        foreach (ref readonly var item in _items.AsSpan())
+        {
+            if (item.Group is { } group)
+            {
+                group.AddTo(scene);
+            }
+            else
+            {
+                scene.Add(item.Segment!, offset);
+            }
+        }
+    }
+
+    protected override void Execute()
+    {
+        ReleaseSegments();
+        window.InvalidateScene();
+        if (ReferenceEquals(root, window))
+        {
+            Background = window.Scope!.Theme[window.Background];
+        }
+
+        Record(root, default, _ink);
+        _open = null;
+    }
+
+    protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
+
+    protected override void OnDisposed() => ReleaseSegments();
+
+    private Segment GetOpenSegment()
+    {
+        if (_open is null)
+        {
+            _open = window.Segments.Rent();
+            _items.Add(new Item(_open, null));
+        }
+
+        return _open;
+    }
+
+    private void ReleaseSegments()
+    {
+        foreach (ref readonly var item in _items.AsSpan())
+        {
+            item.Segment?.Release();
+        }
+
+        _items.Clear();
+        _open = null;
+    }
+
+    private readonly record struct Item(Segment? Segment, RecordRun? Group);
+}

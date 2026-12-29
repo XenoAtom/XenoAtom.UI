@@ -1,0 +1,21 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>What a button is for.</summary>
+public enum ButtonKind
+{
+    /// <summary>One of several actions.</summary>
+    Normal,
+
+    /// <summary>The main action. A window or a dialog has one.</summary>
+    Primary,
+
+    /// <summary>An action that stays in the background, such as those of a toolbar.</summary>
+    Quiet,
+
+    /// <summary>An action that destroys something.</summary>
+    Danger,
+}

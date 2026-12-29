@@ -1,0 +1,318 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI;
+
+public partial class Window
+{
+    private readonly Dictionary<int, Visual> _targets = [];
+    private int _lastNumber;
+    private Visual? _focused;
+    private Visual? _hovered;
+    private Visual? _captured;
+    private PointerButton _capturedButton;
+    private PointerButton _pressedButton;
+
+    /// <summary>Gets the visual that has the keyboard, or <see langword="null"/>.</summary>
+    public Visual? FocusedVisual => _focused;
+
+    /// <summary>
+    /// Gets whether a visual shows that it has the keyboard. It does after a key, and not after the pointer was used: then the user knows where it is.
+    /// </summary>
+    [Bindable]
+    public partial bool IsFocusVisible { get; private set; }
+
+    /// <summary>Handles an event of the window system.</summary>
+    internal void Dispatch(in InputEvent input)
+    {
+        switch (input.Kind)
+        {
+            case InputEventKind.PointerMoved:
+            case InputEventKind.PointerPressed:
+            case InputEventKind.PointerReleased:
+                DispatchPointer(input);
+                break;
+            case InputEventKind.PointerLeft:
+                SetHovered(null);
+                break;
+            case InputEventKind.PointerCanceled:
+                CancelPointer();
+                break;
+            case InputEventKind.KeyDown:
+            case InputEventKind.KeyUp:
+                DispatchKey(input);
+                break;
+            case InputEventKind.Activated:
+                IsActive = true;
+                break;
+            case InputEventKind.Deactivated:
+                // The key and the button will go up in another window.
+                IsActive = false;
+                CancelPointer();
+                _focused?.OnFocusLost();
+                break;
+        }
+    }
+
+    internal void Capture(Visual visual)
+    {
+        if (_pressedButton != PointerButton.None)
+        {
+            (_captured, _capturedButton) = (visual, _pressedButton);
+        }
+    }
+
+    internal bool SetFocus(Visual? visual)
+    {
+        VerifyAccess();
+        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !ReferenceEquals(visual.Window, this)))
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(visual, _focused))
+        {
+            return true;
+        }
+
+        var old = _focused;
+        _focused = visual;
+        if (old is not null)
+        {
+            old.IsFocused = false;
+            old.OnFocusLost();
+        }
+
+        // The visual that has lost the keyboard can have given it to a third one.
+        if (visual is not null && ReferenceEquals(_focused, visual))
+        {
+            visual.IsFocused = true;
+        }
+
+        return ReferenceEquals(_focused, visual);
+    }
+
+    private void DispatchPointer(in InputEvent input)
+    {
+        var target = _targets.GetValueOrDefault(input.Target);
+
+        // While a visual has the pointer, no other one shows that the pointer is over it.
+        SetHovered(_captured is null || (target is not null && _captured.IsSelfOrAround(target)) ? target : null);
+        if (input.Kind == InputEventKind.PointerPressed)
+        {
+            IsFocusVisible = false;
+            if (_captured is null)
+            {
+                FocusFrom(target);
+            }
+
+            _pressedButton = input.Button;
+        }
+
+        try
+        {
+            if (_captured is { } captured)
+            {
+                var isInside = target is not null && captured.IsSelfOrAround(target);
+                var e = new PointerEvent(target ?? captured, input, isInside);
+                if (input.Kind == InputEventKind.PointerReleased && input.Button == _capturedButton)
+                {
+                    // The handler can open something that takes the pointer again.
+                    (_captured, _capturedButton) = (null, PointerButton.None);
+                    captured.OnPointerReleased(ref e);
+                    SetHovered(target is { Window: not null } ? target : null);
+                }
+                else
+                {
+                    Send(captured, input.Kind, ref e);
+                }
+            }
+            else if (target is not null)
+            {
+                var e = new PointerEvent(target, input, isInside: true);
+                for (var visual = target; visual is not null && !e.IsHandled; visual = visual.Parent)
+                {
+                    if (visual.IsEffectivelyEnabled)
+                    {
+                        Send(visual, input.Kind, ref e);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _pressedButton = PointerButton.None;
+        }
+
+        static void Send(Visual visual, InputEventKind kind, ref PointerEvent e)
+        {
+            switch (kind)
+            {
+                case InputEventKind.PointerPressed:
+                    visual.OnPointerPressed(ref e);
+                    break;
+                case InputEventKind.PointerReleased:
+                    visual.OnPointerReleased(ref e);
+                    break;
+                default:
+                    visual.OnPointerMoved(ref e);
+                    break;
+            }
+        }
+    }
+
+    private void DispatchKey(in InputEvent input)
+    {
+        var e = new KeyEvent(input);
+        if (input.Kind == InputEventKind.KeyDown)
+        {
+            IsFocusVisible = true;
+        }
+
+        for (var visual = _focused ?? this; visual is not null && !e.IsHandled; visual = visual.Parent)
+        {
+            if (!visual.IsEffectivelyEnabled)
+            {
+                continue;
+            }
+
+            if (input.Kind == InputEventKind.KeyDown)
+            {
+                visual.OnKeyDown(ref e);
+            }
+            else
+            {
+                visual.OnKeyUp(ref e);
+            }
+        }
+
+        if (!e.IsHandled && input is { Kind: InputEventKind.KeyDown, Key: Key.Tab, Modifiers: KeyModifiers.None or KeyModifiers.Shift })
+        {
+            MoveFocus(isBackwards: input.Modifiers == KeyModifiers.Shift);
+        }
+    }
+
+    private void CancelPointer()
+    {
+        SetHovered(null);
+        if (_captured is { } captured)
+        {
+            (_captured, _capturedButton) = (null, PointerButton.None);
+            captured.OnPointerCanceled();
+        }
+    }
+
+    /// <summary>Gives the keyboard to the nearest visual that can have it. When there is none, it stays where it is.</summary>
+    private void FocusFrom(Visual? visual)
+    {
+        for (; visual is not null; visual = visual.Parent)
+        {
+            if (SetFocus(visual))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>Gives the keyboard to the next visual in the order of the tree.</summary>
+    private void MoveFocus(bool isBackwards)
+    {
+        Visual start = _focused ?? this;
+        var visual = start;
+        do
+        {
+            visual = isBackwards ? GetPrevious(visual) : GetNext(visual);
+            if (SetFocus(visual))
+            {
+                return;
+            }
+        }
+        while (!ReferenceEquals(visual, start));
+    }
+
+    private Visual GetNext(Visual visual)
+    {
+        if (visual.UntrackedChildren is [var first, ..])
+        {
+            return first;
+        }
+
+        for (; visual.Parent is { } parent; visual = parent)
+        {
+            var siblings = parent.UntrackedChildren;
+            var index = siblings.IndexOf(visual) + 1;
+            if (index < siblings.Length)
+            {
+                return siblings[index];
+            }
+        }
+
+        return this;
+    }
+
+    private Visual GetPrevious(Visual visual)
+    {
+        if (visual.Parent is { } parent)
+        {
+            var siblings = parent.UntrackedChildren;
+            var index = siblings.IndexOf(visual) - 1;
+            if (index < 0)
+            {
+                return parent;
+            }
+
+            visual = siblings[index];
+        }
+
+        while (visual.UntrackedChildren is [.., var last])
+        {
+            visual = last;
+        }
+
+        return visual;
+    }
+
+    private void SetHovered(Visual? visual)
+    {
+        if (ReferenceEquals(visual, _hovered))
+        {
+            return;
+        }
+
+        var old = _hovered;
+        _hovered = visual;
+        for (; old is not null && !old.IsSelfOrAround(visual); old = old.Parent)
+        {
+            old.IsHovered = false;
+        }
+
+        for (; visual is not null; visual = visual.Parent)
+        {
+            visual.IsHovered = true;
+        }
+    }
+
+    /// <summary>A visual leaves the window. Those in it come later, one by one.</summary>
+    private void ForgetInput(Visual visual)
+    {
+        if (ReferenceEquals(visual, _captured))
+        {
+            (_captured, _capturedButton) = (null, PointerButton.None);
+            visual.OnPointerCanceled();
+        }
+
+        if (ReferenceEquals(visual, _focused))
+        {
+            SetFocus(null);
+        }
+
+        // What is around it stays hovered until the next event says otherwise.
+        if (_hovered is not null && visual.IsSelfOrAround(_hovered))
+        {
+            SetHovered(visual.Parent);
+        }
+    }
+}

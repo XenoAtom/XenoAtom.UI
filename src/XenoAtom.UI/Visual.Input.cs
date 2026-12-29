@@ -1,0 +1,107 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI;
+
+public partial class Visual
+{
+    /// <summary>
+    /// Gets or sets whether this visual can be used. When a visual around it cannot, this one cannot either: ask
+    /// <see cref="IsEffectivelyEnabled"/> to know.
+    /// </summary>
+    [Bindable]
+    public partial bool IsEnabled { get; set; }
+
+    /// <summary>Gets whether this visual and all around it can be used. Draw with it, and not with <see cref="IsEnabled"/>.</summary>
+    public bool IsEffectivelyEnabled
+    {
+        get
+        {
+            for (var visual = this; visual is not null; visual = visual.Parent)
+            {
+                if (!visual.IsEnabled)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Gets whether the pointer is over this visual, or over one in it.</summary>
+    [Bindable]
+    public partial bool IsHovered { get; internal set; }
+
+    /// <summary>Gets whether this visual has the keyboard.</summary>
+    [Bindable]
+    public partial bool IsFocused { get; internal set; }
+
+    /// <summary>
+    /// Gets whether the pointer finds this visual. When it does not, the one behind gets the pointer. By default <see langword="false"/>.
+    /// </summary>
+    protected internal virtual bool IsPointerTarget => false;
+
+    /// <summary>Gets whether this visual can have the keyboard. By default <see langword="false"/>.</summary>
+    protected internal virtual bool IsFocusable => false;
+
+    /// <summary>Gets the number by which a scene knows this visual. It is never used again for another one.</summary>
+    internal int Number { get; set; }
+
+    /// <summary>Gives the keyboard to this visual.</summary>
+    /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>
+    public bool Focus() => Window is { } window && window.SetFocus(this);
+
+    /// <summary>
+    /// Gets all events of the pointer until its button is released, also those outside of this visual. Call it in <see cref="OnPointerPressed"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The visual is not in a window.</exception>
+    protected void CapturePointer()
+        => (Window ?? throw new InvalidOperationException($"{this} is not in a window.")).Capture(this);
+
+    /// <summary>Called when a button of the pointer goes down over this visual, or over one in it that has not handled it.</summary>
+    /// <param name="e">The event.</param>
+    protected internal virtual void OnPointerPressed(ref PointerEvent e)
+    {
+    }
+
+    /// <summary>Called when the pointer moves over this visual, or anywhere while it has <see cref="CapturePointer">captured</see> the pointer.</summary>
+    /// <param name="e">The event.</param>
+    protected internal virtual void OnPointerMoved(ref PointerEvent e)
+    {
+    }
+
+    /// <summary>Called when a button of the pointer goes up.</summary>
+    /// <param name="e">The event.</param>
+    protected internal virtual void OnPointerReleased(ref PointerEvent e)
+    {
+    }
+
+    /// <summary>
+    /// Called instead of <see cref="OnPointerReleased"/> when the button will not go up for this visual, which has captured the pointer: it leaves
+    /// the window, or the system takes the pointer away.
+    /// </summary>
+    protected internal virtual void OnPointerCanceled()
+    {
+    }
+
+    /// <summary>Called when a key goes down while this visual, or one in it that has not handled the key, has the keyboard.</summary>
+    /// <param name="e">The event.</param>
+    protected internal virtual void OnKeyDown(ref KeyEvent e)
+    {
+    }
+
+    /// <summary>Called when a key goes up.</summary>
+    /// <param name="e">The event.</param>
+    protected internal virtual void OnKeyUp(ref KeyEvent e)
+    {
+    }
+
+    /// <summary>Called when this visual has lost the keyboard.</summary>
+    protected internal virtual void OnFocusLost()
+    {
+    }
+}

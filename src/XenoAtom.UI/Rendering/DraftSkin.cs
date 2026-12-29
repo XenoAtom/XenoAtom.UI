@@ -1,0 +1,17 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+
+namespace XenoAtom.UI.Rendering;
+
+/// <summary>Draws the same controls with the same colors as another hand would: lines, no light and no shadow.</summary>
+public class DraftSkin : Skin
+{
+    /// <inheritdoc/>
+    public override ControlRenderer<Button> GetButton(Button button) => DraftButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
+}

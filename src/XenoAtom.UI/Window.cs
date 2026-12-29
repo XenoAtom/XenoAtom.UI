@@ -1,0 +1,184 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
+
+namespace XenoAtom.UI;
+
+/// <summary>A window with one visual in it.</summary>
+/// <remarks>
+/// <see cref="Visual.Width"/> and <see cref="Visual.Height"/> are the size with which it opens, 960 by 640 when they are not set. After this the user
+/// decides, and <see cref="Visual.Size"/> says how large it is.
+/// </remarks>
+public sealed partial class Window : Visual
+{
+    private GroupRun? _groups;
+    private Run? _titleRun;
+    private bool _isSceneInvalid;
+
+    /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
+    /// <param name="title">The title.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="title"/> is <see langword="null"/>.</exception>
+    public Window(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        Title = title;
+        Background = ThemeColor.Plate;
+        Scale = 1;
+    }
+
+    /// <summary>Gets or sets the title.</summary>
+    [Bindable]
+    public partial string Title { get; set; }
+
+    /// <summary>Gets or sets the color behind everything. By default <see cref="ThemeColor.Plate"/>.</summary>
+    [Bindable]
+    public partial ThemeColor Background { get; set; }
+
+    /// <summary>Gets or sets what is in the window.</summary>
+    /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+    public Visual? Content
+    {
+        get => GetOnlyChild();
+        set => SetOnlyChild(value);
+    }
+
+    /// <summary>Gets whether this is the window with which the user works.</summary>
+    [Bindable]
+    public partial bool IsActive { get; private set; }
+
+    /// <summary>Gets the pixels of the display in one unit.</summary>
+    [Bindable]
+    public partial double Scale { get; private set; }
+
+    /// <summary>Gets the application, while the window is open.</summary>
+    public Application? Application { get; private set; }
+
+    internal RunQueue Queue => Application!.Queue;
+
+    /// <summary>Gets the pictures that can be used again.</summary>
+    internal SegmentPool Segments { get; } = new();
+
+    /// <summary>Gets the window on the other side.</summary>
+    internal WindowView? View { get; private set; }
+
+    /// <summary>Closes the window. When it was the last one, the application ends.</summary>
+    public void Close()
+    {
+        VerifyAccess();
+        Application?.Remove(this);
+    }
+
+    /// <summary>Describes what is in the window, as a screen reader or a test sees it.</summary>
+    /// <returns>The node of the window.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public SemanticNode GetSemanticTree()
+    {
+        VerifyAccess();
+        return SemanticNode.Create(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.Window;
+        semantics.Name = Title;
+    }
+
+    /// <inheritdoc/>
+    protected override SizeHints OnMeasure(MeasureContext context)
+    {
+        var size = Size;
+        context.MeasureChildren(new LayoutConstraints(size), TextKind.Body);
+        return new SizeHints(size);
+    }
+
+    internal void Open(Application application, WindowView view)
+    {
+        Application = application;
+        View = view;
+        try
+        {
+            Attach(this, 0, application.Scope);
+        }
+        catch
+        {
+            (Application, View) = (null, null);
+            throw;
+        }
+
+        _groups = new GroupRun(this);
+        Queue.Enqueue(_groups);
+        _titleRun = Queue.Add(() => View?.SetTitle(Title));
+    }
+
+    /// <summary>Lets the visuals go. After this the window can be opened again.</summary>
+    internal void Leave()
+    {
+        _groups?.Dispose();
+        _titleRun?.Dispose();
+        (_groups, _titleRun) = (null, null);
+        Detach();
+        (Application, View) = (null, null);
+        IsActive = false;
+    }
+
+    internal void Resize(in WindowMetrics metrics)
+    {
+        Scale = metrics.Scale;
+        Size = metrics.Size;
+        InvalidateScene();
+    }
+
+    internal void InvalidateGroups() => _groups?.Invalidate();
+
+    /// <summary>Makes this frame give a new scene to the window thread.</summary>
+    internal void InvalidateScene()
+    {
+        _isSceneInvalid = true;
+        Application?.Loop.RequestFrame();
+    }
+
+    /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
+    internal void Publish()
+    {
+        if (!_isSceneInvalid || Group is null || View is not { } view || view.MetricsVersion == 0)
+        {
+            return;
+        }
+
+        _isSceneInvalid = false;
+        var scene = view.Scenes.Back;
+        scene.Reset(Group.Background, view.MetricsVersion);
+        Group.AddTo(scene);
+        view.Publish();
+    }
+
+    /// <summary>Takes a visual out of all that the window knows of it.</summary>
+    internal void Forget(Visual visual)
+    {
+        ForgetInput(visual);
+        if (visual.Number != 0)
+        {
+            _targets.Remove(visual.Number);
+            visual.Number = 0;
+        }
+    }
+
+    /// <summary>Gives a visual the number by which the window thread knows it.</summary>
+    internal int GetNumber(Visual visual)
+    {
+        if (visual.Number == 0)
+        {
+            visual.Number = ++_lastNumber;
+            _targets.Add(visual.Number, visual);
+        }
+
+        return visual.Number;
+    }
+}

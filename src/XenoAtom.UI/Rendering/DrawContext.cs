@@ -1,0 +1,199 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Phases;
+
+namespace XenoAtom.UI.Rendering;
+
+/// <summary>
+/// What a visual and its renderer draw with. All places are measured from the top left corner of the visual, and what comes later is on top.
+/// </summary>
+/// <remarks>
+/// What is read while a visual draws makes it draw again when it changes. A renderer that does not read <see cref="Visual.IsHovered"/> costs nothing
+/// when the pointer comes.
+/// </remarks>
+public readonly ref struct DrawContext
+{
+    private readonly RecordRun _run;
+    private readonly Visual _visual;
+    private readonly PointF64 _offset;
+
+    internal DrawContext(RecordRun run, Visual visual, PointF64 offset, ThemeColor ink)
+    {
+        _run = run;
+        _visual = visual;
+        _offset = offset;
+        Ink = ink;
+        Theme = visual.Scope!.Theme;
+    }
+
+    /// <summary>Gets the theme.</summary>
+    public Theme Theme { get; }
+
+    /// <summary>Gets the color that <see cref="ThemeColor.Inherited"/> means here, such as the one of a button for its text.</summary>
+    public ThemeColor Ink { get; }
+
+    /// <summary>Gets the rectangle of the visual. It starts at 0, 0.</summary>
+    public RectF64 Bounds => _visual.Bounds;
+
+    /// <summary>
+    /// Gets the recorder, for what the methods here do not offer. Give <see cref="Transform"/> to each of its methods.
+    /// </summary>
+    /// <remarks>
+    /// Get it again after <see cref="Content"/> or <see cref="Draw(Visual)"/>: it can be another one. For the same reason, close each clip and each
+    /// layer before.
+    /// </remarks>
+    public PictureRecorder Recorder => _run.Recorder;
+
+    /// <summary>Gets the matrix from the visual to the <see cref="Recorder"/>.</summary>
+    public Matrix3x2F64 Transform => Matrix3x2F64.CreateTranslation(_offset.X, _offset.Y);
+
+    /// <summary>Gets the color to draw with.</summary>
+    /// <param name="color">A role or a color.</param>
+    /// <returns>The color in <see cref="Theme"/>.</returns>
+    public Color GetColor(ThemeColor color) => Theme[color.IsInherited ? Ink : color];
+
+    /// <summary>Fills a rectangle.</summary>
+    /// <param name="rect">The rectangle.</param>
+    /// <param name="color">The color.</param>
+    public void Fill(RectF64 rect, ThemeColor color) => Recorder.FillRect(Move(rect), GetColor(color));
+
+    /// <summary>Fills a rectangle with round corners.</summary>
+    /// <param name="rect">The rectangle.</param>
+    /// <param name="radius">The radius of the corners, or 0.</param>
+    /// <param name="color">The color.</param>
+    public void Fill(RectF64 rect, double radius, ThemeColor color)
+    {
+        if (radius > 0)
+        {
+            Recorder.FillRoundedRect(new RoundedRectF64(Move(rect), radius), GetColor(color));
+        }
+        else
+        {
+            Fill(rect, color);
+        }
+    }
+
+    /// <summary>Draws a line along the edge of a rectangle, inside of it.</summary>
+    /// <param name="rect">The rectangle.</param>
+    /// <param name="radius">The radius of the corners, or 0.</param>
+    /// <param name="width">The width of the line.</param>
+    /// <param name="color">The color.</param>
+    public void Outline(RectF64 rect, double radius, double width, ThemeColor color)
+    {
+        if (width > 0)
+        {
+            var center = new RoundedRectF64(Move(rect).Deflate(width / 2), Math.Max(0, radius - (width / 2)));
+            Recorder.StrokeRoundedRect(center, new Stroke(width), GetColor(color));
+        }
+    }
+
+    /// <summary>Draws a shadow or a glow of a rectangle.</summary>
+    /// <param name="rect">The rectangle.</param>
+    /// <param name="radius">The radius of the corners, or 0.</param>
+    /// <param name="shadow">The shadow. One without a color costs nothing.</param>
+    public void Shadow(RectF64 rect, double radius, in Shadow shadow)
+    {
+        if (shadow.Color.A > 0)
+        {
+            Recorder.DrawShadow(new RoundedRectF64(Move(rect), radius), shadow);
+        }
+    }
+
+    /// <summary>Draws the light on the upper edge of a rectangle. It follows the corners.</summary>
+    /// <param name="rect">The rectangle.</param>
+    /// <param name="radius">The radius of the corners, or 0.</param>
+    /// <param name="color">The color of the light.</param>
+    public void TopLight(RectF64 rect, double radius, ThemeColor color)
+    {
+        var light = GetColor(color);
+        if (light.A > 0)
+        {
+            var place = Move(rect);
+            var recorder = Recorder;
+            using (recorder.Clip(new RectF64(place.Left, place.Top, place.Right, place.Top + Math.Max(1, radius))))
+            {
+                recorder.DrawShadow(new RoundedRectF64(place, radius), new Shadow { Color = light, Offset = new SizeF64(0, 1), IsInner = true });
+            }
+        }
+    }
+
+    /// <summary>Draws a text. Its first line stands on a whole pixel, so that it is sharp.</summary>
+    /// <param name="layout">The text.</param>
+    /// <param name="position">Its top left corner.</param>
+    /// <param name="color">The color.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
+    public void Text(TextLayout layout, PointF64 position, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        var scale = _visual.Window!.Scale;
+        var y = _offset.Y + position.Y;
+        if (layout.Lines is [var line, ..])
+        {
+            y = (Math.Round((y + line.Baseline) * scale) / scale) - line.Baseline;
+        }
+
+        layout.Draw(Recorder, new PointF64(_offset.X + position.X, y), GetColor(color));
+    }
+
+    /// <summary>Draws a visual in this one.</summary>
+    /// <param name="child">The visual.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="child"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="child"/> is not in this visual.</exception>
+    public void Draw(Visual child) => Draw(child, Ink);
+
+    /// <summary>Draws a visual in this one, and gives it a color.</summary>
+    /// <param name="child">The visual.</param>
+    /// <param name="ink">The color that <see cref="ThemeColor.Inherited"/> means in it.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="child"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="child"/> is not in this visual.</exception>
+    public void Draw(Visual child, ThemeColor ink)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        if (!ReferenceEquals(child.Parent, _visual))
+        {
+            throw new ArgumentException($"{child} is not in {_visual}.", nameof(child));
+        }
+
+        var position = child.Position;
+        _run.Record(child, new PointF64(_offset.X + position.X, _offset.Y + position.Y), ink.IsInherited ? Ink : ink);
+    }
+
+    /// <summary>Draws what is in a control, such as the text of a button.</summary>
+    /// <param name="control">The control that is drawn.</param>
+    /// <param name="ink">The color for it.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="control"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="control"/> is another one.</exception>
+    public void Content(Control control, ThemeColor ink)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        if (!ReferenceEquals(control, _visual))
+        {
+            throw new ArgumentException($"This context draws {_visual}, and not {control}.", nameof(control));
+        }
+
+        foreach (var child in control.Children)
+        {
+            Draw(child, ink);
+        }
+    }
+
+    /// <summary>Gets a value from the nearest style that has it.</summary>
+    /// <typeparam name="TStyle">The style.</typeparam>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
+    /// <param name="get">Gets the value from a style.</param>
+    /// <returns>The value, or <see langword="null"/> when the theme decides.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="get"/> is <see langword="null"/>.</exception>
+    public TValue? Style<TStyle, TValue>(Func<TStyle, TValue?> get)
+        where TStyle : class, IControlStyle
+        where TValue : struct
+    {
+        ArgumentNullException.ThrowIfNull(get);
+        return _visual.Scope!.GetStyle(get);
+    }
+
+    private RectF64 Move(RectF64 rect) => rect.Offset(new SizeF64(_offset.X, _offset.Y));
+}

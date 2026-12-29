@@ -1,0 +1,53 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Input;
+
+/// <summary>Something that the pointer does. It goes from the visual under the pointer up to the window, until one has handled it.</summary>
+public struct PointerEvent
+{
+    internal PointerEvent(Visual source, in InputEvent input, bool isInside)
+    {
+        Source = source;
+        Position = input.Position;
+        Button = input.Button;
+        Modifiers = input.Modifiers;
+        IsFromProgram = input.IsFromProgram;
+        IsInside = isInside;
+    }
+
+    /// <summary>Gets the visual under the pointer, or the one that holds the pointer.</summary>
+    public Visual Source { get; }
+
+    /// <summary>Gets the place in the window.</summary>
+    public PointF64 Position { get; }
+
+    /// <summary>Gets the button that has changed.</summary>
+    public PointerButton Button { get; }
+
+    /// <summary>Gets the modifier keys that are down.</summary>
+    public KeyModifiers Modifiers { get; }
+
+    /// <summary>Gets whether a program sent this, and not a person.</summary>
+    public bool IsFromProgram { get; }
+
+    /// <summary>
+    /// Gets whether the pointer is over <see cref="Source"/>. It is not when a visual holds the pointer, and the pointer is somewhere else.
+    /// </summary>
+    public bool IsInside { get; }
+
+    /// <summary>Gets or sets whether a visual has used this. Then the visuals above it do not get it.</summary>
+    public bool IsHandled { get; set; }
+
+    /// <summary>Gets the place in a visual.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <returns>The place from its upper left corner.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
+    public readonly PointF64 GetPosition(Visual visual)
+    {
+        ArgumentNullException.ThrowIfNull(visual);
+        var origin = visual.GetPositionInWindow();
+        return new PointF64(Position.X - origin.X, Position.Y - origin.Y);
+    }
+}

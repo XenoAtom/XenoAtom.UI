@@ -1,0 +1,91 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Hosting;
+
+/// <summary>
+/// Runs an application on one thread, together with its window system. This is for tests, for a system where a second thread is too much, and for a
+/// program with a loop of its own. Others call <see cref="Application.Run"/>.
+/// </summary>
+public sealed class ApplicationRunner : IDisposable
+{
+    private readonly IWindowPlatform _platform;
+    private readonly WindowLoop _windows;
+    private readonly UILoop _ui;
+    private bool _isDisposed;
+
+    /// <summary>Starts an application and creates its first window.</summary>
+    /// <param name="platform">The window system. It is disposed together with the runner.</param>
+    /// <param name="create">Creates the first window.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public ApplicationRunner(IWindowPlatform platform, Func<Window> create)
+    {
+        ArgumentNullException.ThrowIfNull(platform);
+        ArgumentNullException.ThrowIfNull(create);
+        _platform = platform;
+        _windows = new WindowLoop(platform);
+        _ui = new UILoop(_windows, create);
+        _windows.SingleThreadLoop = _ui;
+        try
+        {
+            _ui.Open();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Gets whether the application goes on. It ends with its last window.</summary>
+    public bool IsRunning => !_ui.IsDone;
+
+    /// <summary>Does all that is there to do, and returns.</summary>
+    /// <remarks>An exception of the application comes out of this method, unless <see cref="Application.Failed"/> has a method.</remarks>
+    /// <exception cref="ObjectDisposedException">The runner is disposed.</exception>
+    public void Turn() => Turn(mayBlock: false);
+
+    /// <summary>Runs the application until it ends.</summary>
+    /// <exception cref="ObjectDisposedException">The runner is disposed.</exception>
+    public void Run()
+    {
+        Turn();
+        while (IsRunning)
+        {
+            Turn(mayBlock: !_windows.HasWork());
+        }
+    }
+
+    /// <summary>Ends the application and closes its windows.</summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        try
+        {
+            _ui.Close();
+        }
+        finally
+        {
+            _windows.CloseAll();
+            _ui.Dispose();
+            _platform.Dispose();
+        }
+    }
+
+    private void Turn(bool mayBlock)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        _platform.Wait(mayBlock);
+
+        // Requests of the application first, so that a new window tells its size, then the application, then what it wants to show.
+        _windows.Turn();
+        _ui.Turn();
+        _windows.Turn();
+    }
+}

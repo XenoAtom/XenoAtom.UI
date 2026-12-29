@@ -1,0 +1,38 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Collections;
+
+namespace XenoAtom.UI.Scenes;
+
+/// <summary>
+/// A recorded picture and the places in it that take the pointer. After it is recorded nobody changes it, so the window thread can read it. Its
+/// memory is used again when no group and no scene has it any more. Only the UI thread counts them.
+/// </summary>
+internal sealed class Segment(SegmentPool pool)
+{
+    private int _uses;
+
+    public PictureRecorder Recorder { get; } = new();
+
+    /// <summary>The places in the order in which they are drawn: the last one is on top.</summary>
+    public UnsafeList<PointerArea> Areas = new();
+
+    public void AddUse() => _uses++;
+
+    public void Release()
+    {
+        if (--_uses == 0)
+        {
+            Recorder.Clear();
+            Areas.Clear();
+            pool.Return(this);
+        }
+    }
+}
+
+/// <summary>A place that takes the pointer.</summary>
+/// <param name="Bounds">The place in the picture.</param>
+/// <param name="Visual">The number of the visual.</param>
+internal readonly record struct PointerArea(RectF64 Bounds, int Visual);
