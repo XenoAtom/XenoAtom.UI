@@ -71,6 +71,7 @@ All tests must pass and docs must be updated before submitting.
 ## Local References
 
 - `XenoAtom` libraries (`XenoAtom.Drawing`, `XenoAtom.Graphics`, `XenoAtom.Terminal.UI`...etc.) at `..` (e.g. `../XenoAtom.Drawing/`). Read their `AGENTS.md` for how they are organized.
+- `../XenoAtom.Reactive/`: the reactive values, the bindable properties and the dispatcher that this framework builds on. What needs no UI belongs there.
 - `XenoAtom.Terminal.UI` is the UI framework for terminals whose ideas this one continues.
 - The proposal for the framework, with its decisions, measurements and roadmap: `artifacts/ui-framework/` (a page).
 - The design system, Timbre: `artifacts/timbre/`. Start with its `DESIGN.md`. CodeAlta makes `generated/` from the other files, and it is not in git.

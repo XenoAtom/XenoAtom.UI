@@ -56,7 +56,7 @@
     <a href="#measured"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 5v3.2l2.3 1.4"/></svg>Measurements<span>10</span></a>
     <span class="engraved">What comes next</span>
     <a href="#roadmap"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.8M9 4l4 4-4 4"/></svg>Roadmap</a>
-    <a href="#questions"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 7.4v3.5M8 5.1h.01"/></svg>Questions for you<span data-open-questions>7</span></a>
+    <a href="#questions"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 7.4v3.5M8 5.1h.01"/></svg>Questions for you<span data-open-questions>6</span></a>
   </div>
 </nav>
 
@@ -111,7 +111,7 @@
     <p class="text js-only">The page follows its own rules. The plate with the keyboard has light in its seam. The keys and faders are the ones of the design system. When nothing moves, nothing is drawn: the bar at the bottom counts the frames.</p>
   </div>
   <div class="plate c5 stack">
-    <h3>Seven questions wait for you</h3>
+    <h3>Six questions wait for you</h3>
     <p class="text">Each has a recommendation. The first one is the hardest to change later: the code of an app does not run on the main thread.</p>
     <p class="line"><a class="key main" href="#questions">Answer the questions</a><a class="key" href="#decisions">See the ten decisions</a></p>
   </div>
@@ -132,7 +132,7 @@
         <tr><td class="n">1</td><td class="k">Keep the model of Terminal.UI, with a new engine</td><td>It is proven. A tracked read costs 2.5 ns instead of 27</td><td><a href="#model">Model</a></td></tr>
         <tr><td class="n">2</td><td class="k">New words: <code>If</code>, <code>ForEach</code>, <code>Computed&lt;T&gt;</code>, <code>LiveState&lt;T&gt;</code>, <code>AsyncState&lt;T&gt;</code></td><td>Structure, other threads and waiting need their own words</td><td><a href="#structure">Structure</a></td></tr>
         <tr><td class="n">3</td><td class="k">Two threads, and a scene that crosses between them</td><td>7 µs more for an event, 0 instead of 30 missed frames</td><td><a href="#threads">Two threads</a></td></tr>
-        <tr><td class="n">4</td><td class="k">Three packages for an app: UI, Vulkan, SDL. The Melody platform lives with Melody</td><td>A package only for a dependency that some app does not want</td><td><a href="#packages">Packages</a></td></tr>
+        <tr><td class="n">4</td><td class="k">Four packages: Reactive, UI, Vulkan, SDL. The Melody platform lives with Melody</td><td>A package only for a dependency that some app does not want</td><td><a href="#packages">Packages</a></td></tr>
         <tr><td class="n">5</td><td class="k">Theme, style, renderer, skin. No registry</td><td>One button in the app: one renderer in the program</td><td><a href="#looks">Renderers</a></td></tr>
         <tr><td class="n">6</td><td class="k">Springs as formulas, times in note values</td><td>A missed frame changes nothing. One tempo for all</td><td><a href="#motion">Motion</a></td></tr>
         <tr><td class="n">7</td><td class="k">Popups inside the window when they fit, in a borderless window when they must</td><td>The same on Melody, and faster</td><td><a href="#popups">Popups</a></td></tr>
@@ -381,11 +381,11 @@
       <tbody>
         <tr><td>Storage</td><td>A value and a <code>Binding&lt;T&gt;</code></td><td>A value</td></tr>
         <tr><td>Accessor</td><td>A class for each property</td><td>One static instance with two function pointers</td></tr>
-        <tr><td>Fluent methods</td><td>3: value, <code>Binding&lt;T&gt;</code>, <code>Func&lt;T&gt;</code></td><td>2: <code>Source&lt;T&gt;</code> accepts a value, a state, a computed value or a binding. A lambda needs its own</td></tr>
+        <tr><td>Fluent methods</td><td>3: value, <code>Binding&lt;T&gt;</code>, <code>Func&lt;T&gt;</code></td><td>2, for controls only: <code>Source&lt;T&gt;</code> accepts a value, a state, a computed value or a binding. A lambda needs its own</td></tr>
         <tr><td>Works on</td><td>Classes of the app and controls</td><td>The same. No base class needed</td></tr>
       </tbody>
     </table></div>
-    <p class="text">It is an incremental generator. It looks for the attribute by name and keeps one small model for each property, so typing stays fast in a large project.</p>
+    <p class="text">The generator of <code>XenoAtom.Reactive</code> writes the property, and the one of <code>XenoAtom.UI</code> adds the fluent methods. Both are incremental: they look for the attribute by name and keep one small model for each property, so typing stays fast in a large project.</p>
   </div>
   <div class="plate c5 stack" id="weight-today">
     <h3>What a control weighs today</h3>
@@ -422,9 +422,9 @@
   </div>
   <div class="plate c5 stack" id="reactive">
     <h3>A core without a UI</h3>
-    <p class="text">Models need <code>State&lt;T&gt;</code>, <code>Computed&lt;T&gt;</code> and the dispatcher, and must not need a UI. So the namespace is <code>XenoAtom.Reactive</code> from the first day, and a test fails when it uses something of the UI.</p>
-    <p class="text">It ships inside <code>XenoAtom.UI</code>. When Terminal.UI wants it, it moves to its own package, and type forwarding keeps every app working.</p>
-    <p class="line"><a class="key" href="#q3">Question 3</a></p>
+    <p class="text">Models need <code>State&lt;T&gt;</code>, <code>Computed&lt;T&gt;</code> and the dispatcher, and must not need a UI. So they are a package of their own, <code>XenoAtom.Reactive</code>, for .NET 10 and 11.</p>
+    <p class="text">Terminal.UI can move to it later. Its dispatcher already ran without the terminal in a test: all 1,715 tests of Terminal.UI passed, and the same class worked in a window loop.</p>
+    <p class="text">The loop, the input, the phases and the frames stay in each UI. A host tells the dispatcher only how to wake its loop.</p>
   </div>
 </section>
 
@@ -559,21 +559,22 @@
     <h3>A package only for a dependency that some app does not want</h3>
     <div class="scroll" tabindex="0" role="region" aria-label="Packages">
     <svg class="dia" viewBox="0 0 620 392" style="min-width:520px" role="img" aria-labelledby="pk-t">
-      <title id="pk-t">Your app uses XenoAtom.UI and a platform. XenoAtom.UI.Sdl and XenoAtom.Melody.UI are platforms, and both show frames with XenoAtom.UI.Vulkan. XenoAtom.UI stands on XenoAtom.Drawing, and XenoAtom.UI.Vulkan on XenoAtom.Drawing.Vulkan.</title>
+      <title id="pk-t">Your app uses XenoAtom.UI and a platform. XenoAtom.UI.Sdl and XenoAtom.Melody.UI are platforms, and both show frames with XenoAtom.UI.Vulkan. XenoAtom.UI stands on XenoAtom.Reactive and XenoAtom.Drawing, and XenoAtom.UI.Vulkan on XenoAtom.Drawing.Vulkan.</title>
       <g class="d-flow">
         <path d="M110 44v210"/>
         <path d="M230 44v40q0 8 8 8h52q8 0 8 8v14"/><path d="M230 24h242q8 0 8 8v82" stroke-dasharray="4 4"/>
         <path d="M298 156v36q0 8 8 8h40q8 0 8 8v24"/><path d="M480 156v36q0 8-8 8h-40q-8 0-8 8v24"/>
         <path d="M296 254H232"/>
-        <path d="M130 298v50"/><path d="M389 276v72"/><path d="M296 368H232"/>
+        <path d="M94 298v50"/><path d="M200 298v50"/><path d="M389 276v72"/><path d="M318 368H276"/>
       </g>
       <rect class="d-you" x="60" y="4" width="180" height="40" rx="6"/><text x="150" y="29" class="d-on mid">Your app</text>
       <rect class="d-key" x="232" y="116" width="150" height="40" rx="6"/><text x="307" y="133" class="d-t mid">XenoAtom.UI.Sdl</text><text x="307" y="149" class="d-s mid">Windows, macOS, Linux</text>
       <rect class="d-key" x="404" y="116" width="160" height="40" rx="6"/><text x="484" y="133" class="d-t mid">XenoAtom.Melody.UI</text><text x="484" y="149" class="d-s mid">lives with Melody</text>
       <rect class="d-key" x="296" y="234" width="186" height="42" rx="6"/><text x="389" y="251" class="d-t mid">XenoAtom.UI.Vulkan</text><text x="389" y="267" class="d-s mid">shows a frame on a swapchain</text>
-      <rect class="d-key" x="24" y="256" width="206" height="42" rx="6"/><text x="127" y="273" class="d-t mid">XenoAtom.UI</text><text x="127" y="289" class="d-s mid">model, controls, skin, motion</text>
-      <rect class="d-well" x="24" y="350" width="206" height="36" rx="6"/><text x="127" y="373" class="d-t mid">XenoAtom.Drawing</text>
-      <rect class="d-well" x="296" y="350" width="186" height="36" rx="6"/><text x="389" y="373" class="d-t mid">XenoAtom.Drawing.Vulkan</text>
+      <rect class="d-key" x="24" y="256" width="206" height="42" rx="6"/><text x="127" y="273" class="d-t mid">XenoAtom.UI</text><text x="127" y="289" class="d-s mid">layout, controls, skin, motion</text>
+      <rect class="d-key" x="4" y="350" width="130" height="36" rx="6"/><text x="69" y="373" class="d-t mid">XenoAtom.Reactive</text>
+      <rect class="d-well" x="144" y="350" width="130" height="36" rx="6"/><text x="209" y="373" class="d-t mid">XenoAtom.Drawing</text>
+      <rect class="d-well" x="320" y="350" width="186" height="36" rx="6"/><text x="413" y="373" class="d-t mid">XenoAtom.Drawing.Vulkan</text>
     </svg></div>
     <p class="text">There is one more: <code>XenoAtom.UI.Testing</code>, an app without a window. Controls are not split into packages, because a control that is not used is not in the program. The bridge for screen readers has a package of its own, because it brings a native library.</p>
   </div>
@@ -584,7 +585,7 @@
       <tbody>
         <tr class="taken"><td><code>XenoAtom.UI</code></td><td><code>Application</code>, <code>Window</code>, <code>Visual</code>, <code>Component</code>, <code>Command</code>, <code>Theme</code>, <code>Motion</code></td></tr>
         <tr class="taken"><td><code>XenoAtom.UI.Controls</code></td><td>The controls, the panels and their styles</td></tr>
-        <tr><td><code>XenoAtom.Reactive</code></td><td><code>State&lt;T&gt;</code>, <code>Computed&lt;T&gt;</code>, <code>[Bindable]</code>, <code>Dispatcher</code>. No UI in it. The package adds it as a global one</td></tr>
+        <tr><td><code>XenoAtom.Reactive</code></td><td><code>State&lt;T&gt;</code>, <code>Computed&lt;T&gt;</code>, <code>[Bindable]</code>, <code>Dispatcher</code>. No UI in it, so it is a package of its own. <code>XenoAtom.UI</code> adds the namespace as a global one</td></tr>
         <tr><td><code>XenoAtom.UI.Rendering</code></td><td><code>ControlRenderer&lt;T&gt;</code>, <code>Skin</code>, <code>DrawContext</code>. An app that draws nothing itself never needs it</td></tr>
         <tr><td><code>.Input</code> <code>.Text</code> <code>.Accessibility</code></td><td>Keys, pointers, documents, semantic nodes</td></tr>
         <tr><td><code>XenoAtom.UI.Hosting</code></td><td>What a platform implements</td></tr>
@@ -725,7 +726,7 @@
       </ol>
     </div>
     <p class="text">For the bridge, AccessKit is the first choice: one C API for the three systems, but no official .NET binding.<sup class="src"><a href="#s-accesskit" aria-label="Source 3">3</a></sup> SDL has none.<sup class="src"><a href="#s-sdl" aria-label="Source 4">4</a></sup> CushtyUI shows that own bridges in C# are possible, if a native library is not wanted.</p>
-    <p class="line"><a class="key" href="#q5">Question 5</a></p>
+    <p class="line"><a class="key" href="#q4">Question 4</a></p>
   </div>
   <div class="plate c5 stack" id="failures">
     <h3>When code fails, the window goes on</h3>
@@ -1508,7 +1509,7 @@
   <div class="plate">
     <ol class="track">
       <li><span class="num">0</span><h3>Proof</h3><p>One button with its state, the generator, two skins, the scene, two threads, SDL3. On Melody: a plate and a text</p><p class="ends"><b>Ends when</b> the button works with pointer, key and semantic action. <code>Use</code> changes color and drawing. A NativeAOT program has one renderer. Hover costs 0 bytes</p></li>
-      <li><span class="num">1</span><h3>Core</h3><p>Tracking, phases, dispatcher, layout, text, scrolling, popups, motion, test host, inspector</p><p class="ends"><b>Ends when</b> 100,000 random actions give the same tree as a new layout. A form scrolls at the rate of the display while a handler sleeps</p></li>
+      <li><span class="num">1</span><h3>Core</h3><p>Phases on <code>XenoAtom.Reactive</code>, layout, text, scrolling, popups, motion, test host, inspector</p><p class="ends"><b>Ends when</b> 100,000 random actions give the same tree as a new layout. A form scrolls at the rate of the display while a handler sleeps</p></li>
       <li><span class="num">2</span><h3>Settings</h3><p>Wave 1, three themes, densities, the bridge for screen readers</p><p class="ends"><b>Ends when</b> Settings runs on Windows, macOS, Linux and Melody. A person can use it without a pointer, and another without the screen</p></li>
       <li><span class="num">3</span><h3>System</h3><p>Wave 2, live data, commands, the palette</p><p class="ends"><b>Ends when</b> 100,000 rows and 50 live values cost 0 bytes, on a processor without a GPU too</p></li>
       <li><span class="num">4</span><h3>Files</h3><p>Wave 3, drag and drop, dialogs, background work</p><p class="ends"><b>Ends when</b> it shows the tree of a real disk while files change</p></li>
@@ -1542,7 +1543,7 @@
         <tr><th scope="row">Zero bytes</th><td>A lambda in a hot path, for each control and each common action</td></tr>
         <tr><th scope="row">Inside the binary</th><td>A reference that keeps everything: one button, then a look for renderers</td></tr>
         <tr><th scope="row">Virtual clock</th><td>A jump: each motion is interrupted at 20 points</td></tr>
-        <tr><th scope="row">Architecture</th><td>A wrong dependency, on the day it is written: <code>XenoAtom.Reactive</code> knows no UI, a control knows no renderer but its default, Timbre has no input code</td></tr>
+        <tr><th scope="row">Architecture</th><td>A wrong dependency, on the day it is written: a control knows no renderer but its default, Timbre has no input code</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -1587,7 +1588,7 @@
 <section id="questions" class="part" aria-labelledby="questions-h">
   <header class="plate head">
     <span class="engraved">Questions for you</span>
-    <h2 id="questions-h">Seven decisions are&nbsp;yours</h2>
+    <h2 id="questions-h">Six decisions are&nbsp;yours</h2>
     <p class="lead">Each has a recommendation. <span class="js-only">Choose, add a word where you want, and copy your answers into the next prompt. The page keeps them only while it is open.</span></p>
   </header>
   <div class="plate c6 stack ask" id="q1">
@@ -1612,8 +1613,8 @@
   </div>
   <div class="plate c6 stack ask" id="q3">
     <span class="engraved">Question 3</span>
-    <h3>Is <code>XenoAtom.Reactive</code> a namespace of its own?</h3>
-    <p class="text"><b class="rec">Yes, inside <code>XenoAtom.UI</code>.</b> It becomes a package when Terminal.UI wants it. Type forwarding keeps every app working. <a href="#reactive">A core without a UI</a></p>
+    <h3>Is Recursive the built-in font?</h3>
+    <p class="text"><b class="rec">Yes.</b> 210 KB with an open license. The same width in each weight, and the same look on each system. A theme can name another font. <a href="#voices">One font, two voices</a></p>
     <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 3">
       <label><input type="radio" name="q3" value="agree">I agree</label>
       <label><input type="radio" name="q3" value="other">Something else</label>
@@ -1622,8 +1623,8 @@
   </div>
   <div class="plate c6 stack ask" id="q4">
     <span class="engraved">Question 4</span>
-    <h3>Is Recursive the built-in font?</h3>
-    <p class="text"><b class="rec">Yes.</b> 210 KB with an open license. The same width in each weight, and the same look on each system. A theme can name another font. <a href="#voices">One font, two voices</a></p>
+    <h3>AccessKit, or own bridges for screen readers?</h3>
+    <p class="text"><b class="rec">AccessKit first.</b> In a package of its own, because it brings a native library. Own bridges can replace it later, without a change in an app. <a href="#semantic">One semantic tree</a></p>
     <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 4">
       <label><input type="radio" name="q4" value="agree">I agree</label>
       <label><input type="radio" name="q4" value="other">Something else</label>
@@ -1632,8 +1633,8 @@
   </div>
   <div class="plate c6 stack ask" id="q5">
     <span class="engraved">Question 5</span>
-    <h3>AccessKit, or own bridges for screen readers?</h3>
-    <p class="text"><b class="rec">AccessKit first.</b> In a package of its own, because it brings a native library. Own bridges can replace it later, without a change in an app. <a href="#semantic">One semantic tree</a></p>
+    <h3>The first change in XenoAtom.Drawing is G1: record into memory that is used again. Before phase 1?</h3>
+    <p class="text"><b class="rec">Yes.</b> It is the only known obstacle to 0 bytes when a group changes. <a href="#needs">What the others must add</a></p>
     <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 5">
       <label><input type="radio" name="q5" value="agree">I agree</label>
       <label><input type="radio" name="q5" value="other">Something else</label>
@@ -1642,23 +1643,13 @@
   </div>
   <div class="plate c6 stack ask" id="q6">
     <span class="engraved">Question 6</span>
-    <h3>The first change in XenoAtom.Drawing is G1: record into memory that is used again. Before phase 1?</h3>
-    <p class="text"><b class="rec">Yes.</b> It is the only known obstacle to 0 bytes when a group changes. <a href="#needs">What the others must add</a></p>
+    <h3>Do you like the names Timbre, Nocturne, Aubade, Marcato and Draft?</h3>
+    <p class="text"><b class="rec">Keep them.</b> They fit Melody. They are easy to change now, and hard to change later. <a href="#timbre">Timbre</a></p>
     <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 6">
       <label><input type="radio" name="q6" value="agree">I agree</label>
       <label><input type="radio" name="q6" value="other">Something else</label>
       <label><input type="radio" name="q6" value="talk">Let us talk</label></span>
       <span class="well say-more"><input type="text" name="n6" placeholder="A word about it" aria-label="A word about question 6"></span></div>
-  </div>
-  <div class="plate  stack ask" id="q7">
-    <span class="engraved">Question 7</span>
-    <h3>Do you like the names Timbre, Nocturne, Aubade, Marcato and Draft?</h3>
-    <p class="text"><b class="rec">Keep them.</b> They fit Melody. They are easy to change now, and hard to change later. <a href="#timbre">Timbre</a></p>
-    <div class="line js-only"><span class="well seg" role="radiogroup" aria-label="Your answer to question 7">
-      <label><input type="radio" name="q7" value="agree">I agree</label>
-      <label><input type="radio" name="q7" value="other">Something else</label>
-      <label><input type="radio" name="q7" value="talk">Let us talk</label></span>
-      <span class="well say-more"><input type="text" name="n7" placeholder="A word about it" aria-label="A word about question 7"></span></div>
   </div>
   <div class="plate stack js-only" id="answers">
     <div class="line far"><h3>Your answers</h3><span class="grow"></span><span class="note" data-answer-state aria-live="polite">No answer yet</span><button class="key" type="button" id="accept-all">Accept all recommendations</button><button class="key main" type="button" id="copy-answers"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5h8v8h-8zM3.6 10.5H2.5v-8h8v1.1"/></svg><span>Copy</span></button></div>
