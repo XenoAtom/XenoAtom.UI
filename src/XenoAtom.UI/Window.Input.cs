@@ -32,7 +32,7 @@ public partial class Window
     /// <summary>Handles an event of the window system.</summary>
     internal void Dispatch(in InputEvent input)
     {
-        if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
+        if (Application?.PreviewInput?.Invoke(this, input) == true)
         {
             return;
         }

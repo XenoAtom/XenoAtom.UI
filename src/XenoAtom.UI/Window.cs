@@ -25,6 +25,7 @@ public sealed partial class Window : Visual
     private bool _isSceneInvalid;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
+    private long _lastOverlayVersion;
     private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
@@ -265,6 +266,9 @@ public sealed partial class Window : Visual
             Overlay?.OnSceneMade();
         }
     }
+
+    /// <summary>Gets a number for a new picture of an overlay. Another overlay does not use it again.</summary>
+    internal long TakeOverlayVersion() => ++_lastOverlayVersion;
 
     /// <summary>Makes this frame show another picture of the overlay, or none.</summary>
     internal void InvalidateOverlay()
