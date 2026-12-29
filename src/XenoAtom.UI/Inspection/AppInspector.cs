@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -18,7 +19,8 @@ public sealed class AppInspector
     private readonly Application _application;
     private readonly List<WaitingPicture> _waiting = [];
 
-    private AppInspector(Application application) => (_application, Frames) = (application, new FrameLog(application));
+    private AppInspector(Application application)
+        => (_application, Frames) = (application, new FrameLog(application));
 
     /// <summary>
     /// Called on the UI thread after each turn in which something ran: an event, code that was posted, a frame. So something can have changed, also when
@@ -189,8 +191,7 @@ public sealed class AppInspector
     /// <returns>The picture, or why there is none.</returns>
     /// <remarks>
     /// It draws on the UI thread, and a large picture takes a while. <see cref="RenderAsync"/> does not hold it up. The same request gives the same pixels.
-    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255. In a handler that has already removed visuals,
-    /// a part of the last scene can be missing.
+    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255.
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// A number of the request makes no sense, the picture would have more than <see cref="PictureRequest.MaxPixels"/>, or the request names no window and
@@ -231,9 +232,7 @@ public sealed class AppInspector
         {
             _application.SceneIsReady += CopyScenes;
             _application.Ended += CancelWaiting;
-
-            // The turn that runs can be the one of a handler, or none.
-            _application.Dispatcher.Post(static () => { });
+            _application.Loop.RequestTurn();
         }
 
         _waiting.Add(picture);
@@ -280,7 +279,42 @@ public sealed class AppInspector
         return waiting;
     }
 
-    private PictureDrawing CreateDrawing(in PictureRequest request) => PictureDrawing.Create(FindTarget(request), request);
+    private PictureDrawing CreateDrawing(in PictureRequest request)
+    {
+        var target = FindTarget(request);
+        KeepScenes();
+        return PictureDrawing.Create(target, request);
+    }
+
+    /// <summary>
+    /// From the first picture on, each window keeps a copy of its last scene, with the places of its secrets at the same moment. The recordings are shared, so
+    /// it costs little.
+    /// </summary>
+    private void KeepScenes()
+    {
+        if (_application.SceneIsMade is not null)
+        {
+            return;
+        }
+
+        _application.SceneIsMade = static (window, scene) =>
+        {
+            var copy = window.LastScene ??= new Scene();
+            copy.CopyFrom(scene);
+            PictureDrawing.FindSecrets(copy, window);
+        };
+        foreach (var window in _application.Windows)
+        {
+            if (window is { SceneNumber: > 0, Group: { } group, View: { } view })
+            {
+                var scene = new Scene();
+                scene.Reset(group.Background, view.Metrics, view.MetricsVersion, window.SceneNumber);
+                window.AddTo(scene);
+                PictureDrawing.FindSecrets(scene, window);
+                window.LastScene = scene;
+            }
+        }
+    }
 
     private Visual? FindTarget(in PictureRequest request)
     {

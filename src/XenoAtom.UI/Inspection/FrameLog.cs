@@ -73,7 +73,7 @@ public sealed class FrameLog
     {
         // After the end of the application no thread writes any more, so each one can come here.
         _application.Loop.Dispatcher?.VerifyAccess();
-        if (--_listeners > 0)
+        if (Interlocked.Decrement(ref _listeners) > 0)
         {
             return;
         }
@@ -99,11 +99,8 @@ public sealed class FrameLog
 
         public void Dispose()
         {
-            if (_log is { } log)
-            {
-                log.Leave();
-                _log = null;
-            }
+            // After the end of the application each thread can come here.
+            Interlocked.Exchange(ref _log, null)?.Leave();
         }
     }
 
@@ -235,8 +232,8 @@ public sealed class FrameLog
             {
                 // The frames first: each scene that they name is then among the scenes, unless it is too old.
                 var now = owner.Clock.GetTimestamp();
-                var allFrames = _frames.CopyTo(frameBuffer);
-                var allScenes = _scenes.CopyTo(sceneBuffer);
+                var allFrames = _frames.CopyTo(frameBuffer, out var hasLostFrames);
+                var allScenes = _scenes.CopyTo(sceneBuffer, out _);
                 var frames = allFrames[GetStart(allFrames, static (in FrameEntry entry) => entry.End, now, span)..];
                 var scenes = allScenes[GetStart(allScenes, static (in SceneEntry entry) => entry.End, now, span)..];
 
@@ -262,7 +259,7 @@ public sealed class FrameLog
                     DrawTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.DrawTime : null),
                     PresentTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.PresentTime : null),
                     Scenes = scenes.Length,
-                    ReplacedScenes = CountReplaced(scenes, allFrames, _frames.HasLost),
+                    ReplacedScenes = CountReplaced(scenes, allFrames, hasLostFrames),
                     UpdateTime = GetTimes(scenes, timeBuffer, static (in SceneEntry entry) => entry.Time),
                     LastUpdate = scenes.IsEmpty ? null : Describe(scenes[^1]),
                     AllUpdates = updates,

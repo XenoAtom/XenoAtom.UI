@@ -79,10 +79,19 @@ internal sealed class SnapshotBuilder
             }
         }
 
-        if (semantics is { IsSecret: true, Role: Role.None })
+        if (semantics.IsSecret)
         {
-            // It needs a node, so that nothing of what is in it becomes a part of the one around it.
-            semantics.Role = Role.Group;
+            if (semantics.Role == Role.None)
+            {
+                // It needs a node, so that nothing of what is in it becomes a part of the one around it.
+                semantics.Role = Role.Group;
+            }
+            else if (semantics.Role == Role.Text)
+            {
+                // The name of a text is the text. One that somebody has given is not.
+                semantics.Value ??= visual.Name is null ? semantics.Name : null;
+                semantics.Name = visual.Name;
+            }
         }
 
         if (semantics.Role != Role.None && !visual.IsEffectivelyEnabled)
@@ -109,7 +118,10 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>Gets what is left of a visual when all that is around it has cut something off. It has no width or no height when nothing is.</summary>
-    public static RectF64 GetVisibleBounds(Visual visual)
+    public static RectF64 GetVisibleBounds(Visual visual) => visual.IsEffectivelyVisible ? GetClippedBounds(visual) : default;
+
+    /// <summary>Gets the same for a visual that the window may still show, although it is hidden since a moment.</summary>
+    public static RectF64 GetClippedBounds(Visual visual)
     {
         var bounds = GetBounds(visual);
 
@@ -117,11 +129,6 @@ internal sealed class SnapshotBuilder
         var isInLayer = false;
         for (var around = visual; around is not null; around = around.Parent)
         {
-            if (!around.IsVisible)
-            {
-                return default;
-            }
-
             if ((around.ClipToBounds && !isInLayer) || around is Window)
             {
                 bounds = RectF64.Intersect(bounds, GetBounds(around));
@@ -298,7 +305,7 @@ internal sealed class SnapshotBuilder
             var node = _nodes[read];
             if (node.Parent == parent)
             {
-                isTaken = node.Role == Role.Text;
+                isTaken = node is { Role: Role.Text, IsSecret: false };
                 if (isTaken && !string.IsNullOrEmpty(node.Name))
                 {
                     (texts ??= []).Add(node.Name);
