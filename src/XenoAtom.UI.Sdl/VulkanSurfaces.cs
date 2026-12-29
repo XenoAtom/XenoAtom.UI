@@ -16,9 +16,22 @@ internal sealed class VulkanSurfaces : WindowSurfaces
 
     public override SDL.WindowFlags WindowFlags => OperatingSystem.IsMacOS() ? SDL.WindowFlags.Metal : 0;
 
-    public override WindowSurface Create(nint window) => new Surface(_graphics ??= new VulkanGraphics(), window);
+    public override WindowSurface Create(nint window) => new Surface(_graphics ??= CreateGraphics(), window);
 
     public override void Dispose() => _graphics?.Dispose();
+
+    private static VulkanGraphics CreateGraphics()
+    {
+        try
+        {
+            return new VulkanGraphics();
+        }
+        catch (GraphicsException exception)
+        {
+            var hint = OperatingSystem.IsMacOS() ? "macOS needs a driver for it, such as the one of the Vulkan SDK, whose setup-env.sh has to run in the same shell. " : "";
+            throw new PlatformNotSupportedException($"Desktop.Vulkan has found no GPU with Vulkan 1.3. {hint}Desktop.Software draws without a GPU.", exception);
+        }
+    }
 
     private sealed class Surface : WindowSurface
     {

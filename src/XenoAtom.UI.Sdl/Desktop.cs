@@ -15,6 +15,7 @@ namespace XenoAtom.UI.Sdl;
 public static class Desktop
 {
     /// <summary>Creates a window system whose frames are drawn by the GPU, with Vulkan. Each use of the property creates another one.</summary>
+    /// <remarks>Without a driver for Vulkan 1.3, <c>Application.Run</c> throws a <see cref="PlatformNotSupportedException"/>.</remarks>
     public static IWindowPlatform Vulkan => new SdlPlatform(new VulkanSurfaces());
 
     /// <summary>
