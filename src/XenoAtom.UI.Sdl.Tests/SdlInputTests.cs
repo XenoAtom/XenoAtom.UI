@@ -207,6 +207,22 @@ public sealed class SdlInputTests
 
     [TestMethod]
     [Timeout(Timeout)]
+    public void PenPressureIsPerPointer()
+    {
+        using var window = new RecordedWindow();
+        var e = default(SDL.Event);
+        e.PAxis.Type = SDL.EventType.PenAxis;
+        (e.PAxis.WindowID, e.PAxis.Which, e.PAxis.Axis, e.PAxis.Value) = (window.Id, 9, SDL.PenAxis.Pressure, 0.5f);
+        window.Push(e);
+        e = default;
+        e.PMotion.Type = SDL.EventType.PenMotion;
+        (e.PMotion.WindowID, e.PMotion.Which) = (window.Id, 10);
+        window.Push(e);
+        Assert.AreEqual(0f, window.TakeOne().Pressure);
+    }
+
+    [TestMethod]
+    [Timeout(Timeout)]
     public void Pen_HasPressureAndButtons()
     {
         using var window = new RecordedWindow();

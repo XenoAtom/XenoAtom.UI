@@ -21,6 +21,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private int _threadId;
     private volatile bool _isStarted;
     private int _isWoken;
+    private TimeSpan _clockOffset = TimeSpan.MinValue;
+    private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
 
     public SdlPlatform(WindowSurfaces surfaces)
@@ -46,6 +48,24 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
     public IPlatformLauncher Launcher { get; } = new SdlLauncher();
+
+    /// <summary>Gets when an event happened, on the clock of the application. SDL counts nanoseconds since its own start.</summary>
+    public TimeSpan GetTime(ulong timestamp)
+    {
+        // The thread can stop between the two clocks, which makes the difference too small. So the largest one is right, but only for a while, because
+        // the clocks do not run equally fast.
+        var now = Now;
+        var offset = now - GetSpan(SDL.GetTicksNS());
+        if (offset > _clockOffset || now >= _clockCheck)
+        {
+            (_clockOffset, _clockCheck) = (offset, now + TimeSpan.FromSeconds(1));
+        }
+
+        var time = GetSpan(timestamp) + _clockOffset;
+        return time < now ? time : now;
+
+        static TimeSpan GetSpan(ulong nanoseconds) => new((long)(nanoseconds / 100));
+    }
 
     /// <summary>Gets the time on the clock of the application.</summary>
     public TimeSpan Now => ApplicationInfo.GetTime(_sink!.TimeProvider);
@@ -195,6 +215,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 break;
             case SDL.EventType.Terminating:
                 _sink!.Stopping();
+                break;
+            case SDL.EventType.DisplayCurrentModeChanged:
+                foreach (var window in _windows)
+                {
+                    window.UpdateInterval();
+                }
+
                 break;
             case SDL.EventType.SystemThemeChanged:
                 TellSettings();

@@ -21,9 +21,8 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
     private const ulong PenTouchId = ulong.MaxValue - 1;
 
     private readonly SdlText _text = new(handle, window.Sink);
-    private TimeSpan _clockOffset = TimeSpan.MinValue;
     private PointerButtons _mouseButtons;
-    private float _penPressure;
+    private (uint Pen, float Pressure) _penPressure;
     private CursorShape _cursor;
 
     /// <summary>Gets the window of an event of the pointer, the keyboard or text, or 0 for another event.</summary>
@@ -83,7 +82,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
                 break;
             case SDL.EventType.PenAxis when e.PAxis.Axis == SDL.PenAxis.Pressure:
                 // It comes beside a move, which tells it.
-                _penPressure = e.PAxis.Value;
+                _penPressure = (e.PAxis.Which, e.PAxis.Value);
                 break;
         }
     }
@@ -230,7 +229,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
     {
         if (button == PointerButton.Left && !isDown)
         {
-            _penPressure = 0;
+            _penPressure = default;
         }
 
         if (button != PointerButton.None)
@@ -267,7 +266,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
     {
         PointerId = pen,
         PointerKind = PointerKind.Pen,
-        Pressure = _penPressure,
+        Pressure = _penPressure.Pen == pen ? _penPressure.Pressure : 0,
         HeldButtons = ((state & SDL.PenInputFlags.Down) != 0 ? PointerButtons.Left : 0)
             | ((state & SDL.PenInputFlags.Button1) != 0 ? PointerButtons.Right : 0)
             | ((state & SDL.PenInputFlags.Button2) != 0 ? PointerButtons.Middle : 0)
@@ -275,18 +274,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
             | ((state & SDL.PenInputFlags.Button4) != 0 ? PointerButtons.Forward : 0),
     };
 
-    /// <summary>Gets the time on the clock of the application. SDL counts nanoseconds since its own start.</summary>
-    private TimeSpan GetTime(ulong timestamp)
-    {
-        // The thread can stop between the two clocks, which makes the difference too small. So the largest one is right.
-        var now = platform.Now;
-        var offset = now - GetSpan(SDL.GetTicksNS());
-        _clockOffset = offset > _clockOffset ? offset : _clockOffset;
-        var time = GetSpan(timestamp) + _clockOffset;
-        return time < now ? time : now;
-
-        static TimeSpan GetSpan(ulong nanoseconds) => new((long)(nanoseconds / 100));
-    }
+    private TimeSpan GetTime(ulong timestamp) => platform.GetTime(timestamp);
 
     private PointF64 GetPosition(float x, float y)
     {

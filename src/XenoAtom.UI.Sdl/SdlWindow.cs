@@ -63,6 +63,8 @@ internal sealed class SdlWindow : IPlatformWindow
             }
 
             _firstState = request.State;
+            _state = GetSizeState();
+            _interval = GetInterval();
             _metrics = GetMetrics();
             _surface = platform.Surfaces.Create(_handle);
         }
@@ -93,7 +95,7 @@ internal sealed class SdlWindow : IPlatformWindow
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
     /// </summary>
-    public double UnitsPerPoint => SDL.GetWindowPixelDensity(_handle) / Scale;
+    public double UnitsPerPoint => (SDL.GetWindowPixelDensity(_handle) is var density and > 0 ? density : 1) / Scale;
 
     private double Scale => SDL.GetWindowDisplayScale(_handle) is var scale and > 0 ? scale : 1;
 
@@ -151,7 +153,6 @@ internal sealed class SdlWindow : IPlatformWindow
         if (FrameDueAt is null)
         {
             var now = _platform.Now;
-            _interval = GetInterval();
             FrameDueAt = _lastDue + _interval is { } next && next > now ? next : now;
         }
     }
@@ -194,9 +195,16 @@ internal sealed class SdlWindow : IPlatformWindow
             : _surface.Present(frame, GetMetrics());
     }
 
+    /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
+    public void UpdateInterval() => _interval = GetInterval();
+
     public void DrawInDrag()
     {
         UpdateMetrics();
+
+        // The size can be the same as before, and the pixels are still lost.
+        _surface.Invalidate();
+        Sink.Exposed();
         Sink.DrawNow();
     }
 
@@ -208,6 +216,11 @@ internal sealed class SdlWindow : IPlatformWindow
         {
             case SDL.EventType.WindowResized or SDL.EventType.WindowPixelSizeChanged or SDL.EventType.WindowDisplayScaleChanged or SDL.EventType.WindowDisplayChanged:
                 UpdateMetrics();
+                if (e.Type == SDL.EventType.WindowDisplayChanged)
+                {
+                    UpdateInterval();
+                }
+
                 break;
             case SDL.EventType.WindowExposed or SDL.EventType.WindowShown or SDL.EventType.WindowRestored:
                 _isExposed |= e.Type == SDL.EventType.WindowExposed;
@@ -266,9 +279,8 @@ internal sealed class SdlWindow : IPlatformWindow
             SDL.EventType.WindowFocusGained => _state | WindowState.Active,
             SDL.EventType.WindowFocusLost => _state & ~WindowState.Active,
             SDL.EventType.WindowMinimized or SDL.EventType.WindowHidden => _state | WindowState.Hidden,
-            SDL.EventType.WindowShown => _state & ~WindowState.Hidden,
-            SDL.EventType.WindowRestored => (_state & ~(WindowState.Hidden | WindowState.Maximized))
-                | ((SDL.GetWindowFlags(_handle) & SDL.WindowFlags.Maximized) != 0 ? WindowState.Maximized : 0),
+            SDL.EventType.WindowShown when (SDL.GetWindowFlags(_handle) & SDL.WindowFlags.Minimized) == 0 => _state & ~WindowState.Hidden,
+            SDL.EventType.WindowRestored => (_state & ~(WindowState.Hidden | WindowState.Maximized)) | (GetSizeState() & WindowState.Maximized),
             SDL.EventType.WindowMaximized => (_state & ~WindowState.Hidden) | WindowState.Maximized,
             SDL.EventType.WindowEnterFullscreen => _state | WindowState.FullScreen,
             SDL.EventType.WindowLeaveFullscreen => _state & ~WindowState.FullScreen,
@@ -292,9 +304,17 @@ internal sealed class SdlWindow : IPlatformWindow
         Sink.StateChanged(state);
     }
 
+    private WindowState GetSizeState()
+    {
+        var flags = SDL.GetWindowFlags(_handle);
+        return ((flags & SDL.WindowFlags.Maximized) != 0 ? WindowState.Maximized : 0) | ((flags & SDL.WindowFlags.Fullscreen) != 0 ? WindowState.FullScreen : 0);
+    }
+
     private void SetLimits(in WindowRequest request)
     {
         var scale = 1 / UnitsPerPoint;
+        // SDL refuses a minimum above the last maximum.
+        SDL.SetWindowMaximumSize(_handle, 0, 0);
         SDL.SetWindowMinimumSize(_handle, Convert(request.MinSize.Width), Convert(request.MinSize.Height));
         SDL.SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
 

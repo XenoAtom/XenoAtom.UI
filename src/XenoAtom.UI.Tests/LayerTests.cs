@@ -113,6 +113,34 @@ public sealed class LayerTests
     }
 
     [TestMethod]
+    public void HintAboveAPopup_DoesNotKeepItOpen()
+    {
+        var clicks = 0;
+        var button = new Button("Behind").Click(() => clicks++);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = new VStack(button) });
+        var popup = new Layer { Content = new Probe(40, 40), IsDismissedOutside = true };
+        var hint = new Layer { Content = new Probe(20, 20) };
+        popup.Open(app.Window);
+        hint.Open(app.Window);
+        app.Turn();
+        Click(app, button.GetPositionInWindow());
+        Assert.IsFalse(popup.IsOpen);
+        Assert.IsTrue(hint.IsOpen);
+        Click(app, button.GetPositionInWindow());
+        Assert.AreEqual(1, clicks);
+    }
+
+    [TestMethod]
+    public void ModalLayer_GivesTheFocusToContentThatComesLater()
+    {
+        var button = new Button("In");
+        using var app = new TestApplication(() => new Window("Test") { Content = new Button("Behind") });
+        new Layer { Content = new ComputedVisual(() => button), IsModal = true }.Open(app.Window);
+        app.Turn();
+        Assert.IsTrue(button.IsFocused);
+    }
+
+    [TestMethod]
     public void Popup_GetsThePointer_AndLeavesTheKeysToItsOwner()
     {
         var (owned, inside) = (0, 0);

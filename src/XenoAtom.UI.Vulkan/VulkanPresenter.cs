@@ -27,6 +27,9 @@ public sealed class VulkanPresenter : IDisposable
     // Zero when the swapchain has to get a size again, also the same one.
     private Size32 _size;
     private bool _isSuboptimal;
+
+    // The device was lost, and this window has shown nothing on the new one yet.
+    private bool _isRetry;
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class.</summary>
@@ -83,19 +86,28 @@ public sealed class VulkanPresenter : IDisposable
             var result = PresentOnDevice(frame, metrics);
             if (result == PresentResult.Shown)
             {
-                _graphics.OnShown();
+                _isRetry = false;
             }
 
             return result;
         }
         catch (GraphicsDeviceLostException)
         {
-            if (!_graphics.Restart())
+            // When it is lost for a second time without a frame between, the driver does not come back. Another window does not count.
+            var isRetry = _isRetry;
+            _isRetry = !isRetry;
+            if (!_graphics.Restart() || isRetry)
             {
                 throw;
             }
 
             return PresentResult.Again;
+        }
+        catch
+        {
+            // An image can be acquired and a recording open. The next frame starts with new ones.
+            Release();
+            throw;
         }
     }
 
@@ -174,10 +186,17 @@ public sealed class VulkanPresenter : IDisposable
     /// <summary>Lets all go that is on the device.</summary>
     internal void Release()
     {
-        _swapchain?.Dispose();
-        _commands?.Dispose();
+        var (swapchain, commands) = (_swapchain, _commands);
         (_swapchain, _commands, _size, _isSuboptimal) = (null, null, default, false);
         _history.Invalidate();
+        try
+        {
+            swapchain?.Dispose();
+        }
+        finally
+        {
+            commands?.Dispose();
+        }
     }
 
     private bool TryGetSwapchain(Size32 size, out Swapchain swapchain)

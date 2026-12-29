@@ -125,6 +125,47 @@ public sealed class SdlFrameTests
         Assert.IsTrue((test.Platform.Features & PlatformFeatures.SeveralWindows) != 0);
     }
 
+    [TestMethod]
+    public void RaisingBothLimitsAtOnce()
+    {
+        using var test = new Setup();
+        var request = new WindowRequest("Test", new SizeF64(100, 100)) { MaxSize = new SizeF64(200, 200) };
+        test.Window.Update(request);
+        test.Window.Update(request with { MinSize = new SizeF64(300, 300), MaxSize = new SizeF64(400, 400) });
+        SDL.GetWindowMinimumSize(test.Handle, out var width, out var height);
+        Assert.AreEqual((300, 300), (width, height));
+    }
+
+    [TestMethod]
+    public void RepeatedFrameRequestsAllocateNothing()
+    {
+        using var test = new Setup();
+        test.Frames.EnsureCapacity(300);
+        Run();
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        var requests = Run();
+        var total = GC.GetAllocatedBytesForCurrentThread() - start;
+        var display = SDL.GetDisplayForWindow(test.Handle);
+        start = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) _ = SDL.GetCurrentDisplayMode(display);
+        var modes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.AreEqual(0, total, $"RequestFrame {requests} bytes, GetCurrentDisplayMode alone {modes} bytes");
+
+        long Run()
+        {
+            long bytes = 0;
+            for (var i = 0; i < 100; i++)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                test.Window.RequestFrame();
+                bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                test.Time.Advance(s_interval);
+                test.Platform.Wait(false);
+            }
+            return bytes;
+        }
+    }
+
     /// <summary>The platform without the framework: the test is the window thread.</summary>
     private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
