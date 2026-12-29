@@ -439,8 +439,11 @@ public partial class Visual
     internal static InsetsF64 Round(InsetsF64 insets, double scale)
         => new(Round(insets.Left, scale), Round(insets.Top, scale), Round(insets.Right, scale), Round(insets.Bottom, scale));
 
+    /// <summary>The part of a pixel that <see cref="RoundUp"/> takes for a mistake of a calculation.</summary>
+    private protected const double RoundingTolerance = 1e-6;
+
     /// <summary>Makes a length a little larger, so that it ends on a pixel.</summary>
     internal static double RoundUp(double value, double scale)
         // A length that is whole already must stay as it is, also after a division has made it a little larger.
-        => Math.Ceiling((value * scale) - 1e-6) / scale;
+        => Math.Ceiling((value * scale) - RoundingTolerance) / scale;
 }
