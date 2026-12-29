@@ -10,7 +10,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
-/// <summary>What two reviews have found in the endpoint. Each test failed before.</summary>
+/// <summary>What two reviews have found in the endpoint.</summary>
 [TestClass]
 public class ReviewTests
 {
@@ -227,6 +227,52 @@ public class ReviewTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    [TestMethod]
+    public void AKeyIsLetGoWhenTheCallIsCancelled()
+    {
+        using var cancel = new CancellationTokenSource();
+        var keys = new Keys { WhenDown = cancel.Cancel };
+        using var application = new TestApplication(() => new Window("Test") { Content = keys.Id("keys") });
+        application.Run(() => keys.Focus());
+        var app = new InspectedApp(application.Application, new McpEndpointOptions(), "1");
+        var call = app.InputAsync(new InputRequest(InputKind.Key, Key: "Space"), cancel.Token);
+        application.WaitUntil(() => call.IsCompleted && keys.Log.Count == 2);
+        Assert.IsTrue(call.IsCanceled);
+        CollectionAssert.AreEqual(new[] { "down", "up" }, keys.Log);
+    }
+
+    [TestMethod]
+    public void InputToAClosedWindowIsNotDone()
+    {
+        var second = new Window("Second");
+        using var application = new TestApplication(() => new Window("First"));
+        application.Run(() => application.Application.Show(second));
+        var isOpen = application.Application.SendInput(second, new InputEvent { Kind = InputEventKind.PointerMoved });
+        application.WaitUntil(() => isOpen.IsCompleted);
+        Assert.IsTrue(isOpen.Result);
+        application.Run(second.Close);
+        var isClosed = application.Application.SendInput(second, new InputEvent { Kind = InputEventKind.PointerMoved });
+        application.WaitUntil(() => isClosed.IsCompleted);
+        Assert.IsFalse(isClosed.Result);
+    }
+
+    private sealed class Keys : Visual
+    {
+        protected internal override bool IsFocusable => true;
+
+        public List<string> Log { get; } = [];
+
+        public required Action WhenDown { get; init; }
+
+        protected internal override void OnKeyDown(ref KeyEvent e)
+        {
+            Log.Add("down");
+            WhenDown();
+        }
+
+        protected internal override void OnKeyUp(ref KeyEvent e) => Log.Add("up");
     }
 
     private sealed class Field : Visual

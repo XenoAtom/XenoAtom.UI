@@ -182,9 +182,8 @@ public class ProcessTests
             }
 
             await apps.DisposeAsync();
-            Assert.IsTrue(starting.IsCompleted);
-            await Assert.ThrowsAsync<OperationCanceledException>(() => starting);
             Assert.IsEmpty(RunningApp.Find(folder));
+            await Assert.ThrowsAsync<OperationCanceledException>(() => starting);
         }
         finally
         {

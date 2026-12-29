@@ -73,6 +73,7 @@ ui_act { node: 4, action: "press" }
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
 - **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. The app had up to one second to come to rest. For longer work there is `ui_wait`.
 - **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
+- **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
 - **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
