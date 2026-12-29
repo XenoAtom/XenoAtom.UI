@@ -58,6 +58,20 @@ These are fine: what is in a `throw` or a `catch`, and what is behind the test o
 
 Not found: `new`, boxing, a method as a delegate, LINQ that returns a value, `ToString()` of a whole number, and an allocation in another method that the phase calls.
 
+## XUI004
+
+**A visual is used in two places.** A visual has only one place in the tree, so the second one throws an `InvalidOperationException`.
+
+```csharp
+var name = new TextBlock("Name");
+new VStack(name, new Plate(name));                         // wrong
+new VStack(new TextBlock("Name"), new Plate(new TextBlock("Name")));  // right
+```
+
+The rule follows a local variable through one block of a method, and only through the visuals and panels of the framework. It says nothing when the visual could have been removed in between.
+
+Not found: a field or a parameter, a place in an `if`, a loop or a function, and a visual that goes into a control of your own or through a method of your own.
+
 ## XUI005
 
 **A renderer keeps a control.** One renderer draws all controls of a type, so the field has the wrong one most of the time. It also keeps the control in memory.

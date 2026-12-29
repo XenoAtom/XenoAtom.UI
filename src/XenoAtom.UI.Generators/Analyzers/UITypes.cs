@@ -48,6 +48,9 @@ internal sealed class UITypes
     /// <summary>Gets whether a type belongs to the core, which tells its runs itself about a change.</summary>
     public bool IsCore(ITypeSymbol type) => Same(type, _visual) || Same(type, _control) || Same(type, _window) || Same(type, _renderer) || Same(type, _rendererOfControl);
 
+    /// <summary>Gets whether a member comes from the framework itself, so that it is known what it does.</summary>
+    public bool IsFramework(ISymbol member) => SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, _visual.ContainingAssembly);
+
     public bool IsBindable(ISymbol symbol) => symbol.GetAttributes().Any(attribute => Same(attribute.AttributeClass, _bindable));
 
     /// <summary>Gets whether a value tells a run about its changes itself, such as <c>State&lt;T&gt;</c>.</summary>

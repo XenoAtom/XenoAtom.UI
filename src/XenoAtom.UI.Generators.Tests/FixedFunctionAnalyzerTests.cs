@@ -19,6 +19,8 @@ public sealed class FixedFunctionAnalyzerTests
     [DataRow("new Dial().Gain([|() => number * 2 + 1|]);", DisplayName = "Sum")]
     [DataRow("new Dial().Gain([|() => Fixed|]);", DisplayName = "Readonly field")]
     [DataRow("new Dial().Label([|() => name|]).Gain([|() => -1|]);", DisplayName = "Two of them")]
+    [DataRow("var index = 1; var list = new int[2]; list[index] = 3; new Dial().Gain([|() => index|]);", DisplayName = "Local that is only an index")]
+    [DataRow("var size = new Size2(1); Show([|() => size|], new Source<Size2>());", DisplayName = "Local with a structure")]
     [DataRow("var width = number + 1; new Button().Width([|() => width|]);", DisplayName = "Local")]
     [DataRow("foreach (var width in new double[] { 1, 2 }) { new Button().Width([|() => width|]); }", DisplayName = "Variable of a loop over values")]
     [DataRow("new Button().Kind([|() => number > 1 ? ButtonKind.Primary : ButtonKind.Quiet|]);", DisplayName = "Choice")]
@@ -38,6 +40,8 @@ public sealed class FixedFunctionAnalyzerTests
     [DataRow("var width = 1.0; new Dial().Gain(() => width); Action change = () => width++;", DisplayName = "Local that a function changes")]
     [DataRow("var width = 1.0; new Dial().Gain(() => width); Change(ref width);", DisplayName = "Local by reference")]
     [DataRow("var width = 1.0; ref var alias = ref width; new Dial().Gain(() => width); alias = 2;", DisplayName = "Local with an alias")]
+    [DataRow("var size = new Size2(1); new Dial().Gain(() => size.Width); size.Width = 2; new Plate().Padding(() => new InsetsF64(size.Width));", DisplayName = "Structure that changes")]
+    [DataRow("var size = new Size2(1); Show(() => size, new Source<Size2>()); size.Grow();", DisplayName = "Structure that changes itself")]
     [DataRow("new Dial().Gain(() => number); number = 3;", DisplayName = "Parameter that changes")]
     [DataRow("for (var i = 0; i < 3; i++) { new Dial().Gain(() => i); }", DisplayName = "Variable of a loop that counts")]
     [DataRow("new Dial().Gain(() => Get()); new Dial().Gain(() => DateTime.Now.Second);", DisplayName = "Calls")]
@@ -95,8 +99,12 @@ public sealed class FixedFunctionAnalyzerTests
             [Bindable] public partial IReadOnlyList<int>? Items { get; set; }
         }
 
+        public struct Size2(double width) { public double Width = width; public void Grow() => Width++; }
+
         public static class Program
         {
+            private static void Show(Func<Size2> get, Source<Size2> other) { }
+            private static void Show(Source<Size2> get, Source<Size2> other) { }
             private static readonly double Fixed = Math.Sqrt(2);
             private static double s_changes = 1;
 

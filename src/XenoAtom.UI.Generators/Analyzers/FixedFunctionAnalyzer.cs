@@ -113,8 +113,8 @@ public sealed class FixedFunctionAnalyzer : DiagnosticAnalyzer
             { ConstantValue.HasValue: true } => true,
             IParenthesizedOperation parenthesized => IsFixed(parenthesized.Operand),
             IConversionOperation conversion => (conversion.OperatorMethod is null || conversion.Type is { IsValueType: true }) && IsFixed(conversion.Operand),
-            ILocalReferenceOperation { Local.RefKind: RefKind.None } reference => !IsWritten(reference.Local),
-            IParameterReferenceOperation { Parameter: { RefKind: RefKind.None, ContainingSymbol: IMethodSymbol method } parameter } => !IsOfClass(method) && !IsWritten(parameter),
+            ILocalReferenceOperation { Local.RefKind: RefKind.None } reference => !Variables.IsWritten(function, reference.Local),
+            IParameterReferenceOperation { Parameter: { RefKind: RefKind.None, ContainingSymbol: IMethodSymbol method } parameter } => !IsOfClass(method) && !Variables.IsWritten(function, parameter),
             IFieldReferenceOperation { Field: { IsReadOnly: true } field } reference
                 => (reference.Instance is null or IInstanceReferenceOperation || IsFixed(reference.Instance)) && !IsInConstructor(field.ContainingType),
             IPropertyReferenceOperation { Instance: null } reference => Same(reference.Property.ContainingType, themeColor) && Same(reference.Type, themeColor),
@@ -171,33 +171,6 @@ public sealed class FixedFunctionAnalyzer : DiagnosticAnalyzer
             }
 
             return false;
-        }
-
-        /// <summary>Gets whether something other than its declaration writes a local or a parameter.</summary>
-        private bool IsWritten(ISymbol variable)
-        {
-            IOperation root = function;
-            while (root.Parent is { } parent)
-            {
-                root = parent;
-            }
-
-            return root.Descendants().Any(operation => operation switch
-            {
-                IAssignmentOperation assignment => Contains(assignment.Target),
-                IIncrementOrDecrementOperation change => Contains(change.Target),
-                IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } argument => Contains(argument.Value),
-                IVariableDeclaratorOperation { Symbol.RefKind: not RefKind.None } alias => alias.GetVariableInitializer() is { } initializer && Contains(initializer),
-                IAddressOfOperation => true,
-                _ => false,
-            });
-
-            bool Contains(IOperation target) => target.DescendantsAndSelf().Any(operation => operation switch
-            {
-                ILocalReferenceOperation reference => SymbolEqualityComparer.Default.Equals(reference.Local, variable),
-                IParameterReferenceOperation reference => SymbolEqualityComparer.Default.Equals(reference.Parameter, variable),
-                _ => false,
-            });
         }
     }
 }
