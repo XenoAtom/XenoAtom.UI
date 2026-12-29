@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Testing;
 
@@ -200,6 +201,28 @@ public sealed class PictureTests
         var after = task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
         Assert.AreEqual(before.Scene + 1, after.Scene);
         Assert.IsFalse(BitmapComparison.Compare(before.Bitmap!, after.Bitmap!).IsEqual);
+    }
+
+    [TestMethod]
+    public void RenderAsync_UpdatesAHiddenWindow()
+    {
+        var probe = new Probe(50, 50);
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = probe });
+        app.Window.View!.StateChanged(WindowState.Hidden);
+        app.Turn();
+        probe.Fill = ThemeColor.Signal;
+        app.Turn();
+        var frames = app.FrameCount;
+        var old = app.Inspector.Render(default);
+        var task = app.Inspector.RenderAsync(default);
+        app.Turn();
+        var hidden = task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        Assert.AreEqual(old.Scene + 1, hidden.Scene);
+        Assert.IsFalse(BitmapComparison.Compare(old.Bitmap!, hidden.Bitmap!).IsEqual);
+        Assert.AreEqual(frames, app.FrameCount, "Nobody sees it, so nothing is drawn on the display.");
+        app.Window.View!.StateChanged(default);
+        app.Turn();
+        AssertEqual(hidden.Bitmap!, app.Inspector.Render(default).Bitmap!);
     }
 
     [TestMethod]

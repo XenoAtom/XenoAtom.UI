@@ -24,6 +24,9 @@ public sealed record TestOptions
     /// <summary>Gets what the window system can do. By default all that <c>XenoAtom.UI.Testing</c> knows.</summary>
     public PlatformFeatures Features { get; init; } = TestPlatform.AllFeatures;
 
+    /// <summary>Gets what runs for each frame on the window thread, to test this library.</summary>
+    internal Action? Presenting { get; init; }
+
     internal static void VerifyScale(double scale, string name)
     {
         if (!(scale > 0 && double.IsFinite(scale)))
