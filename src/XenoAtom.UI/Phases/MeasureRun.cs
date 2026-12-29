@@ -79,6 +79,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
 
     protected override void Execute()
     {
+        visual.Window?.Frames?.Measured(isAsked: _waiting >= 0);
         visual.ForgetAnswersFor(index);
         var result = visual.MeasureWithMargin(new MeasureContext(visual, Constraints, Text, index));
         var isChanged = !HasResult || result != Result;

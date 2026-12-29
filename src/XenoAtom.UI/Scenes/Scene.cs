@@ -63,6 +63,26 @@ internal sealed class Scene
 
     public void PopClip() => _clips.Pop();
 
+    /// <summary>Copies all pictures to their places, without what is cut off.</summary>
+    public void DrawTo(PictureRecorder recorder)
+    {
+        foreach (ref readonly var node in _nodes.AsSpan())
+        {
+            var place = Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y);
+            if (node.Clip is { } clip)
+            {
+                using (recorder.Clip(clip))
+                {
+                    recorder.Draw(node.Segment.Recorder, place);
+                }
+            }
+            else
+            {
+                recorder.Draw(node.Segment.Recorder, place);
+            }
+        }
+    }
+
     /// <summary>Finds the visual at a place of the window.</summary>
     /// <returns>The number of the visual on top, or 0.</returns>
     public int HitTest(PointF64 position)

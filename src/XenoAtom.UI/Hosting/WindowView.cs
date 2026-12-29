@@ -246,33 +246,23 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         try
         {
             var scene = Scenes.Front;
+            var frames = window.Frames;
+            frames?.BeginFrame(scene.Number);
             _frame.Clear();
-            foreach (ref readonly var node in scene.Nodes)
-            {
-                var place = Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y);
-                if (node.Clip is { } clip)
-                {
-                    using (_frame.Clip(clip))
-                    {
-                        _frame.Draw(node.Segment.Recorder, place);
-                    }
-                }
-                else
-                {
-                    _frame.Draw(node.Segment.Recorder, place);
-                }
-            }
-
+            scene.DrawTo(_frame);
             _isStale = false;
             AskForMotion();
-            Handle(platformWindow.Present(new WindowFrame
+            frames?.BeginPresent();
+            var result = platformWindow.Present(new WindowFrame
             {
                 Picture = _frame,
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
                 WantsShown = FrameWasShown is not null,
-            }));
+            });
+            frames?.EndFrame(isShown: result == PresentResult.Shown);
+            Handle(result);
         }
         finally
         {

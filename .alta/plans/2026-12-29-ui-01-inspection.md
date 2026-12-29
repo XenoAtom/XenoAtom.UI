@@ -94,18 +94,19 @@ public readonly record struct PictureRequest
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
   - Values: text, a number with its range and step, a selection, a position such as "3 of 100,000".
   - Relations: the label, the help and the error of a field.
-- [ ] **`Render` draws a frame again, on the CPU**, so a picture shows what the window shows. It works without a display, and text is sharp at each scale.
+- [x] **`Render` draws a frame again, on the CPU**, so a picture shows what the window shows. It works without a display, and text is sharp at each scale.
   - It uses a copy of the recording and of the places, made on request together with the tree. The buffers of a scene are used again, so it never borrows them.
   - `Render` takes the frame that is there. `RenderAsync` asks both threads for a new one, and blocks no handler.
-  - A hidden window gets one turn without a screen. Without metrics the answer is "not ready".
+  - Without metrics the answer is "not ready". Plan 3 gives a hidden window one turn without a screen.
   - Plan 3 adds the popups at their place, plan 5 a motion at its moment.
-- [ ] `GetDetails` answers what a developer asks first:
+- [x] `GetDetails` answers what a developer asks first:
   - **Where is it?** Its hints, margin, padding and size, and the part of it that can be seen.
   - **Can it be used?** `IsEffectivelyEnabled`, and which visual around it is turned off.
   - **Why does it look like this?** Its renderer, the styles that hold here and who has set them, each color with its role and its value.
   - **What does it have?** Its properties, as in section 2.
-- [ ] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control cannot be seen. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory.
-- [ ] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
+- [x] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control is outside of the window. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory. Only the part is drawn, so a large scale costs no memory for the rest. Because of this, single pixels can differ from the whole by one step of 255.
+- [ ] The answer also tells when something lies over the control. Needs the popups of plan 3.
+- [x] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
 - [x] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
 
 ```text
@@ -146,13 +147,14 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 | Where the value comes from | A constant, `Service.Limit`, a function that reads `Service.Memory` and `Service.IsRunning` |
 | Is it the default? | Where the generator knows the default. Only the others are shown at first |
 
-- [ ] The generator writes `VisitProperties`, also for controls of an app and of a library.
-- [ ] Text to value and back, with the invariant culture: numbers, `bool`, enums, `string`, `ThemeColor` by role, colors, sizes, insets, records with `IParsable<T>`. Another type is shown and cannot be set.
-- [ ] `PropertyEdit` is a write, an override or a reset. A write goes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it.
+- [x] The generator writes `VisitProperties`, also for controls of an app and of a library.
+- [x] Text to value and back, with the invariant culture: numbers, `bool`, enums, `string`, `ThemeColor` by role, colors, sizes, insets, records with `IParsable<T>`. Another type is shown and cannot be set.
+- [x] `SetProperty` writes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it. It takes a text. `PropertyEdit` comes with the override, because one kind of edit needs no type.
+- [ ] `GetDetails` tells the range and the default of a property where the generator knows them, and "can be set" is also `false` for a source that can only be read.
 - [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
 - [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
 - [ ] "Where from" goes on through each `Computed` and `Command.CanExecute`, up to the values that somebody has written. Two answers find many faults: "the function reads nothing that can change", and "the command is still running".
-- [ ] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works.
+- [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works.
 
 ## 3. Why did this happen?
 
@@ -230,8 +232,9 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 ## Tests
 
 - [x] After 1,000 tree edits numbers stay stable. An old action fails after detach and reattach.
-- [ ] Round-trip supported properties. Test invalid input, write-through, reset and replacement of a source from another assembly.
-- [ ] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
+- [x] Round-trip supported properties. Test invalid input and write-through, also from another assembly.
+- [ ] Test the reset of an override, and the replacement of its source.
+- [x] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
 - [ ] Statistics with a clock that the test moves: 100 frames with known times give known percentiles. A click that changes one label of the same size records one group and arranges nothing. A scene that is replaced before it is drawn has no frame.
 - [ ] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no log. With code that reads only `Frames` it has the log, and still no `VisitProperties`. CI looks into the map file and fails with the name of what came in.
 - [ ] Measure hover with and without a listener: 0 bytes on both threads, and at most 5 µs more for each frame with one. The overlay also allocates nothing. Format logs only on read. Compare p99 with phase 0 on the same machine.
