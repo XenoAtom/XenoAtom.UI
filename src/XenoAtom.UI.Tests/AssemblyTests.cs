@@ -13,7 +13,8 @@ public sealed class AssemblyTests
         foreach (var reference in assembly.GetReferencedAssemblies())
         {
             var name = reference.Name!;
-            Assert.IsTrue(name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("XenoAtom.", StringComparison.Ordinal), $"The library must not depend on {name}.");
+            // The CI measures the coverage with coverlet, and the code it adds to the library refers to .NET as netstandard.
+            Assert.IsTrue(name == "netstandard" || name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("XenoAtom.", StringComparison.Ordinal), $"The library must not depend on {name}.");
         }
     }
 }
