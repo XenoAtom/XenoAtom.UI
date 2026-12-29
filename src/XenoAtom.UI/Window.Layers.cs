@@ -1,0 +1,105 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Scenes;
+
+namespace XenoAtom.UI;
+
+public partial class Window
+{
+    // In the order in which they are drawn: the last one is on top.
+    private readonly List<Layer> _layers = [];
+
+    internal IReadOnlyList<Layer> Layers => _layers;
+
+    /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
+    private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
+
+    /// <summary>Adds all pictures of the window to a scene: its content, and the layers above it.</summary>
+    internal void AddTo(Scene scene)
+    {
+        Group!.AddTo(scene);
+        foreach (var layer in _layers)
+        {
+            layer.Group?.AddTo(scene);
+        }
+    }
+
+    internal void OnLayerOpened(Layer layer)
+    {
+        layer.Size = Size;
+        _layers.Add(layer);
+        InvalidateGroups();
+        if (!layer.IsModal)
+        {
+            return;
+        }
+
+        // What is behind it must not go on with a press or a key.
+        CancelPointer();
+        SetFocus(null);
+        MoveFocus(isBackwards: false);
+    }
+
+    /// <summary>A layer is about to leave. Those that belong to it leave before, when its visuals do.</summary>
+    internal void OnLayerClosing(Layer layer)
+    {
+        _layers.Remove(layer);
+        InvalidateGroups();
+        InvalidateScene();
+    }
+
+    /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
+    private void CloseLayersOf(Visual visual)
+    {
+        for (var i = _layers.Count - 1; i >= 0; i--)
+        {
+            if (i < _layers.Count && (ReferenceEquals(_layers[i].Parent, visual) || ReferenceEquals(_layers[i].Anchor, visual)))
+            {
+                _layers[i].Close(CloseReason.Dismissed);
+            }
+        }
+    }
+
+    /// <summary>Closes the layers over which the user has pressed, down to one that is below the pointer.</summary>
+    /// <returns>Whether the press is used up.</returns>
+    private bool DismissLayers(Visual? target, PointF64 position)
+    {
+        if (target is not Layer { IsDismissedOutside: true })
+        {
+            return false;
+        }
+
+        while (_layers is [.., { IsDismissedOutside: true } top] && !top.IsOnContent(position))
+        {
+            top.Close(CloseReason.Dismissed);
+        }
+
+        return true;
+    }
+
+    /// <summary>The user works with another window, so what is only open for a moment closes.</summary>
+    private void DismissLayers()
+    {
+        while (_layers.FindLast(static layer => layer.IsDismissedOutside) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
+        }
+    }
+
+    /// <summary>Gets where the focus goes around: the layer with the focus, the modal one, or the window.</summary>
+    private Visual GetFocusRoot()
+    {
+        for (var visual = _focused; visual is not null; visual = visual.Parent)
+        {
+            if (visual is Layer)
+            {
+                return visual;
+            }
+        }
+
+        return (Visual?)ModalLayer ?? this;
+    }
+}

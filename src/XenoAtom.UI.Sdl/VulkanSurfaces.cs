@@ -16,15 +16,22 @@ internal sealed class VulkanSurfaces : WindowSurfaces
 
     public override SDL.WindowFlags WindowFlags => OperatingSystem.IsMacOS() ? SDL.WindowFlags.Metal : 0;
 
-    public override WindowSurface Create(nint window) => new Surface(_graphics ??= CreateGraphics(), window);
+    public override WindowSurface Create(nint window) => new Surface(GetGraphics(), window);
 
     public override void Dispose() => _graphics?.Dispose();
 
-    private static VulkanGraphics CreateGraphics()
+    private VulkanGraphics GetGraphics()
     {
+        if (_graphics is not null)
+        {
+            return _graphics;
+        }
+
         try
         {
-            return new VulkanGraphics();
+            _graphics = new VulkanGraphics();
+            _graphics.Restarted += OnLost;
+            return _graphics;
         }
         catch (GraphicsException exception)
         {

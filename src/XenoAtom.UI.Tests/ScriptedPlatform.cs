@@ -65,6 +65,8 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
     /// <summary>Gets the answers for the next frames. After them, each frame is shown.</summary>
     public Queue<PresentResult> Answers { get; } = new();
 
+    public Exception? Error { get; set; }
+
     public List<(long Id, WindowMetrics Metrics, bool WantsShown)> Frames { get; } = [];
 
     public int Requests { get; private set; }
@@ -81,6 +83,11 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
 
     public PresentResult Present(in WindowFrame frame)
     {
+        if (Error is not null)
+        {
+            throw Error;
+        }
+
         Frames.Add((frame.FrameId, frame.Metrics, frame.WantsShown));
         return Answers.TryDequeue(out var answer) ? answer : PresentResult.Shown;
     }

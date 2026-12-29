@@ -121,6 +121,35 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    public void WindowThatTheApplicationMinimizes_IsHiddenWhenTheSystemSaysSo()
+    {
+        var measured = 0;
+        var text = new State<string>("a");
+        var window = new Window("Test") { Content = new TextBlock(() => $"{text.Value}{++measured}") };
+        using var test = Start(new ScriptedPlatform(), window);
+        test.Turn();
+
+        // A system can refuse it without a word. Then somebody still sees the window.
+        window.State = WindowState.Hidden;
+        var before = measured;
+        text.Value = "b";
+        test.Turn();
+        Assert.IsGreaterThan(before, measured);
+        test.Window.Sink.StateChanged(WindowState.Hidden);
+        test.Turn();
+        before = measured;
+        text.Value = "c";
+        test.Turn();
+        Assert.AreEqual(before, measured);
+
+        // The state is known to be another one before the system answers.
+        window.State = WindowState.None;
+        test.Window.Sink.StateChanged(WindowState.None);
+        test.Turn();
+        Assert.IsGreaterThan(before, measured);
+    }
+
+    [TestMethod]
     public void CoveredWindow_IsLaidOut()
     {
         var measured = 0;
@@ -293,6 +322,37 @@ public sealed class HostingTests
         first.RequestClose();
         test.Turn();
         CollectionAssert.AreEqual(new[] { "Close Third", "Close Second", "Close First" }, test.Platform.Log);
+    }
+
+    [TestMethod]
+    public void OwnerOfAModalWindow_GetsNoInput()
+    {
+        var clicks = 0;
+        var button = new Button("Go").Click(() => clicks++);
+        var first = new Window("First") { Content = button };
+        using var test = Start(new ScriptedPlatform(), first);
+        test.Turn();
+        Send(InputEventKind.PointerPressed);
+        Assert.IsTrue(button.IsPressed);
+        var second = new Window("Second") { Owner = first, IsModal = true };
+        Application.Current.Show(second);
+        Assert.IsFalse(button.IsPressed);
+        Send(InputEventKind.PointerReleased);
+        test.Platform.Log.Clear();
+        Send(InputEventKind.PointerPressed);
+        Send(InputEventKind.PointerReleased);
+        Assert.AreEqual(0, clicks);
+        CollectionAssert.AreEqual(new[] { "Activate Second" }, test.Platform.Log);
+        second.Close();
+        Send(InputEventKind.PointerPressed);
+        Send(InputEventKind.PointerReleased);
+        Assert.AreEqual(1, clicks);
+
+        void Send(InputEventKind kind)
+        {
+            test.Window.Sink.Input(new InputEvent { Kind = kind, Position = new PointF64(10, 10), Button = PointerButton.Left });
+            test.Turn();
+        }
     }
 
     [TestMethod]

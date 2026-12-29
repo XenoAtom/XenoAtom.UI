@@ -136,7 +136,7 @@ public partial class Visual
     public PointF64 GetPositionInWindow()
     {
         double x = 0, y = 0;
-        for (var visual = this; visual is not null; visual = visual.Parent)
+        for (var visual = this; visual is not null; visual = visual.PlaceParent)
         {
             var position = visual.Bind.Position.Peek();
             x += position.X;
@@ -338,9 +338,10 @@ public partial class Visual
 
     internal void ArrangeChildren(ArrangeContext context)
     {
-        if (Parent is null)
+        if (PlaceParent is null)
         {
-            IsRightToLeft = FlowDirection == FlowDirection.RightToLeft;
+            // Nobody gives a window or a layer its place, where the others find the direction.
+            IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent is { IsRightToLeft: true } : FlowDirection == FlowDirection.RightToLeft;
         }
 
         OnArrange(context);

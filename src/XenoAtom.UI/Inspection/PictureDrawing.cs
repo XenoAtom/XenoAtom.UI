@@ -131,7 +131,7 @@ internal sealed class PictureDrawing
         var scene = new Scene();
         try
         {
-            window.Group!.AddTo(scene);
+            window.AddTo(scene);
             scene.DrawTo(recorder);
         }
         finally

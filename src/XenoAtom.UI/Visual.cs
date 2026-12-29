@@ -64,6 +64,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets the same without a dependency of the current run.</summary>
     internal ReadOnlySpan<Visual> UntrackedChildren => _children.AsSpan();
 
+    /// <summary>Gets the visual in which this one has its place, or <see langword="null"/> for a window and a layer, which fill the window.</summary>
+    internal Visual? PlaceParent => this is Layer ? null : Parent;
+
     /// <summary>Gets the number of visuals around this one.</summary>
     internal int Depth { get; private set; }
 
@@ -136,6 +139,7 @@ public abstract partial class Visual : DispatcherObject
         if (Window is { } window)
         {
             child.Detach();
+            window.ForgetLostFocus();
             window.InvalidateGroups();
         }
 
@@ -225,6 +229,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         ChildrenVersion = ++_version;
+        Window?.ForgetLostFocus();
         Window?.InvalidateGroups();
         foreach (var child in children)
         {
@@ -305,9 +310,9 @@ public abstract partial class Visual : DispatcherObject
 
         // The parent starts it with the first place, so what is never shown costs nothing.
         _arrange = new ArrangeRun(this);
-        if (Parent is null)
+        if (PlaceParent is null)
         {
-            // Nobody asks the window for its size, or gives it a place.
+            // Nobody asks the window or a layer for its size, or gives it a place.
             _arrange.Start();
             var measure = new MeasureRun(this, index: 0) { Askers = 1u << MeasureRun.NoAsker };
             _measures.Add(measure);
@@ -321,6 +326,20 @@ public abstract partial class Visual : DispatcherObject
         }
 
         OnAttached();
+    }
+
+    /// <summary>Comes into the window of another visual without being one of its children.</summary>
+    private protected void AttachLayer(Visual owner)
+    {
+        VerifyCanAttach(owner.Window!);
+        Parent = owner;
+        Attach(owner.Window!, owner.Depth + 1, owner.Scope!);
+    }
+
+    private protected void DetachLayer()
+    {
+        Detach();
+        Parent = null;
     }
 
     private protected void Detach()
@@ -389,6 +408,19 @@ public abstract partial class Visual : DispatcherObject
         _arrange!.Invalidate();
         Group?.Invalidate();
         foreach (var child in UntrackedChildren)
+        {
+            Pass(child);
+        }
+
+        foreach (var layer in Window!.Layers)
+        {
+            if (ReferenceEquals(layer.Parent, this))
+            {
+                Pass(layer);
+            }
+        }
+
+        void Pass(Visual child)
         {
             if (child._ownScope is { } own)
             {

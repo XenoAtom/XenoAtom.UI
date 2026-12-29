@@ -87,7 +87,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
         visual.InvalidateArrange();
         if (isChanged)
         {
-            visual.Parent?.InvalidateAnswers(_waiting < 0 ? Askers : Askers & ~(1u << _waiting));
+            visual.PlaceParent?.InvalidateAnswers(_waiting < 0 ? Askers : Askers & ~(1u << _waiting));
         }
     }
 
