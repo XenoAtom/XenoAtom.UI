@@ -95,6 +95,41 @@ public sealed class VulkanTests
         Assert.AreEqual(2, window.Swapchain.Presents);
     }
 
+    [TestMethod]
+    public void NextFrameAfterTransientPresentError()
+    {
+        using var graphics = CreateGraphics();
+        using var window = new FakeWindow(graphics) { ErrorOfNew = new InvalidOperationException("Temporary failure") };
+        Assert.ThrowsExactly<InvalidOperationException>(() => window.Present());
+        window.Swapchain.PresentError = null;
+        window.ErrorOfNew = null;
+        window.Color = Color.Parse("#ff0000");
+        Assert.AreEqual(PresentResult.Shown, window.Present());
+    }
+
+    [TestMethod]
+    public void SecondDeviceLossOfSameWindowWithAnotherWindowInBetween()
+    {
+        using var graphics = CreateGraphics();
+        using var first = new FakeWindow(graphics) { ErrorOfNew = new GraphicsDeviceLostException() };
+        using var second = new FakeWindow(graphics);
+        var restarts = 0;
+        graphics.Restarted += () => restarts++;
+        for (var i = 0; i < 4; i++)
+        {
+            try
+            {
+                Assert.AreEqual(PresentResult.Again, first.Present());
+            }
+            catch (GraphicsDeviceLostException) when (i == 1)
+            {
+                return;
+            }
+            Assert.AreEqual(PresentResult.Shown, second.Present());
+        }
+        Assert.Fail($"The same frame failed four times, with {restarts} device restarts and no error.");
+    }
+
     private static VulkanGraphics CreateGraphics()
     {
         try
