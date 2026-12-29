@@ -33,6 +33,12 @@ jobs:
           global-json-file: src/global.json
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: received-${{ matrix.os }}
+          path: src/**/*.received.* # the trees and pictures that differ. Nothing accepts them here
+          if-no-files-found: ignore
       - run: ../eng/native/check.sh
         if: matrix.os == 'macos-latest'
 

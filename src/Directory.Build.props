@@ -7,6 +7,15 @@
   </PropertyGroup>
 
   <!--
+    The packages of Verify cost a fee, except for an open source project without revenue. The exemption lasts at most 12 months: then the build fails
+    until somebody checks that it is still true, and writes the next month here.
+  -->
+  <PropertyGroup>
+    <Verify_SponsorshipExemption>OpenSource</Verify_SponsorshipExemption>
+    <Verify_SponsorshipExemptionUntil>2027-09</Verify_SponsorshipExemptionUntil>
+  </PropertyGroup>
+
+  <!--
     Many tests expect that a thread allocates nothing. As in XenoAtom.Drawing, they run without background collections, which change
     GC.GetAllocatedBytesForCurrentThread() of the other threads, and with a thread pool that keeps its threads, because the start of a new one allocates.
     Methods are optimized from their first call: the code that comes before boxes values that the optimized code does not.
