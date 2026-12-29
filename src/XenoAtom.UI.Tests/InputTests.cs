@@ -79,6 +79,35 @@ public sealed class InputTests
     }
 
     [TestMethod]
+    public void SecondFinger_DoesNotTakeThePressOfTheFirstOne()
+    {
+        var clicks = 0;
+        var button = new Button("Go").Click(() => clicks++);
+        using var app = Show(button);
+        var center = app.Find(Role.Button).Bounds.Center;
+        Touch(InputEventKind.PointerPressed, 1);
+        foreach (var kind in new[] { InputEventKind.PointerPressed, InputEventKind.PointerMoved, InputEventKind.PointerReleased, InputEventKind.PointerLeft, InputEventKind.PointerCanceled })
+        {
+            Touch(kind, 2);
+            Assert.IsTrue(button.IsPressed, $"{kind}");
+            Assert.AreEqual(0, clicks);
+        }
+
+        Touch(InputEventKind.PointerReleased, 1);
+        Assert.AreEqual(1, clicks);
+        Assert.IsFalse(button.IsPressed);
+
+        void Touch(InputEventKind kind, long id) => app.Send(new InputEvent
+        {
+            Kind = kind,
+            Position = center,
+            PointerId = id,
+            PointerKind = PointerKind.Touch,
+            Button = kind is InputEventKind.PointerPressed or InputEventKind.PointerReleased ? PointerButton.Left : PointerButton.None,
+        });
+    }
+
+    [TestMethod]
     public void Window_WithoutTheUser_LetsTheButtonGo()
     {
         var clicks = 0;

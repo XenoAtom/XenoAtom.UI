@@ -16,6 +16,10 @@ public partial class Window
     private PointerButton _capturedButton;
     private PointerButton _pressedButton;
 
+    // The mouse, or one of the fingers.
+    private (PointerKind Kind, long Id) _capturedPointer;
+    private (PointerKind Kind, long Id) _pressedPointer;
+
     /// <summary>Gets the visual that has the keyboard, or <see langword="null"/>.</summary>
     public Visual? FocusedVisual => _focused;
 
@@ -36,6 +40,12 @@ public partial class Window
                 modal.Activate();
             }
 
+            return;
+        }
+
+        if (_captured is not null && input.IsPointer && (input.PointerKind, input.PointerId) != _capturedPointer)
+        {
+            // Another finger does nothing while a visual has the first one.
             return;
         }
 
@@ -72,7 +82,7 @@ public partial class Window
     {
         if (_pressedButton != PointerButton.None)
         {
-            (_captured, _capturedButton) = (visual, _pressedButton);
+            (_captured, _capturedButton, _capturedPointer) = (visual, _pressedButton, _pressedPointer);
         }
     }
 
@@ -134,7 +144,7 @@ public partial class Window
                 FocusFrom(target);
             }
 
-            _pressedButton = input.Button;
+            (_pressedButton, _pressedPointer) = (input.Button, (input.PointerKind, input.PointerId));
         }
 
         try

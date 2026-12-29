@@ -42,6 +42,14 @@ The package `XenoAtom.UI.Sdl` has the windows for Windows, macOS and Linux.
 
 An app names one of them, and a program with NativeAOT contains only this one. Both draw only the pixels that have changed.
 
+### Input
+
+- **Keys** have a meaning and a place. On a French keyboard, the key at the place of `PhysicalKey.Q` is `Key.A`. A character without a name in `Key`, such as `ü`, is `Key.None`.
+- **AltGr** is `KeyModifiers.AltGr`, and not Control and Alt.
+- **Fingers and pens** are pointers with an own `PointerId`. The events of the mouse that SDL makes of them are left out.
+- **Scrolling** has parts of a step, in the direction that the user has chosen in the system. SDL does not tell whether a wheel or fingers scroll, and when the fingers leave.
+- **Text** comes with the parts of a composition. SDL does not know the text around the caret, so `PlatformFeatures.TextAroundCaret` is not set.
+
 ## Vulkan
 
 `Desktop.Vulkan` needs a driver for Vulkan 1.3. Windows and Linux have it with the driver of the GPU.
@@ -70,7 +78,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example, in [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs) and [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs).
+Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 ### What a window system can do
 

@@ -38,8 +38,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public WindowSurfaces Surfaces { get; }
 
+    public SdlCursors Cursors { get; } = new();
+
     // With X11 and on Windows, SDL does not know when a window is covered.
-    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | (SDL.GetCurrentVideoDriver() is "cocoa" or "wayland" ? PlatformFeatures.Covered : 0);
+    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | (SDL.GetCurrentVideoDriver() is "cocoa" or "wayland" ? PlatformFeatures.Covered : 0);
 
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
@@ -109,6 +111,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             _isStarted = false;
             SDL.RemoveEventWatch(_watch, 0);
+            Cursors.Dispose();
             SDL.QuitSubSystem(SDL.InitFlags.Video);
         }
     }
@@ -150,6 +153,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         // The application decides itself when it ends.
         SDL.SetHint(SDL.Hints.QuitOnLastWindowClose, "0");
         SDL.SetHint(SDL.Hints.VideoAllowScreensaver, "1");
+
+        // The application draws a text in work itself. Otherwise Windows shows it a second time.
+        SDL.SetHint(SDL.Hints.IMEImplementedUI, "composition");
         var info = sink.Application;
         if (info is not { AppId: null, Name: null, Version: null })
         {
@@ -196,14 +202,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             case >= SDL.EventType.WindowFirst and <= SDL.EventType.WindowLast:
                 Find(e.Window.WindowID)?.Handle(e.Window);
                 break;
-            case SDL.EventType.MouseMotion:
-                Find(e.Motion.WindowID)?.Handle(e.Motion);
-                break;
-            case SDL.EventType.MouseButtonDown or SDL.EventType.MouseButtonUp:
-                Find(e.Button.WindowID)?.Handle(e.Button);
-                break;
-            case SDL.EventType.KeyDown or SDL.EventType.KeyUp:
-                Find(e.Key.WindowID)?.Handle(e.Key);
+            default:
+                if (SdlInput.GetWindowId(e) is var id and not 0)
+                {
+                    Find(id)?.Input.Handle(e);
+                }
+
                 break;
         }
     }
