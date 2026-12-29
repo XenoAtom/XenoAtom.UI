@@ -9,22 +9,27 @@ namespace XenoAtom.UI.Scenes;
 /// <summary>Segments that can be used again. Only the UI thread uses it.</summary>
 internal sealed class SegmentPool
 {
-    // More are left to the garbage collector: a window that was full of text once must not keep its memory.
-    private const int MaxFree = 32;
+    private const int MinFree = 32;
 
     private UnsafeList<Segment> _free = new();
+    private int _used;
 
     /// <summary>Gets an empty segment. The caller has to release it.</summary>
     public Segment Rent()
     {
         var segment = _free.Count > 0 ? _free.Pop() : new Segment(this);
         segment.AddUse();
+        _used++;
         return segment;
     }
 
     public void Return(Segment segment)
     {
-        if (_free.Count < MaxFree)
+        _used--;
+
+        // As many as are in use can all be needed again, such as for another theme. More are left to the garbage collector: a window that was full of
+        // text once must not keep its memory.
+        if (_free.Count < Math.Max(MinFree, _used))
         {
             _free.Push(segment);
         }
