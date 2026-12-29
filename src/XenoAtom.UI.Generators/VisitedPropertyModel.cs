@@ -1,0 +1,184 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace XenoAtom.UI.Generators;
+
+/// <summary>A property that <c>VisitProperties</c> shows. It holds no symbol, so two equal ones give the same code.</summary>
+/// <param name="Type">The class that has the property.</param>
+/// <param name="Name">The name.</param>
+/// <param name="Text">The expression that creates its <c>PropertyText</c>.</param>
+internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, string Text)
+{
+    private const string Factory = "global::XenoAtom.UI.Inspection.PropertyText";
+
+    private static readonly SymbolDisplayFormat s_nameFormat = new(
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
+        miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
+    /// <summary>Creates the model of a property, or <see langword="null"/> when it is not shown.</summary>
+    public static VisitedPropertyModel? Create(IPropertySymbol property, Compilation compilation, CancellationToken cancellationToken)
+    {
+        // What is not public belongs to the inside of a control. For a public one the binding knows whether the setter is public too.
+        if (property is not { IsStatic: false, DeclaredAccessibility: Accessibility.Public, GetMethod.DeclaredAccessibility: Accessibility.Public, SetMethod: not null })
+        {
+            return null;
+        }
+
+        // The base class shows it already.
+        for (var overridden = property.OverriddenProperty; overridden is not null; overridden = overridden.OverriddenProperty)
+        {
+            if (overridden.GetAttributes().Any(static attribute => attribute.AttributeClass is { Name: "BindableAttribute" } type && type.ContainingNamespace.ToDisplayString() == "XenoAtom.Reactive"))
+            {
+                return null;
+            }
+        }
+
+        return VisitedTypeModel.Create(property.ContainingType, compilation, cancellationToken) is { } model
+            ? new VisitedPropertyModel(model, property.Name, GetText(property.Type))
+            : null;
+    }
+
+    private static string GetText(ITypeSymbol type)
+    {
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            return $"{Factory}.NullableValue({GetText(nullable.TypeArguments[0])})";
+        }
+
+        // Without nullable annotations nobody knows, so null is allowed.
+        if (type is { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.NotAnnotated })
+        {
+            return $"{Factory}.NullableReference({GetText(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated))})";
+        }
+
+        var method = type switch
+        {
+            { TypeKind: TypeKind.Enum } => "Enum",
+            { SpecialType: not SpecialType.System_Char } when IsOfItself(type, "INumberBase", "System.Numerics") => "Number",
+            _ when IsOfItself(type, "IParsable", "System") => "Parsable",
+            _ => "DisplayOnly",
+        };
+
+        // What stands for a type parameter is known when the code runs.
+        var name = type is ITypeParameterSymbol ? $"typeof({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}).Name" : $"\"{type.ToDisplayString(s_nameFormat)}\"";
+        return $"{Factory}.{method}<{type.ToDisplayString(FluentTypeModel.NullableFormat)}>({name})";
+    }
+
+    /// <summary>Gets whether a type implements an interface such as <c>IParsable&lt;T&gt;</c> with itself as the argument.</summary>
+    private static bool IsOfItself(ITypeSymbol type, string name, string containingNamespace)
+    {
+        var interfaces = type is ITypeParameterSymbol parameter ? GetConstraints(parameter, []).SelectMany(GetAll) : type.TypeKind == TypeKind.Interface ? [] : type.AllInterfaces;
+        return interfaces.Any(candidate => candidate.Name == name
+            && candidate.TypeArguments.Length == 1
+            && SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], type)
+            && candidate.ContainingNamespace.ToDisplayString() == containingNamespace);
+
+        static IEnumerable<INamedTypeSymbol> GetAll(ITypeSymbol constraint)
+            => constraint is INamedTypeSymbol { TypeKind: TypeKind.Interface } self ? self.AllInterfaces.Add(self) : constraint.AllInterfaces;
+    }
+
+    private static IEnumerable<ITypeSymbol> GetConstraints(ITypeParameterSymbol parameter, HashSet<ISymbol> seen)
+        => seen.Add(parameter.OriginalDefinition)
+            ? parameter.ConstraintTypes.SelectMany(constraint => constraint is ITypeParameterSymbol other ? GetConstraints(other, seen) : [constraint])
+            : [];
+}
+
+/// <summary>A class that gets the method <c>VisitProperties</c>.</summary>
+/// <param name="Namespace">The namespace, or an empty string.</param>
+/// <param name="Declarations">The declarations to repeat, from the outermost type to the class.</param>
+/// <param name="FileName">The name of the generated file, without its extension.</param>
+/// <param name="Modifiers">The modifiers of the method.</param>
+/// <param name="CallsBase">Whether the method calls the one of the base class.</param>
+internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string> Declarations, string FileName, string Modifiers, bool CallsBase)
+{
+    public const string MethodName = "VisitProperties";
+    public const string VisitorName = "XenoAtom.UI.Inspection.PropertyVisitor";
+
+    private static readonly SymbolDisplayFormat s_declarationFormat = new(
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
+        miscellaneousOptions: SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
+
+    /// <summary>Creates the model of a class, or <see langword="null"/> when it gets no method.</summary>
+    public static VisitedTypeModel? Create(INamedTypeSymbol type, Compilation compilation, CancellationToken cancellationToken)
+    {
+        string? modifiers;
+        if (FindMethod(type) is { } own)
+        {
+            // The class has written the method itself, or only declares it, as Visual does.
+            if (own is not { IsPartialDefinition: true, PartialImplementationPart: null }
+                || own.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) is not MethodDeclarationSyntax syntax)
+            {
+                return null;
+            }
+
+            modifiers = string.Join(" ", syntax.Modifiers.Select(static modifier => modifier.Text));
+            return Create(type, modifiers, own.IsOverride);
+        }
+
+        modifiers = GetModifiers(type.BaseType, compilation);
+        return modifiers is null ? null : Create(type, modifiers, callsBase: true);
+    }
+
+    private static VisitedTypeModel Create(INamedTypeSymbol type, string modifiers, bool callsBase)
+    {
+        var declarations = new List<string>();
+        var fileName = "";
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            declarations.Insert(0, $"partial {GetKeyword(current)} {current.ToDisplayString(s_declarationFormat)}");
+            fileName = fileName.Length == 0 ? current.MetadataName : $"{current.MetadataName}.{fileName}";
+        }
+
+        var containingNamespace = type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString();
+        return new VisitedTypeModel(
+            containingNamespace,
+            new EquatableArray<string>([.. declarations]),
+            (containingNamespace.Length == 0 ? fileName : $"{containingNamespace}.{fileName}").Replace("@", ""),
+            modifiers,
+            callsBase);
+    }
+
+    /// <summary>
+    /// Gets the modifiers of an override. C# wants the accessibility of the method that it overrides, but only <c>protected</c> when it does not see
+    /// the internals of that assembly.
+    /// </summary>
+    private static string? GetModifiers(INamedTypeSymbol? baseType, Compilation compilation)
+    {
+        for (var current = baseType; current is not null; current = current.BaseType)
+        {
+            // Classes between that get their method from this generator have the same accessibility.
+            if (FindMethod(current) is { } method)
+            {
+                return method switch
+                {
+                    { IsSealed: true } => null,
+                    { DeclaredAccessibility: Accessibility.ProtectedOrInternal } when SeesInternals(method.ContainingAssembly, compilation.Assembly) => "protected internal override",
+                    _ => "protected override",
+                };
+            }
+        }
+
+        // Not a visual.
+        return null;
+    }
+
+    private static bool SeesInternals(IAssemblySymbol assembly, IAssemblySymbol from)
+        => SymbolEqualityComparer.Default.Equals(assembly, from) || assembly.GivesAccessTo(from);
+
+    private static IMethodSymbol? FindMethod(INamedTypeSymbol type) => type.GetMembers(MethodName)
+        .OfType<IMethodSymbol>()
+        .FirstOrDefault(static method => method is { IsStatic: false, IsGenericMethod: false, Parameters.Length: 1 } && method.Parameters[0].Type.ToDisplayString() == VisitorName);
+
+    private static string GetKeyword(INamedTypeSymbol type) => type switch
+    {
+        { IsRecord: true, TypeKind: TypeKind.Struct } => "record struct",
+        { IsRecord: true } => "record",
+        { TypeKind: TypeKind.Struct } => "struct",
+        { TypeKind: TypeKind.Interface } => "interface",
+        _ => "class",
+    };
+}
