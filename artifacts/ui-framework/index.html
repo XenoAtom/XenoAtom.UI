@@ -422,7 +422,7 @@
   </div>
   <div class="plate c5 stack" id="reactive">
     <h3>A core without a UI</h3>
-    <p class="text">Models need <code>State&lt;T&gt;</code>, <code>Computed&lt;T&gt;</code> and the dispatcher, and must not need a UI. So they are a package of their own, <a href="https://github.com/XenoAtom/XenoAtom.Reactive"><code>XenoAtom.Reactive</code></a>, for .NET 10 and 11. It is written: a tracked read takes 1.2 ns for a <code>State&lt;T&gt;</code> and 3.1 ns for a property.</p>
+    <p class="text">Models need <code>State&lt;T&gt;</code>, <code>Computed&lt;T&gt;</code> and the dispatcher, and must not need a UI. So they are a package of their own, <a href="https://github.com/XenoAtom/XenoAtom.Reactive"><code>XenoAtom.Reactive</code></a>, for .NET 10 and 11. It is written: a tracked read takes 1.4 ns for a <code>State&lt;T&gt;</code> and 3.1 ns for a property.</p>
     <p class="text">Terminal.UI can move to it later. Its dispatcher already ran without the terminal in a test: all 1,715 tests of Terminal.UI passed, and the same class worked in a window loop.</p>
     <p class="text">The loop, the input, the phases and the frames stay in each UI. A host tells the dispatcher only how to wake its loop.</p>
   </div>
