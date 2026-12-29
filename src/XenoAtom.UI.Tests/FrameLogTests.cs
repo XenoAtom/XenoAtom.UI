@@ -107,6 +107,10 @@ public sealed partial class FrameLogTests
             var update = app.Log.GetStatistics(app.Window, s_ever).LastUpdate!.Value;
             Assert.AreEqual((TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(3), TimeSpan.FromMilliseconds(100)), (update.MeasureTime, update.ArrangeTime, update.RecordTime));
             Assert.AreEqual(TimeSpan.FromMilliseconds(123), update.Time);
+            slow.Wanted = 40;
+            app.Runner.Turn();
+            var all = app.Log.GetStatistics(app.Window, s_ever).AllUpdates;
+            Assert.AreEqual((update.Time * 2, update.MeasureTime * 2, update.ArrangeTime * 2, update.RecordTime * 2), (all.Time, all.MeasureTime, all.ArrangeTime, all.RecordTime));
         }
     }
 
