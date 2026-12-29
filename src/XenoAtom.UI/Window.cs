@@ -134,6 +134,11 @@ public sealed partial class Window : Visual
     {
         Scale = metrics.Scale;
         Size = metrics.Size;
+        foreach (var layer in _layers)
+        {
+            layer.Size = metrics.Size;
+        }
+
         InvalidateScene();
     }
 
@@ -168,12 +173,18 @@ public sealed partial class Window : Visual
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
         Group.AddTo(scene);
+        foreach (var layer in _layers)
+        {
+            layer.Group?.AddTo(scene);
+        }
+
         view.Publish();
     }
 
     /// <summary>Takes a visual out of all that the window knows of it.</summary>
     internal void Forget(Visual visual)
     {
+        CloseLayersOf(visual);
         ForgetInput(visual);
         _targets.Remove(visual.Number);
     }

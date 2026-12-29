@@ -153,6 +153,15 @@ internal sealed class SnapshotBuilder
         {
             Add(child, parent, limit);
         }
+
+        // A menu belongs to its button.
+        foreach (var layer in visual.Window!.Layers)
+        {
+            if (ReferenceEquals(layer.Parent, visual))
+            {
+                Add(layer, parent, limit);
+            }
+        }
     }
 
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)

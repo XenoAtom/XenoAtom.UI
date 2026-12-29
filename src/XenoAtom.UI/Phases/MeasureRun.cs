@@ -64,7 +64,7 @@ internal sealed class MeasureRun(Visual visual) : Run
         if (isChanged && !_isAsked)
         {
             _hasOtherAnswers = false;
-            visual.Parent?.InvalidateMeasure();
+            visual.PlaceParent?.InvalidateMeasure();
         }
     }
 

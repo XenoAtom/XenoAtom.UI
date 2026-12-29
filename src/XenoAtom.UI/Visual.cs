@@ -61,6 +61,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets the same without a dependency of the current run.</summary>
     internal ReadOnlySpan<Visual> UntrackedChildren => _children.AsSpan();
 
+    /// <summary>Gets the visual in which this one has its place, or <see langword="null"/> for a window and a layer, which fill the window.</summary>
+    internal Visual? PlaceParent => this is Layer ? null : Parent;
+
     /// <summary>Gets the number of visuals around this one.</summary>
     internal int Depth { get; private set; }
 
@@ -149,6 +152,7 @@ public abstract partial class Visual : DispatcherObject
         if (Window is { } window)
         {
             child.Detach();
+            window.ForgetLostFocus();
             window.InvalidateGroups();
         }
 
@@ -240,9 +244,9 @@ public abstract partial class Visual : DispatcherObject
         _measure = new MeasureRun(this);
         _arrange = new ArrangeRun(this);
         window.Queue.Enqueue(_arrange);
-        if (Parent is null)
+        if (PlaceParent is null)
         {
-            // Nobody asks the window for its size.
+            // Nobody asks the window or a layer for its size.
             window.Queue.Enqueue(_measure);
         }
 
@@ -252,6 +256,20 @@ public abstract partial class Visual : DispatcherObject
         }
 
         OnAttached();
+    }
+
+    /// <summary>Comes into the window of another visual without being one of its children.</summary>
+    private protected void AttachLayer(Visual owner)
+    {
+        VerifyCanAttach(owner.Window!);
+        Parent = owner;
+        Attach(owner.Window!, owner.Depth + 1, owner.Scope!);
+    }
+
+    private protected void DetachLayer()
+    {
+        Detach();
+        Parent = null;
     }
 
     private protected void Detach()
@@ -301,6 +319,19 @@ public abstract partial class Visual : DispatcherObject
         _arrange!.Invalidate();
         Group?.Invalidate();
         foreach (var child in UntrackedChildren)
+        {
+            Pass(child);
+        }
+
+        foreach (var layer in Window!.Layers)
+        {
+            if (ReferenceEquals(layer.Parent, this))
+            {
+                Pass(layer);
+            }
+        }
+
+        void Pass(Visual child)
         {
             if (child._ownScope is { } own)
             {
