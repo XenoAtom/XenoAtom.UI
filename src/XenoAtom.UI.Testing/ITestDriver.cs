@@ -15,17 +15,26 @@ namespace XenoAtom.UI.Testing;
 /// </summary>
 internal interface ITestDriver
 {
+    /// <summary>Runs the application until it is quiet.</summary>
+    void Turn();
+
     UISnapshot Capture(in SnapshotOptions options);
 
     /// <summary>Gets a visual, or <see langword="null"/> when it is gone.</summary>
     /// <exception cref="NotSupportedException">The application runs in another process.</exception>
     Visual? GetVisual(NodeRef target);
 
-    /// <summary>Gets the visual that has the pointer now, or none. The visuals around it have it too.</summary>
+    /// <summary>Gets the innermost visual that has the pointer now, or none.</summary>
     NodeRef GetPointerTarget(NodeRef window);
+
+    /// <summary>
+    /// Gets whether the pointer is over a visual or over one in it. A menu or a dialog that belongs to a visual lies above it, and is not in it.
+    /// </summary>
+    bool HasPointer(NodeRef target);
 
     bool Perform(NodeRef target, SemanticActions action, string? value);
 
+    /// <summary>Gives an event to a window. When the event before it has closed the window, nothing gets it.</summary>
     void Send(NodeRef window, in InputEvent input);
 
     void Resize(NodeRef window, SizeF64 size);

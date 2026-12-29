@@ -356,6 +356,73 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    public void OwnerOfAModalWindow_IsNotClosedByTheUser()
+    {
+        var first = new Window("First");
+        using var test = Start(new ScriptedPlatform(), first);
+        var modal = new Window("Modal") { Owner = first, IsModal = true };
+        Application.Current.Show(modal);
+        test.Turn();
+        test.Platform.Log.Clear();
+        test.Window.Sink.CloseRequested(CloseReason.User);
+        test.Turn();
+        Assert.IsNotNull(modal.Application);
+        CollectionAssert.AreEqual(new[] { "Activate Modal" }, test.Platform.Log);
+    }
+
+    [TestMethod]
+    public void RunThatOpensAWindow_IsNoError()
+    {
+        var isWanted = new State<bool>(false);
+        var second = new Window("Second");
+        using var test = Start(new ScriptedPlatform(), new Window("First")
+        {
+            Content = new ComputedVisual(() =>
+            {
+                if (isWanted.Value)
+                {
+                    Application.Current.Show(second);
+                }
+
+                return new TextBlock("text");
+            }),
+        });
+        test.Turn();
+        isWanted.Value = true;
+        test.Turn();
+        Assert.IsNotEmpty(test.Platform.Windows[1].Frames);
+    }
+
+    [TestMethod]
+    public void VisualThatFailsToComeIn_LeavesNothingBehind()
+    {
+        var failing = new FailingVisual();
+        var inside = new Button("In");
+        var window = new Window("Second") { Content = new VStack(inside, failing, new Button("After")) };
+        using var test = Start(new ScriptedPlatform(), new Window("First"));
+        Assert.ThrowsExactly<NotSupportedException>(() => Application.Current.Show(window));
+        Assert.IsNull(inside.Window);
+        Assert.HasCount(1, Application.Current.Windows);
+        failing.IsFixed = true;
+        Application.Current.Show(window);
+        test.Turn();
+        Assert.AreSame(window, inside.Window);
+    }
+
+    private sealed class FailingVisual : Visual
+    {
+        public bool IsFixed { get; set; }
+
+        protected override void OnAttached()
+        {
+            if (!IsFixed)
+            {
+                throw new NotSupportedException("Mine");
+            }
+        }
+    }
+
+    [TestMethod]
     public void OwnerMustBeOpen()
     {
         using var test = Start(new ScriptedPlatform(), new Window("First"));

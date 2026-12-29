@@ -275,6 +275,8 @@ public class TestNode : TestScope
     /// <summary>Moves the pointer as a person does, who only goes to what can be seen.</summary>
     private (NodeRef Window, PointF64 Center) MovePointerToCenter()
     {
+        // The test can have opened a window or changed a value itself, and a person sees the result before the hand moves.
+        _driver.Turn();
         var node = Node;
         if (!IsCenterInWindow(node) && (node.Actions & SemanticActions.ScrollIntoView) != 0)
         {
@@ -321,28 +323,23 @@ public class TestNode : TestScope
     {
         var target = Target;
         var over = _driver.GetPointerTarget(window);
-        if (over.IsNone || over == target)
+        if (over.IsNone || _driver.HasPointer(target))
         {
             return;
         }
 
         var tree = NodeQuery.Capture(_driver, window, SnapshotTree.Visual);
-        if (!IsAround(target, over) && !IsAround(over, target) && tree.TryGetNode(over.Number, out var cover))
+        for (var number = target.Number; tree.TryGetNode(number, out var node); number = node.Parent)
         {
-            throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"{cover} covers {this} at {center.X},{center.Y}. The tree:\n{NodeQuery.WriteTree(_driver, window, SnapshotTree.Visual)}"));
+            if (node.Target == over)
+            {
+                return;
+            }
         }
 
-        bool IsAround(NodeRef outer, NodeRef inner)
+        if (tree.TryGetNode(over.Number, out var cover))
         {
-            for (var number = inner.Number; tree.TryGetNode(number, out var node); number = node.Parent)
-            {
-                if (node.Parent == outer.Number)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"{cover} covers {this} at {center.X},{center.Y}. The tree:\n{NodeQuery.WriteTree(_driver, window, SnapshotTree.Visual)}"));
         }
     }
 }

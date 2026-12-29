@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>xenoatom-ui-mcp</ToolCommandName>
+    <Description>An MCP server with which an agent starts, sees and drives applications of XenoAtom.UI that have the endpoint XenoAtom.UI.Mcp.</Description>
+    <PackageTags>ui;gui;desktop;mcp;agent;inspection</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI.Mcp.Server\XenoAtom.UI.Mcp.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Tests" />
+  </ItemGroup>
+</Project>

@@ -131,10 +131,15 @@ public partial class Window
 
     private void DispatchPointer(in InputEvent input)
     {
+        // The scene that the user has seen can be old. What was hidden since, or is behind a new dialog, gets nothing.
         var target = _targets.GetValueOrDefault(input.Target);
+        if (target is not null && (!target.IsEffectivelyVisible || IsBehindModalLayer(target)))
+        {
+            target = null;
+        }
 
         // While a visual has the pointer, no other one shows that the pointer is over it.
-        SetHovered(_captured is null || (target is not null && _captured.IsSelfOrAround(target)) ? target : null);
+        SetHovered(_captured is null || (target is not null && IsInPlace(_captured, target)) ? target : null);
         if (input.Kind == InputEventKind.PointerPressed)
         {
             IsFocusVisible = false;
@@ -155,7 +160,7 @@ public partial class Window
         {
             if (_captured is { } captured)
             {
-                var isInside = target is not null && captured.IsSelfOrAround(target);
+                var isInside = target is not null && IsInPlace(captured, target);
                 var e = new PointerEvent(target ?? captured, input, isInside);
                 if (input.Kind == InputEventKind.PointerReleased && input.Button == _capturedButton)
                 {
@@ -328,7 +333,7 @@ public partial class Window
 
         var old = _hovered;
         _hovered = visual;
-        for (; old is not null && !IsBelow(old, visual); old = old.PlaceParent)
+        for (; old is not null && !IsInPlace(old, visual); old = old.PlaceParent)
         {
             old.IsHovered = false;
         }
@@ -337,25 +342,35 @@ public partial class Window
         {
             visual.IsHovered = true;
         }
-
-        // A button with a menu does not show that the pointer is over it while the pointer is over the menu.
-        static bool IsBelow(Visual old, Visual? visual)
-        {
-            for (; visual is not null; visual = visual.PlaceParent)
-            {
-                if (ReferenceEquals(visual, old))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
     }
 
-    /// <summary>A layer that closes with its owner can give the keyboard back to a visual that is on its way out too.</summary>
-    internal void ForgetLostFocus()
+    /// <summary>
+    /// Gets whether a visual is another one or in it, as the pointer sees it. What is in the menu of a button is not in the button.
+    /// </summary>
+    private static bool IsInPlace(Visual around, Visual? visual)
     {
+        for (; visual is not null; visual = visual.PlaceParent)
+        {
+            if (ReferenceEquals(visual, around))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Lets go what somebody has given to visuals on their way out: a layer that closes with its owner gives the keyboard back, and its handler can
+    /// open another layer.
+    /// </summary>
+    internal void ForgetLost()
+    {
+        while (_layers.FindLast(static layer => layer.Parent is { Window: null } || layer.Anchor is { Window: null }) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
+        }
+
         if (_focused is { Window: null } lost)
         {
             _focused = null;
@@ -406,9 +421,9 @@ public partial class Window
         }
 
         // What is around it stays hovered until the next event says otherwise.
-        if (_hovered is not null && visual.IsSelfOrAround(_hovered))
+        if (_hovered is not null && IsInPlace(visual, _hovered))
         {
-            SetHovered(visual.Parent);
+            SetHovered(visual.PlaceParent);
         }
     }
 }

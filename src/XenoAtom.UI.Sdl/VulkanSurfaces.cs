@@ -45,7 +45,18 @@ internal sealed class VulkanSurfaces : WindowSurfaces
         private readonly VulkanPresenter _presenter;
         private nint _metalView;
 
-        public Surface(VulkanGraphics graphics, nint window) => _presenter = new VulkanPresenter(graphics, GetSource(window));
+        public Surface(VulkanGraphics graphics, nint window)
+        {
+            try
+            {
+                _presenter = new VulkanPresenter(graphics, GetSource(window));
+            }
+            catch
+            {
+                DestroyView();
+                throw;
+            }
+        }
 
         public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics) => _presenter.Present(frame, metrics);
 
@@ -54,6 +65,11 @@ internal sealed class VulkanSurfaces : WindowSurfaces
         public override void Dispose()
         {
             _presenter.Dispose();
+            DestroyView();
+        }
+
+        private void DestroyView()
+        {
             if (_metalView != 0)
             {
                 SDL.MetalDestroyView(_metalView);

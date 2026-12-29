@@ -107,13 +107,22 @@ public static class PropertyText
 
     private sealed class EnumText<T>(string typeName) : PropertyText<T>(typeName) where T : struct, Enum
     {
+        private static readonly bool s_hasFlags = typeof(T).IsDefined(typeof(FlagsAttribute), inherit: false);
+
         public override string? Format(T value) => value.ToString();
 
-        // A number that has no name is the text of a wrong value. Only 0 is there without one, as the default of each enum.
+        // A number is the text of a wrong value. Only 0 is there without a name, as the default of each enum. Several names are one value only in an enum of
+        // flags. Two names can differ only in the case.
         public override bool TryParse(string? text, out T value)
         {
-            if (System.Enum.TryParse(text, ignoreCase: true, out value)
-                && (EqualityComparer<T>.Default.Equals(value, default) || value.ToString()[0] is not ('-' or (>= '0' and <= '9'))))
+            if (text == "0" && !System.Enum.IsDefined(default(T)))
+            {
+                value = default;
+                return true;
+            }
+
+            if (text is not null && text.AsSpan().Trim() is [not ('-' or '+' or (>= '0' and <= '9')), ..] && (s_hasFlags || !text.Contains(','))
+                && (System.Enum.TryParse(text, ignoreCase: false, out value) || System.Enum.TryParse(text, ignoreCase: true, out value)))
             {
                 return true;
             }

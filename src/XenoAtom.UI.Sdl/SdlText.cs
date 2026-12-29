@@ -41,7 +41,16 @@ internal sealed class SdlText(nint window, IWindowSink sink)
 
         if (request is { } next)
         {
-            Start(next);
+            try
+            {
+                Start(next);
+            }
+            catch
+            {
+                // The next request tries it again.
+                _request = null;
+                throw;
+            }
         }
     }
 

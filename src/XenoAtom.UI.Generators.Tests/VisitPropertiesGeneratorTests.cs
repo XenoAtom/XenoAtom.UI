@@ -52,6 +52,46 @@ public sealed class VisitPropertiesGeneratorTests
     }
 
     [TestMethod]
+    public void GenericEnum_CanBeSet()
+    {
+        Assert.AreEqual(
+            "Choice:DayOfWeek=Sunday",
+            Read("""
+                public partial class Choice<T> : Visual where T : struct, Enum
+                {
+                    [Bindable] public partial T Choice { get; set; }
+                }
+                public sealed class Dial : Choice<DayOfWeek>, IReadable
+                {
+                    public void Read(XenoAtom.UI.Inspection.PropertyVisitor visitor) => VisitProperties(visitor);
+                }
+                """.Replace("Choice<", "Chooser<")));
+    }
+
+    [TestMethod]
+    public void AbstractMethodOfTheBase_IsNotCalled()
+    {
+        Assert.AreEqual(
+            "First:int=0 Second:int=0",
+            Read("""
+                public abstract class Bare : Visual
+                {
+                    protected abstract override void VisitProperties(XenoAtom.UI.Inspection.PropertyVisitor visitor);
+                }
+                public partial class Knob : Bare
+                {
+                    [Bindable] public new partial int Position { get; set; }
+                    [Bindable] public partial int First { get; set; }
+                }
+                public sealed partial class Dial : Knob, IReadable
+                {
+                    [Bindable] public partial int Second { get; set; }
+                    public void Read(XenoAtom.UI.Inspection.PropertyVisitor visitor) => VisitProperties(visitor);
+                }
+                """));
+    }
+
+    [TestMethod]
     public void OnlyPublicProperties_AreShown()
     {
         Assert.AreEqual(

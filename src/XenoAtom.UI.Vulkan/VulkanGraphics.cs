@@ -20,8 +20,6 @@ public sealed class VulkanGraphics : IDisposable
     private GraphicsDevice? _device;
     private VulkanRenderer? _renderer;
 
-    // The device is a new one after a loss, and has shown nothing yet.
-    private bool _isRetry;
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="VulkanGraphics"/> class with the best GPU of the computer.</summary>
@@ -85,11 +83,8 @@ public sealed class VulkanGraphics : IDisposable
 
     internal void Remove(VulkanPresenter presenter) => _presenters.Remove(presenter);
 
-    /// <summary>A frame was shown, so the device works.</summary>
-    internal void OnShown() => _isRetry = false;
-
     /// <summary>The device is lost. The next use makes another one.</summary>
-    /// <returns>Whether it is worth to go on: the device is ours, and it is not the second one that is lost without a frame between.</returns>
+    /// <returns>Whether this is possible: the device is ours.</returns>
     internal bool Restart()
     {
         if (!_ownsDevice)
@@ -99,18 +94,17 @@ public sealed class VulkanGraphics : IDisposable
 
         foreach (var presenter in _presenters)
         {
-            presenter.Release();
+            try
+            {
+                presenter.Release();
+            }
+            catch (GraphicsException)
+            {
+                // The device is gone, and with it what is on it.
+            }
         }
 
         Release();
-        if (_isRetry)
-        {
-            // When somebody tries it again later, it can work.
-            _isRetry = false;
-            return false;
-        }
-
-        _isRetry = true;
         Restarted?.Invoke();
         return true;
     }
@@ -139,13 +133,30 @@ public sealed class VulkanGraphics : IDisposable
 
     private void Release()
     {
-        _renderer?.Dispose();
+        var (renderer, device, manager) = (_renderer, _device, _manager);
         _renderer = null;
         if (_ownsDevice)
         {
-            _device?.Dispose();
-            _manager?.Dispose();
             (_device, _manager) = (null, null);
+        }
+
+        try
+        {
+            renderer?.Dispose();
+        }
+        finally
+        {
+            if (_ownsDevice)
+            {
+                try
+                {
+                    device?.Dispose();
+                }
+                finally
+                {
+                    manager?.Dispose();
+                }
+            }
         }
     }
 }

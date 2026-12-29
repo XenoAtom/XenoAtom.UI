@@ -147,7 +147,7 @@ public abstract partial class Visual : DispatcherObject
         ExceptionDispatchInfo? error = null;
         child.Detach(ref error);
         child.Parent = null;
-        Window?.ForgetLostFocus();
+        Window?.ForgetLost();
         Window?.InvalidateGroups();
         error?.Throw();
         return true;
@@ -257,7 +257,7 @@ public abstract partial class Visual : DispatcherObject
         ArrayPool<Visual>.Shared.Return(removed, clearArray: true);
         if (Window is { } window)
         {
-            window.ForgetLostFocus();
+            window.ForgetLost();
             window.InvalidateGroups();
             AttachChildren(window, ref error);
         }
@@ -426,7 +426,6 @@ public abstract partial class Visual : DispatcherObject
             error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
-        NodeVersion++;
         try
         {
             OnDetached();
@@ -459,6 +458,10 @@ public abstract partial class Visual : DispatcherObject
         _measures.Clear();
         _arrange!.Dispose();
         _arrange = null;
+
+        // Code of the application, which ran since the start, can have asked for the number again.
+        Window.ForgetNumber(this);
+        NodeVersion++;
         (Window, Scope, Depth) = (null, null, 0);
         _isLeaving = false;
     }

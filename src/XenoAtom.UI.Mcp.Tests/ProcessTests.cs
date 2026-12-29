@@ -1,0 +1,79 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+
+namespace XenoAtom.UI.Mcp.Tests;
+
+/// <summary>The MCP server as an agent starts it, and an app in a third process. The app has no window, so this needs no display.</summary>
+[TestClass]
+public class ProcessTests
+{
+    private static readonly string s_app = Path.Combine(AppContext.BaseDirectory, "XenoAtom.UI.Mcp.TestApp.dll");
+
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    [Timeout(120_000)]
+    public async Task TheRound()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var client = await McpClient.CreateAsync(CreateTransport(folder), cancellationToken: TestContext.CancellationToken);
+            await using (client)
+            {
+                var tools = await client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
+                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set", string.Join(", ", tools.Select(static tool => tool.Name)));
+
+                Assert.Contains("runs, app:", await CallAsync(client, "app_start", new() { ["path"] = s_app }));
+                Assert.Contains("Clicked 0 times", await CallAsync(client, "ui_tree", []));
+                await CallAsync(client, "ui_screenshot", new() { ["keep"] = "start" });
+                Assert.Contains("Clicked 1 times", await CallAsync(client, "ui_act", new() { ["node"] = "#click", ["action"] = "press" }));
+                Assert.Contains("differ", await CallAsync(client, "ui_screenshot", new() { ["compare"] = "start" }));
+
+                // What was kept is still there after a restart, and the picture is the same.
+                Assert.Contains("is stopped", await CallAsync(client, "app_stop", []));
+                Assert.Contains("No app runs", await CallAsync(client, "app_list", []));
+                await CallAsync(client, "app_start", new() { ["path"] = s_app });
+                Assert.Contains("No pixel differs", await CallAsync(client, "ui_screenshot", new() { ["compare"] = "start" }));
+
+                // An app that ends during a call, and one that does not start
+                var crash = ToolTests.GetNumber(await CallAsync(client, "ui_find", new() { ["name"] = "Crash" }));
+                await client.CallToolAsync("ui_act", new Dictionary<string, object?> { ["node"] = crash, ["action"] = "press" }, cancellationToken: TestContext.CancellationToken);
+                Assert.Contains("No app runs", await CallAsync(client, "app_list", []));
+                var result = await client.CallToolAsync("app_start", new Dictionary<string, object?> { ["path"] = s_app, ["arguments"] = new[] { "fail" } }, cancellationToken: TestContext.CancellationToken);
+                Assert.AreEqual(true, result.IsError);
+                Assert.Contains("the code 3", ToolScope.GetText(result));
+                Assert.Contains("This app cannot start.", ToolScope.GetText(result));
+            }
+
+            Assert.IsEmpty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    private static StdioClientTransport CreateTransport(string folder) => new(new StdioClientTransportOptions
+    {
+        Name = "xenoatom-ui-mcp",
+        Command = "dotnet",
+        Arguments = [Path.Combine(AppContext.BaseDirectory, "XenoAtom.UI.Mcp.Tool.dll")],
+        EnvironmentVariables = new Dictionary<string, string?> { [RunningApp.FolderVariable] = folder },
+    });
+
+    private async Task<string> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
+    {
+        var result = await client.CallToolAsync(tool, arguments, cancellationToken: TestContext.CancellationToken);
+        var text = ToolScope.GetText(result);
+        Assert.AreNotEqual(true, result.IsError, text);
+        return text;
+    }
+}

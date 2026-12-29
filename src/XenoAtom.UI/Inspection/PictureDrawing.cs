@@ -75,7 +75,7 @@ internal sealed class PictureDrawing
             return new PictureDrawing(PictureStatus.Gone);
         }
 
-        if (window.SceneNumber == 0 || window.Group is not { } group)
+        if (window.LastScene is not { } scene)
         {
             return new PictureDrawing(PictureStatus.NotReady);
         }
@@ -96,48 +96,46 @@ internal sealed class PictureDrawing
         }
 
         var padding = request.Padding ?? (request.Region is not null || ReferenceEquals(target, window) ? 0 : PictureRequest.DefaultPadding);
-        var area = RectF64.Intersect(wanted.Inflate(padding), window.Bounds);
+        var area = RectF64.Intersect(seen.Inflate(padding), window.Bounds);
 
         // The pixels are those of the whole window, so the edges go outward to the next one.
         var (left, right) = GetPixels(area.Left, area.Right, window.Size.Width, scale);
         var (top, bottom) = GetPixels(area.Top, area.Bottom, window.Size.Height, scale);
         var (width, height) = (right - left, bottom - top);
-        if (!(width * height <= PictureRequest.MaxPixels))
+        var start = new Point32((int)(left % PatternSize), (int)(top % PatternSize));
+        if (!((start.X + width) * (start.Y + height) <= PictureRequest.MaxPixels))
         {
             throw new ArgumentException($"A picture of {Invariant(width)} × {Invariant(height)} pixels is too large. The limit is {PictureRequest.MaxPixels} pixels.", nameof(request));
         }
 
-        var start = new Point32((int)(left % PatternSize), (int)(top % PatternSize));
         var options = new RenderOptions
         {
-            Background = group.Background,
+            Background = scene.Background,
             Transform = Matrix3x2F64.CreateScale(scale) * Matrix3x2F64.CreateTranslation(start.X - left, start.Y - top),
         };
         var result = new PictureResult(PictureStatus.Ready)
         {
             Window = window.GetNodeRef(),
-            Scene = window.SceneNumber,
+            Scene = scene.Number,
             Origin = new PointF64(left / scale, top / scale),
             Scale = scale,
-            IsCut = !visible.Contains(wanted),
+            IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !window.Bounds.Contains(whole)),
         };
-        return new PictureDrawing(Record(window, scale, request.ShowNumbers), start, new Size32((int)width, (int)height), options, result);
+        return new PictureDrawing(Record(window, scene, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);
     }
 
-    /// <summary>Copies the pictures of all groups. The window uses their memory again for the next scene.</summary>
-    private static Picture Record(Window window, double scale, bool showNumbers)
+    /// <summary>Copies the pictures of a scene. The window uses their memory again for the next one.</summary>
+    private static Picture Record(Window window, Scene scene, double scale, bool showNumbers, bool showSecrets)
     {
         var recorder = new PictureRecorder();
-        var scene = new Scene();
-        try
+        scene.DrawTo(recorder);
+        if (!showSecrets)
         {
-            window.AddTo(scene);
-            scene.DrawTo(recorder);
-        }
-        finally
-        {
-            // It gives the pictures back.
-            scene.Reset(default, default, 0, 0);
+            var cover = window.Scope!.Theme[ThemeColor.InkOff];
+            foreach (var secret in scene.Secrets ?? [])
+            {
+                recorder.FillRect(secret, cover);
+            }
         }
 
         if (showNumbers)
@@ -148,10 +146,45 @@ internal sealed class PictureDrawing
         return recorder.Finish();
     }
 
+    /// <summary>
+    /// Writes the places of all secrets into a scene that was just made. A control can show its text for a moment, and nobody should read it from a picture.
+    /// </summary>
+    public static void FindSecrets(Scene scene, Window window)
+    {
+        var secrets = scene.Secrets ??= [];
+        secrets.Clear();
+        Find(window, isInSecret: false);
+        foreach (var layer in window.Layers)
+        {
+            Find(layer, isInSecret: false);
+        }
+
+        void Find(Visual visual, bool isInSecret)
+        {
+            // Layout gives no size to what is hidden. With one, it was hidden after the scene was made.
+            if (!visual.IsVisible && visual.Size == default)
+            {
+                return;
+            }
+
+            isInSecret = isInSecret || SnapshotBuilder.Describe(visual).IsSecret;
+            if (isInSecret)
+            {
+                // What is in it can be larger than the visual itself.
+                secrets.Add(SnapshotBuilder.GetClippedBounds(visual));
+            }
+
+            foreach (var child in visual.UntrackedChildren)
+            {
+                Find(child, isInSecret);
+            }
+        }
+    }
+
     private static void AddNumbers(PictureRecorder recorder, Window window, double scale)
     {
         // The same size in pixels with each scale, but never smaller than a person can read.
-        var unit = 1 / Math.Min(scale, 2);
+        var unit = 1 / Math.Clamp(scale, .1, 2);
         var style = new ThemeText(9 * unit, 11 * unit, 600, IsMono: true);
         var theme = window.Scope!.Theme;
         var (mark, ink) = (theme[ThemeColor.Signal], theme[ThemeColor.Plate]);
@@ -176,7 +209,7 @@ internal sealed class PictureDrawing
         // An edge that a rounding error puts beside a whole pixel is on it.
         const double tolerance = 1e-6;
         var end = Math.Max(1, Math.Round(window * scale));
-        var first = Math.Clamp(Math.Floor((from * scale) + tolerance), 0, end - 1);
+        var first = Math.Clamp(Math.Min(Math.Floor((from * scale) + tolerance), Math.Ceiling(to * scale) - 1), 0, end - 1);
         return (first, Math.Clamp(Math.Ceiling((to * scale) - tolerance), first + 1, end));
     }
 
