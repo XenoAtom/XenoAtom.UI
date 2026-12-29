@@ -111,8 +111,8 @@
     <p class="text js-only">The page follows its own rules. The plate with the keyboard has light in its seam. The keys and faders are the ones of the design system. When nothing moves, nothing is drawn: the bar at the bottom counts the frames.</p>
   </div>
   <div class="plate c5 stack">
-    <h3>Phase 0 runs on the desktop</h3>
-    <p class="text">A button works with the pointer, the keys and a semantic action, in two skins and three themes. The six questions of the first version of this page are answered.</p>
+    <h3>Phase 0 runs</h3>
+    <p class="text">A button works with the pointer, the keys and a semantic action, in two skins and three themes, on macOS and on Melody. The six questions of the first version of this page are answered.</p>
     <p class="line"><a class="key main" href="#roadmap">See the roadmap</a><a class="key" href="#decisions">See the ten decisions</a></p>
   </div>
 </section>
@@ -1503,7 +1503,7 @@
 
   <div class="plate">
     <ol class="track">
-      <li><span class="num">0</span><h3>Proof</h3><p>One button with its state, the generator, two skins, the scene, two threads, SDL3. On Melody: a plate and a text</p><p class="ends"><b>Ends when</b> the button works with pointer, key and semantic action. <code>Use</code> changes color and drawing. A NativeAOT program has one renderer. Hover costs 0 bytes</p><p><b>Reached</b> on the desktop, tested on macOS. Melody is next</p></li>
+      <li><span class="num">0</span><h3>Proof</h3><p>One button with its state, the generator, two skins, the scene, two threads, SDL3. On Melody: a plate and a text</p><p class="ends"><b>Ends when</b> the button works with pointer, key and semantic action. <code>Use</code> changes color and drawing. A NativeAOT program has one renderer. Hover costs 0 bytes</p><p><b>Reached</b> on macOS, and on Melody in a virtual machine</p></li>
       <li><span class="num">1</span><h3>Core</h3><p>Phases on <code>XenoAtom.Reactive</code>, layout, text, scrolling, popups, motion, test host, inspector</p><p class="ends"><b>Ends when</b> 100,000 random actions give the same tree as a new layout. A form scrolls at the rate of the display while a handler sleeps</p></li>
       <li><span class="num">2</span><h3>Settings</h3><p>Wave 1, three themes, densities, the bridge for screen readers</p><p class="ends"><b>Ends when</b> Settings runs on Windows, macOS, Linux and Melody. A person can use it without a pointer, and another without the screen</p></li>
       <li><span class="num">3</span><h3>System</h3><p>Wave 2, live data, commands, the palette</p><p class="ends"><b>Ends when</b> 100,000 rows and 50 live values cost 0 bytes, on a processor without a GPU too</p></li>
@@ -1553,8 +1553,8 @@
         <tr><td class="num">G2</td><td class="k">Drawing</td><td>Build a <code>TextLayout</code> again in place</td><td><code>LineComposer.cs:108-124</code> makes new arrays for each layout</td><td class="n">3</td></tr>
         <tr><td class="num">G3</td><td class="k">Drawing</td><td>A package on NuGet</td><td>XenoAtom.UI cannot be published before it</td><td class="n">done</td></tr>
         <tr><td class="num">G4</td><td class="k">Graphics</td><td>A choice for a transparent swapchain</td><td><code>SurfaceSwapchain.cs:528-530</code> takes an opaque one first. Shadows and round corners outside of the window need it</td><td class="n">2</td></tr>
-        <tr><td class="num">G5</td><td class="k">Melody</td><td>The same version of XenoAtom.Graphics as Drawing</td><td>1.0.0 there, 1.4.0 in Drawing. One program needs one version. The code of Melody builds with 1.4.0 as it is</td><td class="n">0</td></tr>
-        <tr><td class="num">G6</td><td class="k">Melody</td><td>An sRGB view on <code>MelodySwapchain</code>, the age of an image on <code>PixelSwapchain</code>, no new <code>PixelFrame</code> for each frame</td><td>Blending without a copy, drawing only what changed, 0 bytes</td><td class="n">2</td></tr>
+        <tr><td class="num">G5</td><td class="k">Melody</td><td>The same version of XenoAtom.Graphics as Drawing</td><td>1.0.0 there, 1.4.0 in Drawing. One program needs one version, as soon as an app of XenoAtom.UI draws with the GPU there. The code of Melody builds with 1.4.0 as it is</td><td class="n">2</td></tr>
+        <tr><td class="num">G6</td><td class="k">Melody</td><td>An sRGB view on <code>MelodySwapchain</code>, and an image from it without a wait. A message to the display that allocates nothing</td><td>Blending without a copy, a window thread that never stops, and 0 bytes: each frame allocates 910 today, and 610 of them are the message</td><td class="n">2</td></tr>
         <tr><td class="num">G7</td><td class="k">macOS</td><td>The Vulkan driver inside the app</td><td>Users do not have the Vulkan SDK</td><td class="n">2</td></tr>
       </tbody>
     </table></div>
