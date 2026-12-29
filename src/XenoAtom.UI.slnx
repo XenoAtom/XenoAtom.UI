@@ -14,6 +14,12 @@
     <File Path="global.json" />
     <File Path="Library.props" />
   </Folder>
+  <Folder Name="/samples/">
+    <File Path="../samples/Directory.Build.props" />
+    <File Path="../samples/Directory.Build.targets" />
+    <File Path="../samples/Directory.Packages.props" />
+    <Project Path="../samples/Counter/Counter.csproj" />
+  </Folder>
   <Project Path="XenoAtom.UI.Sdl.Tests/XenoAtom.UI.Sdl.Tests.csproj" />
   <Project Path="XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" />
   <Project Path="XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" />
