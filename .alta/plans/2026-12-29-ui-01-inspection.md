@@ -46,7 +46,7 @@ public sealed class AppInspector
     public VisualDetails GetDetails(NodeRef target);                  // Type, layout, styles, renderer, properties
     public IReadOnlyList<CommandInfo> GetCommands(NodeRef window);    // With plan 6: names, keys, can it run?
     public void SetProperty(NodeRef target, string property, PropertyEdit edit);
-    public bool Perform(NodeRef target, SemanticActions action, string? value);
+    public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin);
     public PictureResult Render(in PictureRequest request);           // Bitmap, frame, origin, scale
     public Task<PictureResult> RenderAsync(PictureRequest request, CancellationToken cancellationToken = default);
 
@@ -87,7 +87,7 @@ public readonly record struct PictureRequest
 - [ ] `UINode` replaces `SemanticNode` in `GetSemanticTree`, `TestNode`, `Find` and their tests. How a visual describes itself and how names merge stays.
 - [ ] `NodeRef` and `Visual.Id`. Two equal ids in a window are reported. The lookup by number knows only what is in a tree, so it keeps nothing alive.
 - [ ] `UISnapshot` of both trees: frame, window, focus, help and errors. It has limits, tells what it left out, and how many items a list has. A signal after each turn that changed something, also when nothing was drawn.
-- [ ] `Perform` runs an action that the node offers, with its value and where it comes from. A node that is gone, disabled, or behind a dialog refuses it.
+- [ ] `Perform` runs an action that the node offers. A node that is gone, disabled, or behind a dialog refuses it. `ActionOrigin` says who asks: a test, an agent or a screen reader. It can carry a number with which the window system vouches that a person has just pressed a key for it. Without this number the action is `IsFromProgram`.
 - [ ] **Roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**. Plan 11 maps them to AccessKit (`Press` → `Click`).
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
   - Values: text, a number with its range and step, a selection, a position such as "3 of 100,000".
