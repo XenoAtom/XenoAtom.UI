@@ -22,24 +22,39 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
     /// <summary>Creates the model of a property, or <see langword="null"/> when it is not shown.</summary>
     public static VisitedPropertyModel? Create(IPropertySymbol property, Compilation compilation, CancellationToken cancellationToken)
     {
-        // What is not public belongs to the inside of a control. For a public one the binding knows whether the setter is public too.
-        if (property is not { IsStatic: false, DeclaredAccessibility: Accessibility.Public, GetMethod.DeclaredAccessibility: Accessibility.Public, SetMethod: not null })
+        if (!IsShown(property))
         {
             return null;
-        }
-
-        // The base class shows it already.
-        for (var overridden = property.OverriddenProperty; overridden is not null; overridden = overridden.OverriddenProperty)
-        {
-            if (overridden.GetAttributes().Any(static attribute => attribute.AttributeClass is { Name: "BindableAttribute" } type && type.ContainingNamespace.ToDisplayString() == "XenoAtom.Reactive"))
-            {
-                return null;
-            }
         }
 
         return VisitedTypeModel.Create(property.ContainingType, compilation, cancellationToken) is { } model
             ? new VisitedPropertyModel(model, property.Name, GetText(property.Type))
             : null;
+    }
+
+    /// <summary>Gets whether the class of a property gets the method because of it.</summary>
+    public static bool IsShown(IPropertySymbol property)
+    {
+        // What is not public belongs to the inside of a control. For a public one the binding knows whether the setter is public too.
+        if (property is not { IsStatic: false, DeclaredAccessibility: Accessibility.Public, GetMethod.DeclaredAccessibility: Accessibility.Public, SetMethod: not null }
+            || !IsBindable(property))
+        {
+            return false;
+        }
+
+        // The base class shows it already.
+        for (var overridden = property.OverriddenProperty; overridden is not null; overridden = overridden.OverriddenProperty)
+        {
+            if (IsBindable(overridden))
+            {
+                return false;
+            }
+        }
+
+        return true;
+
+        static bool IsBindable(IPropertySymbol property) => property.GetAttributes()
+            .Any(static attribute => attribute.AttributeClass is { Name: "BindableAttribute" } type && type.ContainingNamespace.ToDisplayString() == "XenoAtom.Reactive");
     }
 
     private static string GetText(ITypeSymbol type)
@@ -58,6 +73,7 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
         var method = type switch
         {
             { TypeKind: TypeKind.Enum } => "Enum",
+            ITypeParameterSymbol { HasValueTypeConstraint: true } parameter when GetConstraints(parameter, []).Any(static constraint => constraint.SpecialType == SpecialType.System_Enum) => "Enum",
             { SpecialType: not SpecialType.System_Char } when IsOfItself(type, "INumberBase", "System.Numerics") => "Number",
             _ when IsOfItself(type, "IParsable", "System") => "Parsable",
             _ => "DisplayOnly",
@@ -120,7 +136,7 @@ internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string>
         }
 
         modifiers = GetModifiers(type.BaseType, compilation);
-        return modifiers is null ? null : Create(type, modifiers, callsBase: true);
+        return modifiers is null ? null : Create(type, modifiers, callsBase: !IsBaseAbstract(type.BaseType));
     }
 
     private static VisitedTypeModel Create(INamedTypeSymbol type, string modifiers, bool callsBase)
@@ -164,6 +180,25 @@ internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string>
 
         // Not a visual.
         return null;
+    }
+
+    /// <summary>Gets whether the method of the base class has no code, and no class between gets one from this generator.</summary>
+    private static bool IsBaseAbstract(INamedTypeSymbol? baseType)
+    {
+        for (var current = baseType; current is not null; current = current.BaseType)
+        {
+            if (FindMethod(current) is { } method)
+            {
+                return method.IsAbstract;
+            }
+
+            if (current.GetMembers().OfType<IPropertySymbol>().Any(static property => VisitedPropertyModel.IsShown(property)))
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private static bool SeesInternals(IAssemblySymbol assembly, IAssemblySymbol from)

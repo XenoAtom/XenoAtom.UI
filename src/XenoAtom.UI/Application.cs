@@ -83,6 +83,9 @@ public sealed class Application
     /// <summary>Gets the theme of the application. A window or a visual can use another one.</summary>
     public Theme Theme => Scope.Theme;
 
+    /// <summary>Called at the end of a turn, before <see cref="TurnEnded"/>: each scene has all that has changed. Who listens must not throw.</summary>
+    internal event Action? SceneIsReady;
+
     /// <summary>Called after a turn in which something ran.</summary>
     internal event Action? TurnEnded;
 
@@ -303,7 +306,21 @@ public sealed class Application
     /// <summary>Gets a number for a visual that comes into a window for the first time.</summary>
     internal int TakeNumber() => ++_lastNumber;
 
-    internal void EndTurn() => TurnEnded?.Invoke();
+    internal void EndTurn()
+    {
+        SceneIsReady?.Invoke();
+        foreach (var handler in Delegate.EnumerateInvocationList(TurnEnded))
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception exception) when (Report(exception))
+            {
+                // The others hear of the turn too.
+            }
+        }
+    }
 
     /// <summary>Tells the application about an exception.</summary>
     /// <returns>Whether the application goes on.</returns>
@@ -331,6 +348,7 @@ public sealed class Application
         foreach (var window in _windows)
         {
             _windowLoop.Post(window.View!.Destroy);
+            window.Frames = null;
         }
 
         _windows.Clear();

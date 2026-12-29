@@ -15,6 +15,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
+| `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
 No test needs a display or a GPU. Those of `XenoAtom.UI.Sdl` use the driver of SDL without a display.
 
@@ -28,6 +29,35 @@ The project uses the async methods of the .NET 11 runtime, and not the state mac
 > ```sh
 > dotnet build -c Release -p:UIRuntimeAsync=false
 > ```
+
+## The random test
+
+`RandomTests` changes a window at random, and compares it with a new app that starts with the same state. A difference means that an update was forgotten. The message has the shortest list of actions that shows it. A push runs 5,000 actions. This runs 100,000 others, and another second number gives others again:
+
+```sh
+XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTests
+```
+
+A new panel, structure or property belongs into `RandomWorld.cs`.
+
+## Benchmarks
+
+```sh
+dotnet run --project XenoAtom.UI.Benchmarks -c Release
+```
+
+*Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-29, while other programs were busy.
+
+| Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
+| :--- | ---: | ---: | ---: | ---: |
+| One text, same size | 3 µs | 137 µs | 155 µs | 1,008 bytes |
+| One text, another height | 423 µs | 148 µs | 585 µs | 0 |
+| Another width of the window | 432 µs | 188 µs | 819 µs | 0 |
+| Another theme | 5.6 ms | 0.2 ms | 6.7 ms | 0 |
+| 1,000 rows of 4 visuals come, or go | 3.9 ms | 3 µs | 13.6 ms | 12.7 MB |
+| One row of 1,000 moves | 1.0 ms | 0.2 ms | 1.3 ms | 221 bytes |
+
+The 1,008 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
 
 ## NativeAOT
 

@@ -345,7 +345,6 @@ public abstract partial class Visual : DispatcherObject
     private protected void Detach()
     {
         Window!.Forget(this);
-        NodeVersion++;
         OnDetached();
         for (var i = 0; i < _children.Count; i++)
         {
@@ -367,6 +366,10 @@ public abstract partial class Visual : DispatcherObject
         _measures.Clear();
         _arrange!.Dispose();
         _arrange = null;
+
+        // Code of the application, which ran since the start, can have asked for the number again.
+        Window.ForgetNumber(this);
+        NodeVersion++;
         (Window, Scope, Depth) = (null, null, 0);
     }
 

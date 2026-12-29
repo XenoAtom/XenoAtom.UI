@@ -49,6 +49,7 @@ if (picture.IsReady)
 - **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window.
 - **Scale:** text and shapes are drawn again, so they are sharp with each scale.
 - **`ShowNumbers`** puts a frame and the number of its visual around each node.
+- **Secrets are covered**, because a password box can show its text for a moment. `ShowSecrets` turns this off, for a test of its look.
 - **`BitmapComparison`** compares two pictures, see [Testing](testing.md).
 
 ## Details and properties

@@ -115,6 +115,8 @@ public sealed partial class TextBlock : Visual
 
     private TextLayout GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
     {
+        // A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.
+        maxWidth += RoundingTolerance / Window!.Scale;
         if (_newest is { } newest && newest.AreFor(text, style, maxWidth))
         {
             return newest.Layout;
