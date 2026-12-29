@@ -147,8 +147,8 @@ public sealed class RandomTests
 
             void Write(Visual visual, int depth)
             {
-                tree.Append(' ', depth * 2).Append(CultureInfo.InvariantCulture, $"{visual.GetType().Name} {visual.Position} {visual.Size} {(visual.IsVisible ? "" : "hidden")}").AppendLine();
-                if (visual.IsVisible)
+                tree.Append(' ', depth * 2).Append(CultureInfo.InvariantCulture, $"{visual.GetType().Name} {visual.Position} {visual.Size} {(visual.IsCollapsed ? "collapsed" : "")}").AppendLine();
+                if (!visual.IsCollapsed)
                 {
                     foreach (var child in visual.UntrackedChildren)
                     {
