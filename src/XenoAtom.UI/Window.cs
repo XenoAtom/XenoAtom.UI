@@ -195,7 +195,7 @@ public sealed partial class Window : Visual
         _isSceneInvalid = false;
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
-        Group.AddTo(scene);
+        Group.AddTo(scene, default);
         view.Publish();
         Frames?.Published(SceneNumber);
     }
