@@ -88,7 +88,7 @@ public sealed class FrameLog
 
     /// <summary>What the UI thread did for a scene. Times are those of the clock.</summary>
     private readonly record struct SceneEntry(
-        long Scene, long End, TimeSpan Time, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes);
+        long Scene, long End, TimeSpan Time, TimeSpan MeasureTime, TimeSpan ArrangeTime, TimeSpan RecordTime, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes);
 
     /// <summary>What the window thread did for a frame.</summary>
     private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, long AllocatedBytes, bool IsShown);
@@ -136,6 +136,13 @@ public sealed class FrameLog
         private TimeSpan _updateTime;
         private long _allocatedBeforeUpdate;
 
+        // What runs, since when, and how long each step took until now.
+        private Step _step;
+        private long _stepStart;
+        private TimeSpan _measureTime;
+        private TimeSpan _arrangeTime;
+        private TimeSpan _recordTime;
+
         // Of the window thread, for the frame that it draws.
         private long _scene;
         private long _drawStart;
@@ -149,17 +156,21 @@ public sealed class FrameLog
             (_rounds, _measured, _arranged, _recorded, _groups) = (0, 0, 0, 0, 0);
             (_hasArranged, _hasUpdate) = (false, false);
             _allocatedBeforeUpdate = GC.GetAllocatedBytesForCurrentThread();
-            _updateStart = owner.Clock.GetTimestamp();
+            _updateStart = _stepStart = owner.Clock.GetTimestamp();
+            _step = Step.Other;
+            (_measureTime, _arrangeTime, _recordTime) = (default, default, default);
         }
 
         public override void EndUpdate()
         {
-            _updateTime = owner.Clock.GetElapsedTime(_updateStart, owner.Clock.GetTimestamp());
+            Enter(Step.Other);
+            _updateTime = owner.Clock.GetElapsedTime(_updateStart, _stepStart);
             _hasUpdate = true;
         }
 
         public override void Measured(bool isAsked)
         {
+            Enter(Step.Measure);
             if (_rounds == 0 || _hasArranged && !isAsked)
             {
                 _rounds++;
@@ -171,6 +182,7 @@ public sealed class FrameLog
 
         public override void Arranged(Visual visual)
         {
+            Enter(Step.Arrange);
             _rounds = Math.Max(_rounds, 1);
             _hasArranged = true;
 
@@ -178,7 +190,11 @@ public sealed class FrameLog
             _arranged += visual.UntrackedChildren.IsEmpty ? 0 : 1;
         }
 
-        public override void Recorded() => _recorded++;
+        public override void Recorded()
+        {
+            Enter(Step.Record);
+            _recorded++;
+        }
 
         public override void Added() => _groups++;
 
@@ -191,7 +207,7 @@ public sealed class FrameLog
             }
 
             var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBeforeUpdate;
-            _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _rounds, _measured, _arranged, _recorded, _groups, allocated));
+            _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated));
         }
 
         public override void BeginFrame(long scene)
@@ -260,10 +276,39 @@ public sealed class FrameLog
             }
         }
 
+        /// <summary>Ends the step that ran. The runs come in the order of the steps, so the clock is read a few times for an update, and not for each run.</summary>
+        private void Enter(Step step)
+        {
+            if (step == _step && step != Step.Other)
+            {
+                return;
+            }
+
+            var now = owner.Clock.GetTimestamp();
+            var time = owner.Clock.GetElapsedTime(_stepStart, now);
+            switch (_step)
+            {
+                case Step.Measure:
+                    _measureTime += time;
+                    break;
+                case Step.Arrange:
+                    _arrangeTime += time;
+                    break;
+                case Step.Record:
+                    _recordTime += time;
+                    break;
+            }
+
+            (_step, _stepStart) = (step, now);
+        }
+
         private static UpdateStatistics Describe(in SceneEntry entry) => new()
         {
             Scene = entry.Scene,
             Time = entry.Time,
+            MeasureTime = entry.MeasureTime,
+            ArrangeTime = entry.ArrangeTime,
+            RecordTime = entry.RecordTime,
             Rounds = entry.Rounds,
             Measured = entry.Measured,
             Arranged = entry.Arranged,
@@ -322,6 +367,14 @@ public sealed class FrameLog
             }
 
             return count;
+        }
+
+        private enum Step
+        {
+            Other,
+            Measure,
+            Arrange,
+            Record,
         }
 
         private delegate TResult Getter<T, out TResult>(in T entry);

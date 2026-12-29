@@ -13,6 +13,18 @@ public readonly record struct UpdateStatistics
     /// <summary>Gets the time for measuring, arranging and recording this window.</summary>
     public TimeSpan Time { get; init; }
 
+    /// <summary>Gets the part of <see cref="Time"/> for measuring.</summary>
+    public TimeSpan MeasureTime { get; init; }
+
+    /// <summary>
+    /// Gets the part of <see cref="Time"/> for arranging. When a visual is measured in the middle of it, the time until the next one is arranged belongs to
+    /// <see cref="MeasureTime"/>.
+    /// </summary>
+    public TimeSpan ArrangeTime { get; init; }
+
+    /// <summary>Gets the part of <see cref="Time"/> for recording what is drawn.</summary>
+    public TimeSpan RecordTime { get; init; }
+
     /// <summary>Gets how often layout began. More than 1 means that a visual was measured again because of what was arranged.</summary>
     public int Rounds { get; init; }
 
