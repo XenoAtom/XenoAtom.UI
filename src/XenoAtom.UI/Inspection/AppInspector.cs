@@ -104,7 +104,7 @@ public sealed class AppInspector
     /// <param name="target">The visual.</param>
     /// <param name="action">One of its <see cref="UINode.Actions"/>.</param>
     /// <param name="origin">Who asks.</param>
-    /// <returns>Whether it was done. It is not when the visual has left its window, cannot be used now, or refuses.</returns>
+    /// <returns>Whether it was done. It is not when the visual has left its window, is behind a dialog, cannot be used now, or refuses.</returns>
     /// <exception cref="ArgumentException">The visual does not have this action, or the action needs a value.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool Perform(NodeRef target, SemanticActions action, in ActionOrigin origin) => Perform(target, action, value: null, origin);
@@ -114,7 +114,7 @@ public sealed class AppInspector
     /// <param name="action">One of its <see cref="UINode.Actions"/>.</param>
     /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>.</param>
     /// <param name="origin">Who asks.</param>
-    /// <returns>Whether it was done. It is not when the visual has left its window, cannot be used now, or refuses, for example because of the value.</returns>
+    /// <returns>Whether it was done. It is not when the visual has left its window, is behind a dialog, cannot be used now, or refuses, for example because of the value.</returns>
     /// <exception cref="ArgumentException">The visual does not have this action, or the value is missing or not expected.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin)
@@ -139,7 +139,8 @@ public sealed class AppInspector
             throw new ArgumentException($"{visual} does not have the action {action}.", nameof(action));
         }
 
-        return visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && visual.OnAction(new SemanticRequest(action, value, origin));
+        return visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && !visual.Window!.IsBehindModalLayer(visual)
+            && visual.OnAction(new SemanticRequest(action, value, origin));
     }
     /// <summary>Tells what a developer asks about one visual.</summary>
     /// <param name="target">The visual.</param>

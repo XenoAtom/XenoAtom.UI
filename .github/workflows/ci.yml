@@ -39,3 +39,9 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: received
+          path: src/**/*.received.* # the trees and pictures that differ. Nothing accepts them here
+          if-no-files-found: ignore

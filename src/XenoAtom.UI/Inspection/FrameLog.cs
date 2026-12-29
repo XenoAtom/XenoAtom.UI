@@ -323,6 +323,9 @@ public sealed class FrameLog
         {
             Scene = next.Scene,
             Time = sum.Time + next.Time,
+            MeasureTime = sum.MeasureTime + next.MeasureTime,
+            ArrangeTime = sum.ArrangeTime + next.ArrangeTime,
+            RecordTime = sum.RecordTime + next.RecordTime,
             Rounds = sum.Rounds + next.Rounds,
             Measured = sum.Measured + next.Measured,
             Arranged = sum.Arranged + next.Arranged,

@@ -43,6 +43,12 @@ public sealed record ApplicationInfo
     /// <summary>Gets the version, or <see langword="null"/>.</summary>
     public string? Version { get; init; }
 
+    /// <summary>
+    /// Gets whether a <see cref="Controls.Component"/> that fails shows this in its place, so that the rest of the window works. By default
+    /// <see langword="true"/>. Without it, such an exception is like one of a handler, see <see cref="Application.Failed"/>. A test wants this.
+    /// </summary>
+    public bool ShowsFailedParts { get; init; } = true;
+
     /// <summary>Gets the only clock of the application: input, timers, motion and frames use it. By default the one of the system.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     public TimeProvider TimeProvider

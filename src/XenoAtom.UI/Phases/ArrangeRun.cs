@@ -31,7 +31,13 @@ internal sealed class ArrangeRun(Visual visual) : Run
         visual.ForgetAnswersFor(MeasureRun.ArrangeAsker);
         if (visual.IsVisible)
         {
-            visual.ArrangeChildren(new ArrangeContext(visual));
+            try
+            {
+                visual.ArrangeChildren(new ArrangeContext(visual));
+            }
+            catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+            {
+            }
         }
     }
 
