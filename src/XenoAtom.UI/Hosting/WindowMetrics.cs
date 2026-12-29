@@ -8,4 +8,14 @@ namespace XenoAtom.UI.Hosting;
 /// <param name="Size">The size of the content in units.</param>
 /// <param name="Pixels">The same in pixels of the display.</param>
 /// <param name="Scale">The pixels in one unit.</param>
-public readonly record struct WindowMetrics(SizeF64 Size, Size32 Pixels, double Scale);
+public readonly record struct WindowMetrics(SizeF64 Size, Size32 Pixels, double Scale)
+{
+    /// <summary>
+    /// Gets a number of the platform. The framework gives it back in <see cref="WindowFrame.Metrics"/>, so a compositor knows for which size a frame was
+    /// made.
+    /// </summary>
+    public long Number { get; init; }
+
+    /// <summary>Gets where the platform has put a popup, from the upper left corner of the content of its owner, in units.</summary>
+    public PointF64 PlaceInOwner { get; init; }
+}

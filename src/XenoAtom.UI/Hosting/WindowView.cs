@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>
 /// The side of a window that lives on the window thread. It draws the newest scene, and says what is under the pointer in the scene that the user sees.
 /// </summary>
-internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request) : IWindowSink
+internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner) : IWindowSink
 {
     // How long a window that is resized waits for its content. This is the time of a frame at 60 Hz.
     private static readonly TimeSpan s_resizePatience = TimeSpan.FromMilliseconds(16);
@@ -18,9 +18,25 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private readonly PictureRecorder _frame = new();
     private readonly AutoResetEvent _published = new(false);
     private IPlatformWindow? _platformWindow;
+    private long _sentMetrics;
+    private long _frameId;
+
     private bool _hasScene;
     private bool _isDrawing;
-    private long _sentMetrics;
+
+    // What the window shows is old.
+    private bool _isStale;
+
+    // Nobody can see the window.
+    private bool _isHidden;
+
+    // The platform has said that a frame has no use now, and will tell when it has.
+    private bool _isRefused;
+
+    // There is no image for a frame until the next FrameDue.
+    private bool _waitsForFrame;
+    private bool _isFrameRequested;
+    private bool _isSecondTry;
 
     // The last event of the pointer. While the pointer rests, another visual can come under it.
     private InputEvent _pointer;
@@ -33,15 +49,49 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Gets or sets the number of the metrics that the UI thread knows. Only the UI thread uses it.</summary>
     public long MetricsVersion { get; set; }
 
-    /// <summary>Gets whether the window does not show its scene yet.</summary>
-    public bool NeedsFrame { get; private set; }
+    /// <summary>Gets or sets the metrics that the UI thread knows. Only the UI thread uses it.</summary>
+    public WindowMetrics Metrics { get; set; }
+
+    /// <summary>Gets whether the window can show a newer frame now.</summary>
+    public bool NeedsFrame => _isStale && _hasScene && !_isHidden && !_isRefused && !_waitsForFrame;
+
+    /// <summary>
+    /// Gets or sets whether something moves without the UI thread. Then the window asks for one frame after the other. Only the window thread uses it.
+    /// </summary>
+    public bool IsMoving
+    {
+        get;
+        set
+        {
+            field = value;
+            AskForMotion();
+        }
+    }
+
+    /// <summary>Gets when the frame that is drawn now will be seen.</summary>
+    public FrameTiming Timing { get; private set; }
+
+    /// <summary>Gets or sets who wants to know when each frame was seen. The window thread calls it.</summary>
+    public Action<long, FrameTiming>? FrameWasShown { get; set; }
 
     /// <summary>Creates the window. Its first scene makes it visible.</summary>
     public void Create()
     {
-        _platformWindow = windows.Platform.Create(request, this);
+        try
+        {
+            _platformWindow = windows.Platform.Create(GetRequest(), this);
+        }
+        catch (Exception exception)
+        {
+            ui.Post(() => window.FailToOpen(this, exception));
+            return;
+        }
+
         windows.Add(this);
-        Resized(_platformWindow.Metrics);
+        if (_platformWindow.Metrics is { } metrics)
+        {
+            Resized(metrics);
+        }
     }
 
     public void Destroy()
@@ -71,21 +121,55 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         windows.Platform.Wake();
     }
 
-    /// <summary>Called on the UI thread.</summary>
-    public void SetTitle(string title)
+    /// <summary>Called on the UI thread, when the application wants another title, icon or limit of the size.</summary>
+    public void Update(WindowRequest newRequest) => windows.Post(() =>
     {
-        if (title != request.Title)
-        {
-            request = request with { Title = title };
-            windows.Post(() => _platformWindow?.SetTitle(title));
-        }
-    }
+        request = newRequest;
+        _platformWindow?.Update(GetRequest());
+    });
+
+    /// <summary>Called on the UI thread.</summary>
+    public void SetState(WindowState state) => windows.Post(() => _platformWindow?.SetState(state));
+
+    /// <summary>Called on the UI thread.</summary>
+    public void Activate() => windows.Post(() => _platformWindow?.Activate());
+
+    public void SetResponding(bool isResponding) => _platformWindow?.SetResponding(isResponding);
 
     public void Resized(in WindowMetrics metrics)
     {
         ui.Post(new UIMessage(this, UIMessageKind.Resized) { Metrics = metrics, MetricsVersion = ++_sentMetrics });
-        NeedsFrame = _hasScene;
+        _isStale = true;
+        _isRefused = false;
     }
+
+    public void StateChanged(WindowState state)
+    {
+        ui.Post(new UIMessage(this, UIMessageKind.StateChanged) { State = state });
+        var isHidden = (state & WindowState.Hidden) != 0;
+        if (isHidden || _isHidden)
+        {
+            // A request ends when the window is hidden.
+            (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
+        }
+
+        (_isHidden, _isRefused) = (isHidden, false);
+        AskForMotion();
+    }
+
+    public void FrameDue(in FrameTiming timing)
+    {
+        if (!_isFrameRequested)
+        {
+            return;
+        }
+
+        (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
+        Timing = timing;
+        _isStale |= IsMoving;
+    }
+
+    public void FrameShown(long frameId, in FrameTiming timing) => FrameWasShown?.Invoke(frameId, timing);
 
     public void Input(in InputEvent input)
     {
@@ -95,14 +179,24 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
-        _hasPointer = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
-        _pointer = input with { Target = _hasPointer ? Scenes.Front.HitTest(input.Position) : 0 };
-        ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
+        var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
+        var pointer = input with { Target = isOver ? Scenes.Front.HitTest(input.Position) : 0 };
+        ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
+        if (input.PointerKind == PointerKind.Mouse)
+        {
+            (_hasPointer, _pointer) = (isOver, pointer);
+        }
     }
 
-    public void CloseRequested() => ui.Post(new UIMessage(this, UIMessageKind.CloseRequested));
+    public void TextInput(in TextInputEvent input) => ui.Post(new UIMessage(this, UIMessageKind.TextInput) { Text = input });
 
-    public void Exposed() => NeedsFrame = _hasScene;
+    public void CloseRequested(CloseReason reason) => ui.Post(new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason });
+
+    public void Exposed()
+    {
+        _isStale = true;
+        _isRefused = false;
+    }
 
     public void DrawNow()
     {
@@ -117,10 +211,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         else
         {
-            var start = Environment.TickCount64;
+            var start = windows.TimeProvider.GetTimestamp();
             while (GetNewestMetrics() < _sentMetrics)
             {
-                var rest = s_resizePatience - TimeSpan.FromMilliseconds(Environment.TickCount64 - start);
+                var rest = s_resizePatience - windows.TimeProvider.GetElapsedTime(start);
                 if (rest <= TimeSpan.Zero || !_published.WaitOne(rest))
                 {
                     break;
@@ -128,6 +222,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
         }
 
+        // The system waits for this frame, so it is worth a try also when there was no image before.
+        _waitsForFrame = false;
         Draw();
     }
 
@@ -167,14 +263,63 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 }
             }
 
-            NeedsFrame = false;
-            NeedsFrame |= platformWindow.Present(_frame, scene.Background) == PresentResult.Again;
+            _isStale = false;
+            AskForMotion();
+            Handle(platformWindow.Present(new WindowFrame
+            {
+                Picture = _frame,
+                Background = scene.Background,
+                Metrics = scene.Metrics,
+                FrameId = ++_frameId,
+                WantsShown = FrameWasShown is not null,
+            }));
         }
         finally
         {
             _isDrawing = false;
         }
     }
+
+    private void Handle(PresentResult result)
+    {
+        switch (result)
+        {
+            case PresentResult.Shown:
+                _isSecondTry = false;
+                break;
+            case PresentResult.Again when !_isSecondTry:
+                _isStale = _isSecondTry = true;
+                break;
+            case PresentResult.Again or PresentResult.Later:
+                _isStale = _waitsForFrame = true;
+                RequestFrame();
+                break;
+            case PresentResult.Hidden:
+                _isStale = _isRefused = true;
+                _isFrameRequested = _isSecondTry = false;
+                break;
+        }
+    }
+
+    /// <summary>Asks for the next frame of something that moves, when somebody can see it.</summary>
+    private void AskForMotion()
+    {
+        if (IsMoving && _hasScene && !_isHidden && !_isRefused)
+        {
+            RequestFrame();
+        }
+    }
+
+    private void RequestFrame()
+    {
+        if (!_isFrameRequested && _platformWindow is { } platformWindow)
+        {
+            _isFrameRequested = true;
+            platformWindow.RequestFrame();
+        }
+    }
+
+    private WindowRequest GetRequest() => request with { Owner = owner?._platformWindow };
 
     private long GetNewestMetrics()
     {
@@ -190,10 +335,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         _hasScene = true;
-        NeedsFrame = true;
+        _isStale = true;
         if (_hasPointer && Scenes.Front.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
-            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Button = PointerButton.None, Target = target };
+            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Button = PointerButton.None, Scroll = default, Target = target };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
         }
     }

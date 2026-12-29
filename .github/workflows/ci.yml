@@ -11,6 +11,29 @@ on:
   pull_request:
 
 jobs:
+  # The other job tests on Linux, and publishes. This one only tests, on the two other systems.
+  test:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ 'windows-latest', 'macos-latest' ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build
+
   build:
     permissions:
       id-token: write # NuGet trusted publishing

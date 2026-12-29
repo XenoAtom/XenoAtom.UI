@@ -19,7 +19,9 @@ namespace XenoAtom.UI;
 public sealed partial class Window : Visual
 {
     private GroupRun? _groups;
-    private Run? _titleRun;
+    private Run? _requestRun;
+    private RunQueue? _queue;
+    private WindowRequest _request;
     private bool _isSceneInvalid;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
@@ -50,8 +52,7 @@ public sealed partial class Window : Visual
     }
 
     /// <summary>Gets whether this is the window with which the user works.</summary>
-    [Bindable]
-    public partial bool IsActive { get; private set; }
+    public bool IsActive => (State & WindowState.Active) != 0;
 
     /// <summary>Gets the pixels of the display in one unit.</summary>
     [Bindable]
@@ -60,7 +61,8 @@ public sealed partial class Window : Visual
     /// <summary>Gets the application, while the window is open.</summary>
     public Application? Application { get; private set; }
 
-    internal RunQueue Queue => Application!.Queue;
+    /// <summary>Gets the runs of this window. While nobody can see it, they wait.</summary>
+    internal RunQueue Queue => _queue!;
 
     /// <summary>Gets the number of the last scene that the window thread has got, or 0.</summary>
     internal long SceneNumber { get; private set; }
@@ -70,13 +72,6 @@ public sealed partial class Window : Visual
 
     /// <summary>Gets the window on the other side.</summary>
     internal WindowView? View { get; private set; }
-
-    /// <summary>Closes the window. When it was the last one, the application ends.</summary>
-    public void Close()
-    {
-        VerifyAccess();
-        Application?.Remove(this);
-    }
 
     /// <summary>Describes what is in the window, as a screen reader or a test sees it.</summary>
     /// <returns>The nodes. The first one is the window. <see cref="AppInspector.Capture"/> gives more than this.</returns>
@@ -108,6 +103,7 @@ public sealed partial class Window : Visual
     {
         Application = application;
         View = view;
+        _queue = application.CreateQueue();
         try
         {
             Attach(this, 0, application.Scope);
@@ -120,18 +116,18 @@ public sealed partial class Window : Visual
 
         _groups = new GroupRun(this);
         Queue.Enqueue(_groups);
-        _titleRun = Queue.Add(() => View?.SetTitle(Title));
+        _requestRun = application.Queue.Add(SendRequest);
     }
 
     /// <summary>Lets the visuals go. After this the window can be opened again.</summary>
     internal void Leave()
     {
         _groups?.Dispose();
-        _titleRun?.Dispose();
-        (_groups, _titleRun) = (null, null);
+        _requestRun?.Dispose();
+        (_groups, _requestRun) = (null, null);
         Detach();
         (Application, View) = (null, null);
-        IsActive = false;
+        LeaveHosting();
     }
 
     internal void Resize(in WindowMetrics metrics)
@@ -150,17 +146,28 @@ public sealed partial class Window : Visual
         Application?.Loop.RequestFrame();
     }
 
-    /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
-    internal void Publish()
+    /// <summary>Lays out and records what has changed, when somebody can see it.</summary>
+    internal void Frame()
     {
-        if (!_isSceneInvalid || Group is null || View is not { } view || view.MetricsVersion == 0)
+        if (CanFrame)
+        {
+            ReleaseHidden();
+            Queue.Flush();
+            Publish();
+        }
+    }
+
+    /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
+    private void Publish()
+    {
+        if (!_isSceneInvalid || Group is null || View is not { } view)
         {
             return;
         }
 
         _isSceneInvalid = false;
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.MetricsVersion, ++SceneNumber);
+        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
         Group.AddTo(scene);
         view.Publish();
     }

@@ -18,4 +18,10 @@ public enum PointerButton
 
     /// <summary>The button for a menu.</summary>
     Right,
+
+    /// <summary>The button that goes back.</summary>
+    Back,
+
+    /// <summary>The button that goes forward.</summary>
+    Forward,
 }

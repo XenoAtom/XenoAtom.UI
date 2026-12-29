@@ -9,7 +9,7 @@ using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
 
-/// <summary>Windows and events of SDL. It starts SDL when it is used for the first time, because only then it is on the window thread.</summary>
+/// <summary>Windows and events of SDL.</summary>
 internal sealed partial class SdlPlatform : IWindowPlatform
 {
     private readonly List<SdlWindow> _windows = [];
@@ -21,6 +21,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private int _threadId;
     private volatile bool _isStarted;
     private int _isWoken;
+    private IPlatformSink? _sink;
 
     public SdlPlatform(WindowSurfaces surfaces)
     {
@@ -30,9 +31,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public WindowSurfaces Surfaces { get; }
 
+    // With X11 and on Windows, SDL does not know when a window is covered.
+    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | (SDL.GetCurrentVideoDriver() is "cocoa" or "wayland" ? PlatformFeatures.Covered : 0);
+
+    public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
+
+    public IPlatformLauncher Launcher { get; } = new SdlLauncher();
+
+    /// <summary>Gets the time on the clock of the application.</summary>
+    public TimeSpan Now => ApplicationInfo.GetTime(_sink!.TimeProvider);
+
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
-        Start();
+        if (request.Kind != WindowKind.Normal)
+        {
+            throw new PlatformNotSupportedException("Popups have no window of their own yet.");
+        }
+
         var window = new SdlWindow(this, request, sink);
         _windows.Add(window);
         return window;
@@ -42,18 +57,20 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public void Wait(bool mayBlock)
     {
-        Start();
         var isWoken = TakeWake();
         if (mayBlock && !isWoken)
         {
-            SdlException.Check(SDL.WaitEvent(out var first));
-            TakeWake();
-            Handle(first);
+            WaitForEvent();
         }
 
         while (SDL.PollEvent(out var next))
         {
             Handle(next);
+        }
+
+        foreach (var window in _windows)
+        {
+            window.TellFrameDue();
         }
 
         if (_watchFailure is { } failure)
@@ -89,15 +106,33 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
-    private bool TakeWake() => Interlocked.Exchange(ref _isWoken, 0) != 0;
-
-    private void Start()
+    /// <summary>Waits for an event, or until it is time for a frame of a window.</summary>
+    private void WaitForEvent()
     {
-        if (_isStarted)
+        TimeSpan? due = null;
+        foreach (var window in _windows)
         {
-            return;
+            due = window.FrameDueAt is { } next && !(due < next) ? next : due;
         }
 
+        if (due is not { } time)
+        {
+            SdlException.Check(SDL.WaitEvent(out var e));
+            TakeWake();
+            Handle(e);
+        }
+        else if (time - Now is var rest && rest > TimeSpan.Zero && SDL.WaitEventTimeout(out var e, (int)Math.Min(Math.Ceiling(rest.TotalMilliseconds), 1000)))
+        {
+            TakeWake();
+            Handle(e);
+        }
+    }
+
+    private bool TakeWake() => Interlocked.Exchange(ref _isWoken, 0) != 0;
+
+    public void Start(IPlatformSink sink)
+    {
+        _sink = sink;
         SDL.SetMainReady();
         if (OperatingSystem.IsMacOS() && !IsMainThreadOfMacOS() && (SDL.GetHint(SDL.Hints.VideoDriver) is null or "" or "cocoa"))
         {
@@ -108,12 +143,30 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         // The application decides itself when it ends.
         SDL.SetHint(SDL.Hints.QuitOnLastWindowClose, "0");
         SDL.SetHint(SDL.Hints.VideoAllowScreensaver, "1");
+        var info = sink.Application;
+        if (info is not { AppId: null, Name: null, Version: null })
+        {
+            // SDL takes null for what is not known. Its binding does not say so.
+            SdlException.Check(SDL.SetAppMetadata(info.Name!, info.Version!, info.AppId!));
+        }
+
         SdlException.Check(SDL.InitSubSystem(SDL.InitFlags.Video));
         _threadId = Environment.CurrentManagedThreadId;
         _wakeEvent = SDL.RegisterEvents(1);
         SdlException.Check(SDL.AddEventWatch(_watch, 0));
         _isStarted = true;
+        TellSettings();
     }
+
+    private void TellSettings() => _sink!.SettingsChanged(new SystemSettings
+    {
+        IsDark = SDL.GetSystemTheme() switch
+        {
+            SDL.SystemTheme.Dark => true,
+            SDL.SystemTheme.Light => false,
+            _ => null,
+        },
+    });
 
     private void Handle(in SDL.Event e)
     {
@@ -123,9 +176,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 // The command of the system that ends an application, such as Command+Q on a Mac.
                 foreach (var window in _windows)
                 {
-                    window.Sink.CloseRequested();
+                    window.Sink.CloseRequested(CloseReason.System);
                 }
 
+                break;
+            case SDL.EventType.Terminating:
+                _sink!.Stopping();
+                break;
+            case SDL.EventType.SystemThemeChanged:
+                TellSettings();
                 break;
             case >= SDL.EventType.WindowFirst and <= SDL.EventType.WindowLast:
                 Find(e.Window.WindowID)?.Handle(e.Window);

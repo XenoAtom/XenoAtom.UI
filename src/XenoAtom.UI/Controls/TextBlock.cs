@@ -62,7 +62,7 @@ public sealed partial class TextBlock : Visual
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var layout = GetLines(context.TextKind, context.Sizes, context.Constraints.MaxWidth);
+        var layout = ReadLines(GetStyle(context.TextKind, context.Sizes), context.Constraints.MaxWidth);
         return new SizeHints
         {
             Natural = new SizeF64(layout.Width, layout.Height),
@@ -72,7 +72,14 @@ public sealed partial class TextBlock : Visual
     }
 
     /// <inheritdoc/>
-    protected override void OnArrange(ArrangeContext context) => Layout = GetLines(context.TextKind, context.Sizes, context.Bounds.Width);
+    protected override void OnArrange(ArrangeContext context)
+    {
+        // The newest lines have the text of now, because each change of it measures again. Only their style can be another one, when the answer for
+        // this style was there from before. The function of the text runs only then a second time.
+        var style = GetStyle(context.TextKind, context.Sizes);
+        var width = context.Bounds.Width;
+        Layout = _newest is { } newest && newest.Style == style ? GetLines(newest.Layout.Text, style, width) : ReadLines(style, width);
+    }
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
@@ -90,31 +97,38 @@ public sealed partial class TextBlock : Visual
         semantics.Name = Source is null ? Text : Bind.Layout.Peek()?.Text;
     }
 
-    private TextLayout GetLines(TextKind inherited, ThemeSizes sizes, double maxWidth)
+    private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes) => sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
+
+    /// <summary>Gets the lines of the text of now.</summary>
+    private TextLayout ReadLines(in ThemeText style, double maxWidth)
     {
-        var style = sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
         var text = Source is { } source ? source() : Text;
         try
         {
-            if (_newest is { } newest && newest.AreFor(text.Characters, style, maxWidth))
-            {
-                return newest.Layout;
-            }
-
-            if (_older is { } older && older.AreFor(text.Characters, style, maxWidth))
-            {
-                (_newest, _older) = (older, _newest);
-                return older.Layout;
-            }
-
-            var layout = Window!.Application!.Texts.Create(text.Characters, style, maxWidth);
-            (_newest, _older) = (new Lines(layout, style, maxWidth), _newest);
-            return layout;
+            return GetLines(text.Characters, style, maxWidth);
         }
         finally
         {
             text.Dispose();
         }
+    }
+
+    private TextLayout GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    {
+        if (_newest is { } newest && newest.AreFor(text, style, maxWidth))
+        {
+            return newest.Layout;
+        }
+
+        if (_older is { } older && older.AreFor(text, style, maxWidth))
+        {
+            (_newest, _older) = (older, _newest);
+            return older.Layout;
+        }
+
+        var layout = Window!.Application!.Texts.Create(text, style, maxWidth);
+        (_newest, _older) = (new Lines(layout, style, maxWidth), _newest);
+        return layout;
     }
 
     /// <summary>A text in lines, and what they were made from.</summary>

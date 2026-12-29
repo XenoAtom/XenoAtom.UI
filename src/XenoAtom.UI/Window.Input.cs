@@ -32,6 +32,7 @@ public partial class Window
             case InputEventKind.PointerMoved:
             case InputEventKind.PointerPressed:
             case InputEventKind.PointerReleased:
+            case InputEventKind.PointerScrolled:
                 DispatchPointer(input);
                 break;
             case InputEventKind.PointerLeft:
@@ -44,16 +45,14 @@ public partial class Window
             case InputEventKind.KeyUp:
                 DispatchKey(input);
                 break;
-            case InputEventKind.Activated:
-                IsActive = true;
-                break;
-            case InputEventKind.Deactivated:
-                // The key and the button will go up in another window.
-                IsActive = false;
-                CancelPointer();
-                _focused?.OnFocusLost();
-                break;
         }
+    }
+
+    /// <summary>The keyboard goes to another window. The key and the button will go up there.</summary>
+    private void Deactivate()
+    {
+        CancelPointer();
+        _focused?.OnFocusLost();
     }
 
     internal void Capture(Visual visual)
@@ -92,6 +91,15 @@ public partial class Window
         }
 
         return ReferenceEquals(_focused, visual);
+    }
+
+    /// <summary>Gives a text to the visual with the keyboard.</summary>
+    internal void Dispatch(in TextInputEvent input)
+    {
+        if (_focused is { IsEffectivelyEnabled: true } focused)
+        {
+            focused.OnTextInput(input);
+        }
     }
 
     private void DispatchPointer(in InputEvent input)
@@ -155,6 +163,9 @@ public partial class Window
                     break;
                 case InputEventKind.PointerReleased:
                     visual.OnPointerReleased(ref e);
+                    break;
+                case InputEventKind.PointerScrolled:
+                    visual.OnPointerScrolled(ref e);
                     break;
                 default:
                     visual.OnPointerMoved(ref e);

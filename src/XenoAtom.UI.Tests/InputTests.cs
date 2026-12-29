@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
@@ -84,16 +85,17 @@ public sealed class InputTests
         var button = new Button("Go").Click(() => clicks++);
         using var app = Show(button);
         var center = app.Find(Role.Button).Bounds.Center;
+        app.ChangeState(WindowState.Active);
         Send(app, InputEventKind.PointerPressed, center);
-        app.Send(new InputEvent { Kind = InputEventKind.Deactivated });
+        app.ChangeState(WindowState.None);
         Assert.IsFalse(button.IsPressed);
         Send(app, InputEventKind.PointerReleased, center);
 
-        app.Send(new InputEvent { Kind = InputEventKind.Activated });
+        app.ChangeState(WindowState.Active);
         Assert.IsTrue(app.Window.IsActive);
         app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Space });
         Assert.IsTrue(button.IsPressed);
-        app.Send(new InputEvent { Kind = InputEventKind.Deactivated });
+        app.ChangeState(WindowState.None);
         Assert.IsFalse(button.IsPressed);
         app.Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = Key.Space });
         Assert.AreEqual(0, clicks);

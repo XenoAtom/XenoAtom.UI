@@ -10,17 +10,41 @@ public readonly record struct InputEvent
     /// <summary>Gets what happened.</summary>
     public InputEventKind Kind { get; init; }
 
+    /// <summary>Gets when it happened, on the clock of the application: see <see cref="Hosting.ApplicationInfo.GetTime"/>.</summary>
+    public TimeSpan Time { get; init; }
+
     /// <summary>Gets the place of the pointer in the window, in the units of the layout.</summary>
     public PointF64 Position { get; init; }
+
+    /// <summary>Gets the number of the pointer. Each finger has another one. The mouse has 0.</summary>
+    public long PointerId { get; init; }
+
+    /// <summary>Gets what moves the pointer.</summary>
+    public PointerKind PointerKind { get; init; }
+
+    /// <summary>Gets how strong a finger or a pen presses, from 0 to 1, or 0 when nobody knows.</summary>
+    public float Pressure { get; init; }
 
     /// <summary>Gets the button that went down or up.</summary>
     public PointerButton Button { get; init; }
 
-    /// <summary>Gets the key that went down or up.</summary>
+    /// <summary>Gets all buttons that are down after this event.</summary>
+    public PointerButtons HeldButtons { get; init; }
+
+    /// <summary>Gets how far to scroll.</summary>
+    public ScrollDelta Scroll { get; init; }
+
+    /// <summary>Gets the key that went down or up, by its meaning in the layout of the user. Use it for shortcuts.</summary>
     public Key Key { get; init; }
+
+    /// <summary>Gets the key that went down or up, by its place on the keyboard. Use it for a game.</summary>
+    public PhysicalKey PhysicalKey { get; init; }
 
     /// <summary>Gets the modifier keys that are down.</summary>
     public KeyModifiers Modifiers { get; init; }
+
+    /// <summary>Gets the lock keys that are on.</summary>
+    public KeyLocks Locks { get; init; }
 
     /// <summary>Gets whether the key is held down, and this is not the first event.</summary>
     public bool IsRepeat { get; init; }
@@ -32,4 +56,10 @@ public readonly record struct InputEvent
     internal int Target { get; init; }
 
     internal bool IsPointer => Kind is >= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled;
+
+    /// <summary>Gets whether this move makes the one before it useless.</summary>
+    internal bool Replaces(in InputEvent last)
+        => Kind == InputEventKind.PointerMoved && last.Kind == InputEventKind.PointerMoved
+            && PointerId == last.PointerId && PointerKind == last.PointerKind && HeldButtons == last.HeldButtons
+            && Modifiers == last.Modifiers && IsFromProgram == last.IsFromProgram;
 }

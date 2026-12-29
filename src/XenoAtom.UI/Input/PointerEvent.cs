@@ -15,6 +15,12 @@ public struct PointerEvent
         Modifiers = input.Modifiers;
         IsFromProgram = input.IsFromProgram;
         IsInside = isInside;
+        Time = input.Time;
+        PointerId = input.PointerId;
+        Kind = input.PointerKind;
+        Pressure = input.Pressure;
+        HeldButtons = input.HeldButtons;
+        Scroll = input.Scroll;
     }
 
     /// <summary>Gets the visual under the pointer, or the one that holds the pointer.</summary>
@@ -25,6 +31,24 @@ public struct PointerEvent
 
     /// <summary>Gets the button that has changed.</summary>
     public PointerButton Button { get; }
+
+    /// <summary>Gets all buttons that are down after this event.</summary>
+    public PointerButtons HeldButtons { get; }
+
+    /// <summary>Gets how far to scroll.</summary>
+    public ScrollDelta Scroll { get; }
+
+    /// <summary>Gets when it happened, on the clock of the application.</summary>
+    public TimeSpan Time { get; }
+
+    /// <summary>Gets the number of the pointer. Each finger has another one.</summary>
+    public long PointerId { get; }
+
+    /// <summary>Gets what moves the pointer.</summary>
+    public PointerKind Kind { get; }
+
+    /// <summary>Gets how strong a finger or a pen presses, from 0 to 1, or 0 when nobody knows.</summary>
+    public float Pressure { get; }
 
     /// <summary>Gets the modifier keys that are down.</summary>
     public KeyModifiers Modifiers { get; }
