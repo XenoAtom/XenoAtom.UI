@@ -115,7 +115,7 @@ public class ToolTests
     [TestMethod]
     public void AnAppThatHangsIsToldAsSuch()
     {
-        using var scope = new ToolScope(CreateCounter, new McpEndpointOptions { Patience = TimeSpan.FromMilliseconds(200) });
+        using var scope = new ToolScope(CreateCounter, new McpEndpointOptions { Patience = TimeSpan.FromSeconds(1) });
 
         // Nobody runs the app meanwhile.
         var exception = Assert.ThrowsExactly<JsonRpcException>(() => scope.Client.ActAsync(new ActRequest("#click", "Press")).GetAwaiter().GetResult());
@@ -151,6 +151,54 @@ public class ToolTests
     {
         using var scope = new ToolScope(CreateCounter);
         Assert.Contains(message, scope.CallWithError(tool, arguments));
+    }
+
+    [TestMethod]
+    public void InputTakesTheWayOfAPerson()
+    {
+        using var scope = new ToolScope(CreateCounter);
+        Assert.Contains("Clicked 2 times", scope.Call("ui_input", """{ "kind": "click", "node": "#click", "count": 2 }"""));
+        scope.Call("ui_act", """{ "node": "#click", "action": "focus" }""");
+        Assert.Contains("Clicked 3 times", scope.Call("ui_input", """{ "kind": "key", "key": "Enter" }"""));
+
+        // A button that goes up elsewhere is not pressed.
+        Assert.Contains("Nothing has changed", scope.Call("ui_input", """{ "kind": "drag", "node": "#click", "to_x": 300, "to_y": 150 }"""));
+        scope.Call("ui_input", """{ "kind": "wheel", "node": "#click", "delta_y": 1, "count": 3 }""");
+        Assert.Contains("outside of the window", scope.CallWithError("ui_input", """{ "kind": "click", "x": 1000, "y": 0 }"""));
+        Assert.Contains("There is no Key \"Nope\"", scope.CallWithError("ui_input", """{ "kind": "key", "key": "Nope" }"""));
+    }
+
+    [TestMethod]
+    public void WaitingListensToTheApp()
+    {
+        var isShown = new State<bool>(false);
+        using var scope = new ToolScope(() => new Window("Test") { Content = new VStack(new If(() => isShown.Value, () => new Button("Saved"))) });
+        Assert.Contains("at rest", scope.Call("ui_wait", "{}"));
+        var waiting = scope.Client.WaitAsync(new WaitQuery(new NodeFilter("Button", "saved")));
+        var start = Environment.TickCount64;
+        while (Environment.TickCount64 < start + 100)
+        {
+            scope.App.Turn();
+        }
+
+        Assert.IsFalse(waiting.IsCompleted);
+        isShown.Value = true;
+        Assert.AreEqual("Saved", scope.Wait(waiting).Node!.Name);
+        Assert.Contains("still there: Button", scope.Call("ui_wait", """{ "name": "saved", "gone": true, "timeout": 1 }"""));
+        isShown.Value = false;
+        scope.App.Turn();
+        Assert.Contains("It is gone", scope.Call("ui_wait", """{ "name": "saved", "gone": true }"""));
+        Assert.Contains("nothing matches", scope.Call("ui_wait", """{ "name": "saved", "timeout": 1 }"""));
+    }
+
+    [TestMethod]
+    public void FramesAreExplained()
+    {
+        using var scope = new ToolScope(CreateCounter);
+        scope.Call("ui_act", """{ "node": "#click", "action": "press" }""");
+        var text = scope.Call("ui_explain", "{}");
+        Assert.Contains("1 updates", text);
+        Assert.Contains("groups drawn again", text);
     }
 
     internal static Window CreateCounter()

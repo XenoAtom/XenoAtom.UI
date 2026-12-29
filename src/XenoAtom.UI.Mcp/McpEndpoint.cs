@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using XenoAtom.JsonRpc;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -143,8 +144,34 @@ public sealed class McpEndpoint : IDisposable
     {
         var connection = new JsonRpcConnection(transport);
         connection.Serve<IInspectedApp>(new InspectedApp(application, options, instance));
+        ListenToFrames(application, connection);
         connection.Start();
         return connection;
+    }
+
+    /// <summary>The application counts its frames only while somebody is there who can ask.</summary>
+    private static void ListenToFrames(Application application, JsonRpcConnection connection)
+    {
+        IDisposable? listening = null;
+        try
+        {
+            application.Dispatcher.Post(() => listening = AppInspector.Get(application).Frames.Listen());
+            connection.Closed.Register(() =>
+            {
+                try
+                {
+                    application.Dispatcher.Post(() => listening?.Dispose());
+                }
+                catch (InvalidOperationException)
+                {
+                    // The application has ended, and its log with it.
+                }
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            // The application has ended. The connection ends too.
+        }
     }
 
     private NamedPipeServerStream CreatePipe() => new(App.Pipe, PipeDirection.InOut, MaxConnections, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);

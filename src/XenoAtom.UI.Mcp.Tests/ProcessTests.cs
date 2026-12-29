@@ -26,13 +26,15 @@ public class ProcessTests
             await using (client)
             {
                 var tools = await client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set", string.Join(", ", tools.Select(static tool => tool.Name)));
+                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set, ui_input, ui_wait, ui_explain", string.Join(", ", tools.Select(static tool => tool.Name)));
 
                 Assert.Contains("runs, app:", await CallAsync(client, "app_start", new() { ["path"] = s_app }));
                 Assert.Contains("Clicked 0 times", await CallAsync(client, "ui_tree", []));
                 await CallAsync(client, "ui_screenshot", new() { ["keep"] = "start" });
                 Assert.Contains("Clicked 1 times", await CallAsync(client, "ui_act", new() { ["node"] = "#click", ["action"] = "press" }));
                 Assert.Contains("differ", await CallAsync(client, "ui_screenshot", new() { ["compare"] = "start" }));
+
+                Assert.Contains("groups drawn again", await CallAsync(client, "ui_explain", []));
 
                 // What was kept is still there after a restart, and the picture is the same.
                 Assert.Contains("is stopped", await CallAsync(client, "app_stop", []));

@@ -45,11 +45,29 @@ public interface IInspectedApp
     [Deadline(20)]
     Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Uses the pointer or the keyboard as a person does, and tells what has changed.</summary>
+    /// <param name="request">What to do.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    [Deadline(30)]
+    Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Sets a property, as code does, and tells what has changed.</summary>
     /// <param name="request">Which property.</param>
     /// <param name="cancellationToken">Ends the call.</param>
     [Deadline(20)]
     Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Waits until a node is there or gone, or until the application is at rest.</summary>
+    /// <param name="query">For what to wait.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    [Idempotent, Deadline(75)]
+    Task<WaitResult> WaitAsync(WaitQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Tells what the frames of a window have cost. The application counts while a reader is connected.</summary>
+    /// <param name="query">Which window, and in which time.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    [Idempotent]
+    Task<FrameSummary> GetFramesAsync(FrameQuery query, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The codes of the errors of <see cref="IInspectedApp"/>, beside those of <see cref="JsonRpcErrorCodes"/>.</summary>
@@ -199,6 +217,139 @@ public sealed record ActRequest(string Node, string Action, string? Value = null
 /// <param name="Value">The value as text, as <see cref="PropertyInfo.Value"/> shows it.</param>
 public sealed record PropertyRequest(string Node, string Property, string? Value = null);
 
+/// <summary>What to do with the pointer or the keyboard.</summary>
+public enum InputKind
+{
+    /// <summary>Moves the pointer.</summary>
+    Hover,
+
+    /// <summary>Presses a button of the pointer and lets it go.</summary>
+    Click,
+
+    /// <summary>Presses the left button, moves the pointer, and lets the button go.</summary>
+    Drag,
+
+    /// <summary>Turns the wheel.</summary>
+    Wheel,
+
+    /// <summary>Presses a key and lets it go.</summary>
+    Key,
+}
+
+/// <summary>Asks for input of the pointer or the keyboard.</summary>
+/// <param name="Kind">What to do.</param>
+/// <param name="Node">The node over whose center the pointer goes, or the window of <paramref name="X"/> and <paramref name="Y"/>, or of a key. It can be left out when only one window is open.</param>
+/// <param name="X">The place in the window, or <see langword="null"/> for the center of the node.</param>
+/// <param name="Y">The place in the window, or <see langword="null"/> for the center of the node.</param>
+/// <param name="ToX">Where a drag ends.</param>
+/// <param name="ToY">Where a drag ends.</param>
+/// <param name="DeltaX">The steps of the wheel to the right, for each turn.</param>
+/// <param name="DeltaY">The steps of the wheel down, for each turn.</param>
+/// <param name="Count">How many clicks, turns of the wheel or keys, from 1 to <see cref="MaxCount"/>.</param>
+/// <param name="Key">A name of <see cref="Input.Key"/>.</param>
+/// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them.</param>
+/// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
+public sealed record InputRequest(
+    InputKind Kind,
+    string? Node = null,
+    double? X = null,
+    double? Y = null,
+    double? ToX = null,
+    double? ToY = null,
+    double DeltaX = 0,
+    double DeltaY = 0,
+    int Count = 1,
+    string? Key = null,
+    string? Modifiers = null,
+    string? Button = null)
+{
+    /// <summary>The largest <see cref="Count"/>.</summary>
+    public const int MaxCount = 100;
+}
+
+/// <summary>Which nodes to find. All that is given must match, and case does not count but for the id.</summary>
+/// <param name="Role">A name of <see cref="Accessibility.Role"/>.</param>
+/// <param name="Name">A part of the name.</param>
+/// <param name="Id">The whole <see cref="Visual.Id"/>.</param>
+/// <param name="Type">The name of the type.</param>
+/// <param name="Text">A part of the name or of the value.</param>
+public sealed record NodeFilter(string? Role = null, string? Name = null, string? Id = null, string? Type = null, string? Text = null)
+{
+    /// <summary>Gets whether it finds nothing, because nothing is given.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => Role is null && Name is null && Id is null && Type is null && Text is null;
+
+    /// <summary>Gets whether it needs the visual tree. Only this one has the panels.</summary>
+    [JsonIgnore]
+    public bool NeedsVisualTree => Id is not null || Type is not null;
+
+    /// <summary>Gets whether a node matches.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns>Whether all that is given matches.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="node"/> is <see langword="null"/>.</exception>
+    public bool Matches(NodeInfo node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return !IsEmpty
+            && (Role is null || node.Role.Equals(Role, StringComparison.OrdinalIgnoreCase))
+            && (Name is null || Contains(node.Name, Name))
+            && (Id is null || node.Id == Id)
+            && (Type is null || node.Type.Equals(Type, StringComparison.OrdinalIgnoreCase))
+            && (Text is null || Contains(node.Name, Text) || Contains(node.Value, Text));
+
+        static bool Contains(string? value, string part) => value is not null && value.Contains(part, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+/// <summary>Asks to wait.</summary>
+/// <param name="Filter">The node, or <see langword="null"/> to wait until the application is at rest.</param>
+/// <param name="IsGone">Whether to wait until no node matches.</param>
+/// <param name="Seconds">How long at most, up to <see cref="MaxSeconds"/>.</param>
+public sealed record WaitQuery(NodeFilter? Filter = null, bool IsGone = false, double Seconds = 10)
+{
+    /// <summary>The largest <see cref="Seconds"/>.</summary>
+    public const double MaxSeconds = 60;
+}
+
+/// <summary>What came of waiting.</summary>
+/// <param name="IsMet">Whether it has happened. Otherwise the time was over.</param>
+/// <param name="Scene">The newest scene.</param>
+/// <param name="Node">The first node that matches.</param>
+public sealed record WaitResult(bool IsMet, long Scene, NodeInfo? Node = null);
+
+/// <summary>Asks what frames have cost.</summary>
+/// <param name="Window">The window, or <see langword="null"/> for the only one.</param>
+/// <param name="Seconds">How far to look back.</param>
+public sealed record FrameQuery(string? Window = null, double Seconds = 10);
+
+/// <summary>What the frames of a window have cost. Times are in milliseconds.</summary>
+/// <param name="Frames">The frames that were shown.</param>
+/// <param name="HiddenFrames">The frames that were drawn and could not be shown.</param>
+/// <param name="FrameTime">The time of a frame on the window thread.</param>
+/// <param name="Scenes">The scenes that the UI thread has made.</param>
+/// <param name="ReplacedScenes">The scenes that were never drawn, because a newer one came first.</param>
+/// <param name="UpdateTime">The time of an update on the UI thread.</param>
+/// <param name="AllocatedByUpdates">The bytes that all updates have allocated.</param>
+/// <param name="AllocatedByFrames">The bytes that all frames have allocated.</param>
+/// <param name="LastUpdate">The newest update.</param>
+public sealed record FrameSummary(int Frames, int HiddenFrames, Times FrameTime, int Scenes, int ReplacedScenes, Times UpdateTime, long AllocatedByUpdates, long AllocatedByFrames, UpdateInfo? LastUpdate = null);
+
+/// <summary>How a time is distributed, in milliseconds.</summary>
+/// <param name="P50">Half of them took no longer.</param>
+/// <param name="P99">99 of 100 took no longer.</param>
+/// <param name="Worst">The longest one.</param>
+public readonly record struct Times(double P50, double P99, double Worst);
+
+/// <summary>An update on the UI thread.</summary>
+/// <param name="Scene">The scene that it has made.</param>
+/// <param name="Milliseconds">Its time.</param>
+/// <param name="Rounds">How often it measured and arranged. More than one means that the layout has changed itself.</param>
+/// <param name="Measured">The visuals that were measured.</param>
+/// <param name="Arranged">The visuals that were arranged.</param>
+/// <param name="RecordedGroups">The groups that were drawn again.</param>
+/// <param name="ReusedGroups">The groups that were taken from the scene before.</param>
+public sealed record UpdateInfo(long Scene, double Milliseconds, int Rounds, int Measured, int Arranged, int RecordedGroups, int ReusedGroups);
+
 /// <summary>What came of an action.</summary>
 /// <param name="IsDone">Whether it was done. A node that is disabled or hidden refuses.</param>
 /// <param name="IsQuiet">Whether the application came to rest. Otherwise it still changes something.</param>
@@ -218,5 +369,10 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, long Scene, IReadOnlyL
 [JsonSerializable(typeof(CapturePart))]
 [JsonSerializable(typeof(ActRequest))]
 [JsonSerializable(typeof(PropertyRequest))]
+[JsonSerializable(typeof(InputRequest))]
+[JsonSerializable(typeof(WaitQuery))]
+[JsonSerializable(typeof(WaitResult))]
+[JsonSerializable(typeof(FrameQuery))]
+[JsonSerializable(typeof(FrameSummary))]
 [JsonSerializable(typeof(ActResult))]
 public sealed partial class InspectedAppJson : JsonSerializerContext;
