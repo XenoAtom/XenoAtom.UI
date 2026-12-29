@@ -1,0 +1,188 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using System.IO.Pipes;
+using XenoAtom.JsonRpc;
+
+namespace XenoAtom.UI.Mcp;
+
+/// <summary>Lets an agent see and drive an application while it runs. Use it during development, and not in what users get.</summary>
+/// <remarks>
+/// <code>
+/// #if DEBUG
+/// McpEndpoint.Start(Application.Current);
+/// #endif
+/// </code>
+/// Nothing listens before this call. The pipe has a random name and is for the same user only. There is no network port.
+/// </remarks>
+public sealed class McpEndpoint : IDisposable
+{
+    // One for an agent, and some for others such as an inspector. The next one waits.
+    private const int MaxConnections = 8;
+
+    private readonly CancellationTokenSource _end = new();
+    private readonly Application _application;
+    private readonly string _file;
+    private int _isDisposed;
+
+    private McpEndpoint(Application application, McpEndpointOptions options)
+    {
+        _application = application;
+        using var process = Process.GetCurrentProcess();
+        App = new RunningApp(
+            Guid.NewGuid().ToString("N"),
+            GetName(application),
+            process.Id,
+            process.StartTime.ToUniversalTime(),
+            "xaui-" + Guid.NewGuid().ToString("N"),
+            Environment.ProcessPath,
+            Environment.GetEnvironmentVariable(RunningApp.StartVariable));
+
+        // The pipe is there before the file that names it.
+        var first = CreatePipe();
+        try
+        {
+            _file = App.Write(options.Folder ?? RunningApp.DefaultFolder);
+        }
+        catch
+        {
+            first.Dispose();
+            throw;
+        }
+
+        application.Ended += Dispose;
+        for (var i = 0; i < MaxConnections; i++)
+        {
+            var pipe = i == 0 ? first : CreatePipe();
+            _ = Task.Run(() => ListenAsync(pipe, options));
+        }
+    }
+
+    /// <summary>Gets what others read about this application.</summary>
+    public RunningApp App { get; }
+
+    /// <summary>Opens a pipe for the same user, and writes the file by which a tool finds it. It ends with the application.</summary>
+    /// <param name="application">The application.</param>
+    /// <returns>The endpoint. <see cref="Dispose"/> closes it earlier.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="application"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    /// <exception cref="IOException">The pipe or the file cannot be created.</exception>
+    public static McpEndpoint Start(Application application) => Start(application, new McpEndpointOptions());
+
+    /// <summary>Opens a pipe for the same user, and writes the file by which a tool finds it. It ends with the application.</summary>
+    /// <param name="application">The application.</param>
+    /// <param name="options">How it works.</param>
+    /// <returns>The endpoint. <see cref="Dispose"/> closes it earlier.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    /// <exception cref="IOException">The pipe or the file cannot be created.</exception>
+    public static McpEndpoint Start(Application application, McpEndpointOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(options);
+        application.Dispatcher.VerifyAccess();
+        return new McpEndpoint(application, options);
+    }
+
+    /// <summary>Serves one reader over a connection that somebody else has opened. No pipe and no file is created.</summary>
+    /// <param name="application">The application.</param>
+    /// <param name="transport">The connection. It belongs to the result from now on.</param>
+    /// <returns>The connection, which runs. It ends with the application, or when it is disposed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public static JsonRpcConnection Serve(Application application, IJsonRpcTransport transport) => Serve(application, transport, new McpEndpointOptions());
+
+    /// <summary>Serves one reader over a connection that somebody else has opened. No pipe and no file is created.</summary>
+    /// <param name="application">The application.</param>
+    /// <param name="transport">The connection. It belongs to the result from now on.</param>
+    /// <param name="options">How it works.</param>
+    /// <returns>The connection, which runs. It ends with the application, or when it is disposed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public static JsonRpcConnection Serve(Application application, IJsonRpcTransport transport, McpEndpointOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(transport);
+        ArgumentNullException.ThrowIfNull(options);
+        application.Dispatcher.VerifyAccess();
+        var connection = Connect(application, transport, options, Guid.NewGuid().ToString("N"));
+
+        // The UI thread runs both, so the application cannot end in between.
+        application.Ended += Close;
+        connection.Closed.Register(() =>
+        {
+            try
+            {
+                application.Dispatcher.Post(() => application.Ended -= Close);
+            }
+            catch (InvalidOperationException)
+            {
+                // The application has ended.
+            }
+        });
+        return connection;
+
+        void Close() => _ = connection.CloseAsync();
+    }
+
+    /// <summary>Closes the pipe with all connections, and removes the file.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _isDisposed, 1) == 0)
+        {
+            _end.Cancel();
+            RunningApp.Delete(_file);
+        }
+    }
+
+    internal static string GetName(Application application) => application.Info.Name ?? Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "App";
+
+    private static JsonRpcConnection Connect(Application application, IJsonRpcTransport transport, McpEndpointOptions options, string instance)
+    {
+        var connection = new JsonRpcConnection(transport);
+        connection.Serve<IInspectedApp>(new InspectedApp(application, options, instance));
+        connection.Start();
+        return connection;
+    }
+
+    private NamedPipeServerStream CreatePipe() => new(App.Pipe, PipeDirection.InOut, MaxConnections, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+    private async Task ListenAsync(NamedPipeServerStream pipe, McpEndpointOptions options)
+    {
+        while (true)
+        {
+            try
+            {
+                await using (pipe.ConfigureAwait(false))
+                {
+                    await pipe.WaitForConnectionAsync(_end.Token).ConfigureAwait(false);
+                    var connection = Connect(_application, new JsonRpcStreamTransport(pipe, pipe, JsonRpcFraming.ContentLength), options, App.Instance);
+                    await using (connection.ConfigureAwait(false))
+                    {
+                        await connection.Completion.WaitAsync(_end.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or OperationCanceledException or UnauthorizedAccessException)
+            {
+                // The reader has gone before it was served, or it is another user. The next one can come.
+            }
+
+            if (_end.IsCancellationRequested)
+            {
+                return;
+            }
+
+            try
+            {
+                pipe = CreatePipe();
+            }
+            catch (IOException)
+            {
+                return;
+            }
+        }
+    }
+}

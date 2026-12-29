@@ -1,0 +1,284 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO.Pipes;
+using XenoAtom.JsonRpc;
+using XenoAtom.UI.Mcp.Server;
+
+namespace XenoAtom.UI.Mcp.Tool;
+
+/// <summary>The applications of this user on this computer. It finds them by their files, and starts and stops others.</summary>
+internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposable
+{
+    private const int MaxLines = 40;
+
+    private static readonly TimeSpan s_connectTime = TimeSpan.FromSeconds(5);
+
+    private readonly SemaphoreSlim _connecting = new(1);
+    private readonly Dictionary<string, JsonRpcConnection> _connections = [];
+    private readonly ConcurrentDictionary<string, StartedApp> _started = new();
+
+    public Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<InspectedAppEntry>>(RunningApp.Find(folder).Select(static app => new InspectedAppEntry(GetKey(app), app.Name, app.Program)).ToArray());
+
+    public async Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)
+    {
+        var app = RunningApp.Find(folder).FirstOrDefault(app => GetKey(app) == key) ?? throw new UIToolException($"The app {key} does not run any more. app_list shows which do.");
+        await _connecting.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_connections.TryGetValue(app.Instance, out var connection))
+            {
+                if (!connection.Closed.IsCancellationRequested)
+                {
+                    return connection.GetClient<IInspectedApp>();
+                }
+
+                _connections.Remove(app.Instance);
+            }
+
+            connection = await OpenAsync(app, cancellationToken).ConfigureAwait(false);
+            _connections.Add(app.Instance, connection);
+            return connection.GetClient<IInspectedApp>();
+        }
+        finally
+        {
+            _connecting.Release();
+        }
+    }
+
+    /// <summary>Starts a program or a project, and waits for its first picture.</summary>
+    public async Task<string> StartAsync(string path, IReadOnlyList<string> arguments, string? configuration, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        path = Path.GetFullPath(path);
+        if (!File.Exists(path))
+        {
+            throw new UIToolException($"There is no file {path}. Give the path of a program or of a .csproj.");
+        }
+
+        var id = Guid.NewGuid().ToString("N");
+        var start = new ProcessStartInfo
+        {
+            FileName = path,
+            WorkingDirectory = Path.GetDirectoryName(path),
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        var extension = Path.GetExtension(path);
+        if (extension.Equals(".csproj", StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = "dotnet";
+            start.ArgumentList.Add("run");
+            start.ArgumentList.Add("--project");
+            start.ArgumentList.Add(path);
+            if (configuration is not null)
+            {
+                start.ArgumentList.Add("--configuration");
+                start.ArgumentList.Add(configuration);
+            }
+
+            start.ArgumentList.Add("--");
+        }
+        else if (extension.Equals(".dll", StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = "dotnet";
+            start.ArgumentList.Add(path);
+        }
+
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        start.Environment[RunningApp.StartVariable] = id;
+        start.Environment[RunningApp.FolderVariable] = folder;
+        StartedApp started;
+        try
+        {
+            started = new StartedApp(Process.Start(start)!);
+        }
+        catch (Win32Exception exception)
+        {
+            throw new UIToolException($"{path} cannot be started: {exception.Message}");
+        }
+
+        var isKept = false;
+        try
+        {
+            using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            end.CancelAfter(timeout);
+            try
+            {
+                while (true)
+                {
+                    // The program ends first when it is only a starter, so the file counts before the end.
+                    if (RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id) is { } app)
+                    {
+                        var key = GetKey(app);
+                        var inspected = await ConnectAsync(key, end.Token).ConfigureAwait(false);
+                        await foreach (var _ in inspected.CaptureAsync(new CaptureRequest(MaxPixels: 10_000), end.Token).ConfigureAwait(false))
+                        {
+                        }
+
+                        _started[key] = started;
+                        isKept = true;
+                        return $"{app.Name} runs, app: \"{key}\". It has drawn its first picture.";
+                    }
+
+                    if (started.Process.HasExited)
+                    {
+                        // The last lines come after the end.
+                        await started.Process.WaitForExitAsync(end.Token).ConfigureAwait(false);
+                        throw new UIToolException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {started.Process.ExitCode} before its endpoint was there. Its last lines:\n{started.GetOutput()}"));
+                    }
+
+                    await Task.Delay(50, end.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new UIToolException(string.Create(CultureInfo.InvariantCulture, $"The app has shown nothing after {timeout.TotalSeconds} seconds, and was stopped. Does it call McpEndpoint.Start in this configuration? Its last lines:\n{started.GetOutput()}"));
+            }
+            catch (JsonRpcException exception)
+            {
+                throw new UIToolException($"The app has started, but has no picture, and was stopped: {exception.Message} Its last lines:\n{started.GetOutput()}");
+            }
+        }
+        finally
+        {
+            if (!isKept)
+            {
+                await started.StopAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Stops an application that <see cref="StartAsync"/> has started.</summary>
+    public async Task<string> StopAsync(string? key)
+    {
+        if (key is null && _started.Count == 1)
+        {
+            key = _started.Keys.First();
+        }
+
+        if (key is null || !_started.TryRemove(key, out var started))
+        {
+            throw new UIToolException(_started.IsEmpty
+                ? "Only an app that app_start has started can be stopped, and there is none."
+                : $"Only an app that app_start has started can be stopped. Say which one with \"app\": {string.Join(", ", _started.Keys.Select(static other => $"\"{other}\""))}.");
+        }
+
+        var hadExited = started.Process.HasExited;
+        await started.StopAsync().ConfigureAwait(false);
+        return hadExited ? $"{key} had ended already." : $"{key} is stopped.";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var connection in _connections.Values)
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+
+        foreach (var started in _started.Values)
+        {
+            await started.StopAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static string GetKey(RunningApp app) => app.ProcessId.ToString(CultureInfo.InvariantCulture);
+
+    private static async Task<JsonRpcConnection> OpenAsync(RunningApp app, CancellationToken cancellationToken)
+    {
+        var pipe = new NamedPipeClientStream(".", app.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        try
+        {
+            await pipe.ConnectAsync(s_connectTime, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw new UIToolException($"{app.Name} ({app.ProcessId}) does not take a connection: {exception.Message}");
+        }
+
+        var connection = new JsonRpcConnection(new JsonRpcStreamTransport(pipe, pipe, JsonRpcFraming.ContentLength));
+        try
+        {
+            connection.Start();
+            var info = await connection.GetClient<IInspectedApp>().GetInfoAsync(cancellationToken).ConfigureAwait(false);
+            return info.Instance == app.Instance ? connection : throw new UIToolException($"Another app answers for {app.Name} ({app.ProcessId}). Use app_list again.");
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>A process that this tool has started, with the last lines of its output.</summary>
+    private sealed class StartedApp
+    {
+        private readonly Queue<string> _lines = new();
+
+        public StartedApp(Process process)
+        {
+            Process = process;
+
+            // It must not read what the agent sends to this tool.
+            process.StandardInput.Close();
+            process.OutputDataReceived += (_, line) => Add(line.Data);
+            process.ErrorDataReceived += (_, line) => Add(line.Data);
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+
+        public Process Process { get; }
+
+        public string GetOutput()
+        {
+            lock (_lines)
+            {
+                return _lines.Count == 0 ? "(none)" : string.Join('\n', _lines);
+            }
+        }
+
+        public async Task StopAsync()
+        {
+            try
+            {
+                Process.Kill(entireProcessTree: true);
+                await Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException or TimeoutException)
+            {
+                // It has ended already, or the system ends it later.
+            }
+
+            Process.Dispose();
+        }
+
+        private void Add(string? line)
+        {
+            if (line is null)
+            {
+                return;
+            }
+
+            lock (_lines)
+            {
+                if (_lines.Count == MaxLines)
+                {
+                    _lines.Dequeue();
+                }
+
+                _lines.Enqueue(line.Length > 500 ? line[..500] : line);
+            }
+        }
+    }
+}
