@@ -26,3 +26,20 @@ public sealed partial class Meter : Visual
 These are fine: a value that cannot change after the constructor, a `State<T>`, `Computed<T>` or `BindableList<T>`, a cache that the phase itself or the measuring writes, and a field whose writers also change a bindable property that the phase reads.
 
 Not found: a change inside an object, such as an entry of a `List<T>`, a read in another method that the phase calls, or in a lambda, and a setter with code of its own around `field`.
+
+## XUI003
+
+**A phase allocates.** Phases run often, also for each frame of an animation, and each object makes the garbage collector work. Found are a lambda with a capture, LINQ that makes a sequence, and a new string.
+
+```csharp
+protected override void OnRender(DrawContext context)
+{
+    var scale = Scale;
+    var a = context.Style((ButtonStyle style) => style.Radius * scale);      // wrong
+    var b = context.Style(static (ButtonStyle style) => style.Radius) * scale; // right
+}
+```
+
+These are fine: what is in a `throw` or a `catch`, and what is behind the test of a cache, such as `if (_text is null)` in a method that also writes `_text`. A string for a [`TextBlock`](getting-started.md) belongs into its function, `new TextBlock(() => $"{count.Value}")`, which allocates nothing.
+
+Not found: `new`, boxing, a method as a delegate, LINQ that returns a value, `ToString()` of a whole number, and an allocation in another method that the phase calls.

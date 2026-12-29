@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 XUI001 | XenoAtom.UI | Warning | UnnoticedChangeAnalyzer
+XUI003 | XenoAtom.UI | Warning | PhaseAllocationAnalyzer
