@@ -65,17 +65,18 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     /// <summary>Starts a program or a project, and waits for its first picture.</summary>
     public async Task<string> StartAsync(string path, IReadOnlyList<string> arguments, string? configuration, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        // The end of the tool waits for each start, so no process is left behind.
-        using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _end.Token);
-        var starting = StartProcessAsync(path, arguments, configuration, timeout, end.Token);
-        _starting.TryAdd(starting, true);
+        // The end of the tool waits for each start, so no process is left behind. It is known before its process is there: either the end sees it, or it sees the end.
+        var starting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _starting.TryAdd(starting.Task, true);
         try
         {
-            return await starting.ConfigureAwait(false);
+            using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _end.Token);
+            return await StartProcessAsync(path, arguments, configuration, timeout, end.Token).ConfigureAwait(false);
         }
         finally
         {
-            _starting.TryRemove(starting, out _);
+            _starting.TryRemove(starting.Task, out _);
+            starting.SetResult();
         }
     }
 
