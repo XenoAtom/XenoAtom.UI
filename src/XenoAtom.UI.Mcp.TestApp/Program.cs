@@ -16,15 +16,16 @@ if (args is ["fail"])
 
 using var app = new TestApplication(() =>
 {
+    McpEndpoint endpoint;
     if (args is ["slow"])
     {
         // The endpoint is there long before the first picture.
-        McpEndpoint.Start(Application.Current, new McpEndpointOptions { Patience = TimeSpan.FromMilliseconds(100) });
+        endpoint = McpEndpoint.Start(Application.Current, new McpEndpointOptions { Patience = TimeSpan.FromMilliseconds(100) });
         Thread.Sleep(600);
     }
     else
     {
-        McpEndpoint.Start(Application.Current);
+        endpoint = McpEndpoint.Start(Application.Current);
     }
 
     var count = new State<int>(0);
@@ -35,7 +36,7 @@ using var app = new TestApplication(() =>
         Content = new VStack(
             new TextBlock(() => $"Clicked {count.Value} times"),
             new Button("Click").Id("click").Click(() => count.Value++),
-            new Button("Crash").Click(() => Environment.Exit(4))).Spacing(12).Padding(16),
+            new Button("Crash").Click(() => Crash(endpoint))).Spacing(12).Padding(16),
     };
 });
 
@@ -48,3 +49,18 @@ while (app.IsRunning && Stopwatch.GetElapsedTime(start) < TimeSpan.FromMinutes(2
 }
 
 return 0;
+
+void Crash(McpEndpoint endpoint)
+{
+    if (args is ["linger"])
+    {
+        // The system closes the pipe of a process that crashes, and the process is there for a moment longer, for example to write a dump. Its file stays.
+        var path = Path.Combine(RunningApp.DefaultFolder, endpoint.App.Instance + ".json");
+        var file = File.ReadAllBytes(path);
+        endpoint.Dispose();
+        File.WriteAllBytes(path, file);
+        Thread.Sleep(700);
+    }
+
+    Environment.Exit(4);
+}
