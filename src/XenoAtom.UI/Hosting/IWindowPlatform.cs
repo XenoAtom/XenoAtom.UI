@@ -7,13 +7,38 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>
 /// A window system: it creates windows, waits for events and shows frames. The framework knows none, and an application names the one that it wants.
 /// </summary>
-/// <remarks>All members except <see cref="Wake"/> are called on one thread, the window thread. No code of the application runs there.</remarks>
+/// <remarks>
+/// All members except <see cref="Wake"/> are called on one thread, the window thread. No code of the application runs there. The first call is
+/// <see cref="Start"/>, and only after it the other members are used.
+/// </remarks>
 public interface IWindowPlatform : IDisposable
 {
-    /// <summary>Creates a window. It can stay hidden until its first frame.</summary>
+    /// <summary>Gets what this window system can do. It is read once, after <see cref="Start"/>.</summary>
+    PlatformFeatures Features { get; }
+
+    /// <summary>Gets the clipboard, or <see langword="null"/> when there is none.</summary>
+    IPlatformClipboard? Clipboard => null;
+
+    /// <summary>Gets the dialogs of the system for files, or <see langword="null"/> when there are none.</summary>
+    IPlatformDialogs? Dialogs => null;
+
+    /// <summary>Gets what opens a link or a file with another application, or <see langword="null"/> when nothing does.</summary>
+    IPlatformLauncher? Launcher => null;
+
+    /// <summary>
+    /// Gets the id and the folders of the application, where the system gives them, or <see langword="null"/>. It is read once, after <see cref="Start"/>.
+    /// </summary>
+    AppIdentity? Identity => null;
+
+    /// <summary>Starts the window system on the window thread. It is called once, before the first window and before the application runs.</summary>
+    /// <param name="sink">What the platform tells about the application. It can be called from here on.</param>
+    void Start(IPlatformSink sink);
+
+    /// <summary>Creates a window. It can stay hidden until its first frame. This method never waits, also when there is no screen yet.</summary>
     /// <param name="request">What the application asks for.</param>
     /// <param name="sink">What the platform tells about the window. It is called in <see cref="Wait"/>, and never in this method.</param>
     /// <returns>The window.</returns>
+    /// <remarks>An exception does not end the window thread: the application gets it on its own thread, and the window is closed.</remarks>
     IPlatformWindow Create(in WindowRequest request, IWindowSink sink);
 
     /// <summary>
@@ -22,6 +47,6 @@ public interface IWindowPlatform : IDisposable
     /// <param name="mayBlock">Whether to wait. Otherwise only what is there already is handled.</param>
     void Wait(bool mayBlock);
 
-    /// <summary>Ends a <see cref="Wait"/>, the next one when none runs. Any thread can call it.</summary>
+    /// <summary>Ends a <see cref="Wait"/>, the next one when none runs. Any thread can call it, also before <see cref="Start"/>.</summary>
     void Wake();
 }

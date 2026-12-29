@@ -12,11 +12,23 @@ public struct KeyEvent
         Key = input.Key;
         Modifiers = input.Modifiers;
         IsRepeat = input.IsRepeat;
+        PhysicalKey = input.PhysicalKey;
+        Locks = input.Locks;
+        Time = input.Time;
         IsFromProgram = input.IsFromProgram;
     }
 
-    /// <summary>Gets the key.</summary>
+    /// <summary>Gets the key by its meaning in the layout of the user.</summary>
     public Key Key { get; }
+
+    /// <summary>Gets the key by its place on the keyboard.</summary>
+    public PhysicalKey PhysicalKey { get; }
+
+    /// <summary>Gets the lock keys that are on.</summary>
+    public KeyLocks Locks { get; }
+
+    /// <summary>Gets when it happened, on the clock of the application.</summary>
+    public TimeSpan Time { get; }
 
     /// <summary>Gets the modifier keys that are down.</summary>
     public KeyModifiers Modifiers { get; }

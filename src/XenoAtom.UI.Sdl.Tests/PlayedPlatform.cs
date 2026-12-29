@@ -4,6 +4,7 @@
 
 using SDL3;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Tests;
 
@@ -81,6 +82,14 @@ internal sealed class PlayedPlatform : IWindowPlatform
         return new ReadOnlySpan<byte>((void*)surface.Pixels, surface.Pitch * surface.Height).ToArray();
     }
 
+    public PlatformFeatures Features => _inner.Features;
+
+    public AppIdentity? Identity => _inner.Identity;
+
+    public IPlatformLauncher? Launcher => _inner.Launcher;
+
+    public void Start(IPlatformSink sink) => _inner.Start(sink);
+
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlayedWindow(this, _inner.Create(request, sink));
@@ -115,13 +124,25 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
     private sealed class PlayedWindow(PlayedPlatform platform, IPlatformWindow inner) : IPlatformWindow
     {
-        public WindowMetrics Metrics => inner.Metrics;
+        public WindowMetrics? Metrics => inner.Metrics;
 
-        public void SetTitle(string title) => inner.SetTitle(title);
+        public void Update(in WindowRequest request) => inner.Update(request);
 
-        public PresentResult Present(PictureRecorder frame, Color background)
+        public void SetState(WindowState state) => inner.SetState(state);
+
+        public void Activate() => inner.Activate();
+
+        public void RequestFrame() => inner.RequestFrame();
+
+        public void SetCursor(CursorShape cursor) => inner.SetCursor(cursor);
+
+        public void SetTextInput(in TextInputRequest? request) => inner.SetTextInput(request);
+
+        public void SetResponding(bool isResponding) => inner.SetResponding(isResponding);
+
+        public PresentResult Present(in WindowFrame frame)
         {
-            var result = inner.Present(frame, background);
+            var result = inner.Present(frame);
             platform.FrameCount++;
             return result;
         }
