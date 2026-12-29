@@ -240,7 +240,7 @@ public partial class Window
     }
 
     /// <summary>The application has ended. Its visuals stay as they are, and answers that come later are for nobody.</summary>
-    internal void Abandon() => (Application, View) = (null, null);
+    internal void Abandon() => (Application, View, Frames) = (null, null, null);
 
     internal WindowRequest CreateRequest()
     {

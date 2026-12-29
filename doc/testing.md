@@ -33,6 +33,17 @@ Assert.AreEqual("Clicked 3 times", app.Find(Role.Text).Name);
 
 `TestApplication.Show(new Button("Save"))` puts one control into a window. A view gets a fake model: a change of the model shows in the view, and an action in the view changes the model.
 
+```csharp
+var model = new FakeNetwork { Host = "melody" };
+using var app = TestApplication.Show(new NetworkView(model));
+model.Host = "resolver";
+app.Turn();
+Assert.AreEqual("Host: resolver", app.Find(Role.Text).Name);
+
+app.Find(Role.Button, "Reset").Click();
+Assert.AreEqual("localhost", model.Host);
+```
+
 ## Find
 
 ```csharp
@@ -101,11 +112,25 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 > [!IMPORTANT]
 > Do not use `await` in a test while an app runs: the test would go on on another thread, and the app says so with an exception. When a test calls an asynchronous method of a view or a model itself, `app.Run(() => _ = model.LoadAsync())` makes it come back to the app.
 
+## The system
+
+`app.System` changes what the user has chosen for all apps, while the app runs:
+
+```csharp
+app.System.IsDark = true;
+app.System.TextScale = 1.5;
+app.Resize(new SizeF64(400, 300));
+app.SetScale(2);                                          // the window moves to another display
+app.RequestClose();                                       // the user closes the window
+```
+
 ## Pictures and allocations
 
-- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. The font is in the library, so the picture is the same on each computer but for rounding.
+- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
 - **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. The method describes how to compile such a test, because code that is not optimized creates more.
 - **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
+- **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
+- **Many tests:** an app belongs to its thread, so tests run at the same time. 1,000 apps with a button and a click take 0.2 seconds on an Apple M4 Pro.
 
 ```csharp
 var position = button.Bounds.Center;

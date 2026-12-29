@@ -7,13 +7,14 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
 /// <summary>What a test measures: memory, work and pictures.</summary>
 [TestClass]
-public sealed class TestingMeasureTests
+public sealed partial class TestingMeasureTests
 {
     private static object? s_kept;
 
@@ -141,6 +142,29 @@ public sealed class TestingMeasureTests
         Assert.IsFalse(BitmapComparison.Compare(beforeMasked, app.Capture(masked)).HasSameSize);
     }
 
+    [TestMethod]
+    public void Capture_CoversASecret()
+    {
+        var secret = new Secret { Fill = ThemeColor.Accent };
+        using var app = TestApplication.Show(new VStack(secret, "Text"));
+        var node = app.Find(Role.PasswordBox);
+        var region = node.Bounds;
+        var show = new CaptureOptions { ShowSecrets = true };
+        var before = Capture();
+        var shown = (app.Capture(show), node.Capture(show));
+        secret.Fill = ThemeColor.Plate;
+        app.Turn();
+        for (var i = 0; i < before.Length; i++)
+        {
+            Assert.IsTrue(BitmapComparison.Compare(before[i], Capture()[i]).IsEqual, $"Picture {i} tells what is in the secret.");
+        }
+
+        Assert.IsFalse(BitmapComparison.Compare(shown.Item1, app.Capture(show)).IsEqual);
+        Assert.IsFalse(BitmapComparison.Compare(shown.Item2, node.Capture(show)).IsEqual);
+
+        Bitmap[] Capture() => [app.Capture(), app.Capture(region), app.Capture(new CaptureOptions { Scale = 2 }), app.FindWindow("Test").Capture(), node.Capture()];
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Allocate(int bytes)
     {
@@ -148,5 +172,18 @@ public sealed class TestingMeasureTests
         {
             s_kept = new byte[bytes];
         }
+    }
+
+    /// <summary>Shows something that nobody may read.</summary>
+    private sealed partial class Secret : Visual
+    {
+        [Bindable]
+        public partial ThemeColor Fill { get; set; }
+
+        protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret) = (Role.PasswordBox, true);
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, Fill);
     }
 }

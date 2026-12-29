@@ -238,8 +238,11 @@ public sealed partial class Window : Visual
     {
         CloseLayersOf(visual);
         ForgetInput(visual);
-        _targets.Remove(visual.Number);
+        ForgetNumber(visual);
     }
+
+    /// <summary>Lets nobody find a visual by its number.</summary>
+    internal void ForgetNumber(Visual visual) => _targets.Remove(visual.Number);
 
     /// <summary>Gets the number of a visual for somebody outside of the UI thread, and remembers whose number it is while the visual is here.</summary>
     internal int GetNumber(Visual visual)

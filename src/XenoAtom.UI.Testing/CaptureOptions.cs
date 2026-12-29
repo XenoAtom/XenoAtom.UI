@@ -23,6 +23,12 @@ public sealed record CaptureOptions
     public RectF64? Region { get; init; }
 
     /// <summary>
+    /// Gets whether the picture shows what is in a secret, such as a password. By default it is covered, so that no file of a test contains it. A test of how
+    /// such a control looks needs this, with a value that is no secret.
+    /// </summary>
+    public bool ShowSecrets { get; init; }
+
+    /// <summary>
     /// Gets the places that a comparison must not see, such as one that shows the time, in units of the window. They get one color. The picture keeps its
     /// size, so another size is still a difference.
     /// </summary>

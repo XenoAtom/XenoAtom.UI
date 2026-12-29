@@ -1,0 +1,132 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace XenoAtom.UI.Mcp;
+
+/// <summary>The file that tells others about a running application. It is in a folder of the user, and goes when the application ends.</summary>
+/// <param name="Instance">A random id of this run. The application tells the same one, so nobody talks to another application by mistake.</param>
+/// <param name="Name">The name of the application.</param>
+/// <param name="ProcessId">Its process.</param>
+/// <param name="ProcessStart">When the process has started. The system uses the number of a process again.</param>
+/// <param name="Pipe">The name of its pipe.</param>
+/// <param name="Program">The path of the program.</param>
+/// <param name="StartedAs">What <see cref="StartVariable"/> was when the application started.</param>
+public sealed record RunningApp(string Instance, string Name, int ProcessId, DateTime ProcessStart, string Pipe, string? Program = null, string? StartedAs = null)
+{
+    /// <summary>The environment variable by which a tool finds the application that it has started, also when another program is between them.</summary>
+    public const string StartVariable = "XENOATOM_UI_START";
+
+    /// <summary>The environment variable with another <see cref="DefaultFolder"/>.</summary>
+    public const string FolderVariable = "XENOATOM_UI_APPS";
+
+    /// <summary>Gets the folder with the files of the running applications of this user.</summary>
+    public static string DefaultFolder => Environment.GetEnvironmentVariable(FolderVariable) is { Length: > 0 } folder
+        ? folder
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "XenoAtom.UI", "apps");
+
+    /// <summary>Finds the running applications, and removes the files of those that are gone.</summary>
+    /// <param name="folder">The folder, such as <see cref="DefaultFolder"/>.</param>
+    /// <returns>The applications, the one that started first comes first.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="folder"/> is <see langword="null"/>.</exception>
+    public static IReadOnlyList<RunningApp> Find(string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var apps = new List<RunningApp>();
+        if (!Directory.Exists(folder))
+        {
+            return apps;
+        }
+
+        foreach (var path in Directory.EnumerateFiles(folder, "*.json"))
+        {
+            RunningApp? app;
+            try
+            {
+                app = JsonSerializer.Deserialize(File.ReadAllBytes(path), RunningAppJson.Default.RunningApp);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+            {
+                // It goes away at this moment, or it is not one of ours. Leave it.
+                continue;
+            }
+
+            // Only a file with the name that Write gives is one of ours, and may be removed.
+            if (app is not { Instance: not null, Name: not null, Pipe: not null } || Path.GetFileNameWithoutExtension(path) != app.Instance)
+            {
+                continue;
+            }
+
+            if (app.IsRunning())
+            {
+                apps.Add(app);
+            }
+            else
+            {
+                Delete(path);
+            }
+        }
+
+        apps.Sort(static (one, two) => one.ProcessStart.CompareTo(two.ProcessStart));
+        return apps;
+    }
+
+    internal string Write(string folder)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(folder);
+        }
+        else
+        {
+            Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        // A reader finds the whole file or none.
+        var path = Path.Combine(folder, Instance + ".json");
+        var temporary = path + ".new";
+        File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(this, RunningAppJson.Default.RunningApp));
+        File.Move(temporary, path);
+        return path;
+    }
+
+    internal static void Delete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The next reader tries again.
+        }
+    }
+
+    private bool IsRunning()
+    {
+        try
+        {
+            using var process = Process.GetProcessById(ProcessId);
+
+            // Some systems round the time in another way for another process.
+            return !process.HasExited && (process.StartTime.ToUniversalTime() - ProcessStart).Duration() < TimeSpan.FromSeconds(2);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // It is there, but does not say when it has started. The id of the run is compared later.
+            return true;
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+[JsonSerializable(typeof(RunningApp))]
+internal sealed partial class RunningAppJson : JsonSerializerContext;

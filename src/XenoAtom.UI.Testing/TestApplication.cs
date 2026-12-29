@@ -67,6 +67,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(options);
         _platform = new TestPlatform(options, _clock);
+        System = new TestSystem(this, _platform);
         _clock.TimerIsDue = _platform.Wake;
         var outer = SynchronizationContext.Current;
         Window? window = null;
@@ -92,6 +93,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     /// <summary>Gets the first window. <see cref="FindWindow(string)"/> finds others.</summary>
     public Window Window { get; }
+
+    /// <summary>Gets the settings of the system, which a test can change.</summary>
+    public TestSystem System { get; }
 
     /// <summary>Gets what looks into the application, such as its trees with all nodes.</summary>
     /// <exception cref="InvalidOperationException">The application has ended.</exception>
@@ -309,7 +313,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public void RequestClose() => OnlyWindow.RequestClose();
 
-    /// <summary>Draws what the window shows now, without a GPU. It works while one window is open.</summary>
+    /// <summary>
+    /// Draws what the window shows now, without a GPU. A secret is covered, see <see cref="CaptureOptions.ShowSecrets"/>. It works while one window is open.
+    /// </summary>
     /// <returns>The picture, in pixels of the display.</returns>
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public Bitmap Capture() => OnlyWindow.Capture();
@@ -400,6 +406,31 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return work;
     }
 
+    /// <summary>Verifies that nothing keeps an object in memory, such as a window after it was closed.</summary>
+    /// <param name="reference">
+    /// The object. Create it and this reference in a method of its own with <see cref="MethodImplOptions.NoInlining"/>, because a local variable of the
+    /// test keeps it too.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="reference"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TestFailedException">The object is still there.</exception>
+    public void ExpectCollected(WeakReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        Turn();
+
+        // A finalizer can hold on to it until the next collection.
+        for (var i = 0; i < 3 && reference.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        if (reference.Target is { } target)
+        {
+            throw new TestFailedException($"{target} is still in memory: something that lives longer has a reference to it, such as a handler of an event or a value of the application.");
+        }
+    }
+
     /// <summary>Ends the application.</summary>
     public void Dispose()
     {
@@ -440,6 +471,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return over;
     }
 
+    bool ITestDriver.HasPointer(NodeRef target) => Inspector.GetVisual(target) is { IsHovered: true };
+
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {
         var isDone = false;
@@ -449,7 +482,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return isDone;
     }
 
-    void ITestDriver.Send(NodeRef window, in InputEvent input) => Send(FindPlatformWindow(window), input);
+    void ITestDriver.Send(NodeRef window, in InputEvent input)
+    {
+        if (TryFindPlatformWindow(window) is { } platformWindow)
+        {
+            Send(platformWindow, input);
+        }
+    }
 
     void ITestDriver.Resize(NodeRef window, SizeF64 size)
     {
@@ -539,8 +578,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
     }
 
-    /// <summary>Both sides have the same windows in the same order: the platform creates and closes them in the order in which the application asks.</summary>
     private TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)
+        => TryFindPlatformWindow(target) ?? throw new TestFailedException($"The window {target} is closed.");
+
+    /// <summary>Both sides have the same windows in the same order: the platform creates and closes them in the order in which the application asks.</summary>
+    private TestPlatform.PlatformWindow? TryFindPlatformWindow(NodeRef target)
     {
         SyncWindows();
         for (var i = 0; i < Application.Windows.Count; i++)
@@ -551,7 +593,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             }
         }
 
-        throw new TestFailedException($"The window {target} is closed.");
+        return null;
     }
 
     private TestPlatform.PlatformWindow FindActiveWindow()

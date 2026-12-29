@@ -51,10 +51,13 @@ internal sealed class RandomWorld
     private RandomNode _root = new(0);
     private SizeF64 _size = new(300, 300);
 
+    /// <summary>Gets the pixels of the display in one unit.</summary>
+    public double Scale { get; set; } = 1;
+
     /// <summary>Gets the visual that shows the tree.</summary>
     public Visual? Shown { get; private set; }
 
-    public RandomWorld Copy() => new() { _root = _root.Copy(), _size = _size };
+    public RandomWorld Copy() => new() { _root = _root.Copy(), _size = _size, Scale = Scale };
 
     public Window CreateWindow() => new("Test") { Width = _size.Width, Height = _size.Height, Content = Shown = _root.Create() };
 
@@ -66,7 +69,7 @@ internal sealed class RandomWorld
         _root.AddTo(all);
         var panels = all.Where(static node => node.HasChildren).ToList();
         var panel = panels[action.Target % panels.Count];
-        switch (action.Kind % 14)
+        switch (action.Kind % 15)
         {
             case 0 or 1 or 2 or 3 when all.Count < MaxNodes:
                 var (kind, index) = (action.What % RandomNode.KindCount, action.Value % (panel.Children.Count + 1));
@@ -85,6 +88,10 @@ internal sealed class RandomWorld
                 _size = new SizeF64(20 + (action.What % 380), 20 + (action.Value % 380));
                 app?.Resize(_size);
                 return $"resize to {_size}";
+            case 14:
+                Scale = (action.What % 5) switch { 0 => 1, 1 => 1.25, 2 => 1.5, 3 => 1.75, _ => 2 };
+                app?.FindWindow("Test").SetScale(Scale);
+                return $"scale by {Scale}";
             case 6 or 7 when panel.Children.Count > 1:
                 var (from, to) = (action.What % panel.Children.Count, action.Value % panel.Children.Count);
                 panel.Move(from, to);

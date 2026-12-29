@@ -8,9 +8,10 @@ using System.Runtime.InteropServices;
 using XenoAtom.UI;
 using XenoAtom.UI.Benchmarks;
 using XenoAtom.UI.Controls;
-using XenoAtom.UI.Testing;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 
-// Measures what a change costs. "Update" is the time in which the UI thread measures, arranges and records. "Frame" is the time of the window
+// Measures what a change costs, with both threads of an app on one. "Update" is the time in which the UI thread measures, arranges and records. "Frame" is the time of the window
 // thread, which draws into a recorder here and not into a window. "All" has both, and the write of the value and the scene between them.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine($"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}");
@@ -64,7 +65,7 @@ Benchmark.Run("One row of 1,000 moves", 1000, static () =>
     return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), _ => rows.Move(0, 999));
 });
 
-static (Visual, Action<TestApplication>) CreateRows(Action<TestApplication, int> change)
+static (Visual, Action<BenchmarkApplication>) CreateRows(Action<BenchmarkApplication, int> change)
 {
     var rows = Enumerable.Range(0, 1000).Select(static row => new HStack([.. Enumerable.Range(0, 7).Select(column => new TextBlock($"{row * column}")), new Button("Stop")]).Spacing(4));
     var i = 0;
@@ -73,13 +74,45 @@ static (Visual, Action<TestApplication>) CreateRows(Action<TestApplication, int>
 
 namespace XenoAtom.UI.Benchmarks
 {
+    /// <summary>An application with one window, whose two threads take turns on this one.</summary>
+    internal sealed class BenchmarkApplication : IDisposable
+    {
+        private readonly BenchmarkPlatform _platform = new();
+        private readonly ApplicationRunner _runner;
+
+        public BenchmarkApplication(Window window)
+        {
+            Window = window;
+            _runner = new ApplicationRunner(_platform, () => window);
+            Application = Application.Current;
+            Turn();
+        }
+
+        public Application Application { get; }
+
+        public Window Window { get; }
+
+        public void Resize(SizeF64 size) => _platform.Resize(size);
+
+        public void Turn()
+        {
+            do
+            {
+                _runner.Turn();
+            }
+            while (_platform.HasWork);
+        }
+
+        public void Dispose() => _runner.Dispose();
+    }
+
     /// <summary>Does the same change again and again.</summary>
     internal static class Benchmark
     {
-        public static void Run(string name, int count, Func<(Visual Content, Action<TestApplication> Change)> create)
+        public static void Run(string name, int count, Func<(Visual Content, Action<BenchmarkApplication> Change)> create)
         {
             var (content, change) = create();
-            using var app = new TestApplication(() => new Window("Benchmark") { Width = 800, Height = 600, Content = content });
+            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = 800, Height = 600, Content = content });
             var times = new double[count];
             for (var i = 0; i < (count / 5) + 10; i++)
             {
@@ -101,7 +134,7 @@ namespace XenoAtom.UI.Benchmarks
             Array.Sort(times);
 
             // In a pass of its own, because who listens costs something too.
-            var log = app.Inspector.Frames;
+            var log = AppInspector.Get(app.Application).Frames;
             using var listener = log.Listen();
             for (var i = 0; i < Math.Min(count, 900); i++)
             {
