@@ -117,7 +117,7 @@ public sealed partial class StructureTests
         app.Turn();
         Assert.IsTrue(list.IsCollapsed);
 
-        Visual Find(string name) => app.Find(Role.Button, name).Visual;
+        Visual Find(string name) => app.Inspector.GetVisual(app.Find(Role.Button, name).Target)!;
     }
 
     [TestMethod]

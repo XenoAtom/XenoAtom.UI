@@ -8,45 +8,92 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Testing;
 
 /// <summary>A window system without windows. A test says what the user does, and frames stay in memory.</summary>
-internal sealed class TestPlatform(double scale) : IWindowPlatform
+internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWindowPlatform
 {
-    private readonly Queue<InputEvent> _events = new();
-    private readonly List<TestWindow> _windows = [];
-    private TestWindow? _window;
-    private bool _isWoken;
-    private IPlatformSink? _sink;
+    // The rate of the display.
+    private const int FramesPerSecond = 60;
 
-    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered;
+    internal const PlatformFeatures AllFeatures = PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency
+        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered;
+
+    private readonly Queue<(PlatformWindow Window, InputEvent Input)> _events = new();
+    private readonly List<PlatformWindow> _windows = [];
+    private readonly object _lock = new();
+    private bool _isWoken;
+
+    public PlatformFeatures Features => options.Features;
 
     public int FrameCount { get; private set; }
 
-    /// <summary>Gets whether the next turn has something to do.</summary>
-    public bool HasWork => _isWoken || _events.Count > 0;
+    /// <summary>Gets the windows in the order in which they were created.</summary>
+    public IReadOnlyList<PlatformWindow> Windows => _windows;
 
-    public void Start(IPlatformSink sink) => _sink = sink;
+    /// <summary>Gets whether the next turn has something to do. A frame that comes later is not work for now.</summary>
+    public bool HasWork
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_isWoken)
+                {
+                    return true;
+                }
+            }
+
+            foreach (var window in _windows)
+            {
+                if (window.HasNews)
+                {
+                    return true;
+                }
+            }
+
+            return _events.Count > 0;
+        }
+    }
+
+    /// <summary>Gets when a window gets its next frame, or <see langword="null"/> when none has asked for one.</summary>
+    public TimeSpan? NextFrame
+    {
+        get
+        {
+            TimeSpan? next = null;
+            foreach (var window in _windows)
+            {
+                if (window.FrameDue is { } due && !(due >= next))
+                {
+                    next = due;
+                }
+            }
+
+            return next;
+        }
+    }
+
+    public void Start(IPlatformSink sink)
+    {
+    }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
-        var window = new TestWindow(this, request, sink);
+        var window = new PlatformWindow(this, request, sink);
         _windows.Add(window);
-        _window ??= window;
         return window;
     }
 
-    public void Send(in InputEvent input) => _events.Enqueue(input);
-
-    public void Resize(SizeF64 size) => GetWindow().Resize(size);
-
-    public void ChangeState(WindowState state) => GetWindow().ChangeState(state);
-
-    public Bitmap Capture() => GetWindow().Capture();
+    public void Send(PlatformWindow window, in InputEvent input) => _events.Enqueue((window, input));
 
     public void Wait(bool mayBlock)
     {
-        _isWoken = false;
-        while (_events.TryDequeue(out var input))
+        lock (_lock)
         {
-            _window?.Sink.Input(input);
+            _isWoken = false;
+        }
+
+        while (_events.TryDequeue(out var item))
+        {
+            item.Window.Sink.Input(item.Input);
         }
 
         foreach (var window in _windows)
@@ -55,38 +102,86 @@ internal sealed class TestPlatform(double scale) : IWindowPlatform
         }
     }
 
-    public void Wake() => _isWoken = true;
+    public void Wake()
+    {
+        lock (_lock)
+        {
+            _isWoken = true;
+            Monitor.PulseAll(_lock);
+        }
+    }
+
+    /// <summary>Waits until something is posted, also when that was before this call.</summary>
+    public void WaitForWake(TimeSpan timeout)
+    {
+        lock (_lock)
+        {
+            if (!_isWoken)
+            {
+                Monitor.Wait(_lock, timeout);
+            }
+        }
+    }
 
     public void Dispose()
     {
     }
 
-    private TestWindow GetWindow() => _window ?? throw new InvalidOperationException("The window is closed.");
-
-    private sealed class TestWindow(TestPlatform platform, WindowRequest request, IWindowSink sink) : IPlatformWindow
+    internal sealed class PlatformWindow(TestPlatform platform, in WindowRequest request, IWindowSink sink) : IPlatformWindow
     {
         private readonly PictureRecorder _frame = new();
         private Color _background;
-        private WindowMetrics _metrics = platform.GetMetrics(request.Size);
-        private WindowState _state;
-        private bool _isFrameRequested;
+        private WindowMetrics _metrics = CreateMetrics(request.Size, platform.Options.Scale);
         private long _shownFrame;
 
         public IWindowSink Sink => sink;
 
         public WindowMetrics? Metrics => _metrics;
 
+        public WindowState State { get; private set; }
+
+        /// <summary>Gets when the frame comes that the window has asked for.</summary>
+        public TimeSpan? FrameDue { get; private set; }
+
+        public bool HasNews => _shownFrame != 0 || FrameDue <= platform.Clock.Now;
+
         public void Update(in WindowRequest newRequest)
         {
         }
 
-        public void SetState(WindowState state) => ChangeState(state | (_state & (WindowState.Active | WindowState.Covered)));
+        public void SetState(WindowState state) => ChangeState(state | (State & (WindowState.Active | WindowState.Covered)));
 
-        public void ChangeState(WindowState state) => sink.StateChanged(_state = state);
+        public void ChangeState(WindowState state)
+        {
+            State = state;
+            if ((state & WindowState.Hidden) != 0)
+            {
+                FrameDue = null;
+            }
 
-        public void Activate() => ChangeState((_state | WindowState.Active) & ~WindowState.Hidden);
+            sink.StateChanged(state);
+        }
 
-        public void RequestFrame() => _isFrameRequested = true;
+        /// <summary>Gives the window the keyboard, and takes it from the others.</summary>
+        public void Activate()
+        {
+            foreach (var window in platform._windows)
+            {
+                if (window != this && (window.State & WindowState.Active) != 0)
+                {
+                    window.ChangeState(window.State & ~WindowState.Active);
+                }
+            }
+
+            ChangeState((State | WindowState.Active) & ~WindowState.Hidden);
+        }
+
+        public void RequestFrame()
+        {
+            // The first refresh of the display after now.
+            var number = platform.Clock.Now.Ticks * FramesPerSecond / TimeSpan.TicksPerSecond + 1;
+            FrameDue ??= new TimeSpan((number * TimeSpan.TicksPerSecond + FramesPerSecond - 1) / FramesPerSecond);
+        }
 
         public void SetCursor(CursorShape cursor)
         {
@@ -99,19 +194,18 @@ internal sealed class TestPlatform(double scale) : IWindowPlatform
         /// <summary>Tells what became of the last frame, and that it is time for the next one.</summary>
         public void TellFrames()
         {
+            var timing = new FrameTiming(platform.Clock.Now, TimeSpan.FromSeconds(1) / FramesPerSecond);
             if (_shownFrame is not 0 and var shown)
             {
                 _shownFrame = 0;
-                sink.FrameShown(shown, GetTiming());
+                sink.FrameShown(shown, timing);
             }
 
-            if (_isFrameRequested)
+            if (FrameDue <= platform.Clock.Now)
             {
-                _isFrameRequested = false;
-                sink.FrameDue(GetTiming());
+                FrameDue = null;
+                sink.FrameDue(timing);
             }
-
-            FrameTiming GetTiming() => new(ApplicationInfo.GetTime(platform._sink!.TimeProvider), TimeSpan.FromSeconds(1) / 60);
         }
 
         public PresentResult Present(in WindowFrame frame)
@@ -124,28 +218,29 @@ internal sealed class TestPlatform(double scale) : IWindowPlatform
             return PresentResult.Shown;
         }
 
-        public void Resize(SizeF64 size)
-        {
-            _metrics = platform.GetMetrics(size);
-            sink.Resized(_metrics);
-        }
+        public void Resize(SizeF64 size) => ChangeMetrics(size, _metrics.Scale);
+
+        public void SetScale(double scale) => ChangeMetrics(_metrics.Size, scale);
 
         public Bitmap Capture()
         {
-            var options = new RenderOptions { Background = _background, Transform = Matrix3x2F64.CreateScale(_metrics.Scale) };
-            return _frame.ToBitmap(_metrics.Pixels, options);
+            var renderOptions = new RenderOptions { Background = _background, Transform = Matrix3x2F64.CreateScale(_metrics.Scale) };
+            return _frame.ToBitmap(_metrics.Pixels, renderOptions);
         }
 
-        public void Dispose()
+        public void Dispose() => platform._windows.Remove(this);
+
+        private static WindowMetrics CreateMetrics(SizeF64 size, double scale)
+            => new(size, new Size32((int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale)), scale);
+
+        private void ChangeMetrics(SizeF64 size, double scale)
         {
-            platform._windows.Remove(this);
-            if (ReferenceEquals(platform._window, this))
-            {
-                platform._window = null;
-            }
+            _metrics = CreateMetrics(size, scale);
+            sink.Resized(_metrics);
         }
     }
 
-    private WindowMetrics GetMetrics(SizeF64 size)
-        => new(size, new Size32((int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale)), scale);
+    private TestOptions Options => options;
+
+    private TestClock Clock => clock;
 }
