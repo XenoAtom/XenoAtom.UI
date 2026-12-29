@@ -126,7 +126,7 @@ app.RequestClose();                                       // the user closes the
 
 ## Pictures and allocations
 
-- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. The font is in the library, so the picture is the same on each computer but for rounding.
+- **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
 - **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. The method describes how to compile such a test, because code that is not optimized creates more.
 - **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
 - **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.

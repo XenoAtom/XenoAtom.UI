@@ -313,7 +313,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public void RequestClose() => OnlyWindow.RequestClose();
 
-    /// <summary>Draws what the window shows now, without a GPU. It works while one window is open.</summary>
+    /// <summary>
+    /// Draws what the window shows now, without a GPU. A secret is covered, see <see cref="CaptureOptions.ShowSecrets"/>. It works while one window is open.
+    /// </summary>
     /// <returns>The picture, in pixels of the display.</returns>
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public Bitmap Capture() => OnlyWindow.Capture();
