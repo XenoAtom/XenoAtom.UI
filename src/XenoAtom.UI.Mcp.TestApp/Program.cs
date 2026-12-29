@@ -8,6 +8,19 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Testing;
 
+if (args is ["starter", var program])
+{
+    // Starts the app in another process and ends as soon as this is there, as some programs do.
+    var startInfo = new ProcessStartInfo("dotnet", [program, "two"]);
+    using var process = Process.Start(startInfo)!;
+    while (!RunningApp.Find(RunningApp.DefaultFolder).Any(app => app.ProcessId == process.Id))
+    {
+        Thread.Sleep(5);
+    }
+
+    return 0;
+}
+
 if (args is ["fail"])
 {
     Console.Error.WriteLine("This app cannot start.");
@@ -26,6 +39,11 @@ using var app = new TestApplication(() =>
     else
     {
         endpoint = McpEndpoint.Start(Application.Current);
+    }
+
+    if (args is ["two"])
+    {
+        Application.Current.Show(new Window("Second"));
     }
 
     var count = new State<int>(0);

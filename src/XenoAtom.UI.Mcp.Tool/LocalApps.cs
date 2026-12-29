@@ -23,6 +23,8 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     private readonly SemaphoreSlim _connecting = new(1);
     private readonly Dictionary<string, JsonRpcConnection> _connections = [];
     private readonly ConcurrentDictionary<string, StartedApp> _started = new();
+    private readonly ConcurrentDictionary<Task, bool> _starting = new();
+    private readonly CancellationTokenSource _end = new();
 
     public async Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
     {
@@ -63,6 +65,23 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     /// <summary>Starts a program or a project, and waits for its first picture.</summary>
     public async Task<string> StartAsync(string path, IReadOnlyList<string> arguments, string? configuration, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        // The end of the tool waits for each start, so no process is left behind.
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _end.Token);
+        var starting = StartProcessAsync(path, arguments, configuration, timeout, end.Token);
+        _starting.TryAdd(starting, true);
+        try
+        {
+            return await starting.ConfigureAwait(false);
+        }
+        finally
+        {
+            _starting.TryRemove(starting, out _);
+        }
+    }
+
+    private async Task<string> StartProcessAsync(string path, IReadOnlyList<string> arguments, string? configuration, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         path = Path.GetFullPath(path);
         if (!File.Exists(path))
         {
@@ -131,7 +150,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
                         if (await HasPictureAsync(app, end.Token).ConfigureAwait(false))
                         {
                             var key = GetKey(app);
-                            started.AppProcessId = app.ProcessId;
+                            started.App = app;
                             _started[key] = started;
                             isKept = true;
                             return $"{app.Name} runs, app: \"{key}\". It has drawn its first picture.";
@@ -156,7 +175,8 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         {
             if (!isKept)
             {
-                await started.StopAsync().ConfigureAwait(false);
+                started.App ??= RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id);
+                await started.StopAsync(folder).ConfigureAwait(false);
             }
         }
     }
@@ -167,7 +187,15 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         try
         {
             var inspected = await ConnectAsync(GetKey(app), cancellationToken).ConfigureAwait(false);
-            await foreach (var _ in inspected.CaptureAsync(new CaptureRequest(MaxPixels: 10_000), cancellationToken).ConfigureAwait(false))
+
+            // One window is enough. An app can open several at once.
+            var tree = await inspected.GetTreeAsync(new TreeQuery(MaxNodes: 1), cancellationToken).ConfigureAwait(false);
+            if (tree.Nodes.Count == 0)
+            {
+                return false;
+            }
+
+            await foreach (var _ in inspected.CaptureAsync(new CaptureRequest(tree.Nodes[0].Node, MaxPixels: 10_000), cancellationToken).ConfigureAwait(false))
             {
             }
 
@@ -182,9 +210,9 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     /// <summary>Stops an application that <see cref="StartAsync"/> has started.</summary>
     public async Task<string> StopAsync(string? key)
     {
-        if (key is null && _started.Count == 1)
+        if (key is null && _started.Keys.Take(2).ToArray() is [var only])
         {
-            key = _started.Keys.First();
+            key = only;
         }
 
         if (key is null || !_started.TryRemove(key, out var started))
@@ -194,8 +222,8 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
                 : $"Only an app that app_start has started can be stopped. Say which one with \"app\": {string.Join(", ", _started.Keys.Select(static other => $"\"{other}\""))}.");
         }
 
-        var hadExited = started.Process.HasExited;
-        if (!await started.StopAsync().ConfigureAwait(false))
+        var hadExited = !started.IsAppRunning(folder);
+        if (!await started.StopAsync(folder).ConfigureAwait(false))
         {
             _started.TryAdd(key, started);
             throw new UIToolException($"{key} was told to end, but its process is still there. Try app_stop again.");
@@ -206,14 +234,29 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var connection in _connections.Values)
+        await _end.CancelAsync().ConfigureAwait(false);
+        await Task.WhenAll(_starting.Keys).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _connecting.WaitAsync().ConfigureAwait(false);
+        try
         {
-            await connection.DisposeAsync().ConfigureAwait(false);
+            foreach (var connection in _connections.Values)
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _connections.Clear();
+        }
+        finally
+        {
+            _connecting.Release();
         }
 
-        foreach (var started in _started.Values)
+        foreach (var key in _started.Keys)
         {
-            await started.StopAsync().ConfigureAwait(false);
+            if (_started.TryRemove(key, out var started))
+            {
+                await started.StopAsync(folder).ConfigureAwait(false);
+            }
         }
     }
 
@@ -312,8 +355,11 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
 
         public Process Process { get; }
 
-        /// <summary>Gets or sets the process of the application, when it is known.</summary>
-        public int? AppProcessId { get; set; }
+        /// <summary>Gets or sets the application, when it is known. It can be in another process, which a starter such as "dotnet run" has started.</summary>
+        public RunningApp? App { get; set; }
+
+        /// <summary>Gets whether the application is there. Its file has the start of its process, so another process with the same number does not count.</summary>
+        public bool IsAppRunning(string folder) => App is not null && RunningApp.Find(folder).Any(app => app.Instance == App.Instance);
 
         public string GetOutput()
         {
@@ -323,28 +369,45 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
             }
         }
 
-        /// <summary>Ends the process and those that it has started.</summary>
-        /// <returns>Whether all of them that matter have ended: the process, and the one of the application.</returns>
-        public async Task<bool> StopAsync()
+        /// <summary>Ends the process, those that it has started, and the application, also when the process between them has ended before.</summary>
+        /// <returns>Whether the process and the application have ended.</returns>
+        public async Task<bool> StopAsync(string folder)
+        {
+            Kill(Process);
+            var hasEnded = await WaitForEndAsync(Process.Id, CancellationToken.None).ConfigureAwait(false);
+            if (App is { } app && app.ProcessId != Process.Id && IsAppRunning(folder))
+            {
+                try
+                {
+                    using var process = Process.GetProcessById(app.ProcessId);
+                    Kill(process);
+                }
+                catch (ArgumentException)
+                {
+                    // It has ended meanwhile.
+                }
+
+                hasEnded &= await WaitForEndAsync(app.ProcessId, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            if (hasEnded)
+            {
+                Process.Dispose();
+            }
+
+            return hasEnded;
+        }
+
+        private static void Kill(Process process)
         {
             try
             {
-                Process.Kill(entireProcessTree: true);
+                process.Kill(entireProcessTree: true);
             }
             catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
             {
-                // Some or all of them have ended already. What counts comes now.
+                // Some or all of them have ended already. Whether they have is looked at later.
             }
-
-            // With "dotnet run" the application is another process, which can end later.
-            if (!await WaitForEndAsync(Process.Id, CancellationToken.None).ConfigureAwait(false)
-                || (AppProcessId is { } app && app != Process.Id && !await WaitForEndAsync(app, CancellationToken.None).ConfigureAwait(false)))
-            {
-                return false;
-            }
-
-            Process.Dispose();
-            return true;
         }
 
         private void Add(string? line)

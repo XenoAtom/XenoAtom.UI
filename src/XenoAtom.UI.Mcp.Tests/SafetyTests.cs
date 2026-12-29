@@ -177,7 +177,7 @@ public class SafetyTests
     private static int CountListeners(ToolScope scope) => GetTurnEnded(scope.App.Application)?.GetInvocationList().Length ?? 0;
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "TurnEnded")]
-    private static extern ref Action? GetTurnEnded(Application application);
+    internal static extern ref Action? GetTurnEnded(Application application);
 
     private sealed class Secret : Visual
     {

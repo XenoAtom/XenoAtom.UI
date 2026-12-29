@@ -282,8 +282,8 @@ internal sealed class SnapshotBuilder
             Selection = semantics.Selection,
             Position = semantics.Position,
             ItemCount = semantics.ItemCount,
-            Help = Cut(semantics.Help),
-            Error = Cut(semantics.Error),
+            Help = Cut(HideSecret(semantics, semantics.Help)),
+            Error = Cut(HideSecret(semantics, semantics.Error)),
             LabeledBy = label?.GetNodeRef() ?? default,
             IsSecret = semantics.IsSecret,
             States = semantics.States,
@@ -292,6 +292,10 @@ internal sealed class SnapshotBuilder
             IsVisible = GetVisibleBounds(visual) is { Width: > 0, Height: > 0 },
         };
     }
+
+    /// <summary>A text about a secret, such as the error of a check, can repeat its value.</summary>
+    private static string? HideSecret(in Semantics semantics, string? text)
+        => semantics is { IsSecret: true, Value: { Length: > 0 } secret } ? text?.Replace(secret, new string('•', secret.Length), StringComparison.OrdinalIgnoreCase) : text;
 
     /// <summary>Removes the texts of a visual from the list.</summary>
     /// <returns>The texts, or <see langword="null"/>.</returns>
