@@ -2,22 +2,22 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Buffers;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Layout;
 
 /// <summary>Memory for <see cref="FlexAllocator"/> during one run. It comes from the shared pool, so it costs nothing in the steady state.</summary>
-internal readonly ref struct FlexBuffer
+internal ref struct FlexBuffer
 {
-    private readonly FlexItem[] _items;
-    private readonly double[] _lengths;
+    private PooledBuffer<FlexItem> _items;
+    private PooledBuffer<double> _lengths;
 
     public FlexBuffer(int count)
     {
-        _items = ArrayPool<FlexItem>.Shared.Rent(count);
-        _lengths = ArrayPool<double>.Shared.Rent(count);
-        Items = _items.AsSpan(0, count);
-        Lengths = _lengths.AsSpan(0, count);
+        _items.Rent(count);
+        _lengths.Rent(count);
+        Items = _items.Span;
+        Lengths = _lengths.Span;
     }
 
     public Span<FlexItem> Items { get; }
@@ -26,7 +26,7 @@ internal readonly ref struct FlexBuffer
 
     public void Dispose()
     {
-        ArrayPool<FlexItem>.Shared.Return(_items);
-        ArrayPool<double>.Shared.Return(_lengths);
+        _items.Dispose();
+        _lengths.Dispose();
     }
 }

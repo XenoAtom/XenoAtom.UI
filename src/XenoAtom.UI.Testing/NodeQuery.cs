@@ -171,7 +171,7 @@ internal sealed class NodeQuery
         }
 
         var (a, b) = (wanted.ToUpperInvariant(), name.ToUpperInvariant());
-        var row = new int[b.Length + 1];
+        Span<int> row = stackalloc int[maxLength + 1];
         for (var j = 0; j <= b.Length; j++)
         {
             row[j] = j;

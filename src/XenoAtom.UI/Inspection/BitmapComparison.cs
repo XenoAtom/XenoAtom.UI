@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Runtime.InteropServices;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -63,7 +64,8 @@ public sealed class BitmapComparison
         _actual = actual.ConvertTo(BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight);
 
         Tiles? tiles = null;
-        var row = new PixelState[ActualSize.Width];
+        using var rowBuffer = new PooledBuffer<PixelState>(ActualSize.Width);
+        var row = rowBuffer.Span;
         for (var y = 0; y < ActualSize.Height; y++)
         {
             if (_mask.Length == 0 && _expected.GetRow(y).SequenceEqual(_actual.GetRow(y)))
@@ -87,6 +89,7 @@ public sealed class BitmapComparison
         if (tiles is not null)
         {
             _regions = tiles.GetRegions();
+            tiles.Dispose();
             foreach (var region in _regions)
             {
                 Bounds = Rect32.Union(Bounds, region);
@@ -213,7 +216,8 @@ public sealed class BitmapComparison
     {
         var pixels = MemoryMarshal.Cast<byte, ColorRgba8>(bytes);
         var (width, height) = (ActualSize.Width, ActualSize.Height);
-        var row = new PixelState[width];
+        using var rowBuffer = new PooledBuffer<PixelState>(width);
+        var row = rowBuffer.Span;
         for (var y = 0; y < height; y++)
         {
             CompareRow(_expected!, _actual!, y, row);
@@ -259,14 +263,23 @@ public sealed class BitmapComparison
     }
 
     /// <summary>Finds the changes that are close to each other.</summary>
-    private sealed class Tiles(Size32 size)
+    private sealed class Tiles : IDisposable
     {
-        private readonly int _columns = (size.Width + TileSize - 1) / TileSize;
-        private readonly Rect32[] _tiles = new Rect32[((size.Width + TileSize - 1) / TileSize) * ((size.Height + TileSize - 1) / TileSize)];
+        private readonly int _columns;
+        private PooledBuffer<Rect32> _tiles;
+
+        public Tiles(Size32 size)
+        {
+            _columns = (size.Width + TileSize - 1) / TileSize;
+            _tiles.Rent(_columns * ((size.Height + TileSize - 1) / TileSize));
+            _tiles.Span.Clear();
+        }
+
+        public void Dispose() => _tiles.Dispose();
 
         public void Add(int x, int y)
         {
-            ref var tile = ref _tiles[y / TileSize * _columns + x / TileSize];
+            ref var tile = ref _tiles.Span[y / TileSize * _columns + x / TileSize];
             tile = Rect32.Union(tile, Rect32.FromSize(x, y, 1, 1));
         }
 
@@ -303,10 +316,11 @@ public sealed class BitmapComparison
 
         private void Take(int index, ref Rect32 region, Stack<int> next)
         {
-            if (!_tiles[index].IsEmpty)
+            ref var tile = ref _tiles.Span[index];
+            if (!tile.IsEmpty)
             {
-                region = Rect32.Union(region, _tiles[index]);
-                _tiles[index] = Rect32.Empty;
+                region = Rect32.Union(region, tile);
+                tile = Rect32.Empty;
                 next.Push(index);
             }
         }
