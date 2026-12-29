@@ -20,6 +20,10 @@ internal sealed class SnapshotBuilder
     private readonly HashSet<string> _ids = [];
     private readonly SortedSet<string> _duplicateIds = new(StringComparer.Ordinal);
     private bool _isInSecret;
+
+    // While the name of a visual is collected, the layers of what is in it wait. A tooltip is no part of the name.
+    private readonly List<Layer> _waitingLayers = [];
+    private bool _isInName;
     private int _omittedVisuals;
     private int _cutTexts;
 
@@ -185,6 +189,8 @@ internal sealed class SnapshotBuilder
             return;
         }
 
+        var isOutermost = !_isInName;
+        _isInName = true;
         AddChildren(visual, target.Number, Math.Max(limit, _nodes.Count + RoomForNames));
         var name = TakeTexts(index + 1, target.Number);
         if (_nodes[index].Name is null && name is not null)
@@ -193,6 +199,16 @@ internal sealed class SnapshotBuilder
         }
 
         Trim(index, limit);
+        if (isOutermost)
+        {
+            _isInName = false;
+            var layers = _waitingLayers.ToArray();
+            _waitingLayers.Clear();
+            foreach (var layer in layers)
+            {
+                Add(layer, target.Number, limit);
+            }
+        }
     }
 
     private void AddChildren(Visual visual, int parent, int limit)
@@ -209,7 +225,16 @@ internal sealed class SnapshotBuilder
         // A menu belongs to its button.
         foreach (var layer in visual.Window!.Layers)
         {
-            if (ReferenceEquals(layer.Parent, visual))
+            if (!ReferenceEquals(layer.Parent, visual))
+            {
+                continue;
+            }
+
+            if (_isInName)
+            {
+                _waitingLayers.Add(layer);
+            }
+            else
             {
                 Add(layer, parent, limit);
             }

@@ -88,7 +88,7 @@ public readonly record struct PictureRequest
 - [x] `NodeRef` and `Visual.Id`. Two equal ids in a window are reported in `UISnapshot.DuplicateIds`. The lookup by number knows only what is in a tree, so it keeps nothing alive.
 - [x] `UISnapshot` of both trees: scene, window, focus, help and errors. It has limits, tells what it left out, and how many items a list has. `TurnEnded` is a signal after each turn in which something ran, also when nothing was drawn. It cannot know whether a value changed before XenoAtom.Reactive tells of writes, so who waits compares two snapshots.
 - [x] `Perform` runs an action that the node offers. A node that is gone or disabled refuses it. `ActionOrigin` says who asks: a test, an agent or a screen reader. It can carry a number with which the window system vouches that a person has just pressed a key for it. Without this number the action is `IsFromProgram`. `Visual.OnAction` gets a `SemanticRequest` with the value and the origin, and returns whether it was done.
-- [ ] A node behind a dialog refuses each action. Needs the dialogs of plan 6, and `SemanticStates.Modal`.
+- [x] A node behind a modal layer refuses each action.
 - [ ] The version of a `NodeRef` also changes when a visual shows another item. Needs the lists of plan 13.
 - [x] **Roles, states and actions of the [catalog](2026-12-29-ui-10-controls.md)**. Plan 11 maps them to AccessKit (`Press` → `Click`).
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
