@@ -16,7 +16,17 @@ if (args is ["fail"])
 
 using var app = new TestApplication(() =>
 {
-    McpEndpoint.Start(Application.Current);
+    if (args is ["slow"])
+    {
+        // The endpoint is there long before the first picture.
+        McpEndpoint.Start(Application.Current, new McpEndpointOptions { Patience = TimeSpan.FromMilliseconds(100) });
+        Thread.Sleep(600);
+    }
+    else
+    {
+        McpEndpoint.Start(Application.Current);
+    }
+
     var count = new State<int>(0);
     return new Window("Counter")
     {
