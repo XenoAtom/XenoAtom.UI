@@ -91,7 +91,7 @@ public sealed class DirectionTests
     {
         TextBlock[] texts = [new("small") { Kind = TextKind.Label }, new("Large") { Kind = TextKind.Title }, new("in a button"), new("in an if"), new("raised") { Margin = new InsetsF64(0, 0, 0, 20) }];
         var (probe, top) = (new Probe(10, 10), new TextBlock("top") { VerticalAlignment = VerticalAlignment.Top });
-        var row = new HStack(texts[0], texts[1], new Button(texts[2]), new If(static () => true, () => texts[3]), texts[4], probe, top) { MinHeight = 90 };
+        var row = new HStack(texts[0], texts[1], new Button(texts[2]), new If(true, () => texts[3]), texts[4], probe, top) { MinHeight = 90 };
         using var app = new TestApplication(() => new Window("Test") { Width = 900, Height = 100, Content = row }, scale);
         var lines = texts.Select(text => Math.Round((GetBounds(text).Top + text.Bind.Layout.Peek()!.Lines[0].Baseline) * scale)).ToArray();
         Assert.IsTrue(lines.All(line => line == lines[0]), string.Join(' ', lines));

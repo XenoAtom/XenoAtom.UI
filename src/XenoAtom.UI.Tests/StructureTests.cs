@@ -74,7 +74,7 @@ public sealed partial class StructureTests
     {
         var (value, made) = (new State<int>(1), 0);
         using var app = Show(new VStack(
-            new If(static () => true, () => { made++; return $"{value.Value}"; }),
+            new If(true, () => { made++; return $"{value.Value}"; }),
             new ForEach<int, int>(static () => [1, 2], static item => item, _ => { made++; return $"{value.Value}"; }),
             new Built(() => { made++; return $"{value.Value}"; })));
         Assert.AreEqual(4, made);
@@ -247,7 +247,7 @@ public sealed partial class StructureTests
                 {
                     (_, false) => visual,
                     (0, _) => new Built(() => visual),
-                    (1, _) => new If(static () => true, () => new ComputedVisual(() => visual)),
+                    (1, _) => new If(true, () => new ComputedVisual(() => visual)),
                     _ => new ComputedVisual(() => visual),
                 };
             }
