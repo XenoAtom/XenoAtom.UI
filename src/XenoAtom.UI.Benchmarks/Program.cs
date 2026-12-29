@@ -10,13 +10,13 @@ using XenoAtom.UI.Benchmarks;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Testing;
 
-// Measures what a change costs from the write of a value to the scene. The time has both threads of an app on one, so it is a little more than the
-// UI thread alone.
+// Measures what a change costs. "Update" is the time in which the UI thread measures, arranges and records. "Frame" is the time of the window
+// thread, which draws into a recorder here and not into a window. "All" has both, and the write of the value and the scene between them.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine($"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}");
 Console.WriteLine();
-Console.WriteLine($"| Change | Median | p99 | Allocated | Times |");
-Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: |");
+Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
+Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 
 Benchmark.Run("One text of 10,000 visuals, same size", 5000, static () =>
 {
@@ -99,7 +99,19 @@ namespace XenoAtom.UI.Benchmarks
 
             allocated = (GC.GetAllocatedBytesForCurrentThread() - allocated) / count;
             Array.Sort(times);
-            Console.WriteLine($"| {name} | {times[count / 2]:N1} µs | {times[count * 99 / 100]:N1} µs | {allocated:N0} bytes | {count:N0} |");
+
+            // In a pass of its own, because who listens costs something too.
+            var log = app.Inspector.Frames;
+            using var listener = log.Listen();
+            for (var i = 0; i < Math.Min(count, 900); i++)
+            {
+                change(app);
+                app.Turn();
+            }
+
+            var statistics = log.GetStatistics(app.Window, TimeSpan.FromHours(1));
+            var (layout, frame) = (statistics.UpdateTime, statistics.FrameTime);
+            Console.WriteLine($"| {name} | {layout.P50.TotalMicroseconds:N1} µs | {layout.P99.TotalMicroseconds:N1} µs | {frame.P50.TotalMicroseconds:N1} µs | {times[count / 2]:N1} µs | {times[count * 99 / 100]:N1} µs | {allocated:N0} bytes | {count:N0} |");
         }
     }
 }

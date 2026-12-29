@@ -57,7 +57,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             }
 
             _open = null;
-            _items.Add(new Item(null, group, null));
+            _items.Add(new Item(null, group, null, offset));
             return;
         }
 
@@ -67,7 +67,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         {
             // A group in it draws into pictures of its own, so the clip is around whole pictures.
             _open = null;
-            _items.Add(new Item(null, null, RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height)));
+            _items.Add(new Item(null, null, RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), default));
         }
 
         if (visual.IsPointerTarget)
@@ -76,24 +76,35 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         var context = new DrawContext(this, visual, offset, ink);
-        visual.Record(context);
-        if (isClipped)
+        try
         {
-            _open = null;
-            _items.Add(default);
+            visual.Record(context);
+        }
+        catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+        {
+        }
+        finally
+        {
+            // Also after an exception: an open clip would cut off all that comes later.
+            if (isClipped)
+            {
+                _open = null;
+                _items.Add(default);
+            }
         }
     }
 
     /// <summary>Adds the pictures of this group and of those below it to a scene.</summary>
-    public void AddTo(Scene scene)
+    /// <param name="scene">The scene.</param>
+    /// <param name="offset">The place of this group in the window.</param>
+    public void AddTo(Scene scene, PointF64 offset)
     {
         window.Frames?.Added();
-        var offset = root.GetPositionInWindow();
         foreach (ref readonly var item in _items.AsSpan())
         {
             if (item.Group is { } group)
             {
-                group.AddTo(scene);
+                group.AddTo(scene, new PointF64(offset.X + item.Offset.X, offset.Y + item.Offset.Y));
             }
             else if (item.Segment is { } segment)
             {
@@ -133,7 +144,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (_open is null)
         {
             _open = window.Segments.Rent();
-            _items.Add(new Item(_open, null, null));
+            _items.Add(new Item(_open, null, null, default));
         }
 
         return _open;
@@ -150,6 +161,6 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         _open = null;
     }
 
-    /// <summary>One of the three, or none of them for the end of the last clip.</summary>
-    private readonly record struct Item(Segment? Segment, RecordRun? Group, RectF64? Clip);
+    /// <summary>A picture, a group with its place in this one, or a clip. The end of the last clip is none of them.</summary>
+    private readonly record struct Item(Segment? Segment, RecordRun? Group, RectF64? Clip, PointF64 Offset);
 }
