@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Async methods run in the runtime of .NET 11, and not as a state machine of the compiler. It is here and not in Directory.Build.props, because
+    the target framework is not known there. Compile without it with -p:UIRuntimeAsync=false.
+  -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0' and '$(UIRuntimeAsync)' != 'false'">
+    <Features>$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MSBuild compiles again when this changes. It does not look at Features itself. -->
+    <CoreCompileCache Include="$(Features)" />
+  </ItemGroup>
+</Project>

@@ -7,6 +7,25 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="XenoAtom.Collections" />
+    <PackageReference Include="XenoAtom.Drawing" />
+    <PackageReference Include="XenoAtom.Drawing.Text" />
+    <!-- An app gets the generator of the bindable properties too. -->
+    <PackageReference Include="XenoAtom.Reactive" PrivateAssets="none" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The built-in font, see eng/fonts/readme.md. -->
+    <EmbeddedResource Include="Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <None Include="..\..\eng\fonts\OFL.txt" Pack="true" PackagePath="fonts/OFL.txt" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="XenoAtom.UI.Tests" />
   </ItemGroup>
 </Project>
