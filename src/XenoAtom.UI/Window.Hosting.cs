@@ -12,6 +12,8 @@ public partial class Window
     // What an application can choose. The other states only come from the system.
     private const WindowState Choices = WindowState.Hidden | WindowState.Maximized | WindowState.FullScreen;
 
+    // What the system has said last, and not what the application has asked for: a system can refuse to minimize a window.
+    private bool _isHidden;
     private bool _isAsking;
 
     /// <summary>
@@ -113,7 +115,7 @@ public partial class Window
     private WindowState _wantedState;
 
     /// <summary>Gets whether there is a size, and somebody who can see the window.</summary>
-    private bool CanFrame => View is { MetricsVersion: not 0 } && (Bind.ShownState.Peek() & WindowState.Hidden) == 0;
+    private bool CanFrame => View is { MetricsVersion: not 0 } && !_isHidden;
 
     /// <summary>
     /// Closes the window without a question, and before it those that belong to it. When it was the last one, the application ends.
@@ -181,7 +183,9 @@ public partial class Window
             Deactivate();
         }
 
-        if ((old & ~state & WindowState.Hidden) != 0)
+        var wasHidden = _isHidden;
+        _isHidden = (state & WindowState.Hidden) != 0;
+        if (wasHidden && !_isHidden)
         {
             // What has changed meanwhile has asked for a frame only once, and got none.
             Application!.Loop.RequestFrame();
@@ -200,8 +204,6 @@ public partial class Window
 
     internal WindowRequest CreateRequest()
     {
-        // A window that opens has to be laid out once, also when it is minimized then.
-        ShownState = _wantedState & ~WindowState.Hidden;
         return _request = new WindowRequest(Title, new SizeF64(Choose(Width, 960), Choose(Height, 640)))
         {
             Key = PlacementKey,
@@ -227,7 +229,7 @@ public partial class Window
 
     private void LeaveHosting()
     {
-        _isAsking = false;
+        _isAsking = _isHidden = false;
 
         // A window that opens again is seen, also when it was minimized.
         _wantedState = Bind.ShownState.Peek() & Choices & ~WindowState.Hidden;
