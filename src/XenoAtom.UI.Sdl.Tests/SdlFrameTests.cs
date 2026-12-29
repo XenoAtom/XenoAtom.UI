@@ -113,7 +113,7 @@ public sealed class SdlFrameTests
     public void Request_ChangesTheWindowOfSdl()
     {
         using var test = new Setup(TimeProvider.System, new ApplicationInfo { AppId = "com.example.test" });
-        test.Window.Update(new WindowRequest("Other", new SizeF64(100, 100)) { MinSize = new SizeF64(50, 40), MaxSize = new SizeF64(500, 400) });
+        test.Window.Update(new WindowRequest("Other", new SizeF64(100, 100)) { MinSize = new SizeF64(50, 40), MaxSize = new SizeF64(500, 400), Icon = new Bitmap(new Size32(16, 16), BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight, new byte[16 * 16 * 4]) });
         Assert.AreEqual("Other", SDL.GetWindowTitle(test.Handle));
         SDL.GetWindowMinimumSize(test.Handle, out var width, out var height);
         Assert.AreEqual((50, 40), (width, height));

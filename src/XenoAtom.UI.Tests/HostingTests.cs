@@ -296,6 +296,37 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    public void OwnerOfAModalWindow_GetsNoInput()
+    {
+        var clicks = 0;
+        var button = new Button("Go").Click(() => clicks++);
+        var first = new Window("First") { Content = button };
+        using var test = Start(new ScriptedPlatform(), first);
+        test.Turn();
+        Send(InputEventKind.PointerPressed);
+        Assert.IsTrue(button.IsPressed);
+        var second = new Window("Second") { Owner = first, IsModal = true };
+        Application.Current.Show(second);
+        Assert.IsFalse(button.IsPressed);
+        Send(InputEventKind.PointerReleased);
+        test.Platform.Log.Clear();
+        Send(InputEventKind.PointerPressed);
+        Send(InputEventKind.PointerReleased);
+        Assert.AreEqual(0, clicks);
+        CollectionAssert.AreEqual(new[] { "Activate Second" }, test.Platform.Log);
+        second.Close();
+        Send(InputEventKind.PointerPressed);
+        Send(InputEventKind.PointerReleased);
+        Assert.AreEqual(1, clicks);
+
+        void Send(InputEventKind kind)
+        {
+            test.Window.Sink.Input(new InputEvent { Kind = kind, Position = new PointF64(10, 10), Button = PointerButton.Left });
+            test.Turn();
+        }
+    }
+
+    [TestMethod]
     public void OwnerMustBeOpen()
     {
         using var test = Start(new ScriptedPlatform(), new Window("First"));

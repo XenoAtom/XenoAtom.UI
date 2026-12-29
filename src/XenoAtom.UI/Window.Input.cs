@@ -28,6 +28,17 @@ public partial class Window
     /// <summary>Handles an event of the window system.</summary>
     internal void Dispatch(in InputEvent input)
     {
+        if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))
+        {
+            // The system can keep the input away itself. Not each one does.
+            if (input.Kind == InputEventKind.PointerPressed)
+            {
+                modal.Activate();
+            }
+
+            return;
+        }
+
         switch (input.Kind)
         {
             case InputEventKind.PointerMoved:
@@ -98,7 +109,7 @@ public partial class Window
     /// <summary>Gives a text to the visual with the keyboard.</summary>
     internal void Dispatch(in TextInputEvent input)
     {
-        if (_focused is { IsEffectivelyEnabled: true } focused)
+        if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
         {
             focused.OnTextInput(input);
         }

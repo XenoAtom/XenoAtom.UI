@@ -22,6 +22,7 @@ internal sealed class SdlWindow : IPlatformWindow
     // What SDL has told until now.
     private WindowState _state;
     private WindowState _firstState;
+    private Bitmap? _icon;
 
     // When the last frame was due. The next ones follow it in the rhythm of the display.
     private TimeSpan? _lastDue;
@@ -49,6 +50,7 @@ internal sealed class SdlWindow : IPlatformWindow
             }
 
             SetLimits(request);
+            SetIcon(request.Icon);
             if (request.Owner is SdlWindow owner)
             {
                 // Some systems cannot do it. Then the window stays where the user puts it.
@@ -92,6 +94,7 @@ internal sealed class SdlWindow : IPlatformWindow
     {
         SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
         SetLimits(request);
+        SetIcon(request.Icon);
     }
 
     public void SetState(WindowState state)
@@ -327,6 +330,28 @@ internal sealed class SdlWindow : IPlatformWindow
         SDL.SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
 
         int Convert(double length) => length > 0 ? (int)Math.Min(Math.Round(length * scale), int.MaxValue) : 0;
+    }
+
+    /// <summary>Changes the icon. On a Mac it is the one of the whole application, in the Dock.</summary>
+    private unsafe void SetIcon(Bitmap? icon)
+    {
+        if (icon is null || ReferenceEquals(icon, _icon))
+        {
+            // SDL has no way back to the icon of the program.
+            return;
+        }
+
+        _icon = icon;
+        var pixels = icon.ConvertTo(BitmapFormat.Rgba8Srgb, icon.Alpha == BitmapAlpha.Opaque ? BitmapAlpha.Opaque : BitmapAlpha.Straight);
+        fixed (byte* data = pixels.Pixels)
+        {
+            // SDL copies the pixels into the window.
+            var surface = SdlException.Check(SDL.CreateSurfaceFrom(pixels.Width, pixels.Height, SDL.PixelFormat.ABGR8888, (nint)data, pixels.Stride));
+
+            // Not each system has icons on windows.
+            SDL.SetWindowIcon(_handle, surface);
+            SDL.DestroySurface(surface);
+        }
     }
 
     /// <summary>Gets the time between two frames of the display.</summary>

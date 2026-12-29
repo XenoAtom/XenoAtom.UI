@@ -146,6 +146,31 @@ public partial class Window
         }
     }
 
+    /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
+    private Window? GetModalWindow()
+    {
+        if (Application is { Windows: { Count: > 1 } windows })
+        {
+            for (var i = windows.Count - 1; i >= 0; i--)
+            {
+                if (windows[i] is { IsModal: true } window && ReferenceEquals(window.Owner, this))
+                {
+                    return window.GetModalWindow() ?? window;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The user begins to work with another window that must be closed first.</summary>
+    internal void OnModalOpened()
+    {
+        CancelPointer();
+        _focused?.OnFocusLost();
+        DismissLayers();
+    }
+
     /// <summary>The system says how the window is shown.</summary>
     internal void ChangeState(WindowState state)
     {
