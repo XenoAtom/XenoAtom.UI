@@ -1,0 +1,268 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>What a test does with the pointer, and how it moves the time.</summary>
+[TestClass]
+public sealed class TestingActionTests
+{
+    [TestMethod]
+    public void Click_OnWhatIsCovered_SaysByWhat()
+    {
+        var clicked = 0;
+        var cover = new Pad { Id = "cover", Width = 200, Height = 200 };
+        using var app = TestApplication.Show(new ZStack(new Button("Go") { Width = 100, Height = 40 }.Click(() => clicked++), cover));
+        var button = app.Find(Role.Button, "Go");
+        foreach (var action in new Action[] { button.Click, button.Hover, button.DoubleClick, button.RightClick, () => button.Wheel(0, 1) })
+        {
+            Assert.Contains("Pad #cover", Assert.ThrowsExactly<TestFailedException>(action).Message.Split(" covers ")[0]);
+        }
+
+        Assert.AreEqual(0, cover.Log.Count(static line => line.StartsWith("Pressed", StringComparison.Ordinal)), "It failed before a button went down.");
+        button.Press();
+        Assert.AreEqual(1, clicked, "A screen reader does not care.");
+        cover.IsVisible = false;
+        app.Turn();
+        button.Click();
+        Assert.AreEqual(2, clicked);
+    }
+
+    [TestMethod]
+    public void Click_OutsideOfTheWindow_Fails()
+    {
+        using var app = TestApplication.Show(new Button("Go") { Margin = new InsetsF64(0, 300, 0, 0), Height = 40 });
+        app.Find(Role.Button).Click();
+        app.Resize(new SizeF64(200, 200));
+        Assert.Contains("is not in its window", Assert.ThrowsExactly<TestFailedException>(app.Find(Role.Button).Click).Message);
+    }
+
+    [TestMethod]
+    public void Click_OnTheTextInAButton_IsForTheButton()
+    {
+        var clicked = 0;
+        using var app = TestApplication.Show(new Button("Go").Click(() => clicked++));
+        app.Find<TextBlock>().Click();
+        Assert.AreEqual(1, clicked);
+    }
+
+    [TestMethod]
+    public void Click_OnADisabledButton_DoesNothing()
+    {
+        var clicked = 0;
+        using var app = TestApplication.Show(new Button("Go") { IsEnabled = false }.Click(() => clicked++));
+        app.Find(Role.Button).Click();
+        Assert.AreEqual(0, clicked);
+    }
+
+    [TestMethod]
+    public void Click_FollowsWhatMovesUnderThePointer()
+    {
+        var clicked = 0;
+        var button = new Button("Go") { Height = 40 }.Click(() => clicked++);
+        using var app = TestApplication.Show(new VStack(button));
+        _ = new HoverWatch(button, app);
+        app.Find(Role.Button).Click();
+        Assert.AreEqual(1, clicked);
+        Assert.AreEqual(30, button.Margin.Top);
+    }
+
+    [TestMethod]
+    public void Pointer_SendsWhatAPersonDoes()
+    {
+        var pad = new Pad { Width = 100, Height = 100, Name = "Pad" };
+        using var app = TestApplication.Show(new VStack(pad, new Button("Go")));
+        var node = app.Find(Role.Group, "Pad");
+        node.DoubleClick();
+        Assert.AreEqual("Moved Pressed Left Released Left Pressed Left Released Left", string.Join(' ', pad.Take()));
+        node.RightClick();
+        Assert.AreEqual("Moved Pressed Right Released Right", string.Join(' ', pad.Take()));
+        node.DragTo(new PointF64(90, 90));
+        Assert.AreEqual("Moved Pressed Left Moved Moved Moved Moved Released Left", string.Join(' ', pad.Take()));
+        Assert.AreEqual(new PointF64(90, 90), pad.Last);
+        var go = app.Find(Role.Button);
+        node.DragTo(go);
+        Assert.AreEqual(go.Bounds.Center, pad.Last);
+    }
+
+    [TestMethod]
+    public void AnAppThatIsNeverQuiet_Fails()
+    {
+        using var app = TestApplication.Show("Text");
+        void Post() => app.Application.Dispatcher.Post(Post);
+        Post();
+        Assert.Contains("is not quiet", Assert.ThrowsExactly<TestFailedException>(app.Turn).Message);
+    }
+
+    [TestMethod]
+    public void Advance_RunsTimersInTheirOrder()
+    {
+        using var app = TestApplication.Show("Text");
+        var clock = app.Application.TimeProvider;
+        var start = clock.GetTimestamp();
+        var log = new List<string>();
+        using var late = Add("late", 30, Timeout.Infinite);
+        using var periodic = Add("periodic", 10, 10);
+        using var first = Add("first", 10, Timeout.Infinite);
+        using var never = Add("never", Timeout.Infinite, 1);
+        app.Turn();
+        Assert.IsEmpty(log);
+        app.Advance(TimeSpan.FromMilliseconds(30));
+        Assert.AreEqual("periodic 10, first 10, periodic 20, late 30, periodic 30", string.Join(", ", log));
+        periodic.Dispose();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.HasCount(5, log);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(1030), clock.GetElapsedTime(start));
+        using var now = Add("now", 0, 0);
+        Assert.HasCount(5, log);
+        app.Turn();
+        Assert.AreEqual("now 1030", log[5]);
+        app.Turn();
+        Assert.HasCount(6, log, "A period of zero is none, as for all timers of .NET.");
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => app.Advance(TimeSpan.FromTicks(-1)));
+
+        ITimer Add(string name, int due, int period) => clock.CreateTimer(
+            _ => log.Add(FormattableString.Invariant($"{name} {clock.GetElapsedTime(start).TotalMilliseconds}")),
+            null,
+            TimeSpan.FromMilliseconds(due),
+            TimeSpan.FromMilliseconds(period));
+    }
+
+    [TestMethod]
+    public void Advance_LetsAMethodOfTheAppGoOn()
+    {
+        var text = new State<string>("");
+        Button button = null!;
+        using var app = new TestApplication(() => new Window("Test")
+        {
+            Content = new VStack(new TextBlock(() => text.Value), button = new Button("Save").Click(() => _ = SaveAsync())),
+        });
+        app.Find(Role.Button, "Save").Click();
+        app.ExpectTree("""
+            Window "Test"
+              Text "Saving…"
+              …
+            """);
+        app.Advance(TimeSpan.FromMilliseconds(1999));
+        Assert.AreEqual("Saving…", app.Find(Role.Text).Name);
+        app.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.AreEqual("Saved", app.Find(Role.Text).Name);
+
+        async Task SaveAsync()
+        {
+            text.Value = "Saving…";
+            await Task.Delay(TimeSpan.FromSeconds(2), button.Window!.Application!.TimeProvider);
+            text.Value = "Saved";
+        }
+    }
+
+    [TestMethod]
+    public void AFakeService_NeedsNoWaiting()
+    {
+        var answer = new TaskCompletionSource<string>();
+        var text = new State<string>("Loading…");
+        using var app = TestApplication.Show(new TextBlock(() => text.Value));
+        app.Run(() => _ = LoadAsync());
+        Assert.AreEqual("Loading…", app.Find(Role.Text).Name);
+        answer.SetResult("melody");
+        app.Turn();
+        Assert.AreEqual("melody", app.Find(Role.Text).Name);
+
+        async Task LoadAsync() => text.Value = await answer.Task;
+    }
+
+    [TestMethod]
+    public void WaitUntil_WaitsForAnotherThread()
+    {
+        var count = new State<int>(0);
+        using var app = TestApplication.Show(new TextBlock(() => $"{count.Value}"));
+        var dispatcher = app.Application.Dispatcher;
+        var thread = new Thread(() =>
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                Thread.Sleep(10);
+                dispatcher.Post(() => count.Value++);
+            }
+        });
+        thread.Start();
+        app.WaitUntil(() => app.Exists(Role.Text, "3"));
+        thread.Join();
+
+        var message = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => app.Exists(Role.Dialog), TimeSpan.FromMilliseconds(20))).Message;
+        Assert.Contains("app.Exists(Role.Dialog)", message);
+        Assert.Contains("Text \"3\"", message);
+    }
+
+    [TestMethod]
+    public void ATest_HasNoContextOfTheApp()
+    {
+        var before = SynchronizationContext.Current;
+        SynchronizationContext? inside = null;
+        using var app = TestApplication.Show(new Button("Go").Click(() => inside = SynchronizationContext.Current));
+        Assert.AreSame(before, SynchronizationContext.Current);
+        app.Find(Role.Button).Press();
+        Assert.IsNotNull(inside);
+        Assert.AreSame(before, SynchronizationContext.Current);
+
+        Exception? exception = null;
+        var other = new Thread(() => exception = Assert.ThrowsExactly<InvalidOperationException>(app.Turn));
+        other.Start();
+        other.Join();
+        Assert.Contains("WaitUntil", exception!.Message);
+    }
+
+    /// <summary>Moves a button down when the pointer comes over it.</summary>
+    private sealed class HoverWatch
+    {
+        public HoverWatch(Button button, TestApplication app) => app.Inspector.TurnEnded += () =>
+        {
+            if (button.IsHovered && button.Margin.Top == 0)
+            {
+                button.Margin = new InsetsF64(0, 30, 0, 0);
+            }
+        };
+    }
+
+    /// <summary>Takes the pointer and writes down what it did.</summary>
+    private sealed class Pad : Visual
+    {
+        public List<string> Log { get; } = [];
+
+        public PointF64 Last { get; private set; }
+
+        protected internal override bool IsPointerTarget => true;
+
+        public List<string> Take()
+        {
+            var log = Log.ToList();
+            Log.Clear();
+            return log;
+        }
+
+        protected internal override void OnPointerPressed(ref PointerEvent e)
+        {
+            CapturePointer();
+            Add(e, $"Pressed {e.Button}");
+        }
+
+        protected internal override void OnPointerMoved(ref PointerEvent e) => Add(e, "Moved");
+
+        protected internal override void OnPointerReleased(ref PointerEvent e) => Add(e, $"Released {e.Button}");
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(100, 100));
+
+        private void Add(in PointerEvent e, string text)
+        {
+            Log.Add(text);
+            Last = e.Position;
+        }
+    }
+}

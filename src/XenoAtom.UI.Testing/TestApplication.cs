@@ -2,6 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -16,18 +19,33 @@ namespace XenoAtom.UI.Testing;
 /// app.Find(Role.Button, "Click").Press();
 /// Assert.AreEqual("Clicked 1 times", app.Find(Role.Text).Name);
 /// </code>
-/// Each method that does something runs the application until nothing is left to do, so a test never waits.
+/// <para>
+/// Each method that does something runs the application until it is quiet: nothing is posted, no timer is due, and layout and frame are done. So a test
+/// never waits. The clock of the application stands still until <see cref="Advance"/> moves it.
+/// </para>
+/// <para>
+/// A test does not use <see langword="await"/> while an application runs, because it would go on on another thread. <see cref="WaitUntil(Func{bool}, string?)"/>
+/// waits for work of other threads.
+/// </para>
 /// </remarks>
-public sealed class TestApplication : IDisposable
+public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 {
+    // An application that still has something to do then will never end.
+    private const int MaxTurns = 10_000;
+
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(5);
+
+    private readonly int _threadId = Environment.CurrentManagedThreadId;
+    private readonly TestClock _clock = new();
     private readonly TestPlatform _platform;
     private readonly ApplicationRunner _runner;
+    private readonly SynchronizationContext? _context;
     private long _allocated;
 
     /// <summary>Starts an application, and draws its first frame.</summary>
     /// <param name="create">Creates the window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
-    public TestApplication(Func<Window> create) : this(create, scale: 1)
+    public TestApplication(Func<Window> create) : this(create, new TestOptions())
     {
     }
 
@@ -36,26 +54,35 @@ public sealed class TestApplication : IDisposable
     /// <param name="scale">The pixels in one unit.</param>
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not a positive number.</exception>
-    public TestApplication(Func<Window> create, double scale)
+    public TestApplication(Func<Window> create, double scale) : this(create, CreateOptions(scale))
+    {
+    }
+
+    /// <summary>Starts an application with options, and draws its first frame.</summary>
+    /// <param name="create">Creates the window.</param>
+    /// <param name="options">How it runs.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public TestApplication(Func<Window> create, TestOptions options)
     {
         ArgumentNullException.ThrowIfNull(create);
-        if (!(scale > 0 && double.IsFinite(scale)))
-        {
-            throw new ArgumentOutOfRangeException(nameof(scale), scale, "A scale is a positive number.");
-        }
-
-        _platform = new TestPlatform(scale);
+        ArgumentNullException.ThrowIfNull(options);
+        _platform = new TestPlatform(options, _clock);
+        _clock.TimerIsDue = _platform.Wake;
+        var outer = SynchronizationContext.Current;
         Window? window = null;
-        _runner = new ApplicationRunner(_platform, () => window = create());
+        _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _clock }, () => window = create());
         Window = window!;
         try
         {
+            // The runner has set the context by which an await in the application comes back to it. An await in the test would wait there forever.
+            _context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(outer);
             Application = Application.Current;
             Turn();
         }
         catch
         {
-            _runner.Dispose();
+            Dispose();
             throw;
         }
     }
@@ -63,7 +90,7 @@ public sealed class TestApplication : IDisposable
     /// <summary>Gets the application.</summary>
     public Application Application { get; }
 
-    /// <summary>Gets the first window.</summary>
+    /// <summary>Gets the first window. <see cref="FindWindow(string)"/> finds others.</summary>
     public Window Window { get; }
 
     /// <summary>Gets what looks into the application, such as its trees with all nodes.</summary>
@@ -76,82 +103,223 @@ public sealed class TestApplication : IDisposable
     /// <summary>Gets the number of frames that were shown until now. An application with nothing to do shows none.</summary>
     public int FrameCount => _platform.FrameCount;
 
+    private protected override ITestDriver Driver => this;
+
+    internal override string? Description => null;
+
+    private TestWindow OnlyWindow => new(this, title: null);
+
+    /// <summary>Starts an application whose window has only one control in it.</summary>
+    /// <param name="content">The control. Create it on the thread of the test.</param>
+    /// <returns>The application.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
+    public static TestApplication Show(Visual content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return new TestApplication(() => new Window("Test") { Content = content });
+    }
+
+    /// <summary>Finds the only window with a title.</summary>
+    /// <param name="title">The title, or the <see cref="Visual.Name"/> when the window has one.</param>
+    /// <returns>The window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="title"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TestFailedException">There is none, or more than one. The message has the titles of all windows.</exception>
+    public TestWindow FindWindow(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        var window = new TestWindow(this, title);
+        window.Verify();
+        return window;
+    }
+
     /// <summary>Runs the application until nothing is left to do. Call it after a test has changed a value itself.</summary>
+    /// <remarks>It does not wait for later timers, for the next frame of something that moves, or for work of other threads.</remarks>
+    /// <exception cref="TestFailedException">The application always finds something to do.</exception>
     public void Turn()
     {
+        VerifyThread();
         var before = GC.GetAllocatedBytesForCurrentThread();
+        var turns = 0;
         do
         {
-            _runner.Turn();
+            if (++turns > MaxTurns)
+            {
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The application is not quiet after {MaxTurns} turns: in each one it posts something, sets a timer for now, or changes a value that asks for a frame."));
+            }
+
+            _clock.RunDueTimer();
+            var outer = Enter();
+            try
+            {
+                _runner.Turn();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(outer);
+            }
         }
-        while (_platform.HasWork && _runner.IsRunning);
+        while (_runner.IsRunning && (_platform.HasWork || _clock.HasDueTimer));
 
         _allocated += GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
-    /// <summary>Finds the only node with a role.</summary>
-    /// <param name="role">The role.</param>
-    /// <returns>The node.</returns>
-    /// <exception cref="InvalidOperationException">There is none, or more than one.</exception>
-    public TestNode Find(Role role) => Find(role, name: null);
-
-    /// <summary>Finds the only node with a role and a name.</summary>
-    /// <param name="role">The role.</param>
-    /// <param name="name">The name, or <see langword="null"/> for any.</param>
-    /// <returns>The node.</returns>
-    /// <exception cref="InvalidOperationException">There is none, or more than one.</exception>
-    public TestNode Find(Role role, string? name)
+    /// <summary>Runs code as the application does, and then the application until it is quiet: an <see langword="await"/> in the code comes back to it.</summary>
+    /// <param name="action">The code. A test needs this only when it calls an asynchronous method of a model or a control itself.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    public void Run(Action action)
     {
-        var tree = Window.GetSemanticTree();
-        var found = tree.Nodes.Where(node => node.Role == role && (name is null || node.Name == name)).ToArray();
-        return found is [var node]
-            ? new TestNode(this, node.Target)
-            : throw new InvalidOperationException($"There are {found.Length} nodes with the role {role}{(name is null ? "" : $" and the name \"{name}\"")} in:\n{tree}");
+        ArgumentNullException.ThrowIfNull(action);
+        VerifyThread();
+        var outer = Enter();
+        try
+        {
+            action();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
+
+        Turn();
     }
 
-    /// <summary>Moves the pointer.</summary>
+    /// <summary>Moves the clock of the application.</summary>
+    /// <param name="time">How far. The test does not take this time.</param>
+    /// <remarks>
+    /// It goes from one timer and one frame to the next, in their order, and the application is quiet after each. The display shows 60 frames in a second
+    /// of this clock, when the application asks for them.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="time"/> is negative.</exception>
+    public void Advance(TimeSpan time)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
+        Turn();
+        var end = _clock.Now + time;
+        while (IsRunning && GetNextDeadline() is { } next && next <= end)
+        {
+            _clock.MoveTo(next);
+            Turn();
+        }
+
+        _clock.MoveTo(end);
+    }
+
+    /// <summary>Waits for work of other threads, at most 5 seconds of real time.</summary>
+    /// <param name="condition">What has to become true.</param>
+    /// <param name="text">The compiler writes the text of <paramref name="condition"/> here, for the message.</param>
+    /// <remarks>
+    /// It sleeps until something is posted to the application, so it takes no longer than the work. The clock of the application stands still. A fake
+    /// service that returns the task of a <see cref="TaskCompletionSource"/> is better: it needs no waiting.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="condition"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TestFailedException">It did not become true.</exception>
+    public void WaitUntil(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string? text = null) => WaitUntil(condition, s_patience, text);
+
+    /// <summary>Waits for work of other threads.</summary>
+    /// <param name="condition">What has to become true.</param>
+    /// <param name="timeout">How long to wait at most, in real time.</param>
+    /// <param name="text">The compiler writes the text of <paramref name="condition"/> here, for the message.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="condition"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is negative.</exception>
+    /// <exception cref="TestFailedException">It did not become true.</exception>
+    public void WaitUntil(Func<bool> condition, TimeSpan timeout, [CallerArgumentExpression(nameof(condition))] string? text = null)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            // The time is read first, so what came at the last moment still counts.
+            var rest = timeout - Stopwatch.GetElapsedTime(start);
+            Turn();
+            if (condition())
+            {
+                return;
+            }
+
+            if (rest <= TimeSpan.Zero)
+            {
+                var tree = IsRunning ? $"The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}" : "The application has ended.";
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"This was not true after {timeout.TotalSeconds} seconds: {text}\n{tree}"));
+            }
+
+            _platform.WaitForWake(rest);
+        }
+    }
+
+    /// <summary>Moves the pointer. It works while one window is open, as all methods here that have a place.</summary>
     /// <param name="position">The place in the window.</param>
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public void MovePointer(PointF64 position) => Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = position });
 
     /// <summary>Moves the pointer out of the window.</summary>
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
     public void LeavePointer() => Send(new InputEvent { Kind = InputEventKind.PointerLeft });
 
-    /// <summary>Presses a key and lets it go.</summary>
+    /// <summary>Presses a key and lets it go. It goes to the only window, or to the active one of several.</summary>
     /// <param name="key">The key.</param>
+    /// <exception cref="TestFailedException">There is no window, or none of several is active.</exception>
     public void PressKey(Key key) => PressKey(key, KeyModifiers.None);
 
-    /// <summary>Presses a key together with others, and lets it go.</summary>
+    /// <summary>Presses a key together with others, and lets it go. It goes to the only window, or to the active one of several.</summary>
     /// <param name="key">The key.</param>
     /// <param name="modifiers">The keys that are held.</param>
+    /// <exception cref="TestFailedException">There is no window, or none of several is active.</exception>
     public void PressKey(Key key, KeyModifiers modifiers)
     {
         Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
-        Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+
+        // The key can have closed the window. Then it goes up in another one, or nowhere.
+        if (IsRunning)
+        {
+            Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+        }
     }
 
-    /// <summary>Gives an event to the window, as the window system does.</summary>
-    /// <param name="input">The event.</param>
+    /// <summary>
+    /// Gives an event to the window, as the window system does. With several windows a key goes to the active one, and an event with a place needs
+    /// <see cref="TestNode"/>.
+    /// </summary>
+    /// <param name="input">The event. Without a time it gets the one of the clock.</param>
+    /// <exception cref="TestFailedException">There is no window for it.</exception>
     public void Send(in InputEvent input)
     {
-        _platform.Send(input);
-        Turn();
+        SyncWindows();
+        var isKey = input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp;
+        var window = _platform.Windows is [var only] ? only : isKey ? FindActiveWindow() : FindPlatformWindow(OnlyWindow.GetTarget());
+        Send(window, input);
     }
 
-    /// <summary>Changes the size of the window, as a user does.</summary>
+    /// <summary>Changes the size of the window, as a user does. It works while one window is open.</summary>
     /// <param name="size">The new size.</param>
-    public void Resize(SizeF64 size)
-    {
-        _platform.Resize(size);
-        Turn();
-    }
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
+    public void Resize(SizeF64 size) => OnlyWindow.Resize(size);
 
-    /// <summary>Tells the window how it is shown, as the system does: whether it has the keyboard, is hidden or covered.</summary>
+    /// <summary>Moves the window to a display with another scale. It works while one window is open.</summary>
+    /// <param name="scale">The pixels in one unit.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not a positive number.</exception>
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
+    public void SetScale(double scale) => OnlyWindow.SetScale(scale);
+
+    /// <summary>
+    /// Tells the window how it is shown, as the system does: whether it has the keyboard, is hidden or covered. It works while one window is open.
+    /// </summary>
     /// <param name="state">All that is true now.</param>
-    public void ChangeState(WindowState state)
-    {
-        _platform.ChangeState(state);
-        Turn();
-    }
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
+    public void ChangeState(WindowState state) => OnlyWindow.ChangeState(state);
+
+    /// <summary>Gives the window the keyboard, as a user does. It works while one window is open.</summary>
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
+    public void Activate() => OnlyWindow.Activate();
+
+    /// <summary>Closes the window, as a user does. The application can say no. It works while one window is open.</summary>
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
+    public void RequestClose() => OnlyWindow.RequestClose();
+
+    /// <summary>Draws what the window shows now, without a GPU. It works while one window is open.</summary>
+    /// <returns>The picture, in pixels of the display.</returns>
+    /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
+    public Bitmap Capture() => OnlyWindow.Capture();
 
     /// <summary>Counts the bytes that the application allocates for something that a user does again and again.</summary>
     /// <param name="action">What the user does. It runs a few times before the bytes count, so that all memory that is used again is there.</param>
@@ -174,10 +342,159 @@ public sealed class TestApplication : IDisposable
         return _allocated;
     }
 
-    /// <summary>Draws what the window shows now, without a GPU.</summary>
-    /// <returns>The picture, in pixels of the display.</returns>
-    public Bitmap Capture() => _platform.Capture();
-
     /// <summary>Ends the application.</summary>
-    public void Dispose() => _runner.Dispose();
+    public void Dispose()
+    {
+        // The application ends as it runs, and takes its context away itself.
+        var outer = Enter();
+        try
+        {
+            _runner.Dispose();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(outer);
+        }
+    }
+
+    internal override NodeRef GetTarget() => default;
+
+    UISnapshot ITestDriver.Capture(in SnapshotOptions options)
+    {
+        VerifyThread();
+        return Inspector.Capture(options);
+    }
+
+    Visual? ITestDriver.GetVisual(NodeRef target) => Inspector.GetVisual(target);
+
+    NodeRef ITestDriver.GetPointerTarget(NodeRef window)
+    {
+        // The visuals under the pointer are around each other, and the inner one comes later in the tree.
+        var over = default(NodeRef);
+        foreach (var node in NodeQuery.Capture(this, window, SnapshotTree.Visual).Nodes)
+        {
+            if (Inspector.GetVisual(node.Target) is { IsHovered: true })
+            {
+                over = node.Target;
+            }
+        }
+
+        return over;
+    }
+
+    bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
+    {
+        var isDone = false;
+        Run(() => isDone = Inspector.Perform(target, action, value, ActionOrigin.Test));
+        return isDone;
+    }
+
+    void ITestDriver.Send(NodeRef window, in InputEvent input) => Send(FindPlatformWindow(window), input);
+
+    void ITestDriver.Resize(NodeRef window, SizeF64 size)
+    {
+        FindPlatformWindow(window).Resize(size);
+        Turn();
+    }
+
+    void ITestDriver.SetScale(NodeRef window, double scale)
+    {
+        FindPlatformWindow(window).SetScale(scale);
+        Turn();
+    }
+
+    void ITestDriver.ChangeState(NodeRef window, WindowState state)
+    {
+        FindPlatformWindow(window).ChangeState(state);
+        Turn();
+    }
+
+    void ITestDriver.Activate(NodeRef window)
+    {
+        FindPlatformWindow(window).Activate();
+        Turn();
+    }
+
+    void ITestDriver.RequestClose(NodeRef window)
+    {
+        FindPlatformWindow(window).Sink.CloseRequested(CloseReason.User);
+        Turn();
+    }
+
+    Bitmap ITestDriver.Capture(NodeRef window) => FindPlatformWindow(window).Capture();
+
+    private static TestOptions CreateOptions(double scale)
+    {
+        TestOptions.VerifyScale(scale, nameof(scale));
+        return new TestOptions { Scale = scale };
+    }
+
+    private void Send(TestPlatform.PlatformWindow window, in InputEvent input)
+    {
+        _platform.Send(window, input.Time == default ? input with { Time = _clock.Now } : input);
+        Turn();
+    }
+
+    private TimeSpan? GetNextDeadline()
+    {
+        var (timer, frame) = (_clock.NextTimer, _platform.NextFrame);
+        return timer is null || frame < timer ? frame : timer;
+    }
+
+    /// <summary>Makes an await of what runs now come back to the application.</summary>
+    /// <returns>The context to set after it.</returns>
+    private SynchronizationContext? Enter()
+    {
+        var outer = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_context);
+        return outer;
+    }
+
+    /// <summary>Lets the platform create and close the windows that a test has opened or closed itself.</summary>
+    private void SyncWindows()
+    {
+        VerifyThread();
+        if (_platform.Windows.Count != Application.Windows.Count)
+        {
+            Turn();
+        }
+    }
+
+    /// <summary>Both sides have the same windows in the same order: the platform creates and closes them in the order in which the application asks.</summary>
+    private TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)
+    {
+        SyncWindows();
+        for (var i = 0; i < Application.Windows.Count; i++)
+        {
+            if (Inspector.GetNode(Application.Windows[i]) == target)
+            {
+                return _platform.Windows[i];
+            }
+        }
+
+        throw new TestFailedException($"The window {target} is closed.");
+    }
+
+    private TestPlatform.PlatformWindow FindActiveWindow()
+    {
+        foreach (var window in _platform.Windows)
+        {
+            if ((window.State & WindowState.Active) != 0)
+            {
+                return window;
+            }
+        }
+
+        throw new TestFailedException(_platform.Windows.Count == 0
+            ? "No window is open that could get a key."
+            : $"Several windows are open, and none is active to get a key. Call Activate of one:{string.Concat(Application.Windows.Select(static window => $"\n  Window \"{window.Name ?? window.Title}\""))}");
+    }
+
+    private void VerifyThread()
+    {
+        if (Environment.CurrentManagedThreadId != _threadId)
+        {
+            throw new InvalidOperationException("The test runs on another thread than its application. This is so after an await in the test: call WaitUntil instead.");
+        }
+    }
 }
