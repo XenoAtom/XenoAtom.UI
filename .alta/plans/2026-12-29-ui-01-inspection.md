@@ -45,7 +45,7 @@ public sealed class AppInspector
     public VisualDetails GetDetails(int number);                      // Type, layout, renderer, properties
     public void SetProperty(int number, string property, string value);
     public bool Perform(int number, SemanticActions action, string? value);
-    public Bitmap Render(int number, double scale);                   // One visual, with the CPU, sharp at any scale
+    public Bitmap Render(in PictureRequest request);                  // A window, a visual or a region, drawn by the CPU
 
     public ChangeLog Changes { get; }
     public FrameLog Frames { get; }
@@ -65,6 +65,14 @@ public readonly record struct UINode
     public RectF64 Bounds { get; init; }                              // In the window
     public bool IsVisible { get; init; }                              // Not scrolled away, not covered by a dialog
 }
+
+public readonly record struct PictureRequest
+{
+    public int Number { get; init; }                                  // A window, or a visual with the space for its focus ring
+    public RectF64? Region { get; init; }                             // Only this part of it
+    public double Scale { get; init; }                                // Pixels for each unit. 0: as the window
+    public bool ShowNumbers { get; init; }                            // The number of each node on the picture
+}
 ```
 
 `SemanticNode` with its reference to a `Visual` goes away: a snapshot is an array of `UINode`, parents first.
@@ -75,6 +83,8 @@ public readonly record struct UINode
   - Actions: `Focus`, `Press`, `Toggle`, `SetValue`, `Increase`, `Decrease`, `Expand`, `Collapse`, `Select`, `ScrollIntoView`, `ShowMenu`, `Dismiss`.
   - Values: text, a number with its range and step, a selection, a position such as "3 of 100,000".
   - Relations: the label, the help and the error of a field.
+- [ ] **`Render` draws the last frame again**, so a picture shows what the window shows: what covers a control, the popups at their place, a motion at its moment. It works without a display and for a hidden window, and text is sharp at each scale.
+- [ ] `BitmapComparison`: how many pixels differ by more than a tolerance, in which areas, and a picture that marks them. Tests and agents share it.
 - [ ] `ToString` of a snapshot is a short text, one line for each node. It is the format of tests, agents and messages, so it is decided once:
 
 ```text
