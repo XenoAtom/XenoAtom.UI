@@ -288,7 +288,7 @@
           <tr><td><code>BindableList&lt;T&gt;</code></td><td>Items</td><td>A change says which items</td><td></td></tr>
           <tr><td><code>Computed&lt;T&gt;</code></td><td>A value made from others</td><td>Runs when somebody reads it and an input is another one. An equal result stops there</td><td class="new">new</td></tr>
           <tr><td><code>LiveState&lt;T&gt;</code></td><td>A value that another thread produces</td><td>Any thread writes, and the last write before a frame counts. No closure, no queue. A meter that gets 1,000 values each second causes one update for each frame</td><td class="new">new</td></tr>
-          <tr><td><code>AsyncState&lt;T&gt;</code></td><td>A value that takes time</td><td>A union: <code>Loading</code>, the value or an <code>Exception</code>. A new load cancels the one before</td><td class="new">new</td></tr>
+          <tr><td><code>AsyncState&lt;T&gt;</code></td><td>A value that takes time</td><td>A union: <code>Loading</code>, the value or an <code>Exception</code>. The value stays while it reloads, and <code>IsLoading</code> tells about it</td><td class="new">new</td></tr>
         </tbody>
       </table></div>
     </div>
