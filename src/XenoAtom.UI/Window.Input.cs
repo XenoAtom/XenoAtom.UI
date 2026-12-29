@@ -9,7 +9,6 @@ namespace XenoAtom.UI;
 public partial class Window
 {
     private readonly Dictionary<int, Visual> _targets = [];
-    private int _lastNumber;
     private Visual? _focused;
     private Visual? _hovered;
     private Visual? _captured;

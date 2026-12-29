@@ -89,16 +89,15 @@ public sealed partial class Button : Control
     }
 
     /// <inheritdoc/>
-    protected internal override void OnAction(SemanticActions action)
+    protected internal override bool OnAction(in SemanticRequest request)
     {
-        if (action == SemanticActions.Press)
+        if (request.Action != SemanticActions.Press)
         {
-            Press();
+            return base.OnAction(request);
         }
-        else
-        {
-            base.OnAction(action);
-        }
+
+        Press();
+        return true;
     }
 
     /// <inheritdoc/>
