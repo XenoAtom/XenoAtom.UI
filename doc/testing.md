@@ -33,6 +33,17 @@ Assert.AreEqual("Clicked 3 times", app.Find(Role.Text).Name);
 
 `TestApplication.Show(new Button("Save"))` puts one control into a window. A view gets a fake model: a change of the model shows in the view, and an action in the view changes the model.
 
+```csharp
+var model = new FakeNetwork { Host = "melody" };
+using var app = TestApplication.Show(new NetworkView(model));
+model.Host = "resolver";
+app.Turn();
+Assert.AreEqual("Host: resolver", app.Find(Role.Text).Name);
+
+app.Find(Role.Button, "Reset").Click();
+Assert.AreEqual("localhost", model.Host);
+```
+
 ## Find
 
 ```csharp
@@ -100,6 +111,18 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 
 > [!IMPORTANT]
 > Do not use `await` in a test while an app runs: the test would go on on another thread, and the app says so with an exception. When a test calls an asynchronous method of a view or a model itself, `app.Run(() => _ = model.LoadAsync())` makes it come back to the app.
+
+## The system
+
+`app.System` changes what the user has chosen for all apps, while the app runs:
+
+```csharp
+app.System.IsDark = true;
+app.System.TextScale = 1.5;
+app.Resize(new SizeF64(400, 300));
+app.SetScale(2);                                          // the window moves to another display
+app.RequestClose();                                       // the user closes the window
+```
 
 ## Pictures and allocations
 

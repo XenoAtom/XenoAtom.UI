@@ -1,0 +1,65 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Testing;
+
+/// <summary>What the user has chosen for all applications of the computer. A test changes it while the application runs.</summary>
+/// <remarks>By default the system tells nothing, and each value is <see langword="null"/>. The application is quiet again after each change.</remarks>
+public sealed class TestSystem
+{
+    private readonly TestApplication _app;
+    private readonly TestPlatform _platform;
+
+    internal TestSystem(TestApplication app, TestPlatform platform) => (_app, _platform) = (app, platform);
+
+    /// <summary>Gets or sets whether the user wants dark colors.</summary>
+    public bool? IsDark
+    {
+        get => _platform.Settings.IsDark;
+        set => Change(_platform.Settings with { IsDark = value });
+    }
+
+    /// <summary>Gets or sets whether the user wants strong contrasts.</summary>
+    public bool? IsHighContrast
+    {
+        get => _platform.Settings.IsHighContrast;
+        set => Change(_platform.Settings with { IsHighContrast = value });
+    }
+
+    /// <summary>Gets or sets whether the user wants less motion.</summary>
+    public bool? HasReducedMotion
+    {
+        get => _platform.Settings.HasReducedMotion;
+        set => Change(_platform.Settings with { HasReducedMotion = value });
+    }
+
+    /// <summary>Gets or sets the color with which the user marks what is active.</summary>
+    public Color? Accent
+    {
+        get => _platform.Settings.Accent;
+        set => Change(_platform.Settings with { Accent = value });
+    }
+
+    /// <summary>Gets or sets how much larger than normal the user wants texts.</summary>
+    public double? TextScale
+    {
+        get => _platform.Settings.TextScale;
+        set => Change(_platform.Settings with { TextScale = value });
+    }
+
+    /// <summary>Ends the application, as the system does when the user logs out. No window is asked.</summary>
+    public void Stop()
+    {
+        _platform.Sink.Stopping();
+        _app.Turn();
+    }
+
+    private void Change(in SystemSettings settings)
+    {
+        _platform.ChangeSettings(settings);
+        _app.Turn();
+    }
+}

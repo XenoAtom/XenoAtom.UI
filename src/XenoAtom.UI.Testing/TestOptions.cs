@@ -30,6 +30,9 @@ public sealed record TestOptions
     /// </summary>
     public bool ShowsFailedParts { get; init; }
 
+    /// <summary>Gets what the user has chosen for all applications, before this one starts. <see cref="TestApplication.System"/> changes it later.</summary>
+    public SystemSettings SystemSettings { get; init; }
+
     /// <summary>Gets what runs for each frame on the window thread, to test this library.</summary>
     internal Action? Presenting { get; init; }
 

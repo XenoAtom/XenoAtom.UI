@@ -67,6 +67,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(options);
         _platform = new TestPlatform(options, _clock);
+        System = new TestSystem(this, _platform);
         _clock.TimerIsDue = _platform.Wake;
         var outer = SynchronizationContext.Current;
         Window? window = null;
@@ -92,6 +93,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     /// <summary>Gets the first window. <see cref="FindWindow(string)"/> finds others.</summary>
     public Window Window { get; }
+
+    /// <summary>Gets the settings of the system, which a test can change.</summary>
+    public TestSystem System { get; }
 
     /// <summary>Gets what looks into the application, such as its trees with all nodes.</summary>
     /// <exception cref="InvalidOperationException">The application has ended.</exception>
