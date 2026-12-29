@@ -70,7 +70,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         _clock.TimerIsDue = _platform.Wake;
         var outer = SynchronizationContext.Current;
         Window? window = null;
-        _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _clock }, () => window = create());
+        _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts }, () => window = create());
         Window = window!;
         try
         {

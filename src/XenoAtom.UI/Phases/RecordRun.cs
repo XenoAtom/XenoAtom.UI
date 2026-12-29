@@ -76,11 +76,21 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         var context = new DrawContext(this, visual, offset, ink);
-        visual.Record(context);
-        if (isClipped)
+        try
         {
-            _open = null;
-            _items.Add(default);
+            visual.Record(context);
+        }
+        catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+        {
+        }
+        finally
+        {
+            // Also after an exception: an open clip would cut off all that comes later.
+            if (isClipped)
+            {
+                _open = null;
+                _items.Add(default);
+            }
         }
     }
 

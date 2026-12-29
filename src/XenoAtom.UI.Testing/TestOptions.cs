@@ -24,6 +24,12 @@ public sealed record TestOptions
     /// <summary>Gets what the window system can do. By default all that <c>XenoAtom.UI.Testing</c> knows.</summary>
     public PlatformFeatures Features { get; init; } = TestPlatform.AllFeatures;
 
+    /// <summary>
+    /// Gets whether a component that fails shows this in its place, as for a user. By default <see langword="false"/>: the exception comes out of the
+    /// action that has caused it.
+    /// </summary>
+    public bool ShowsFailedParts { get; init; }
+
     internal static void VerifyScale(double scale, string name)
     {
         if (!(scale > 0 && double.IsFinite(scale)))

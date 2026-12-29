@@ -13,7 +13,16 @@ internal sealed class BuildRun(Structure structure) : Run
 
     public override string ToString() => $"Build {structure}";
 
-    protected override void Execute() => structure.UpdateContent();
+    protected override void Execute()
+    {
+        try
+        {
+            structure.UpdateContent();
+        }
+        catch (Exception exception) when (FailedParts.TryShow(structure, exception))
+        {
+        }
+    }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => structure.Window?.Queue.Enqueue(this, invalidation);
 }

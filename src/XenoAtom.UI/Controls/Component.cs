@@ -25,6 +25,10 @@ public abstract class Component : Structure
 {
     private bool _isBuilt;
 
+    // The exception that this component shows, or has to show before the end of the frame.
+    private Exception? _error;
+    private bool _showsError;
+
     /// <summary>Initializes a new instance of the <see cref="Component"/> class.</summary>
     protected Component()
     {
@@ -38,8 +42,55 @@ public abstract class Component : Structure
     /// </remarks>
     protected abstract Visual Build();
 
+    /// <summary>Makes what this component shows after its code, or the code of something in it, has thrown an exception.</summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>The visual. By default a plate with the message and a button that calls <see cref="BuildAgain"/>.</returns>
+    /// <remarks>
+    /// This is for exceptions while something is built, measured, arranged or drawn. One of a handler goes to <see cref="Application.Failed"/>. When what
+    /// this method returns fails too, the component around this one shows it.
+    /// </remarks>
+    protected virtual Visual OnError(Exception exception) => new FailedPart(this, exception);
+
+    /// <summary>Drops the content and calls <see cref="Build"/> once more, such as after an error.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    protected internal void BuildAgain()
+    {
+        VerifyAccess();
+        (_isBuilt, _error, _showsError) = (false, null, false);
+        InvalidateContent();
+    }
+
+    /// <summary>Shows an exception instead of the content.</summary>
+    /// <returns><see langword="false"/> when this component shows one already, so that somebody else has to.</returns>
+    internal bool TryFail(Exception exception)
+    {
+        if (_showsError)
+        {
+            return false;
+        }
+
+        if (_error is null)
+        {
+            // What fails after the first one in this frame often fails because of it.
+            _error = exception;
+            Window!.Application!.ReportPart(exception, ToString());
+            InvalidateContent();
+        }
+
+        return true;
+    }
+
     internal sealed override void UpdateContent()
     {
+        if (_error is { } error && !_showsError)
+        {
+            using var unread = Run.Untracked();
+            _showsError = true;
+            SetContent(OnError(error) ?? throw new InvalidOperationException($"{GetType()}.{nameof(OnError)} has returned nothing."));
+            _isBuilt = true;
+            return;
+        }
+
         if (_isBuilt)
         {
             return;
