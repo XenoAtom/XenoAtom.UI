@@ -27,6 +27,20 @@ These are fine: a value that cannot change after the constructor, a `State<T>`, 
 
 Not found: a change inside an object, such as an entry of a `List<T>`, a read in another method that the phase calls, or in a lambda, and a setter with code of its own around `field`.
 
+## XUI002
+
+**A function where a value is enough.** A function makes a run that looks for changes. When nothing in it can change, the value alone does the same for less.
+
+```csharp
+new TextBlock(() => "Volume")              // wrong
+new TextBlock("Volume")                    // right
+new TextBlock(() => $"{volume.Value} dB")  // right: it follows the state
+```
+
+Reported are functions with only constants, colors of the theme, readonly fields, and locals and parameters that nothing writes after their declaration. The rule looks at the constructor of `TextBlock` and at the methods for bindable properties.
+
+Not found: a function that calls a method or reads a property, even one that always returns the same, `null`, `new Computed<T>(...)`, and the property `TextBlock.Source`.
+
 ## XUI003
 
 **A phase allocates.** Phases run often, also for each frame of an animation, and each object makes the garbage collector work. Found are a lambda with a capture, LINQ that makes a sequence, and a new string.
