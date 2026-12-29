@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <Description>The endpoint in an application of XenoAtom.UI, through which an agent sees and drives it while it runs. For development, not for what users get.</Description>
+    <PackageTags>ui;gui;desktop;mcp;agent;inspection;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="XenoAtom.JsonRpc" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+  </ItemGroup>
+</Project>

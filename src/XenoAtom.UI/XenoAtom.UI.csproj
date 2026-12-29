@@ -33,6 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Mcp" />
     <InternalsVisibleTo Include="XenoAtom.UI.Tests" />
   </ItemGroup>
 </Project>
