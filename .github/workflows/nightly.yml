@@ -1,0 +1,29 @@
+name: nightly
+
+# Looks for updates that were forgotten, with other random actions each night.
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  random:
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: dotnet test XenoAtom.UI.Tests -c Release --filter RandomTests
+        env:
+          XAUI_RANDOM_ACTIONS: 100000
+          XAUI_RANDOM_SEED: ${{ github.run_number }}

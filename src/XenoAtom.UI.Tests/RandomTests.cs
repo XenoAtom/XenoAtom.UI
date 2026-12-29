@@ -15,14 +15,15 @@ namespace XenoAtom.UI.Tests;
 /// </summary>
 /// <remarks>
 /// An action is four numbers that mean something in each tree, so any part of a list of actions can be played too. When a comparison fails, the test
-/// uses this to make the list as short as possible. <c>XAUI_RANDOM_ACTIONS</c> sets another number of actions for a long run.
+/// uses this to make the list as short as possible. <c>XAUI_RANDOM_ACTIONS</c> sets another number of actions for a long run, and
+/// <c>XAUI_RANDOM_SEED</c> other actions, so that each night looks somewhere else.
 /// </remarks>
 [TestClass]
 public sealed class RandomTests
 {
     private const int StepsPerCheck = 8;
 
-    private static int ActionCount => int.TryParse(Environment.GetEnvironmentVariable("XAUI_RANDOM_ACTIONS"), CultureInfo.InvariantCulture, out var count) ? count : 5000;
+    private static int ActionCount => GetNumber("XAUI_RANDOM_ACTIONS", 5000);
 
     [TestMethod]
     [DataRow(1, 1)]
@@ -32,9 +33,10 @@ public sealed class RandomTests
     {
         // Many short lives and not a single one: each starts with another tree, and a failure has a short list.
         const int ActionsPerLife = 200;
+        seed += GetNumber("XAUI_RANDOM_SEED", 0) * 10;
         for (var life = 0; life * 3 * ActionsPerLife < ActionCount; life++)
         {
-            var random = new Random((seed * 1_000_003) + life);
+            var random = new Random(unchecked((seed * 1_000_003) + life));
             var actions = Enumerable.Range(0, ActionsPerLife).Select(_ => new RandomAction(random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20))).ToList();
             var start = random.Next(ActionsPerLife / 2);
             if (FindFailure(start, actions, scale, StepsPerCheck) is not { } failure)
@@ -44,15 +46,18 @@ public sealed class RandomTests
 
             actions = Shorten(ref start, actions[..failure.Actions], scale);
             failure = FindFailure(start, actions, scale, actions.Count) ?? failure;
-            Assert.Fail($"Seed {seed}, life {life}: {actions.Count} actions, the first {start} before the start.\n{Describe(start, actions)}\n{failure.Message}");
+            Assert.Fail($"Seed {seed}, scale {scale}, life {life}: {actions.Count} actions, the first {start} before the start.\n{Describe(start, actions)}\n{failure.Message}");
         }
     }
+
+    private static int GetNumber(string name, int other)
+        => int.TryParse(Environment.GetEnvironmentVariable(name), CultureInfo.InvariantCulture, out var number) ? number : other;
 
     /// <summary>Plays the actions, and compares what is there after some of them with new applications.</summary>
     /// <returns>The number of actions after which something was different, or <see langword="null"/>.</returns>
     private static (int Actions, string Message)? FindFailure(int start, List<RandomAction> actions, double scale, int stepsPerCheck)
     {
-        var world = new RandomWorld();
+        var world = new RandomWorld { Scale = scale };
         foreach (var action in actions.Take(start))
         {
             world.Apply(action, app: null);
@@ -62,7 +67,7 @@ public sealed class RandomTests
         var states = new List<(int Actions, RandomWorld World, Seen Seen)>();
         try
         {
-            using var app = new TestApplication(world.CreateWindow, scale);
+            using var app = new TestApplication(world.CreateWindow, world.Scale);
             for (var i = start; i < actions.Count; i++)
             {
                 world.Apply(actions[i], app);
@@ -80,7 +85,7 @@ public sealed class RandomTests
 
         foreach (var (count, copy, state) in states)
         {
-            using var app = new TestApplication(copy.CreateWindow, scale);
+            using var app = new TestApplication(copy.CreateWindow, copy.Scale);
             if (Seen.Create(app, copy).Compare(state) is { } message)
             {
                 return (count, message);
