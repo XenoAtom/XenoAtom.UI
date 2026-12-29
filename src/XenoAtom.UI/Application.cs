@@ -8,6 +8,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI;
@@ -91,6 +92,9 @@ public sealed class Application
 
     /// <summary>Called after a turn in which something ran.</summary>
     internal event Action? TurnEnded;
+
+    /// <summary>Gets or sets who wants a copy of each new scene, before the window thread gets it.</summary>
+    internal Action<Window, Scene>? SceneIsMade { get; set; }
 
     /// <summary>Called when the application ends.</summary>
     internal event Action? Ended;

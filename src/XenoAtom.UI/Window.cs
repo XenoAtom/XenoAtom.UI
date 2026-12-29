@@ -76,6 +76,12 @@ public sealed partial class Window : Visual
         set => _frames = value;
     }
 
+    /// <summary>
+    /// Gets or sets a copy of the scene that the window thread has got last, or <see langword="null"/>. The inspector makes it for its pictures: a visual that is
+    /// removed takes its recordings with it, and until the next scene the window still shows them.
+    /// </summary>
+    internal Scene? LastScene { get; set; }
+
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
 
@@ -148,7 +154,8 @@ public sealed partial class Window : Visual
         }
         finally
         {
-            (Application, View, Frames) = (null, null, null);
+            LastScene?.Reset(default, default, 0, 0);
+            (Application, View, Frames, LastScene) = (null, null, null, null);
             LeaveHosting();
         }
     }
@@ -229,6 +236,7 @@ public sealed partial class Window : Visual
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
         AddTo(scene);
+        Application!.SceneIsMade?.Invoke(this, scene);
         view.Publish();
         Frames?.Published(SceneNumber);
     }

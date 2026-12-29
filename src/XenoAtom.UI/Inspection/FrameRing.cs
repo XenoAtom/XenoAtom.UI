@@ -17,9 +17,6 @@ internal sealed class FrameRing<T> where T : unmanaged
     private readonly T[] _slots = new T[SlotCount];
     private long _count;
 
-    /// <summary>Gets whether there were more entries than the ring keeps.</summary>
-    public bool HasLost => Volatile.Read(ref _count) > Capacity;
-
     /// <summary>Adds an entry. Only one thread calls this.</summary>
     public void Add(in T entry)
     {
@@ -33,8 +30,9 @@ internal sealed class FrameRing<T> where T : unmanaged
 
     /// <summary>Copies the entries, the oldest one first. Any thread can call this.</summary>
     /// <param name="entries">Room for <see cref="Capacity"/> entries.</param>
+    /// <param name="hasLost">Whether there were older ones.</param>
     /// <returns>The entries, in a part of <paramref name="entries"/>.</returns>
-    public Span<T> CopyTo(Span<T> entries)
+    public Span<T> CopyTo(Span<T> entries, out bool hasLost)
     {
         var end = Volatile.Read(ref _count);
         var start = Math.Max(0, end - Capacity);
@@ -46,6 +44,7 @@ internal sealed class FrameRing<T> where T : unmanaged
         // The writer can have used some slots again, and can be in the middle of the next one.
         Volatile.ReadBarrier();
         var first = Math.Min(end, Math.Max(start, Volatile.Read(ref _count) - SlotCount + 1));
+        hasLost = first > 0;
         return entries[(int)(first - start)..(int)(end - start)];
     }
 }
