@@ -5,4 +5,10 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+
+  <!-- What the package XenoAtom.UI gives to an app, and a reference to its project does not: a global using, and the generator of the fluent methods. -->
+  <ItemGroup>
+    <Using Include="XenoAtom.Reactive" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
 </Project>
