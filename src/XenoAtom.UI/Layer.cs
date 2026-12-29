@@ -115,6 +115,7 @@ internal sealed class Layer : Visual
         if (IsModal)
         {
             semantics.Role = Role.Dialog;
+            semantics.States |= SemanticStates.Modal;
         }
     }
 
