@@ -160,6 +160,30 @@ public sealed partial class InspectionEdgeTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AWindowThatHasGone_KeepsNoScene(bool appEnds)
+    {
+        using var app = new TestApplication(static () => new Window("Test") { Content = "text" });
+        var other = new Window("Other") { Content = "text" };
+        app.Application.Show(other);
+        app.Turn();
+        Assert.IsTrue(app.Inspector.Render(new PictureRequest { Target = app.Inspector.GetNode(other) }).IsReady);
+        var scene = other.LastScene!;
+        if (appEnds)
+        {
+            app.Dispose();
+        }
+        else
+        {
+            other.Close();
+        }
+
+        Assert.IsNull(other.LastScene);
+        Assert.AreEqual(0, scene.Nodes.Length, "It has given its pictures back.");
+    }
+
+    [TestMethod]
     public void ALimit_LeavesTheNameAlone()
     {
         var words = Enumerable.Range(0, 100).Select(static index => $"{index}").ToArray();
