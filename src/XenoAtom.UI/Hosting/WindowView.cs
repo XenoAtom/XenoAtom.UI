@@ -22,6 +22,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private long _sentMetrics;
     private long _frameId;
 
+    // What the window shows: the scene, and the picture of the overlay.
+    private long _shownScene;
+    private long _shownOverlay;
+
     private bool _hasScene;
     private bool _isDrawing;
 
@@ -256,7 +260,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
             var frames = window.Frames;
-            frames?.BeginFrame(scene.Number);
+            frames?.BeginFrame(scene.Number, isOfOverlay: scene.Number == _shownScene && scene.OverlayVersion != _shownOverlay, Timing.Interval);
             _frame.Clear();
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
@@ -271,6 +275,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 WantsShown = FrameWasShown is not null,
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);
+            if (result == PresentResult.Shown)
+            {
+                (_shownScene, _shownOverlay) = (scene.Number, scene.OverlayVersion);
+            }
+
             Handle(result);
         }
         finally

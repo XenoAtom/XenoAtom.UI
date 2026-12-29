@@ -69,6 +69,10 @@ public sealed class FrameLog
         return recorder.GetStatistics(span);
     }
 
+    /// <summary>Copies the times of the last frames of a window that were shown.</summary>
+    /// <returns>How many there are. The newest one is the last.</returns>
+    internal int CopyFrameTimes(Window window, Span<TimeSpan> times) => window.Frames is WindowRecorder recorder ? recorder.CopyFrameTimes(times) : 0;
+
     private void Leave()
     {
         // After the end of the application no thread writes any more, so each one can come here.
@@ -91,7 +95,7 @@ public sealed class FrameLog
         long Scene, long End, TimeSpan Time, TimeSpan MeasureTime, TimeSpan ArrangeTime, TimeSpan RecordTime, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes);
 
     /// <summary>What the window thread did for a frame.</summary>
-    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, long AllocatedBytes, bool IsShown);
+    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown);
 
     private sealed class Listener(FrameLog log) : IDisposable
     {
@@ -151,6 +155,8 @@ public sealed class FrameLog
         private long _drawStart;
         private long _presentStart;
         private long _allocatedBefore;
+        private TimeSpan _interval;
+        private bool _isOfOverlay;
 
         public Application Application => owner.Application;
 
@@ -217,9 +223,9 @@ public sealed class FrameLog
             _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated));
         }
 
-        public override void BeginFrame(long scene)
+        public override void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval)
         {
-            _scene = scene;
+            (_scene, _isOfOverlay, _interval) = (scene, isOfOverlay, interval);
             _allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             _drawStart = owner.Clock.GetTimestamp();
         }
@@ -230,7 +236,11 @@ public sealed class FrameLog
         {
             var end = owner.Clock.GetTimestamp();
             var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBefore;
-            _frames.Add(new FrameEntry(_scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), allocated, isShown));
+            if (!_isOfOverlay)
+            {
+                _frames.Add(new FrameEntry(
+                    _scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), _interval, allocated, isShown));
+            }
         }
 
         public FrameStatistics GetStatistics(TimeSpan span)
@@ -250,11 +260,17 @@ public sealed class FrameLog
                 var all = GetAll();
                 long allocatedByFrames = 0;
                 long allocatedByUpdates = 0;
-                var shown = 0;
+                var (shown, late) = (0, 0);
+                var interval = TimeSpan.Zero;
                 foreach (ref readonly var frame in frames)
                 {
                     allocatedByFrames += frame.AllocatedBytes;
                     shown += frame.IsShown ? 1 : 0;
+                    if (frame.Interval > TimeSpan.Zero)
+                    {
+                        interval = frame.Interval;
+                        late += frame.IsShown && frame.DrawTime + frame.PresentTime > interval ? 1 : 0;
+                    }
                 }
 
                 foreach (ref readonly var scene in scenes)
@@ -266,6 +282,8 @@ public sealed class FrameLog
                 {
                     Frames = shown,
                     HiddenFrames = frames.Length - shown,
+                    RefreshInterval = interval > TimeSpan.Zero ? interval : null,
+                    LateFrames = interval > TimeSpan.Zero ? late : null,
                     FrameTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.DrawTime + entry.PresentTime : null),
                     DrawTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.DrawTime : null),
                     PresentTime = GetTimes(frames, timeBuffer, static (in FrameEntry entry) => entry.IsShown ? entry.PresentTime : null),
@@ -311,6 +329,32 @@ public sealed class FrameLog
             }
 
             (_step, _stepStart) = (step, now);
+        }
+
+        /// <summary>Copies the times of the last frames that were shown.</summary>
+        /// <returns>How many there are. The newest one is the last.</returns>
+        public int CopyFrameTimes(Span<TimeSpan> times)
+        {
+            var buffer = ArrayPool<FrameEntry>.Shared.Rent(FrameRing<FrameEntry>.Capacity);
+            try
+            {
+                var frames = _frames.CopyTo(buffer, out _);
+                var start = times.Length;
+                for (var i = frames.Length - 1; i >= 0 && start > 0; i--)
+                {
+                    if (frames[i].IsShown)
+                    {
+                        times[--start] = frames[i].DrawTime + frames[i].PresentTime;
+                    }
+                }
+
+                times[start..].CopyTo(times);
+                return times.Length - start;
+            }
+            finally
+            {
+                ArrayPool<FrameEntry>.Shared.Return(buffer);
+            }
         }
 
         private static UpdateStatistics Describe(in SceneEntry entry) => new()

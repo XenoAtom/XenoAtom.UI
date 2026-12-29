@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI.Inspection;
@@ -44,6 +45,22 @@ public sealed class AppInspector
 
     /// <summary>Gets what the scenes and frames of each window cost. It writes down nothing until somebody calls <see cref="FrameLog.Listen"/>.</summary>
     public FrameLog Frames { get; }
+
+    /// <summary>
+    /// Gets or sets the key that shows and hides the statistics of the window with the keyboard, usually <see cref="Key.F12"/>. By default there is none. The
+    /// app does not get this key any more.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public Key? OverlayKey
+    {
+        get;
+        set
+        {
+            _application.Dispatcher.VerifyAccess();
+            field = value;
+            _application.PreviewKey = value is null ? null : PreviewKey;
+        }
+    }
 
     /// <summary>Gets the inspector of an application. There is one for each.</summary>
     /// <param name="application">The application.</param>
@@ -224,6 +241,84 @@ public sealed class AppInspector
         await _application.Dispatcher.InvokeAsync(() => Wait(new WaitingPicture(request, completion, cancellationToken))).WaitAsync(cancellationToken).ConfigureAwait(false);
         var drawing = await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         return await Task.Run(drawing.Draw, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Shows the statistics of a window above everything in it: how long its frames took, what the last update did, the memory, and whether the app is at
+    /// rest.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <remarks>
+    /// It is no part of the app: it takes no pointer and no focus, is in no tree and in no picture of <see cref="Render"/>, and <see cref="Frames"/> does not
+    /// count it. It changes at most four times a second, and once more when the app comes to rest.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The window is not open in this application.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ShowOverlay(Window window)
+    {
+        Verify(window);
+        window.Overlay ??= new StatisticsOverlay(window, Frames);
+    }
+
+    /// <summary>Hides what <see cref="ShowOverlay"/> has shown.</summary>
+    /// <param name="window">The window.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The window is not open in this application.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void HideOverlay(Window window)
+    {
+        Verify(window);
+        if (window.Overlay is { } overlay)
+        {
+            window.Overlay = null;
+            overlay.Dispose();
+            window.InvalidateOverlay();
+        }
+    }
+
+    /// <summary>Gets whether a window shows its statistics.</summary>
+    /// <param name="window">The window.</param>
+    /// <returns>Whether it does.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The window is not open in this application.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public bool IsOverlayShown(Window window)
+    {
+        Verify(window);
+        return window.Overlay is not null;
+    }
+
+    private void Verify(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        _application.Dispatcher.VerifyAccess();
+        if (!ReferenceEquals(window.Application, _application))
+        {
+            throw new ArgumentException($"{window} is not open in this application.", nameof(window));
+        }
+    }
+
+    private bool PreviewKey(Window window, InputEvent input)
+    {
+        if (input.Key != OverlayKey || input.Modifiers != KeyModifiers.None)
+        {
+            return false;
+        }
+
+        if (input is { Kind: InputEventKind.KeyDown, IsRepeat: false })
+        {
+            if (IsOverlayShown(window))
+            {
+                HideOverlay(window);
+            }
+            else
+            {
+                ShowOverlay(window);
+            }
+        }
+
+        return true;
     }
 
     private void Wait(WaitingPicture picture)
