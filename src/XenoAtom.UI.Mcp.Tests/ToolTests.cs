@@ -39,7 +39,9 @@ public class ToolTests
     {
         using var scope = new ToolScope(CreateCounter);
         Assert.Contains("Clicked 1 times", scope.Call("ui_act", """{ "node": "#click", "action": "press" }"""));
-        Assert.Contains("Press", scope.Call("ui_get", """{ "node": "#click" }"""));
+        var details = scope.Call("ui_get", """{ "node": "#click" }""");
+        Assert.Contains("Button \"Click\" #click", details);
+        Assert.Contains("actions Focus, Press", details);
         Assert.Contains("no node with the id", scope.CallWithError("ui_get", """{ "node": "#other" }"""));
     }
 

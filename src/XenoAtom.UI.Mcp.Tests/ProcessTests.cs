@@ -2,8 +2,12 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
 
 namespace XenoAtom.UI.Mcp.Tests;
@@ -71,6 +75,46 @@ public class ProcessTests
             await using var apps = new LocalApps(folder);
             var answer = await apps.StartAsync(s_app, ["slow"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             Assert.Contains("first picture", answer);
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task TwoAppsAreToldApartAndOneCanBeKilled()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            var tools = new UITools(apps, folder);
+            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var entries = await apps.ListAsync(TestContext.CancellationToken);
+            Assert.HasCount(2, entries);
+            Assert.Contains("Several apps fit", await CallAsync("{}", isError: true));
+            var killed = $$"""{ "app": "{{entries[0].Key}}" }""";
+            Assert.Contains("Clicked 0 times", await CallAsync(killed, isError: false));
+
+            using (var process = Process.GetProcessById(int.Parse(entries[0].Key, CultureInfo.InvariantCulture)))
+            {
+                process.Kill();
+                await process.WaitForExitAsync(TestContext.CancellationToken);
+            }
+
+            Assert.Contains("runs", await CallAsync(killed, isError: true));
+            Assert.Contains("Clicked 0 times", await CallAsync("{}", isError: false));
+
+            async Task<string> CallAsync(string arguments, bool isError)
+            {
+                using var json = JsonDocument.Parse(arguments);
+                var result = await tools.CallAsync("ui_tree", json.RootElement.EnumerateObject().Select(static property => KeyValuePair.Create(property.Name, property.Value)), TestContext.CancellationToken);
+                Assert.AreEqual(isError, result!.IsError ?? false, ToolScope.GetText(result));
+                return ToolScope.GetText(result);
+            }
         }
         finally
         {

@@ -32,14 +32,17 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         await _connecting.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            foreach (var (instance, old) in _connections)
+            {
+                if (old.Closed.IsCancellationRequested)
+                {
+                    _connections.Remove(instance);
+                }
+            }
+
             if (_connections.TryGetValue(app.Instance, out var connection))
             {
-                if (!connection.Closed.IsCancellationRequested)
-                {
-                    return connection.GetClient<IInspectedApp>();
-                }
-
-                _connections.Remove(app.Instance);
+                return connection.GetClient<IInspectedApp>();
             }
 
             connection = await OpenAsync(app, cancellationToken).ConfigureAwait(false);
