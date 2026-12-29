@@ -21,6 +21,7 @@
     <Project Path="../samples/Counter/Counter.csproj" />
     <Project Path="../samples/Looks/Looks.csproj" />
   </Folder>
+  <Project Path="XenoAtom.UI.Benchmarks/XenoAtom.UI.Benchmarks.csproj" />
   <Project Path="XenoAtom.UI.Generators.Tests/XenoAtom.UI.Generators.Tests.csproj" />
   <Project Path="XenoAtom.UI.Generators/XenoAtom.UI.Generators.csproj" />
   <Project Path="XenoAtom.UI.Sdl.Tests/XenoAtom.UI.Sdl.Tests.csproj" />

@@ -38,4 +38,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Button`, `TextBlock`, `VStack` and `HStack`. More controls, scrolling, text input, popups and animations come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Button` and `TextBlock`, and the panels. More controls, scrolling, text input, popups and animations come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

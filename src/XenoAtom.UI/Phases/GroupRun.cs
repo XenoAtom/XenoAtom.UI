@@ -13,18 +13,27 @@ internal sealed class GroupRun(Window window) : Run
     /// <summary>The number of visuals from which on they get a group of their own.</summary>
     internal const int MinSize = 24;
 
+    /// <summary>
+    /// The number of visuals in a group from which on smaller parts of it get groups too. Without this, a list with a thousand small rows would be a
+    /// single group, and one text in it would draw them all again.
+    /// </summary>
+    private const int MaxSize = 128;
+    private const int MinPartSize = 4;
+
     public override int Order => Phase.Group.GetOrder(0);
 
     public override string ToString() => $"Group {window}";
 
     protected override void Execute()
     {
+        Count(window);
         Split(window);
         Assign(window, window.Group);
 
         // Each layer has pictures of its own, so opening one records nothing else.
         foreach (var layer in window.Layers)
         {
+            Count(layer);
             Split(layer);
             Assign(layer, layer.Group);
         }
@@ -32,34 +41,57 @@ internal sealed class GroupRun(Window window) : Run
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
 
-    /// <summary>Marks the visuals that start a group.</summary>
+    /// <summary>Decides which visuals start a group.</summary>
     /// <returns>The number of visuals that belong to the group of the parent.</returns>
-    private int Split(Visual visual)
+    private int Count(Visual visual)
     {
         var count = 1;
         foreach (var child in visual.UntrackedChildren)
         {
-            count += Split(child);
+            count += Count(child);
         }
 
-        var startsGroup = count >= MinSize || visual.PlaceParent is null;
-        if (startsGroup != visual.StartsGroup)
+        if (count > MaxSize)
         {
-            if (startsGroup)
+            foreach (var child in visual.UntrackedChildren)
             {
-                // The group around it must forget what it has recorded of these visuals.
-                visual.Group?.Invalidate();
-                visual.Group = new RecordRun(window, visual);
-                window.Queue.Enqueue(visual.Group);
-            }
-            else
-            {
-                visual.Group!.Dispose();
-                visual.Group = null;
+                if (child.GroupSize is >= MinPartSize and var size)
+                {
+                    count -= size;
+                    child.GroupSize = 0;
+                }
             }
         }
 
-        return startsGroup ? 0 : count;
+        return visual.GroupSize = count >= MinSize || visual.PlaceParent is null ? 0 : count;
+    }
+
+    /// <summary>Starts and ends the groups.</summary>
+    private void Split(Visual visual)
+    {
+        foreach (var child in visual.UntrackedChildren)
+        {
+            Split(child);
+        }
+
+        var startsGroup = visual.GroupSize == 0;
+        if (startsGroup == visual.StartsGroup)
+        {
+            return;
+        }
+
+        if (startsGroup)
+        {
+            // The group around it must forget what it has recorded of these visuals.
+            visual.Group?.Invalidate();
+            visual.Group = new RecordRun(window, visual);
+            window.Queue.Enqueue(visual.Group);
+        }
+        else
+        {
+            visual.Group!.Dispose();
+            visual.Group = null;
+        }
     }
 
     private static void Assign(Visual visual, RecordRun? group)

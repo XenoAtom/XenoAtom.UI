@@ -99,6 +99,44 @@ var row = new HStack(
 
 `Grow` counts in the direction of the stack. In the other direction, use `Stretch`.
 
+### Panels that share the room
+
+`Grid` puts visuals into the cells of a table:
+
+```csharp
+var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
+    .Columns(Track.Auto, Track.Share(1).Min(120))
+    .Cell(0, 0, "Host name")
+    .Cell(0, 1, new Button("Edit"))
+    .Cell(1, 0, 1, 2, "A text over both columns. It gets more lines when the window is narrow, and its row gets higher.");
+```
+
+- `Track.Auto` is as large as what is in it, `Track.Fixed(80)` has a length, and `Track.Share(2)` takes twice as much of the rest as `Track.Share(1)`. `Min` and `Max` limit each of them.
+- Rows and columns that you do not declare are `Auto`.
+- A visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
+- `Cell` with a visual that is in the grid already moves it.
+
+`DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
+
+```csharp
+var frame = new DockLayout()
+    .Top(new TextBlock("All services").Margin(8))
+    .Left(new VStack(new Button("Overview"), new Button("Settings")))
+    .Center(form.Grow(1));
+```
+
+- The order counts at the corners: here the bar at the top goes over the whole width, and what is at the left is below it. An edge can have several visuals.
+- Each one gets the size that it asks for, and the center gets the rest.
+- `Grow(1)` of the center makes the frame fill the window. Without it, the frame is only as large as it needs to be.
+
+`WrapStack` puts visuals into rows, as many as fit into each. With `IsVertical` it makes columns.
+
+```csharp
+var tags = new WrapStack("desktop", "reactive", "no markup", new Button("Add")).Spacing(8).LineSpacing(4);
+```
+
+A visual that is wider than the row gets a row of its own. Something around it must limit the width, or the height for columns: a `VStack` limits the width only.
+
 ## Visuals that come and go
 
 The function that builds a window runs once. These visuals change the tree later:

@@ -1,0 +1,34 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Testing;
+
+/// <summary>How a <see cref="TestApplication"/> runs.</summary>
+public sealed record TestOptions
+{
+    /// <summary>Gets the pixels of the display in one unit. By default 1.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a positive number.</exception>
+    public double Scale
+    {
+        get;
+        init
+        {
+            VerifyScale(value, nameof(value));
+            field = value;
+        }
+    } = 1;
+
+    /// <summary>Gets what the window system can do. By default all that <c>XenoAtom.UI.Testing</c> knows.</summary>
+    public PlatformFeatures Features { get; init; } = TestPlatform.AllFeatures;
+
+    internal static void VerifyScale(double scale, string name)
+    {
+        if (!(scale > 0 && double.IsFinite(scale)))
+        {
+            throw new ArgumentOutOfRangeException(name, scale, "A scale is a positive number.");
+        }
+    }
+}

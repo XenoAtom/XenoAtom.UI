@@ -76,6 +76,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets or sets the group that records this visual.</summary>
     internal RecordRun? Group { get; set; }
 
+    /// <summary>Gets or sets the number of visuals that this one adds to the group around it, or 0 when it starts a group. Only the group run uses it.</summary>
+    internal int GroupSize { get; set; }
+
     /// <summary>Gets whether <see cref="Group"/> starts at this visual.</summary>
     internal bool StartsGroup => Group is not null && ReferenceEquals(Group.Root, this);
 
@@ -310,7 +313,7 @@ public abstract partial class Visual : DispatcherObject
         if (PlaceParent is null)
         {
             // Nobody asks the window or a layer for its size, or gives it a place.
-            window.Queue.Enqueue(_arrange);
+            _arrange.Start();
             var measure = new MeasureRun(this, index: 0) { Askers = 1u << MeasureRun.NoAsker };
             _measures.Add(measure);
             window.Queue.Enqueue(measure);

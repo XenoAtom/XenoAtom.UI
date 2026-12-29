@@ -9,9 +9,21 @@ namespace XenoAtom.UI.Phases;
 /// <summary>Gives the children of a visual their places.</summary>
 internal sealed class ArrangeRun(Visual visual) : Run
 {
+    private bool _isStarted;
+
     public override int Order => Phase.Arrange.GetOrder(visual.Depth);
 
     public override string ToString() => $"Arrange {visual}";
+
+    /// <summary>Makes a new run run for the first time. After this, the changes of what it has read start it.</summary>
+    public void Start()
+    {
+        if (!_isStarted)
+        {
+            _isStarted = true;
+            visual.Window!.Queue.Enqueue(this);
+        }
+    }
 
     protected override void Execute()
     {

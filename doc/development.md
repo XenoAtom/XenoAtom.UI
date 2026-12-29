@@ -31,13 +31,16 @@ The project uses the async methods of the .NET 11 runtime, and not the state mac
 
 ## NativeAOT
 
-Each program contains only the controls that it uses, and their renderers. After a change in `Control`, `Skin` or a renderer, check it with the map file of a sample:
+Each program contains only the controls that it uses, and their renderers. It has nothing of the [inspection](inspection.md) that it does not call. After a change in `Control`, `Skin`, a renderer or the inspection, publish two programs and look into their map files:
 
 ```sh
-dotnet publish ../samples/Counter -c Release -p:IlcGenerateMapFile=true
-grep -c TimbreButton ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml   # more than 0
+../eng/native/check.sh
+```
+
+It fails with the name of what came in. To look for something else:
+
+```sh
 grep -c TimbrePlate ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml    # 0
-grep -c VisitProperties ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml # 0: only tools call it
 ```
 
 ## Fonts

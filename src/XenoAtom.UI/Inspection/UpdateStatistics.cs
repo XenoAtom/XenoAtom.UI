@@ -10,13 +10,15 @@ public readonly record struct UpdateStatistics
     /// <summary>Gets the number of the scene in its window.</summary>
     public long Scene { get; init; }
 
-    /// <summary>Gets the time for measuring, arranging and recording. All windows of the application are updated together, and share this time.</summary>
+    /// <summary>Gets the time for measuring, arranging and recording this window.</summary>
     public TimeSpan Time { get; init; }
 
     /// <summary>Gets how often layout began. More than 1 means that a visual was measured again because of what was arranged.</summary>
     public int Rounds { get; init; }
 
-    /// <summary>Gets how often a visual was measured. The others were reused.</summary>
+    /// <summary>
+    /// Gets how often a visual was measured. One that is asked for several sizes counts for each. All other answers were reused.
+    /// </summary>
     public int Measured { get; init; }
 
     /// <summary>Gets how often a visual gave places to those in it. A visual with nothing in it does not count.</summary>
