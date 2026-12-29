@@ -41,6 +41,7 @@ internal sealed class SdlWindow : IPlatformWindow
         try
         {
             Id = SDL.GetWindowID(_handle);
+            Input = new SdlInput(platform, this, _handle);
 
             // The system can have opened it on another display.
             if (GetSize(request.Size, 1 / UnitsPerPoint) is var size && size != (width, height) && (request.State & (WindowState.Maximized | WindowState.FullScreen)) == 0)
@@ -76,7 +77,13 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public IWindowSink Sink { get; }
 
+    /// <summary>Gets the pointer, the keys and the text of this window.</summary>
+    public SdlInput Input { get; }
+
     public WindowMetrics? Metrics => _metrics;
+
+    /// <summary>Gets the size in units.</summary>
+    public SizeF64 Size => _metrics.Size;
 
     /// <summary>Gets when it is time for the next frame, or <see langword="null"/> when nobody wants one.</summary>
     public TimeSpan? FrameDueAt { get; private set; }
@@ -84,7 +91,7 @@ internal sealed class SdlWindow : IPlatformWindow
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
     /// </summary>
-    private double UnitsPerPoint => SDL.GetWindowPixelDensity(_handle) / Scale;
+    public double UnitsPerPoint => SDL.GetWindowPixelDensity(_handle) / Scale;
 
     private double Scale => SDL.GetWindowDisplayScale(_handle) is var scale and > 0 ? scale : 1;
 
@@ -163,13 +170,9 @@ internal sealed class SdlWindow : IPlatformWindow
         Sink.FrameDue(new FrameTiming(_lastDue + _interval, _interval) { IsEstimated = true });
     }
 
-    public void SetCursor(CursorShape cursor)
-    {
-    }
+    public void SetCursor(CursorShape cursor) => Input.SetCursor(cursor);
 
-    public void SetTextInput(in TextInputRequest? request)
-    {
-    }
+    public void SetTextInput(in TextInputRequest? request) => Input.SetTextInput(request);
 
     public PresentResult Present(in WindowFrame frame)
     {
@@ -195,6 +198,7 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public void Handle(in SDL.WindowEvent e)
     {
+        Input.Handle(e);
         UpdateState(e);
         switch (e.Type)
         {
@@ -209,43 +213,8 @@ internal sealed class SdlWindow : IPlatformWindow
             case SDL.EventType.WindowCloseRequested:
                 Sink.CloseRequested(CloseReason.User);
                 break;
-            case SDL.EventType.WindowMouseLeave:
-                Send(new InputEvent { Kind = InputEventKind.PointerLeft });
-                break;
         }
     }
-
-    public void Handle(in SDL.MouseMotionEvent e) => Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = GetPosition(e.X, e.Y), Modifiers = SdlKeys.GetModifiers(SDL.GetModState()) });
-
-    public void Handle(in SDL.MouseButtonEvent e)
-    {
-        // 1 is the left one, 2 the one in the middle and 3 the right one. Others have no name here yet.
-        var button = e.Button switch
-        {
-            1 => PointerButton.Left,
-            2 => PointerButton.Middle,
-            3 => PointerButton.Right,
-            _ => PointerButton.None,
-        };
-        if (button != PointerButton.None)
-        {
-            Send(new InputEvent
-            {
-                Kind = e.Down ? InputEventKind.PointerPressed : InputEventKind.PointerReleased,
-                Position = GetPosition(e.X, e.Y),
-                Button = button,
-                Modifiers = SdlKeys.GetModifiers(SDL.GetModState()),
-            });
-        }
-    }
-
-    public void Handle(in SDL.KeyboardEvent e) => Send(new InputEvent
-    {
-        Kind = e.Down ? InputEventKind.KeyDown : InputEventKind.KeyUp,
-        Key = SdlKeys.GetKey(e.Key),
-        Modifiers = SdlKeys.GetModifiers(e.Mod),
-        IsRepeat = e.Repeat,
-    });
 
     public void Dispose()
     {
@@ -331,10 +300,6 @@ internal sealed class SdlWindow : IPlatformWindow
     /// <summary>Gets the time between two frames of the display.</summary>
     private TimeSpan GetInterval()
         => SDL.GetCurrentDisplayMode(SDL.GetDisplayForWindow(_handle)) is { RefreshRate: > 1 and var rate } ? TimeSpan.FromSeconds(1 / (double)rate) : TimeSpan.FromSeconds(1) / 60;
-
-    private void Send(in InputEvent input) => Sink.Input(input);
-
-    private PointF64 GetPosition(float x, float y) => new(x * UnitsPerPoint, y * UnitsPerPoint);
 
     private void UpdateMetrics()
     {

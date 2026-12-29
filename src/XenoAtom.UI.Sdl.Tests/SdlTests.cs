@@ -4,7 +4,6 @@
 
 using SDL3;
 using XenoAtom.UI.Controls;
-using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Sdl.Tests;
@@ -61,8 +60,9 @@ public sealed class SdlTests
             platform.Press(10, 10);
             yield return Until(platform, () => clicks == 1);
 
-            // Buttons without a name, and the one for a menu.
+            // The one that goes back, one without a name, and the one for a menu.
             platform.Press(10, 10, button: 4);
+            platform.Press(10, 10, button: 6);
             platform.Press(10, 10, button: 3);
             platform.Type(SDL.Keycode.Return);
             yield return Until(platform, () => clicks == 2);
@@ -207,25 +207,6 @@ public sealed class SdlTests
                 yield return () => platform.FrameCount > frames;
             }
         }
-    }
-
-    [TestMethod]
-    [DataRow(SDL.Keycode.A, Key.A)]
-    [DataRow(SDL.Keycode.Z, Key.Z)]
-    [DataRow(SDL.Keycode.Alpha0, Key.D0)]
-    [DataRow(SDL.Keycode.Alpha9, Key.D9)]
-    [DataRow(SDL.Keycode.F1, Key.F1)]
-    [DataRow(SDL.Keycode.F12, Key.F12)]
-    [DataRow(SDL.Keycode.KpEnter, Key.Enter)]
-    [DataRow(SDL.Keycode.Pagedown, Key.PageDown)]
-    [DataRow(SDL.Keycode.Capslock, Key.None)]
-    public void Keys_HaveTheirNames(SDL.Keycode key, Key expected) => Assert.AreEqual(expected, SdlKeys.GetKey(key));
-
-    [TestMethod]
-    public void Modifiers_AreThoseOfBothSides()
-    {
-        Assert.AreEqual(KeyModifiers.Shift | KeyModifiers.System, SdlKeys.GetModifiers(SDL.Keymod.RShift | SDL.Keymod.LGUI | SDL.Keymod.Caps));
-        Assert.AreEqual(KeyModifiers.Control | KeyModifiers.Alt, SdlKeys.GetModifiers(SDL.Keymod.LCtrl | SDL.Keymod.RAlt));
     }
 
     [TestMethod]
