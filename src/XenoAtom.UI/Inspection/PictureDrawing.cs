@@ -140,7 +140,7 @@ internal sealed class PictureDrawing
         finally
         {
             // It gives the pictures back.
-            scene.Reset(default, 0, 0);
+            scene.Reset(default, default, 0, 0);
         }
 
         if (showNumbers)

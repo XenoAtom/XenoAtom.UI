@@ -168,7 +168,7 @@ public sealed class PictureTests
     }
 
     [TestMethod]
-    public async Task RenderAsync_HasWhatHasJustChanged()
+    public void RenderAsync_HasWhatHasJustChanged()
     {
         var isWide = new State<bool>(false);
         using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = new VStack(new TextBlock(() => isWide.Value ? $"a long text" : $"a")) });
@@ -178,7 +178,7 @@ public sealed class PictureTests
         var task = app.Inspector.RenderAsync(default);
         Assert.IsFalse(task.IsCompleted);
         app.Turn();
-        var after = await task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        var after = task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
         Assert.AreEqual(before.Scene + 1, after.Scene);
         Assert.IsFalse(BitmapComparison.Compare(before.Bitmap!, after.Bitmap!).IsEqual);
     }
