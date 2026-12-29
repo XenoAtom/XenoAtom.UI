@@ -93,7 +93,7 @@ internal static class FlexAllocator
     /// <summary>
     /// Brings the lengths to whole pixels and keeps their sum. One that is whole stays as it is, so no item goes over a limit.
     /// </summary>
-    private static void RoundToPixels(double scale, Span<double> lengths)
+    internal static void RoundToPixels(double scale, Span<double> lengths)
     {
         var missing = 0d;
         for (var i = 0; i < lengths.Length; i++)

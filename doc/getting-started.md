@@ -83,5 +83,19 @@ All sizes are in units. One unit is one pixel on a display with a scale of 100 %
 
 `VStack` puts visuals below each other and `HStack` beside each other, with `Spacing` between them. In a row, texts of different sizes stand on the same line.
 
-> [!NOTE]
-> A panel whose visuals share the free space does not exist yet.
+### Panels that share the room
+
+`Grid` puts visuals into the cells of a table:
+
+```csharp
+var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
+    .Columns(Track.Auto, Track.Share(1).Min(120))
+    .Cell(0, 0, "Host name")
+    .Cell(0, 1, new Button("Edit"))
+    .Cell(1, 0, 1, 2, "A text over both columns. It gets more lines when the window is narrow, and its row gets higher.");
+```
+
+- `Track.Auto` is as large as what is in it, `Track.Fixed(80)` has a length, and `Track.Share(2)` takes twice as much of the rest as `Track.Share(1)`. `Min` and `Max` limit each of them.
+- Rows and columns that you do not declare are `Auto`.
+- A visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
+- `Cell` with a visual that is in the grid already moves it.
