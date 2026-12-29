@@ -43,3 +43,21 @@ protected override void OnRender(DrawContext context)
 These are fine: what is in a `throw` or a `catch`, and what is behind the test of a cache, such as `if (_text is null)` in a method that also writes `_text`. A string for a [`TextBlock`](getting-started.md) belongs into its function, `new TextBlock(() => $"{count.Value}")`, which allocates nothing.
 
 Not found: `new`, boxing, a method as a delegate, LINQ that returns a value, `ToString()` of a whole number, and an allocation in another method that the phase calls.
+
+## XUI005
+
+**A renderer keeps a control.** One renderer draws all controls of a type, so the field has the wrong one most of the time. It also keeps the control in memory.
+
+```csharp
+public class LampRenderer : ControlRenderer<Lamp>
+{
+    private Lamp? _lamp;                                             // wrong
+
+    public override void Render(Lamp control, DrawContext context)   // right: use this one
+        => context.Fill(context.Bounds, 6, control.IsOn ? ThemeColor.Signal : ThemeColor.Well);
+}
+```
+
+This includes arrays and collections with visuals, and automatic properties. When a renderer has to remember something for each control, use a `ConditionalWeakTable<TKey, TValue>`.
+
+Not found: a control in an object of another class, in a function with a capture, in a field of the type `object`, or in the parameter of a primary constructor.
