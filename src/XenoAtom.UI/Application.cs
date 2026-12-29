@@ -66,6 +66,9 @@ public sealed class Application
     /// <summary>Called after a turn in which something ran.</summary>
     internal event Action? TurnEnded;
 
+    /// <summary>Called when the application ends.</summary>
+    internal event Action? Ended;
+
     /// <summary>Gets or sets the inspector, when somebody has asked for it. The type is not named here, so that an app without one does not contain it.</summary>
     internal object? Inspector { get; set; }
 
@@ -243,6 +246,7 @@ public sealed class Application
         }
 
         _windows.Clear();
+        Ended?.Invoke();
         Texts.Dispose();
         t_current = null;
     }

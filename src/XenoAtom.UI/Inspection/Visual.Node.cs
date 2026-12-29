@@ -34,6 +34,9 @@ public partial class Visual
     /// <summary>Gets how often this visual has left a window. See <see cref="NodeRef.Version"/>.</summary>
     internal int NodeVersion { get; private set; }
 
+    /// <summary>Gets what was set on this visual with <c>Use</c>, or <see langword="null"/>.</summary>
+    internal StyleScope? OwnScope => _ownScope;
+
     /// <summary>Gets the value by which the outside knows this visual. It has to be in a window.</summary>
     internal NodeRef GetNodeRef() => new(Window!.GetNumber(this), NodeVersion);
 }

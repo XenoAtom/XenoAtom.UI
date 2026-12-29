@@ -19,7 +19,7 @@ public readonly partial struct ThemeColor : IEquatable<ThemeColor>
         _color = color;
     }
 
-    private ThemeColor(ColorRole role) => Role = role;
+    internal ThemeColor(ColorRole role) => Role = role;
 
     /// <summary>Gets the color that the visual around gives, such as the ink of a button for its text. This is the default.</summary>
     public static ThemeColor Inherited => default;

@@ -20,6 +20,7 @@ internal sealed class SnapshotBuilder
     private readonly HashSet<string> _ids = [];
     private readonly SortedSet<string> _duplicateIds = new(StringComparer.Ordinal);
     private RectF64 _window;
+    private bool _isInSecret;
     private int _omittedVisuals;
     private int _cutTexts;
 
@@ -49,6 +50,7 @@ internal sealed class SnapshotBuilder
                 window.FocusedVisual?.GetNodeRef() ?? default));
             builder._window = window.Bounds;
             builder._ids.Clear();
+            builder._isInSecret = root.Parent is { } around && IsSecret(around);
             builder.Add(root, parent: 0, builder._maxNodes);
         }
 
@@ -98,6 +100,20 @@ internal sealed class SnapshotBuilder
         return semantics;
     }
 
+    /// <summary>Gets whether a visual, or one around it, says that nobody may read it.</summary>
+    public static bool IsSecret(Visual visual)
+    {
+        for (var current = visual; current is not null; current = current.Parent)
+        {
+            if (Describe(current).IsSecret)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets whether the text in a visual is its name, and nothing that is there a second time.</summary>
     private static bool IsNamedByContent(Role role) => role is Role.Button or Role.ToggleButton or Role.Link or Role.Heading or Role.Status or Role.CheckBox
         or Role.RadioButton or Role.Switch or Role.ListItem or Role.TreeItem or Role.Cell or Role.ColumnHeader or Role.RowHeader or Role.Tab or Role.MenuItem
@@ -117,6 +133,12 @@ internal sealed class SnapshotBuilder
         }
 
         var semantics = Describe(visual);
+        if (_isInSecret)
+        {
+            // Somebody asks for a part of a secret. It is there, and tells nothing.
+            semantics = new Semantics { Role = semantics.Role, IsSecret = true, States = semantics.States };
+        }
+
         if (semantics.Role == Role.None && _tree == SnapshotTree.Semantic)
         {
             AddChildren(visual, parent, limit);
