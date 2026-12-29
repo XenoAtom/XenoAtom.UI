@@ -143,8 +143,14 @@ public abstract class TestScope
 
     /// <summary>Writes what a person perceives here, one visual in each line.</summary>
     /// <returns>The lines. They have no numbers, so they are the same in each run.</returns>
-    /// <exception cref="TestFailedException">What it would describe is not there any more.</exception>
-    public string GetTree() => NodeQuery.Capture(Driver, GetTarget(), SnapshotTree.Semantic).ToString();
+    /// <exception cref="TestFailedException">What it would describe is hidden, or not there any more.</exception>
+    public string GetTree()
+    {
+        var target = GetTarget();
+        return target.IsNone || Driver.IsShown(target)
+            ? NodeQuery.Capture(Driver, target, SnapshotTree.Semantic).ToString()
+            : throw new TestFailedException($"{Description} is hidden, so nobody perceives what is in it.");
+    }
 
     /// <summary>Compares what a person perceives here with a text, line by line.</summary>
     /// <param name="expected">

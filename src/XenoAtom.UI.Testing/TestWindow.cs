@@ -41,8 +41,17 @@ public sealed class TestWindow : TestScope
 
     /// <summary>Changes the size, as a user does.</summary>
     /// <param name="size">The new size.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A length is not a positive number.</exception>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
-    public void Resize(SizeF64 size) => _driver.Resize(GetTarget(), size);
+    public void Resize(SizeF64 size)
+    {
+        if (!(size.Width > 0 && size.Height > 0 && double.IsFinite(size.Width + size.Height)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(size), size, "The lengths of a window are positive numbers.");
+        }
+
+        _driver.Resize(GetTarget(), size);
+    }
 
     /// <summary>Moves the window to a display with another scale. Its size in units stays.</summary>
     /// <param name="scale">The pixels in one unit.</param>

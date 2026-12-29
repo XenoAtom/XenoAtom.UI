@@ -55,39 +55,55 @@ internal sealed class TestClock : TimeProvider
     /// <summary>Sets the time. The timers until then have run already.</summary>
     public void MoveTo(TimeSpan time) => Interlocked.Exchange(ref _now, time.Ticks);
 
-    /// <summary>Runs one timer that is due: the first one, and of several at the same time the one that was set first.</summary>
-    /// <returns>Whether there was one.</returns>
-    public bool RunDueTimer()
+    /// <summary>
+    /// Runs the timers that are due now: the first one first, and of several at the same time the one that was set first. One that they set for now runs in
+    /// the next call.
+    /// </summary>
+    public void RunDueTimers()
     {
-        TestTimer? timer;
+        long last;
         lock (_lock)
         {
-            timer = FindNext();
-            if (timer is null || timer.Due > _now)
+            last = _lastOrder;
+        }
+
+        while (TakeDueTimer(last) is { } timer)
+        {
+            timer.Run();
+        }
+    }
+
+    private TestTimer? TakeDueTimer(long lastOrder)
+    {
+        lock (_lock)
+        {
+            if (FindNext(lastOrder) is not { } timer || timer.Due > _now)
             {
-                return false;
+                return null;
             }
 
             if (timer.Period > 0)
             {
-                (timer.Due, timer.Order) = (timer.Due + timer.Period, ++_lastOrder);
+                (timer.Due, timer.Order) = (Add(timer.Due, timer.Period), ++_lastOrder);
             }
             else
             {
                 _timers.Remove(timer);
             }
-        }
 
-        timer.Callback(timer.State);
-        return true;
+            return timer;
+        }
     }
 
-    private TestTimer? FindNext()
+    /// <summary>A timer can be set for the end of all times.</summary>
+    private static long Add(long time, long ticks) => time > long.MaxValue - ticks ? long.MaxValue : time + ticks;
+
+    private TestTimer? FindNext(long lastOrder = long.MaxValue)
     {
         TestTimer? next = null;
         foreach (var timer in _timers)
         {
-            if (next is null || timer.Due < next.Due || (timer.Due == next.Due && timer.Order < next.Order))
+            if (timer.Order <= lastOrder && (next is null || timer.Due < next.Due || (timer.Due == next.Due && timer.Order < next.Order)))
             {
                 next = timer;
             }
@@ -98,17 +114,36 @@ internal sealed class TestClock : TimeProvider
 
     private sealed class TestTimer(TestClock clock, TimerCallback callback, object? state) : ITimer
     {
+        private readonly ExecutionContext? _context = ExecutionContext.Capture();
         private bool _isDisposed;
-
-        public TimerCallback Callback => callback;
-
-        public object? State => state;
 
         public long Due { get; set; }
 
         public long Period { get; private set; }
 
         public long Order { get; set; }
+
+        /// <summary>Runs the callback as a timer of .NET does: with the values of its creator, and in no context to which an await could come back.</summary>
+        public void Run()
+        {
+            var outer = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
+            {
+                if (_context is null)
+                {
+                    callback(state);
+                }
+                else
+                {
+                    ExecutionContext.Run(_context, static timer => ((TestTimer)timer!).Call(), this);
+                }
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(outer);
+            }
+        }
 
         public bool Change(TimeSpan dueTime, TimeSpan period)
         {
@@ -127,7 +162,7 @@ internal sealed class TestClock : TimeProvider
                     return true;
                 }
 
-                (Due, Period, Order) = (clock._now + dueTime.Ticks, period.Ticks, ++clock._lastOrder);
+                (Due, Period, Order) = (Add(clock._now, dueTime.Ticks), period.Ticks, ++clock._lastOrder);
                 clock._timers.Add(this);
             }
 
@@ -161,5 +196,7 @@ internal sealed class TestClock : TimeProvider
             Dispose();
             return default;
         }
+
+        private void Call() => callback(state);
     }
 }

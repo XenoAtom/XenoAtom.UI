@@ -66,6 +66,30 @@ public sealed class SnapshotTests
     }
 
     [TestMethod]
+    public void FilesOfAnEarlierRun_AreGone()
+    {
+        var text = new TextBlock("First");
+        using var app = TestApplication.Show(text);
+        Accept("Same", app);
+        text.Text = "Second";
+        app.Turn();
+        CatchFailure("Same", app);
+        Assert.HasCount(3, Directory.GetFiles(_folder, "*.received.*"));
+        text.Text = "First";
+        app.Turn();
+        Assert.IsNull(CatchFailure("Same", app));
+        Assert.IsEmpty(Directory.GetFiles(_folder, "*.received.*"));
+    }
+
+    [TestMethod]
+    public void AFolder_IsCreated()
+    {
+        using var app = TestApplication.Show("Text");
+        Assert.IsNotNull(CatchFailure("New/Test", app));
+        Assert.IsTrue(File.Exists(GetPath("New/Test.received.png")));
+    }
+
+    [TestMethod]
     public void TheSamePixels_InOtherBytes_AreEqual()
     {
         using var app = TestApplication.Show("Text");
