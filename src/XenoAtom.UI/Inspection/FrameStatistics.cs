@@ -14,6 +14,17 @@ public readonly record struct FrameStatistics
     /// <summary>Gets the number of frames that were drawn, but could not be shown, for example because the window was minimized or has changed meanwhile.</summary>
     public int HiddenFrames { get; init; }
 
+    /// <summary>
+    /// Gets the time between two frames of the display, or <see langword="null"/> when nobody knows it. The window system tells it when something moves by
+    /// itself.
+    /// </summary>
+    public TimeSpan? RefreshInterval { get; init; }
+
+    /// <summary>
+    /// Gets the number of frames that took longer than <see cref="RefreshInterval"/>, or <see langword="null"/> when it is not known.
+    /// </summary>
+    public int? LateFrames { get; init; }
+
     /// <summary>Gets the time of the frames on the window thread: <see cref="DrawTime"/> and <see cref="PresentTime"/> together.</summary>
     public TimeDistribution FrameTime { get; init; }
 

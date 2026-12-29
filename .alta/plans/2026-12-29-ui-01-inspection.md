@@ -203,7 +203,7 @@ The overlay, tests, agents and the inspector window read the same log, so they n
 - [x] `GetStatistics` calculates from the entries when somebody reads. Percentiles come from single frames, never from averages.
 - [x] Measure, arrange and record are timed as a whole. The clock is read only when the step changes.
 - [ ] A group is timed when it is recorded, so the slowest ones have a name. The time of each visual is only measured on request, because the clock then costs more than the work.
-- [ ] The numbers that plan 3 can give now: the refresh rate, missed frames with the step that was late, and an input until its picture is on the display. `WindowView` has `FrameId`, `Timing` and `FrameWasShown` for it.
+- [ ] The numbers that plan 3 can give now: the refresh rate also without motion, the step that made a frame late, and an input until its picture is on the display. `WindowView` has `FrameId`, `Timing` and `FrameWasShown` for it.
 - [ ] "Is it quiet?" and "What is there?" of the table: wakes with their reason, windows, visuals, groups and runs.
 - [x] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.
 
@@ -222,8 +222,12 @@ At rest          0 wakes in 5 s
 
 It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it without controls, and it is the first user of this plan. The window with a tree, all properties and a time line comes with plan 15, which has the controls for it.
 
-- [ ] `AppInspector.ShowOverlay`, and a key that the app chooses. The overlay is a layer of its own, so it changes nothing below it.
-- [ ] **It does not count itself.** Its time and its pixels are shown apart. Its numbers change at most four times a second and once more when the app comes to rest, so it does not keep the app awake.
+- [x] `AppInspector.ShowOverlay`, and a key that the app chooses with `OverlayKey`. The overlay is a picture at the end of the scene and no visual, so it changes nothing below it. `samples/Counter` has F12 in a debug build.
+- [ ] F12 again adds the control under the pointer, and the third time closes both.
+- [ ] The lines that wait: from a click to the image, the share of the pixels, GPU memory and caches, the wakes at rest. They are left out until they are measured. The refresh time is only known after `FrameDue`, so an app without motion has no line `Late` yet.
+- [ ] The own cost of the overlay, shown apart.
+- [ ] A review of the overlay. The next session starts with it: `StatisticsOverlay`, `SceneOverlay`, `Window.Publish`, the shown scene in `WindowView`, and `AppInspector.OverlayKey`. It was built on 2026-12-29 after both reviews of this plan.
+- [x] **It does not count itself.** Its numbers change at most four times a second and once more when the app comes to rest, so it does not keep the app awake.
 - [ ] `ShowRedraws` colors the pixels that the last frame drew, and outlines each group that was recorded, with a count. So needless work is seen without reading a number.
 
 ## 6. Hot reload
