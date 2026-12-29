@@ -348,6 +348,7 @@ public sealed class LayerTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
     public void HoverInALayer_AllocatesNothing()
     {
         using var app = new TestApplication(() => new Window("Test") { Content = new Probe(10, 10) });

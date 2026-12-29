@@ -86,6 +86,7 @@ if (last.LastUpdate is { } update)
 
 - **It runs while somebody listens.** The first `Listen` starts it, and the last `Dispose` ends it. An app at rest draws no frames, and that is right.
 - **A scene and a frame are not the same.** The UI thread makes a scene, and the window thread draws it, sometimes more than once. `ReplacedScenes` were never drawn, because a newer one came first.
+- **Late frames:** `RefreshInterval` and `LateFrames` are `null` until the window system has told how often the display shows a frame.
 - **Percentiles** come from single frames, and not from averages. `Worst` is the one that a person notices.
 - **An app for users** can read `Frames` too. NativeAOT then keeps the log, and nothing else of the inspector.
 
@@ -95,6 +96,30 @@ A `Meter` of .NET can publish the numbers:
 var meter = new Meter("MyApp.UI");
 meter.CreateObservableGauge("frame.p99", () => frames.GetStatistics(window, TimeSpan.FromSeconds(10)).FrameTime.P99.TotalMilliseconds, "ms");
 ```
+
+## The numbers on the screen
+
+`ShowOverlay` shows the statistics of a window above everything in it. With `OverlayKey` a key does it. The sample `Counter` has it in a debug build:
+
+```csharp
+#if DEBUG
+AppInspector.Get(Application.Current).OverlayKey = Key.F12;
+#endif
+```
+
+| Line | Shows |
+| :--- | :--- |
+| `Frame` | The time of a frame on the window thread as p50, p95 and p99 of the last 2 seconds, with a bar for each of the last frames |
+| `Late` | Frames that took longer than the display waits. It is only there when the interval is known, and then the bars have a line for it |
+| `Update` | The time of an update on the UI thread |
+| `Last` | What the last update did: rounds of layout, visuals measured, groups recorded |
+| `Memory` | Managed memory for each update and for each frame |
+| `App` | Whether the app is at rest, and how many frames it has drawn |
+
+- **It is no part of the app:** it takes no pointer and no focus, and is in no tree and in no picture of `Render`.
+- **It does not count itself.** A frame in which only the overlay is new is not in the statistics.
+- **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs.
+- **In a small window** it shows less, the most useful lines first.
 
 ## What a visual tells
 

@@ -1,4 +1,6 @@
 # configuration file for dotnet-releaser
+# Disable default packs - It will only publish NuGet. Without this, the tool XenoAtom.UI.Mcp.Tool gets an installer for each system
+profile = "custom"
 [msbuild]
 project = "XenoAtom.UI.slnx"
 [github]

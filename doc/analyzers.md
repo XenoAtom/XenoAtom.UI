@@ -89,3 +89,7 @@ public class LampRenderer : ControlRenderer<Lamp>
 This includes arrays and collections with visuals, and automatic properties. When a renderer has to remember something for each control, use a `ConditionalWeakTable<TKey, TValue>`.
 
 Not found: a control in an object of another class, in a function with a capture, in a field of the type `object`, or in the parameter of a primary constructor.
+
+## XUI100
+
+**A Release build has the package `XenoAtom.UI.Mcp`.** Who can use its endpoint can click everything in the app. This warning comes from the build and not from an analyzer, see [Agents](agents.md#in-the-app). Reference the package only in Debug, or set `AllowMcpEndpointInRelease` to `true` in the project.
