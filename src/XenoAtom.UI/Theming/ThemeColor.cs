@@ -7,7 +7,7 @@ namespace XenoAtom.UI;
 /// <summary>
 /// A color by its role in the <see cref="Theme"/>, or a color as it is. A property that has "the red of errors" is right in each theme.
 /// </summary>
-public readonly struct ThemeColor : IEquatable<ThemeColor>
+public readonly partial struct ThemeColor : IEquatable<ThemeColor>
 {
     private readonly Color _color;
 
