@@ -71,8 +71,21 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         }
     }
 
+    /// <summary>Gets the application, from its start on.</summary>
+    public IPlatformSink Sink { get; private set; } = null!;
+
+    public SystemSettings Settings { get; private set; } = options.SystemSettings;
+
     public void Start(IPlatformSink sink)
     {
+        Sink = sink;
+        sink.SettingsChanged(Settings);
+    }
+
+    public void ChangeSettings(in SystemSettings settings)
+    {
+        Settings = settings;
+        Sink.SettingsChanged(settings);
     }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)

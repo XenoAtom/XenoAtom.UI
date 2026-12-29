@@ -175,7 +175,7 @@ public abstract class TestScope
     private protected Bitmap Render(CaptureOptions options, NodeRef target)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var picture = Driver.Render(new PictureRequest { Target = target, Region = options.Region, Padding = options.Padding, Scale = options.Scale });
+        var picture = Driver.Render(new PictureRequest { Target = target, Region = options.Region, Padding = options.Padding, Scale = options.Scale, ShowSecrets = options.ShowSecrets });
         if (!picture.IsReady)
         {
             var reason = picture.Status switch
