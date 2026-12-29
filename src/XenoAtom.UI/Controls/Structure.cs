@@ -50,6 +50,9 @@ public abstract class Structure : Visual
     /// <summary>Decides what is in this structure. It runs again when something changes that it has read.</summary>
     internal abstract void UpdateContent();
 
+    /// <summary>Decides again what is in this structure, before the next frame or in this one.</summary>
+    private protected void InvalidateContent() => _build?.Invalidate();
+
     /// <summary>Shows another visual. When this is not possible, nothing changes.</summary>
     private protected void SetContent(Visual? content)
     {

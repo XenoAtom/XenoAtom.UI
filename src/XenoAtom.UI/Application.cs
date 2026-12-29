@@ -50,6 +50,9 @@ public sealed class Application
     /// Called with an exception of a handler, or of a visual that measures, arranges or draws. With a method here the application goes on, without one
     /// it ends, and <c>Run</c> throws the exception.
     /// </summary>
+    /// <remarks>
+    /// It is also called for a <see cref="Controls.Component"/> that has failed and shows this in its place. Then the application goes on in any case.
+    /// </remarks>
     public event Action<Exception>? Failed;
 
     /// <summary>Gets the application of the calling thread.</summary>
@@ -330,6 +333,13 @@ public sealed class Application
 
         failed(exception);
         return true;
+    }
+
+    /// <summary>Tells the application about a part of a window that has failed, after the frame that runs now.</summary>
+    internal void ReportPart(Exception exception, string part)
+    {
+        Trace.TraceError($"XenoAtom.UI: {part} has failed. {exception}");
+        Dispatcher.Post(() => Report(exception));
     }
 
     /// <summary>The end on the UI thread, also after an exception.</summary>

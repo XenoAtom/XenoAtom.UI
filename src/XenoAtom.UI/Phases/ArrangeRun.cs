@@ -31,7 +31,13 @@ internal sealed class ArrangeRun(Visual visual) : Run
         if (visual.IsVisible)
         {
             visual.Window?.Frames?.Arranged(visual);
-            visual.ArrangeChildren(new ArrangeContext(visual));
+            try
+            {
+                visual.ArrangeChildren(new ArrangeContext(visual));
+            }
+            catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+            {
+            }
         }
     }
 

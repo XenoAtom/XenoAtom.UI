@@ -1,0 +1,6 @@
+﻿Window "Counter"
+  Text "Clicked 0 times"
+  Button "Click"
+  Button "Normal"
+  Button "Quiet"
+  Button "Off" (Disabled)

@@ -81,7 +81,17 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
     {
         visual.Window?.Frames?.Measured(isAsked: _waiting >= 0);
         visual.ForgetAnswersFor(index);
-        var result = visual.MeasureWithMargin(new MeasureContext(visual, Constraints, Text, index));
+        SizeHints result;
+        try
+        {
+            result = visual.MeasureWithMargin(new MeasureContext(visual, Constraints, Text, index));
+        }
+        catch (Exception exception) when (FailedParts.TryShow(visual, exception))
+        {
+            // Another content comes before the end of the frame.
+            result = default;
+        }
+
         var isChanged = !HasResult || result != Result;
         (Result, HasResult) = (result, true);
         visual.InvalidateArrange();

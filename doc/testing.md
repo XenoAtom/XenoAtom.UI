@@ -106,6 +106,8 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 - **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. The font is in the library, so the picture is the same on each computer but for rounding.
 - **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. The method describes how to compile such a test, because code that is not optimized creates more.
 - **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
+- **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
+- **Many tests:** an app belongs to its thread, so tests run at the same time. 1,000 apps with a button and a click take 0.2 seconds on an Apple M4 Pro.
 
 ```csharp
 var position = button.Bounds.Center;
@@ -135,3 +137,18 @@ var bounds = button.Bounds;
 var mask = Rect32.FromSize((int)bounds.Left, (int)bounds.Top, (int)bounds.Width, (int)bounds.Height);
 Assert.IsTrue(BitmapComparison.Compare(before, app.Capture(), tolerance: 0, mask).IsEqual);
 ```
+
+## Keep trees and pictures in files
+
+`XenoAtom.UI.Testing` compares, and a tool of your choice keeps the files. Our own tests use [Verify](https://github.com/VerifyTests/Verify) with one short file, [Snapshots.cs](../src/XenoAtom.UI.Tests/Snapshots.cs), that you can copy:
+
+```csharp
+app.Verify();                                             // the tree and the picture of the window
+app.Find(Role.Button, "Click").Verify("Hovered");         // of one control
+app.Verify("Corner", RectF64.FromSize(0, 0, 80, 40));     // the picture of a region
+```
+
+A test that differs leaves `.received.txt` and `.received.png` beside the files with `.verified`, and `.received.marked.png` shows where. Look at them, and rename the received ones when they are right. Only the files with `.verified` are in git.
+
+> [!NOTE]
+> The packages of Verify cost a fee for organizations with revenue, so `XenoAtom.UI.Testing` does not depend on them. Pictures are compared exactly: x64 and Arm have drawn the same pixels in our measurements.
