@@ -23,6 +23,7 @@ internal sealed class RandomWorld
     /// <summary>What can be set on each visual. A value is a small number.</summary>
     private static readonly (string Name, int Count, Action<Visual, int> Set)[] s_properties =
     [
+        ("Own", 6, static (visual, value) => SetOwn(visual, value)),
         ("Margin", 5, static (visual, value) => visual.Margin = new InsetsF64(value * .7, value)),
         ("HorizontalAlignment", 5, static (visual, value) => visual.HorizontalAlignment = (HorizontalAlignment)value),
         ("VerticalAlignment", 5, static (visual, value) => visual.VerticalAlignment = (VerticalAlignment)value),
@@ -37,10 +38,10 @@ internal sealed class RandomWorld
         ("IsVisible", 3, static (visual, value) => visual.IsVisible = value != 1),
         ("ClipToBounds", 2, static (visual, value) => visual.ClipToBounds = value == 1),
         ("IsEnabled", 2, static (visual, value) => visual.IsEnabled = value == 0),
+        ("FlowDirection", 3, static (visual, value) => visual.FlowDirection = (FlowDirection)value),
         ("Theme", 4, static (visual, value) => visual.Use(s_themes[value])),
         ("ButtonStyle", 20, static (visual, value) => visual.Use(new ButtonStyle { Height = 10 + value })),
         ("Skin", 2, static (visual, value) => visual.Use(value == 0 ? new Skin() : new DraftSkin())),
-        ("Own", 6, static (visual, value) => SetOwn(visual, value)),
     ];
 
     private RandomNode _root = new(0);
@@ -61,7 +62,7 @@ internal sealed class RandomWorld
         _root.AddTo(all);
         var panels = all.Where(static node => node.HasChildren).ToList();
         var panel = panels[action.Target % panels.Count];
-        switch (action.Kind % 12)
+        switch (action.Kind % 14)
         {
             case 0 or 1 or 2 or 3 when all.Count < MaxNodes:
                 var (kind, index) = (action.What % RandomNode.KindCount, action.Value % (panel.Children.Count + 1));
@@ -80,9 +81,14 @@ internal sealed class RandomWorld
                 _size = new SizeF64(20 + (action.What % 380), 20 + (action.Value % 380));
                 app?.Resize(_size);
                 return $"resize to {_size}";
+            case 6 or 7 when panel.Children.Count > 1:
+                var (from, to) = (action.What % panel.Children.Count, action.Value % panel.Children.Count);
+                panel.Move(from, to);
+                return $"move {from} to {to} in {all.IndexOf(panel)}";
             default:
                 var node = all[action.Target % all.Count];
-                var place = action.What % s_properties.Length;
+                // What only one type has counts more, because it changes the tree.
+                var place = action.What % 4 == 0 ? RandomNode.Own : action.What / 4 % s_properties.Length;
                 var (name, count, set) = s_properties[place];
                 node.Set(place, set, action.Value % count);
                 return $"set {name} of {all.IndexOf(node)}, a {RandomNode.GetName(node.Kind)}, to {action.Value % count}";
@@ -119,21 +125,32 @@ internal sealed class RandomWorld
 /// <summary>One visual of a <see cref="RandomWorld"/>.</summary>
 internal sealed class RandomNode(int kind)
 {
+    /// <summary>The place of the property that means something else for each type.</summary>
+    public const int Own = 0;
+
+    private const int FirstStructure = 7;
+
+    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate", "If", "ComputedVisual", "Component", "ForEach", "ForEach in a row"];
+
     private readonly SortedDictionary<int, (Action<Visual, int> Set, int Value)> _properties = [];
+
+    // What a structure depends on: a number, and the items of a list.
+    private readonly State<int> _own = new(0);
+    private readonly BindableList<RandomNode> _items = [];
     private Visual? _visual;
 
-    public static int KindCount => s_names.Length;
+    // The panel around the children. A structure can make it again.
+    private Panel? _panel;
 
-    private static readonly string[] s_names = ["VStack", "HStack", "ZStack", "TextBlock", "Probe", "Button", "Plate"];
+    public static int KindCount => s_names.Length;
 
     public int Kind => kind;
 
     public List<RandomNode> Children { get; } = [];
 
-    public bool HasChildren => kind is 0 or 1 or 2 or 6;
+    public bool HasChildren => kind is not (3 or 4 or 5);
 
-    // The visual around the children.
-    private Panel? Panel => _visual is Plate plate ? (Panel)plate.Content! : _visual as Panel;
+    private bool IsList => kind >= 10;
 
     public static string GetName(int kind) => s_names[kind];
 
@@ -153,26 +170,40 @@ internal sealed class RandomNode(int kind)
             copy._properties.Add(place, property);
         }
 
+        copy._own.Value = _own.Peek();
         copy.Children.AddRange(Children.Select(static child => child.Copy()));
+        copy._items.AddRange(copy.Children);
         return copy;
     }
 
     public Visual Create()
     {
-        Visual[] children = [.. Children.Select(static child => child.Create())];
         _visual = kind switch
         {
-            0 => new VStack(children),
-            1 => new HStack(children),
-            2 => new ZStack(children),
+            0 => _panel = CreateStack(),
+            1 => _panel = new HStack(CreateChildren()),
+            2 => _panel = new ZStack(CreateChildren()),
             3 => new TextBlock(GetText(2)),
             4 => new Probe(20, 9),
             5 => new Button(GetText(1)),
-            _ => new Plate(new VStack(children)),
+            6 => new Plate(_panel = CreateStack()),
+            7 => new If(() => _own.Value % 3 != 1, () => _panel = CreateStack(), static () => "else").KeepsContent(() => _own.Value >= 3),
+            8 => new ComputedVisual(() => (_own.Value % 3) switch
+            {
+                0 => _panel = CreateStack(),
+                1 => _panel = new HStack(CreateChildren()),
+                _ => null,
+            }),
+            9 => new RandomComponent(() => _panel = CreateStack()),
+            10 => new ForEach<RandomNode, RandomNode>(_items, static node => node, static node => node.Value.Create()),
+            _ => new ForEach<RandomNode, RandomNode>(() => _items.Where(_ => _own.Value != 1), static node => node, static node => node.Value.Create(), new HStack { Spacing = 3 }),
         };
-        foreach (var (set, value) in _properties.Values)
+        foreach (var (place, (set, value)) in _properties)
         {
-            set(_visual, value);
+            if (place != Own || kind < FirstStructure)
+            {
+                set(_visual, value);
+            }
         }
 
         return _visual;
@@ -181,24 +212,57 @@ internal sealed class RandomNode(int kind)
     public void Insert(int index, RandomNode child)
     {
         Children.Insert(index, child);
-        Panel?.Insert(index, child.Create());
+        _items.Insert(index, child);
+        if (!IsList)
+        {
+            _panel?.Insert(index, child.Create());
+        }
     }
 
     public void RemoveAt(int index)
     {
         Children.RemoveAt(index);
-        if (Panel is { } panel)
+        _items.RemoveAt(index);
+        if (!IsList && _panel is { } panel)
         {
             panel.Remove(panel.Children[index]);
+        }
+    }
+
+    public void Move(int from, int to)
+    {
+        var child = Children[from];
+        Children.RemoveAt(from);
+        Children.Insert(to, child);
+        _items.Move(from, to);
+        if (!IsList && _panel is { } panel)
+        {
+            var visual = panel.Children[from];
+            panel.Remove(visual);
+            panel.Insert(to, visual);
         }
     }
 
     public void Set(int place, Action<Visual, int> set, int value)
     {
         _properties[place] = (set, value);
-        if (_visual is not null)
+        if (place == Own && kind >= FirstStructure)
+        {
+            _own.Value = value;
+        }
+        else if (_visual is not null)
         {
             set(_visual, value);
         }
+    }
+
+    // A structure calls this in its run, and must not depend on the list of the model.
+    private VStack CreateStack() => new(CreateChildren());
+
+    private Visual[] CreateChildren() => [.. Children.Select(static child => child.Create())];
+
+    private sealed class RandomComponent(Func<Visual> build) : Component
+    {
+        protected override Visual Build() => build();
     }
 }

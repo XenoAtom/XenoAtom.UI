@@ -57,7 +57,7 @@ public sealed partial class TextBlock : Visual
 
     /// <summary>What is drawn. It is written when the text gets its size.</summary>
     [Bindable]
-    private partial TextLayout? Layout { get; set; }
+    internal partial TextLayout? Layout { get; set; }
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
@@ -86,7 +86,7 @@ public sealed partial class TextBlock : Visual
     {
         if (Layout is { } layout)
         {
-            context.Text(layout, default, Color);
+            context.Text(layout, new PointF64(IsRightToLeft ? Size.Width - layout.Width : 0, 0), Color);
         }
     }
 

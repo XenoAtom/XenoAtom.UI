@@ -66,7 +66,7 @@ public sealed partial class SizeTests
         using var app = Show(new HStack(text, button));
         Assert.IsTrue(text.Size.Height >= 36, $"{text.Size}");
         Assert.AreEqual(200, button.Position.X + button.Size.Width, "Both use the whole width.");
-        Assert.AreEqual(text.Size.Height, app.Window.Content!.Size.Height);
+        Assert.AreEqual(text.Size.Height + 5, app.Window.Content!.Size.Height, "The first line stands beside the text of the button, which begins 5 below its edge.");
         app.Resize(new SizeF64(1000, 100));
         Assert.AreEqual(18, text.Size.Height);
         var width = button.Size.Width;
