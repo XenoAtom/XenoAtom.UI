@@ -34,7 +34,7 @@ internal sealed class TestProject
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         Driver = CSharpGeneratorDriver
             .Create(
-                [new BindableGenerator().AsSourceGenerator(), new FluentGenerator().AsSourceGenerator()],
+                [new BindableGenerator().AsSourceGenerator(), new FluentGenerator().AsSourceGenerator(), new VisitPropertiesGenerator().AsSourceGenerator()],
                 parseOptions: s_parseOptions,
                 driverOptions: new GeneratorDriverOptions(default, trackIncrementalGeneratorSteps: true))
             .RunGeneratorsAndUpdateCompilation(Compilation, out _output, out _);
