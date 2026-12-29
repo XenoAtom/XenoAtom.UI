@@ -72,6 +72,21 @@ public sealed class TestWindow : TestScope
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public Bitmap Capture() => _driver.Capture(GetTarget());
 
+    /// <summary>Draws a part of the window, without a GPU.</summary>
+    /// <param name="region">The part, in units of the window.</param>
+    /// <returns>The picture, in pixels of the display.</returns>
+    /// <exception cref="ArgumentException">The region makes no sense.</exception>
+    /// <exception cref="TestFailedException">There is no match, more than one, or nothing to see.</exception>
+    public Bitmap Capture(RectF64 region) => Capture(new CaptureOptions { Region = region });
+
+    /// <summary>Draws the window with options, without a GPU.</summary>
+    /// <param name="options">The scale, the part and the masks.</param>
+    /// <returns>The picture.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">A number of the options makes no sense, or the picture would be too large.</exception>
+    /// <exception cref="TestFailedException">There is no match, more than one, or nothing to see.</exception>
+    public Bitmap Capture(CaptureOptions options) => Render(options, GetTarget());
+
     /// <summary>Gets what the test looks for.</summary>
     /// <returns>Such as <c>Window "Details"</c>.</returns>
     public override string ToString() => Description!;

@@ -224,7 +224,8 @@ public sealed class FrameLog
                 var frames = allFrames[GetStart(allFrames, static (in FrameEntry entry) => entry.End, now, span)..];
                 var scenes = allScenes[GetStart(allScenes, static (in SceneEntry entry) => entry.End, now, span)..];
 
-                long allocatedByFrames = 0, allocatedByUpdates = 0;
+                long allocatedByFrames = 0;
+                var updates = default(UpdateStatistics);
                 var shown = 0;
                 foreach (ref readonly var frame in frames)
                 {
@@ -234,7 +235,7 @@ public sealed class FrameLog
 
                 foreach (ref readonly var scene in scenes)
                 {
-                    allocatedByUpdates += scene.AllocatedBytes;
+                    updates = Add(updates, Describe(scene));
                 }
 
                 return new FrameStatistics
@@ -248,7 +249,8 @@ public sealed class FrameLog
                     ReplacedScenes = CountReplaced(scenes, allFrames, _frames.HasLost),
                     UpdateTime = GetTimes(scenes, timeBuffer, static (in SceneEntry entry) => entry.Time),
                     LastUpdate = scenes.IsEmpty ? null : Describe(scenes[^1]),
-                    AllocatedByUpdates = allocatedByUpdates,
+                    AllUpdates = updates,
+                    AllocatedByUpdates = updates.AllocatedBytes,
                     AllocatedByFrames = allocatedByFrames,
                 };
             }
@@ -270,6 +272,18 @@ public sealed class FrameLog
             RecordedGroups = entry.RecordedGroups,
             ReusedGroups = Math.Max(0, entry.Groups - entry.RecordedGroups),
             AllocatedBytes = entry.AllocatedBytes,
+        };
+
+        private static UpdateStatistics Add(in UpdateStatistics sum, in UpdateStatistics next) => new()
+        {
+            Scene = next.Scene,
+            Time = sum.Time + next.Time,
+            Rounds = sum.Rounds + next.Rounds,
+            Measured = sum.Measured + next.Measured,
+            Arranged = sum.Arranged + next.Arranged,
+            RecordedGroups = sum.RecordedGroups + next.RecordedGroups,
+            ReusedGroups = sum.ReusedGroups + next.ReusedGroups,
+            AllocatedBytes = sum.AllocatedBytes + next.AllocatedBytes,
         };
 
         /// <summary>Finds the first entry in the time that counts.</summary>
