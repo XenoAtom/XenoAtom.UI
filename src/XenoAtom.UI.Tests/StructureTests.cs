@@ -208,7 +208,7 @@ public sealed partial class StructureTests
         static (string Places, byte[] Picture) Draw(int state, bool isWrapped)
         {
             var random = new Random(state);
-            var probes = new List<Probe>();
+            var probes = new List<Visual>();
             var content = Create(3);
             using var app = Show(content);
             return (string.Join('\n', probes.Select(static probe => $"{probe.GetPositionInWindow()} {probe.Size}")), app.Capture().Pixels.ToArray());
@@ -218,7 +218,7 @@ public sealed partial class StructureTests
                 Visual visual;
                 if (depth == 0 || random.Next(4) == 0)
                 {
-                    var probe = new Probe(random.Next(5, 90), random.Next(5, 40));
+                    Visual probe = random.Next(2) == 0 ? new Probe(random.Next(5, 90), random.Next(5, 40)) : new TextBlock(new string('m', random.Next(9)) + " i") { Kind = (TextKind)random.Next(4) };
                     probes.Add(probe);
                     visual = probe;
                 }

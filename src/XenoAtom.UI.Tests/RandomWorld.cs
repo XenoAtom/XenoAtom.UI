@@ -38,6 +38,7 @@ internal sealed class RandomWorld
         ("IsVisible", 3, static (visual, value) => visual.IsVisible = value != 1),
         ("ClipToBounds", 2, static (visual, value) => visual.ClipToBounds = value == 1),
         ("IsEnabled", 2, static (visual, value) => visual.IsEnabled = value == 0),
+        ("FlowDirection", 3, static (visual, value) => visual.FlowDirection = (FlowDirection)value),
         ("Theme", 4, static (visual, value) => visual.Use(s_themes[value])),
         ("ButtonStyle", 20, static (visual, value) => visual.Use(new ButtonStyle { Height = 10 + value })),
         ("Skin", 2, static (visual, value) => visual.Use(value == 0 ? new Skin() : new DraftSkin())),

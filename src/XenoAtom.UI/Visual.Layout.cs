@@ -109,6 +109,17 @@ public partial class Visual
     [Bindable]
     public partial bool ClipToBounds { get; set; }
 
+    /// <summary>
+    /// Gets or sets the side at which lines start, for this visual and everything in it. From right to left, the places of all visuals are mirrored:
+    /// a panel begins at the right, and the left side of a margin is at the right. What a visual draws itself is not mirrored.
+    /// </summary>
+    [Bindable]
+    public partial FlowDirection FlowDirection { get; set; }
+
+    /// <summary>Gets whether lines start at the right here. A renderer whose picture has a direction, such as an arrow, reads it.</summary>
+    [Bindable]
+    public partial bool IsRightToLeft { get; private set; }
+
     /// <summary>Gets the size that this visual has got, without its <see cref="Margin"/>.</summary>
     [Bindable]
     public partial SizeF64 Size { get; internal set; }
@@ -292,7 +303,7 @@ public partial class Visual
             GrowY = hasHeight ? 0 : hints.GrowY,
             ShrinkX = hasWidth ? 0 : hints.ShrinkX,
             ShrinkY = hasHeight ? 0 : hints.ShrinkY,
-            Baseline = hints.Baseline,
+            Baseline = hints.Baseline is { } baseline ? context.Round(baseline) : null,
         }.Inflate(margin);
 
         // A value that is not a number is like one that nobody has set.
@@ -317,12 +328,26 @@ public partial class Visual
     /// <summary>Gets <see cref="Grow"/> and <see cref="Shrink"/> as they count in one direction. <see cref="double.NaN"/> leaves it to the hints.</summary>
     internal virtual (double Grow, double Shrink) GetShares(bool isVertical) => double.IsNaN(isVertical ? Height : Width) ? (Grow, Shrink) : (0, 0);
 
+    /// <summary>Gets where this visual stands in a row. For a structure this is where its content stands.</summary>
+    internal virtual VerticalAlignment GetVerticalAlignment() => VerticalAlignment;
+
     /// <summary>For a structure: says what <see cref="HorizontalAlignment.Auto"/> means for its content.</summary>
     internal virtual void SetDefaultAlignment(HorizontalAlignment horizontal, VerticalAlignment vertical)
     {
     }
 
-    internal void ArrangeChildren(ArrangeContext context) => OnArrange(context);
+    internal void ArrangeChildren(ArrangeContext context)
+    {
+        if (Parent is null)
+        {
+            IsRightToLeft = FlowDirection == FlowDirection.RightToLeft;
+        }
+
+        OnArrange(context);
+    }
+
+    /// <summary>Gets the place that somebody gave to a visual in this one, as it is in the window. All other calculations start at the left.</summary>
+    private PointF64 Mirror(double left, double top, double width) => new(IsRightToLeft ? Size.Width - left - width : left, top);
 
     /// <summary>Gives this visual its place. The run of the visual around calls it, so it runs again when the margin or an alignment changes.</summary>
     /// <param name="slot">The place with the margin.</param>
@@ -335,9 +360,10 @@ public partial class Visual
         var (left, top) = (Round(slot.Left, scale), Round(slot.Top, scale));
         var room = new SizeF64(Math.Max(0, Round(slot.Right, scale) - left), Math.Max(0, Round(slot.Bottom, scale) - top));
         var hints = Measure(new LayoutConstraints(room), text: null, MeasureRun.ArrangeAsker);
+        IsRightToLeft = FlowDirection == FlowDirection.Inherited ? Parent!.IsRightToLeft : FlowDirection == FlowDirection.RightToLeft;
         if (IsCollapsed)
         {
-            (Position, Size) = (new PointF64(left, top), default);
+            (Position, Size) = (Parent!.Mirror(left, top, 0), default);
             return;
         }
 
@@ -382,7 +408,7 @@ public partial class Visual
             },
             vertical == VerticalAlignment.Stretch && double.IsNaN(Height),
             scale);
-        Position = new PointF64(x, y);
+        Position = Parent!.Mirror(x, y, width);
         Size = new SizeF64(width, height);
         if (_arrange!.IsInvalid)
         {

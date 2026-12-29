@@ -75,6 +75,9 @@ public abstract class Structure : Visual
         return (grow, shrink);
     }
 
+    internal sealed override VerticalAlignment GetVerticalAlignment()
+        => VerticalAlignment is VerticalAlignment.Auto && Content is { } content ? content.GetVerticalAlignment() : VerticalAlignment;
+
     internal sealed override void SetDefaultAlignment(HorizontalAlignment horizontal, VerticalAlignment vertical)
     {
         if ((horizontal, vertical) != (_horizontal, _vertical))

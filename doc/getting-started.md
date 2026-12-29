@@ -84,8 +84,9 @@ All sizes are in units. One unit is one pixel on a display with a scale of 100 %
 | `Grow`, `Shrink` | Its share when a panel has too much or too little room |
 | `IsVisible` | With `false` it takes no room, draws nothing and gets no input |
 | `ClipToBounds` | Cuts off what is in it at its edges |
+| `FlowDirection` | `RightToLeft` mirrors the places of everything in it, for Arabic or Hebrew |
 
-`VStack` puts visuals below each other and `HStack` beside each other, with `Spacing` between them. `ZStack` puts them on top of each other.
+`VStack` puts visuals below each other and `HStack` beside each other, with `Spacing` between them. `ZStack` puts them on top of each other. In an `HStack`, the first lines of all texts stand on one line, also those in buttons. What has no text is in the middle.
 
 A stack gives each visual its natural size. When room is left, the visuals with `Grow` share it. When there is too little, texts get more lines first, and buttons keep their size:
 
