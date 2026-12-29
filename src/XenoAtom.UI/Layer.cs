@@ -23,6 +23,10 @@ internal sealed class Layer : Visual
 {
     private Visual? _lastFocused;
 
+    // Its content can close it while it comes into the window. This waits until it is there.
+    private bool _isOpening;
+    private CloseReason? _closesWith;
+
     /// <summary>Called once when the layer has closed.</summary>
     public event Action<CloseReason>? Closed;
 
@@ -80,8 +84,26 @@ internal sealed class Layer : Visual
         }
 
         _lastFocused = window.FocusedVisual;
-        AttachLayer(owner);
+        _isOpening = true;
+        try
+        {
+            AttachLayer(owner);
+        }
+        catch
+        {
+            DetachLayer();
+            throw;
+        }
+        finally
+        {
+            _isOpening = false;
+        }
+
         window.OnLayerOpened(this);
+        if (_closesWith is not null || !ReferenceEquals(owner.Window, window))
+        {
+            Close(_closesWith ?? CloseReason.Dismissed);
+        }
     }
 
     /// <summary>Closes the layer, and those that belong to it. The keyboard goes back to where it was before.</summary>
@@ -98,6 +120,13 @@ internal sealed class Layer : Visual
         }
 
         VerifyAccess();
+        if (_isOpening)
+        {
+            _closesWith ??= reason;
+            return;
+        }
+
+        _closesWith = null;
         var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
         window.OnLayerClosing(this);
         DetachLayer();

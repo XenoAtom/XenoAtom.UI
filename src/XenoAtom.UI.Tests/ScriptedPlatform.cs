@@ -67,6 +67,9 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
 
     public Exception? Error { get; set; }
 
+    /// <summary>Gets or sets what the system does while it takes a frame.</summary>
+    public Action? Presenting { get; set; }
+
     public List<(long Id, WindowMetrics Metrics, bool WantsShown)> Frames { get; } = [];
 
     public int Requests { get; private set; }
@@ -88,6 +91,7 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
             throw Error;
         }
 
+        Presenting?.Invoke();
         Frames.Add((frame.FrameId, frame.Metrics, frame.WantsShown));
         return Answers.TryDequeue(out var answer) ? answer : PresentResult.Shown;
     }

@@ -119,6 +119,12 @@ public sealed partial class Window : Visual
         }
         catch
         {
+            if (Window is not null)
+            {
+                // What has come in already goes out again.
+                Detach();
+            }
+
             (Application, View) = (null, null);
             throw;
         }
@@ -135,9 +141,16 @@ public sealed partial class Window : Visual
         _groups?.Dispose();
         _requestRun?.Dispose();
         (_groups, _requestRun) = (null, null);
-        Detach();
-        (Application, View, Frames) = (null, null, null);
-        LeaveHosting();
+        try
+        {
+            Detach();
+            ForgetLost();
+        }
+        finally
+        {
+            (Application, View, Frames) = (null, null, null);
+            LeaveHosting();
+        }
     }
 
     internal void Resize(in WindowMetrics metrics)
@@ -172,6 +185,7 @@ public sealed partial class Window : Visual
         if (CanFrame)
         {
             Update();
+            FocusModal();
         }
     }
 

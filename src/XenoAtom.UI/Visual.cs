@@ -139,7 +139,7 @@ public abstract partial class Visual : DispatcherObject
         if (Window is { } window)
         {
             child.Detach();
-            window.ForgetLostFocus();
+            window.ForgetLost();
             window.InvalidateGroups();
         }
 
@@ -229,7 +229,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         ChildrenVersion = ++_version;
-        Window?.ForgetLostFocus();
+        Window?.ForgetLost();
         Window?.InvalidateGroups();
         foreach (var child in children)
         {
@@ -349,7 +349,11 @@ public abstract partial class Visual : DispatcherObject
         OnDetached();
         for (var i = 0; i < _children.Count; i++)
         {
-            _children[i].Detach();
+            // When one could not come into the window, those after it are not there.
+            if (_children[i].Window is not null)
+            {
+                _children[i].Detach();
+            }
         }
 
         if (StartsGroup)

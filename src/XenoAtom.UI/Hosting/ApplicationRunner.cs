@@ -99,5 +99,9 @@ public sealed class ApplicationRunner : IDisposable
         _windows.Turn();
         _ui.Turn();
         _windows.Turn();
+        if (_ui.IsDone)
+        {
+            _ui.ThrowIfFailed();
+        }
     }
 }

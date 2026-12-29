@@ -12,6 +12,9 @@ public partial class Window
     // In the order in which they are drawn: the last one is on top.
     private readonly List<Layer> _layers = [];
 
+    // Nothing in the modal layer could have the keyboard when it opened. A structure in it gets its content only with the next frame.
+    private bool _focusesModal;
+
     internal IReadOnlyList<Layer> Layers => _layers;
 
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
@@ -44,6 +47,20 @@ public partial class Window
         CancelPointer();
         SetFocus(null);
         MoveFocus(isBackwards: false);
+        _focusesModal = _focused is null;
+    }
+
+    /// <summary>Gives the keyboard to a dialog whose content was not there when it opened.</summary>
+    private void FocusModal()
+    {
+        if (_focusesModal)
+        {
+            _focusesModal = false;
+            if (_focused is null && ModalLayer is not null)
+            {
+                MoveFocus(isBackwards: false);
+            }
+        }
     }
 
     /// <summary>A layer is about to leave. Those that belong to it leave before, when its visuals do.</summary>
@@ -75,12 +92,31 @@ public partial class Window
             return false;
         }
 
-        while (_layers is [.., { IsDismissedOutside: true } top] && !top.IsOnContent(position))
+        while (FindDismissed() is { } top && !top.IsOnContent(position))
         {
             top.Close(CloseReason.Dismissed);
         }
 
         return true;
+
+        // A hint above a menu does not count, and a dialog keeps what is behind it.
+        Layer? FindDismissed()
+        {
+            for (var i = _layers.Count - 1; i >= 0; i--)
+            {
+                if (_layers[i].IsDismissedOutside)
+                {
+                    return _layers[i];
+                }
+
+                if (_layers[i].IsModal)
+                {
+                    break;
+                }
+            }
+
+            return null;
+        }
     }
 
     /// <summary>The user works with another window, so what is only open for a moment closes.</summary>
