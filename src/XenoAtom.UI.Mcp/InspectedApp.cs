@@ -26,12 +26,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     // A reader asks for pages one after the other, so a few snapshots are enough.
     private const int MaxSnapshots = 4;
     private const int MaxChanges = 40;
-    private const int MaxNodesForId = 1_000_000;
+    private const int MaxStyles = 20;
+    private const int AllNodes = 1_000_000;
+    private const int WholeText = 1_000_000;
 
     private static readonly TimeSpan s_frameTime = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan s_quietTime = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_maxTimeToRest = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_maxTimeToDraw = TimeSpan.FromSeconds(20);
+
+    private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_input = [];
 
     // Pictures need the most memory. The same reader gets one after the other.
     private readonly SemaphoreSlim _drawing = new(1);
@@ -82,13 +86,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         var details = content.Visual;
         var node = CreateInfo(content.Node);
-        var styles = details.Styles.Select(static style => $"{style.Name} from [{style.SetBy}]").ToArray();
+        var styles = details.Styles.Take(MaxStyles).Select(static style => $"{Cut(style.Name, 100)} from [{style.SetBy}]").ToArray();
         var size = GetSize(node) + styles.Sum(static style => style.Length * BytesOfCharacter);
         var properties = new List<PropertyInfo>();
         for (var i = query.Skip; i < details.Properties.Length; i++)
         {
             var property = details.Properties[i];
-            var info = new PropertyInfo(property.Name, property.Type, property.CanSet, property.IsBound, Cut(property.Value, MaxValueLength));
+            var info = new PropertyInfo(Cut(property.Name, MaxTextLength)!, Cut(property.Type, MaxTextLength)!, property.CanSet, property.IsBound, Cut(property.Value, MaxValueLength));
             size += 100 + ((info.Name.Length + info.Type.Length + (info.Value?.Length ?? 0)) * BytesOfCharacter);
             if (properties.Count > 0 && size > MaxPageBytes)
             {
@@ -145,48 +149,85 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         return ChangeAsync(inspector => Perform(inspector, Resolve(inspector, request.Node), action, request.Value), afterChange: null, cancellationToken);
     }
 
-    public Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
+    public async Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
     {
-        List<InputEvent> events = [];
-        Window? window = null;
-        return ChangeAsync(
-            inspector =>
+        // An application has one pointer and one keyboard, so the input of two calls never mixes, also when they come from two readers.
+        var turn = s_input.GetValue(application, static _ => new SemaphoreSlim(1));
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            List<InputEvent> events = [];
+            Window? window = null;
+            return await ChangeAsync(
+                inspector =>
+                {
+                    (window, events) = CreateInput(inspector, request);
+                    return true;
+                },
+                () => SendAsync(window!, events, cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            turn.Release();
+        }
+    }
+
+    /// <summary>Sends events, and lets a button or a key go when the reader has gone or the window thread does not answer in between.</summary>
+    /// <returns>Whether the window was there.</returns>
+    private async Task<bool> SendAsync(Window window, List<InputEvent> events, CancellationToken cancellationToken)
+    {
+        InputEvent? release = null;
+        try
+        {
+            for (var i = 0; i < events.Count; i++)
             {
-                (window, events) = CreateInput(inspector, request);
-                return true;
-            },
-            async () =>
+                // What moves goes at the rate of a display, as with a person. The clock of the application says when it was.
+                if (i > 0 && events[i].Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
+                {
+                    await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
+                }
+
+                release = events[i].Kind switch
+                {
+                    InputEventKind.PointerPressed => new InputEvent { Kind = InputEventKind.PointerCanceled },
+                    InputEventKind.KeyDown => events[i] with { Kind = InputEventKind.KeyUp },
+                    _ => release,
+                };
+                var sending = SendAsync(events[i]);
+                if (events[i].Kind is InputEventKind.PointerReleased or InputEventKind.KeyUp)
+                {
+                    // It is on its way, also when nobody waits for it any more.
+                    release = null;
+                }
+
+                if (!await sending.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false))
+                {
+                    // The first event has found no window, or one of them has closed it, which is fine.
+                    release = null;
+                    return i > 0;
+                }
+            }
+        }
+        finally
+        {
+            if (release is { } last)
             {
-                var isHeld = false;
                 try
                 {
-                    for (var i = 0; i < events.Count; i++)
-                    {
-                        // What moves goes at the rate of a display, as with a person. The clock of the application says when it was.
-                        if (i > 0 && events[i].Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
-                        {
-                            await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
-                        }
-
-                        isHeld |= events[i].Kind == InputEventKind.PointerPressed;
-                        var input = events[i] with { Time = ApplicationInfo.GetTime(application.TimeProvider) };
-                        await application.SendInput(window!, input).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
-                        isHeld &= events[i].Kind != InputEventKind.PointerReleased;
-                    }
+                    _ = SendAsync(last);
                 }
-                finally
+                catch (Exception exception) when (exception is InvalidOperationException)
                 {
-                    if (isHeld)
-                    {
-                        // The reader has gone in the middle of a drag, and nobody lets the button go.
-                        _ = application.SendInput(window!, new InputEvent { Kind = InputEventKind.PointerCanceled, Time = ApplicationInfo.GetTime(application.TimeProvider) });
-                    }
+                    // The application has ended. What went wrong before counts.
                 }
+            }
+        }
 
-                // The turn of this call also handles the input.
-                await CallAsync(static _ => true, cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken);
+        // The turn of this call also handles the input.
+        return await CallAsync(static _ => true, cancellationToken).ConfigureAwait(false);
+
+        Task<bool> SendAsync(in InputEvent input) => application.SendInput(window, input with { Time = ApplicationInfo.GetTime(application.TimeProvider) });
     }
 
     public async Task<WaitResult> WaitAsync(WaitQuery query, CancellationToken cancellationToken = default)
@@ -199,23 +240,22 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var time = TimeSpan.FromSeconds(query.Seconds);
         if (query.Filter is not { IsEmpty: false } filter)
         {
-            var turns = 0;
-            void CountTurn() => Interlocked.Increment(ref turns);
+            var turns = new TurnCounter();
             try
             {
                 await CallAsync(
                     inspector =>
                     {
-                        inspector.TurnEnded += CountTurn;
+                        inspector.TurnEnded += turns.OnTurnEnded;
                         return true;
                     },
                     cancellationToken).ConfigureAwait(false);
-                var isQuiet = await WaitForRestAsync(() => Volatile.Read(ref turns), time, cancellationToken).ConfigureAwait(false);
+                var isQuiet = await WaitForRestAsync(turns, time, cancellationToken).ConfigureAwait(false);
                 return new WaitResult(isQuiet, await CallAsync(static inspector => GetScene(CaptureAll(inspector)), cancellationToken).ConfigureAwait(false));
             }
             finally
             {
-                StopCounting(CountTurn);
+                StopListening(turns.OnTurnEnded);
             }
         }
 
@@ -232,9 +272,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
             catch (Exception exception)
             {
-                found.TrySetException(exception);
+                found.TrySetException(CreateFailed(exception));
             }
         }
+
+        void End() => found.TrySetException(CreateEnded());
 
         try
         {
@@ -245,6 +287,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                     if (!first.IsMet)
                     {
                         inspector.TurnEnded += Look;
+                        application.Ended += End;
                     }
 
                     return first;
@@ -258,14 +301,28 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         finally
         {
-            StopCounting(Look);
+            _ = McpEndpoint.RunLastAsync(
+                application,
+                () =>
+                {
+                    application.TurnEnded -= Look;
+                    application.Ended -= End;
+                });
         }
 
         WaitResult Check(AppInspector inspector)
         {
-            var snapshot = inspector.Capture(new SnapshotOptions { Tree = filter.NeedsVisualTree ? SnapshotTree.Visual : SnapshotTree.Semantic, MaxTextLength = MaxTextLength });
-            var node = snapshot.Nodes.Select(CreateInfo).FirstOrDefault(filter.Matches);
-            return new WaitResult((node is null) == query.IsGone, GetScene(snapshot), node);
+            var snapshot = inspector.Capture(new SnapshotOptions { Tree = filter.NeedsVisualTree ? SnapshotTree.Visual : SnapshotTree.Semantic, MaxNodes = AllNodes, MaxTextLength = WholeText });
+            foreach (var node in snapshot.Nodes)
+            {
+                // The whole texts count here, and only the answer is cut.
+                if (filter.Matches(node.Role.ToString(), node.Name, node.Id, node.Type, node.Value))
+                {
+                    return new WaitResult(!query.IsGone, GetScene(snapshot), CreateInfo(node));
+                }
+            }
+
+            return new WaitResult(query.IsGone, GetScene(snapshot));
         }
     }
 
@@ -299,17 +356,31 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     public Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default)
         => ChangeAsync(inspector => inspector.SetProperty(Resolve(inspector, request.Node), request.Property, request.Value), afterChange: null, cancellationToken);
 
-    /// <summary>The message of an exception can have the text of a secret, so only its type gets out.</summary>
+    /// <summary>Does an action. What is wrong with the request is said before, so an exception after that comes from the code of the application.</summary>
     private static bool Perform(AppInspector inspector, NodeRef target, SemanticActions action, string? value)
     {
-        var isSecret = inspector.GetVisual(target) is { } visual && SnapshotBuilder.IsSecret(visual);
+        var visual = inspector.GetVisual(target)!;
+        var actions = SnapshotBuilder.Describe(visual).Actions;
+        if (!Enum.IsDefined(action) || action == SemanticActions.None || (actions & action) == 0)
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] does not have the action {action}. It has {(actions == SemanticActions.None ? "none" : actions)}.");
+        }
+
+        if ((action == SemanticActions.SetValue) != (value is not null))
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, "A value belongs to fill, and to no other action.");
+        }
+
         try
         {
             return inspector.Perform(target, action, value, ActionOrigin.Agent);
         }
-        catch (Exception exception) when (isSecret)
+        catch (Exception exception)
         {
-            throw new JsonRpcException(InspectedAppErrors.Refused, $"{exception.GetType().Name}. The message is not told, because the node is a secret.");
+            // The message can have the text of a secret.
+            throw SnapshotBuilder.IsSecret(visual)
+                ? new JsonRpcException(InspectedAppErrors.Failed, $"The code of the app has thrown {exception.GetType().Name}. The message is not told, because the node is a secret. A part can be done, so look before you do it again.")
+                : CreateFailed(exception);
         }
     }
 
@@ -481,6 +552,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     /// <summary>A picture that would have too many pixels gets a smaller scale.</summary>
     private static PictureRequest CreatePictureRequest(AppInspector inspector, CaptureRequest request)
     {
+        if (!double.IsFinite(request.Scale))
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, "The scale must be a finite number.");
+        }
+
         var target = request.Node is null ? default : Resolve(inspector, request.Node);
         var snapshot = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = target, MaxNodes = 1 });
         if (snapshot.Windows.Length != 1)
@@ -503,16 +579,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var scale = request.Scale == 0 ? window.Scale : request.Scale;
         var maxPixels = Math.Min(request.MaxPixels <= 0 ? CaptureRequest.DefaultMaxPixels : request.MaxPixels, PictureRequest.MaxPixels);
 
-        // The edges are rounded to whole pixels, so there is a little room.
-        if ((size.Width * scale + 2) * (size.Height * scale + 2) > maxPixels)
+        // The edges are rounded to whole pixels, so a thin part has more than its size says.
+        while (scale > 0.001 && (Math.Ceiling(size.Width * scale) + 1) * (Math.Ceiling(size.Height * scale) + 1) > maxPixels)
         {
-            scale = Math.Min(scale, Math.Sqrt(maxPixels / (size.Width * size.Height)) * 0.98);
+            scale *= 0.95;
         }
 
         return new PictureRequest
         {
             Target = target.IsNone ? window.Target : target,
-            Region = request.Region is { } part ? new RectF64(part.X, part.Y, part.Width, part.Height) : null,
+            Region = request.Region is { } part ? RectF64.FromSize(part.X, part.Y, part.Width, part.Height) : null,
             Scale = scale,
             ShowNumbers = request.ShowNumbers,
         };
@@ -520,17 +596,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     /// <summary>Changes something, waits until the application is at rest, and compares the trees.</summary>
     /// <param name="change">Runs on the UI thread, and returns whether it was done.</param>
-    /// <param name="afterChange">What follows outside of the UI thread, or <see langword="null"/>.</param>
+    /// <param name="afterChange">What follows outside of the UI thread and returns whether it was done, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Ends the call.</param>
-    private async Task<ActResult> ChangeAsync(Func<AppInspector, bool> change, Func<Task>? afterChange, CancellationToken cancellationToken)
+    private async Task<ActResult> ChangeAsync(Func<AppInspector, bool> change, Func<Task<bool>>? afterChange, CancellationToken cancellationToken)
     {
         if (options.IsReadOnly)
         {
             throw new JsonRpcException(InspectedAppErrors.ReadOnly, "This app only lets you look. It has started its endpoint with IsReadOnly.");
         }
 
-        var turns = 0;
-        void CountTurn() => Interlocked.Increment(ref turns);
+        var turns = new TurnCounter();
         var isDone = false;
         var scene = 0L;
         try
@@ -539,20 +614,30 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 inspector =>
                 {
                     var before = CaptureAll(inspector);
-                    inspector.TurnEnded += CountTurn;
+                    inspector.TurnEnded += turns.OnTurnEnded;
                     return (change(inspector), before);
                 },
                 cancellationToken).ConfigureAwait(false);
             scene = GetScene(before);
             if (afterChange is not null)
             {
-                await afterChange().ConfigureAwait(false);
+                isDone = await afterChange().ConfigureAwait(false);
             }
 
-            var isQuiet = await WaitForRestAsync(() => Volatile.Read(ref turns), s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
+            var isQuiet = await WaitForRestAsync(turns, s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
             var after = await CallAsync(CaptureAll, cancellationToken).ConfigureAwait(false);
             var changes = Compare(before, after);
-            return new ActResult(isDone, isQuiet, GetScene(after), changes.Take(MaxChanges).ToArray(), Math.Max(0, changes.Count - MaxChanges));
+            var count = 0;
+            for (var size = 0; count < Math.Min(changes.Count, MaxChanges); count++)
+            {
+                size += changes[count].Length * BytesOfCharacter;
+                if (size > MaxPageBytes)
+                {
+                    break;
+                }
+            }
+
+            return new ActResult(isDone, isQuiet, GetScene(after), changes.Take(count).ToArray(), changes.Count - count);
         }
         catch (JsonRpcException exception) when (isDone)
         {
@@ -567,31 +652,25 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         finally
         {
-            StopCounting(CountTurn);
+            StopListening(turns.OnTurnEnded);
         }
     }
 
-    private void StopCounting(Action onTurnEnded)
-    {
-        try
-        {
-            application.Dispatcher.Post(() => AppInspector.Get(application).TurnEnded -= onTurnEnded);
-        }
-        catch (InvalidOperationException)
-        {
-            // The application has ended.
-        }
-    }
+    // A call that was cancelled can still be about to add it on the UI thread, so it is taken out there, after the call.
+    private void StopListening(Action onTurnEnded) => _ = McpEndpoint.RunLastAsync(application, () => application.TurnEnded -= onTurnEnded);
 
-    /// <summary>Waits until no turn has run for a moment. This is real time: the clock of a test stands still.</summary>
-    private static async Task<bool> WaitForRestAsync(Func<int> getTurns, TimeSpan time, CancellationToken cancellationToken)
+    /// <summary>
+    /// Waits until no turn has run for a moment. This is real time: the clock of a test stands still. At the end it asks the UI thread, which answers after
+    /// what it is doing, so a long turn is not taken for rest.
+    /// </summary>
+    private async Task<bool> WaitForRestAsync(TurnCounter turns, TimeSpan time, CancellationToken cancellationToken)
     {
         var end = Environment.TickCount64 + (long)time.TotalMilliseconds;
         do
         {
-            var turns = getTurns();
+            var before = turns.Count;
             await Task.Delay(s_quietTime, cancellationToken).ConfigureAwait(false);
-            if (turns == getTurns())
+            if (before == turns.Count && before == await CallAsync(_ => turns.Ask(), cancellationToken).ConfigureAwait(false))
             {
                 return true;
             }
@@ -606,6 +685,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     /// </summary>
     private async Task<T> CallAsync<T>(Func<AppInspector, T> function, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         const int Waiting = 0;
         const int Begun = 1;
         const int TakenBack = 2;
@@ -628,29 +708,45 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         try
         {
-            return await call.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+            // This waits for the end of the call only. What comes of it is looked at below.
+            await Task.WhenAny(call).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (!call.IsCompleted)
+        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException)
         {
             var hasBegun = Interlocked.CompareExchange(ref state, TakenBack, Waiting) == Begun;
-            if (exception is not TimeoutException)
+            if (exception is OperationCanceledException)
             {
                 throw;
             }
 
             var seconds = GetSeconds(options.Patience);
-            throw hasBegun
-                ? new JsonRpcException(InspectedAppErrors.Unknown, $"The call has begun, and has not ended after {seconds} seconds. The app hangs in it. Nobody knows whether it was done, so look before you do it again.")
-                : new JsonRpcException(InspectedAppErrors.NotAnswering, $"The UI thread of the app has not answered for {seconds} seconds: a handler works or hangs. Nothing was done.");
+            if (!hasBegun)
+            {
+                throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"The UI thread of the app has not answered for {seconds} seconds: a handler works or hangs. Nothing was done.");
+            }
+
+            if (!call.IsCompleted)
+            {
+                throw new JsonRpcException(InspectedAppErrors.Unknown, $"The call has begun, and has not ended after {seconds} seconds. The app hangs in it. Nobody knows whether it was done, so look before you do it again.");
+            }
         }
-        catch (Exception exception) when (exception is not (JsonRpcException or OperationCanceledException))
+
+        try
         {
-            // The checks of the inspector, or the code of the application that has run in the call
-            throw new JsonRpcException(InspectedAppErrors.Refused, $"{exception.GetType().Name}: {Cut(exception.Message, MaxValueLength)}");
+            return await call.ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (Volatile.Read(ref state) == Waiting)
         {
             throw CreateEnded();
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or InvalidOperationException)
+        {
+            // The checks of the inspector. Perform finds what the code of the application throws.
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"{exception.GetType().Name}: {Cut(exception.Message, MaxValueLength)}");
+        }
+        catch (Exception exception) when (exception is not JsonRpcException)
+        {
+            throw CreateFailed(exception);
         }
     }
 
@@ -667,8 +763,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     {
         if (node.StartsWith('#'))
         {
-            var id = node.AsSpan(1).Trim('"').ToString();
-            var found = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = MaxNodesForId }).Nodes.Where(other => other.Id == id).Take(10).ToArray();
+            // The tree writes an id with quotes when it is not plain, and an id can have quotes itself.
+            var id = node[1..];
+            var nodes = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = AllNodes }).Nodes;
+            var found = nodes.Where(other => other.Id == id).Take(10).ToArray();
+            if (found.Length == 0 && id is ['"', .., '"'] && id.Length > 2)
+            {
+                id = id[1..^1];
+                found = nodes.Where(other => other.Id == id).Take(10).ToArray();
+            }
+
             return found.Length switch
             {
                 1 => found[0].Target,
@@ -752,7 +856,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         CreateBox(node.Bounds),
         CreateLine(node),
         node.Actions == SemanticActions.None ? "" : node.Actions.ToString(),
-        node.Id,
+        Cut(node.Id, MaxTextLength),
         Cut(node.Name, MaxTextLength),
         Cut(node.Value, MaxTextLength));
 
@@ -784,9 +888,38 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         InspectedAppErrors.NotFound,
         windows.Count == 0 ? "No window is open." : $"Several windows are open: {string.Join(", ", windows.Select(static window => $"[{window.Target}]"))}. Name one of them as the node.");
 
+    private static JsonRpcException CreateFailed(Exception exception)
+        => new(InspectedAppErrors.Failed, $"The code of the app has thrown {exception.GetType().Name}: {Cut(exception.Message, MaxValueLength)} A part can be done, so look before you do it again.");
+
     private static JsonRpcException CreateGone(string node) => new(InspectedAppErrors.NotFound, $"{node} is not there any more. Look at the tree again.");
 
     private static JsonRpcException CreateEnded() => new(JsonRpcErrorCodes.Unavailable, "The app has ended.");
 
     private sealed record Details(VisualDetails Visual, UINode Node);
+
+    /// <summary>Counts the turns of the UI thread, but not those that only ask for the number.</summary>
+    private sealed class TurnCounter
+    {
+        private int _count;
+        private bool _isAsked;
+
+        public int Count => Volatile.Read(ref _count);
+
+        /// <summary>Gets the number on the UI thread.</summary>
+        public int Ask()
+        {
+            _isAsked = true;
+            return _count;
+        }
+
+        public void OnTurnEnded()
+        {
+            if (!_isAsked)
+            {
+                Interlocked.Increment(ref _count);
+            }
+
+            _isAsked = false;
+        }
+    }
 }

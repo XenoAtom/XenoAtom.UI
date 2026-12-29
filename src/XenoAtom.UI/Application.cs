@@ -377,14 +377,15 @@ public sealed class Application
     internal int TakeNumber() => ++_lastNumber;
 
     /// <summary>Gives input of a program to a window. It takes the way of the input of a person, over the window thread, which finds what is under the pointer.</summary>
-    /// <returns>A task that ends when the window thread has passed it on.</returns>
-    internal Task SendInput(Window window, InputEvent input)
+    /// <returns>A task that ends when the window thread has passed it on. The result is <see langword="false"/> when the window has closed before.</returns>
+    internal Task<bool> SendInput(Window window, InputEvent input)
     {
-        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _windowLoop.Post(() =>
         {
-            window.View?.Input(input with { IsFromProgram = true });
-            sent.SetResult();
+            var view = window.View;
+            view?.Input(input with { IsFromProgram = true });
+            sent.SetResult(view is not null);
         });
         return sent.Task;
     }

@@ -55,8 +55,8 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
                 continue;
             }
 
-            // Only a file with the name that Write gives is one of ours, and may be removed.
-            if (app is not { Instance: not null, Name: not null, Pipe: not null } || Path.GetFileNameWithoutExtension(path) != app.Instance)
+            // Only a file with the name that Write gives is one of ours, and may be removed. The name of a pipe can be a path to another one.
+            if (app is not { Instance: not null, Name: not null, Pipe: not null } || app.Pipe.AsSpan().ContainsAny('/', '\\') || Path.GetFileNameWithoutExtension(path) != app.Instance)
             {
                 continue;
             }
@@ -89,7 +89,18 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
         // A reader finds the whole file or none.
         var path = Path.Combine(folder, Instance + ".json");
         var temporary = path + ".new";
-        File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(this, RunningAppJson.Default.RunningApp));
+        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            // The folder can be an older one that others can read.
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using (var file = new FileStream(temporary, options))
+        {
+            JsonSerializer.Serialize(file, this, RunningAppJson.Default.RunningApp);
+        }
+
         File.Move(temporary, path);
         return path;
     }

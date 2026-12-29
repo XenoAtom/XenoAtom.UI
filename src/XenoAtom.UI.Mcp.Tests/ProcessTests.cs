@@ -146,6 +146,52 @@ public class ProcessTests
         }
     }
 
+    /// <summary>The app has two windows and another process than the one that was started, which has ended.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AnAppOfAStarterIsStopped()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            Assert.Contains("first picture", await apps.StartAsync(s_app, ["starter", s_app], configuration: null, TimeSpan.FromSeconds(20), TestContext.CancellationToken));
+            var key = (await apps.ListAsync(TestContext.CancellationToken))[0].Key;
+            Assert.AreEqual(s_app, RunningApp.Find(folder).Single().Program);
+            Assert.Contains("is stopped", await apps.StopAsync(key));
+            Assert.IsEmpty(await apps.ListAsync(TestContext.CancellationToken));
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task TheEndOfTheToolEndsWhatItIsStarting()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var apps = new LocalApps(folder);
+            var starting = apps.StartAsync(s_app, ["slow"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            while (RunningApp.Find(folder).Count == 0)
+            {
+                await Task.Delay(5, TestContext.CancellationToken);
+            }
+
+            await apps.DisposeAsync();
+            Assert.IsTrue(starting.IsCompleted);
+            await Assert.ThrowsAsync<OperationCanceledException>(() => starting);
+            Assert.IsEmpty(RunningApp.Find(folder));
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
     private static void Delete(string folder)
     {
         if (Directory.Exists(folder))

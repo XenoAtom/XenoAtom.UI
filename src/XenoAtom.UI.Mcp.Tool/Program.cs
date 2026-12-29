@@ -11,7 +11,7 @@ using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
 
 await using var apps = new LocalApps(RunningApp.DefaultFolder);
-var pictures = Path.Combine(Path.GetTempPath(), "XenoAtom.UI", "pictures-" + Guid.NewGuid().ToString("N"));
+var pictures = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.pictures-" + Guid.NewGuid().ToString("N"));
 var options = ToolServer.CreateOptions(apps, new UITools(apps, pictures));
 
 // The standard output belongs to MCP. Nothing else writes to it.

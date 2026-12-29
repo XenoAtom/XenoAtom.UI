@@ -36,7 +36,7 @@ public interface IInspectedApp
     /// <summary>Takes a picture. The first part has <see cref="CapturePart.Info"/>, and the others the PNG.</summary>
     /// <param name="request">What to draw.</param>
     /// <param name="cancellationToken">Ends the call.</param>
-    [Idempotent]
+    [Idempotent, Deadline(45)]
     IAsyncEnumerable<CapturePart> CaptureAsync(CaptureRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Does something with a node, as a screen reader does, and tells what has changed.</summary>
@@ -93,6 +93,9 @@ public static class InspectedAppErrors
 
     /// <summary>The window has not drawn anything yet. Ask again.</summary>
     public const int NotReady = 7;
+
+    /// <summary>Code of the application has thrown while it did this. A part can be done, so do not repeat it without a look.</summary>
+    public const int Failed = 8;
 }
 
 /// <summary>An application.</summary>
@@ -293,12 +296,17 @@ public sealed record NodeFilter(string? Role = null, string? Name = null, string
     public bool Matches(NodeInfo node)
     {
         ArgumentNullException.ThrowIfNull(node);
+        return Matches(node.Role, node.Name, node.Id, node.Type, node.Value);
+    }
+
+    internal bool Matches(string role, string? name, string? id, string type, string? value)
+    {
         return !IsEmpty
-            && (Role is null || node.Role.Equals(Role, StringComparison.OrdinalIgnoreCase))
-            && (Name is null || Contains(node.Name, Name))
-            && (Id is null || node.Id == Id)
-            && (Type is null || node.Type.Equals(Type, StringComparison.OrdinalIgnoreCase))
-            && (Text is null || Contains(node.Name, Text) || Contains(node.Value, Text));
+            && (Role is null || role.Equals(Role, StringComparison.OrdinalIgnoreCase))
+            && (Name is null || Contains(name, Name))
+            && (Id is null || id == Id)
+            && (Type is null || type.Equals(Type, StringComparison.OrdinalIgnoreCase))
+            && (Text is null || Contains(name, Text) || Contains(value, Text));
 
         static bool Contains(string? value, string part) => value is not null && value.Contains(part, StringComparison.OrdinalIgnoreCase);
     }

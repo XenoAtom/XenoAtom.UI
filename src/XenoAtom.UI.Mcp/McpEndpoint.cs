@@ -144,7 +144,7 @@ public sealed class McpEndpoint : IDisposable
     private static string GetProgram()
         => Environment.ProcessPath is { } path && !Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
             ? path
-            : Path.Combine(AppContext.BaseDirectory, AppDomain.CurrentDomain.FriendlyName);
+            : Path.Combine(AppContext.BaseDirectory, AppDomain.CurrentDomain.FriendlyName + ".dll");
 
     private static JsonRpcConnection Connect(Application application, IJsonRpcTransport transport, McpEndpointOptions options, string instance)
     {
@@ -162,21 +162,28 @@ public sealed class McpEndpoint : IDisposable
         try
         {
             application.Dispatcher.Post(() => listening = AppInspector.Get(application).Frames.Listen());
-            connection.Closed.Register(() =>
-            {
-                try
-                {
-                    application.Dispatcher.Post(() => listening?.Dispose());
-                }
-                catch (InvalidOperationException)
-                {
-                    // The application has ended, and its log with it.
-                }
-            });
         }
         catch (InvalidOperationException)
         {
             // The application has ended. The connection ends too.
+            return;
+        }
+
+        connection.Closed.Register(() => _ = RunLastAsync(application, () => listening?.Dispose()));
+    }
+
+    /// <summary>Takes something back on the UI thread, or here when the application has ended and has no such thread any more.</summary>
+    /// <param name="application">The application.</param>
+    /// <param name="action">It does not need the UI thread, and can run twice.</param>
+    internal static async Task RunLastAsync(Application application, Action action)
+    {
+        try
+        {
+            await application.Dispatcher.InvokeAsync(action).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+        {
+            action();
         }
     }
 

@@ -245,7 +245,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             throw new UIToolException($"There is no role \"{role}\". The roles are {string.Join(", ", Enum.GetNames<Role>().Skip(1))}.");
         }
 
-        return new NodeFilter(role, arguments.GetText("name"), arguments.GetText("id")?.TrimStart('#'), arguments.GetText("type"), arguments.GetText("text"));
+        return new NodeFilter(role, arguments.GetText("name"), arguments.GetText("id") is ['#', .. var id] ? id : arguments.GetText("id"), arguments.GetText("type"), arguments.GetText("text"));
     }
 
     private async Task<string> GetDetailsAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -339,7 +339,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetText("modifiers"),
             arguments.GetText("button"));
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        return Write(await app.InputAsync(request, cancellationToken).ConfigureAwait(false), "Sent.", "");
+        return Write(await app.InputAsync(request, cancellationToken).ConfigureAwait(false), "Sent.", "It was not sent: the window has closed.");
     }
 
     private async Task<string> WaitAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -433,7 +433,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             data = await CompareAsync(app, kept, data, info, text, cancellationToken).ConfigureAwait(false) ?? data;
         }
 
-        Directory.CreateDirectory(pictureFolder);
+        CreatePictureFolder();
         var path = Path.Combine(pictureFolder, string.Create(CultureInfo.InvariantCulture, $"picture-{Interlocked.Increment(ref _lastPicture)}.png"));
         await File.WriteAllBytesAsync(path, data, cancellationToken).ConfigureAwait(false);
         text.Append("file ").Append(path);
@@ -442,12 +442,25 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         return answer;
     }
 
+    /// <summary>On Linux all users share the folder for temporary files, and a picture is for this user only.</summary>
+    private void CreatePictureFolder()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(pictureFolder);
+        }
+        else
+        {
+            Directory.CreateDirectory(pictureFolder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     /// <summary>Writes where two pictures differ, and returns the new one with these places marked.</summary>
     private static async Task<byte[]?> CompareAsync(IInspectedApp app, (byte[] Data, CaptureInfo Info) kept, byte[] data, CaptureInfo info, StringBuilder text, CancellationToken cancellationToken)
     {
-        if (kept.Info.Width != info.Width || kept.Info.Height != info.Height)
+        if (kept.Info.Width != info.Width || kept.Info.Height != info.Height || kept.Info.Scale != info.Scale)
         {
-            text.Append(CultureInfo.InvariantCulture, $"Another size than before: {kept.Info.Width} × {kept.Info.Height} pixels with scale {kept.Info.Scale:0.###}. So the pixels were not compared.\n");
+            text.Append(CultureInfo.InvariantCulture, $"Another size or scale than before: {kept.Info.Width} × {kept.Info.Height} pixels with scale {kept.Info.Scale:0.###}. So the pixels were not compared.\n");
             return null;
         }
 
