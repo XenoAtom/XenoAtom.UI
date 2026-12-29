@@ -4,6 +4,7 @@
 
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using XenoAtom.UI.Mcp.Tool;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
@@ -28,7 +29,7 @@ public class ProcessTests
                 var tools = await client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
                 Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set, ui_input, ui_wait, ui_explain", string.Join(", ", tools.Select(static tool => tool.Name)));
 
-                Assert.Contains("runs, app:", await CallAsync(client, "app_start", new() { ["path"] = s_app }));
+                Assert.Contains("XenoAtom.UI.Mcp.TestApp runs, app:", await CallAsync(client, "app_start", new() { ["path"] = s_app }));
                 Assert.Contains("Clicked 0 times", await CallAsync(client, "ui_tree", []));
                 await CallAsync(client, "ui_screenshot", new() { ["keep"] = "start" });
                 Assert.Contains("Clicked 1 times", await CallAsync(client, "ui_act", new() { ["node"] = "#click", ["action"] = "press" }));
@@ -56,10 +57,32 @@ public class ProcessTests
         }
         finally
         {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, recursive: true);
-            }
+            Delete(folder);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AStartWaitsForTheFirstPicture()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var apps = new LocalApps(folder);
+            var answer = await apps.StartAsync(s_app, ["slow"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            Assert.Contains("first picture", answer);
+        }
+        finally
+        {
+            Delete(folder);
+        }
+    }
+
+    private static void Delete(string folder)
+    {
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 

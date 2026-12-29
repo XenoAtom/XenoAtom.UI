@@ -90,6 +90,9 @@ public static class InspectedAppErrors
 
     /// <summary>The endpoint only lets others look. See <see cref="McpEndpointOptions.IsReadOnly"/>.</summary>
     public const int ReadOnly = 6;
+
+    /// <summary>The window has not drawn anything yet. Ask again.</summary>
+    public const int NotReady = 7;
 }
 
 /// <summary>An application.</summary>

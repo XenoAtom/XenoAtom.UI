@@ -38,7 +38,7 @@ public sealed class McpEndpoint : IDisposable
             process.Id,
             process.StartTime.ToUniversalTime(),
             "xaui-" + Guid.NewGuid().ToString("N"),
-            Environment.ProcessPath,
+            GetProgram(),
             Environment.GetEnvironmentVariable(RunningApp.StartVariable));
 
         // The pipe is there before the file that names it.
@@ -138,7 +138,13 @@ public sealed class McpEndpoint : IDisposable
         }
     }
 
-    internal static string GetName(Application application) => application.Info.Name ?? Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "App";
+    internal static string GetName(Application application) => application.Info.Name ?? AppDomain.CurrentDomain.FriendlyName;
+
+    /// <summary>An app that is not native can run in the process of dotnet, whose path says nothing.</summary>
+    private static string GetProgram()
+        => Environment.ProcessPath is { } path && !Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
+            ? path
+            : Path.Combine(AppContext.BaseDirectory, AppDomain.CurrentDomain.FriendlyName);
 
     private static JsonRpcConnection Connect(Application application, IJsonRpcTransport transport, McpEndpointOptions options, string instance)
     {

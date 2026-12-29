@@ -120,22 +120,19 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
                     // The program ends first when it is only a starter, so the file counts before the end.
                     if (RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id) is { } app)
                     {
-                        var key = GetKey(app);
-                        var inspected = await ConnectAsync(key, end.Token).ConfigureAwait(false);
-                        await foreach (var _ in inspected.CaptureAsync(new CaptureRequest(MaxPixels: 10_000), end.Token).ConfigureAwait(false))
+                        if (await HasPictureAsync(app, end.Token).ConfigureAwait(false))
                         {
+                            var key = GetKey(app);
+                            _started[key] = started;
+                            isKept = true;
+                            return $"{app.Name} runs, app: \"{key}\". It has drawn its first picture.";
                         }
-
-                        _started[key] = started;
-                        isKept = true;
-                        return $"{app.Name} runs, app: \"{key}\". It has drawn its first picture.";
                     }
-
-                    if (started.Process.HasExited)
+                    else if (started.Process.HasExited)
                     {
                         // The last lines come after the end.
                         await started.Process.WaitForExitAsync(end.Token).ConfigureAwait(false);
-                        throw new UIToolException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {started.Process.ExitCode} before its endpoint was there. Its last lines:\n{started.GetOutput()}"));
+                        throw new UIToolException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {started.Process.ExitCode} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
                     }
 
                     await Task.Delay(50, end.Token).ConfigureAwait(false);
@@ -145,10 +142,6 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
             {
                 throw new UIToolException(string.Create(CultureInfo.InvariantCulture, $"The app has shown nothing after {timeout.TotalSeconds} seconds, and was stopped. Does it call McpEndpoint.Start in this configuration? Its last lines:\n{started.GetOutput()}"));
             }
-            catch (JsonRpcException exception)
-            {
-                throw new UIToolException($"The app has started, but has no picture, and was stopped: {exception.Message} Its last lines:\n{started.GetOutput()}");
-            }
         }
         finally
         {
@@ -156,6 +149,24 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
             {
                 await started.StopAsync().ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>Gets whether an application has drawn something. One that starts is not ready, does not answer yet, or ends at this moment.</summary>
+    private async Task<bool> HasPictureAsync(RunningApp app, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var inspected = await ConnectAsync(GetKey(app), cancellationToken).ConfigureAwait(false);
+            await foreach (var _ in inspected.CaptureAsync(new CaptureRequest(MaxPixels: 10_000), cancellationToken).ConfigureAwait(false))
+            {
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is JsonRpcException or UIToolException)
+        {
+            return false;
         }
     }
 

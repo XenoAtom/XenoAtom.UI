@@ -113,6 +113,21 @@ public class SafetyTests
         Assert.AreEqual(before, CountListeners(scope));
     }
 
+    /// <summary>A button that stays down would make the app follow a pointer that nobody holds.</summary>
+    [TestMethod]
+    public void ADragThatIsCancelledLetsTheButtonGo()
+    {
+        var control = new Watching { Width = 100, Height = 50 };
+        using var scope = new ToolScope(() => new Window("Test") { Width = 200, Height = 100, Content = control });
+        var node = scope.App.Inspector.GetNode(control).ToString();
+        using var cancellation = new CancellationTokenSource();
+        var call = scope.Client.InputAsync(new InputRequest(InputKind.Drag, node, ToX: 190, ToY: 90), cancellation.Token);
+        scope.App.WaitUntil(() => control.Presses == 1);
+        cancellation.Cancel();
+        Assert.ThrowsExactly<TaskCanceledException>(() => scope.Wait(call));
+        scope.App.WaitUntil(() => control.Cancels == 1);
+    }
+
     [TestMethod]
     public void TheFramesAreCountedOnlyWhileSomebodyIsThere()
     {
@@ -182,13 +197,21 @@ public class SafetyTests
 
         public int Presses { get; private set; }
 
+        public int Cancels { get; private set; }
+
         public bool IsPressFromProgram { get; private set; }
 
         protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.Actions) = (Role.Button, SemanticActions.Press);
 
         protected internal override bool IsPointerTarget => true;
 
-        protected internal override void OnPointerPressed(ref PointerEvent e) => (Presses, IsPressFromProgram) = (Presses + 1, e.IsFromProgram);
+        protected internal override void OnPointerPressed(ref PointerEvent e)
+        {
+            (Presses, IsPressFromProgram) = (Presses + 1, e.IsFromProgram);
+            CapturePointer();
+        }
+
+        protected internal override void OnPointerCanceled() => Cancels++;
 
         protected internal override bool OnAction(in SemanticRequest request)
         {

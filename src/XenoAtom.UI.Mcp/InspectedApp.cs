@@ -156,16 +156,30 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             },
             async () =>
             {
-                for (var i = 0; i < events.Count; i++)
+                var isHeld = false;
+                try
                 {
-                    // What moves goes at the rate of a display, as with a person. The clock of the application says when it was.
-                    if (i > 0 && events[i].Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
+                    for (var i = 0; i < events.Count; i++)
                     {
-                        await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
-                    }
+                        // What moves goes at the rate of a display, as with a person. The clock of the application says when it was.
+                        if (i > 0 && events[i].Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
+                        {
+                            await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
+                        }
 
-                    var input = events[i] with { Time = ApplicationInfo.GetTime(application.TimeProvider) };
-                    await application.SendInput(window!, input).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+                        isHeld |= events[i].Kind == InputEventKind.PointerPressed;
+                        var input = events[i] with { Time = ApplicationInfo.GetTime(application.TimeProvider) };
+                        await application.SendInput(window!, input).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+                        isHeld &= events[i].Kind != InputEventKind.PointerReleased;
+                    }
+                }
+                finally
+                {
+                    if (isHeld)
+                    {
+                        // The reader has gone in the middle of a drag, and nobody lets the button go.
+                        _ = application.SendInput(window!, new InputEvent { Kind = InputEventKind.PointerCanceled, Time = ApplicationInfo.GetTime(application.TimeProvider) });
+                    }
                 }
 
                 // The turn of this call also handles the input.
@@ -459,7 +473,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             PictureStatus.Ready => (result, result.Bitmap!.Encode(new PngEncodeOptions())),
             PictureStatus.NotVisible => throw new JsonRpcException(InspectedAppErrors.Refused, "Nothing of it can be seen: it is hidden, outside of the window, or cut off by something around it. Take a picture of the window, or look at its bounds."),
             PictureStatus.Gone => throw CreateGone(request.Node ?? "the window"),
-            _ => throw new JsonRpcException(InspectedAppErrors.NotFound, "The window has not drawn anything yet. Ask again."),
+            _ => throw new JsonRpcException(InspectedAppErrors.NotReady, "The window has not drawn anything yet. Ask again."),
         };
     }
 
