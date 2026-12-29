@@ -150,7 +150,7 @@ public sealed class InputTests
         Assert.IsFalse(button.IsEffectivelyEnabled);
         Assert.AreEqual(SemanticStates.Disabled, node.States);
         node.Click();
-        Assert.ThrowsExactly<InvalidOperationException>(node.Press);
+        Assert.ThrowsExactly<TestFailedException>(node.Press);
         Assert.IsFalse(button.Focus());
         Assert.AreEqual(0, clicks);
         stack.IsEnabled = true;

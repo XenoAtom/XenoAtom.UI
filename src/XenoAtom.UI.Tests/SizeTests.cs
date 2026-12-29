@@ -203,7 +203,7 @@ public sealed partial class SizeTests
         Assert.IsFalse(button.Focus());
         app.PressKey(Key.Tab);
         Assert.IsNull(app.Window.FocusedVisual);
-        Assert.ThrowsExactly<InvalidOperationException>(() => app.Find(Role.Button));
+        Assert.ThrowsExactly<TestFailedException>(() => app.Find(Role.Button));
     }
 
     [TestMethod]

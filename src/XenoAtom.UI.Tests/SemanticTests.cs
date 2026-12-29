@@ -38,8 +38,8 @@ public sealed class SemanticTests
     public void Find_SaysWhatIsThere()
     {
         using var app = new TestApplication(CounterTests.CreateCounter);
-        var none = Assert.ThrowsExactly<InvalidOperationException>(() => app.Find(Role.Button, "Klick"));
+        var none = Assert.ThrowsExactly<TestFailedException>(() => app.Find(Role.Button, "Klick"));
         Assert.Contains("Button \"Click\"", none.Message);
-        Assert.ThrowsExactly<InvalidOperationException>(() => app.Find(Role.Button));
+        Assert.ThrowsExactly<TestFailedException>(() => app.Find(Role.Button));
     }
 }
