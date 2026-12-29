@@ -164,7 +164,7 @@ internal sealed class PictureDrawing
 
             var bounds = node.Bounds;
             recorder.StrokeRect(bounds.Deflate(unit / 2), new Stroke(unit), mark);
-            var text = window.Application!.Texts.Create(node.Number.ToString(CultureInfo.InvariantCulture), style, double.PositiveInfinity);
+            var text = window.Application!.Texts.Create(node.Number.ToString(CultureInfo.InvariantCulture), style, double.PositiveInfinity, isAtRight: false);
             var label = RectF64.FromSize(bounds.Left, bounds.Top, text.Width + (4 * unit), text.Height);
             recorder.FillRect(label, mark);
             text.Draw(recorder, new PointF64(label.Left + (2 * unit), label.Top), ink);

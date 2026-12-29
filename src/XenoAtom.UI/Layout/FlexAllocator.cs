@@ -101,13 +101,8 @@ internal static class FlexAllocator
             var pixels = lengths[i] * scale;
             var whole = Math.Floor(pixels + Epsilon);
             var part = pixels - whole;
-            if (part <= Epsilon)
-            {
-                continue;
-            }
-
             missing += part;
-            if (missing >= .5)
+            if (part > Epsilon && missing >= .5)
             {
                 whole++;
                 missing--;

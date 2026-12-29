@@ -78,7 +78,7 @@ public sealed partial class DockLayout : Panel
         var padding = context.Round(Padding);
         var room = context.Constraints.Deflate(padding);
         var children = Children;
-        double usedX = 0, usedY = 0, growX = 0, growY = 0, shrinkX = 0, shrinkY = 0;
+        double usedX = 0, usedY = 0, usedMinX = 0, usedMinY = 0, growX = 0, growY = 0, shrinkX = 0, shrinkY = 0;
         SizeF64 min = default, natural = default;
         foreach (var child in children)
         {
@@ -94,15 +94,22 @@ public sealed partial class DockLayout : Panel
                 continue;
             }
 
+            // An edge gets its natural size, and only gives something up when all the room is not enough.
+            var item = child.GetFlexItem(hints, isVertical: edge is Edge.Top or Edge.Bottom);
+            var smallest = item.Shrink > 0 ? item.Min : item.Natural;
             if (edge is Edge.Left or Edge.Right)
             {
-                usedX += hints.Natural.Width;
+                usedX += item.Natural;
+                usedMinX += smallest;
+                shrinkX = Math.Max(shrinkX, item.Shrink);
                 Include(new SizeF64(0, hints.Smallest.Height), new SizeF64(0, hints.Natural.Height));
                 (growY, shrinkY) = (Math.Max(growY, hints.GrowY), Math.Max(shrinkY, hints.ShrinkY));
             }
             else
             {
-                usedY += hints.Natural.Height;
+                usedY += item.Natural;
+                usedMinY += smallest;
+                shrinkY = Math.Max(shrinkY, item.Shrink);
                 Include(new SizeF64(hints.Smallest.Width, 0), new SizeF64(hints.Natural.Width, 0));
                 (growX, shrinkX) = (Math.Max(growX, hints.GrowX), Math.Max(shrinkX, hints.ShrinkX));
             }
@@ -141,8 +148,8 @@ public sealed partial class DockLayout : Panel
         // A visual needs its size and that of the edges around it.
         void Include(SizeF64 itsMin, SizeF64 itsNatural)
         {
-            var used = new SizeF64(usedX, usedY);
-            (min, natural) = (SizeF64.Max(min, used + itsMin), SizeF64.Max(natural, used + itsNatural));
+            min = SizeF64.Max(min, new SizeF64(usedMinX, usedMinY) + itsMin);
+            natural = SizeF64.Max(natural, new SizeF64(usedX, usedY) + itsNatural);
         }
     }
 

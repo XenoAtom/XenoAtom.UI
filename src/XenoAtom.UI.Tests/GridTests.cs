@@ -102,7 +102,7 @@ public sealed partial class GridTests
         second.HorizontalAlignment = HorizontalAlignment.Stretch;
         app.Turn();
         Assert.AreEqual(RectF64.FromSize(20, 0, 100, 10), GetBounds(second));
-        Assert.AreEqual(new SizeF64(200, 100), grid.Size, "The grid grows with it.");
+        Assert.AreEqual(new SizeF64(120, 100), grid.Size, "The grid grows with it, until all its columns are at their maximum.");
         grid.Columns(Track.Share(1), Track.Auto);
         app.Turn();
         Assert.AreEqual(RectF64.FromSize(170, 0, 30, 10), GetBounds(second), "A share comes first.");

@@ -82,8 +82,18 @@ public sealed partial class If : Structure
         {
             var old = Content;
             var content = _kept ?? (condition ? _then() : _otherwise?.Invoke());
-            SetContent(content);
-            (_shown, _kept) = (condition, old);
+            try
+            {
+                SetContent(content);
+            }
+            finally
+            {
+                // Code of the app that runs when a visual comes or leaves can fail, and then the content is another one nevertheless.
+                if (ReferenceEquals(Content, content))
+                {
+                    (_shown, _kept) = (condition, old);
+                }
+            }
         }
 
         if (!keeps)
