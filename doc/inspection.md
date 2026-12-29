@@ -34,6 +34,67 @@ Window "Counter" [1]
 - **`Perform`** does one of the actions that a node offers, and says who asks. `ActionOrigin.IsFromProgram` is true for each test and each agent. A visual gets the origin in `OnAction`.
 - **`TurnEnded`** is called after each turn in which something ran, also when nothing was drawn.
 
+## Pictures
+
+`Render` draws the last scene of a window again with the CPU, so it needs no display and no GPU. `RenderAsync` waits until all changes are in a scene, and makes the pixels on another thread, so it holds up no handler.
+
+```csharp
+var picture = await inspector.RenderAsync(new PictureRequest { Target = target, Scale = 2 });
+if (picture.IsReady)
+{
+    picture.Bitmap.Save("button.png");
+}
+```
+
+- **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window.
+- **Scale:** text and shapes are drawn again, so they are sharp with each scale.
+- **`ShowNumbers`** puts a frame and the number of its visual around each node.
+- **`BitmapComparison`** compares two pictures, see [Testing](testing.md).
+
+## Details and properties
+
+```csharp
+var details = inspector.GetDetails(target)!;
+Console.WriteLine($"{details.Renderer}, turned off by {details.DisabledBy}");
+foreach (var property in details.Properties)
+{
+    Console.WriteLine($"{property.Type} {property.Name} = {property.Value}");
+}
+
+inspector.SetProperty(target, "Kind", "Primary");
+```
+
+- **`GetDetails`** tells the size that a visual wants, which visual turns it off, what draws it, which styles count and who has set them, and its properties.
+- **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
+- **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.
+- **A secret** has no properties here, and neither has a visual in it.
+
+## What a frame costs
+
+```csharp
+var frames = AppInspector.Get(app).Frames;
+using var listening = frames.Listen();
+// Later, on any thread
+var last = frames.GetStatistics(window, TimeSpan.FromSeconds(2));
+Console.WriteLine($"{last.Frames} frames, 99 of 100 in {last.FrameTime.P99.TotalMilliseconds} ms");
+if (last.LastUpdate is { } update)
+{
+    Console.WriteLine($"measured {update.Measured}, recorded {update.RecordedGroups} of {update.RecordedGroups + update.ReusedGroups} groups");
+}
+```
+
+- **It runs while somebody listens.** The first `Listen` starts it, and the last `Dispose` ends it. An app at rest draws no frames, and that is right.
+- **A scene and a frame are not the same.** The UI thread makes a scene, and the window thread draws it, sometimes more than once. `ReplacedScenes` were never drawn, because a newer one came first.
+- **Percentiles** come from single frames, and not from averages. `Worst` is the one that a person notices.
+- **An app for users** can read `Frames` too. NativeAOT then keeps the log, and nothing else of the inspector.
+
+A `Meter` of .NET can publish the numbers:
+
+```csharp
+var meter = new Meter("MyApp.UI");
+meter.CreateObservableGauge("frame.p99", () => frames.GetStatistics(window, TimeSpan.FromSeconds(10)).FrameTime.P99.TotalMilliseconds, "ms");
+```
+
 ## What a visual tells
 
 `Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual.

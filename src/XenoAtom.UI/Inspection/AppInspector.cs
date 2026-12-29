@@ -16,8 +16,9 @@ namespace XenoAtom.UI.Inspection;
 public sealed class AppInspector
 {
     private readonly Application _application;
+    private readonly List<(PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion)> _waiting = [];
 
-    private AppInspector(Application application) => _application = application;
+    private AppInspector(Application application) => (_application, Frames) = (application, new FrameLog(application));
 
     /// <summary>
     /// Called on the UI thread after each turn in which something ran: an event, code that was posted, a frame. So something can have changed, also when
@@ -38,6 +39,9 @@ public sealed class AppInspector
             _application.TurnEnded -= value;
         }
     }
+
+    /// <summary>Gets what the scenes and frames of each window cost. It writes down nothing until somebody calls <see cref="FrameLog.Listen"/>.</summary>
+    public FrameLog Frames { get; }
 
     /// <summary>Gets the inspector of an application. There is one for each.</summary>
     /// <param name="application">The application.</param>
@@ -136,5 +140,144 @@ public sealed class AppInspector
         }
 
         return visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && visual.OnAction(new SemanticRequest(action, value, origin));
+    }
+    /// <summary>Tells what a developer asks about one visual.</summary>
+    /// <param name="target">The visual.</param>
+    /// <returns>The details, or <see langword="null"/> when the visual has left its window.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public VisualDetails? GetDetails(NodeRef target) => GetVisual(target) is { } visual ? DetailsReader.Read(visual) : null;
+
+    /// <summary>
+    /// Sets a property, as code does. A property that follows a source that can be written, such as a <c>State</c>, writes to this source, and goes on
+    /// following it.
+    /// </summary>
+    /// <param name="target">The visual.</param>
+    /// <param name="property">The name of the property, see <see cref="VisualDetails.Properties"/>.</param>
+    /// <param name="value">The value as text, in the form in which <see cref="PropertyDetails.Value"/> shows it.</param>
+    /// <returns>Whether it was set. It is not when the visual has left its window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="property"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The visual has no such property, or the property refuses the value.</exception>
+    /// <exception cref="FormatException">The text is no value of the type of the property.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The property has no public setter, a type that no text can say, or a source that can only be read. Or the visual is a secret, or the calling thread
+    /// is not the UI thread.
+    /// </exception>
+    public bool SetProperty(NodeRef target, string property, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        if (GetVisual(target) is not { } visual)
+        {
+            return false;
+        }
+
+        if (SnapshotBuilder.IsSecret(visual))
+        {
+            throw new InvalidOperationException($"{visual} is a secret, so its properties are neither read nor set by name.");
+        }
+
+        PropertySetter.Set(visual, property, value);
+        return true;
+    }
+
+    /// <summary>
+    /// Draws the last scene of a window again, with the CPU, so it needs no display. A change that has not been drawn yet is not in it:
+    /// <see cref="RenderAsync"/> waits for it.
+    /// </summary>
+    /// <param name="request">What to draw.</param>
+    /// <returns>The picture, or why there is none.</returns>
+    /// <remarks>
+    /// It draws on the UI thread, and a large picture takes a while. <see cref="RenderAsync"/> does not hold it up. The same request gives the same pixels.
+    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// A number of the request makes no sense, the picture would have more than <see cref="PictureRequest.MaxPixels"/>, or the request names no window and
+    /// the app does not have exactly one.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public PictureResult Render(in PictureRequest request)
+    {
+        _application.Dispatcher.VerifyAccess();
+        PictureDrawing.Verify(request);
+        return CreateDrawing(request).Draw();
+    }
+
+    /// <summary>Draws a window as it is after everything that has changed until now. Any thread can call it.</summary>
+    /// <param name="request">What to draw.</param>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>The picture, or why there is none.</returns>
+    /// <remarks>
+    /// The UI thread only copies what it has recorded, at the end of a turn. The pixels are made on another thread. When the application ends before, the
+    /// task is canceled.
+    /// </remarks>
+    /// <exception cref="ArgumentException">As with <see cref="Render"/>.</exception>
+    /// <exception cref="InvalidOperationException">The application has ended.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled, or the application has ended meanwhile.</exception>
+    public async Task<PictureResult> RenderAsync(PictureRequest request, CancellationToken cancellationToken = default)
+    {
+        PictureDrawing.Verify(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        var completion = new TaskCompletionSource<PictureDrawing>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await _application.Dispatcher.InvokeAsync(() => Wait(request, completion)).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var drawing = await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return await Task.Run(drawing.Draw, cancellationToken).ConfigureAwait(false);
+    }
+
+    private void Wait(in PictureRequest request, TaskCompletionSource<PictureDrawing> completion)
+    {
+        if (_waiting.Count == 0)
+        {
+            _application.TurnEnded += CopyScenes;
+            _application.Ended += CancelWaiting;
+
+            // The turn that runs can be the one of a handler, or none.
+            _application.Dispatcher.Post(static () => { });
+        }
+
+        _waiting.Add((request, completion));
+    }
+
+    /// <summary>At the end of a turn the scene has all that has changed.</summary>
+    private void CopyScenes()
+    {
+        foreach (var (request, completion) in TakeWaiting())
+        {
+            try
+            {
+                completion.TrySetResult(CreateDrawing(request));
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+            }
+        }
+    }
+
+    private void CancelWaiting()
+    {
+        foreach (var (_, completion) in TakeWaiting())
+        {
+            completion.TrySetCanceled();
+        }
+    }
+
+    private (PictureRequest Request, TaskCompletionSource<PictureDrawing> Completion)[] TakeWaiting()
+    {
+        _application.TurnEnded -= CopyScenes;
+        _application.Ended -= CancelWaiting;
+        var waiting = _waiting.ToArray();
+        _waiting.Clear();
+        return waiting;
+    }
+
+    private PictureDrawing CreateDrawing(in PictureRequest request)
+    {
+        if (!request.Target.IsNone)
+        {
+            return PictureDrawing.Create(GetVisual(request.Target), request);
+        }
+
+        return _application.Windows is [var window]
+            ? PictureDrawing.Create(window, request)
+            : throw new ArgumentException($"The app has {_application.Windows.Count} windows. Name one as the target.", nameof(request));
     }
 }

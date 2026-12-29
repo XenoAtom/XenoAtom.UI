@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI;
 
@@ -15,6 +16,16 @@ public partial class Window
 
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
     private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
+
+    /// <summary>Adds all pictures of the window to a scene: its content, and the layers above it.</summary>
+    internal void AddTo(Scene scene)
+    {
+        Group!.AddTo(scene);
+        foreach (var layer in _layers)
+        {
+            layer.Group?.AddTo(scene);
+        }
+    }
 
     internal void OnLayerOpened(Layer layer)
     {
@@ -40,12 +51,12 @@ public partial class Window
         InvalidateScene();
     }
 
-    /// <summary>Closes the layers that belong to a visual which leaves the window.</summary>
-    private void CloseLayersOf(Visual owner)
+    /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
+    private void CloseLayersOf(Visual visual)
     {
         for (var i = _layers.Count - 1; i >= 0; i--)
         {
-            if (i < _layers.Count && ReferenceEquals(_layers[i].Parent, owner))
+            if (i < _layers.Count && (ReferenceEquals(_layers[i].Parent, visual) || ReferenceEquals(_layers[i].Anchor, visual)))
             {
                 _layers[i].Close(CloseReason.Dismissed);
             }

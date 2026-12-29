@@ -37,6 +37,7 @@ Each program contains only the controls that it uses, and their renderers. After
 dotnet publish ../samples/Counter -c Release -p:IlcGenerateMapFile=true
 grep -c TimbreButton ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml   # more than 0
 grep -c TimbrePlate ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml    # 0
+grep -c VisitProperties ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.xml # 0: only tools call it
 ```
 
 ## Fonts

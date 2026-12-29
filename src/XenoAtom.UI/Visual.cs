@@ -27,6 +27,9 @@ public abstract partial class Visual : DispatcherObject
     private ArrangeRun? _arrange;
     private StyleScope? _ownScope;
 
+    // Only while the visuals around are replaced.
+    private bool _isKept;
+
     /// <summary>Initializes a new instance of the <see cref="Visual"/> class.</summary>
     protected Visual()
     {
@@ -105,26 +108,7 @@ public abstract partial class Visual : DispatcherObject
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(child);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)_children.Count, nameof(index));
-        if (child is Window)
-        {
-            throw new ArgumentException("A window cannot be in another visual.", nameof(child));
-        }
-
-        if (child.Parent is not null)
-        {
-            throw new InvalidOperationException($"{child} is in {child.Parent} already. Remove it there first.");
-        }
-
-        if (child.IsSelfOrAround(this))
-        {
-            throw new ArgumentException($"{child} is around {this}.", nameof(child));
-        }
-
-        if (Window is not null)
-        {
-            child.VerifyCanAttach(Window);
-        }
-
+        VerifyCanAdd(child);
         _children.Insert(index, child);
         child.Parent = this;
         ChildrenVersion = ++_version;
@@ -183,6 +167,85 @@ public abstract partial class Visual : DispatcherObject
         if (child is not null)
         {
             AddChild(child);
+        }
+    }
+
+    /// <summary>
+    /// Replaces all visuals in this one at once. Those that stay are only moved: they keep the keyboard, the pointer and their runs. When one of the
+    /// others cannot be added, nothing changes.
+    /// </summary>
+    /// <param name="children">The visuals. No one is there twice.</param>
+    internal void SetChildren(ReadOnlySpan<Visual> children)
+    {
+        VerifyAccess();
+        if (children.SequenceEqual(UntrackedChildren))
+        {
+            return;
+        }
+
+        foreach (var child in children)
+        {
+            if (!ReferenceEquals(child.Parent, this))
+            {
+                VerifyCanAdd(child);
+            }
+        }
+
+        var isTwice = false;
+        foreach (var child in children)
+        {
+            isTwice |= child._isKept;
+            child._isKept = true;
+        }
+
+        if (isTwice)
+        {
+            ClearKept(children);
+            throw new InvalidOperationException($"{this} cannot show the same visual twice.");
+        }
+
+        for (var i = 0; i < _children.Count; i++)
+        {
+            var child = _children[i];
+            if (!child._isKept)
+            {
+                if (Window is not null)
+                {
+                    child.Detach();
+                }
+
+                child.Parent = null;
+            }
+        }
+
+        ClearKept(children);
+        _children.Clear();
+        foreach (var child in children)
+        {
+            _children.Add(child);
+        }
+
+        ChildrenVersion = ++_version;
+        Window?.ForgetLostFocus();
+        Window?.InvalidateGroups();
+        foreach (var child in children)
+        {
+            if (child.Parent is null)
+            {
+                child.Parent = this;
+                if (Window is { } window)
+                {
+                    child.Attach(window, Depth + 1, Scope!);
+                }
+            }
+        }
+
+        static void ClearKept(ReadOnlySpan<Visual> children)
+        {
+            foreach (var child in children)
+            {
+                child._isKept = false;
+            }
         }
     }
 
@@ -253,6 +316,7 @@ public abstract partial class Visual : DispatcherObject
             window.Queue.Enqueue(measure);
         }
 
+        StartBuild(window);
         for (var i = 0; i < _children.Count; i++)
         {
             _children[i].Attach(window, depth + 1, Scope);
@@ -291,6 +355,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         Group = null;
+        EndBuild();
         foreach (var measure in _measures.AsSpan())
         {
             measure.Dispose();
@@ -300,6 +365,15 @@ public abstract partial class Visual : DispatcherObject
         _arrange!.Dispose();
         _arrange = null;
         (Window, Scope, Depth) = (null, null, 0);
+    }
+
+    /// <summary>For a structure: decides from now on what is in it.</summary>
+    internal virtual void StartBuild(Window window)
+    {
+    }
+
+    internal virtual void EndBuild()
+    {
     }
 
     /// <summary>Gets the scope for what this visual <c>Use</c>s.</summary>
@@ -354,6 +428,30 @@ public abstract partial class Visual : DispatcherObject
             {
                 child.SetScope(scope);
             }
+        }
+    }
+
+    /// <summary>Makes sure that nothing changes when a visual cannot come into this one.</summary>
+    private void VerifyCanAdd(Visual child)
+    {
+        if (child is Window)
+        {
+            throw new ArgumentException("A window cannot be in another visual.", nameof(child));
+        }
+
+        if (child.Parent is not null)
+        {
+            throw new InvalidOperationException($"{child} is in {child.Parent} already. Remove it there first.");
+        }
+
+        if (child.IsSelfOrAround(this))
+        {
+            throw new ArgumentException($"{child} is around {this}.", nameof(child));
+        }
+
+        if (Window is not null)
+        {
+            child.VerifyCanAttach(Window);
         }
     }
 

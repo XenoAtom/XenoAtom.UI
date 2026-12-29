@@ -15,6 +15,7 @@ internal sealed class ArrangeRun(Visual visual) : Run
 
     protected override void Execute()
     {
+        visual.Window?.Frames?.Arranged(visual);
         visual.ForgetAnswersFor(MeasureRun.ArrangeAsker);
         if (visual.IsVisible)
         {

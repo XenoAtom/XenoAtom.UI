@@ -19,6 +19,7 @@ internal sealed class SnapshotBuilder
     private readonly List<UINode> _nodes = [];
     private readonly HashSet<string> _ids = [];
     private readonly SortedSet<string> _duplicateIds = new(StringComparer.Ordinal);
+    private bool _isInSecret;
     private int _omittedVisuals;
     private int _cutTexts;
 
@@ -47,6 +48,7 @@ internal sealed class SnapshotBuilder
                 window.IsActive,
                 window.FocusedVisual?.GetNodeRef() ?? default));
             builder._ids.Clear();
+            builder._isInSecret = root.Parent is { } around && IsSecret(around);
             builder.Add(root, parent: 0, builder._maxNodes);
         }
 
@@ -96,6 +98,48 @@ internal sealed class SnapshotBuilder
         return semantics;
     }
 
+    /// <summary>Gets what is left of a visual when all that is around it has cut something off. It has no width or no height when nothing is.</summary>
+    public static RectF64 GetVisibleBounds(Visual visual)
+    {
+        var bounds = GetBounds(visual);
+
+        // A layer is not cut by what is around its owner.
+        var isInLayer = false;
+        for (var around = visual; around is not null; around = around.Parent)
+        {
+            if (!around.IsVisible)
+            {
+                return default;
+            }
+
+            if ((around.ClipToBounds && !isInLayer) || around is Window)
+            {
+                bounds = RectF64.Intersect(bounds, GetBounds(around));
+            }
+
+            isInLayer |= around is Layer;
+        }
+
+        return bounds;
+    }
+
+    /// <summary>Gets the place of a visual in its window.</summary>
+    public static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
+
+    /// <summary>Gets whether a visual, or one around it, says that nobody may read it.</summary>
+    public static bool IsSecret(Visual visual)
+    {
+        for (var current = visual; current is not null; current = current.Parent)
+        {
+            if (Describe(current).IsSecret)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets whether the text in a visual is its name, and nothing that is there a second time.</summary>
     private static bool IsNamedByContent(Role role) => role is Role.Button or Role.ToggleButton or Role.Link or Role.Heading or Role.Status or Role.CheckBox
         or Role.RadioButton or Role.Switch or Role.ListItem or Role.TreeItem or Role.Cell or Role.ColumnHeader or Role.RowHeader or Role.Tab or Role.MenuItem
@@ -115,6 +159,12 @@ internal sealed class SnapshotBuilder
         }
 
         var semantics = Describe(visual);
+        if (_isInSecret)
+        {
+            // Somebody asks for a part of a secret. It is there, and tells nothing.
+            semantics = new Semantics { Role = semantics.Role, IsSecret = true, States = semantics.States };
+        }
+
         if (semantics.Role == Role.None && _tree == SnapshotTree.Semantic)
         {
             AddChildren(visual, parent, limit);
@@ -168,8 +218,6 @@ internal sealed class SnapshotBuilder
 
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)
     {
-        var (position, size) = (visual.GetPositionInWindow(), visual.Size);
-        var bounds = RectF64.FromSize(position.X, position.Y, size.Width, size.Height);
         var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.Window, visual.Window) ? labeledBy : null;
         return new UINode
         {
@@ -191,29 +239,9 @@ internal sealed class SnapshotBuilder
             IsSecret = semantics.IsSecret,
             States = semantics.States,
             Actions = semantics.Actions,
-            Bounds = bounds,
-            IsVisible = CanBeSeen(visual, bounds),
+            Bounds = GetBounds(visual),
+            IsVisible = GetVisibleBounds(visual) is { Width: > 0, Height: > 0 },
         };
-    }
-
-    /// <summary>Gets whether a part of a visual is left when all that is around it has cut something off.</summary>
-    private static bool CanBeSeen(Visual visual, RectF64 bounds)
-    {
-        for (var around = visual; around is not null; around = around.Parent)
-        {
-            if (!around.IsVisible)
-            {
-                return false;
-            }
-
-            if (around.ClipToBounds || around is Window)
-            {
-                var (position, size) = (around.GetPositionInWindow(), around.Size);
-                bounds = RectF64.Intersect(bounds, RectF64.FromSize(position.X, position.Y, size.Width, size.Height));
-            }
-        }
-
-        return bounds.Width > 0 && bounds.Height > 0;
     }
 
     /// <summary>Removes the texts of a visual from the list.</summary>

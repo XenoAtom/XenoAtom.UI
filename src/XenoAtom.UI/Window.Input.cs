@@ -373,8 +373,8 @@ public partial class Window
             SetFocus(null);
         }
 
-        // The menu of a button that is not there any more.
-        while (_layers.FindLast(static layer => layer.Parent is { IsEffectivelyVisible: false }) is { } layer)
+        // The menu of a button that nobody sees.
+        while (_layers.FindLast(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false }) is { } layer)
         {
             layer.Close(CloseReason.Dismissed);
         }

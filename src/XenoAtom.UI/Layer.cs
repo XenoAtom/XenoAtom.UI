@@ -44,7 +44,7 @@ internal sealed class Layer : Visual
     /// <summary>Gets the visual at which the content stands, or <see langword="null"/> for the center of the window.</summary>
     public Visual? Anchor { get; init; }
 
-    /// <summary>Gets the side of the <see cref="Anchor"/>.</summary>
+    /// <summary>Gets the side of the <see cref="Anchor"/>. From right to left, <see cref="PopupSide.Right"/> is at the left: where a line ends.</summary>
     public PopupSide Side { get; init; }
 
     /// <summary>Gets what can happen when there is no room.</summary>
@@ -128,7 +128,10 @@ internal sealed class Layer : Visual
         RectF64 place;
         if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
         {
-            place = new PopupPlacement(GetArea(anchor), Side, Changes).Find(size, room);
+            // As in each layout, the calculation begins at the left, and the place is mirrored at the end. So Right is the side where a line ends.
+            var area = GetArea(anchor);
+            area = IsRightToLeft ? RectF64.FromSize(room.Width - area.Right, area.Top, area.Width, area.Height) : area;
+            place = new PopupPlacement(area, Side, Changes).Find(size, room);
         }
         else
         {
@@ -154,6 +157,12 @@ internal sealed class Layer : Visual
     /// <summary>Gets the place of a visual in the window. Unlike <see cref="Visual.GetPositionInWindow"/>, the run that reads it runs again when it moves.</summary>
     private static RectF64 GetArea(Visual anchor)
     {
+        // A structure can have more room than what is in it.
+        while (anchor is { HasContentOnly: true, Children: [var content, ..] })
+        {
+            anchor = content;
+        }
+
         double x = 0, y = 0;
         for (var visual = anchor; visual is not null; visual = visual.PlaceParent)
         {

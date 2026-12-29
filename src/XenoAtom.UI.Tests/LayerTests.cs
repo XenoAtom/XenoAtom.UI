@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -201,6 +202,78 @@ public sealed class LayerTests
         Assert.IsEmpty(app.Window.Layers);
         Assert.IsNull(app.Window.FocusedVisual);
         Assert.IsFalse(button.IsFocused);
+    }
+
+    [TestMethod]
+    [DataRow(PopupSide.Bottom, 260, 20)]
+    [DataRow(PopupSide.Right, 230, 0)]
+    [DataRow(PopupSide.Left, 230, 0)]
+    public void RightToLeft_OpensAtTheSameButton(PopupSide side, double x, double y)
+    {
+        // The anchor is at the right edge: from 270 to 300. PopupSide.Left is at its right, where is no room, so it flips.
+        var anchor = new Probe(30, 20);
+        var content = new Probe(40, 40);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, FlowDirection = FlowDirection.RightToLeft, Content = new VStack(anchor) });
+        Assert.AreEqual(new PointF64(270, 0), anchor.GetPositionInWindow());
+        new Layer { Content = content, Anchor = anchor, Side = side }.Open(anchor);
+        app.Turn();
+        Assert.AreEqual(new PointF64(x, y), content.GetPositionInWindow());
+    }
+
+    [TestMethod]
+    public void Layer_StandsAtTheContentOfAStructure_AndClosesWithIt()
+    {
+        var isThere = new State<bool>(true);
+        var isLarge = new State<bool>(false);
+        var anchor = new Probe(30, 20);
+        var structure = new If(() => isThere.Value, () => anchor);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = structure });
+        var content = new If(() => isLarge.Value, () => new Probe(60, 60), () => new Probe(20, 20));
+        var layer = new Layer { Content = content, Anchor = structure };
+        layer.Open(app.Window);
+        app.Turn();
+        Assert.AreEqual(new PointF64(0, 20), content.GetPositionInWindow());
+        Assert.AreEqual(new SizeF64(20, 20), content.Size);
+        isLarge.Value = true;
+        app.Turn();
+        Assert.AreEqual(new SizeF64(60, 60), content.Size);
+
+        // The visual at which another one stands goes away, and not its owner.
+        var second = new Layer { Content = new Probe(10, 10), Anchor = anchor };
+        second.Open(app.Window);
+        app.Turn();
+        isThere.Value = false;
+        app.Turn();
+        Assert.IsFalse(second.IsOpen);
+        Assert.IsTrue(layer.IsOpen);
+    }
+
+    [TestMethod]
+    public void Picture_ShowsWhatLiesOverIt()
+    {
+        var button = new Button("Behind");
+        using var app = new TestApplication(() => new Window("Test") { Width = 100, Height = 100, Content = new VStack(button) });
+        var before = Take(button);
+        var layer = new Layer { Content = new Probe(100, 100) { Fill = ThemeColor.Ink }, IsModal = true };
+        layer.Open(button);
+        app.Turn();
+        CollectionAssert.AreNotEqual(before, Take(button));
+        CollectionAssert.AreEqual(app.Capture().Pixels.ToArray(), Take(app.Window));
+        layer.Close();
+        app.Turn();
+        CollectionAssert.AreEqual(before, Take(button));
+
+        byte[] Take(Visual visual) => app.Inspector.Render(new PictureRequest { Target = visual.GetNodeRef() }).Bitmap!.Pixels.ToArray();
+    }
+
+    [TestMethod]
+    public void ContentOfALayer_IsVisibleOutsideOfAnOwnerThatClips()
+    {
+        var owner = new Button("Owner");
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 200, Content = new VStack(new VStack(owner) { ClipToBounds = true, Height = 20 }) });
+        new Layer { Content = new Button("Item"), Anchor = owner }.Open(owner);
+        app.Turn();
+        Assert.IsTrue(app.Window.GetSemanticTree().Nodes.Single(static node => node.Name == "Item").IsVisible);
     }
 
     [TestMethod]

@@ -50,6 +50,9 @@ internal sealed class StyleScope
 
     public void Use(IControlStyle style) => UsePart(style, static (part, style) => part.GetType() == style.GetType());
 
+    /// <summary>Gets what was set here: renderers and styles, the skin, the theme.</summary>
+    public IEnumerable<object> GetOwnParts() => [.. _parts.Value, .. new object?[] { _skin.Value, _theme.Value }.OfType<object>()];
+
     /// <summary>Gets what draws a control: the nearest renderer or skin.</summary>
     public ControlRenderer GetRenderer(Control control)
     {
