@@ -34,6 +34,7 @@ public sealed class Application
     private readonly List<Window> _windows = [];
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
+    private int _lastNumber;
 
     internal Application(UILoop loop, WindowLoop windowLoop)
     {
@@ -77,6 +78,12 @@ public sealed class Application
 
     /// <summary>Gets the theme of the application. A window or a visual can use another one.</summary>
     public Theme Theme => Scope.Theme;
+
+    /// <summary>Called after a turn in which something ran.</summary>
+    internal event Action? TurnEnded;
+
+    /// <summary>Gets or sets the inspector, when somebody has asked for it. The type is not named here, so that an app without one does not contain it.</summary>
+    internal object? Inspector { get; set; }
 
     internal UILoop Loop { get; }
 
@@ -278,6 +285,11 @@ public sealed class Application
     }
 
     internal void ChangeSettings(in SystemSettings settings) => _settings.Value = settings;
+
+    /// <summary>Gets a number for a visual that comes into a window for the first time.</summary>
+    internal int TakeNumber() => ++_lastNumber;
+
+    internal void EndTurn() => TurnEnded?.Invoke();
 
     /// <summary>Tells the application about an exception.</summary>
     /// <returns>Whether the application goes on.</returns>

@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
@@ -63,6 +64,9 @@ public sealed partial class Window : Visual
     /// <summary>Gets the runs of this window. While nobody can see it, they wait.</summary>
     internal RunQueue Queue => _queue!;
 
+    /// <summary>Gets the number of the last scene that the window thread has got, or 0.</summary>
+    internal long SceneNumber { get; private set; }
+
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
 
@@ -70,12 +74,14 @@ public sealed partial class Window : Visual
     internal WindowView? View { get; private set; }
 
     /// <summary>Describes what is in the window, as a screen reader or a test sees it.</summary>
-    /// <returns>The node of the window.</returns>
-    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public SemanticNode GetSemanticTree()
+    /// <returns>The nodes. The first one is the window. <see cref="AppInspector.Capture"/> gives more than this.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the window is not open.</exception>
+    public UISnapshot GetSemanticTree()
     {
         VerifyAccess();
-        return SemanticNode.Create(this);
+        return Application is null
+            ? throw new InvalidOperationException($"{this} is not open.")
+            : SnapshotBuilder.Create([this], new SnapshotOptions { MaxNodes = int.MaxValue, MaxTextLength = int.MaxValue });
     }
 
     /// <inheritdoc/>
@@ -160,7 +166,7 @@ public sealed partial class Window : Visual
 
         _isSceneInvalid = false;
         var scene = view.Scenes.Back;
-        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion);
+        scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, ++SceneNumber);
         Group.AddTo(scene);
         view.Publish();
     }
@@ -169,22 +175,17 @@ public sealed partial class Window : Visual
     internal void Forget(Visual visual)
     {
         ForgetInput(visual);
-        if (visual.Number != 0)
-        {
-            _targets.Remove(visual.Number);
-            visual.Number = 0;
-        }
+        _targets.Remove(visual.Number);
     }
 
-    /// <summary>Gives a visual the number by which the window thread knows it.</summary>
+    /// <summary>Gets the number of a visual for somebody outside of the UI thread, and remembers whose number it is while the visual is here.</summary>
     internal int GetNumber(Visual visual)
     {
-        if (visual.Number == 0)
-        {
-            visual.Number = ++_lastNumber;
-            _targets.Add(visual.Number, visual);
-        }
-
+        _targets.TryAdd(visual.Number, visual);
         return visual.Number;
     }
+
+    /// <summary>Finds a visual that is still where it was when the outside heard of it.</summary>
+    internal Visual? FindVisual(NodeRef target)
+        => _targets.GetValueOrDefault(target.Number) is { } visual && visual.NodeVersion == target.Version ? visual : null;
 }

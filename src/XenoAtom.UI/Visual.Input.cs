@@ -48,7 +48,10 @@ public partial class Visual
     /// <summary>Gets whether this visual can have the keyboard. By default <see langword="false"/>.</summary>
     protected internal virtual bool IsFocusable => false;
 
-    /// <summary>Gets the number by which a scene knows this visual. It is never used again for another one.</summary>
+    /// <summary>
+    /// Gets the number by which a scene and the outside know this visual, or 0 before it was in a window. It is unique in the application, and the visual
+    /// keeps it.
+    /// </summary>
     internal int Number { get; set; }
 
     /// <summary>Gives the keyboard to this visual.</summary>

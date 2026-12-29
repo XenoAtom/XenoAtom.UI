@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Testing;
 
@@ -12,11 +13,15 @@ public sealed class TestNode
 {
     private readonly TestApplication _app;
 
-    internal TestNode(TestApplication app, Visual visual)
+    internal TestNode(TestApplication app, NodeRef target)
     {
         _app = app;
-        Visual = visual;
+        Target = target;
+        Visual = app.Inspector.GetVisual(target)!;
     }
+
+    /// <summary>Gets the value by which <see cref="TestApplication.Inspector"/> knows the visual.</summary>
+    public NodeRef Target { get; }
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }
@@ -64,7 +69,8 @@ public sealed class TestNode
 
     private void Perform(SemanticActions action)
     {
-        if (!GetNode().Perform(action))
+        _ = GetNode();
+        if (!_app.Inspector.Perform(Target, action, ActionOrigin.Test))
         {
             throw new InvalidOperationException($"{Visual} cannot be used now.");
         }
@@ -72,26 +78,7 @@ public sealed class TestNode
         _app.Turn();
     }
 
-    private SemanticNode GetNode()
-    {
-        return Find(_app.Window.GetSemanticTree()) ?? throw new InvalidOperationException($"{Visual} is not in the window any more.");
-
-        SemanticNode? Find(SemanticNode node)
-        {
-            if (ReferenceEquals(node.Visual, Visual))
-            {
-                return node;
-            }
-
-            foreach (var child in node.Children)
-            {
-                if (Find(child) is { } found)
-                {
-                    return found;
-                }
-            }
-
-            return null;
-        }
-    }
+    private UINode GetNode() => _app.Window.GetSemanticTree().TryGetNode(Target.Number, out var node) && node.Target == Target
+        ? node
+        : throw new InvalidOperationException($"{Visual} is not in the window any more.");
 }

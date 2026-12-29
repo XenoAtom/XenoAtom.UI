@@ -23,6 +23,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private UnsafeList<UIMessage> _handled = new();
     private int _next;
     private bool _isFrameRequested;
+    private bool _hasRun;
     private bool _isDone;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
@@ -127,12 +128,19 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             Application!.Shutdown();
         }
 
-        Try(static loop => loop.RunPosted());
+        Try(static loop => loop._hasRun |= loop.RunPosted());
         RunMessages();
         while (_isFrameRequested && !_isDone)
         {
             _isFrameRequested = false;
+            _hasRun = true;
             Try(static loop => loop.Application!.Frame());
+        }
+
+        if (_hasRun && !_isDone)
+        {
+            _hasRun = false;
+            Try(static loop => loop.Application!.EndTurn());
         }
     }
 
@@ -248,6 +256,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             _windows.Platform.Wake();
         }
 
+        _hasRun |= _handled.Count > 0;
         for (_next = 0; _next < _handled.Count && !_isDone; _next++)
         {
             Try(static loop => loop.Handle(loop._handled[loop._next]));
@@ -297,6 +306,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         catch (Exception exception) when (Application!.Report(exception))
         {
             // What has not run yet comes in the next turn.
+            _hasRun = true;
         }
     }
 }

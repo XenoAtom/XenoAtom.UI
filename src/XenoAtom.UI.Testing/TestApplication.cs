@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Testing;
 
@@ -65,6 +66,10 @@ public sealed class TestApplication : IDisposable
     /// <summary>Gets the first window.</summary>
     public Window Window { get; }
 
+    /// <summary>Gets what looks into the application, such as its trees with all nodes.</summary>
+    /// <exception cref="InvalidOperationException">The application has ended.</exception>
+    public AppInspector Inspector => AppInspector.Get(Application);
+
     /// <summary>Gets whether the application goes on. It ends with its last window.</summary>
     public bool IsRunning => _runner.IsRunning;
 
@@ -98,24 +103,10 @@ public sealed class TestApplication : IDisposable
     public TestNode Find(Role role, string? name)
     {
         var tree = Window.GetSemanticTree();
-        var found = new List<SemanticNode>();
-        Add(tree);
+        var found = tree.Nodes.Where(node => node.Role == role && (name is null || node.Name == name)).ToArray();
         return found is [var node]
-            ? new TestNode(this, node.Visual)
-            : throw new InvalidOperationException($"There are {found.Count} nodes with the role {role}{(name is null ? "" : $" and the name \"{name}\"")} in:\n{tree}");
-
-        void Add(SemanticNode node)
-        {
-            if (node.Role == role && (name is null || node.Name == name))
-            {
-                found.Add(node);
-            }
-
-            foreach (var child in node.Children)
-            {
-                Add(child);
-            }
-        }
+            ? new TestNode(this, node.Target)
+            : throw new InvalidOperationException($"There are {found.Length} nodes with the role {role}{(name is null ? "" : $" and the name \"{name}\"")} in:\n{tree}");
     }
 
     /// <summary>Moves the pointer.</summary>

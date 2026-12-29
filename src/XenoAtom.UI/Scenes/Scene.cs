@@ -26,11 +26,14 @@ internal sealed class Scene
     /// <summary>Gets the metrics for which the layout was made.</summary>
     public WindowMetrics Metrics { get; private set; }
 
+    /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
+    public long Number { get; private set; }
+
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
 
     /// <summary>Starts a new scene in the memory of an old one.</summary>
-    public void Reset(Color background, in WindowMetrics metrics, long metricsVersion)
+    public void Reset(Color background, in WindowMetrics metrics, long metricsVersion, long number)
     {
         foreach (ref readonly var node in _nodes.AsSpan())
         {
@@ -41,6 +44,7 @@ internal sealed class Scene
         Background = background;
         Metrics = metrics;
         MetricsVersion = metricsVersion;
+        Number = number;
     }
 
     public void Add(Segment segment, PointF64 offset)
