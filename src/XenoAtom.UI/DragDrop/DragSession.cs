@@ -47,6 +47,9 @@ internal sealed class DragSession : DragController
     private DragOverlay? _overlay;
     private KeyDrop? _keys;
 
+    // What the system drags to another application now, and the window from which it went out.
+    private (Window Window, DragData Data)? _out;
+
     public DragSession(Application application)
     {
         _application = application;
@@ -72,10 +75,12 @@ internal sealed class DragSession : DragController
         }
 
         End(DropEffect.None);
+        EndOut(DropEffect.None);
         (_source, _data, _isFromOutside) = (window, data, false);
         _pointer = (input.PointerKind, input.PointerId, input.HeldButtons == PointerButtons.Right ? PointerButton.Right : PointerButton.Left);
         _rest = input.PointerKind == PointerKind.Touch ? (pressed, input.Position) : null;
-        window.View!.IsDragging = true;
+        window.View!.DragOutContent = (_application.Features & PlatformFeatures.DragOut) != 0 && GetOutside(data) is { } content ? new ContentDragOut(content) : null;
+        window.View.IsDragging = true;
         window.BeginDrag();
         try
         {
@@ -164,16 +169,27 @@ internal sealed class DragSession : DragController
 
         if (input.Kind == InputEventKind.DragLeft)
         {
+            if (_out is not null)
+            {
+                // The drag of the system goes on outside, so it has not ended.
+                _data = null;
+                Leave();
+                return;
+            }
+
             End(DropEffect.None);
             return;
         }
 
-        (_isFromOutside, _data) = (true, GetData(content) ?? _data);
+        // There is one pointer: while the system drags what has gone out of the app, what comes back is that, and not something of another app.
+        (_isFromOutside, _data) = _out is { } dragged ? (false, dragged.Data) : (true, GetData(content) ?? _data);
         try
         {
             MoveTo(window, input.Position, input.Target, input.Modifiers);
             if (input.Kind == InputEventKind.Dropped)
             {
+                // The source hears of the drop here, and not of what the system says of it.
+                _out = null;
                 Drop();
             }
         }
@@ -192,8 +208,33 @@ internal sealed class DragSession : DragController
         };
     }
 
+    public override void DraggedOut(Window window)
+    {
+        if (ReferenceEquals(window, _source) && _data is { } data)
+        {
+            // The system shows its own picture, and tells the end.
+            _data = null;
+            End(DropEffect.None);
+            _out = (window, data);
+        }
+    }
+
+    public override void DragOutEnded(Window window, DropEffect effect)
+    {
+        if (_out is { } dragged && ReferenceEquals(dragged.Window, window))
+        {
+            EndOut((effect & dragged.Data.Allowed) != 0 ? effect : DropEffect.None);
+        }
+    }
+
     public override void Cancel(Window window, bool isClosing)
     {
+        if (isClosing && _out is { } dragged && ReferenceEquals(dragged.Window, window))
+        {
+            // The end would come to a window that is gone.
+            EndOut(DropEffect.None);
+        }
+
         if (ReferenceEquals(window, _source) || (isClosing && ReferenceEquals(window, _window) && _source is null))
         {
             End(DropEffect.None);
@@ -321,11 +362,11 @@ internal sealed class DragSession : DragController
             }
         }
 
-        // What comes from outside has the picture of the other app, and needs only the mark.
-        var hasMark = _target is not null;
-        if (_overlay is null && (hasMark || !_isFromOutside) && ReferenceEquals(_window, window))
+        // What the system drags has its picture, from another app or from this one, and needs only the mark.
+        var (hasMark, isOfSystem) = (_target is not null, _source is null);
+        if (_overlay is null && (hasMark || !isOfSystem) && ReferenceEquals(_window, window))
         {
-            _overlay = new DragOverlay(_isFromOutside ? null : _data) { Place = _position };
+            _overlay = new DragOverlay(isOfSystem ? null : _data) { Place = _position };
             _layer = new Layer { Content = _overlay, IsPassive = true };
             _layer.Open(window);
         }
@@ -367,10 +408,40 @@ internal sealed class DragSession : DragController
         if (source?.View is { } view)
         {
             view.IsDragging = false;
+            view.DragOutContent = null;
         }
 
         Leave();
         data?.Ended?.Invoke(effect);
+    }
+
+    /// <summary>The drag of the system has ended.</summary>
+    private void EndOut(DropEffect effect)
+    {
+        if (_out is { } dragged)
+        {
+            _out = null;
+            dragged.Data.Ended?.Invoke(effect);
+        }
+    }
+
+    /// <summary>Gets what other applications can take: the files with a path and the text.</summary>
+    private static DropContent? GetOutside(DragData data)
+    {
+        var files = data.Find<FileList>();
+        var paths = files is null ? 0 : files.Count(static file => file.Path is not null);
+        var text = data.Find<string>();
+        if (paths == 0 && text is null)
+        {
+            return null;
+        }
+
+        return new DropContent
+        {
+            Files = paths == 0 ? null : paths == files!.Count ? files : new FileList(files.Where(static file => file.Path is not null)),
+            Text = text,
+            Allowed = data.Allowed,
+        };
     }
 
     /// <summary>It is over no window of the application.</summary>

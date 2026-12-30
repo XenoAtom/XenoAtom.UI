@@ -89,7 +89,7 @@ A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste
 | :--- | :--- | :--- |
 | A visual | Another window of the app | On macOS, Windows and X11. A window of another app that lies above takes nothing. With Wayland no app knows where its windows are, so there a drag stays in its window |
 | Another app | A visual | Files and texts, always as a copy |
-| A visual | Another app | Not yet |
+| A visual | Another app | The files with a path and the text of `DragData`, on macOS and Windows. When the pointer leaves all windows of the app, the system drags them on with its own picture, and `Ended` hears what the other app has done. Back over a window of the app, it is again what the app drags. With Linux a drag stays in the app |
 
 - The system offers the windows of an app only when something in one of them takes a drop. SDL then offers all of them, and shows the sign for a copy also where nothing takes it.
 - SDL leaves out the empty lines of a text.
@@ -101,4 +101,7 @@ app.Find(Role.ListItem, "Report").DragTo(app.Find(Role.List, "Done"));   // also
 
 app.System.Drag.MoveTo(app.Find(Role.List, "Files"));                    // from another app
 app.System.Drag.Drop("/tmp/a.txt", "/tmp/b.txt");
+
+// to another app: after the pointer has left all windows, app.System.Drag.Out has what goes out
+app.System.Drag.EndOut(DropEffect.Copy);                                 // what the other app does
 ```

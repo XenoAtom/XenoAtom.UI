@@ -82,6 +82,19 @@ public partial class Window
         return View is not null;
     }
 
+    /// <summary>A drag of the application has gone on as a drag of the system, or that has ended.</summary>
+    internal void HandleDragOut(in UIMessage message)
+    {
+        if (message.Kind == UIMessageKind.DraggedOut)
+        {
+            Application?.Drags?.DraggedOut(this);
+        }
+        else
+        {
+            Application?.Drags?.DragOutEnded(this, message.Effect);
+        }
+    }
+
     /// <summary>Handles what the window system tells about something from another application.</summary>
     /// <param name="input">The event, with a place in this window.</param>
     /// <param name="content">What it is, or <see langword="null"/>.</param>

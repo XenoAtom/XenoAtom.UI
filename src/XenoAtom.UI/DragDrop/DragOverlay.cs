@@ -40,6 +40,9 @@ internal sealed partial class DragOverlay : Visual
         SetOnlyChild(_picture);
     }
 
+    /// <summary>Gets whether it shows a picture of what is dragged, besides the mark.</summary>
+    public bool HasPicture => _picture is not null;
+
     /// <summary>Gets or sets where the pointer is in the window.</summary>
     [Bindable]
     public partial PointF64 Place { get; set; }

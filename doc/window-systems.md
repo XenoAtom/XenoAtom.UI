@@ -195,6 +195,8 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
 
+With `PlatformFeatures.DragOut`, what the user drags out of all windows of the app goes on as a drag of the system. The window thread calls `IPlatformWindow.DragOut` during the move of the pointer that has left them, with the files that have a path, the text, and what the source allows. A platform that starts a drag returns `true`, and tells the end with `IWindowSink.DragOutEnded`. Until then the system has the pointer: what it drags over a window of the app comes with `IWindowSink.Drag`, and the app knows that it is its own.
+
 ### A menu bar of the system
 
 With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.

@@ -73,6 +73,14 @@ public interface IPlatformWindow : IDisposable
         return Metrics is { Size: var size } && RectF64.FromSize(0, 0, size.Width, size.Height).Contains(position) ? this : null;
     }
 
+    /// <summary>
+    /// Begins a drag of the system, while the user drags something of the application and the pointer has left all its windows. It comes with <see cref="PlatformFeatures.DragOut"/>, on the
+    /// window thread, during the event of the pointer that has left. The end comes with <see cref="IWindowSink.DragOutEnded"/>. By default there is none.
+    /// </summary>
+    /// <param name="content">What other applications can take: files with a path, a text, and what the source allows.</param>
+    /// <returns>Whether it has begun. Otherwise the drag stays in the application.</returns>
+    bool DragOut(DropContent content) => false;
+
     /// <summary>Changes the picture of the pointer over the window.</summary>
     /// <param name="cursor">The picture.</param>
     void SetCursor(CursorShape cursor);

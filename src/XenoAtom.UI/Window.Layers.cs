@@ -263,6 +263,9 @@ public partial class Window
             case UIMessageKind.CloseRequested:
                 layer.Close(CloseReason.Dismissed);
                 break;
+            case UIMessageKind.DraggedOut or UIMessageKind.DragOutEnded:
+                HandleDragOut(message);
+                break;
         }
     }
 

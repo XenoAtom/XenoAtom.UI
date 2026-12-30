@@ -34,6 +34,9 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
     /// <summary>Gets what comes from another application, as far as the system tells it.</summary>
     public DropContent? Dropped { get; init; }
 
+    /// <summary>Gets what another application has done with what was dragged to it.</summary>
+    public DropEffect Effect { get; init; }
+
     /// <summary>Gets what runs, for an answer and for a tool.</summary>
     public Action? Action { get; init; }
 }
@@ -52,6 +55,10 @@ internal enum UIMessageKind
 
     /// <summary>Something from another application is over the window.</summary>
     Drag,
+
+    /// <summary>A drag of the application has gone on as a drag of the system, or that has ended, with <see cref="UIMessage.Effect"/>.</summary>
+    DraggedOut,
+    DragOutEnded,
 
     /// <summary>A tool such as the overlay does something. This is no work of the app.</summary>
     Tool,

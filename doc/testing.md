@@ -150,6 +150,7 @@ app.System.Clipboard.Text = "192.168.1.20";
 app.System.Dialogs.Answer("/pictures/sea.png");         // the user chooses a file in the dialog of the system
 app.System.Drag.MoveTo(app.Find(Role.List, "Files"));     // the user comes with something from another app
 app.System.Drag.Drop("/tmp/a.txt");
+app.System.Drag.EndOut(DropEffect.Move);                  // another app takes what the user has dragged out of the windows, Drag.Out
 app.System.Open("/tmp/a.txt");                            // the user opens a file with the app, see Application.Opened
 app.System.Launcher.Answer = _ => new(false);             // no app opens a link. Launcher.Links has all that were opened
 app.Resize(new SizeF64(400, 300));
