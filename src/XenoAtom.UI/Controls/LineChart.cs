@@ -61,7 +61,7 @@ public sealed partial class LineChart : Chart
         AddChild(Keys);
         _reset = new Button(new Icon(Icons.ZoomOut)) { IsTool = true }
             .Name(() => UIStrings.Of(this).ShowAll).Tooltip(() => UIStrings.Of(this).ShowAll).IsVisible(() => VisibleRange is not null && !ShowsTable);
-        _reset.Clicked += (_, _) => VisibleRange = null;
+        _reset.Clicked += (_, _) => Bind.VisibleRange.SetByUser(null);
         AddChild(_reset);
     }
 
@@ -247,11 +247,13 @@ public sealed partial class LineChart : Chart
     protected internal override void OnReloaded(Visual old)
     {
         var chart = (LineChart)old;
-        ShowsTable = chart.ShowsTable;
-        (VisibleRange, CurrentX, CurrentSeries) = (chart.VisibleRange, chart.CurrentX, chart.CurrentSeries);
+        Bind.ShowsTable.SetByUser(chart.ShowsTable);
+        Bind.VisibleRange.SetByUser(chart.VisibleRange);
+        Bind.CurrentX.SetByUser(chart.CurrentX);
+        CurrentSeries = chart.CurrentSeries;
         for (var i = 0; i < Series.Count && i < chart.Series.Count; i++)
         {
-            Series[i].IsShown = chart.Series[i].IsShown;
+            Series[i].Bind.IsShown.SetByUser(chart.Series[i].IsShown);
         }
     }
 
@@ -260,7 +262,8 @@ public sealed partial class LineChart : Chart
     {
         if (_isCursorOfPointer && _drag == Drag.None)
         {
-            (CurrentX, _isCursorOfPointer) = (null, false);
+            Bind.CurrentX.SetByUser(null);
+            _isCursorOfPointer = false;
         }
     }
 
@@ -436,13 +439,13 @@ public sealed partial class LineChart : Chart
                 Zoom(1 / (WheelZoom * WheelZoom), CurrentX is { } far && far >= from && far <= to ? far : from + (length / 2));
                 break;
             case Key.D0 when VisibleRange is not null:
-                VisibleRange = null;
+                Bind.VisibleRange.SetByUser(null);
                 break;
             case Key.Escape when Choice is not null:
                 (_drag, Choice) = (Drag.Look, null);
                 break;
             case Key.Escape when CurrentX is not null:
-                CurrentX = null;
+                Bind.CurrentX.SetByUser(null);
                 break;
             default:
                 e.IsHandled = false;
@@ -470,12 +473,12 @@ public sealed partial class LineChart : Chart
         length = Math.Max(length, Math.Max((last - first) * 1e-9, Math.Max(Math.Abs(first), Math.Abs(last)) * 1e-12));
         if (length >= (last - first) * (1 - 1e-9))
         {
-            VisibleRange = null;
+            Bind.VisibleRange.SetByUser(null);
         }
         else
         {
             var end = Math.Clamp(from + length, first + length, last);
-            VisibleRange = new ChartRange(length, end >= last - (length * 1e-9) ? double.PositiveInfinity : end);
+            Bind.VisibleRange.SetByUser(new ChartRange(length, end >= last - (length * 1e-9) ? double.PositiveInfinity : end));
         }
 
         return VisibleRange != before;
@@ -494,7 +497,8 @@ public sealed partial class LineChart : Chart
             }
         }
 
-        (CurrentX, CurrentSeries, _isCursorOfPointer) = (nearest, -1, true);
+        Bind.CurrentX.SetByUser(nearest);
+        (CurrentSeries, _isCursorOfPointer) = (-1, true);
     }
 
     /// <summary>Goes to the next point of the series of the keys, over all with the same place.</summary>
@@ -548,7 +552,8 @@ public sealed partial class LineChart : Chart
             return;
         }
 
-        (CurrentX, _isCursorOfPointer) = (point.X, false);
+        Bind.CurrentX.SetByUser(point.X);
+        _isCursorOfPointer = false;
         var (from, to) = Seen;
         if (point.X < from || point.X > to)
         {
@@ -588,7 +593,11 @@ public sealed partial class LineChart : Chart
     internal override double? CurrentRow
     {
         get => CurrentX;
-        set => (CurrentX, _isCursorOfPointer) = (value, false);
+        set
+        {
+            Bind.CurrentX.SetByUser(value);
+            _isCursorOfPointer = false;
+        }
     }
 
     /// <inheritdoc/>

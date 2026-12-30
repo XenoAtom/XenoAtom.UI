@@ -193,7 +193,8 @@ public abstract partial class Chart : Control
     {
         if (e.Key == Key.T && e.Modifiers == KeyModifiers.None && !e.IsRepeat)
         {
-            (ShowsTable, e.IsHandled) = (!ShowsTable, true);
+            Bind.ShowsTable.SetByUser(!ShowsTable);
+            e.IsHandled = true;
             return true;
         }
 

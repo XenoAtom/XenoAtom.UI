@@ -98,6 +98,24 @@ public sealed class LineChartTests
         Assert.IsNull(chart.CurrentX);
     }
 
+    /// <summary>A person cannot change what follows a function, and nothing fails when they try.</summary>
+    [TestMethod]
+    public void WhatFollowsAFunction_StaysAsItIs()
+    {
+        var (range, x) = (new State<ChartRange?>(new ChartRange(5)), new State<double?>(null));
+        using var app = Show(Create().VisibleRange(() => range.Value).CurrentX(() => x.Value).ShowsTable(() => x.Value == 1), out var chart);
+        app.MovePointer(At(chart, chart.Frame.Range.From + 2, chart.Frame.Values.From));
+        app.Find<LineChart>().Wheel(0, -2);
+        app.Find<LineChart>().Focus();
+        foreach (var key in (Key[])[Key.Right, Key.Plus, Key.D0, Key.T, Key.Home, Key.Escape])
+        {
+            app.PressKey(key);
+        }
+
+        app.MovePointer(new PointF64(0, 0));
+        Assert.AreEqual((new ChartRange(5), null, false), (chart.VisibleRange, chart.CurrentX, chart.ShowsTable));
+    }
+
     /// <summary>A fast wheel sends several steps before the next frame. Each one goes on from the one before, in the picture and in the table.</summary>
     [TestMethod]
     public void StepsBeforeTheNextFrame_AllCount()
