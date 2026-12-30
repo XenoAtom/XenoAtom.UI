@@ -190,7 +190,9 @@ public partial class Visual
     {
     }
 
-    /// <summary>Called after Tab has given the keyboard to this visual, and not a click or the app. A field selects its text then.</summary>
+    /// <summary>
+    /// Called after Tab, or a dialog or popup that has opened, has given the keyboard to this visual, and not a click or the app. A field selects its text then.
+    /// </summary>
     internal virtual void OnReachedByTab()
     {
     }

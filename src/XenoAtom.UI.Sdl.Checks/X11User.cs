@@ -22,11 +22,21 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     // The wheel is two buttons of X11, up and down.
     public override void Wheel(int steps) => Execute("xdotool", "click", "--repeat", Text(Math.Abs(steps)), "--delay", "20", steps > 0 ? "5" : "4");
 
-    public override void Type(Key key) => Execute("xdotool", "key", key switch
+    public override void Type(Key key) => Type(key, KeyModifiers.None);
+
+    public override void Type(Key key, KeyModifiers modifiers) => Execute("xdotool", "key", modifiers switch
+    {
+        KeyModifiers.Shift => "shift+",
+        KeyModifiers.Control => "ctrl+",
+        _ => "",
+    } + key switch
     {
         Key.Enter => "Return",
         Key.Backspace => "BackSpace",
         Key.Space => "space",
+
+        // By its name, xdotool presses Alt too. These are the numbers of the keys.
+        >= Key.F1 and <= Key.F10 => Text(67 + (key - Key.F1)),
         >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
         _ => key.ToString(),
     });

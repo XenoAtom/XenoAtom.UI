@@ -296,7 +296,19 @@ public partial class Window
     }
 
     /// <summary>Gives the keyboard to the first control in a popup that has just opened. A structure in it gets its content only with the next frame.</summary>
-    internal void FocusIn(Layer layer) => _focusesFloat = FindIn(layer) is { } first && SetFocus(first) ? null : layer;
+    internal void FocusIn(Layer layer) => _focusesFloat = FocusFirst(layer) ? null : layer;
+
+    private bool FocusFirst(Layer layer)
+    {
+        if (FindIn(layer) is not { } first || !SetFocus(first))
+        {
+            return false;
+        }
+
+        // The user has not chosen a place in the text of a field.
+        first.OnReachedByTab();
+        return true;
+    }
 
     /// <summary>Gives the keyboard to a dialog or a popup whose content was not there when it opened.</summary>
     private void FocusModal()
@@ -304,9 +316,9 @@ public partial class Window
         if (_focusesFloat is { } layer)
         {
             _focusesFloat = null;
-            if (ReferenceEquals(layer.Window, this) && !layer.IsSelfOrAround(_focused) && FindIn(layer) is { } first)
+            if (ReferenceEquals(layer.Window, this) && !layer.IsSelfOrAround(_focused))
             {
-                SetFocus(first);
+                FocusFirst(layer);
             }
         }
 

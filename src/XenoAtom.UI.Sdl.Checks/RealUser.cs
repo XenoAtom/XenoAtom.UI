@@ -40,6 +40,9 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Presses a key and lets it go.</summary>
     public abstract void Type(Key key);
 
+    /// <summary>Presses a key together with Shift or Control.</summary>
+    public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("Only the X server gets keys with a modifier.");
+
     /// <summary>Changes the size of the content, as a user or the window manager does, in units.</summary>
     public abstract void Resize(Window window, SizeF64 size);
 
