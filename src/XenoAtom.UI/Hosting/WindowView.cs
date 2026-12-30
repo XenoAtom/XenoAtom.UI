@@ -104,7 +104,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 if (popup is not null)
                 {
-                    popup.OnWindowFailed(this);
+                    popup.OnWindowFailed(this, exception);
                 }
                 else
                 {

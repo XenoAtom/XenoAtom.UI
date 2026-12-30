@@ -40,7 +40,16 @@ public sealed class VulkanPresenter : IDisposable
     /// <param name="graphics">The GPU.</param>
     /// <param name="source">The window. It must live longer than this object.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public VulkanPresenter(VulkanGraphics graphics, SwapchainSource source)
+    public VulkanPresenter(VulkanGraphics graphics, SwapchainSource source) : this(graphics, source, isTransparent: false)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class, for a window through which what is behind it can be seen.</summary>
+    /// <param name="graphics">The GPU.</param>
+    /// <param name="source">The window. It must live longer than this object.</param>
+    /// <param name="isTransparent">Whether a transparent part of a frame should show what is behind the window. See <see cref="IsTransparent"/>.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public VulkanPresenter(VulkanGraphics graphics, SwapchainSource source, bool isTransparent)
     {
         ArgumentNullException.ThrowIfNull(graphics);
         ArgumentNullException.ThrowIfNull(source);
@@ -49,7 +58,13 @@ public sealed class VulkanPresenter : IDisposable
 
         // With a depth, the GPU skips what an opaque shape hides. With sRGB, transparent colors are mixed in linear light.
         _createSwapchain = (device, size) => device.CreateSwapchain(
-            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, DepthFormat, syncToVerticalBlank: true) { ColorSrgb = true, PreferBgraOrder = true });
+            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, DepthFormat, syncToVerticalBlank: true)
+            {
+                // Window systems mix the stored numbers, so a color is multiplied by its alpha after the encoding. The GPU does it before with sRGB.
+                ColorSrgb = !isTransparent,
+                Alpha = isTransparent ? SwapchainAlpha.Premultiplied : SwapchainAlpha.Opaque,
+                PreferBgraOrder = true,
+            });
         graphics.Add(this);
     }
 
@@ -73,6 +88,12 @@ public sealed class VulkanPresenter : IDisposable
         _patience = TimeSpan.Zero;
         graphics.Add(this);
     }
+
+    /// <summary>
+    /// Gets whether what is behind the window is seen through a transparent part of a frame, or <see langword="null"/> before the first frame. A driver can
+    /// say no to a window that asks for it.
+    /// </summary>
+    public bool? IsTransparent => _swapchain is SurfaceSwapchain { ActiveAlpha: { } alpha } ? alpha != SwapchainAlpha.Opaque : null;
 
     /// <summary>Shows a frame.</summary>
     /// <param name="frame">The frame.</param>

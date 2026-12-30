@@ -36,6 +36,8 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override Bitmap? TakePicture(Window window) => Bitmap.Decode(Execute("import", "-silent", "-window", GetId(window), "png:-"));
 
+    public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
+
     private string GetId(Window window)
     {
         var properties = SDL3.SDL.GetWindowProperties(GetHandle(window));

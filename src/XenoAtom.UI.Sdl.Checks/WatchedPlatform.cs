@@ -30,12 +30,15 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var watched = new WatchedWindow(this, sink);
-        watched.Inner = (SdlWindow)inner.Create(request, watched);
+        watched.Inner = (SdlWindow)inner.Create(request with { Owner = (request.Owner as WatchedWindow)?.Inner }, watched);
         _windows[sink] = watched;
         return watched;
     }
 
     public WatchedWindow Get(Window window) => _windows[window.View!];
+
+    /// <summary>Gets the window of a popup, or <see langword="null"/> while it has none.</summary>
+    public WatchedWindow? Get(Layer layer) => layer.View is { } view ? _windows.GetValueOrDefault(view) : null;
 
     public int GetFrames(Window window) => _windows.TryGetValue(window.View!, out var watched) ? watched.Frames : 0;
 

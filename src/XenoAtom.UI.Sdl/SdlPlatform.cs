@@ -42,8 +42,16 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public SdlCursors Cursors { get; } = new();
 
-    // With X11 and on Windows, SDL does not know when a window is covered.
-    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | (SDL.GetCurrentVideoDriver() is "cocoa" or "wayland" ? PlatformFeatures.Covered : 0);
+    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
+    {
+        "cocoa" or "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.Covered,
+
+        // SDL does not know there when a window is covered.
+        "windows" or "x11" => PlatformFeatures.Popups | PlatformFeatures.Transparency,
+        _ => 0,
+    };
+
+    public bool IsWayland { get; private set; }
 
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
@@ -72,11 +80,6 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
-        if (request.Kind != WindowKind.Normal)
-        {
-            throw new PlatformNotSupportedException("Popups have no window of their own yet.");
-        }
-
         var window = new SdlWindow(this, request, sink);
         _windows.Add(window);
         return window;
@@ -190,6 +193,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _wakeEvent = SDL.RegisterEvents(1);
         SdlException.Check(SDL.AddEventWatch(_watch, 0));
         _isStarted = true;
+        IsWayland = SDL.GetCurrentVideoDriver() == "wayland";
         TellSettings();
     }
 
@@ -234,7 +238,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             default:
                 if (SdlInput.GetWindowId(e) is var id and not 0)
                 {
-                    Find(id)?.Input.Handle(e);
+                    // Keys and text belong to the owner of a popup, also where the system gives them to the popup.
+                    var window = Find(id);
+                    (SdlInput.IsKeyboard(e) ? window?.Root : window)?.Input.Handle(e);
                 }
 
                 break;

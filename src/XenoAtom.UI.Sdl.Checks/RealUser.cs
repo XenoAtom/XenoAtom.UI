@@ -44,6 +44,9 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Takes a picture of the content of a window from the screen, or <see langword="null"/> where a program cannot do it.</summary>
     public abstract Bitmap? TakePicture(Window window);
 
+    /// <summary>Takes a picture of the whole screen, or <see langword="null"/> where a program cannot do it. The window lies on white.</summary>
+    public virtual Bitmap? TakeScreen() => null;
+
     public void Click(Window window, PointF64 position)
     {
         Move(window, position);

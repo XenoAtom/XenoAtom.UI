@@ -22,7 +22,10 @@ internal abstract class WindowSurfaces : IDisposable
     /// <summary>Called when all windows have lost their pixels, inside of the frame of one of them.</summary>
     public event Action? Lost;
 
-    public abstract WindowSurface Create(nint window);
+    /// <summary>Creates what shows the frames of a window.</summary>
+    /// <param name="window">The window of SDL.</param>
+    /// <param name="isTransparent">Whether it was made to show what is behind it.</param>
+    public abstract WindowSurface Create(nint window, bool isTransparent);
 
     /// <summary>Called after all windows are closed.</summary>
     public abstract void Dispose();
@@ -34,6 +37,9 @@ internal abstract class WindowSurfaces : IDisposable
 internal abstract class WindowSurface : IDisposable
 {
     public abstract PresentResult Present(in WindowFrame frame, in WindowMetrics metrics);
+
+    /// <summary>Gets whether what is behind the window is seen, or <see langword="null"/> while nobody knows it.</summary>
+    public abstract bool? IsTransparent { get; }
 
     /// <summary>The window has lost its pixels.</summary>
     public abstract void Invalidate();

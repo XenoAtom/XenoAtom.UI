@@ -43,6 +43,9 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         _ => 0,
     };
 
+    /// <summary>Gets whether an event is a key or a text.</summary>
+    public static bool IsKeyboard(in SDL.Event e) => (SDL.EventType)e.Type is SDL.EventType.KeyDown or SDL.EventType.KeyUp or SDL.EventType.TextInput or SDL.EventType.TextEditing;
+
     public void Handle(in SDL.Event e)
     {
         switch ((SDL.EventType)e.Type)

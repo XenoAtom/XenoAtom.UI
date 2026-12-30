@@ -9,7 +9,7 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>A window of SDL.</summary>
-internal sealed class SdlWindow : IPlatformWindow
+internal sealed partial class SdlWindow : IPlatformWindow
 {
     private readonly SdlPlatform _platform;
     private readonly nint _handle;
@@ -32,6 +32,26 @@ internal sealed class SdlWindow : IPlatformWindow
     {
         _platform = platform;
         Sink = sink;
+        if (request.Kind == WindowKind.Popup)
+        {
+            _handle = CreatePopup(request);
+            try
+            {
+                Id = SDL.GetWindowID(_handle);
+                Input = new SdlInput(platform, this, _handle);
+                _interval = GetInterval();
+                _metrics = GetMetrics();
+                _surface = platform.Surfaces.Create(_handle, _isTransparent);
+            }
+            catch
+            {
+                SDL.DestroyWindow(_handle);
+                throw;
+            }
+
+            return;
+        }
+
         var flags = SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
             | ((request.State & WindowState.Maximized) != 0 ? SDL.WindowFlags.Maximized : 0)
             | ((request.State & WindowState.FullScreen) != 0 ? SDL.WindowFlags.Fullscreen : 0)
@@ -66,7 +86,7 @@ internal sealed class SdlWindow : IPlatformWindow
             _state = GetSizeState();
             _interval = GetInterval();
             _metrics = GetMetrics();
-            _surface = platform.Surfaces.Create(_handle);
+            _surface = platform.Surfaces.Create(_handle, isTransparent: false);
         }
         catch
         {
@@ -104,6 +124,12 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public void Update(in WindowRequest request)
     {
+        if (IsPopup)
+        {
+            Place(request);
+            return;
+        }
+
         SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
         SetLimits(request);
         SetIcon(request.Icon);
@@ -195,7 +221,7 @@ internal sealed class SdlWindow : IPlatformWindow
         _isExposed = false;
         return isCovered || (flags & (SDL.WindowFlags.Minimized | SDL.WindowFlags.Hidden)) != 0
             ? PresentResult.Hidden
-            : _surface.Present(frame, GetMetrics());
+            : CheckTransparency(_surface.Present(frame, GetMetrics()));
     }
 
     /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
@@ -230,8 +256,11 @@ internal sealed class SdlWindow : IPlatformWindow
                 _surface.Invalidate();
                 Sink.Exposed();
                 break;
+            case SDL.EventType.WindowMoved when IsPopup:
+                OnPopupMoved();
+                break;
             case SDL.EventType.WindowCloseRequested:
-                Sink.CloseRequested(CloseReason.User);
+                Sink.CloseRequested(IsPopup ? CloseReason.Dismissed : CloseReason.User);
                 break;
         }
     }
@@ -256,7 +285,7 @@ internal sealed class SdlWindow : IPlatformWindow
             Show();
         }
 
-        var result = _surface.Present(frame, GetMetrics());
+        var result = CheckTransparency(_surface.Present(frame, GetMetrics()));
         if (!_isShown && result is not (PresentResult.Again or PresentResult.Later))
         {
             Show();
@@ -364,6 +393,6 @@ internal sealed class SdlWindow : IPlatformWindow
     {
         SdlException.Check(SDL.GetWindowSizeInPixels(_handle, out var width, out var height));
         var scale = Scale;
-        return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale);
+        return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale) { PlaceInOwner = _placeInOwner, IsTransparent = _isTransparent };
     }
 }

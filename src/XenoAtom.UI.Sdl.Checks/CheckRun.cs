@@ -148,6 +148,20 @@ internal sealed class CheckRun
         _pictures++;
     }
 
+    /// <summary>Compares two pictures, of which one was taken from the screen.</summary>
+    public void AreSame(Bitmap expected, Bitmap actual, string what)
+    {
+        Keep(expected, $"{what}-expected");
+        Keep(actual, $"{what}-actual");
+        var comparison = BitmapComparison.Compare(expected, actual, tolerance: 4);
+        if (!comparison.HasSameSize || comparison.DifferentPixels > expected.Size.Width * expected.Size.Height / 200)
+        {
+            throw new CheckFailedException($"The {what} is another one on the screen: {comparison}");
+        }
+
+        _pictures++;
+    }
+
     public void Keep(Bitmap picture, string what)
     {
         if (_options.Pictures is { } folder)

@@ -14,18 +14,22 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
     public override SDL.WindowFlags WindowFlags => 0;
 
-    public override WindowSurface Create(nint window) => new Surface(_renderer, window);
+    public override WindowSurface Create(nint window, bool isTransparent) => new Surface(_renderer, window, isTransparent);
 
     public override void Dispose()
     {
     }
 
-    private sealed unsafe class Surface(BitmapRenderer renderer, nint window) : WindowSurface
+    private sealed unsafe class Surface(BitmapRenderer renderer, nint window, bool isTransparent) : WindowSurface
     {
         private readonly RedrawHistory _history = new();
 
         // The pixels of the last frame. SDL keeps them until the window has another size.
         private nint _pixels;
+
+        public override bool? IsTransparent => _isTransparent;
+
+        private bool? _isTransparent;
 
         public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
         {
@@ -55,8 +59,9 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
                 SDL.PixelFormat.XBGR8888 or SDL.PixelFormat.ABGR8888 => BitmapFormat.Rgba8Srgb,
                 var other => throw new PlatformNotSupportedException($"The window has pixels of the format {other}."),
             };
+            _isTransparent = isTransparent && surface.Format is SDL.PixelFormat.ARGB8888 or SDL.PixelFormat.ABGR8888;
             var area = _history.GetArea(size, age: 1);
-            var target = new BitmapSpan(size, format, BitmapAlpha.Opaque, new Span<byte>((void*)surface.Pixels, checked(surface.Pitch * surface.Height)), surface.Pitch);
+            var target = new BitmapSpan(size, format, _isTransparent == true ? BitmapAlpha.PremultipliedEncoded : BitmapAlpha.Opaque, new Span<byte>((void*)surface.Pixels, checked(surface.Pitch * surface.Height)), surface.Pitch);
             var result = renderer.Render(target, frame.Picture, options with { Area = area });
             Show(area, size);
             _history.EndFrame(result);

@@ -1,0 +1,133 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using SDL3;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Sdl;
+
+/// <summary>
+/// The part for a popup. SDL knows no anchor, so this class finds the place, from the place of the owner and the display. With Wayland nobody knows these,
+/// and there SDL gives the compositor a place that it may change.
+/// </summary>
+internal sealed partial class SdlWindow
+{
+    private SdlWindow? _owner;
+    private WindowRequest _request;
+    private bool _isTransparent;
+    private PointF64 _placeInOwner;
+
+    public bool IsPopup => _owner is not null;
+
+    /// <summary>Gets the window that has the keyboard for a popup, also over other popups.</summary>
+    public SdlWindow Root => _owner is null ? this : _owner.Root;
+
+    private nint CreatePopup(in WindowRequest request)
+    {
+        _owner = request.Owner as SdlWindow ?? throw new ArgumentException("A popup has an owner.", nameof(request));
+        _request = request;
+        _isTransparent = SDL.GetCurrentVideoDriver() != "x11" || X11Compositor.IsThere(_owner._handle);
+        var place = FindPlace();
+        var properties = SDL.CreateProperties();
+        SdlException.Check(properties != 0);
+        try
+        {
+            SDL.SetPointerProperty(properties, SDL.Props.WindowCreateParentPointer, _owner._handle);
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateMenuBoolean, true);
+            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateXNumber, place.X);
+            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateYNumber, place.Y);
+            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateWidthNumber, place.W);
+            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateHeightNumber, place.H);
+
+            // The owner keeps the keyboard, and stays the active window.
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateFocusableBoolean, false);
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateHiddenBoolean, true);
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateHighPixelDensityBoolean, true);
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateBorderlessBoolean, true);
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateTransparentBoolean, _isTransparent);
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateMetalBoolean, (_platform.Surfaces.WindowFlags & SDL.WindowFlags.Metal) != 0);
+
+            // SDL would move the content away from its anchor to have the shadow on the display too.
+            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateConstrainPopupBoolean, _platform.IsWayland);
+            return SdlException.Check(SDL.CreateWindowWithProperties(properties));
+        }
+        finally
+        {
+            SDL.DestroyProperties(properties);
+        }
+    }
+
+    /// <summary>Changes the size and the place.</summary>
+    private void Place(in WindowRequest request)
+    {
+        _request = request;
+        var place = FindPlace();
+        SDL.SetWindowSize(_handle, place.W, place.H);
+        SDL.SetWindowPosition(_handle, place.X, place.Y);
+        UpdateMetrics();
+    }
+
+    /// <summary>The driver decides only with the first frame whether the window can be transparent. When it cannot, there is no room for a shadow.</summary>
+    private PresentResult CheckTransparency(PresentResult result)
+    {
+        if (_isTransparent && _surface.IsTransparent == false)
+        {
+            _isTransparent = false;
+            Place(_request);
+        }
+
+        return result;
+    }
+
+    private void OnPopupMoved()
+    {
+        // Only the compositor of Wayland moves a popup by itself.
+        if (_platform.IsWayland && SDL.GetWindowPosition(_handle, out var x, out var y))
+        {
+            var units = _owner!.UnitsPerPoint;
+            _placeInOwner = new PointF64(x * units, y * units);
+            UpdateMetrics();
+        }
+    }
+
+    /// <summary>Finds the place in the coordinates of SDL, from the upper left corner of the owner.</summary>
+    private SDL.Rect FindPlace()
+    {
+        var units = _owner!.UnitsPerPoint;
+        var insets = _isTransparent ? _request.Insets : default;
+        var size = new SizeF64(_request.Size.Width - _request.Insets.Size.Width, _request.Size.Height - _request.Insets.Size.Height);
+        var place = _request.Placement.Find(size, _owner.GetRoom(_request.Placement.Anchor)).Inflate(insets);
+        var (left, top) = ((int)Math.Round(place.Left / units), (int)Math.Round(place.Top / units));
+        _placeInOwner = new PointF64(left * units, top * units);
+        return new SDL.Rect { X = left, Y = top, W = Math.Max(1, (int)Math.Round(place.Right / units) - left), H = Math.Max(1, (int)Math.Round(place.Bottom / units) - top) };
+    }
+
+    /// <summary>Gets the part of the display in which a popup can be, in units from the upper left corner of this window.</summary>
+    private RectF64 GetRoom(RectF64 anchor)
+    {
+        var units = UnitsPerPoint;
+        var (x, y) = GetOrigin();
+        var center = new SDL.Point { X = x + (int)Math.Round(anchor.Center.X / units), Y = y + (int)Math.Round(anchor.Center.Y / units) };
+        if (_platform.IsWayland || SDL.GetDisplayForPoint(in center) is not (not 0 and var display) || !SDL.GetDisplayUsableBounds(display, out var bounds))
+        {
+            return new RectF64(double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity);
+        }
+
+        return RectF64.FromSize((bounds.X - x) * units, (bounds.Y - y) * units, bounds.W * units, bounds.H * units);
+    }
+
+    /// <summary>Gets the place of the content on the desktop, in the coordinates of SDL.</summary>
+    private (int X, int Y) GetOrigin()
+    {
+        if (_owner is null)
+        {
+            SDL.GetWindowPosition(_handle, out var left, out var top);
+            return (left, top);
+        }
+
+        var (x, y) = _owner.GetOrigin();
+        var units = _owner.UnitsPerPoint;
+        return (x + (int)Math.Round(_placeInOwner.X / units), y + (int)Math.Round(_placeInOwner.Y / units));
+    }
+}

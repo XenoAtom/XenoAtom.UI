@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
@@ -88,8 +89,9 @@ internal sealed partial class Layer
     }
 
     /// <summary>The platform cannot open the window. The content stays in the one of the owner, and gets smaller when it has to.</summary>
-    internal void OnWindowFailed(WindowView view)
+    internal void OnWindowFailed(WindowView view, Exception exception)
     {
+        Trace.TraceWarning($"XenoAtom.UI: the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         if (!ReferenceEquals(View, view))
         {
             return;
