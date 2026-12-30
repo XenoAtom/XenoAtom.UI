@@ -19,6 +19,12 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
     // How the speed of a finger that has left becomes less: after this time a third of it is left.
     private const double GlideTime = .325;
 
+    // No finger is faster than this, in units per second.
+    private const double MaxSpeed = 50_000;
+
+    // The number of a scroll viewer that has left the hand: it is gone or cannot be used any more. The rest of the gesture scrolls nothing.
+    private const int Gone = -1;
+
     // Slower than this, in units per second, a finger has stopped before it left.
     private const double MinSpeed = 50;
 
@@ -27,6 +33,9 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
     // The scroll viewer of the gesture of a wheel or a touch pad, or 0.
     private int _wheeled;
+
+    // Fingers are on the touch pad. They can rest there as long as they want.
+    private bool _isTouched;
     private TimeSpan _lastWheel;
 
     // The scroll viewer whose thumb the user drags, or 0.
@@ -34,8 +43,10 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
     private (PointerKind Kind, long Id) _dragPointer;
     private bool _isVertical;
     private PointF64 _dragStart;
-    private double _dragOffset;
-    private double _dragRatio;
+
+    // Where the thumb was in its track, and how far it goes with the pointer.
+    private double _dragThumb;
+    private double _dragScale;
 
     // The finger that can scroll, and the scroll viewer when it does.
     private long _finger;
@@ -52,19 +63,33 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         InputEventKind.PointerPressed => Press(input, now),
         InputEventKind.PointerMoved => Move(input, now),
         InputEventKind.PointerReleased => Release(input, now),
-        InputEventKind.PointerCanceled => Cancel(),
+        InputEventKind.PointerCanceled => Cancel(input),
         _ => false,
     };
 
     /// <inheritdoc/>
     public override bool Cancel()
     {
-        if (_panned != 0 && Find(_panned, out var scroll, out var index))
+        LetGo(ref _wheeled);
+        LetGo(ref _panned);
+        (_isTouched, _dragged, _isDown) = (false, 0, false);
+        return false;
+    }
+
+    /// <summary>The system has taken one pointer away. Another one goes on.</summary>
+    private bool Cancel(in InputEvent input)
+    {
+        if ((input.PointerKind, input.PointerId) == _dragPointer)
         {
-            GoBack(ref clock.Scrolls[index], scroll, ApplicationInfo.GetTime(view.TimeProvider));
+            _dragged = 0;
         }
 
-        (_wheeled, _dragged, _panned, _isDown) = (0, 0, 0, false);
+        if (_isDown && IsFinger(input))
+        {
+            LetGo(ref _panned);
+            _isDown = false;
+        }
+
         return false;
     }
 
@@ -80,40 +105,45 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         var (x, y) = input.Modifiers == KeyModifiers.Shift && delta.X == 0 ? (delta.Y, 0) : (delta.X, delta.Y);
         Span<int> found = stackalloc int[MaxDepth];
         found = found[..view.Scenes.Shown.FindScrolls(input.Position, found)];
-        if (now - _lastWheel > s_pause || !found.Contains(_wheeled))
+        var isTouching = delta is { Source: ScrollSource.Fingers, Phase: ScrollPhase.Touching };
+        var goesOn = _isTouched ? delta.Phase != ScrollPhase.Unknown : now - _lastWheel <= s_pause && found.Contains(_wheeled);
+        if (!goesOn || !Find(_wheeled, out var scroll, out var index) || !scroll.IsEnabled)
         {
-            _wheeled = 0;
+            LetGo(ref _wheeled);
         }
 
-        _lastWheel = now;
+        (_lastWheel, _isTouched) = (now, isTouching);
         if (delta.Phase == ScrollPhase.Ended)
         {
-            var ended = _wheeled;
-            _wheeled = 0;
-            if (Find(ended, out var last, out var lastIndex))
-            {
-                GoBack(ref clock.Scrolls[lastIndex], last, now);
-                return true;
-            }
-
-            return false;
+            var hasScrolled = _wheeled != 0;
+            LetGo(ref _wheeled);
+            return hasScrolled;
         }
 
-        var isTouching = delta is { Source: ScrollSource.Fingers, Phase: ScrollPhase.Touching };
         if (_wheeled == 0 && !Choose(found, x, y, isTouching, out _wheeled))
         {
             return false;
         }
 
-        if (!Find(_wheeled, out var scroll, out var index))
+        if (!Find(_wheeled, out scroll, out index))
         {
             return false;
+        }
+
+        ref var place = ref clock.Scrolls[index];
+        if (!isTouching && place.IsHeld && ScrollPlaces.Clamp(place.Target, scroll.Max) != place.Target)
+        {
+            GoBack(ref place, scroll);
+            if (delta.Phase == ScrollPhase.Gliding)
+            {
+                // The speed of the fingers does not hold it there.
+                return true;
+            }
         }
 
         // Fingers on a touch pad give many small parts of a step, and the content follows them at once. A wheel jumps, so the content needs a way.
         var hasSteps = delta.Source == ScrollSource.Wheel || (delta.Source == ScrollSource.Unknown && Math.Floor(x) == x && Math.Floor(y) == y);
         var way = new PointF64((scroll.IsRightToLeft ? -x : x) * scroll.Step, y * scroll.Step);
-        ref var place = ref clock.Scrolls[index];
         if (hasSteps && scroll.StepDuration > TimeSpan.Zero)
         {
             Tell(scroll, place, ScrollPlaces.Go(ref place, scroll, new PointF64(place.RawX + way.X, place.RawY + way.Y), scroll.StepDuration, clock.Time, GetEarliest(now)));
@@ -139,7 +169,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         var elastic = 0;
         foreach (var candidate in found)
         {
-            if (way == 0 || !Find(candidate, out var scroll, out var index))
+            if (way == 0 || !Find(candidate, out var scroll, out var index) || !scroll.IsEnabled)
             {
                 continue;
             }
@@ -179,7 +209,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
             }
         }
 
-        if (input.PointerKind == PointerKind.Touch && !_isDown)
+        if (input.PointerKind == PointerKind.Touch && (!_isDown || IsFinger(input)))
         {
             (_isDown, _finger, _panned, _lastPlace, _lastTime, _speed) = (true, input.PointerId, 0, input.Position, now, default);
             Span<int> found = stackalloc int[MaxDepth];
@@ -201,7 +231,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
     private void PressBar(in InputEvent input, in SceneScroll scroll, bool isVertical, in SceneHit hit, TimeSpan now)
     {
         var index = clock.Scrolls.IndexOf(scroll.Number);
-        if (index < 0)
+        if (index < 0 || !scroll.IsEnabled)
         {
             return;
         }
@@ -229,9 +259,9 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
         if (ratio > 0)
         {
-            (_dragged, _isVertical, _dragStart, _dragOffset) = (scroll.Number, isVertical, input.Position, offset);
+            (_dragged, _isVertical, _dragStart, _dragThumb) = (scroll.Number, isVertical, input.Position, offset * ratio);
             _dragPointer = (input.PointerKind, input.PointerId);
-            _dragRatio = ratio * hit.Scale * (isMirrored ? -1 : 1);
+            _dragScale = hit.Scale * (isMirrored ? -1 : 1);
         }
     }
 
@@ -243,7 +273,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
             return true;
         }
 
-        if (!_isDown || input.PointerKind != PointerKind.Touch || input.PointerId != _finger)
+        if (!_isDown || !IsFinger(input))
         {
             return false;
         }
@@ -251,7 +281,8 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         var (x, y) = (_lastPlace.X - input.Position.X, _lastPlace.Y - input.Position.Y);
         if (_panned == 0)
         {
-            if (Math.Max(Math.Abs(x), Math.Abs(y)) < PanDistance)
+            var distance = Math.Max(Math.Abs(x), Math.Abs(y));
+            if (distance < PanDistance)
             {
                 return false;
             }
@@ -267,28 +298,48 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
             // What it has pressed hears that this is no click.
             ui.Post(new UIMessage(view, UIMessageKind.Input) { Input = input with { Kind = InputEventKind.PointerCanceled } });
-            (_lastPlace, _lastTime) = (input.Position, now);
-            return true;
+            clock.Scrolls[clock.Scrolls.IndexOf(_panned)].IsHeld = true;
+
+            // The way until it was clear that it scrolls is not a part of it.
+            var part = 1 - (PanDistance / distance);
+            (x, y) = (x * part, y * part);
         }
 
-        if (Find(_panned, out var scroll, out var index))
+        if (FindHeld(out var scroll, out var index))
         {
             var seconds = (now - _lastTime).TotalSeconds;
             if (seconds > 0)
             {
                 // The speed of the last moments counts more than that of one event.
                 var part = 1 - Math.Exp(-seconds / .03);
-                _speed = new PointF64(_speed.X + (((x / seconds) - _speed.X) * part), _speed.Y + (((y / seconds) - _speed.Y) * part));
+                _speed = new PointF64(_speed.X + ((GetSpeed(x) - _speed.X) * part), _speed.Y + ((GetSpeed(y) - _speed.Y) * part));
                 _lastTime = now;
             }
 
             _lastPlace = input.Position;
             ref var place = ref clock.Scrolls[index];
             Tell(scroll, place, ScrollPlaces.Move(ref place, scroll, new PointF64(scroll.IsRightToLeft ? -x : x, y), isElastic: true));
+
+            double GetSpeed(double way) => Math.Clamp(way / seconds, -MaxSpeed, MaxSpeed);
         }
 
         return true;
     }
+
+    /// <summary>Finds what the finger scrolls. When it could not be used for a moment, the finger has lost it.</summary>
+    private bool FindHeld(out SceneScroll scroll, out int index)
+    {
+        if (Find(_panned, out scroll, out index) && scroll.IsEnabled && clock.Scrolls[index].IsHeld)
+        {
+            return true;
+        }
+
+        LetGo(ref _panned);
+        _panned = Gone;
+        return false;
+    }
+
+    private bool IsFinger(in InputEvent input) => input.PointerKind == PointerKind.Touch && input.PointerId == _finger;
 
     private bool Release(in InputEvent input, TimeSpan now)
     {
@@ -299,7 +350,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
             return false;
         }
 
-        if (!_isDown || input.PointerKind != PointerKind.Touch || input.PointerId != _finger)
+        if (!_isDown || !IsFinger(input))
         {
             return false;
         }
@@ -310,9 +361,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
             return false;
         }
 
-        var number = _panned;
-        _panned = 0;
-        if (Find(number, out var scroll, out var index))
+        if (FindHeld(out var scroll, out var index))
         {
             // A finger that has rested before it left throws nothing.
             var speed = now - _lastTime > TimeSpan.FromMilliseconds(60) || scroll.StepDuration == TimeSpan.Zero ? default : _speed;
@@ -321,6 +370,8 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
             Tell(scroll, place, ScrollPlaces.Throw(ref place, scroll, new PointF64(GetSpeed(isAcross ? -speed.X : speed.X), GetSpeed(speed.Y)), GlideTime, clock.Time, GetEarliest(now)));
         }
 
+        _panned = 0;
+
         return true;
 
         static double GetSpeed(double speed) => Math.Abs(speed) < MinSpeed ? 0 : speed;
@@ -328,31 +379,44 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
     private void Drag(in InputEvent input)
     {
-        if (!Find(_dragged, out var scroll, out var index))
+        if (!Find(_dragged, out var scroll, out var index) || !scroll.IsEnabled)
         {
             _dragged = 0;
             return;
         }
 
+        // The content and its thumb can have another size than at the start.
+        var ratio = _isVertical ? scroll.Vertical.GetRatio(scroll.Max.Y) : scroll.Horizontal.GetRatio(scroll.Max.X);
+        if (ratio <= 0)
+        {
+            return;
+        }
+
         ref var place = ref clock.Scrolls[index];
-        var way = (_isVertical ? input.Position.Y - _dragStart.Y : input.Position.X - _dragStart.X) / _dragRatio;
-        var target = _isVertical ? new PointF64(place.Target.X, _dragOffset + way) : new PointF64(_dragOffset + way, place.Target.Y);
+        var offset = (_dragThumb + ((_isVertical ? input.Position.Y - _dragStart.Y : input.Position.X - _dragStart.X) / _dragScale)) / ratio;
+        var target = _isVertical ? new PointF64(place.Target.X, offset) : new PointF64(offset, place.Target.Y);
         Tell(scroll, place, ScrollPlaces.Go(ref place, scroll, target, TimeSpan.Zero, clock.Time, clock.Time));
     }
 
-    /// <summary>What the fingers have pulled beyond the end goes back.</summary>
-    private void GoBack(ref ScrollPlace place, in SceneScroll scroll, TimeSpan now)
+    /// <summary>The fingers do not hold a scroll viewer any more.</summary>
+    private void LetGo(ref int number)
     {
-        if (place.IsElastic)
+        if (Find(number, out var scroll, out var index) && clock.Scrolls[index].IsHeld)
         {
-            Tell(scroll, place, ScrollPlaces.Throw(ref place, scroll, default, GlideTime, clock.Time, GetEarliest(now)));
+            GoBack(ref clock.Scrolls[index], scroll);
         }
+
+        number = 0;
     }
+
+    /// <summary>What the fingers have pulled beyond the end goes back.</summary>
+    private void GoBack(ref ScrollPlace place, in SceneScroll scroll)
+        => Tell(scroll, place, ScrollPlaces.Throw(ref place, scroll, default, GlideTime, clock.Time, GetEarliest(ApplicationInfo.GetTime(view.TimeProvider))));
 
     private bool Find(int number, out SceneScroll scroll, out int index)
     {
         var scene = view.Scenes.Front;
-        var found = number == 0 ? 0 : scene.FindScroll(number);
+        var found = number <= 0 ? 0 : scene.FindScroll(number);
         scroll = found == 0 ? default : scene.Scrolls[found - 1];
         index = found == 0 ? -1 : clock.Scrolls.IndexOf(number);
         return index >= 0;
@@ -367,7 +431,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         if (isOther)
         {
             var target = place.Target;
-            view.Motions.Tell(ui, view, scroll.Number, place.Version, new PointF64(Math.Clamp(target.X, 0, scroll.Max.X), Math.Clamp(target.Y, 0, scroll.Max.Y)));
+            view.Motions.Tell(ui, view, scroll.Number, place.Version, ScrollPlaces.Clamp(target, scroll.Max));
         }
     }
 }

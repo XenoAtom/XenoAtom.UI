@@ -143,6 +143,9 @@ public readonly record struct MotionCurve
     /// <summary>Gets the same way to another place: each moment is as far from the target as before.</summary>
     internal MotionCurve MoveTo(double target) => new(_kind, _way, target, _push, _rate, _swing, Start, End);
 
+    /// <summary>Gets the same way at a later time.</summary>
+    internal MotionCurve Delay(TimeSpan time) => _kind == Kind.Rest ? this : new(_kind, _way, Target, _push, _rate, _swing, Start + time, AddTime(End, time));
+
     /// <summary>Gets where it is at a moment.</summary>
     /// <param name="time">The moment, on the clock of <see cref="Start"/>.</param>
     /// <returns>The place and the speed.</returns>
@@ -195,7 +198,7 @@ public readonly record struct MotionCurve
         var isAtTarget = way == 0 && speed == 0;
         return isAtTarget || duration == TimeSpan.Zero || !double.IsFinite(way)
             ? Rest(target)
-            : new MotionCurve(kind, way, target, speed, 1 / duration.TotalSeconds, 0, start, Add(start, duration.TotalSeconds));
+            : new MotionCurve(kind, way, target, speed, 1 / duration.TotalSeconds, 0, start, AddTime(start, duration));
     }
 
     /// <summary>Finds a time from which on a spring stays within the tolerance.</summary>
@@ -230,6 +233,8 @@ public readonly record struct MotionCurve
         // For a strong bounce the height of its waves is the better limit.
         return swing > 0 ? Math.Min(time, Math.Max(0, (Math.Log(Math.Sqrt((way * way) + (push / swing * (push / swing)))) - Math.Log(tolerance)) / rate)) : time;
     }
+
+    private static TimeSpan AddTime(TimeSpan start, TimeSpan duration) => start > TimeSpan.MaxValue - duration ? TimeSpan.MaxValue : start + duration;
 
     private static TimeSpan Add(TimeSpan start, double seconds)
     {

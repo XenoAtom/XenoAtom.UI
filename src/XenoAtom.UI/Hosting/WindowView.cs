@@ -314,6 +314,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Input(in InputEvent input)
     {
+        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
+        {
+            // A driver can be wrong, and nothing can be at such a place.
+            return;
+        }
+
         if (!input.IsPointer)
         {
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = input });
@@ -325,7 +331,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);
         }
 
-        if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
+        if (_window.IsBlocked)
+        {
+            // Only the window that must be closed first scrolls.
+            _scrollInput?.Cancel();
+        }
+        else if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
         {
             return;
         }
@@ -405,7 +416,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _frame.Clear();
             var hasMoved = IsMoving || _isScrolled;
             _isScrolled = false;
-            var isMoving = MoveTo(scene, GetFrameTime());
+            var frameTime = GetFrameTime();
+            _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
+            var isMoving = MoveTo(scene, frameTime);
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
@@ -445,6 +458,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
+                _clock.Scrolls.MarkShown();
                 if (isAwaited && !canTellShown)
                 {
                     TellSeen(awaited, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
@@ -454,7 +468,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
             else
             {
-                // Nobody has seen it, so nothing has started with it.
+                // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
+                _isScrolled = hasMoved || isMoving;
                 motions.Restore(_clock);
             }
 

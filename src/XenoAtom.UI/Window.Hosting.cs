@@ -16,6 +16,7 @@ public partial class Window
     // What the system has said last, and not what the application has asked for: a system can refuse to minimize a window.
     private bool _isHidden;
     private bool _isAsking;
+    private volatile bool _isBlocked;
     private Window? _owner;
 
     // What the content needs, and the size for which the platform has not answered yet.
@@ -229,6 +230,12 @@ public partial class Window
             }
         }
     }
+
+    /// <summary>Gets whether the user must close another window before this one can be used. The window thread reads it.</summary>
+    internal bool IsBlocked => _isBlocked;
+
+    /// <summary>A window has come or gone.</summary>
+    internal void UpdateBlocked() => _isBlocked = GetModalWindow() is not null;
 
     /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
     private Window? GetModalWindow()
