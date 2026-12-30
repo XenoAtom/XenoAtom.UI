@@ -128,18 +128,19 @@ internal sealed class PictureDrawing
             CoveredBy = SnapshotBuilder.FindOver(target, seen)?.GetNodeRef() ?? default,
             IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !surface.Contains(whole)),
         };
-        return new PictureDrawing(Record(window, scene, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);
+        return new PictureDrawing(Record(window, scene, scale, request), start, new Size32((int)width, (int)height), options, result);
     }
 
     /// <summary>Copies the pictures of a scene. The window uses their memory again for the next one.</summary>
-    private static Picture Record(Window window, Scene scene, double scale, bool showNumbers, bool showSecrets)
+    private static Picture Record(Window window, Scene scene, double scale, in PictureRequest request)
     {
         var recorder = new PictureRecorder();
-        var seen = showSecrets ? scene : scene.Covered ?? scene;
+        var seen = request.ShowSecrets ? scene : scene.Covered ?? scene;
+        seen.RestsPulses = request.RestsPulses;
         seen.Resolve(window.Motions.LookAtAll());
         seen.DrawTo(recorder);
 
-        if (showNumbers)
+        if (request.ShowNumbers)
         {
             AddNumbers(recorder, window, scale);
         }
@@ -174,8 +175,8 @@ internal sealed class PictureDrawing
     /// <summary>Gets whether something of a secret can be in a scene that was just made.</summary>
     /// <param name="scene">The scene.</param>
     /// <param name="window">The window.</param>
-    /// <param name="aroundSecrets">The <see cref="Scene.AroundSecrets"/> of the scene before. It gets those of this one.</param>
-    public static bool HasSecret(Scene scene, Window window, ref HashSet<int> aroundSecrets)
+    /// <param name="aroundSecrets">The <see cref="Scene.AroundSecrets"/> of the scene before, or <see langword="null"/> when nobody knows them. It gets those of this one.</param>
+    public static bool HasSecret(Scene scene, Window window, ref HashSet<int>? aroundSecrets)
     {
         aroundSecrets = FindAroundSecrets(scene, window, aroundSecrets, out _, out _);
         return aroundSecrets.Count > 0;

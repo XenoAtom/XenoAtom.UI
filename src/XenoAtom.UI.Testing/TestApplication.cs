@@ -46,6 +46,10 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly ITestRunner _runner;
     private readonly SynchronizationContext? _context;
     private readonly SecretWatch _secrets;
+    private readonly AppInspector? _inspector;
+
+    // An application in the catch of another exception has not failed because of it.
+    private readonly nint _outerException = Marshal.GetExceptionPointers();
     private readonly TestRecorder? _recorder;
     private readonly string? _recordFolder;
     private readonly Action _turn;
@@ -98,6 +102,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             SynchronizationContext.SetSynchronizationContext(outer);
             Application = Application.Current;
             _secrets = new SecretWatch(Application);
+            _inspector = Inspector;
             _recordFolder = options.RecordFolder;
             _recorder = new TestRecorder(this, _platform, _clock, options.RecordsChanges);
             Turn();
@@ -168,7 +173,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <remarks>
     /// It clicks, drags, scrolls, writes, presses keys, acts as a screen reader, changes the window and lets time go by. After it, no exception has come, the
     /// application rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something fails, the message
-    /// has the shortest list of actions that still shows it.
+    /// has a short list of actions that still shows it: none of them can be left out.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
@@ -179,7 +184,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <param name="create">Creates the window, each time with a new model. Give it one without real files or a real network.</param>
     /// <param name="seed">Chooses the actions. The same number gives the same ones.</param>
     /// <param name="actions">The number of actions.</param>
-    /// <param name="options">How it runs. With <see cref="TestOptions.RecordFolder"/>, the shortest list leaves a record.</param>
+    /// <param name="options">How it runs. With <see cref="TestOptions.RecordFolder"/>, the short list leaves a record.</param>
     /// <inheritdoc cref="Explore(Func{Window}, int, int)" path="/remarks"/>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
@@ -189,7 +194,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfNegative(actions);
-        Explorer.Run(create, options, seed, actions);
+        Explorer.Run(create, options, seed, actions, looksAtFocus: true);
     }
 
     /// <summary>Finds the only window with a title.</summary>
@@ -661,9 +666,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return _recorder!.Write(folder, "The test has asked for it.");
     }
 
-    /// <summary>Gets whether something of a secret can be seen in a window.</summary>
-    internal bool HasSecret(Window window)
-        => _secrets.HasSecret(window) || NodeQuery.Capture(this, Inspector.GetNode(window), SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret);
+    /// <summary>Gets the last frame of a window, or <see langword="null"/> when something of a secret can be in it.</summary>
+    /// <remarks>It makes no turn, so the answer is for this frame. A visual can also have become a secret since it was drawn.</remarks>
+    internal Bitmap? CaptureFrame(TestPlatform.PlatformWindow window)
+    {
+        var hasSecret = window.HasSecret
+            || (window.Window is { Application: not null } open && NodeQuery.Capture(this, Inspector.GetNode(open), SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret));
+        return hasSecret ? null : window.Capture();
+    }
 
     internal override NodeRef GetTarget() => default;
 
@@ -765,9 +775,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Turn();
     }
 
-    Bitmap ITestDriver.Capture(NodeRef window) => FindPlatformWindow(window).Capture();
-
-    bool ITestDriver.HasSecret(NodeRef window) => HasSecret((Window)Inspector.GetVisual(window)!);
+    Bitmap? ITestDriver.Capture(NodeRef window) => CaptureFrame(FindPlatformWindow(window));
 
     PictureResult ITestDriver.Render(in PictureRequest request)
     {
@@ -778,7 +786,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <summary>When an exception leaves the using statement of the application, the test has failed.</summary>
     private void SaveRecordOfFailure()
     {
-        if (_recorder is null || _recordFolder is null || Marshal.GetExceptionPointers() == 0)
+        // What the window thread does now can fail too.
+        var exception = Marshal.GetExceptionPointers();
+        _platform.CanLook(TimeSpan.FromSeconds(1));
+        var hasFailed = (exception != 0 && exception != _outerException) || _runner.HasFailed;
+        if (_recorder is null || _recordFolder is null || !hasFailed)
         {
             return;
         }
@@ -788,10 +800,10 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             // The message of the exception can have a secret in it, and the output of the test has it anyway.
             Console.WriteLine($"XenoAtom.UI: the record of the failure is in {_recorder.Write(_recordFolder, "An exception has ended the test. The output of the test has its message.")}");
         }
-        catch (Exception exception)
+        catch (Exception failure)
         {
-            // The failure of the test is more important.
-            Console.WriteLine($"XenoAtom.UI: there is no record of the failure: {exception.Message}");
+            // The one of the test is more important.
+            Console.WriteLine($"XenoAtom.UI: there is no record of the failure: {failure.Message}");
         }
     }
 
@@ -884,7 +896,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     }
 
     /// <summary>The window thread tells its bytes each time it rests, and it does at the start and at the end of a turn.</summary>
-    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0), _runner.AllocatedByWindowThread);
+    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0) - (_inspector?.AllocatedForScenes ?? 0), _runner.AllocatedByWindowThread);
 
     private TimeSpan? GetNextDeadline()
     {

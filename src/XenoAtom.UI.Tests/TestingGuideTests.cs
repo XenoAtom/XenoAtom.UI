@@ -67,10 +67,12 @@ public sealed class TestingGuideTests
         {
             var host = new AsyncState<string>(_ => answer.Task);
             var line = new Computed<string>(() => host.Value.TryGetValue(out var name) ? name : "Loading…");
-            return new Window("Test") { Content = new TextBlock(() => line.Value) { Name = "Host" } };
+            var isThere = new Computed<bool>(() => host.Value.TryGetValue(out _));
+            return new Window("Test") { Content = new VStack(new TextBlock(() => line.Value) { Name = "Host" }, new TextBlock(() => isThere.Value ? "yes" : "no") { Name = "IsThere" }) };
         });
         var failure = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => app.Exists(Role.Text, "melody"), TimeSpan.Zero));
         Assert.Contains("These still load:\n  AsyncState<String>.Value, read by TextBlock \"Host\"", failure.Message);
+        Assert.Contains("read by TextBlock \"IsThere\"", failure.Message);
         answer.SetResult("melody");
         app.Turn();
         failure = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => false, TimeSpan.Zero));

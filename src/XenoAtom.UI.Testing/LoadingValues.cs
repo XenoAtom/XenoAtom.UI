@@ -12,6 +12,9 @@ namespace XenoAtom.UI.Testing;
 /// <summary>Finds what an application still waits for: each <c>AsyncState</c> that a visual reads and that has no result yet.</summary>
 internal static class LoadingValues
 {
+    // Behind a visual are seldom more than some.
+    private const int MostValues = 10_000;
+
     /// <summary>Describes them.</summary>
     /// <returns>Such as <c>AsyncState&lt;String&gt;.Value, read by TextBlock</c>. No value is in it.</returns>
     public static IReadOnlyList<string> Find(Application application)
@@ -30,13 +33,10 @@ internal static class LoadingValues
 
         void Visit(Visual visual)
         {
+            var seen = new HashSet<Binding>();
             foreach (var read in visual.GetRuns().SelectMany(ReactiveInspector.GetReads))
             {
-                Add(read, visual);
-                foreach (var behind in SecretValues.GetBehind(read))
-                {
-                    Add(behind, visual);
-                }
+                Follow(read, visual, seen);
             }
 
             foreach (var child in visual.UntrackedChildren)
@@ -45,11 +45,21 @@ internal static class LoadingValues
             }
         }
 
-        void Add(Binding value, Visual reader)
+        void Follow(Binding value, Visual reader, HashSet<Binding> seen)
         {
+            if (!seen.Add(value) || seen.Count > MostValues)
+            {
+                return;
+            }
+
             if (ReactiveInspector.TryGetValue(value, out var now) && now is IUnion { Value: Loading })
             {
-                found.Add($"{SourceReader.GetName(value)}, read by {reader}");
+                found.Add($"{SourceReader.GetName(value)}, read by {(SnapshotBuilder.IsSecret(reader) ? "something in a secret" : reader)}");
+            }
+
+            foreach (var source in SecretValues.GetSources(value))
+            {
+                Follow(source, reader, seen);
             }
         }
     }

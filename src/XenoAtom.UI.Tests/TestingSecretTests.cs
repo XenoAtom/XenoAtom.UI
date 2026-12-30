@@ -107,6 +107,9 @@ public sealed class TestingSecretTests
         var probe = new Probe(20, 20);
         using var app = TestApplication.Show(new Field(probe));
         var value = 0;
+
+        // From a picture on, the inspector keeps each scene too.
+        app.Capture();
         Assert.AreEqual(0, app.Allocations(() =>
         {
             probe.Fill = ++value % 2 == 0 ? ThemeColor.Ink : ThemeColor.Signal;

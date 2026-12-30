@@ -13,7 +13,7 @@ using XenoAtom.UI.Inspection;
 namespace XenoAtom.UI.Testing;
 
 /// <summary>Uses an application as a person does who tries everything, and looks after it for what is wrong in each application.</summary>
-internal sealed class Explorer(TestApplication app)
+internal sealed class Explorer(TestApplication app, bool looksAtFocus)
 {
     // An update that was forgotten shows only in the picture then, and this costs more than all the rest.
     private const int StepsPerCheck = 8;
@@ -33,24 +33,30 @@ internal sealed class Explorer(TestApplication app)
 
     private static readonly SemanticActions[] s_actions = [.. Enum.GetValues<SemanticActions>().Where(static action => action != SemanticActions.None)];
 
-    /// <summary>Plays random actions, and fails with the shortest list that still shows the failure.</summary>
-    public static void Run(Func<Window> create, TestOptions options, int seed, int count)
+    /// <summary>Plays random actions, and fails with a short list that still shows the failure.</summary>
+    /// <param name="create">Creates the window.</param>
+    /// <param name="options">How the application runs.</param>
+    /// <param name="seed">Chooses the actions.</param>
+    /// <param name="count">The number of actions.</param>
+    /// <param name="looksAtFocus">Whether it is a failure when nobody can see the keyboard after Tab.</param>
+    public static void Run(Func<Window> create, TestOptions options, int seed, int count, bool looksAtFocus)
     {
         var actions = RandomAction.Create(new Random(seed), count);
-        if (Play(create, options, actions, StepsPerCheck) is not { } failure)
+        if (Play(create, looksAtFocus, options, actions, StepsPerCheck) is not { } failure)
         {
             return;
         }
 
         var start = Stopwatch.GetTimestamp();
         actions = actions[..failure.Steps.Count];
-        var isRepeated = Play(create, options, actions, int.MaxValue) is not null;
+        var isRepeated = Play(create, looksAtFocus, options, actions, int.MaxValue) is { } second && second.Kind == failure.Kind;
         if (isRepeated)
         {
-            actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && Play(create, options, fewer, int.MaxValue) is not null);
+            // Without some actions, another failure can come. It is not the one to tell.
+            actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && Play(create, looksAtFocus, options, fewer, int.MaxValue) is { } other && other.Kind == failure.Kind);
 
             // The last time with all that a record can have.
-            failure = Play(create, options with { RecordsChanges = options.RecordFolder is not null }, actions, int.MaxValue) ?? failure;
+            failure = Play(create, looksAtFocus, options with { RecordsChanges = options.RecordFolder is not null }, actions, int.MaxValue) ?? failure;
         }
 
         var text = new StringBuilder();
@@ -75,13 +81,13 @@ internal sealed class Explorer(TestApplication app)
 
     /// <summary>Plays actions in a new application.</summary>
     /// <returns>What has failed, or <see langword="null"/>.</returns>
-    private static Failure? Play(Func<Window> create, TestOptions options, List<RandomAction> actions, int stepsPerCheck)
+    private static Failure? Play(Func<Window> create, bool looksAtFocus, TestOptions options, List<RandomAction> actions, int stepsPerCheck)
     {
         var steps = new List<string>();
         using var app = new TestApplication(create, options with { RecordFolder = null });
         try
         {
-            var explorer = new Explorer(app);
+            var explorer = new Explorer(app, looksAtFocus);
             explorer.VerifyRest();
             explorer.VerifyLayout();
             for (var i = 0; i < actions.Count && app.IsRunning; i++)
@@ -183,8 +189,18 @@ internal sealed class Explorer(TestApplication app)
         }
     }
 
-    private void PressKey(Window window, RandomAction action, List<string> steps)
+    private void PressKey(Window chosen, RandomAction action, List<string> steps)
     {
+        // The system gives keys to the active window. To use another one, a person goes there first.
+        var windows = app.Application.Windows;
+        if (windows.Count > 1 && !chosen.IsActive)
+        {
+            steps.Add($"work with the window \"{chosen.Title}\"");
+            ((ITestDriver)app).Activate(app.Inspector.GetNode(chosen));
+            return;
+        }
+
+        var window = chosen;
         if (app.TextInput is not null && action.What % 3 == 0)
         {
             var text = s_texts[action.Value % s_texts.Length].ReplaceLineEndings("");
@@ -202,23 +218,24 @@ internal sealed class Explorer(TestApplication app)
         var key = s_keys[action.What % s_keys.Length];
         var modifiers = s_modifiers[action.Value % s_modifiers.Length];
         steps.Add($"press {(modifiers == KeyModifiers.None ? "" : $"{modifiers} and ")}{key}");
-        var before = window.FocusedVisual;
-        Visual? hidden = null;
+        var (before, picture) = (window.FocusedVisual, key == Key.Tab ? Draw(window) : null);
         Send(window, new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
-        if (key == Key.Tab && window.FocusedVisual is { } visual && visual != before)
+        var focused = key == Key.Tab && window.FocusedVisual is { } visual && visual != before ? visual : null;
+        Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+        if (focused is null || !focused.IsFocused || !looksAtFocus)
         {
-            // It can have to scroll there first.
-            hidden = IsSeen(visual) ? null : visual;
+            return;
         }
 
-        Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
-        if (hidden is { IsFocused: true })
+        if (!IsSeen(focused) || !HasChanged(window, picture, focused, before))
         {
+            // It can have to scroll there first, or a popup still fades in around it or fades out over it.
             app.Advance(TimeSpan.FromSeconds(1));
-            if (hidden.IsFocused && !IsSeen(hidden))
-            {
-                throw new TestFailedException($"Tab has given the keyboard to {hidden}, and nobody can see it. The tree:\n{app.GetTree()}");
-            }
+        }
+
+        if (focused.IsFocused && (!IsSeen(focused) || !HasChanged(window, picture, focused, before)))
+        {
+            throw new TestFailedException($"Tab has given the keyboard to {focused}, and nobody can see it. The tree:\n{app.GetTree()}");
         }
     }
 
@@ -272,9 +289,10 @@ internal sealed class Explorer(TestApplication app)
                 driver.ChangeState(target, WindowState.Active);
                 break;
             default:
-                app.System.IsDark = action.Value % 2 == 0;
-                app.System.TextScale = 1 + (action.Value % 3 * .5);
-                steps.Add(Invariant($"the system is {(app.System.IsDark == true ? "dark" : "light")}, with texts of {app.System.TextScale * 100} %"));
+                var (isDark, textScale) = (action.Value % 2 == 0, 1 + (action.Value % 3 * .5));
+                steps.Add(Invariant($"the system is {(isDark ? "dark" : "light")}, with texts of {textScale * 100} %"));
+                app.System.IsDark = isDark;
+                app.System.TextScale = textScale;
                 break;
         }
     }
@@ -323,6 +341,42 @@ internal sealed class Explorer(TestApplication app)
     private static bool IsSeen(Visual visual)
         => visual.IsEffectivelyVisible && visual.IsEffectivelyEnabled && SnapshotBuilder.GetVisibleBounds(visual) is { Width: > 0, Height: > 0 };
 
+    /// <summary>Gets whether something is drawn in another way where a visual is now. Something else can lie over it, and then nothing changes.</summary>
+    /// <param name="window">The window.</param>
+    /// <param name="before">What was there before.</param>
+    /// <param name="visual">The visual that has the keyboard now.</param>
+    /// <param name="last">The one that had it. Its mark is gone, and this says nothing about the new one.</param>
+    private bool HasChanged(Window window, Bitmap? before, Visual visual, Visual? last)
+    {
+        var bounds = SnapshotBuilder.GetVisibleBounds(visual).Inflate(PictureRequest.DefaultPadding);
+        if (before is null || !window.Bounds.Contains(SnapshotBuilder.GetVisibleBounds(visual)) || Draw(window) is not { } after || after.Size != before.Size)
+        {
+            // It is in a popup with a window of its own.
+            return true;
+        }
+
+        var old = last is { Window: not null } && !last.IsSelfOrAround(visual) && !visual.IsSelfOrAround(last) ? SnapshotBuilder.GetVisibleBounds(last).Inflate(PictureRequest.DefaultPadding) : default;
+        var bytesPerPixel = after.Pixels.Length / (after.Size.Width * after.Size.Height);
+        for (var y = Math.Max(0, (int)(bounds.Top * window.Scale)); y < Math.Min(after.Size.Height, bounds.Bottom * window.Scale); y++)
+        {
+            var one = before.GetRow(y);
+            var other = after.GetRow(y);
+            for (var x = Math.Max(0, (int)(bounds.Left * window.Scale)); x < Math.Min(after.Size.Width, bounds.Right * window.Scale); x++)
+            {
+                if (!one.Slice(x * bytesPerPixel, bytesPerPixel).SequenceEqual(other.Slice(x * bytesPerPixel, bytesPerPixel)) && !old.Contains(new PointF64((x + .5) / window.Scale, (y + .5) / window.Scale)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Draws a window as it is now. A caret begins to blink again when it is drawn again, so it is always there.</summary>
+    private Bitmap? Draw(Window window)
+        => app.Inspector.Render(new PictureRequest { Target = app.Inspector.GetNode(window), ShowSecrets = true, RestsPulses = true }).Bitmap;
+
     /// <summary>Lays out and draws everything again. When this changes something, an update was forgotten before.</summary>
     private void VerifyLayout()
     {
@@ -361,14 +415,15 @@ internal sealed class Explorer(TestApplication app)
             text.Append(' ', depth * 2).Append(CultureInfo.InvariantCulture, $"{visual} at {position} with {size}").Append('\n');
         }
 
-        // Where something is on its way depends on the frame, and a caret begins to blink again when it is drawn again.
-        var isMoving = app.Platform.NextFrame is not null || IsBlinking(window.View) || window.Layers.Any(static layer => IsBlinking(layer.View));
-        return (text.ToString(), isMoving ? null : app.Inspector.Render(new PictureRequest { Target = node, ShowSecrets = true }).Bitmap);
+        // Where something is on its way depends on the frame.
+        return (text.ToString(), app.Platform.IsMoving(window) ? null : Draw(window));
     }
-
-    private static bool IsBlinking(WindowView? view) => view is not null && view.Scenes.Front.NextPulse < TimeSpan.MaxValue;
 
     private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
 
-    private sealed record Failure(List<string> Steps, Exception Exception, string? Record);
+    private sealed record Failure(List<string> Steps, Exception Exception, string? Record)
+    {
+        /// <summary>Gets what makes two failures the same: what is wrong, or the exception and its place in the code.</summary>
+        public string Kind { get; } = Exception is TestFailedException ? Exception.Message.Split(". ")[0] : $"{Exception.GetType()} {Exception.StackTrace?.Split('\n')[0]}";
+    }
 }

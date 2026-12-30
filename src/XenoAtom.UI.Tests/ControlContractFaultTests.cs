@@ -47,16 +47,16 @@ public sealed partial class ControlContractFaultTests
     }
 
     [TestMethod]
-    [DataRow(Fault.NoRole, "Meaning: It can have the keyboard, and has no role")]
+    [DataRow(Fault.NoRole, "Meaning: The pointer can use it, and it has no role")]
     [DataRow(Fault.NoName, "Meaning: Switch has no name")]
     [DataRow(Fault.NoToggle, "Meaning: The role Switch has to say whether it is on")]
     [DataRow(Fault.NoFocus, "Tab: The pointer can use it, and Tab does not come to it")]
     [DataRow(Fault.TrapsTab, "Tab: Tab does not come out of it")]
     [DataRow(Fault.UsesEscape, "FreeKeys: It uses Escape")]
     [DataRow(Fault.UsesUnknownKeys, "FreeKeys: It uses Control+J")]
-    [DataRow(Fault.NoSpace, "Actions: Space does not turn it on or off")]
-    [DataRow(Fault.RepeatedKeyPressesAgain, "Actions: Space, held down, does not turn it on or off")]
-    [DataRow(Fault.ToolDoesNothing, "Actions: Toggle of a screen reader does not turn it on or off")]
+    [DataRow(Fault.NoSpace, "Actions: After Space it is not turned on or off")]
+    [DataRow(Fault.RepeatedKeyPressesAgain, "Actions: After Space, held down it is not turned on or off")]
+    [DataRow(Fault.ToolDoesNothing, "Actions: After Toggle of a screen reader it is not turned on or off")]
     [DataRow(Fault.ActsOnPress, "CanceledPress: It acts after a press although it was removed")]
     [DataRow(Fault.StaysPressed, "CanceledPress: It stays pressed after it was removed")]
     [DataRow(Fault.ActsWhenDisabled, "Disabled: Its value changes although it is disabled")]
@@ -88,6 +88,49 @@ public sealed partial class ControlContractFaultTests
     }
 
     [TestMethod]
+    public void AControlOnlyForThePointer_IsFound()
+    {
+        // It says nothing of what it can do, so the other checks have no question to ask.
+        Assert.Contains("Meaning: The pointer can use it, and it has no role", Contract(static () => new Pad(_ => { })));
+        Assert.Contains("Meaning: The pointer can use it, and it has no role", Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static probe => new Pad(_ => probe.Acted()), s_quiet)).Message);
+    }
+
+    [TestMethod]
+    public void AFieldThatTakesNoText_IsFound()
+    {
+        var message = Contract(static () => new DeadField(Role.PasswordBox));
+        Assert.Contains("Meaning: A PasswordBox has to say that it is a secret", message);
+        Assert.Contains("Actions: The role PasswordBox takes no text from the keyboard", Contract(static () => new DeadField(Role.PasswordBox) { IsSecret = true }));
+        Assert.Contains("Actions: The role TextBox takes no text", Contract(static () => new DeadField(Role.TextBox)));
+    }
+
+    [TestMethod]
+    public void AToggleThatActsThreeTimes_IsFound()
+    {
+        var message = Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static probe => new Tripler(probe), s_quiet)).Message;
+        Assert.Contains("Actions: After a click it has acted 3 times, and not once", message);
+    }
+
+    [TestMethod]
+    public void WhatOnlyThePictureShows_IsMissedAfterReload()
+        => Assert.Contains("Reload: After hot reload it looks another way", Contract(static () => new Pager()));
+
+    [TestMethod]
+    public void ANewValueThatAllocates_IsFound()
+    {
+        var options = s_quiet with { Change = static visual => ((Hoarder)visual).Value++ };
+        Assert.Contains("Allocations: A new value allocates", Assert.ThrowsExactly<TestFailedException>(() => ControlContract.Verify(static () => new Hoarder(), options)).Message);
+    }
+
+    [TestMethod]
+    public void FieldsAndSliders_WithLimits_AreRight()
+    {
+        ControlContract.Verify(static () => new TextBox { Name = "Host", Text = "melody", IsReadOnly = true });
+        ControlContract.Verify(static () => new TextBox { Name = "Drive", MaxLength = 1 });
+        ControlContract.Verify(static () => new Knob(1) { Value = 10 });
+    }
+
+    [TestMethod]
     public void ACheckThatIsSkipped_DoesNotRun()
     {
         ControlContract.Verify(static () => new Lever(Fault.HidesFocus), new ContractOptions().Skip(ContractCheck.FocusIsSeen, "The test wants it so."));
@@ -105,6 +148,8 @@ public sealed partial class ControlContractFaultTests
     [TestMethod]
     public void ASecretThatIsTold_IsFound()
         => Assert.Contains("Secret: The tree shows its secret", Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Leaky(), s_quiet)).Message);
+
+    private static string Contract(Func<Visual> create) => Assert.ThrowsExactly<TestFailedException>(() => ControlContract.Verify(create, s_quiet)).Message;
 
     private static void Verify(Fault fault) => ControlContract.Verify(() => new Lever(fault), s_quiet);
 
@@ -382,4 +427,122 @@ public sealed partial class ControlContractFaultTests
         }
     }
 
+    /// <summary>Uses a press and tells nobody.</summary>
+    private sealed class Pad(Action<PointF64> pressed) : Visual
+    {
+        protected internal override bool IsPointerTarget => true;
+
+        protected internal override void OnPointerPressed(ref PointerEvent e)
+        {
+            pressed(e.Position);
+            e.IsHandled = true;
+        }
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+    }
+
+    /// <summary>A field that nobody can write in.</summary>
+    private sealed class DeadField : Visual
+    {
+        private readonly Role _role;
+
+        public DeadField(Role role) => (_role, Name) = (role, "Dead");
+
+        public bool IsSecret { get; init; }
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void Describe(ref Semantics semantics)
+        {
+            (semantics.Role, semantics.Value, semantics.IsSecret) = (_role, "text", IsSecret);
+            semantics.Actions |= SemanticActions.SetValue;
+        }
+
+        protected internal override bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.SetValue || base.OnAction(request);
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, IsFocused ? ThemeColor.Signal : ThemeColor.Well);
+    }
+
+    /// <summary>Turns three times, so in the end it is where it should be.</summary>
+    private sealed partial class Tripler : Visual
+    {
+        private readonly ActionProbe _probe;
+
+        public Tripler(ActionProbe probe) => (_probe, Name) = (probe, "Three");
+
+        [Bindable]
+        private partial bool IsOn { get; set; }
+
+        protected internal override bool IsPointerTarget => true;
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void Describe(ref Semantics semantics)
+        {
+            (semantics.Role, semantics.Toggle) = (Role.Switch, IsOn ? SemanticToggle.On : SemanticToggle.Off);
+            semantics.Actions |= SemanticActions.Toggle;
+        }
+
+        protected internal override bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.Toggle ? Turn() : base.OnAction(request);
+
+        protected internal override void OnPointerReleased(ref PointerEvent e) => Turn();
+
+        protected internal override void OnKeyDown(ref KeyEvent e) => e.IsHandled = e.Key == Key.Space && (e.IsRepeat || Turn());
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+
+        private bool Turn()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                IsOn = !IsOn;
+                _probe.Acted();
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Shows a page that it tells nobody.</summary>
+    private sealed partial class Pager : Visual
+    {
+        [Bindable]
+        private partial int Page { get; set; }
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.ScrollArea;
+
+        protected internal override void OnKeyDown(ref KeyEvent e)
+        {
+            if (e.Key == Key.PageDown)
+            {
+                (Page, e.IsHandled) = (Page + 1, true);
+            }
+        }
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(60, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(RectF64.FromSize(0, 0, 10 + (Page * 10), 20), IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+    }
+
+    /// <summary>Its value costs memory.</summary>
+    private sealed class Hoarder : Visual
+    {
+        public int Value
+        {
+            get;
+            set
+            {
+                field = value;
+                s_last = new byte[4096];
+            }
+        }
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+    }
 }

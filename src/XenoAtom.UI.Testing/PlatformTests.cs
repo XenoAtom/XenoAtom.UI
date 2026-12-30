@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -101,39 +102,41 @@ public static class PlatformTests
         test.Platform.Wake();
         test.Platform.Wait(mayBlock: true);
 
-        // An event of the system can end a wait too, and a busy computer can stop this thread for a while, but not in most rounds.
-        const int most = 5;
-        var counts = new int[3];
-        for (var round = 0; round < counts.Length; round++)
+        // An event of the system can end a wait too, and a busy computer can stop a thread for a while. So one round of several has to be right: the wait does
+        // not end by itself, and it ends soon after Wake.
+        const int mostRounds = 6;
+        var silence = TimeSpan.FromMilliseconds(100);
+        var soon = TimeSpan.FromMilliseconds(15);
+        var problem = "";
+        for (var round = 0; round < mostRounds; round++)
         {
-            var (isWoken, waits) = (false, 0);
+            var wokenAt = 0L;
             var waker = new Thread(() =>
             {
-                Thread.Sleep(30);
-
-                // Something has ended a wait already. Whoever never waits soon has more of them.
-                for (var i = 0; i < 20 && Volatile.Read(ref waits) is > 0 and <= most; i++)
-                {
-                    Thread.Sleep(10);
-                }
-
-                Volatile.Write(ref isWoken, true);
+                Thread.Sleep(silence);
+                Volatile.Write(ref wokenAt, Stopwatch.GetTimestamp());
                 test.Platform.Wake();
             }) { IsBackground = true };
             waker.Start();
-            while (!Volatile.Read(ref isWoken))
+            var waits = 0;
+            while (Volatile.Read(ref wokenAt) == 0)
             {
                 test.Platform.Wait(mayBlock: true);
-                Volatile.Write(ref waits, waits + 1);
+                waits++;
             }
 
+            var isLate = Stopwatch.GetElapsedTime(Volatile.Read(ref wokenAt)) > soon;
             waker.Join();
             test.Platform.Wait(mayBlock: false);
-            counts[round] = waits;
+            if (waits == 1 && !isLate)
+            {
+                return true;
+            }
+
+            problem = waits > 1 ? $"It has ended {waits - 1} times before." : "It has ended long after Wake.";
         }
 
-        Array.Sort(counts);
-        test.IsTrue(counts[1] <= most + 1, $"A wait lasts until something happens. It has ended {counts[1]} times before.");
+        test.IsTrue(false, $"A wait lasts until something happens, and Wake ends it. {problem}");
         return true;
     }
 

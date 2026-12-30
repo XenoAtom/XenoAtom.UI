@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -37,10 +38,31 @@ public sealed class StateSheetTests
     public void PasswordBox() => StateSheet.Capture(static () => new PasswordBox { Name = "Password", Width = 90 }, s_small with { States = [ControlState.Normal, new ControlState("Written", static (app, node) => node.Fill("example")), ControlState.Focused, ControlState.Disabled] }).Verify();
 
     [TestMethod]
+    public void ASheetThatFails_LeavesNothingBehind()
+    {
+        Assert.ThrowsExactly<NotSupportedException>(static () => StateSheet.Capture(static () => new Picky(), new StateSheetOptions { Themes = [Theme.Aubade], States = [ControlState.Normal] }));
+        using var next = TestApplication.Show("Next");
+    }
+
+    [TestMethod]
     public void ATextThatNobodyUses_HasOneState()
     {
         var one = StateSheet.Capture(static () => new TextBlock("Text"), new StateSheetOptions { Themes = [Theme.Nocturne], Densities = [Density.Regular] });
         var same = StateSheet.Capture(static () => new TextBlock("Text"), new StateSheetOptions { Themes = [Theme.Nocturne], Densities = [Density.Regular], States = [ControlState.Normal] });
         Assert.IsTrue(Inspection.BitmapComparison.Compare(one, same).IsEqual);
+    }
+
+    /// <summary>Cannot draw itself in one theme.</summary>
+    private sealed class Picky : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(10, 10));
+
+        protected override void OnRender(DrawContext context)
+        {
+            if (context.Theme.Name == Theme.Aubade.Name)
+            {
+                throw new NotSupportedException();
+            }
+        }
     }
 }

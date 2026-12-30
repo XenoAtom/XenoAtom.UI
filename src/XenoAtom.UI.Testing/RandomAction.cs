@@ -19,7 +19,7 @@ internal readonly record struct RandomAction(int Kind, int Target, int What, int
     /// <summary>Leaves out actions as long as the rest still fails, first many at once and then one by one.</summary>
     /// <param name="actions">A list that fails.</param>
     /// <param name="fails">Plays a list from the start, and returns whether it fails.</param>
-    /// <returns>A list that fails, of which no single action can be left out.</returns>
+    /// <returns>A list that fails, of which no single action can be left out. Another part of the first list can be shorter still.</returns>
     public static List<T> Shorten<T>(List<T> actions, Func<List<T>, bool> fails)
     {
         for (var size = Math.Max(1, actions.Count / 2); actions.Count > 0; size = Math.Max(1, size / 2))

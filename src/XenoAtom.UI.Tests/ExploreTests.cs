@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
@@ -64,6 +65,81 @@ public sealed class ExploreTests
         }).Message);
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AForgottenUpdate_IsFoundBesideSomethingThatBlinks(bool isInAnotherWindow)
+    {
+        Assert.Contains("something was not drawn again", Fails(() =>
+        {
+            var count = 0;
+            var lamp = new Lamp();
+            var window = new Window("Test") { Content = new VStack(new Button("Go").Click(() => count++), new Forgetful(() => count, changesSize: false), isInAnotherWindow ? "" : lamp) };
+            if (isInAnotherWindow)
+            {
+                Application.Current.Dispatcher.Post(() => Application.Current.Show(new Window("Second") { Content = lamp }));
+            }
+
+            return window;
+        }).Message);
+    }
+
+    [TestMethod]
+    public void AFocusBehindSomething_IsFound()
+        => Assert.Contains("nobody can see it", Fails(static () => new Window("Test")
+        {
+            Content = new VStack(new Button("Seen"), new ZStack(new Button("Covered") { Width = 80, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, new Probe(200, 100))),
+        }).Message);
+
+    [TestMethod]
+    public void AChangeOfTheSystemThatFails_IsInTheList()
+    {
+        var failure = Fails(static () => new Window("Test") { Content = new TextBlock(static () => Application.Current.SystemSettings.IsDark is null ? "" : throw new NotSupportedException()) });
+        Assert.Contains("fails after 1 actions", failure.Message);
+        Assert.Contains("the system is", failure.Message);
+    }
+
+    [TestMethod]
+    public void TheShorterList_HasTheSameFailure()
+    {
+        // The first failure needs a click before. Without it, another one comes.
+        var failure = Fails(static () =>
+        {
+            var hasClicked = false;
+            var button = new Button("Go").Click(() => hasClicked = true);
+            button.OnPreviewKeyDown((_, ref e) =>
+            {
+                if (e.Key == Key.Tab)
+                {
+                    throw hasClicked ? new InvalidOperationException("After a click") : new ArgumentException("Without one");
+                }
+            });
+            return new Window("Test") { Content = button };
+        }, seed: 3);
+        var first = failure.InnerException!.Message;
+        Assert.Contains(first, failure.Message);
+        Assert.AreEqual(first == "After a click", failure.Message.Contains("click at", StringComparison.Ordinal) || failure.Message.Contains("Press", StringComparison.Ordinal), failure.Message);
+    }
+
+    [TestMethod]
+    public void Keys_GoToTheActiveWindow()
+    {
+        var wrong = 0;
+        TestApplication.Explore(() =>
+        {
+            var main = new Window("Main") { Content = new Button("One") };
+            var second = new Window("Second") { Content = new Button("Two") };
+            foreach (var window in new[] { main, second })
+            {
+                window.OnPreviewKeyDown((_, ref _) => wrong += window.IsActive ? 0 : 1);
+            }
+
+            Application.Current.Dispatcher.Post(() => Application.Current.Show(second));
+            return main;
+        }, seed: 1, actions: 200);
+        Assert.AreEqual(0, wrong);
+    }
+
+    [TestMethod]
     public void AModelThatIsShared_IsSaid()
     {
         var count = 0;
@@ -98,8 +174,22 @@ public sealed class ExploreTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(static () => TestApplication.Explore(static () => new Window("Test"), 1, -1));
     }
 
-    private static TestFailedException Fails(Func<Window> create, TestOptions? options = null)
-        => Assert.ThrowsExactly<TestFailedException>(() => TestApplication.Explore(create, seed: 1, actions: 400, options ?? new TestOptions { RecordFolder = null }));
+    private static TestFailedException Fails(Func<Window> create, TestOptions? options = null, int seed = 1)
+        => Assert.ThrowsExactly<TestFailedException>(() => TestApplication.Explore(create, seed, actions: 400, options ?? new TestOptions { RecordFolder = null }));
+
+    /// <summary>Something that blinks.</summary>
+    private sealed class Lamp : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(10, 10));
+
+        protected override void OnRender(DrawContext context)
+        {
+            using (context.Pulsing(Pulse.Blink(new Motion(TimeSpan.FromSeconds(1)))))
+            {
+                context.Fill(context.Bounds, ThemeColor.Signal);
+            }
+        }
+    }
 
     private sealed class Forgetful(Func<int> count, bool changesSize) : Visual
     {

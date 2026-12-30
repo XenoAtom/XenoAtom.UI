@@ -27,6 +27,12 @@ public sealed class PlatformFlawTests
     public void WaitThatNeverWaits_IsFound() => Fails(WakeEnds, new Platform(_clock) { NeverWaits = true });
 
     [TestMethod]
+    [DataRow(20)]
+    [DataRow(60)]
+    [DataRow(400)]
+    public void WakeThatDoesNothing_IsFound(int pollTime) => Fails(WakeEnds, new Platform(_clock) { PollTime = TimeSpan.FromMilliseconds(pollTime) });
+
+    [TestMethod]
     public void WaitThatEndsForAnEvent_IsNone() => Assert.IsTrue(Run(WakeEnds, new Platform(_clock) { EventsInAWait = 3 }));
 
     [TestMethod]
@@ -98,6 +104,9 @@ public sealed class PlatformFlawTests
         /// <summary>Gets whether a call of <see cref="Wait"/> always returns at once.</summary>
         public bool NeverWaits { get; init; }
 
+        /// <summary>Gets after which time a wait ends by itself. Then <see cref="Wake"/> does nothing.</summary>
+        public TimeSpan? PollTime { get; init; }
+
         /// <summary>Gets or sets how often a wait ends because of an event that nobody hears of.</summary>
         public int EventsInAWait { get; set; }
 
@@ -141,7 +150,7 @@ public sealed class PlatformFlawTests
         {
             if (!NeverWaits && !(mayBlock && EventsInAWait-- > 0))
             {
-                _woken.WaitOne(mayBlock ? Timeout.Infinite : 0);
+                _woken.WaitOne(mayBlock ? PollTime ?? Timeout.InfiniteTimeSpan : TimeSpan.Zero);
             }
 
             foreach (var window in Windows.ToArray())
@@ -150,7 +159,13 @@ public sealed class PlatformFlawTests
             }
         }
 
-        public void Wake() => _woken.Set();
+        public void Wake()
+        {
+            if (PollTime is null)
+            {
+                _woken.Set();
+            }
+        }
 
         public void Dispose() => _woken.Dispose();
     }

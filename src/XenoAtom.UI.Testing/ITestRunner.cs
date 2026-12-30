@@ -13,6 +13,9 @@ internal interface ITestRunner : IDisposable
     /// <summary>Gets whether the next <see cref="Turn"/> has something to do. A frame or a timer that comes later is not work for now.</summary>
     bool HasWork { get; }
 
+    /// <summary>Gets whether the window thread has failed, and nobody has told the test yet.</summary>
+    bool HasFailed { get; }
+
     /// <summary>Gets the bytes that the window thread has allocated until now, or 0 when it is the thread of the test.</summary>
     long AllocatedByWindowThread { get; }
 

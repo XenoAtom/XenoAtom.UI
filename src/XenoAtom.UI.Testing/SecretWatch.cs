@@ -9,8 +9,8 @@ using XenoAtom.UI.Scenes;
 namespace XenoAtom.UI.Testing;
 
 /// <summary>
-/// Looks at each scene of an application, so that a picture of it never shows a secret. When a scene is drawn later, nobody can ask any more what was in the
-/// pictures that fade.
+/// Looks at each scene of an application and marks those that have something of a secret, so that a picture of a frame never shows it. When the frame is
+/// drawn, nobody can ask any more what was in the pictures that fade, and the application can have another scene already.
 /// </summary>
 internal sealed class SecretWatch
 {
@@ -22,21 +22,18 @@ internal sealed class SecretWatch
     /// <summary>Gets the bytes that it has allocated itself. They are none of the application.</summary>
     public long AllocatedBytes { get; private set; }
 
-    /// <summary>Gets whether something of a secret can be in the last scene of a window.</summary>
-    public bool HasSecret(Window window) => _windows.TryGetValue(window, out var seen) && seen.HasSecret;
-
     private void OnSceneMade(Window window, Scene scene)
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
         var seen = _windows.GetOrCreateValue(window);
         try
         {
-            seen.HasSecret = PictureDrawing.HasSecret(scene, window, ref seen.AroundSecrets);
+            scene.HasSecret = PictureDrawing.HasSecret(scene, window, ref seen.AroundSecrets);
         }
         catch (Exception)
         {
-            // Code of a visual has failed, and the application hears of it when it asks itself.
-            seen.HasSecret = true;
+            // Code of a visual has failed, and the application hears of it when it asks itself. From here on nobody knows what is in a picture that fades.
+            (scene.HasSecret, seen.AroundSecrets) = (true, null);
         }
 
         AllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - before;
@@ -45,8 +42,6 @@ internal sealed class SecretWatch
     private sealed class Seen
     {
         // In a new window nothing leaves yet.
-        public HashSet<int> AroundSecrets = [];
-
-        public bool HasSecret { get; set; }
+        public HashSet<int>? AroundSecrets = [];
     }
 }

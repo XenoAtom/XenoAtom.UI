@@ -34,7 +34,7 @@ The project uses the async methods of the .NET 11 runtime, and not the state mac
 
 ## The random test
 
-`RandomTests` changes a window at random, and compares it with a new app that starts with the same state. A difference means that an update was forgotten. The message has the shortest list of actions that shows it. A push runs 5,000 actions. This runs 100,000 others, and another second number gives others again:
+`RandomTests` changes a window at random, and compares it with a new app that starts with the same state. A difference means that an update was forgotten. The message has a short list of actions that shows it, and none of them can be left out. A push runs 5,000 actions. This runs 100,000 others, and another second number gives others again:
 
 ```sh
 XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTests

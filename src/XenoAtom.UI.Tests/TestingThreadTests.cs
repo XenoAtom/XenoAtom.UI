@@ -135,6 +135,53 @@ public sealed class TestingThreadTests
     }
 
     [TestMethod]
+    [DataRow(TestThreads.One)]
+    [DataRow(TestThreads.Two)]
+    public void WhatWasPostedLast_StillRuns(TestThreads threads)
+    {
+        var app = new TestApplication(static () => new Window("Test"), new TestOptions { Threads = threads });
+        app.Application.Dispatcher.Post(static () => throw new NotSupportedException("Last"));
+        app.Window.Close();
+        Assert.AreEqual("Last", Assert.ThrowsExactly<NotSupportedException>(app.Dispose).Message);
+        using var next = Show("Next", static () => { });
+    }
+
+    [TestMethod]
+    public void TheLastTurn_EndsWhenTheWindowThreadRests()
+    {
+        var isDone = false;
+        using var app = Show(new Button("Go"), static () => { });
+        app.Platform.Do(() =>
+        {
+            Thread.Sleep(60);
+            Volatile.Write(ref isDone, true);
+        });
+        app.Application.Dispatcher.Post(() => app.Application.Dispatcher.Post(static () => { }));
+        app.Window.Close();
+        app.Turn();
+        Assert.IsFalse(app.IsRunning);
+        Assert.IsTrue(Volatile.Read(ref isDone));
+    }
+
+    [TestMethod]
+    public void WaitUntil_SleepsWhileNothingHappens()
+    {
+        var asked = 0;
+        using var app = Show("Text", static () => { });
+        Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => ++asked == 1000, TimeSpan.FromMilliseconds(50)));
+        Assert.IsLessThan(6, asked);
+    }
+
+    [TestMethod]
+    public void AfterAnException_OfTheWindowThread_TheAppHasEnded()
+    {
+        using var app = Show(new Button("Go"), static () => { });
+        app.Platform.Do(static () => throw new NotSupportedException());
+        Assert.ThrowsExactly<NotSupportedException>(app.Turn);
+        Assert.IsFalse(app.IsRunning, "A test that goes on would only see that nothing happens any more.");
+    }
+
+    [TestMethod]
     public void AMotion_NeedsNoUIThread()
     {
         // The frames of the way come while the test, which is the UI thread, only moves the clock.
