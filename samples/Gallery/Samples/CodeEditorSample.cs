@@ -81,16 +81,18 @@ internal static class CodeEditorSample
     {
         private static readonly TextCompletion[] s_names =
         [
-            new("count") { Detail = "int" },
-            new("file") { Detail = "FileInfo" },
-            new("folder") { Detail = "DirectoryInfo" },
-            new("Console") { Detail = "class" },
-            new("Path") { Detail = "class" },
-            new("CopyTo") { NewText = "CopyTo()", CaretOffset = 7, Detail = "FileInfo" },
-            new("EnumerateFiles") { NewText = "EnumerateFiles()", CaretOffset = 15, Detail = "IEnumerable<FileInfo>" },
-            new("WriteLine") { NewText = "WriteLine()", CaretOffset = 10, Detail = "void" },
-            new("foreach"),
-            new("continue"),
+            new("count") { Kind = TextCompletionKind.Variable, Detail = "int" },
+            new("file") { Kind = TextCompletionKind.Variable, Detail = "FileInfo" },
+            new("folder") { Kind = TextCompletionKind.Variable, Detail = "DirectoryInfo" },
+            new("Console") { Kind = TextCompletionKind.Type, Detail = "class" },
+            new("Path") { Kind = TextCompletionKind.Type, Detail = "class" },
+            new("CopyTo") { Kind = TextCompletionKind.Method, NewText = "CopyTo()", CaretOffset = 7, Detail = "FileInfo" },
+            new("EnumerateFiles") { Kind = TextCompletionKind.Method, NewText = "EnumerateFiles()", CaretOffset = 15, Detail = "IEnumerable<FileInfo>" },
+            new("WriteLine") { Kind = TextCompletionKind.Method, NewText = "WriteLine()", CaretOffset = 10, Detail = "void" },
+            new("Length") { Kind = TextCompletionKind.Property, Detail = "long" },
+            new("Name") { Kind = TextCompletionKind.Property, Detail = "string" },
+            new("foreach") { Kind = TextCompletionKind.Keyword },
+            new("continue") { Kind = TextCompletionKind.Keyword },
         ];
 
         public bool IsTrigger(char character) => character == '.';

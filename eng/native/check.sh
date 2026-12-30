@@ -321,6 +321,7 @@ unused_by_counter=(
   LineBar
   EditorNotes
   EditorNoteLook
+  CompletionLook
   PlacedNote
   EditorSigns
   WaveShape

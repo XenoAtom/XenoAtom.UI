@@ -41,6 +41,42 @@ public sealed class EditorCompletionTests
     }
 
     [TestMethod]
+    public void TheLettersOfTheWord_AreMarkedInEachRow()
+    {
+        var (app, editor, _) = Start("");
+        using var disposed = app;
+        app.Type("co");
+        app.Turn();
+        var part = editor.Completions!;
+        CollectionAssert.AreEqual(new[] { "Co", "Co", "co" }, Enumerable.Range(0, part.Found.Count).Select(i => part.FindLetters(part.Found[i]) is var at ? part.All[part.Found[i]].Text[at.Start..at.End] : "").ToArray());
+        Assert.AreEqual((0, 2, 700f), part.CurrentRow!.Label.Spans is [var span] ? (span.Start, span.Length, span.Weight) : default);
+        Assert.AreEqual(new TextRange(8, 10), part.FindLetters(4));
+    }
+
+    [TestMethod]
+    public void TheList_LooksRight()
+    {
+        TextCompletion[] all =
+        [
+            new("CopyTo") { Kind = TextCompletionKind.Method, Detail = "void" },
+            new("Count") { Kind = TextCompletionKind.Property, Detail = "int" },
+            new("Counter") { Kind = TextCompletionKind.Type, Detail = "class" },
+            new("copy") { Kind = TextCompletionKind.Variable, Detail = "Counter" },
+            new("continue") { Kind = TextCompletionKind.Keyword },
+            new("something with co") { Icon = Icons.Star },
+        ];
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne, Theme.Marcato })
+        {
+            var editor = new CodeEditor(new TextDocument("")) { Completer = new FixedCompleter(all) };
+            using var app = DocumentEditorTests.Start(editor);
+            app.Run(() => app.Application.Use(theme));
+            app.Type("co");
+            app.FinishMotion();
+            app.Capture().Verify(theme.Name);
+        }
+    }
+
+    [TestMethod]
     public void TheKeyboard_StaysInTheEditor()
     {
         var (app, editor, _) = Start("list.");
@@ -172,6 +208,11 @@ public sealed class EditorCompletionTests
         return string.Join(' ', shown);
     }
 
+    private sealed class FixedCompleter(TextCompletion[] all) : ITextCompleter
+    {
+        public ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken) => new(all);
+    }
+
     private sealed class Completer : ITextCompleter
     {
         private static readonly TextCompletion[] s_all =
@@ -179,7 +220,7 @@ public sealed class EditorCompletionTests
             new("Add") { Detail = "void", Icon = Icons.Plus },
             new("Clear") { NewText = "Clear()", CaretOffset = 6 },
             new("Contains"),
-            new("Count") { Detail = "int" },
+            new("Count") { Detail = "int", Kind = TextCompletionKind.Property },
             new("RemoveAccount"),
         ];
 

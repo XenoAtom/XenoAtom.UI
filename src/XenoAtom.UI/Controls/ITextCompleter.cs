@@ -55,9 +55,34 @@ public sealed record TextCompletion(string Text)
     /// <summary>Gets a short text at the end of the row, such as a type, or <see langword="null"/>.</summary>
     public string? Detail { get; init; }
 
-    /// <summary>Gets the picture before the text, or <see langword="null"/>.</summary>
+    /// <summary>Gets what it is. Each kind has a picture of its own before the text. By default it is nothing special.</summary>
+    public TextCompletionKind Kind { get; init; }
+
+    /// <summary>Gets another picture before the text, or <see langword="null"/> for the one of <see cref="Kind"/>.</summary>
     public IconData? Icon { get; init; }
 
-    /// <summary>Gets the color of the picture. By default it is the one of the text.</summary>
+    /// <summary>Gets the color of the picture. By default it is the one of <see cref="Kind"/>.</summary>
     public ThemeColor IconColor { get; init; }
+}
+
+/// <summary>What a <see cref="TextCompletion"/> is.</summary>
+public enum TextCompletionKind
+{
+    /// <summary>Nothing special.</summary>
+    None,
+
+    /// <summary>A word of the language.</summary>
+    Keyword,
+
+    /// <summary>A class or another type.</summary>
+    Type,
+
+    /// <summary>A method or a function.</summary>
+    Method,
+
+    /// <summary>A property or a field.</summary>
+    Property,
+
+    /// <summary>A variable or a parameter.</summary>
+    Variable,
 }

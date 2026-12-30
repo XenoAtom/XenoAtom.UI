@@ -16,6 +16,7 @@ internal sealed class CompletionPart(DocumentEditor editor)
     private readonly ComboItems _found = new();
     private IReadOnlyList<TextCompletion> _all = [];
     private string[] _texts = [];
+    private readonly State<string> _letters = new("");
 
     // Where the word begins, or -1 while nobody wants a list.
     private int _start = -1;
@@ -28,6 +29,9 @@ internal sealed class CompletionPart(DocumentEditor editor)
     public CompletionRow? CurrentRow => _list?.CurrentRow as CompletionRow;
 
     public IReadOnlyList<TextCompletion> All => _all;
+
+    /// <summary>Gets whether there is a picture before some text. Without one, the rows have no space for it.</summary>
+    public bool HasPictures { get; private set; }
 
     /// <summary>Gets what fits, in the order of the list, for a test.</summary>
     internal ComboItems Found => _found;
@@ -66,6 +70,30 @@ internal sealed class CompletionPart(DocumentEditor editor)
         {
             Show(word);
         }
+    }
+
+    /// <summary>Finds the letters that somebody has typed in a text of the list, where they decide its place: at its start, at the start of a word, or anywhere.</summary>
+    public TextRange FindLetters(int item)
+    {
+        var letters = _letters.Value;
+
+        // Rarely, a text is longer or shorter in the form in which it is compared, and then nobody knows the place.
+        if (letters.Length == 0 || (uint)item >= (uint)_all.Count || _texts[item] is not { } text || text.Length != _all[item].Text.Length)
+        {
+            return default;
+        }
+
+        var first = text.IndexOf(letters, StringComparison.Ordinal);
+        for (var i = first; i >= 0; i = text.IndexOf(letters, i + 1, StringComparison.Ordinal))
+        {
+            if (i == 0 || !char.IsLetterOrDigit(text[i - 1]))
+            {
+                first = i;
+                break;
+            }
+        }
+
+        return first < 0 ? default : new TextRange(first, first + letters.Length);
     }
 
     /// <summary>The view is known, after <see cref="DocumentEditor.OpenCompletionsLater"/>.</summary>
@@ -164,9 +192,11 @@ internal sealed class CompletionPart(DocumentEditor editor)
     {
         _all = items;
         _texts = new string[items.Count];
+        HasPictures = false;
         for (var i = 0; i < _texts.Length; i++)
         {
             _texts[i] = PaletteSearch.Fold(items[i].Text);
+            HasPictures |= items[i].Icon is not null || items[i].Kind != TextCompletionKind.None;
         }
 
         editor.Sync();
@@ -208,7 +238,9 @@ internal sealed class CompletionPart(DocumentEditor editor)
 
     private void Show(string word, bool canWait = true)
     {
-        _found.Search(_texts, word.Length == 0 ? null : PaletteSearch.Fold(word));
+        var letters = PaletteSearch.Fold(word);
+        _found.Search(_texts, letters.Length == 0 ? null : letters);
+        _letters.Value = letters;
         if (_found.Count == 0)
         {
             Close();
