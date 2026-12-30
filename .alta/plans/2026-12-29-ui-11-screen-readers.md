@@ -78,6 +78,7 @@ Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
 - [x] Roles, states and actions both ways. The adapter has the units and the origin, never the app.
 - [x] Text fields: lines, words, caret, selection. A secret field says only the number of characters.
 - [x] The place in a list ("3 of 100,000"), tested with fixtures. [Plan 13](2026-12-29-ui-13-data.md) tries it with real lists, trees and tables, and scrolls to items without a visual.
+- [ ] After part 1 of plan 13: map `Semantics.ActiveItem`, the current row of a list that keeps the keyboard, to the active descendant of AccessKit, and try a real list with Orca.
 - [x] `Window.Announce`. Toasts and errors of a field use it.
 - [x] Popups, as a layer and as a window.
 
