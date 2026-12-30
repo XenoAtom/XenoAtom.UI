@@ -42,6 +42,9 @@ switch (args)
     case ["colors"]:
         ColorPanels.Run();
         return;
+    case ["charts"]:
+        Charts.Run();
+        return;
 }
 
 Memory.Run();

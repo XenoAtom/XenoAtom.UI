@@ -84,6 +84,14 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame. A new value in a scope is an update of 17 µs, and one in each of 50 sparklines 37 µs for all together.
 
+**A chart** of 900 x 300 with one line, with `-- charts`. The last column has the same with each frame drawn by the CPU:
+
+| Change | 1,000 points | A million points | A million, on the CPU |
+| :--- | ---: | ---: | ---: |
+| A new point | 38 µs | 0.16 ms | |
+| Another moment under the pointer | 7 µs | 22 µs | |
+| A zoom | 18 µs | 0.17 ms | 16 ms |
+
 **Lists and grids** with 100,000 items in a window of 1920 x 1080, with `-- lists`. The last column has the same with each frame drawn by the CPU, with `-- lists pixels`:
 
 | Change | Update | Frame | All | All, on the CPU |
