@@ -178,19 +178,18 @@ internal sealed class SettingFields
 
         return node.Shape == SettingShape.Integer && node.Format != "uint64" ? CreateBox<long>() : CreateBox<decimal>();
 
-        string Write(double value) => node.Unit is { } unit ? $"{value:0.##} {unit}" : $"{value:0.##}";
+        string Write(double value) => GetWords(setting).GetUnit(setting) is { } unit ? $"{value:0.##} {unit}" : $"{value:0.##}";
 
         NumberBox<T> CreateBox<T>() where T : struct, System.Numerics.INumber<T>, System.Numerics.IMinMaxValue<T>
         {
             var (least, most) = GetRange(node);
             var box = new NumberBox<T>(SettingBinding.Number<T>(setting))
             {
-                Unit = node.Unit,
                 Step = T.CreateSaturating(node.Step),
                 Minimum = least is { } minimum ? T.CreateSaturating(minimum) : T.MinValue,
                 Maximum = most is { } maximum ? T.CreateSaturating(maximum) : T.MaxValue,
                 HorizontalAlignment = HorizontalAlignment.Start,
-            }.Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
+            }.Unit(() => GetWords(setting).GetUnit(setting)).Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
 
             // Letters are no number, so the setting never hears of them.
             setting.ControlError = () => box.Error;

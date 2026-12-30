@@ -79,6 +79,6 @@ public class SettingsPage : Component
         var content = new If(() => Group.IsReady, BuildContent, () => new TextBlock(() => Group.Notice is null ? Words.Loading : "").Color(ThemeColor.InkFaint)) { KeepsContent = true };
         return new DockLayout()
             .Bottom(new PageFooter(Group, Focus))
-            .Center(new ScrollViewer(new VStack(head, content) { Spacing = 20, Padding = new InsetsF64(20, 16), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch }) { VerticalAlignment = VerticalAlignment.Stretch });
+            .Center(new ScrollViewer(new VStack(head, content) { Spacing = 20, Padding = new InsetsF64(20, 16), HorizontalAlignment = HorizontalAlignment.Stretch }.MaxWidth(static () => 640 * SettingsView.TextScale)) { VerticalAlignment = VerticalAlignment.Stretch });
     }
 }

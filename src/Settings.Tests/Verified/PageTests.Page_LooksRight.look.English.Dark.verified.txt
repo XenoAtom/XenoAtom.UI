@@ -1,0 +1,42 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  TextBox "Find a setting" = "" help "Find a setting"
+  ScrollArea
+    Text "THIS COMPUTER"
+    ToggleButton "Look" = on
+    ToggleButton "Gallery" = off
+    Text "PRACTICE MACHINE"
+    ToggleButton "Machine" = off
+    ToggleButton "Network" = off
+    ToggleButton "Display" = off
+    ToggleButton "Backup" = off
+  ScrollArea
+    Text "Look"
+    Text "How this app looks."
+    Text "Changes count at once"
+    RadioGroup "Language"
+      RadioButton "English", 1 of 2 (Selected)
+      RadioButton "עברית", 2 of 2
+    Button "Bring the default back: Language"
+    ComboBox "Theme" = "Nocturne" (Collapsed) help "Not set"
+    Button "Bring the default back: Theme"
+    RadioGroup "Skin"
+      RadioButton "Timbre", 1 of 2 (Selected)
+      RadioButton "Draft", 2 of 2
+    Button "Bring the default back: Skin"
+    RadioGroup "Density"
+      RadioButton "Compact", 1 of 3
+      RadioButton "Regular", 2 of 3 (Selected)
+      RadioButton "Touch", 3 of 3
+    Button "Bring the default back: Density" (Disabled)
+    Group "Size of texts" help "Of the size that you have chosen for the system"
+      Slider = "100 %" = 100 in 80..200
+      Text "100 %"
+      Button "Bring the default back: Size of texts"
+    Switch "Less motion" = off help "What moves becomes a fade"
+    Button "Bring the default back: Less motion" (Disabled)
+  Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

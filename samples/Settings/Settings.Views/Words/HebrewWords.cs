@@ -93,6 +93,9 @@ public sealed class HebrewWords : SettingsWords
         ["practice.network/nameServers"] = "לפי הסדר. הראשון שעונה קובע.",
         ["practice.network/cards"] = "כרטיסים עם הגדרות משלהם",
         ["practice.display"] = "המסך של המחשב.",
+        ["practice.display/scale=Normal"] = "למסך על שולחן",
+        ["practice.display/scale=Large"] = "למסך קטן",
+        ["practice.display/scale=Largest"] = "למסך על הקיר",
         ["practice.display/offAfter"] = "כשאף אחד לא משתמש בו",
         ["practice.backup"] = "לאן נשמר עותק של הקבצים.",
         ["practice.backup/server"] = "שם או כתובת",
@@ -156,6 +159,13 @@ public sealed class HebrewWords : SettingsWords
     public override string No => "לא";
 
     public override string Close => "סגירה";
+
+    public override string? GetUnit(Setting setting) => setting.Node.Unit switch
+    {
+        "min" => "דק׳",
+        "days" => "ימים",
+        var unit => unit,
+    };
 
     public override string AppTitle => "הגדרות";
 

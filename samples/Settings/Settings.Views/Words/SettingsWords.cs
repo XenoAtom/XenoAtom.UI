@@ -159,6 +159,9 @@ public class SettingsWords : UIStrings
     /// <summary>Gets what a choice means.</summary>
     public string? GetChoiceHelp(Setting setting, SettingChoice choice) => FindHelp(setting.Group.Name, $"{setting.Node.Pattern}={choice.Name}") ?? choice.Description;
 
+    /// <summary>Gets what stands behind a number, or <see langword="null"/>.</summary>
+    public virtual string? GetUnit(Setting setting) => setting.Node.Unit;
+
     /// <summary>Gets the title of what several groups belong to.</summary>
     public virtual string GetSection(string section) => section;
 
@@ -168,7 +171,7 @@ public class SettingsWords : UIStrings
         _ when json == SettingJson.Null => NotSet,
         SettingShape.Boolean => json == "true" ? On : Off,
         SettingShape.Text => SettingJson.ReadText(json)!,
-        SettingShape.Integer or SettingShape.Number => $"{SettingJson.ReadNumber(json)}{(setting.Node.Unit is { } unit ? $" {unit}" : "")}",
+        SettingShape.Integer or SettingShape.Number => $"{SettingJson.ReadNumber(json)}{(GetUnit(setting) is { } unit ? $" {unit}" : "")}",
         SettingShape.Choice => setting.Node.Choices.FirstOrDefault(choice => choice.Name == SettingJson.ReadText(json)) is { } choice ? GetChoice(setting, choice) : json,
         SettingShape.List => string.Join(", ", SettingJson.ReadList(json).Select(static item => SettingJson.ReadText(item) ?? item)),
         _ => json,

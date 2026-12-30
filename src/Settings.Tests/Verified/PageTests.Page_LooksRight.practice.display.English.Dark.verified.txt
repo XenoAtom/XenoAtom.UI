@@ -1,0 +1,36 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  TextBox "Find a setting" = "" help "Find a setting"
+  ScrollArea
+    Text "THIS COMPUTER"
+    ToggleButton "Look" = off
+    ToggleButton "Gallery" = off
+    Text "PRACTICE MACHINE"
+    ToggleButton "Machine" = off
+    ToggleButton "Network" = off
+    ToggleButton "Display" = on
+    ToggleButton "Backup" = off
+  Text ""
+  Button "Discard" (Disabled)
+  Button "Save" (Disabled)
+  ScrollArea
+    Text "Display"
+    Text "The screen of the machine."
+    Text "Changes count after Save"
+    RadioGroup "Scale"
+      RadioButton "Normal For a screen on a desk", 1 of 3 (Selected)
+      RadioButton "Large For a small screen", 2 of 3
+      RadioButton "Largest For a screen at the wall", 3 of 3
+    Button "Bring the default back: Scale" (Disabled)
+    Group "Brightness"
+      Slider = "80 %" = 80 in 10..100
+      Text "80 %"
+      Button "Bring the default back: Brightness" (Disabled)
+    NumberBox "Off after" = "15 min" = 15 in 1..240 help "When nobody uses it"
+      Text "min"
+    Button "Bring the default back: Off after" (Disabled)
+  Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

@@ -1,0 +1,26 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  Button "כל הדפים"
+  Text ""
+  Button "מחיקת השינויים" (Disabled)
+  Button "שמירה" (Disabled)
+  ScrollArea
+    Text "מסך"
+    Text "המסך של המחשב."
+    Text "שינויים חלים אחרי שמירה"
+    RadioGroup "קנה מידה"
+      RadioButton "רגיל למסך על שולחן", 1 of 3 (Selected)
+      RadioButton "גדול למסך קטן", 2 of 3
+      RadioButton "הגדול ביותר למסך על הקיר", 3 of 3
+    Button "חזרה לברירת המחדל: קנה מידה" (Disabled)
+    Group "בהירות"
+      Slider = "80 %" = 80 in 10..100
+      Text "80 %"
+      Button "חזרה לברירת המחדל: בהירות" (Disabled)
+    NumberBox "כיבוי אחרי" = "15 דק׳" = 15 in 1..240 help "כשאף אחד לא משתמש בו"
+      Text "דק׳"
+    Button "חזרה לברירת המחדל: כיבוי אחרי" (Disabled)

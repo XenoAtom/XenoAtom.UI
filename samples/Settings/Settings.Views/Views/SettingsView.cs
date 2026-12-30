@@ -39,7 +39,7 @@ public sealed partial class SettingsView : Component
     private Popup? _popup;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsView"/> class.</summary>
-    /// <param name="session">The settings. The view does not dispose them.</param>
+    /// <param name="session">The settings. All work with the source ends when the view leaves its window.</param>
     /// <param name="options">What the app decides.</param>
     public SettingsView(SettingsSession session, SettingsViewOptions options)
     {
@@ -79,7 +79,10 @@ public sealed partial class SettingsView : Component
     public Command FindCommand { get; }
 
     /// <summary>Gets whether the list of the pages is beside the page.</summary>
-    private bool HasRoomForList => Window!.Size.Width >= RoomForList * Application.Current.Theme.TextScale;
+    private bool HasRoomForList => Window!.Size.Width >= RoomForList * TextScale;
+
+    /// <summary>Gets how large the texts are. What holds texts grows with them.</summary>
+    internal static double TextScale => Application.Current.Theme.TextScale;
 
     private SettingsWords Words => Session.Words;
 
@@ -128,11 +131,11 @@ public sealed partial class SettingsView : Component
     {
         Open(Session.Groups);
         var pages = new ZStack(
-            new ForEach<GroupEditor, string>(_opened, static group => group.Name, group => GetPage(group.Value).IsVisible(() => Page == group.Value), new ZStack()),
-            new If(() => Session.Groups.Count == 0, CreateNothing));
-        var plate = new Plate(new DockLayout().Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
-        var side = new Plate(CreateSide(_filter, _search, static () => { })) { IsQuiet = true, Padding = default, MinWidth = 180, MaxWidth = 360 }.FocusScope(FocusScope.Pane).IsVisible(() => HasRoomForList);
-        return new Splitter(side, plate) { Share = .25, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+            new ForEach<GroupEditor, string>(_opened, static group => group.Name, group => GetPage(group.Value).IsVisible(() => Page == group.Value), new ZStack()) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
+            new If(() => Session.Groups.Count == 0, CreateNothing)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        var plate = new Plate(new DockLayout { VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }.Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
+        var side = new Plate(CreateSide(_filter, _search, static () => { })) { IsQuiet = true, Padding = default }.MinWidth(static () => 180 * TextScale).MaxWidth(static () => 360 * TextScale).FocusScope(FocusScope.Pane).IsVisible(() => HasRoomForList);
+        return new Splitter(side, plate) { Share = .25 };
     }
 
     /// <inheritdoc/>
@@ -148,6 +151,7 @@ public sealed partial class SettingsView : Component
     {
         Session.Saved -= OnSaved;
         Session.NoticeGiven -= OnNoticeGiven;
+        Session.Dispose();
         base.OnDetached();
     }
 
@@ -302,7 +306,7 @@ public sealed partial class SettingsView : Component
         if (_popup is null)
         {
             var filter = new State<string>("");
-            _popup = new Popup(new VStack(CreateSide(filter, CreateSearch(filter), () => _popup!.Close())) { Width = 260, MaxHeight = 480 }) { Padding = default };
+            _popup = new Popup(new VStack(CreateSide(filter, CreateSearch(filter), () => _popup!.Close())) { MaxHeight = 480 }.Width(static () => 260 * TextScale)) { Padding = default };
         }
 
         _popup.Open(owner);

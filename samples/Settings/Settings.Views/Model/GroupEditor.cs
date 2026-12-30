@@ -434,6 +434,7 @@ public sealed partial class GroupEditor : IDisposable
         }
 
         State = state;
+        _session.TellState(this);
         _newState?.TrySetResult();
     }
 

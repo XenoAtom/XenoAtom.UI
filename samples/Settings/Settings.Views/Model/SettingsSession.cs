@@ -47,6 +47,9 @@ public sealed partial class SettingsSession : IDisposable
     /// <summary>Occurs with a text that somebody has to know at once, also who does not see the page.</summary>
     public event Action<string>? NoticeGiven;
 
+    /// <summary>Occurs when the source has said what counts for a group now.</summary>
+    public event Action<GroupEditor>? StateChanged;
+
     /// <summary>Gets the source.</summary>
     public ISettingsSource Source { get; }
 
@@ -176,6 +179,8 @@ public sealed partial class SettingsSession : IDisposable
             group.Dispose();
         }
     }
+
+    internal void TellState(GroupEditor group) => StateChanged?.Invoke(group);
 
     internal void Tell(string text) => NoticeGiven?.Invoke(text);
 
