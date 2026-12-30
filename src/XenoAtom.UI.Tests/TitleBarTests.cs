@@ -21,7 +21,8 @@ public sealed class TitleBarTests
     public void TitleBar_KeepsTheContract()
     {
         ControlContract.Verify(
-            static () => new TitleBar { Width = 300, Title = "System", Subtitle = "Cedar", Icon = new Icon(Icons.Star), Content = new Button("Search") },
+            // In a narrow one, what the window shows goes first: see the tests below.
+            static () => new TitleBar { Width = 540, Title = "System", Subtitle = "Cedar", Icon = new Icon(Icons.Star), Content = new Button("Search") },
             new ContractOptions { Change = static bar => ((TitleBar)bar).Title = ((TitleBar)bar).Title == "One" ? "Another" : "One" });
         ControlContract.Verify(static () => new WindowButton(WindowPart.Maximize), new ContractOptions()
             .Skip(ContractCheck.Tab, "Each system has keys of its own for its windows.")
