@@ -57,6 +57,42 @@ public sealed class TextFieldAnswerTests
         Assert.AreEqual(30, days.Value);
     }
 
+    [TestMethod]
+    public void ShowValue_LeavesNothingToBringBack()
+    {
+        var days = new State<int>(30);
+        var box = new NumberBox<int>(days);
+        using var app = Show(box);
+        app.PressKey(Key.A, KeyModifiers.Control);
+        app.Type("42");
+        app.PressKey(Key.A, KeyModifiers.Control);
+        app.Type("30");
+        app.Run(box.ShowValue);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual(30, days.Value);
+    }
+
+    [TestMethod]
+    [DataRow(0, "#", 0)]
+    [DataRow(1, "#", 1)]
+    [DataRow(1, "a#b", 3)]
+    [DataRow(3, "#", 3)]
+    public void WhatTheSourceTakesAway_LeavesTheCaretWhereItIs(int place, string typed, int expected)
+    {
+        var text = new State<string>("oak");
+        var box = new TextBox().Text(new Binding<string>(text, WithoutHash.Default));
+        using var app = Show(box);
+        app.PressKey(Key.Home);
+        for (var i = 0; i < place; i++)
+        {
+            app.PressKey(Key.Right);
+        }
+
+        app.Type(typed);
+        app.Type("s");
+        Assert.AreEqual("oak".Insert(place, typed.Replace("#", "", StringComparison.Ordinal)).Insert(expected, "s"), text.Value);
+    }
+
     private static TestApplication Show(TextField field)
     {
         var app = TestApplication.Show(field);

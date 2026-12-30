@@ -89,7 +89,9 @@ public abstract partial class ValueField<T> : TextField
     public void ShowValue()
     {
         VerifyAccess();
-        Show(ValueProperty.Peek());
+        var value = ValueProperty.Peek();
+        Load(Write(value) ?? "");
+        Show(value);
         ShowText();
     }
 
