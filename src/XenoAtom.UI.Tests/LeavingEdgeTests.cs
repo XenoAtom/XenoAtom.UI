@@ -118,7 +118,7 @@ public sealed partial class LeavingEdgeTests
         Bitmap[] GetPictures(ThemeColor color)
         {
             var (content, change) = create(color);
-            using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = content }, scale: 1);
+            using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = content }.WithAnimatedControls(), scale: 1);
             var pictures = new List<Bitmap>();
             if (isInspectedBefore)
             {
