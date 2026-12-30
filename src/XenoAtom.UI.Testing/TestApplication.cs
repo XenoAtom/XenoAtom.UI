@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -45,6 +46,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly ITestRunner _runner;
     private readonly SynchronizationContext? _context;
     private readonly SecretWatch _secrets;
+    private readonly TestRecorder? _recorder;
+    private readonly string? _recordFolder;
     private readonly Action _turn;
     private bool _isDisposed;
 
@@ -95,10 +98,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             SynchronizationContext.SetSynchronizationContext(outer);
             Application = Application.Current;
             _secrets = new SecretWatch(Application);
+            _recordFolder = options.RecordFolder;
+            _recorder = new TestRecorder(this, _platform, _clock, options.RecordsChanges);
             Turn();
         }
         catch
         {
+            // The test has done nothing yet, so there is nothing to record.
+            _recordFolder = null;
             Dispose();
             throw;
         }
@@ -207,6 +214,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         ArgumentNullException.ThrowIfNull(action);
         VerifyThread();
+        Record("run code of the test");
         var before = BeginCount();
         try
         {
@@ -230,6 +238,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     public void Advance(TimeSpan time)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
+        Record(string.Create(CultureInfo.InvariantCulture, $"move the clock by {time.TotalMilliseconds} ms"));
         Turn();
         var end = _clock.Now + time;
         while (IsRunning && GetNextDeadline() is { } next && next <= end)
@@ -404,6 +413,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             throw new TestFailedException($"Nobody can write now: the control with the keyboard takes no text. The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}");
         }
 
+        if (!_isCounting)
+        {
+            _recorder?.Add(text);
+        }
+
         _platform.Send(window, text.Time == default ? text with { Time = _clock.Now } : text);
         Turn();
     }
@@ -574,7 +588,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
         // Another thread could end only a half of it. So it goes on, and its own thread can still end it.
         VerifyThread();
+        SaveRecordOfFailure();
         _isDisposed = true;
+        _recorder?.Dispose();
 
         // The application ends as it runs, and takes its context away itself.
         var outer = Enter();
@@ -587,6 +603,28 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             SynchronizationContext.SetSynchronizationContext(outer);
         }
     }
+
+    /// <summary>
+    /// Writes a record of what the test has done, and of what is there now: the last actions, the trees, a picture of each window and, with
+    /// <see cref="TestOptions.RecordsChanges"/>, the change log. What is secret is not in it.
+    /// </summary>
+    /// <param name="folder">The folder with all records.</param>
+    /// <returns>The new folder of this record. It has a file <c>record.md</c> that names the others.</returns>
+    /// <remarks>A test that fails does this itself when <see cref="TestOptions.RecordFolder"/> is set.</remarks>
+    /// <exception cref="ArgumentException"><paramref name="folder"/> is <see langword="null"/> or empty.</exception>
+    /// <exception cref="IOException">The folder cannot be written.</exception>
+    /// <exception cref="ObjectDisposedException">The application is disposed.</exception>
+    public string SaveRecord(string folder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        VerifyThread();
+        return _recorder!.Write(folder, "The test has asked for it.");
+    }
+
+    /// <summary>Gets whether something of a secret can be seen in a window.</summary>
+    internal bool HasSecret(Window window)
+        => _secrets.HasSecret(window) || NodeQuery.Capture(this, Inspector.GetNode(window), SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret);
 
     internal override NodeRef GetTarget() => default;
 
@@ -630,6 +668,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             throw new InvalidOperationException($"{nameof(Allocations)} cannot count what {action} allocates. Use the pointer, a key or {nameof(Run)}.");
         }
 
+        if (Inspector.GetVisual(target) is { } visual)
+        {
+            Record($"{action} {visual}{(value is null ? "" : SnapshotBuilder.IsSecret(visual) ? " with a secret" : $" with \"{value}\"")}");
+        }
+
         RunAsApplication(() => isDone = Inspector.Perform(target, action, value, ActionOrigin.Test));
         Turn();
         return isDone;
@@ -646,6 +689,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     void ITestDriver.Resize(NodeRef window, SizeF64 size)
     {
         var platformWindow = FindPlatformWindow(window);
+        Record(string.Create(CultureInfo.InvariantCulture, $"resize a window to {size.Width},{size.Height}"));
         _platform.Do(() => platformWindow.Resize(size));
         Turn();
     }
@@ -653,6 +697,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     void ITestDriver.SetScale(NodeRef window, double scale)
     {
         var platformWindow = FindPlatformWindow(window);
+        Record(string.Create(CultureInfo.InvariantCulture, $"scale a window by {scale}"));
         _platform.Do(() => platformWindow.SetScale(scale));
         Turn();
     }
@@ -660,32 +705,63 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     void ITestDriver.ChangeState(NodeRef window, WindowState state)
     {
         var platformWindow = FindPlatformWindow(window);
+        Record($"the state of a window is {state}");
         _platform.Do(() => platformWindow.ChangeState(state));
         Turn();
     }
 
     void ITestDriver.Activate(NodeRef window)
     {
-        _platform.Do(FindPlatformWindow(window).Activate);
+        var activate = FindPlatformWindow(window).Activate;
+        Record("activate a window");
+        _platform.Do(activate);
         Turn();
     }
 
     void ITestDriver.RequestClose(NodeRef window)
     {
         var sink = FindPlatformWindow(window).Sink;
+        Record("ask a window to close");
         _platform.Do(() => sink.CloseRequested(CloseReason.User));
         Turn();
     }
 
     Bitmap ITestDriver.Capture(NodeRef window) => FindPlatformWindow(window).Capture();
 
-    bool ITestDriver.HasSecret(NodeRef window)
-        => _secrets.HasSecret((Window)Inspector.GetVisual(window)!) || NodeQuery.Capture(this, window, SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret);
+    bool ITestDriver.HasSecret(NodeRef window) => HasSecret((Window)Inspector.GetVisual(window)!);
 
     PictureResult ITestDriver.Render(in PictureRequest request)
     {
         VerifyThread();
         return Inspector.Render(request);
+    }
+
+    /// <summary>When an exception leaves the using statement of the application, the test has failed.</summary>
+    private void SaveRecordOfFailure()
+    {
+        if (_recorder is null || _recordFolder is null || Marshal.GetExceptionPointers() == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            // The message of the exception can have a secret in it, and the output of the test has it anyway.
+            Console.WriteLine($"XenoAtom.UI: the record of the failure is in {_recorder.Write(_recordFolder, "An exception has ended the test. The output of the test has its message.")}");
+        }
+        catch (Exception exception)
+        {
+            // The failure of the test is more important.
+            Console.WriteLine($"XenoAtom.UI: there is no record of the failure: {exception.Message}");
+        }
+    }
+
+    internal void Record(string action)
+    {
+        if (!_isCounting)
+        {
+            _recorder?.Add(action);
+        }
     }
 
     private static TestOptions CreateOptions(double scale)
@@ -696,6 +772,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     private void Send(TestPlatform.PlatformWindow window, in InputEvent input)
     {
+        if (!_isCounting)
+        {
+            _recorder?.Add(input);
+        }
+
         _platform.Send(window, input.Time == default ? input with { Time = _clock.Now } : input);
         Turn();
     }

@@ -239,7 +239,7 @@ public class TestNode : TestScope
 
         if (!_driver.Perform(node.Target, action, value))
         {
-            throw new TestFailedException(value is null ? $"{node} has refused {action}." : $"{node} has refused {action} with \"{value}\".");
+            throw new TestFailedException(value is null ? $"{node} has refused {action}." : $"{node} has refused {action} with {(node.IsSecret ? "the secret" : $"\"{value}\"")}.");
         }
     }
 

@@ -187,6 +187,24 @@ var mask = Rect32.FromSize((int)bounds.Left, (int)bounds.Top, (int)bounds.Width,
 Assert.IsTrue(BitmapComparison.Compare(before, app.Capture(), tolerance: 0, mask).IsEqual);
 ```
 
+## When a test fails
+
+A failed test can leave a record: a folder with the last actions, the tree and a picture of each window. Name the folder in the project of the tests, and let your CI keep it:
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.RecordFolder" Value="TestRecords" />
+</ItemGroup>
+```
+
+It is written when an exception leaves the `using` statement of the app, so it works with each test framework, and the output of the test has its path. To see why something has changed, run the test again with an environment variable. Then the record also has the tree before the last action, and the [change log](inspection.md):
+
+```sh
+XENOATOM_UI_RECORD=/tmp/records dotnet test --filter Counter_Counts
+```
+
+`app.SaveRecord(folder)` writes one at any time. What is secret is in no file: a key that goes to a password is only "a key in a secret". The message of the exception is not in the record either, because nobody knows what is in it.
+
 ## Keep trees and pictures in files
 
 `XenoAtom.UI.Testing` compares, and a tool of your choice keeps the files. Our own tests use [Verify](https://github.com/VerifyTests/Verify) with one short file, [Snapshots.cs](../src/XenoAtom.UI.Tests/Snapshots.cs), that you can copy:
