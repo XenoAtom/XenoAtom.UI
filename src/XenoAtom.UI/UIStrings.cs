@@ -196,6 +196,9 @@ public class UIStrings
     /// <summary>Gets what the field of a <see cref="Controls.Breadcrumb"/> is called, in which somebody writes where to go.</summary>
     public virtual string Path => "Path";
 
+    /// <summary>Gets what a screen reader says for the arrow of a <see cref="Controls.SplitButton"/> that has no name of its own.</summary>
+    public virtual string OtherActions => "Other actions";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 

@@ -177,4 +177,28 @@ public static class Fluent
             return self;
         }
     }
+
+    /// <summary>Methods for a button with a menu beside it.</summary>
+    /// <param name="self">The button.</param>
+    extension(SplitButton self)
+    {
+        /// <summary>Adds what the button does, without its menu.</summary>
+        /// <param name="action">The action.</param>
+        /// <returns>The button.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+        public SplitButton Click(Action action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            self.Clicked += (_, _) => action();
+            return self;
+        }
+
+        /// <summary>Makes it the button of the main action.</summary>
+        /// <returns>The button.</returns>
+        public SplitButton Primary()
+        {
+            self.Kind = ButtonKind.Primary;
+            return self;
+        }
+    }
 }

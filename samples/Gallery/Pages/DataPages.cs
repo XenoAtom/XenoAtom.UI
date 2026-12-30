@@ -126,6 +126,22 @@ internal static class DataPages
             ],
             Doc = "doc/trees.md",
         },
+        new("Selection list", Group, Icons.Check, "A list with a check box for each item, and one for all of them.")
+        {
+            Stage = static () =>
+            {
+                var list = CreateMonths();
+                list.Checked.Add(["March", "April"]);
+                return new Stage(
+                    list,
+                    Knob.Switch("ShowsAll", list.Bind.ShowsAll),
+                    Knob.Value("Checked", () => list.Checked.IsEmpty ? "None" : string.Join(", ", s_months.Where(list.Checked.Contains))),
+                    Knob.Switch("IsEnabled", list.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Sample = ("SelectionListSample.cs", SelectionListSample.Create),
+            Keys = [("Up, Down", "Goes to another item"), ("Space", "Turns its check on or off"), ("Tab", "Goes from the line for all to the items"), ("A letter", "Goes to the next item that begins with it")],
+            Doc = "doc/lists.md",
+        },
         new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. Somebody sorts and filters them, changes the columns, and writes in the cells.")
         {
             Stage = static () =>
@@ -316,6 +332,8 @@ internal static class DataPages
         RowHeight = 28,
         ItemText = static number => number.ToString(CultureInfo.InvariantCulture),
     };
+
+    private static SelectionList<string, string> CreateMonths() => new(new BindableList<string>(s_months), static month => month) { Name = "Months", ShowsAll = true, Height = 200 };
 
     private sealed class Entry(string name, params Entry[]? children)
     {

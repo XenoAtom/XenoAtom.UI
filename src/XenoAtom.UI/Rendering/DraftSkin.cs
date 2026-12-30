@@ -64,6 +64,18 @@ public class DraftSkin : Skin
     public override ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => DraftBreadcrumbPart.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header) => DraftCollapsibleHeader.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitButton> GetSplitButton(SplitButton button) => DraftSplitButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitButtonPart> GetSplitButtonPart(SplitButtonPart part) => DraftSplitButtonPart.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<CheckRow> GetCheckRow(CheckRow row) => DraftCheckRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => DraftTreeRow.Default;
 
     /// <inheritdoc/>

@@ -290,6 +290,31 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => TimbreTreeFailureRow.Default;
 
+    /// <summary>Gets what draws a title that opens and closes what is below it.</summary>
+    /// <param name="collapsible">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible) => TimbreCollapsible.Default;
+
+    /// <summary>Gets what draws the title of a <see cref="Collapsible"/>.</summary>
+    /// <param name="header">The title.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header) => TimbreCollapsibleHeader.Default;
+
+    /// <summary>Gets what draws a button with a menu beside it.</summary>
+    /// <param name="button">The button.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitButton> GetSplitButton(SplitButton button) => TimbreSplitButton.Default;
+
+    /// <summary>Gets what draws one of the two parts of a <see cref="SplitButton"/>.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitButtonPart> GetSplitButtonPart(SplitButtonPart part) => TimbreSplitButtonPart.Default;
+
+    /// <summary>Gets what draws a row of a <see cref="SelectionList{T, TKey}"/>.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CheckRow> GetCheckRow(CheckRow row) => TimbreCheckRow.Default;
+
     /// <summary>Gets what draws a command of a palette.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>

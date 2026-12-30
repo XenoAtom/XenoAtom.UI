@@ -71,7 +71,12 @@ public sealed class GalleryTests
 
     [TestMethod]
     [DynamicData(nameof(Stages))]
-    public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control);
+    public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control, name switch
+    {
+        // SelectionListTests looks at the memory of a press without the line for all.
+        "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
+        _ => new ContractOptions(),
+    });
 
     /// <summary>The variable <c>XAUI_RANDOM</c> makes the run longer: it has the actions for each page.</summary>
     [TestMethod]

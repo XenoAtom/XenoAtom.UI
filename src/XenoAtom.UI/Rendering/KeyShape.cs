@@ -27,6 +27,34 @@ internal static class KeyShape
         }
     }
 
+    /// <summary>Draws the body of a key. One that is down is out of the light, and what cannot be pressed has no body.</summary>
+    public static void DrawFace(DrawContext context, RectF64 bounds, double radius, ButtonKind kind, bool isEnabled, bool isHovered, bool isDown)
+    {
+        if (!isEnabled)
+        {
+            if (kind != ButtonKind.Quiet)
+            {
+                context.Outline(bounds, radius, 1, ThemeColor.Line);
+            }
+        }
+        else if (kind == ButtonKind.Primary)
+        {
+            context.Surface(bounds, radius, isDown ? ThemeColor.AccentDown : isHovered ? ThemeColor.AccentHover : ThemeColor.Accent, isDown ? Relief.None : Relief.MainKey);
+        }
+        else if (isDown)
+        {
+            context.Surface(bounds, radius, ThemeColor.KeyDown, Relief.KeyDown);
+        }
+        else if (kind != ButtonKind.Quiet)
+        {
+            context.Surface(bounds, radius, isHovered ? ThemeColor.KeyHover : context.Style(static (ButtonStyle style) => style.Face) ?? ThemeColor.Key, Relief.Key);
+        }
+        else if (isHovered)
+        {
+            context.Surface(bounds, radius, ThemeColor.Choice, Relief.Choice);
+        }
+    }
+
     /// <summary>Draws a short line near the lower edge of a key that stays down.</summary>
     public static void DrawMark(DrawContext context, bool isEnabled)
     {

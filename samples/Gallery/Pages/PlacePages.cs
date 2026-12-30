@@ -38,6 +38,27 @@ internal static class PlacePages
             Sample = ("GroupSample.cs", GroupSample.Create),
             Doc = "doc/display.md",
         },
+        new("Collapsible", Group, Icons.ChevronDown, "A title that opens and closes what is below it. In an accordion one is open, and the others say in a word what is in them.")
+        {
+            Stage = static () =>
+            {
+                var collapsible = new Collapsible("Restart", new CheckBox("Restart when it fails")) { Summary = "at most 3 times", IsExpanded = true };
+                return new Stage(
+                    collapsible,
+                    Knob.Switch("IsExpanded", collapsible.Bind.IsExpanded),
+                    Knob.Choice("Summary", collapsible.Bind.Summary, (Knob.NotSet, null), ("at most 3 times", "at most 3 times")),
+                    Knob.Switch("IsEnabled", collapsible.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("Several open", "With AllowsSeveral, none closes when another one opens.", static () => new Plate(new Accordion(
+                    new Collapsible("Sound", new CheckBox("Play a sound for a message")) { IsExpanded = true },
+                    new Collapsible("Messages", new CheckBox("Show the sender")) { IsExpanded = true, Summary = "2 kinds" }) { AllowsSeveral = true }) { Padding = new InsetsF64(12, 0) }),
+            ],
+            Sample = ("CollapsibleSample.cs", CollapsibleSample.Create),
+            Keys = [("Enter, Space", "Opens or closes it"), ("Up, Down", "Goes to another title of the accordion"), ("Home, End", "Goes to the first or the last one")],
+            Doc = "doc/around.md",
+        },
         new("Rule", Group, Icons.Minus, "A thin line between two groups.")
         {
             Stage = static () => new Stage(new Rule { Width = 200 }),
