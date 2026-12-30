@@ -130,6 +130,8 @@ source ~/VulkanSDK/1.4.370.0/setup-env.sh
 dotnet run
 ```
 
+Your users need no SDK: [the app has a driver inside](shipping.md#macos).
+
 Without a driver, `Application.Run` throws a `PlatformNotSupportedException`. `Desktop.Software` needs none, and `Desktop.Default` goes on without one.
 
 A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader when it is drawn for the first time. This can take some seconds for one frame, and the window takes no input meanwhile. Mesa keeps the result for the next run. On a computer without a GPU, the CPU renderer of `Desktop.Software` is the better choice, and `Desktop.Default` takes it.

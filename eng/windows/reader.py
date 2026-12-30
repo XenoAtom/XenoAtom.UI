@@ -3,11 +3,14 @@
 
 The request has the action "do", the process "pid", and for most of them the title of the "window" and the "name" of what is in it.
 """
+import faulthandler
 import json
 import sys
 
 import gi
 
+# The program ends a reader that does not answer with SIGABRT, and this then shows where it waits.
+faulthandler.enable()
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, Gio, GLib  # noqa: E402
 
@@ -35,6 +38,9 @@ def visit(element):
 def find_window(request):
     for app in children(Atspi.get_desktop(0)):
         if app.get_process_id() == request["pid"]:
+            # Each answer is what the app says now. Only for this app: without a cache, the library waits for itself for ever
+            # when an app with a connection of its own joins the bus, as each one with GTK 3 does (at-spi2-core 2.60).
+            app.set_cache_mask(Atspi.Cache.NONE)
             for window in children(app):
                 if window.get_name() == request["window"]:
                     return window
@@ -119,8 +125,6 @@ def on_request(channel, _condition):
 
 
 Atspi.init()
-desktop = Atspi.get_desktop(0)
-desktop.set_cache_mask(Atspi.Cache.NONE)
 listener = Atspi.EventListener.new(on_event)
 for kind in ("object:announcement", "object:state-changed:focused", "object:text-changed", "object:text-caret-moved", "object:children-changed", "window:activate"):
     listener.register(kind)

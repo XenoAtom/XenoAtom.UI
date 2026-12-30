@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 
@@ -44,10 +45,20 @@ internal sealed class SemanticReading : IDisposable
         }
     }
 
+    /// <summary>Gives a visual another number.</summary>
+    public static void SetNumber(Application application, NodeRef target, double value, in ActionOrigin origin)
+    {
+        var inspector = AppInspector.Get(application);
+        if (inspector.GetVisual(target) is { } visual && (SnapshotBuilder.Describe(visual).Actions & SemanticActions.SetValue) != 0)
+        {
+            inspector.Perform(target, new SemanticRequest(SemanticActions.SetValue, value.ToString(CultureInfo.InvariantCulture), origin) { Number = value });
+        }
+    }
+
     /// <summary>Selects a part of the text of a field.</summary>
     public static void SelectText(Application application, NodeRef target, SemanticSelection selection)
     {
-        if (AppInspector.Get(application).GetVisual(target) is Controls.TextField { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } field && !field.Window!.IsBehindModalLayer(field))
+        if (AppInspector.Get(application).GetVisual(target) is Controls.TextField { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } field && field.Window!.CanUse(field))
         {
             field.Select(selection);
         }

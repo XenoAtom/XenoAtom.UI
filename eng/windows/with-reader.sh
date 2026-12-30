@@ -6,8 +6,14 @@ if [ -z "${CHECK_BUS:-}" ]; then
   HOME=$(mktemp -d)
   export HOME XDG_CONFIG_HOME=$HOME/.config
 
-  # The bus writes much about what this computer does not have.
-  CHECK_BUS=1 exec dbus-run-session -- "$0" "$@" 3>&2 2> "$HOME/bus.log"
+  # The bus writes much about what this computer does not have, so it is only shown when something fails.
+  result=0
+  CHECK_BUS=1 dbus-run-session -- "$0" "$@" 3>&2 2> "$HOME/bus.log" || result=$?
+  if [ $result != 0 ]; then
+    echo "The last lines of the bus:"
+    tail -n 40 "$HOME/bus.log"
+  fi
+  exit $result
 fi
 
 CHECK_READER=$(cd "$(dirname "$0")" && pwd)/reader.py
