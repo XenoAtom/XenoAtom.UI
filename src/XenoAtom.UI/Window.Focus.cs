@@ -30,7 +30,7 @@ public partial class Window
     /// <summary>Gets where a key begins its way: at the visual with the keyboard, or where it was.</summary>
     private Visual KeySource => _focused ?? GetFocusPlace()?.Parent ?? (Visual?)ModalLayer ?? this;
 
-    /// <summary>A key with Alt has moved the keyboard. <see cref="IsFocusVisible"/> does not follow such a key by itself, because most of them are shortcuts.</summary>
+    /// <summary>A key with Alt or Ctrl has moved the keyboard. <see cref="IsFocusVisible"/> does not follow such a key by itself, because most of them are shortcuts.</summary>
     internal void ShowFocus() => IsFocusVisible = true;
 
     internal bool SetFocus(Visual? visual)

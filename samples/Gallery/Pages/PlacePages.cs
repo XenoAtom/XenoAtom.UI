@@ -137,6 +137,27 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
             Doc = "doc/around.md",
         },
+        new("Tab view", Group, Icons.Code, "Documents side by side, of which one is open. Tabs without room are in the list at the end.")
+        {
+            Stage = static () =>
+            {
+                var theme = new Tab("Theme.cs", new TextBox { Name = "Theme", Text = "The colors" }) { Icon = Icons.Code, IsChanged = true };
+                var view = new TabView(
+                    new Tab("Program.cs", new TextBox { Name = "Program", Text = "The start" }) { Icon = Icons.Code },
+                    theme,
+                    new Tab("Window.cs", new TextBox { Name = "Window", Text = "The frame" }) { Icon = Icons.Code }) { Width = 340, Height = 100 };
+                return new Stage(
+                    view,
+                    Knob.Number("Width", view.Bind.Width, 80, 420),
+                    Knob.Switch("CanCloseTabs", view.Bind.CanCloseTabs),
+                    Knob.Switch("CanMoveTabs", view.Bind.CanMoveTabs),
+                    Knob.Switch("Theme.cs: IsChanged", theme.Bind.IsChanged),
+                    Knob.Switch("IsEnabled", view.Bind.IsEnabled));
+            },
+            Sample = ("TabViewSample.cs", TabViewSample.Create),
+            Keys = [("Ctrl + Tab", "The next tab, with Shift the one before"), ("Ctrl + W", "Closes the open tab"), ("Left, Right", "Opens the tab beside it"), ("Delete", "Closes the tab")],
+            Doc = "doc/around.md",
+        },
         new("Status bar", Group, Icons.Info, "The lowest line of a window: what goes on, what was measured, and what the keys do now.")
         {
             Stage = static () =>

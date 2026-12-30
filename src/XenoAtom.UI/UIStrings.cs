@@ -135,6 +135,21 @@ public class UIStrings
     /// <summary>Gets the word between the two halves of a <see cref="Controls.KeyCap"/>: first Ctrl and K, then S.</summary>
     public virtual string ThenKey => "then";
 
+    /// <summary>Gets what the command is called that opens the next tab of a <see cref="Controls.TabView"/>.</summary>
+    public virtual string NextTab => "Next tab";
+
+    /// <summary>Gets what the command is called that opens the tab before.</summary>
+    public virtual string PreviousTab => "Previous tab";
+
+    /// <summary>Gets what the cross of a <see cref="Controls.Tab"/> is called, and the command that closes the open one.</summary>
+    public virtual string CloseTab => "Close tab";
+
+    /// <summary>Gets what a screen reader says for a <see cref="Controls.Tab"/> with something that is not saved.</summary>
+    public virtual string NotSaved => "Not saved";
+
+    /// <summary>Gets what the button is called that lists all tabs, when some have no room.</summary>
+    public virtual string AllTabs => "All tabs";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 

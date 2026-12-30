@@ -1,0 +1,153 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Rendering;
+
+/// <summary>Draws a tab: the open one is one piece with the plate below it, and the others lie flat. A dot in the place of the cross says that something is not saved.</summary>
+public class TimbreTab : ControlRenderer<Tab>
+{
+    private const double Side = 12;
+    private const double CloseSide = 6;
+    private const double Gap = 5;
+
+    // A longer name ends with "…".
+    private const double Longest = 240;
+
+    // With less room for the icon and the name nobody knows which tab it is.
+    private const double Shortest = 40;
+
+    /// <summary>Gets the renderer.</summary>
+    public static TimbreTab Default { get; } = new();
+
+    /// <inheritdoc/>
+    public override SizeHints Measure(Tab control, MeasureContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var (side, end) = (context.Round(Side), GetEnd(control, context.Measure(control.ClosePart, LayoutConstraints.Unbounded).Natural.Width, context.Round(CloseSide), context.Round(Gap), context.Round(Side)));
+        var label = context.Measure(control.LabelPart, new LayoutConstraints(Longest, double.PositiveInfinity), control.IsSelected ? TextKind.LabelStrong : TextKind.Label).Natural;
+        var width = label.Width;
+        if (!control.IsSelected)
+        {
+            // The name of the open one is bolder. Each has room for it, so nothing moves when another one is opened.
+            width = Math.Min(Longest, width + Math.Max(0, GetTextWidth(control, context, TextKind.LabelStrong) - GetTextWidth(control, context, TextKind.Label)));
+        }
+
+        var natural = context.RoundUp(new SizeF64(side + width + end, Math.Max(context.Sizes.Control + 4, label.Height)));
+        return new SizeHints { Min = new SizeF64(Math.Min(natural.Width, side + Shortest + end), natural.Height), Natural = natural, ShrinkX = 1 };
+    }
+
+    /// <inheritdoc/>
+    public override void Arrange(Tab control, ArrangeContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var (bounds, side, closeSide) = (context.Bounds, context.Round(Side), context.Round(CloseSide));
+        var close = context.Measure(control.ClosePart, LayoutConstraints.Unbounded).Natural.Width;
+        var end = GetEnd(control, close, closeSide, context.Round(Gap), side);
+        context.Arrange(control.LabelPart, new RectF64(Math.Min(side, bounds.Width), 0, Math.Max(Math.Min(side, bounds.Width), bounds.Width - end), bounds.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
+        context.Arrange(control.ClosePart, new RectF64(Math.Max(0, bounds.Width - closeSide - close), 0, Math.Max(0, bounds.Width - closeSide), bounds.Height), HorizontalAlignment.Center, VerticalAlignment.Center);
+    }
+
+    /// <inheritdoc/>
+    public override void Render(Tab control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        DrawFace(control, context);
+        context.Draw(control.LabelPart, GetInk(control));
+        if (control.ClosePart is { IsVisible: true } close)
+        {
+            DrawMark(control, context, RectF64.FromSize(close.Position.X, close.Position.Y, close.Size.Width, close.Size.Height));
+
+            // It draws nothing itself, and the pointer finds only what is drawn.
+            context.Draw(close);
+        }
+        else if (control.IsChanged)
+        {
+            // It cannot be closed, and has the dot at its end.
+            DrawMark(control, context, RectF64.FromSize(control.IsRightToLeft ? 0 : context.Bounds.Width - Side, 0, Side, context.Bounds.Height));
+        }
+    }
+
+    /// <summary>Draws the body of the open tab, and what is behind one below the pointer.</summary>
+    /// <param name="control">The tab.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(Tab control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var (bounds, radius) = (context.Bounds, context.Theme.Sizes.PlateRadius);
+        if (control.IsSelected)
+        {
+            // Its lower edge is cut off, so it goes over into the plate. Its shades and lights beside and above it are seen.
+            using (context.Clipping(new RectF64(bounds.Left - radius, bounds.Top - radius, bounds.Right + radius, bounds.Bottom)))
+            {
+                context.Surface(new RectF64(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom + (2 * radius)), radius, ThemeColor.Plate, Relief.Plate);
+            }
+        }
+        else if (control is { IsHovered: true, IsEffectivelyEnabled: true })
+        {
+            context.Fill(new RectF64(bounds.Left, bounds.Top + 2, bounds.Right, bounds.Bottom - 3), context.Theme.Sizes.ControlRadius, ThemeColor.Hover);
+        }
+    }
+
+    /// <summary>Draws the cross, or the dot of a tab with something that is not saved. A flat tab has a cross only below the pointer.</summary>
+    /// <param name="control">The tab.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place that the user can press.</param>
+    protected virtual void DrawMark(Tab control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Dot = 7;
+        var close = control.ClosePart;
+        var isOver = close.IsVisible && control.IsEffectivelyEnabled && (control.IsHovered || close.IsHovered);
+        if (control.IsChanged && !isOver)
+        {
+            var (left, top) = (place.Center.X - (Dot / 2), place.Center.Y - (Dot / 2));
+            DrawDot(control, context, RectF64.FromSize(left, top, Dot, Dot));
+        }
+        else if (close.IsVisible && (isOver || control.IsSelected))
+        {
+            if (close.IsHovered && isOver)
+            {
+                context.Fill(place, context.Theme.Sizes.CapRadius, ThemeColor.Hover);
+            }
+
+            context.Icon(Icons.Close, place.Deflate(3), !control.IsEffectivelyEnabled ? ThemeColor.InkOff : close.IsHovered ? ThemeColor.Ink : ThemeColor.InkFaint);
+        }
+    }
+
+    /// <summary>Draws the dot that says that something is not saved.</summary>
+    /// <param name="control">The tab.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">Its place.</param>
+    protected virtual void DrawDot(Tab control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Fill(place, 2, control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.InkOff);
+    }
+
+    /// <summary>Gets the color of the name and of the icon.</summary>
+    /// <param name="control">The tab.</param>
+    /// <returns>The color.</returns>
+    protected virtual ThemeColor GetInk(Tab control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.IsSelected || control.IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>It is inside, because there is no room between two tabs.</remarks>
+    protected override void DrawFocus(Tab control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Outline(context.Bounds.Deflate(3), context.Theme.Sizes.ControlRadius, 2, ThemeColor.Accent);
+    }
+
+    private static double GetTextWidth(Tab control, MeasureContext context, TextKind kind)
+        => context.RoundUp(new SizeF64(context.Application.Texts.Measure(new TextParts(control.Text, context.Sizes.GetText(kind))), 0)).Width;
+
+    /// <summary>Gets the room after the name.</summary>
+    private static double GetEnd(Tab control, double close, double closeSide, double gap, double side) => control.ClosePart.IsVisible ? gap + close + closeSide : side;
+}

@@ -21,7 +21,7 @@ public partial class Window
     private bool _focusesModal;
 
     // The same for a popup that takes the keyboard.
-    private Layer? _focusesFloat;
+    private Visual? _focusesLater;
 
     // Something was scrolled since the last frame.
     private bool _hasScrolled;
@@ -303,8 +303,8 @@ public partial class Window
         _focusesModal = _focused is null;
     }
 
-    /// <summary>Gives the keyboard to the first control in a popup that has just opened. A structure in it gets its content only with the next frame.</summary>
-    internal void FocusIn(Layer layer) => _focusesFloat = FocusFirst(layer) ? null : layer;
+    /// <summary>Gives the keyboard to the first control in what has just come, such as a popup or the page of a tab. A structure in it gets its content only with the next frame.</summary>
+    internal void FocusIn(Visual visual) => _focusesLater = FocusFirst(visual) ? null : visual;
 
     /// <summary>Gives the keyboard to the first control in a visual, as Tab does.</summary>
     internal bool FocusFirst(Visual visual)
@@ -324,12 +324,12 @@ public partial class Window
     /// <summary>Gives the keyboard to a dialog or a popup whose content was not there when it opened.</summary>
     private void FocusModal()
     {
-        if (_focusesFloat is { } layer)
+        if (_focusesLater is { } visual)
         {
-            _focusesFloat = null;
-            if (ReferenceEquals(layer.Window, this) && !layer.IsSelfOrAround(_focused))
+            _focusesLater = null;
+            if (ReferenceEquals(visual.Window, this) && !visual.IsSelfOrAround(_focused))
             {
-                FocusFirst(layer);
+                FocusFirst(visual);
             }
         }
 

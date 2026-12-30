@@ -240,6 +240,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => TimbreMenuBarItem.Default;
 
+    /// <summary>Gets what draws one of the tabs of a view.</summary>
+    /// <param name="tab">The tab.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Tab> GetTab(Tab tab) => TimbreTab.Default;
+
+    /// <summary>Gets what draws a view with tabs: the plate below them.</summary>
+    /// <param name="view">The view.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TabView> GetTabView(TabView view) => TimbreTabView.Default;
+
     /// <summary>Gets what draws a bar with tools.</summary>
     /// <param name="bar">The bar.</param>
     /// <returns>The renderer.</returns>

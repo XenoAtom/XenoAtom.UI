@@ -58,6 +58,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<Meter> GetMeter(Meter meter) => DraftMeter.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Tab> GetTab(Tab tab) => DraftTab.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TabView> GetTabView(TabView view) => DraftTabView.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>
