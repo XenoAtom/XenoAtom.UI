@@ -5,7 +5,7 @@
 namespace XenoAtom.UI;
 
 /// <summary>Where a visual stands in a place that is higher.</summary>
-public enum VerticalAlignment
+public enum VerticalAlignment : byte
 {
     /// <summary>What the visual around prefers. This is the default: a row centers what is in it, most others put it at the top.</summary>
     Auto,

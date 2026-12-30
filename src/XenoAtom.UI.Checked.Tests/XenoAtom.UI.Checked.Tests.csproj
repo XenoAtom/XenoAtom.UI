@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The tests of XenoAtom.UI.Tests a second time, with a check in XenoAtom.Reactive: a visual whose property changes, and which forgets to notify a run that has
+    read it, is an error that names both. See Visual.Notify.cs. An app would show an old value, and nothing would tell.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>XenoAtom.UI.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="XenoAtom.Reactive.CheckNotifications" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\XenoAtom.UI.Tests\**\*.cs" Exclude="..\XenoAtom.UI.Tests\bin\**;..\XenoAtom.UI.Tests\obj\**" LinkBase="Tests" />
+    <None Include="..\..\artifacts\timbre\tokens\**\*.tokens.json" Link="tokens\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="Verify" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -27,15 +28,15 @@ public sealed partial class WrapStack : Panel
     }
 
     /// <summary>Gets or sets whether the visuals are in columns, from the top to the bottom, and not in rows.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial bool IsVertical { get; set; }
 
     /// <summary>Gets or sets the distance between two visuals in a row or a column.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double Spacing { get; set; }
 
     /// <summary>Gets or sets the distance between two rows or columns.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double LineSpacing { get; set; }
 
     /// <inheritdoc/>

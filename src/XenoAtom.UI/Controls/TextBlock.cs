@@ -2,11 +2,12 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Collections;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -15,15 +16,21 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new TextBlock(() => $"Clicked {count.Value} times")
 /// </code>
-/// Such a text is made again when a value in it changes. This allocates nothing, except for the glyphs of a text that is another one.
+/// Such a text is made again when a value in it changes. A text that changes for the second time gets memory that it uses again and again, so a live value
+/// allocates nothing.
 /// </remarks>
 public sealed partial class TextBlock : Visual
 {
     // More questions than a grid in a stack has open at the same time.
     private const int MaxLines = 4;
 
+    // From this change of the text on, its lines use their memory again. A text that is set once more, such as after loading, still stays.
+    private const int ChangesOfALiveText = 2;
+
     // The lines for the last questions, the newest first: a panel asks first without a limit, and then with the width that it can give.
-    private UnsafeList<Lines> _lines = new();
+    private TextLines? _lines;
+    private int _version;
+    private byte _changes;
 
     /// <summary>Initializes a new instance of the <see cref="TextBlock"/> class.</summary>
     public TextBlock()
@@ -43,34 +50,37 @@ public sealed partial class TextBlock : Visual
     }
 
     /// <summary>Gets or sets the text. It counts when there is no <see cref="Source"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial string? Text { get; set; }
 
     /// <summary>Gets or sets what writes the text, or <see langword="null"/> for <see cref="Text"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial TextSource? Source { get; set; }
 
     /// <summary>Gets or sets what the text is for. By default the visual around decides.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial TextKind Kind { get; set; }
 
     /// <summary>Gets or sets the color. By default the visual around decides.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Picture)]
     public partial ThemeColor Color { get; set; }
 
-    /// <summary>What is drawn. It is written when the text gets its size.</summary>
-    [Bindable]
-    internal partial TextLayout? Layout { get; set; }
+    /// <summary>Gets the lines that are drawn, or <see langword="null"/> before the text has got its size.</summary>
+    internal TextLines? Shown => Layout.Lines;
+
+    /// <summary>Gets what is drawn. The change log tells its text.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    internal partial ShownText Layout { get; private set; }
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var layout = ReadLines(GetStyle(context.TextKind, context.Sizes), context.Constraints.MaxWidth);
+        var lines = ReadLines(GetStyle(context.TextKind, context.Sizes), context.Constraints.MaxWidth);
         return new SizeHints
         {
-            Natural = new SizeF64(layout.Width, layout.Height),
+            Natural = new SizeF64(lines.Width, lines.Height),
             ShrinkX = 1,
-            Baseline = layout.Lines is [var line, ..] ? line.Baseline : null,
+            Baseline = lines.Lines is [var line, ..] ? line.Baseline : null,
         };
     }
 
@@ -82,17 +92,18 @@ public sealed partial class TextBlock : Visual
         _ = IsRightToLeft;
         var style = GetStyle(context.TextKind, context.Sizes);
         var width = context.Bounds.Width;
-        Layout = _lines.Count > 0 && _lines[0] is var newest && newest.Style == style ? GetLines(newest.Layout.Text, style, width) : ReadLines(style, width);
+        var lines = _lines is { } newest && newest.Style == style ? GetLines(newest, width) : ReadLines(style, width);
+        Layout = new ShownText(lines, lines.Version);
     }
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
-        if (Layout is { } layout)
+        if (Shown is { } lines)
         {
             // From right to left, all lines end at the same place, which is the right edge.
-            var left = IsRightToLeft && layout.Lines is [var line, ..] ? Size.Width - line.Left - line.Width : 0;
-            context.Text(layout, new PointF64(left, 0), Color);
+            var left = IsRightToLeft && lines.Lines is [var line, ..] ? Size.Width - line.Left - line.Width : 0;
+            lines.Draw(context, new PointF64(left, 0), Color);
         }
     }
 
@@ -100,13 +111,13 @@ public sealed partial class TextBlock : Visual
     protected internal override void Describe(ref Semantics semantics)
     {
         semantics.Role = Role.Text;
-        semantics.Name = Source is null ? Text : Bind.Layout.Peek()?.Text;
+        semantics.Name = Source is null ? Text : Shown?.Text.ToString();
     }
 
     private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes) => sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
 
     /// <summary>Gets the lines of the text of now.</summary>
-    private TextLayout ReadLines(in ThemeText style, double maxWidth)
+    private TextLines ReadLines(in ThemeText style, double maxWidth)
     {
         var text = Source is { } source ? source() : Text;
         try
@@ -119,55 +130,113 @@ public sealed partial class TextBlock : Visual
         }
     }
 
-    private TextLayout GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    /// <summary>Gets the lines of a text that others have already, for another width.</summary>
+    private TextLines GetLines(TextLines same, double maxWidth)
+    {
+        // New lines can use the memory of the old ones, where the text is.
+        var text = same.Text;
+        using var copy = new PooledBuffer<char>(text.Length);
+        text.CopyTo(copy.Span);
+        return GetLines(copy.Span[..text.Length], same.Style, maxWidth);
+    }
+
+    private TextLines GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
     {
         // A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.
         maxWidth += RoundingTolerance / Window!.Scale;
+
         // The side is only read when the text gets its place, which measures nothing again.
         var isAtRight = Bind.IsRightToLeft.Peek();
-        for (var i = 0; i < _lines.Count; i++)
+        for (TextLines? before = null, lines = _lines; lines is not null; (before, lines) = (lines, lines.Next))
         {
-            var lines = _lines[i];
             if (lines.AreFor(text, style, maxWidth, isAtRight))
             {
-                if (i > 0)
-                {
-                    _lines.RemoveAt(i);
-                    _lines.Insert(0, lines);
-                }
-
-                return lines.Layout;
+                MakeNewest(lines, before);
+                return lines;
             }
         }
 
-        var texts = Window!.Application!.Texts;
-        var layout = texts.Create(text, style, maxWidth, isAtRight: false);
-        if (isAtRight && layout.Lines.Length > 1)
+        if (_lines is { } newest && !newest.Has(text) && _changes < ChangesOfALiveText)
         {
-            // One line starts at 0 and is moved as a whole. Several have different lengths.
-            layout = texts.Create(text, style, maxWidth, isAtRight);
+            _changes++;
         }
 
-        if (_lines.Count == MaxLines)
+        var application = Window.Application!;
+        var free = TakeFree(text, style, maxWidth);
+        if (free is null || application.Changes is not null)
         {
-            _lines.RemoveAt(MaxLines - 1);
+            // The change log tells also the text from before, so its lines have to stay as they are.
+            free = new TextLines(isReusable: _changes == ChangesOfALiveText);
         }
 
-        _lines.Insert(0, new Lines(layout, style, maxWidth, isAtRight));
-        return layout;
+        free.Fill(application.Texts, text, style, maxWidth, isAtRight, ++_version);
+        (free.Next, _lines) = (_lines, free);
+        return free;
     }
 
-    /// <summary>A text in lines, and what they were made from.</summary>
-    private sealed record Lines(TextLayout Layout, ThemeText Style, double MaxWidth, bool IsAtRight)
+    /// <summary>Takes lines out of the list whose memory a text can use, and those that nobody needs any more.</summary>
+    private TextLines? TakeFree(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
     {
-        /// <summary>Gets whether the same text would get the same lines at the same places.</summary>
-        public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight)
+        TextLines? best = null, beforeBest = null, before = null;
+        var count = 0;
+        for (var lines = _lines; lines is not null; lines = lines.Next)
         {
-            var isOneLine = Layout.Lines.Length <= 1;
-            return (maxWidth == MaxWidth || (Layout.Width <= maxWidth && (isOneLine || (maxWidth < MaxWidth && !isAtRight))))
-                && (isOneLine || isAtRight == IsAtRight)
-                && style == Style
-                && TextService.IsSame(text, Layout.Text, style);
+            count++;
+            var isOld = !lines.Has(text);
+            if (isOld && !lines.IsReusable)
+            {
+                // Nobody asks for this text again.
+                Remove(lines, before);
+                count--;
+                continue;
+            }
+
+            if (isOld && (best is null || lines.IsFor(style, maxWidth)))
+            {
+                (best, beforeBest) = (lines, before);
+            }
+
+            before = lines;
+        }
+
+        if (best is not null)
+        {
+            Remove(best, beforeBest);
+        }
+        else if (count == MaxLines)
+        {
+            // All have the text of now, for more widths than anybody asks for. The last one was not used for the longest time.
+            TextLines last = _lines!, beforeLast = null!;
+            while (last.Next is { } next)
+            {
+                (beforeLast, last) = (last, next);
+            }
+
+            Remove(last, beforeLast);
+            best = last.IsReusable ? last : null;
+        }
+
+        return best;
+    }
+
+    private void MakeNewest(TextLines lines, TextLines? before)
+    {
+        if (before is not null)
+        {
+            Remove(lines, before);
+            (lines.Next, _lines) = (_lines, lines);
+        }
+    }
+
+    private void Remove(TextLines lines, TextLines? before)
+    {
+        if (before is null)
+        {
+            _lines = lines.Next;
+        }
+        else
+        {
+            before.Next = lines.Next;
         }
     }
 }

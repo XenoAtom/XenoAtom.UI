@@ -75,7 +75,7 @@ inspector.SetProperty(target, "Kind", "Primary");
   ```
 
   A function that has read nothing which can change says so: its value stays as it is for ever, and most often this is an error. A function that fails has its exception in `Error`.
-- **`Reads`** tells what the layout and the group of a visual have read. A change of one of these values wakes them.
+- **`Reads`** tells which values of the app the layout and the group of a visual have read. A change of one of them wakes them. The properties of the visuals themselves, such as `Width`, are not there, because all of them count anyway.
 - **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
 - **`OverrideProperty`** gives also such a property another value, until `ResetProperty` gives the function back or the app binds the property again.
 - **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.

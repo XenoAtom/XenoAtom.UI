@@ -129,14 +129,21 @@ public readonly ref struct DrawContext
     public void Text(TextLayout layout, PointF64 position, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        var scale = _visual.Window!.Scale;
-        var y = _offset.Y + position.Y;
-        if (layout.Lines is [var line, ..])
-        {
-            y = (Math.Round((y + line.Baseline) * scale) / scale) - line.Baseline;
-        }
+        layout.Draw(Recorder, PlaceText(layout.Lines, position), GetColor(color));
+    }
 
-        layout.Draw(Recorder, new PointF64(_offset.X + position.X, y), GetColor(color));
+    /// <summary>
+    /// Draws a text that changes often. Its first line stands on a whole pixel, so that it is sharp. The picture has a copy, so the layout can be filled again
+    /// after this.
+    /// </summary>
+    /// <param name="layout">The text.</param>
+    /// <param name="position">Its top left corner.</param>
+    /// <param name="color">The color.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is <see langword="null"/>.</exception>
+    public void Text(ReusableTextLayout layout, PointF64 position, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        layout.Draw(Recorder, PlaceText(layout.Lines, position), GetColor(color));
     }
 
     /// <summary>Draws a visual in this one.</summary>
@@ -238,6 +245,18 @@ public readonly ref struct DrawContext
     {
         ArgumentNullException.ThrowIfNull(get);
         return _visual.Scope!.GetStyle(get);
+    }
+
+    private PointF64 PlaceText(ReadOnlySpan<TextLine> lines, PointF64 position)
+    {
+        var scale = _visual.Window!.Scale;
+        var y = _offset.Y + position.Y;
+        if (lines is [var line, ..])
+        {
+            y = (Math.Round((y + line.Baseline) * scale) / scale) - line.Baseline;
+        }
+
+        return new PointF64(_offset.X + position.X, y);
     }
 
     private RectF64 Move(RectF64 rect) => rect.Offset(new SizeF64(_offset.X, _offset.Y));

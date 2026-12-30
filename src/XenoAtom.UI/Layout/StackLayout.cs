@@ -51,7 +51,7 @@ internal static class StackLayout
                 buffer.Items[i] = GetItem(children[i], context.Measure(children[i], Join(double.PositiveInfinity, across, isVertical)), isVertical);
             }
 
-            FlexAllocator.Allocate(room - gaps, context.Scale, buffer.Items, buffer.Lengths);
+            FlexAllocator.Allocate(FlexAllocator.WithoutGaps(room, gaps, buffer.Items), context.Scale, buffer.Items, buffer.Lengths);
             (natural, naturalAcross, minAcross, row) = (0, 0, 0, default);
             for (var i = 0; i < children.Length; i++)
             {
@@ -87,7 +87,7 @@ internal static class StackLayout
 
         void AddAcross(Visual child, in SizeHints hints)
         {
-            if (!isVertical && StandsOnBaseline(child, hints))
+            if (!isVertical && Baselines.Has(child, hints))
             {
                 row = row.Add(hints);
             }
@@ -111,13 +111,14 @@ internal static class StackLayout
             count += children[i].IsCollapsed ? 0 : 1;
         }
 
-        FlexAllocator.Allocate(room - (Math.Max(0, count - 1) * spacing), context.Scale, buffer.Items, buffer.Lengths);
+        var gaps = Math.Max(0, count - 1) * spacing;
+        FlexAllocator.Allocate(FlexAllocator.WithoutGaps(room, gaps, buffer.Items), context.Scale, buffer.Items, buffer.Lengths);
 
         // Texts of different sizes stand on one line. All that has a line is together in the middle, as something without a line is.
         var row = default(Baselines);
         for (var i = 0; !isVertical && i < children.Length; i++)
         {
-            if (context.Measure(children[i], new LayoutConstraints(buffer.Lengths[i], across)) is var hints && StandsOnBaseline(children[i], hints))
+            if (context.Measure(children[i], new LayoutConstraints(buffer.Lengths[i], across)) is var hints && Baselines.Has(children[i], hints))
             {
                 row = row.Add(hints);
             }
@@ -133,7 +134,7 @@ internal static class StackLayout
             {
                 context.Arrange(child, new RectF64(area.Left, start, area.Right, start + length), HorizontalAlignment.Start, VerticalAlignment.Stretch);
             }
-            else if (row.Height > 0 && context.Measure(child, new LayoutConstraints(length, across)) is var hints && StandsOnBaseline(child, hints))
+            else if (row.Height > 0 && context.Measure(child, new LayoutConstraints(length, across)) is var hints && Baselines.Has(child, hints))
             {
                 var top = line - hints.Baseline!.Value;
                 var place = new RectF64(start, top, start + length, Math.Max(top, Math.Min(area.Bottom, top + hints.Natural.Height)));
@@ -147,19 +148,6 @@ internal static class StackLayout
             start += child.IsCollapsed ? 0 : length + spacing;
         }
     }
-
-    /// <summary>What the visuals on one line need above and below it.</summary>
-    private readonly record struct Baselines(double Above, double Below)
-    {
-        public double Height => Above + Below;
-
-        public Baselines Add(in SizeHints hints)
-            => new(Math.Max(Above, hints.Baseline!.Value), Math.Max(Below, hints.Natural.Height - hints.Baseline.Value));
-    }
-
-    /// <summary>Gets whether a visual in a row stands on the line of the texts. It does when it has a text and does not want another place.</summary>
-    private static bool StandsOnBaseline(Visual child, in SizeHints hints)
-        => hints is { Baseline: not null, GrowY: 0 } && !child.IsCollapsed && child.GetVerticalAlignment() == VerticalAlignment.Auto;
 
     private static FlexItem GetItem(Visual child, in SizeHints hints, bool isVertical)
         => child.IsCollapsed ? default : child.GetFlexItem(hints, isVertical);

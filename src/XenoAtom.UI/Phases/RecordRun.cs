@@ -55,7 +55,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     public void Record(Visual visual, PointF64 offset, ThemeColor ink)
     {
         // Nobody has measured what is in a visual that is not there. A group does not hear of it from those around it.
-        if (!(ReferenceEquals(visual, root) ? visual.IsEffectivelyVisible : visual.IsVisible))
+        if (!(ReferenceEquals(visual, root) ? IsShown() : visual.IsVisible))
         {
             return;
         }
@@ -427,6 +427,23 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         looks.Clear();
+    }
+
+    /// <summary>
+    /// Gets whether nothing around this group hides it. Only a group that is hidden has to hear of a change: what one has recorded that gets hidden later is
+    /// still right when it is shown again.
+    /// </summary>
+    private bool IsShown()
+    {
+        using (Untracked())
+        {
+            if (root.IsEffectivelyVisible)
+            {
+                return true;
+            }
+        }
+
+        return root.IsEffectivelyVisible;
     }
 
     private Segment GetOpenSegment()

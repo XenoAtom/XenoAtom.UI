@@ -5,10 +5,10 @@
 using System.Collections;
 using System.Collections.Immutable;
 using System.Globalization;
-using XenoAtom.Drawing.Text;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -59,7 +59,8 @@ internal sealed class SourceReader(SecretValues secrets)
     {
         null => "null",
         string text => Quote(text),
-        TextLayout layout => Quote(layout.Text),
+        ShownText { Lines: null } => "null",
+        ShownText shown => Quote(shown.Lines.Text.ToString()),
         SizeF64 size => string.Create(CultureInfo.InvariantCulture, $"{size.Width:0.##} × {size.Height:0.##}"),
         IFormattable formattable when value.GetType().IsValueType => formattable.ToString(null, CultureInfo.InvariantCulture),
         bool => (bool)value ? "True" : "False",
@@ -129,7 +130,7 @@ internal sealed class SourceReader(SecretValues secrets)
         // used tells it not.
         var isMadeFromSecret = sources.Any(static source => source.IsSecret);
         var hasValue = ReactiveInspector.TryGetValue(value, out var now);
-        var isSecret = secrets.Contains(value) || (isMadeFromSecret && (!origin.Source.IsEmpty || now is string or TextLayout));
+        var isSecret = secrets.Contains(value) || (isMadeFromSecret && (!origin.Source.IsEmpty || now is string or ShownText));
         var visual = value.Owner as Visual;
         return new ValueSource
         {

@@ -16,6 +16,18 @@ using XenoAtom.UI.Inspection;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Console.WriteLine($"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}");
 Console.WriteLine();
+switch (args)
+{
+    case ["heap", var kind]:
+        Memory.Wait(int.Parse(kind));
+        return;
+    case ["memory"]:
+        Memory.Run();
+        return;
+}
+
+Memory.Run();
+Console.WriteLine();
 Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
 Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 
