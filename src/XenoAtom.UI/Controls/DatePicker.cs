@@ -118,6 +118,9 @@ public sealed partial class DatePicker : PickerField<DateOnly>
     private protected override void ShowChoices(DateOnly? value) => _month!.Show(Text, value, Limit(value ?? Today), Today, Smallest, Largest);
 
     /// <inheritdoc/>
+    private protected override void ShowChosen(DateOnly? value) => _month!.ShowChosen(value);
+
+    /// <inheritdoc/>
     private protected override void TakeKeyboard() => _month!.TakeKeyboard();
 
     /// <inheritdoc/>

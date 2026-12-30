@@ -475,7 +475,7 @@ public partial class Window
         // The menu of a button that nobody sees.
         isReleased |= CloseLayers(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false });
 
-        isReleased |= CloseLayers(static layer => layer.Content is ILiesOver { HasReason: false });
+        isReleased |= CloseLayers(static layer => layer.Content is ILiesOver { HasReason: false } || layer.HasReason?.Invoke() == false);
         return isReleased;
     }
 
