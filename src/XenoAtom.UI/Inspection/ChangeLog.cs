@@ -240,6 +240,11 @@ public sealed class ChangeLog
         // The keys that went down in a secret. Another visual can get the focus before they go up.
         private readonly HashSet<Key> _secretKeys = [];
 
+        // What the UI thread works on, for another thread. It has no values and no keys, so it needs no search for secrets.
+        private readonly Lock _activityLock = new();
+        private (ChangeEntry What, long Start)? _activity;
+        private long? _lastCause;
+
         // The write that is told now.
         private object? _old;
         private (OwnerName Owner, string Name)[] _behindOld = [];
@@ -298,6 +303,8 @@ public sealed class ChangeLog
                 _isInputSecret = isInSecret || isHeld;
                 _ = _isInputSecret && input.Kind == InputEventKind.KeyDown ? _secretKeys.Add(input.Key) : _secretKeys.Remove(input.Key);
             }
+
+            TellCause();
         }
 
         public override void BeginText(Window window)
@@ -305,6 +312,7 @@ public sealed class ChangeLog
             EndInput();
             (_inputWindow, _inputTarget, _input) = (window, window.FocusedVisual, default);
             _isText = true;
+            TellCause();
         }
 
         public override void EndInput()
@@ -312,19 +320,52 @@ public sealed class ChangeLog
             (_inputWindow, _inputTarget, _isInputSecret, _isText) = (null, null, false, false);
             _tool = default;
             _cause = 0;
+            SetActivity(null);
         }
 
         public override void BeginTool(string name, Visual visual)
         {
             EndInput();
             _tool = (name, visual.GetNodeRef(), SnapshotBuilder.GetTypeName(visual), visual.Id);
+            TellCause();
         }
 
-        public override void BeginUpdate() => EndInput();
+        public override void BeginUpdate()
+        {
+            EndInput();
+            SetActivity(new ChangeEntry { Kind = ChangeKind.Tool, Subject = "", Name = "the layout and the drawing of a window" });
+        }
+
+        public override (string Text, TimeSpan Time)? GetActivity()
+        {
+            lock (_activityLock)
+            {
+                return _activity is var (what, start) ? (what.ToString(), Clock.GetElapsedTime(start)) : null;
+            }
+        }
+
+        private void SetActivity(ChangeEntry? what)
+        {
+            lock (_activityLock)
+            {
+                _activity = what is { } value ? (value, Clock.GetTimestamp()) : null;
+            }
+        }
+
+        public override TimeSpan? TimeSinceCause => _lastCause is { } start ? Clock.GetElapsedTime(start) : null;
+
+        private void TellCause()
+        {
+            _lastCause = Clock.GetTimestamp();
+            var entry = new Entry { Subject = "" };
+            WriteCause(ref entry, hasKey: false);
+            SetActivity(Format(entry));
+        }
 
         /// <summary>All windows have run what was woken. Another window can still be hidden, and nobody asks for its runs then.</summary>
         public void EndTurn()
         {
+            SetActivity(null);
             _runs.Clear();
             if (_hasScene)
             {
@@ -680,29 +721,36 @@ public sealed class ChangeLog
                 return _cause;
             }
 
-            if (_tool.Name is not null)
+            if (_tool.Name is not null || _inputWindow is not null)
             {
-                ref var entry = ref Add(ChangeKind.Tool, cause: 0);
-                (entry.Name, entry.Target, entry.Subject, entry.Id) = _tool;
-                _cause = entry.Number;
-            }
-            else if (_inputWindow is not null)
-            {
-                ref var entry = ref Add(ChangeKind.Input, cause: 0);
-                entry.Name = _isText ? "TextInput" : Enum.GetName(_input.Kind);
-                if (_inputTarget is { } target)
-                {
-                    SetTarget(ref entry, target);
-                    if (_input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && !_isText && !_isInputSecret)
-                    {
-                        entry.Name = $"{_input.Kind} {_input.Key}";
-                    }
-                }
-
+                ref var entry = ref Add(default, cause: 0);
+                WriteCause(ref entry, hasKey: true);
                 _cause = entry.Number;
             }
 
             return _cause;
+        }
+
+        /// <summary>Writes the input or the action of a tool that is handled now.</summary>
+        private void WriteCause(ref Entry entry, bool hasKey)
+        {
+            if (_tool.Name is not null)
+            {
+                entry.Kind = ChangeKind.Tool;
+                (entry.Name, entry.Target, entry.Subject, entry.Id) = _tool;
+                return;
+            }
+
+            entry.Kind = ChangeKind.Input;
+            entry.Name = _isText ? "TextInput" : Enum.GetName(_input.Kind);
+            if (_inputTarget is { } target)
+            {
+                SetTarget(ref entry, target);
+                if (hasKey && _input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && !_isText && !_isInputSecret)
+                {
+                    entry.Name = $"{_input.Kind} {_input.Key}";
+                }
+            }
         }
 
         private bool TryGet(long number, out int index)

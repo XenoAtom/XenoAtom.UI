@@ -24,6 +24,7 @@ public sealed partial class ControlContractChoiceTests
         ActsWhenDisabled,
         SaysThatAToolIsAPerson,
         ForgetsAtReload,
+        HasNoName,
     }
 
     [TestMethod]
@@ -34,8 +35,9 @@ public sealed partial class ControlContractChoiceTests
     [DataRow(Fault.ActsWhenDisabled, "Disabled: Something else is chosen although it is disabled")]
     [DataRow(Fault.SaysThatAToolIsAPerson, "WhoActs: After the action of a program its event says that a person has acted")]
     [DataRow(Fault.ForgetsAtReload, "Reload: Hot reload loses what a person has changed")]
+    [DataRow(Fault.HasNoName, "can be chosen and has no name")]
     public void EachFault_IsFound(Fault fault, string message)
-        => Assert.Contains($"\n- {message}", Assert.ThrowsExactly<TestFailedException>(() => Verify(fault)).Message);
+        => Assert.Contains(message, Assert.ThrowsExactly<TestFailedException>(() => Verify(fault)).Message);
 
     [TestMethod]
     public void AControlThatIsRight_Passes() => Verify(Fault.None);
@@ -47,7 +49,7 @@ public sealed partial class ControlContractChoiceTests
     {
         private readonly Fault _fault;
 
-        public Chooser(Fault fault, ActionProbe probe) : base(new Choice("One"), new Choice("Two"), new Choice("Three"))
+        public Chooser(Fault fault, ActionProbe probe) : base(new Choice(fault == Fault.HasNoName ? "" : "One"), new Choice("Two"), new Choice("Three"))
         {
             _fault = fault;
             RoutedEventArgs? byAPerson = null;

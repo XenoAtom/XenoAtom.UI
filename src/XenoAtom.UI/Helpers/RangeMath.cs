@@ -1,0 +1,80 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI;
+
+/// <summary>Numbers in a range with steps. Nothing here fails, whatever the numbers are.</summary>
+internal static class RangeMath
+{
+    /// <summary>Brings a number into a range. What is no number becomes the smallest one.</summary>
+    public static double Clamp(double value, double minimum, double maximum)
+        => !(value > minimum) ? minimum : value < maximum ? value : Math.Max(minimum, maximum);
+
+    /// <summary>Gets where a number is in a range: 0 at its start, and 1 at its end.</summary>
+    public static double GetFraction(double value, double minimum, double maximum)
+    {
+        // Half of each, because the whole range can be larger than the largest number.
+        var range = (maximum / 2) - (minimum / 2);
+        return range > 0 && double.IsFinite(range) ? ((Clamp(value, minimum, maximum) / 2) - (minimum / 2)) / range : 0;
+    }
+
+    /// <summary>Gets the number at a place in a range, on the nearest step.</summary>
+    /// <param name="fraction">The place: 0 at its start, and 1 at its end.</param>
+    /// <param name="minimum">The smallest number, where the steps begin.</param>
+    /// <param name="maximum">The largest one. It can be reached, also when the last step is shorter.</param>
+    /// <param name="step">The step, or 0.</param>
+    public static double GetValue(double fraction, double minimum, double maximum, double step)
+    {
+        if (!(fraction > 0))
+        {
+            return minimum;
+        }
+
+        if (fraction >= 1)
+        {
+            return Math.Max(minimum, maximum);
+        }
+
+        var value = (minimum * (1 - fraction)) + (maximum * fraction);
+        return step > 0 ? AtStep(Math.Round((value - minimum) / step), minimum, maximum, step) : Clamp(value, minimum, maximum);
+    }
+
+    /// <summary>Goes some steps from a number. From between two steps, the first one goes to the next.</summary>
+    public static double StepBy(double value, int steps, double minimum, double maximum, double step)
+    {
+        value = Clamp(value, minimum, maximum);
+        if (!(step > 0))
+        {
+            return value;
+        }
+
+        // A number that was calculated is not always exactly on its step.
+        const double near = 1e-6;
+        var at = (value - minimum) / step;
+        return AtStep((steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps, minimum, maximum, step);
+    }
+
+    private static double AtStep(double index, double minimum, double maximum, double step)
+    {
+        var value = minimum + (index * step);
+
+        // 3 steps of 0.1 are 0.3, and not 0.30000000000000004.
+        var digits = Math.Max(GetDigits(step), GetDigits(minimum));
+        return Clamp(digits <= MaxDigits && Math.Abs(value) < 1e6 ? Math.Round(value, digits) : value, minimum, maximum);
+    }
+
+    private const int MaxDigits = 9;
+
+    /// <summary>Gets how many decimals a number has, or more than <see cref="MaxDigits"/>.</summary>
+    private static int GetDigits(double value)
+    {
+        var digits = 0;
+        for (var scale = 1d; digits <= MaxDigits && Math.Abs((value * scale) - Math.Round(value * scale)) > 1e-9 * Math.Max(1, Math.Abs(value * scale)); scale *= 10)
+        {
+            digits++;
+        }
+
+        return digits;
+    }
+}

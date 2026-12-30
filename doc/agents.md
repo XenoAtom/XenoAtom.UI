@@ -75,13 +75,15 @@ ui_act { node: 4, action: "press" }
 ```
 
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
-- **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. The app had up to one second to come to rest. For longer work there is `ui_wait`.
+- **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. It also says when the app has reported an exception or a warning meanwhile, which `ui_messages` tells. The app had up to one second to come to rest. For longer work there is `ui_wait`.
 - **`ui_set` writes to the state** when the property follows one. A `reset` does not undo this, only an `override`.
 - **`ui_look` waits until the old look has faded away**, so the next picture has the new one. A system can refuse a size, so the answer has the one that the window got. Its `reset` gives back what was there before. What the app has changed itself since then stays.
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.
-- **`ui_explain` tells the newest frames, and first the slowest one** when it took more than twice as long and not all have a place. While a list scrolls, the last frames are often those of the pointer that goes over a row.
-- **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. It also says when a text is cut off, which the tree does not show.
-- **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
+- **`ui_explain` tells the newest frames, and first the slowest one** when it took more than twice as long and not all have a place. The first frame of a window does not count, because it makes everything. While a list scrolls, the last frames are often those of the pointer that goes over a row.
+- **`ui_explain` counts the frames of the last 10 seconds**, and when the last input or action was longer ago, all since then. An agent can think as long as it wants before it asks.
+- **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. A text from a function has its `←` at `Source`. It also says when a text is cut off, which the tree does not show.
+- **When the app has an older `XenoAtom.UI.Mcp`** than the tool, all works that both know. A call that the app does not know says so.
+- **When the UI thread hangs**, the answer says so after 5 seconds, which input or action the thread works on, and whether something was done. Work without an input, such as what follows an `await`, has no name.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
 - **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.

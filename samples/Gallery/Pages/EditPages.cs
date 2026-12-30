@@ -14,6 +14,8 @@ internal static class EditPages
 {
     private const string Group = "Edit";
 
+    private const string Doc = "doc/values.md";
+
     public static GalleryPage[] All { get; } =
     [
         new("Text box", Group, Icons.Edit, "One line of text. It says at once what is wrong and what works.")
@@ -36,22 +38,35 @@ internal static class EditPages
                     new TextBox { Name = "Wrong", Text = "melody local", Width = 180 }.Validate(static text => text.Contains(' ') ? "A name has no space." : null),
                     new TextBox { Name = "Fixed", Text = "Only to read", IsReadOnly = true, Width = 180 },
                     new TextBox { Name = "Off", Text = "Off", IsEnabled = false, Width = 180 }) { Spacing = 12, LineSpacing = 12 }),
+                new("Other types", "Any type that can be read from a text. A wrong text never becomes a value.", static () => TextBox.For<DateOnly>().Name("A date").Width(180).Value(new DateOnly(2027, 1, 7))),
             ],
             Sample = ("TextBoxSample.cs", TextBoxSample.Create),
             Keys = [("Enter", "Takes the text"), ("Esc", "Brings the last one back"), ("Shift + arrows", "Selects"), ("Double click", "Selects a word"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Doc = "doc/text.md",
         },
-        new("Number box", Group, Icons.Calculator, "A text box for a number, or for any type that can be read from a text. A wrong text never becomes a value.")
+        new("Number box", Group, Icons.Calculator, "A number that is written, dragged or changed by steps. It calculates 1024/3, and a wrong text never becomes a value.")
         {
+            Stage = static () =>
+            {
+                var box = new NumberBox<int> { Name = "Port", Value = 8080, Minimum = 1, Maximum = 65535 };
+                return new Stage(
+                    box,
+                    Knob.Value("Value", () => $"{box.Value}"),
+                    Knob.Choice("Step", box.Bind.Step, ("0", 0), ("1", 1), ("10", 10)),
+                    Knob.Switch("IsReadOnly", box.Bind.IsReadOnly),
+                    Knob.Switch("IsEnabled", box.Bind.IsEnabled));
+            },
             Examples =
             [
-                new("Types", null, static () => new WrapStack(
-                    TextBox.For<int>().Name("A whole number").Width(140).Value(42),
-                    TextBox.For<double>().Name("A number").Width(140).Value(0.75),
-                    TextBox.For<DateOnly>().Name("A date").Width(140).Value(new DateOnly(2027, 1, 7))) { Spacing = 12, LineSpacing = 12 }),
+                new("Forms", null, static () => new WrapStack(
+                    new NumberBox<int> { Name = "Rate", Value = 48, Unit = "kHz" },
+                    new NumberBox<double> { Name = "Mix", Value = .5, Minimum = 0, Maximum = 1, Step = .05, Format = "0.00" },
+                    new NumberBox<int> { Name = "Too large", Value = 70000, Minimum = 1, Maximum = 65535 },
+                    new NumberBox<int> { Name = "Off", Value = 14, IsEnabled = false }) { Spacing = 12, LineSpacing = 12 }),
             ],
             Sample = ("NumberSample.cs", NumberSample.Create),
-            Doc = "doc/text.md",
+            Keys = [("Up, Down", "One step"), ("Page Up, Page Down", "Ten steps"), ("Drag", "Changes the number, with Shift ten times as fast"), ("Wheel", "Changes the number that has the keyboard"), ("Esc", "Goes back while the hand holds it")],
+            Doc = Doc,
         },
         new("Field", Group, Icons.List, "A label, a control, and below it what helps or what is wrong. In a form all labels have one width.")
         {

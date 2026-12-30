@@ -141,12 +141,13 @@ public sealed class ExplainTests
             .. Enumerable.Range(1, 40).SelectMany(static i => new ChangeEntry[]
             {
                 new() { Number = i * 2, Kind = ChangeKind.Input, Subject = "", Name = i == 7 ? "PointerScrolled" : $"Hover{i}" },
-                new() { Number = (i * 2) + 1, Kind = ChangeKind.Scene, Subject = "Window", Scene = i, Time = TimeSpan.FromMilliseconds(i == 7 ? 80 : 2) },
+                new() { Number = (i * 2) + 1, Kind = ChangeKind.Scene, Subject = "Window", Scene = i, Time = TimeSpan.FromMilliseconds(i switch { 1 => 500, 7 => 80, _ => 2 }) },
             }),
         ];
         var lines = Write(20);
         Assert.IsLessThan(lines.IndexOf("Newest:"), lines.IndexOf("  PointerScrolled"));
         Assert.AreEqual("  Hover40", lines[^1]);
+        Assert.DoesNotContain("  Hover1", lines, "The first frame makes the whole window, and is always slow.");
         Assert.HasCount(1, Write(200).FindAll(static line => line == "  PointerScrolled"), "When all have a place, none is there twice.");
         entries = [.. entries.Select(static entry => entry with { Time = TimeSpan.Zero })];
         Assert.DoesNotContain("  PointerScrolled", Write(20), "No frame was slow.");
@@ -157,6 +158,35 @@ public sealed class ExplainTests
             ExplanationWriter.WriteChanges(lines, "Newest:", [.. entries], maxLines);
             return lines;
         }
+    }
+
+    /// <summary>An agent can think for longer than the ten seconds that are the default, and a slow computer needs them for the call alone.</summary>
+    [TestMethod]
+    [DataRow("ui_input", """{ "kind": "click", "node": "#click" }""")]
+    [DataRow("ui_act", """{ "node": "#click", "action": "press" }""")]
+    [DataRow("ui_look", """{ "theme": "Aubade" }""")]
+    public void TheFramesOfTheLastActionAreNotTooOld(string tool, string arguments)
+    {
+        using var scope = new ToolScope(ToolTests.CreateCounter);
+        scope.Call(tool, arguments);
+        scope.App.Advance(TimeSpan.FromSeconds(100));
+        Assert.Contains("groups drawn again", scope.Call("ui_explain", "{}"));
+
+        // Who says how far gets this.
+        var text = scope.Call("ui_explain", """{ "seconds": 10 }""");
+        Assert.Contains("In the last 10 seconds:", text);
+        Assert.DoesNotContain("groups drawn again", text);
+    }
+
+    [TestMethod]
+    public void ATextFromAFunctionDoesNotLookFixed()
+    {
+        using var scope = new ToolScope(ToolTests.CreateCounter);
+        var node = ToolTests.GetNumber(scope.Call("ui_find", """{ "role": "Text", "name": "Clicked" }"""));
+        var text = scope.Call("ui_get", $$"""{ "node": "{{node}}" }""");
+        Assert.Contains("its layout reads\n  State<Int32>", text);
+        Assert.Contains("Text = null (string?)\n    ← nothing, because the Source counts", text);
+        Assert.Contains("    ← this function, which the layout runs", text);
     }
 
     [TestMethod]

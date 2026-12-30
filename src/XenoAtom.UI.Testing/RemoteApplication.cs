@@ -340,7 +340,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             throw new NotSupportedException("An application that runs elsewhere never shows its secrets in a picture.");
         }
 
-        var region = request.Region is { } part ? new Box(part.Left, part.Top, part.Width, part.Height) : (Box?)null;
+        var region = request.Region is { } part ? new Box(part.Left, part.Top, part.Width, part.Height) : null;
         var query = new CaptureRequest(request.Target.IsNone ? null : request.Target.ToString(), region, request.Scale, request.ShowNumbers, PictureRequest.MaxPixels, request.Padding);
         try
         {
@@ -382,10 +382,10 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             Role = ParseNames<Role>(node.Role),
             Name = node.Name,
             Value = node.Value,
-            Range = semantics.Range,
+            Range = semantics.Range is { } range ? new SemanticRange(range.Value, range.Minimum, range.Maximum, range.Step) : null,
             Toggle = ParseNames<SemanticToggle>(semantics.Toggle),
-            Selection = semantics.Selection,
-            Position = semantics.Position,
+            Selection = semantics is { SelectionStart: { } start, SelectionLength: { } length } ? new SemanticSelection(start, length) : null,
+            Position = semantics is { Position: { } index, PositionCount: { } count } ? new SemanticPosition(index, count) : null,
             ItemCount = semantics.ItemCount,
             Help = semantics.Help,
             Error = semantics.Error,
@@ -395,7 +395,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             Actions = ParseNames<SemanticActions>(node.Actions),
             Bounds = RectF64.FromSize(node.Bounds.X, node.Bounds.Y, node.Bounds.Width, node.Bounds.Height),
             IsVisible = semantics.IsVisible,
-            IsCut = semantics.IsCut,
+            IsCut = node.IsCut,
         };
     }
 

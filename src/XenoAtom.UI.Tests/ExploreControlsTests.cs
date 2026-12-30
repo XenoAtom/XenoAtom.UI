@@ -38,6 +38,7 @@ public sealed class ExploreControlsTests
         var next = 12;
         var log = new TextBlock();
         var isOn = new State<bool>(false);
+        var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
@@ -72,11 +73,14 @@ public sealed class ExploreControlsTests
                     new If(() => count.Value % 3 == 1, static () => new Field("Comes and goes", new CheckBox("In a field")))),
                 new TextBox { Name = "Host", IsClearable = true },
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
+                new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
                 new TextBlock(() => $"Count {count.Value}") { IsSelectable = true },
                 log,
                 new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },
                 new RadioGroup<int>(count, new RadioButton<int>(1, "One"), new If(() => isOn.Value, static () => new RadioButton<int>(2, "Two", "Comes and goes")), new HStack(new RadioButton<int>(3, "Three"), new TextBox { Name = "Of three" })),
+                new SegmentedControl<int>(count, 1, 2, 3, 4),
+                new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new TextBlock(() => $"{level.Value:0.00}")),
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {
                     if (rows.Count > 0)

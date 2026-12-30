@@ -67,3 +67,66 @@ var updates = new RadioGroup<Update>(update,
 - **Keys:** the group is one stop for Tab, which goes to the chosen button. The arrows go to the next button and choose it. After the last one comes the first one. Space chooses the button with the keyboard, when none is chosen yet.
 - **Layout:** the buttons are below each other. They can also be in other visuals in the group, such as a `Grid`, or beside a field that belongs to one of them.
 - **A value that follows a function** is left to the app, as for `IsOn`.
+
+When a word is enough for each choice, a `SegmentedControl` is shorter:
+
+```csharp
+var view = new State<View>(View.List);
+
+var views = new SegmentedControl<View>(view, View.List, View.Grid, View.Details);
+var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
+{
+    View.List => Icons.List,
+    View.Grid => Icons.Grid,
+    _ => Icons.Sidebar,
+}).Name($"{view}"), View.List, View.Grid, View.Details);
+```
+
+- **Text:** a segment has the text of its value. A function makes other texts, or icons with a `Name`.
+- **Keys:** it is one stop for Tab. The arrows at its sides, Home and End choose. At its end, an arrow goes on to what is beside it in a bar of tools.
+- **Room:** each segment is as wide as its text. When the control is stretched, they share the rest.
+- **One that is disabled:** `views.Segments[2].IsEnabled(() => hasDetails.Value)`.
+
+## A number in a range
+
+```csharp
+var gain = new State<double>(-6);
+
+var fader = new Slider(gain)
+{
+    Name = "Gain",
+    Minimum = -60,
+    Maximum = 12,
+    Step = .5,
+    DefaultValue = 0,
+    Format = static value => $"{value:0.0} dB",
+};
+fader.ValueCommitted += (_, _) => Save(gain.Value);
+```
+
+- **Value and event:** `Value` changes while the cap moves. `ValueCommitted` comes once at the end: when the button or the key goes up, or after a value of a screen reader. Do there what takes long.
+- **Pointer:** a press on the track brings the cap. Escape while the hand holds it goes back to the value before. A double click goes to the `DefaultValue`, which has a mark.
+- **A finger** moves the cap. When it goes in the other direction, it scrolls what is around, and the value stays.
+- **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range.
+- **Marks:** `MarkDistance` has a mark for each such step.
+- **Direction:** `IsVertical` has the largest value at the top. From right to left, it is at the left.
+- **Room:** it takes all that there is in its direction. Set `Width` or `Height` for a fixed length.
+- **Text:** `Format` is what a screen reader says for a value.
+
+## A number that is written
+
+```csharp
+var memory = new State<int>(512);
+
+var box = new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 64, Maximum = 65536, Step = 64 };
+```
+
+- **Type:** each number of .NET, such as `int`, `double` and `decimal`. Without a `Minimum` and a `Maximum`, the type is the limit.
+- **Text:** a number in the [culture](languages.md#numbers-and-dates) of the app, with or without its groups and its `Unit`. In an English text, `1,5` is no number, and not 15.
+- **Formula:** `1024/3` and `(2+3)*4`. It counts with 28 digits, so `0.1+0.2` is 0.3. For a type without decimals, the result is rounded.
+- **A wrong text** does not change the `Value`: one that is no number, is outside of the range, or divides by zero. `Error` says which numbers work. `Validate` adds a rule of your own, such as only even numbers.
+- **Keys:** the arrows go one `Step`, Page Up and Page Down ten. With a `Step` of 0 somebody can only write.
+- **Pointer:** a click selects the number. Who drags it to the side while it does not have the keyboard changes it, with Shift ten times as fast, and Escape goes back. With the keyboard, the wheel and the two arrows at its end change it.
+- **Event:** `Committed` comes when a change has ended: with Enter, when the keyboard goes, or when the key or the button of a step goes up.
+- **`Format`** is a format of .NET, such as `0.00` or `N0`. A step keeps the digits that it hides.
+- **Room:** 112 units, or what the layout gives it. A number that is longer shows its start. Set a `Width` for long ones.

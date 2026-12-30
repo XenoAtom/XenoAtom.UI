@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using ModelContextProtocol.Protocol;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
@@ -86,7 +87,7 @@ public class ToolTests
         var tree = scope.Call("ui_tree", """{ "limit": 400 }""");
         Assert.Contains("\"299 ", tree);
         Assert.Contains("301 nodes", tree);
-        Assert.Contains("more visuals", scope.Call("ui_tree", """{ "limit": 10 }"""));
+        Assert.Contains("… 291 more visuals in [1]. Give one", scope.Call("ui_tree", """{ "limit": 10 }"""));
 
         for (var i = 0; i < 16; i++)
         {
@@ -127,6 +128,39 @@ public class ToolTests
         // The call was taken back, so it does not run later.
         scope.App.Turn();
         Assert.Contains("Clicked 0 times", scope.Call("ui_tree", "{}"));
+    }
+
+    /// <summary>The first thing to know about an app that hangs is what it does.</summary>
+    [TestMethod]
+    public void AnAppThatHangsTellsWhatItWorksOn()
+    {
+        ToolScope? scope = null;
+        var messages = new List<string>();
+        using var app = scope = new ToolScope(
+            () => new Window("Test")
+            {
+                Content = new VStack(
+                    new Button("Save") { Id = "save" }.Click(Ask),
+                    new Button("Later") { Id = "later" }.Click(() => scope!.App.Application.Dispatcher.Post(Ask)),
+                    new PasswordBox { Id = "password" }.OnCommitted(_ => Ask())),
+            },
+            new McpEndpointOptions { Patience = TimeSpan.FromMilliseconds(100) });
+        scope.Call("ui_tree", "{}");
+        scope.App.Find("save").Click();
+        Assert.Contains("it has worked on this: PointerReleased on Button #save [", messages[0]);
+        Assert.Contains("Nothing was done", messages[0]);
+
+        scope.App.Find("later").Click();
+        scope.App.Turn();
+        Assert.DoesNotContain("worked on", messages[1], "This has no input, and what came before has ended.");
+
+        // The key itself is not told.
+        messages.Clear();
+        scope.App.Find("password").Focus();
+        scope.App.PressKey(Key.Enter);
+        Assert.Contains(": KeyDown on PasswordBox #password [", messages[0]);
+
+        void Ask() => messages.Add(Assert.ThrowsExactly<JsonRpcException>(() => scope!.Client.GetTreeAsync(new TreeQuery()).GetAwaiter().GetResult()).Message);
     }
 
     [TestMethod]

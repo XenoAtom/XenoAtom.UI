@@ -13,6 +13,11 @@ namespace XenoAtom.UI.Mcp;
 /// A node is written as <c>12</c>, <c>12.1</c>, or <c>#save</c> for the visual with this <see cref="Visual.Id"/>. A message has at most 64 KiB, so a
 /// tree and details come in pages, and a picture in parts. An error is a <see cref="JsonRpcException"/> with a code of
 /// <see cref="InspectedAppErrors"/>, and its message says what to do next.
+/// <para>
+/// The contract only grows, and the build compares it with the file in <c>contracts</c>. An application refuses a member that it does not know. So a member that a
+/// request gets later can be <see langword="null"/> and has <c>[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]</c>: a newer reader
+/// sends it only when it needs it.
+/// </para>
 /// </remarks>
 [JsonRpcContract("xenoatom.ui.app", 1, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
@@ -138,7 +143,8 @@ public static class InspectedAppErrors
 /// <param name="Name">Its name.</param>
 /// <param name="ProcessId">Its process.</param>
 /// <param name="IsReadOnly">Whether others can only look.</param>
-public sealed record AppInfo(string Instance, string Name, int ProcessId, bool IsReadOnly);
+/// <param name="Version">What it can do: the minor version of the contract that it serves.</param>
+public sealed record AppInfo(string Instance, string Name, int ProcessId, bool IsReadOnly, int Version = 0);
 
 /// <summary>Asks for a page of a tree.</summary>
 /// <param name="Root">The node at which it starts, or <see langword="null"/> for all windows.</param>
@@ -185,6 +191,7 @@ public sealed record WindowInfo(string Window, long Scene, double Width, double 
 /// <param name="Name">Its name.</param>
 /// <param name="Value">Its value. A secret has a dot for each character.</param>
 /// <param name="Semantics">The rest of what <see cref="Inspection.UINode"/> has, when <see cref="TreeQuery.HasSemantics"/> asks for it. The line is empty then.</param>
+/// <param name="IsCut">Whether the limit of the snapshot has left out something in it.</param>
 public sealed record NodeInfo(
     string Node,
     int Parent,
@@ -197,17 +204,19 @@ public sealed record NodeInfo(
     string? Id = null,
     string? Name = null,
     string? Value = null,
-    NodeSemantics? Semantics = null);
+    NodeSemantics? Semantics = null,
+    bool IsCut = false);
 
 /// <summary>What a program needs of a node and its line does not say in fields. The names are those of <see cref="Inspection.UINode"/>.</summary>
 /// <param name="States">Names of <see cref="Accessibility.SemanticStates"/>.</param>
 /// <param name="Toggle">A name of <see cref="Accessibility.SemanticToggle"/>.</param>
 /// <param name="IsVisible">Whether a part of it can be seen.</param>
 /// <param name="IsSecret">Whether its value is a secret.</param>
-/// <param name="IsCut">Whether the limit of the snapshot has left out something in it.</param>
 /// <param name="Range">Its number.</param>
-/// <param name="Selection">The part of its text that is selected.</param>
-/// <param name="Position">Its place in a list.</param>
+/// <param name="SelectionStart">Where the part of its text begins that is selected.</param>
+/// <param name="SelectionLength">The length of this part.</param>
+/// <param name="Position">Its index in a list.</param>
+/// <param name="PositionCount">The number of items in this list.</param>
 /// <param name="ItemCount">The number of its items.</param>
 /// <param name="Help">Its help.</param>
 /// <param name="Error">What is wrong with its value.</param>
@@ -217,14 +226,22 @@ public sealed record NodeSemantics(
     string? Toggle = null,
     bool IsVisible = false,
     bool IsSecret = false,
-    bool IsCut = false,
-    SemanticRange? Range = null,
-    SemanticSelection? Selection = null,
-    SemanticPosition? Position = null,
+    NodeRange? Range = null,
+    int? SelectionStart = null,
+    int? SelectionLength = null,
+    int? Position = null,
+    int? PositionCount = null,
     int? ItemCount = null,
     string? Help = null,
     string? Error = null,
     string? LabeledBy = null);
+
+/// <summary>A number in a range, see <see cref="SemanticRange"/>. It is a class as all types here, because the JSON code is compiled again for each value type.</summary>
+/// <param name="Value">The number.</param>
+/// <param name="Minimum">The smallest one.</param>
+/// <param name="Maximum">The largest one.</param>
+/// <param name="Step">The size of a step, or 0.</param>
+public sealed record NodeRange(double Value, double Minimum, double Maximum, double Step);
 
 /// <summary>Asks about one visual: a node, what is at a place, or the one with the keyboard.</summary>
 /// <param name="Node">The node. With a place, or for the keyboard, it only says which window is meant, and is not needed for the only one.</param>
@@ -264,7 +281,7 @@ public sealed record NodeLocator(string Role, string? Name, string? Id, int Inde
 /// <param name="Y">The top.</param>
 /// <param name="Width">The width.</param>
 /// <param name="Height">The height.</param>
-public readonly record struct Box(double X, double Y, double Width, double Height);
+public sealed record Box(double X, double Y, double Width, double Height);
 
 /// <summary>Asks what is at some places.</summary>
 /// <param name="Places">The places in the window, at most <see cref="MaxPlaces"/>.</param>
@@ -279,7 +296,7 @@ public sealed record PickRequest(IReadOnlyList<Place> Places, string? Window = n
 /// <summary>A place in a window, in its units.</summary>
 /// <param name="X">The distance from the left side.</param>
 /// <param name="Y">The distance from the top.</param>
-public readonly record struct Place(double X, double Y);
+public sealed record Place(double X, double Y);
 
 /// <summary>What is at some places.</summary>
 /// <param name="Nodes">The topmost node at each place, or <see langword="null"/> outside of the window.</param>
@@ -389,50 +406,50 @@ public sealed record CaptureInfo(long Scene, int Width, int Height, double X, do
 /// <param name="Value">The value for <see cref="Accessibility.SemanticActions.SetValue"/>.</param>
 public sealed record ActRequest(string Node, string Action, string? Value = null);
 
-/// <summary>How to change a property.</summary>
-public enum PropertyChange
+/// <summary>How to change a property. The names are text and no enum, as all names in this contract.</summary>
+public static class PropertyChange
 {
     /// <summary>Sets it as code does. A source that can be written, such as a <c>State</c>, gets the value too.</summary>
-    Set,
+    public const string Set = "Set";
 
     /// <summary>Gives it another value for a while, whatever it follows. The source does not hear of it.</summary>
-    Override,
+    public const string Override = "Override";
 
     /// <summary>Ends an override. What <see cref="Set"/> has written stays.</summary>
-    Reset,
+    public const string Reset = "Reset";
 }
 
 /// <summary>Asks for another value of a property.</summary>
 /// <param name="Node">The node.</param>
 /// <param name="Property">The name of the property.</param>
 /// <param name="Value">The value as text, as <see cref="PropertyInfo.Value"/> shows it.</param>
-/// <param name="Change">How to change it.</param>
-public sealed record PropertyRequest(string Node, string Property, string? Value = null, PropertyChange Change = PropertyChange.Set);
+/// <param name="Change">How to change it, a name in <see cref="PropertyChange"/>.</param>
+public sealed record PropertyRequest(string Node, string Property, string? Value = null, string Change = PropertyChange.Set);
 
 /// <summary>What to do with the pointer or the keyboard.</summary>
-public enum InputKind
+public static class InputKind
 {
     /// <summary>Moves the pointer.</summary>
-    Hover,
+    public const string Hover = "Hover";
 
     /// <summary>Presses a button of the pointer and lets it go.</summary>
-    Click,
+    public const string Click = "Click";
 
     /// <summary>Presses the left button, moves the pointer, and lets the button go.</summary>
-    Drag,
+    public const string Drag = "Drag";
 
     /// <summary>Turns the wheel.</summary>
-    Wheel,
+    public const string Wheel = "Wheel";
 
     /// <summary>Presses a key and lets it go.</summary>
-    Key,
+    public const string Key = "Key";
 
     /// <summary>Writes a text with the keyboard, one character after the other.</summary>
-    Text,
+    public const string Text = "Text";
 }
 
 /// <summary>Asks for input of the pointer or the keyboard.</summary>
-/// <param name="Kind">What to do.</param>
+/// <param name="Kind">What to do, a name in <see cref="InputKind"/>.</param>
 /// <param name="Node">
 /// The node over whose center the pointer goes, or the window of <paramref name="X"/> and <paramref name="Y"/>. For a key and a text it is the node that gets the
 /// keyboard first, or the window whose node with the keyboard is used. It can be left out when only one window is open.
@@ -449,7 +466,7 @@ public enum InputKind
 /// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
 /// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys.</param>
 public sealed record InputRequest(
-    InputKind Kind,
+    string Kind,
     string? Node = null,
     double? X = null,
     double? Y = null,
@@ -527,10 +544,16 @@ public sealed record WaitResult(bool IsMet, string Scene, NodeInfo? Node = null)
 
 /// <summary>Asks what an application did, and why.</summary>
 /// <param name="Node">The node, a window, or <see langword="null"/> for the only window.</param>
-/// <param name="Seconds">How far to look back for the frames of a window.</param>
+/// <param name="Seconds">
+/// How far to look back for the frames of a window. Without it this is <see cref="DefaultSeconds"/>, and as many before the last input or action when this was
+/// longer ago, because the reader wants to know what came of it.
+/// </param>
 /// <param name="MaxLines">The largest number of lines of what has led to the frames, or 0 for the default. The newest ones count.</param>
-public sealed record ExplainQuery(string? Node = null, double Seconds = 10, int MaxLines = 0)
+public sealed record ExplainQuery(string? Node = null, double? Seconds = null, int MaxLines = 0)
 {
+    /// <summary>The time to look back without <see cref="Seconds"/>.</summary>
+    public const double DefaultSeconds = 10;
+
     /// <summary>The largest <see cref="MaxLines"/>.</summary>
     public const int LargestMaxLines = 500;
 }
@@ -577,10 +600,11 @@ public sealed record LookRequest(
 /// <param name="Changes">What has changed in the semantic tree: <c>+</c> is new, <c>-</c> is gone, <c>~</c> is different.</param>
 /// <param name="OmittedChanges">The number of changes that are left out.</param>
 /// <param name="HasEnded">Whether the application has ended because of it, for example with its last window.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool HasEnded = false);
+/// <param name="HasMessages">Whether the application has reported an exception or a warning meanwhile, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool HasEnded = false, bool HasMessages = false);
 
 /// <summary>The JSON of <see cref="IInspectedApp"/>, without reflection.</summary>
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(AppInfo))]
 [JsonSerializable(typeof(TreeQuery))]
 [JsonSerializable(typeof(NodePage))]

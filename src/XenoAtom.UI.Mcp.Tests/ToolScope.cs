@@ -36,6 +36,9 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
 
     public IInspectedApp Client { get; }
 
+    /// <summary>Gets a client for calls that the contract does not have.</summary>
+    public JsonRpcDynamicClient Reader => new(_reader);
+
     public UITools Tools { get; }
 
     /// <summary>Gets or sets whether time passes for the app while a call runs, so that what moves comes to its end. Otherwise the clock stands still.</summary>

@@ -204,8 +204,7 @@ internal sealed class SnapshotBuilder
 
             if (!isInLayer && around.ScrolledBy is { } scroller)
             {
-                var viewer = GetBounds(around.Parent!);
-                bounds = RectF64.Intersect(bounds, scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top)));
+                bounds = RectF64.Intersect(bounds, GetViewport(around, scroller));
             }
 
             if (around is Layer { WindowPlace: { } place })
@@ -218,6 +217,13 @@ internal sealed class SnapshotBuilder
         }
 
         return bounds;
+    }
+
+    /// <summary>Gets the part of the window in which a visual that scrolls can be seen.</summary>
+    private static RectF64 GetViewport(Visual scrolled, Scroller scroller)
+    {
+        var viewer = GetBounds(scrolled.Parent!);
+        return scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top));
     }
 
     /// <summary>Finds what lies over a part of the window that shows a visual: a popup, or a dialog, which keeps everything behind it from being used.</summary>
@@ -416,7 +422,8 @@ internal sealed class SnapshotBuilder
             var node = _nodes[read];
             if (node.Parent == parent)
             {
-                isTaken = node is { Role: Role.Text, IsSecret: false };
+                // The name of a picture is there for the same reason as a text: a button with only an icon.
+                isTaken = node is { Role: Role.Text, IsSecret: false } or { Role: Role.Image, IsSecret: false, Name.Length: > 0, Actions: SemanticActions.None };
                 if (isTaken && !string.IsNullOrEmpty(node.Name))
                 {
                     (texts ??= []).Add(node.Name);
@@ -520,7 +527,7 @@ internal sealed class SnapshotBuilder
         Visual? Find(Visual visual)
         {
             var isInside = GetBounds(visual).Contains(position);
-            if (!visual.IsVisible || (visual.ClipToBounds && !isInside))
+            if (!visual.IsVisible || (visual.ClipToBounds && !isInside) || (visual.ScrolledBy is { } scroller && !GetViewport(visual, scroller).Contains(position)))
             {
                 return null;
             }

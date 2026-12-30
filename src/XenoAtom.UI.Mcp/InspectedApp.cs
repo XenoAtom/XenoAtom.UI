@@ -51,7 +51,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private long _lastSnapshot;
 
     public Task<AppInfo> GetInfoAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(new AppInfo(instance, McpEndpoint.GetName(application), Environment.ProcessId, options.IsReadOnly));
+        => Task.FromResult(new AppInfo(instance, McpEndpoint.GetName(application), Environment.ProcessId, options.IsReadOnly, JsonRpcContract<IInspectedApp>.Info.Minor));
 
     public async Task<NodePage> GetTreeAsync(TreeQuery query, CancellationToken cancellationToken = default)
     {
@@ -221,7 +221,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 property.IsSecret,
                 Cut(property.Value, MaxValueLength),
                 Cut(property.Error, MaxTextLength),
-                WriteOrigin(property.Origin));
+                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null));
             size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin);
 
             // The first page can be full before the first property. Each other one has at least one.
@@ -251,6 +251,14 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             commands,
             content.IsCutOff);
     }
+
+    /// <summary>Tells how the two properties for the text of a label belong together. The function has no origin of its own, because the layout runs it.</summary>
+    private static string? DescribeText(string property) => property switch
+    {
+        nameof(TextBlock.Source) => "this function, which the layout runs, so what the layout reads counts",
+        nameof(TextBlock.Text) => "nothing, because the Source counts",
+        _ => null,
+    };
 
     /// <summary>The first line of a source is the property itself, which the reader knows already.</summary>
     private static string? WriteOrigin(ValueSource? origin)
@@ -506,7 +514,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     public Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
     {
-        if (query.Seconds is not (> 0 and <= 3600))
+        if (query.Seconds is not (null or (> 0 and <= 3600)))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, "The time to look back is more than 0 and at most 3600 seconds.");
         }
@@ -523,10 +531,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 var visual = query.Node is null ? window : inspector.GetVisual(Resolve(inspector, query.Node))!;
                 var maxLines = query.MaxLines == 0 ? DefaultExplainedLines : query.MaxLines;
                 return Limit(inspector.Read(_ => ReferenceEquals(visual, window)
-                    ? ExplanationWriter.WriteWindow(inspector, window, TimeSpan.FromSeconds(query.Seconds), maxLines)
+                    ? ExplanationWriter.WriteWindow(inspector, window, GetSpan(), maxLines)
                     : ExplanationWriter.WriteNode(inspector, visual, inspector.GetDetails(inspector.GetNode(visual))!, maxLines)));
             },
             cancellationToken);
+
+        TimeSpan GetSpan()
+        {
+            var span = TimeSpan.FromSeconds(query.Seconds ?? ExplainQuery.DefaultSeconds);
+            return query.Seconds is null && application.Changes?.TimeSinceCause is { } time && time > span ? time + span : span;
+        }
 
         static Explanation Limit(List<string> lines)
         {
@@ -556,7 +570,21 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var result = await ChangeAsync(
                 inspector =>
                 {
-                    LookEditor.Get(application).Change(inspector, request.Node is null ? default : Resolve(inspector, request.Node), request);
+                    var target = request.Node is null ? default : Resolve(inspector, request.Node);
+                    if ((inspector.GetVisual(target) ?? application.Windows.FirstOrDefault()) is { } visual)
+                    {
+                        application.Changes?.BeginTool("Look", visual);
+                    }
+
+                    try
+                    {
+                        LookEditor.Get(application).Change(inspector, target, request);
+                    }
+                    finally
+                    {
+                        application.Changes?.EndInput();
+                    }
+
                     return true;
                 },
                 WaitForSizesAsync,
@@ -703,6 +731,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
 
             return (window, events);
+        }
+
+        if (request.Kind is not (InputKind.Hover or InputKind.Click or InputKind.Wheel or InputKind.Drag))
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no kind {request.Kind} of input.");
         }
 
         var start = GetPlace(inspector, window, request);
@@ -854,7 +887,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (TimeoutException)
         {
-            throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"There was no picture after {GetSeconds(s_maxTimeToDraw)} seconds. The app always changes something, or its UI thread hangs.");
+            throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"There was no picture after {GetSeconds(s_maxTimeToDraw)} seconds. The app always changes something, or its UI thread hangs.{WriteActivity()}");
         }
         catch (ArgumentException exception)
         {
@@ -934,6 +967,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var turns = new TurnCounter();
         var isDone = false;
         var scene = "";
+        var messages = 0L;
         try
         {
             (isDone, var before) = await CallAsync(
@@ -941,6 +975,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 {
                     var before = CaptureAll(inspector);
                     inspector.TurnEnded += turns.OnTurnEnded;
+                    messages = MessageLog.Get(application).Total;
                     return (change(inspector), before);
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -951,7 +986,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
 
             var isQuiet = await WaitForRestAsync(turns, s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
-            var after = await CallAsync(CaptureAll, cancellationToken).ConfigureAwait(false);
+            var (after, hasMessages) = await CallAsync(inspector => (CaptureAll(inspector), MessageLog.Get(application).Total > messages), cancellationToken).ConfigureAwait(false);
             var changes = Compare(before, after);
             var count = 0;
             for (var size = 0; count < Math.Min(changes.Count, MaxChanges); count++)
@@ -963,7 +998,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 }
             }
 
-            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count);
+            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, HasMessages: hasMessages);
         }
         catch (JsonRpcException exception) when (isDone)
         {
@@ -972,7 +1007,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             {
                 JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0, HasEnded: true),
                 InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown
-                    => throw new JsonRpcException(InspectedAppErrors.Unknown, "It was done, but then the UI thread of the app did not answer any more: a handler works or hangs."),
+                    => throw new JsonRpcException(InspectedAppErrors.Unknown, $"It was done, but then the UI thread of the app did not answer any more: a handler works or hangs.{WriteActivity()}"),
                 _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
             };
         }
@@ -1024,6 +1059,12 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
+    /// <summary>Tells what the UI thread works on while it does not answer.</summary>
+    private string WriteActivity()
+        => application.Changes?.GetActivity() is var (text, time)
+            ? string.Create(CultureInfo.InvariantCulture, $" For {time.TotalSeconds:0.#} seconds it has worked on this: {text}.")
+            : "";
+
     /// <summary>
     /// Runs code on the UI thread. When this does not answer in time, a call that has not begun is taken back, and never runs. So the reader knows whether
     /// something was done.
@@ -1067,12 +1108,12 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var seconds = GetSeconds(options.Patience);
             if (!hasBegun)
             {
-                throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"The UI thread of the app has not answered for {seconds} seconds: a handler works or hangs. Nothing was done.");
+                throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"The UI thread of the app has not answered for {seconds} seconds: a handler works or hangs.{WriteActivity()} Nothing was done.");
             }
 
             if (!call.IsCompleted)
             {
-                throw new JsonRpcException(InspectedAppErrors.Unknown, $"The call has begun, and has not ended after {seconds} seconds. The app hangs in it. Nobody knows whether it was done, so look before you do it again.");
+                throw new JsonRpcException(InspectedAppErrors.Unknown, $"The call has begun, and has not ended after {seconds} seconds. The app hangs in it.{WriteActivity()} Nobody knows whether it was done, so look before you do it again.");
             }
         }
 
@@ -1119,7 +1160,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var details = inspector.GetDetails(target) ?? throw CreateGone(node);
             var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
             var commands = inspector.GetVisual(target) is Window ? inspector.GetCommands(target) : null;
-            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands, inspector.GetVisual(target) is TextBlock { IsTrimmed: true });
+            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands, inspector.GetVisual(target) is TextBlock { IsTrimmed: true }, inspector.GetVisual(target) is TextBlock { Source: not null });
         });
     }
 
@@ -1231,7 +1272,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         node.Actions == SemanticActions.None ? "" : node.Actions.ToString(),
         Cut(node.Id, MaxTextLength),
         Cut(node.Name, MaxTextLength),
-        Cut(node.Value, MaxTextLength));
+        Cut(node.Value, MaxTextLength),
+        IsCut: node.IsCut);
 
     /// <summary>Creates a node for a program. It has at most <see cref="MaxNodeBytes"/> of text, and the value comes last because it is the longest one.</summary>
     private static NodeInfo CreateWholeInfo(UINode node)
@@ -1255,14 +1297,16 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 node.Toggle == SemanticToggle.None ? null : node.Toggle.ToString(),
                 node.IsVisible,
                 node.IsSecret,
-                node.IsCut,
-                node.Range is { } range ? new SemanticRange(GetNumber(range.Value), GetNumber(range.Minimum), GetNumber(range.Maximum), GetNumber(range.Step)) : null,
-                node.Selection,
-                node.Position,
+                node.Range is { } range ? new NodeRange(GetNumber(range.Value), GetNumber(range.Minimum), GetNumber(range.Maximum), GetNumber(range.Step)) : null,
+                node.Selection?.Start,
+                node.Selection?.Length,
+                node.Position?.Index,
+                node.Position?.Count,
                 node.ItemCount,
                 help,
                 error,
-                GetText(node.LabeledBy)));
+                GetText(node.LabeledBy)),
+            node.IsCut);
 
         string? Fit(string? text)
         {
@@ -1344,7 +1388,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows);
 
-    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff);
+    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff, bool HasTextSource);
 
     /// <summary>An event of the pointer or a key, or otherwise a text.</summary>
     private readonly record struct ProgramInput(InputEvent? Input, TextInputEvent Text)
