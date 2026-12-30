@@ -72,7 +72,7 @@ internal static class EditPages
         {
             Stage = static () =>
             {
-                var field = new Field("Host", new TextBox { Text = "melody.local" }) { Help = "A name or an address", Width = 360 };
+                var field = new Field("Host", new TextBox { Text = "melody.local" }) { Help = "A name or an address", Width = 280 };
                 return new Stage(
                     field,
                     Knob.Text("Label", field.Bind.Label!),

@@ -16,6 +16,9 @@ internal static class MainWindow
     private const double RoomForLook = 940;
     private const double RoomForList = 620;
 
+    // Below, the bar above the page has only icons beside the name of the page.
+    private const double RoomForNames = 360;
+
     public static Window Create(GalleryOptions options) => Create(options, PageList.All);
 
     /// <summary>Creates the window with some of the pages.</summary>
@@ -28,9 +31,9 @@ internal static class MainWindow
 
         // What the person has asked for counts more than the room.
         var wantsLook = new State<bool?>(null);
-        var hasRoomForLook = new Computed<bool>(() => window.Size.Width >= RoomForLook * GetScale());
+        var hasRoomForLook = new Computed<bool>(() => window.Size.Width >= RoomForLook * look.TextScale);
         var showsLook = new Computed<bool>(() => wantsLook.Value ?? hasRoomForLook.Value);
-        var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * GetScale());
+        var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * look.TextScale);
 
         ScrollViewer? body = null;
         var search = CreateSearch(pages, filter, Open);
@@ -44,9 +47,9 @@ internal static class MainWindow
             .IsVisible(() => hasRoomForLook.Value || !showsLook.Value);
         var lookInstead = new If(() => showsLook.Value && !hasRoomForLook.Value, () => new ScrollViewer(LookPanel.Create(look)));
         window.Content = new DockLayout()
-            .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 208, Margin = new InsetsF64(0, 0, 3, 0) }) { KeepsContent = true })
-            .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 276, Margin = new InsetsF64(3, 0, 0, 0) }))
-            .Center(new Plate(new DockLayout().Top(CreateBar(pages, page, showsList, toggleLook, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 208 * look.TextScale)) { KeepsContent = true })
+            .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 276 * look.TextScale)))
+            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, toggleLook, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
 
@@ -60,8 +63,6 @@ internal static class MainWindow
                 wantsLook.Value = null;
             }
         }
-
-        double GetScale() => look.TextSize.Value / 100d;
     }
 
     private static TextBox CreateSearch(GalleryPage[] pages, State<string> filter, Action<GalleryPage> open)
@@ -85,7 +86,8 @@ internal static class MainWindow
         rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(pages, other => Matches(other, filter.Value))));
         return new DockLayout()
             .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new ScrollViewer(rows));
+            .Center(new ScrollViewer(rows))
+            .HorizontalAlignment(HorizontalAlignment.Stretch);
     }
 
     private static VStack CreateRows(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
@@ -109,8 +111,9 @@ internal static class MainWindow
     }
 
     /// <summary>Creates the bar above the page. In a narrow window it has the list too, as a popup.</summary>
-    private static Visual CreateBar(GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
+    private static Visual CreateBar(Window window, GalleryLook look, GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
     {
+        var isNarrow = new Computed<bool>(() => window.Size.Width < RoomForNames * look.TextScale);
         return new HStack(
             new If(() => !showsList.Value, () =>
             {
@@ -120,12 +123,15 @@ internal static class MainWindow
                 {
                     popup!.Close();
                     open(next);
-                })) { Width = 208, MaxHeight = 420 });
+                })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 24)));
                 return button.Click(() => popup.Open(button));
             }),
             new TextBlock(() => page.Value.Group).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
             new ZStack().Grow(1),
-            new Button(toggleLook).Kind(ButtonKind.Quiet)) { Spacing = 8, Padding = new InsetsF64(16, 8, 8, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+
+            // A long name of a page needs the room.
+            new If(() => isNarrow.Value, () => Button.IconOnly(toggleLook).Kind(ButtonKind.Quiet)),
+            new If(() => !isNarrow.Value, () => new Button(toggleLook).Kind(ButtonKind.Quiet))) { Spacing = 8, Padding = new InsetsF64(16, 8, 8, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
     private static bool Matches(GalleryPage page, string filter)

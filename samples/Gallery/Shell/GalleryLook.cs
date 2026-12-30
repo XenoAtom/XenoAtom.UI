@@ -57,6 +57,9 @@ internal sealed class GalleryLook
 
     public State<bool> IsRightToLeft { get; }
 
+    /// <summary>Gets how large texts are now. The larger ones can also be those of the system.</summary>
+    public double TextScale => _application.Theme.TextScale;
+
     /// <summary>Gives everything that is chosen to the app and to the window.</summary>
     public void Apply()
     {
