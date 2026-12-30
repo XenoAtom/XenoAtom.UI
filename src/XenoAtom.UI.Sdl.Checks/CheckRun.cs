@@ -34,6 +34,7 @@ internal sealed class CheckRun
     private readonly CheckOptions _options;
     private int _pictures;
     private bool _hasNoPicture;
+    private bool _hasEnded;
 
     private CheckRun(CheckOptions options)
     {
@@ -49,12 +50,36 @@ internal sealed class CheckRun
 
     public RealUser User { get; private set; } = null!;
 
+    /// <summary>Says that the script has nothing more to check than the end of the application, which can come before its own.</summary>
+    public void End() => _hasEnded = true;
+
     /// <summary>Runs an application until the script ends.</summary>
     public static void Start(CheckOptions options, Func<Window> create, Func<CheckRun, Window, Task> script)
     {
         var run = new CheckRun(options);
         Exception? failure = null;
-        Application.Run(run.Platform, () =>
+        try
+        {
+            Application.Run(run.Platform, Create);
+        }
+        finally
+        {
+            run.User?.Dispose();
+        }
+
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+
+        // Without this a window that closes by mistake would end the check, and nobody would see what it has not done.
+        IsTrue(run._hasEnded, "The script has ended before the application.");
+        if (run._hasNoPicture)
+        {
+            Console.WriteLine($"         {options.Name}: no picture of the screen was compared.");
+        }
+
+        Window Create()
         {
             var window = create();
             var application = Application.Current;
@@ -69,6 +94,7 @@ internal sealed class CheckRun
                     await Until(() => run.Platform.GetFrames(window) > 0, s_firstFramePatience);
                     await run.Settle();
                     await script(run, window);
+                    run.End();
                 }
                 catch (Exception exception)
                 {
@@ -84,15 +110,6 @@ internal sealed class CheckRun
                     application.Shutdown();
                 }
             }
-        });
-        if (failure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        }
-
-        if (run._hasNoPicture)
-        {
-            Console.WriteLine($"         {options.Name}: no picture of the screen was compared.");
         }
     }
 

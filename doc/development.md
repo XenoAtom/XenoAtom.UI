@@ -136,7 +136,7 @@ dotnet build src/XenoAtom.UI.Sdl.Checks -c Release
 eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --pictures pictures
 ```
 
-With Wayland, only some compositors let a program play the user. Those of wlroots do, so this script starts labwc without a screen, or sway for the check whose pointer comes and goes. Nobody there knows where a window is, so the checks about a place say why they are left out:
+With Wayland, only some compositors let a program play the user. Those of wlroots do, so this script starts labwc without a screen, or sway for the check whose pointer comes and goes. Nobody there knows where a window is, so the checks about a place say why they are left out. It needs the labwc of Ubuntu 26.04, because an older one draws the pointer into the pictures:
 
 ```sh
 eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software

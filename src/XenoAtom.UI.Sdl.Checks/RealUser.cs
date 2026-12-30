@@ -9,8 +9,13 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>Input that comes through the window system, as the one of a person, and pictures of what the system shows.</summary>
-internal abstract class RealUser(CheckRun run)
+internal abstract class RealUser(CheckRun run) : IDisposable
 {
+    /// <summary>Ends what this user has on the computer.</summary>
+    public virtual void Dispose()
+    {
+    }
+
     protected CheckRun Run => run;
 
     /// <summary>Gets the user for the window system that SDL has chosen.</summary>

@@ -25,7 +25,7 @@ internal sealed unsafe partial class WaylandUser : RealUser
 
     // The numbers of the requests in wlr-virtual-pointer-unstable-v1.xml and virtual-keyboard-unstable-v1.xml.
     private const uint CreatePointer = 0, MotionAbsolute = 1, Button = 2, Frame = 4, AxisDiscrete = 7, DestroyPointer = 8;
-    private const uint CreateKeyboard = 0, SetKeymap = 0, SendKey = 1, SetModifiers = 2;
+    private const uint CreateKeyboard = 0, SetKeymap = 0, SendKey = 1, SetModifiers = 2, DestroyKeyboard = 3;
 
     // The keys of Linux for a keyboard of the United States. The files of XKB that the compositor needs itself have the rest.
     private const string Keymap = """
@@ -42,13 +42,20 @@ internal sealed unsafe partial class WaylandUser : RealUser
         (nint)(delegate* unmanaged[Cdecl]<Globals*, nint, uint, byte*, uint, void>)&OnGlobal,
         (nint)(delegate* unmanaged[Cdecl]<Globals*, nint, uint, void>)&OnGlobalRemoved);
 
+    private static readonly nint s_pointerType = CreateType("zwlr_virtual_pointer_v1", ("motion", "uff"), ("motion_absolute", "uuuuu"), ("button", "uuu"), ("axis", "uuf"), ("frame", ""), ("axis_source", "u"), ("axis_stop", "uu"), ("axis_discrete", "uufi"), ("destroy", ""));
+    private static readonly nint s_pointerManagerType = CreateType("zwlr_virtual_pointer_manager_v1", ("create_virtual_pointer", "?on"), ("destroy", ""));
+    private static readonly nint s_keyboardType = CreateType("zwp_virtual_keyboard_v1", ("keymap", "uhu"), ("key", "uuu"), ("modifiers", "uuuu"), ("destroy", ""));
+    private static readonly nint s_keyboardManagerType = CreateType("zwp_virtual_keyboard_manager_v1", ("create_virtual_keyboard", "on"));
+
     private readonly PointF64 _place;
     private readonly nint _display;
     private readonly nint _manager;
-    private readonly nint _pointerType = CreateType("zwlr_virtual_pointer_v1", ("motion", "uff"), ("motion_absolute", "uuuuu"), ("button", "uuu"), ("axis", "uuf"), ("frame", ""), ("axis_source", "u"), ("axis_stop", "uu"), ("axis_discrete", "uufi"), ("destroy", ""));
+    private readonly nint _seat;
+    private readonly nint _keyboards;
     private readonly nint _keyboard;
     private nint _pointer;
     private KeyModifiers _held;
+    private PointerButton? _pressed;
 
     /// <param name="run">The check.</param>
     /// <param name="place">Where each window opens, such as <c>100,100</c>.</param>
@@ -68,10 +75,10 @@ internal sealed unsafe partial class WaylandUser : RealUser
             throw new CheckFailedException("The compositor has no protocol for the pointer and the keyboard of a program.");
         }
 
-        _manager = Check(Bind(registry, names.Pointer, CreateType("zwlr_virtual_pointer_manager_v1", ("create_virtual_pointer", "?on"), ("destroy", "")), 1));
-        var seat = Check(Bind(registry, names.Seat, NativeLibrary.GetExport(client, "wl_seat_interface"), 1));
-        var keyboards = Check(Bind(registry, names.Keyboard, CreateType("zwp_virtual_keyboard_manager_v1", ("create_virtual_keyboard", "on")), 1));
-        _keyboard = Check(Send(keyboards, CreateKeyboard, CreateType("zwp_virtual_keyboard_v1", ("keymap", "uhu"), ("key", "uuu"), ("modifiers", "uuuu"), ("destroy", "")), 1, seat, 0));
+        _manager = Check(Bind(registry, names.Pointer, s_pointerManagerType, 1));
+        _seat = Check(Bind(registry, names.Seat, NativeLibrary.GetExport(client, "wl_seat_interface"), 1));
+        _keyboards = Check(Bind(registry, names.Keyboard, s_keyboardManagerType, 1));
+        _keyboard = Check(Send(_keyboards, CreateKeyboard, s_keyboardType, 1, _seat, 0));
         SendKeymap();
 
         // Its functions write into a variable of this method.
@@ -87,7 +94,7 @@ internal sealed unsafe partial class WaylandUser : RealUser
         {
             if (value && _pointer == 0)
             {
-                _pointer = Check(Send(_manager, CreatePointer, _pointerType, 1, 0, 0));
+                _pointer = Check(Send(_manager, CreatePointer, s_pointerType, 1, 0, 0));
             }
             else if (!value && _pointer != 0)
             {
@@ -99,15 +106,36 @@ internal sealed unsafe partial class WaylandUser : RealUser
         }
     }
 
+    /// <summary>Lets go what a check that has failed still holds, and takes the pointer and the keyboard away, so that the next check begins without them.</summary>
+    public override void Dispose()
+    {
+        if (_pressed is { } button && HasPointer)
+        {
+            Release(button);
+        }
+
+        Hold(KeyModifiers.None);
+        HasPointer = false;
+        SendLast(_keyboard, DestroyKeyboard);
+        wl_proxy_destroy(_keyboards);
+        wl_proxy_destroy(_seat);
+        wl_proxy_destroy(_manager);
+        wl_display_roundtrip(_display);
+        wl_display_disconnect(_display);
+    }
+
     public override bool CanRestore => false;
 
     public override void Move(Window window, PointF64 position)
     {
         var (x, y) = GetPlace(window);
-        SendInput(MotionAbsolute, (nint)Math.Round(x + position.X), (nint)Math.Round(y + position.Y), Width, Height);
+        MoveOnScreen(Math.Round(x + position.X), Math.Round(y + position.Y));
     }
 
-    public override void MoveOnScreen(int x, int y) => SendInput(MotionAbsolute, x, y, Width, Height);
+    public override void MoveOnScreen(int x, int y) => MoveOnScreen((double)x, y);
+
+    // In halves of a pixel.
+    private void MoveOnScreen(double x, double y) => SendInput(MotionAbsolute, (nint)(x * 2), (nint)(y * 2), Width * 2, Height * 2);
 
     /// <summary>Gets where a window opens on the screen.</summary>
     public PointF64 Place => _place;
@@ -116,10 +144,15 @@ internal sealed unsafe partial class WaylandUser : RealUser
     {
         // See X11User.
         Thread.Sleep(20);
+        _pressed = button;
         SendInput(Button, GetButton(button), 1);
     }
 
-    public override void Release(PointerButton button) => SendInput(Button, GetButton(button), 0);
+    public override void Release(PointerButton button)
+    {
+        _pressed = null;
+        SendInput(Button, GetButton(button), 0);
+    }
 
     // A step is 15 units on the vertical axis, which is 0. The protocol counts in 1/256.
     public override void Wheel(int steps) => SendInput(AxisDiscrete, 0, steps * 15 * 256, steps);
@@ -128,9 +161,10 @@ internal sealed unsafe partial class WaylandUser : RealUser
 
     public override void Type(Key key, KeyModifiers modifiers)
     {
+        var number = GetNumber(key);
         Hold(modifiers);
-        PressKey(GetNumber(key), 1);
-        PressKey(GetNumber(key), 0);
+        PressKey(number, 1);
+        PressKey(number, 0);
         Hold(KeyModifiers.None);
     }
 
@@ -155,11 +189,14 @@ internal sealed unsafe partial class WaylandUser : RealUser
         Move(window, new PointF64(before.Width - 2, before.Height - 2));
         Press(PointerButton.Left);
 
-        // The program hears of the press, and only then asks the compositor to follow the pointer.
+        // The program hears of the press, and only then asks the compositor to follow the pointer. Its window thread can be busy.
+        Ask(static () => true);
         Thread.Sleep(50);
+        var (x, y) = GetPlace(window);
         foreach (var size in sizes)
         {
-            Move(window, new PointF64(size.Width - 2, size.Height - 2));
+            // The compositor computes with a part of the display, and cuts what is behind the point. With half a pixel more a small error does not matter.
+            MoveOnScreen(x + size.Width - 1.5, y + size.Height - 1.5);
             Thread.Sleep(10);
         }
 
@@ -309,4 +346,7 @@ internal sealed unsafe partial class WaylandUser : RealUser
 
     [LibraryImport(Client)]
     private static partial int wl_display_roundtrip(nint display);
+
+    [LibraryImport(Client)]
+    private static partial void wl_display_disconnect(nint display);
 }

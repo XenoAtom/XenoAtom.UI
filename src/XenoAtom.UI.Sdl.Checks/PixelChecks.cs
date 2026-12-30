@@ -112,6 +112,9 @@ internal static class PixelChecks
         });
     }
 
+    /// <summary>Gets whether the program of Weston can take a picture, when the window system is Wayland.</summary>
+    internal static bool HasWeston => Environment.GetEnvironmentVariable("CHECK_PLACE") is null;
+
     private static void RequireWeston(CheckRun run)
     {
         if (run.Platform.Driver != "wayland")
@@ -119,7 +122,7 @@ internal static class PixelChecks
             throw new CheckSkippedException("This one is about Wayland. The others compare each window with the screen.");
         }
 
-        if (Environment.GetEnvironmentVariable("CHECK_PLACE") is not null)
+        if (!HasWeston)
         {
             throw new CheckSkippedException("Only Weston has the program that takes this picture. Here each window is compared with the screen.");
         }
