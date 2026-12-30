@@ -50,7 +50,7 @@ public sealed partial class Tab : Control
         ArgumentNullException.ThrowIfNull(text);
         Text = text;
         Page = new TabPage(this, create);
-        AddChild(_label = new HStack(new Icon().Data(() => Icon).IsVisible(() => Icon is not null), new TextBlock { MaxLines = 1 }.Text(() => Text)) { Spacing = 7 });
+        AddChild(_label = new HStack(new Icon().Data(() => Icon).IsVisible(() => Icon is not null && Mark is null), new TextBlock { MaxLines = 1 }.Text(() => Text)) { Spacing = 7 });
         AddChild(ClosePart = new TabCloseButton(this));
     }
 
@@ -68,6 +68,43 @@ public sealed partial class Tab : Control
     /// <summary>Gets or sets the icon in front of the text, or <see langword="null"/>.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial IconData? Icon { get; set; }
+
+    /// <summary>Gets or sets a visual in front of the text, in the place of the <see cref="Icon"/>, such as a picture in colors of its own. By default <see langword="null"/>.</summary>
+    /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+    public Visual? Mark
+    {
+        get
+        {
+            _ = _label.Children;
+            return field;
+        }
+        set
+        {
+            if (ReferenceEquals(field, value))
+            {
+                return;
+            }
+
+            if (value is not null)
+            {
+                _label.Insert(0, value);
+            }
+
+            if (field is not null)
+            {
+                _label.Remove(field);
+            }
+
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the color of what the tab shows, such as one that the user has given a folder. The open tab has <see cref="Theme.GetTint"/> of it as its ground, and a line in it. By default
+    /// <see langword="null"/>: it has the ground of the plate.
+    /// </summary>
+    [Bindable]
+    public partial ThemeColor? Tint { get; set; }
 
     /// <summary>Gets or sets whether something in it is not saved. Then a dot is in the place of the cross.</summary>
     [Bindable]

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
+using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI;
 
@@ -19,7 +20,7 @@ namespace XenoAtom.UI;
 /// through the runs and blocks, which are some thousands for a million items of different heights.
 /// </para>
 /// </remarks>
-internal sealed class ItemHeights
+internal sealed class ItemHeights : ItemLayout
 {
     // The number of heights in a block. Larger blocks move more when an item comes, and smaller ones are more to search.
     internal const int BlockSize = 256;
@@ -33,17 +34,21 @@ internal sealed class ItemHeights
     // How many were known when the estimate was made.
     private long _estimateCount;
 
-    /// <summary>Gets the number of items.</summary>
-    public int Count { get; private set; }
+    private int _count;
+    private int _estimate = 1;
+    private bool _hasEstimate;
 
-    /// <summary>Gets the height of an item that nobody has measured.</summary>
-    public int Estimate { get; private set; } = 1;
+    /// <inheritdoc/>
+    public override int Count => _count;
 
-    /// <summary>Gets whether <see cref="Estimate"/> comes from somewhere. Before the first item was measured, it can be far too low.</summary>
-    public bool HasEstimate { get; private set; }
+    /// <inheritdoc/>
+    public override int Estimate => _estimate;
 
-    /// <summary>Gets the height of all items.</summary>
-    public long Total => _knownTotal + ((Count - _knownCount) * Estimate);
+    /// <inheritdoc/>
+    public override bool HasEstimate => _hasEstimate;
+
+    /// <inheritdoc/>
+    public override long Total => _knownTotal + ((Count - _knownCount) * Estimate);
 
     /// <summary>Gets the number of runs and blocks, for a test.</summary>
     internal int PartCount => _parts.Count;
@@ -51,13 +56,13 @@ internal sealed class ItemHeights
     /// <summary>Begins again with items of which no height is known.</summary>
     /// <param name="count">How many.</param>
     /// <param name="estimate">Their height, or 0 to keep the estimate.</param>
-    public void Reset(int count, int estimate = 0)
+    public override void Reset(int count, int estimate = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         _parts.Clear();
-        (Count, _knownCount, _knownTotal, _estimateCount) = (count, 0, 0, 0);
-        Estimate = estimate > 0 ? estimate : Estimate;
-        HasEstimate |= estimate > 0;
+        (_count, _knownCount, _knownTotal, _estimateCount) = (count, 0, 0, 0);
+        _estimate = estimate > 0 ? estimate : Estimate;
+        _hasEstimate |= estimate > 0;
         if (count > 0)
         {
             _parts.Add(new Part { Count = count });
@@ -68,18 +73,18 @@ internal sealed class ItemHeights
     /// Makes the estimate better when much more is known than the last time. The places of all items that nobody has measured change, so whoever shows some keeps the place of one
     /// of them.
     /// </summary>
-    public void Improve()
+    public override void Improve()
     {
         if (_knownCount >= 2 * _estimateCount && _knownCount > 0)
         {
             _estimateCount = _knownCount;
-            HasEstimate = true;
-            Estimate = (int)Math.Max(1, (_knownTotal + (_knownCount / 2)) / _knownCount);
+            _hasEstimate = true;
+            _estimate = (int)Math.Max(1, (_knownTotal + (_knownCount / 2)) / _knownCount);
         }
     }
 
     /// <summary>Gets where an item begins. After the last one it is the end.</summary>
-    public long GetTop(int index)
+    public override long GetTop(int index)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)Count, nameof(index));
         var top = 0L;
@@ -108,18 +113,18 @@ internal sealed class ItemHeights
     }
 
     /// <summary>Gets the height of an item.</summary>
-    public int GetHeight(int index)
+    public override int GetHeight(int index)
     {
         var part = _parts[FindPart(index, out var inside)];
         return part.Heights is { } heights ? heights[inside] : GetRunHeight(part);
     }
 
     /// <summary>Gets whether somebody has measured an item.</summary>
-    public bool IsKnown(int index) => _parts[FindPart(index, out _)] is { IsKnown: true };
+    public override bool IsKnown(int index) => _parts[FindPart(index, out _)] is { IsKnown: true };
 
     /// <summary>Finds the item at a place. Before the first one it is the first one, and after the last one it is the last one. Without items it is -1.</summary>
     /// <remarks>An item without a height is at no place, except when all are so.</remarks>
-    public int Find(long y)
+    public override int Find(long y)
     {
         if (y < 0)
         {
@@ -158,6 +163,19 @@ internal sealed class ItemHeights
         return Count - 1;
     }
 
+    /// <inheritdoc/>
+    public override void Measured(ItemRow row, int index, int height) => Set(index, height);
+
+    /// <inheritdoc/>
+    public override void StartFrom(ItemLayout other, ReadOnlySpan<ItemRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            var index = row.Bind.Index.Peek();
+            Set(index, other.GetHeight(index));
+        }
+    }
+
     /// <summary>Says how high an item is.</summary>
     /// <returns>Whether it is another height than before.</returns>
     public bool Set(int index, int height)
@@ -188,7 +206,7 @@ internal sealed class ItemHeights
     }
 
     /// <summary>Makes room for items that nobody has measured.</summary>
-    public void Insert(int index, int count)
+    public override void Insert(int index, int count)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)Count, nameof(index));
         ArgumentOutOfRangeException.ThrowIfNegative(count);
@@ -199,7 +217,7 @@ internal sealed class ItemHeights
 
         checked
         {
-            Count += count;
+            _count += count;
         }
 
         var at = SplitAt(index);
@@ -218,7 +236,7 @@ internal sealed class ItemHeights
     }
 
     /// <summary>Forgets items.</summary>
-    public void Remove(int index, int count)
+    public override void Remove(int index, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfNegative(count);
@@ -249,7 +267,7 @@ internal sealed class ItemHeights
             Join(first);
         }
 
-        Count -= count;
+        _count -= count;
         _estimateCount = Math.Min(_estimateCount, _knownCount);
     }
 

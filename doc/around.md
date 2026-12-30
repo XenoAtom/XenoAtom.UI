@@ -73,6 +73,16 @@ One document is open, and the others are only names. `SelectedTab` is the open o
 - **Closing:** the cross, the middle button, Delete on the tab and Ctrl+W ask `Closing`, which can say no, also after an `await`. `Closed` comes after it. `Remove(tab)` closes without a question. `CanCloseTabs` and `Tab.CanClose` turn it off.
 - **Something is not saved:** `IsChanged` puts a dot in the place of the cross. The cross is back while the pointer is on the tab.
 - **Another order:** the user drags a tab with the pointer, and Escape brings it back. On a tab, Alt with an arrow moves it. `CanMoveTabs` turns it off, and `Tabs` has the order.
+- **One more:** `NewTabCommand` has a button behind the last tab.
+- **Color:** `Tint` gives the open tab the color of what it shows, and `Mark` puts a visual of its own in the place of the icon. The ground is `Theme.GetTint(color)`, on which each ink of the theme can be read. Give the same one to what is below the tab.
+- **In the title bar:** with `HasContentApart` the view has only the tabs, and the app puts `ContentPart` into the window. The keys then work in the whole window.
+
+  ```csharp
+  var tabs = new TabView { HasContentApart = true, NewTabCommand = open };
+  window.TitleBar = new TitleBar { Content = tabs };
+  window.Content = tabs.ContentPart;
+  ```
+
 - **No room:** the open tab stays the longest. A button at the end says how many are hidden, and opens a list of all tabs.
 - **The keys:** Ctrl+Tab and Ctrl+Page Down open the next tab from everywhere in the view, with Shift and Ctrl+Page Up the one before. On the tabs the arrows, Home and End open one, and Enter goes into its content.
 

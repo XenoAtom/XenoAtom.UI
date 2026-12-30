@@ -107,6 +107,15 @@ public abstract partial class ItemsView : Control, IItemList
     [Bindable]
     internal partial bool HasKeyboard { get; private set; }
 
+    /// <summary>Gets the space around what each item shows, for a list whose app decides it.</summary>
+    internal virtual InsetsF64 ItemPadding => default;
+
+    /// <summary>Gets what the places of the items depend on, for a list with several ones in a line.</summary>
+    internal virtual TileSettings TileSettings => default;
+
+    /// <summary>Makes what knows the places of the items. It is called before the constructor of the list runs.</summary>
+    internal virtual ItemLayout CreateLayout() => new ItemHeights();
+
     /// <summary>Gets the row of the current item.</summary>
     [Bindable]
     internal partial ItemRow? CurrentRow { get; private set; }
@@ -239,6 +248,12 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Tells the app that somebody wants to use an item.</summary>
     private protected abstract void Activate(RoutedEventArgs activation);
+
+    /// <summary>Gets whether the app wants to know that somebody opens an item beside what is open.</summary>
+    private protected abstract bool HasActivationApart { get; }
+
+    /// <summary>Tells the app that somebody wants to open an item beside what is open. An item that is not here does nothing.</summary>
+    private protected abstract void ActivateApart(int index);
 
     /// <summary>Called when another item is the current one.</summary>
     private protected abstract void OnCurrentChanged();
@@ -512,12 +527,26 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        if (e.Button == PointerButton.Middle && HasActivationApart)
+        {
+            e.IsHandled = true;
+            _waiting = row;
+            return;
+        }
+
         if (e.Button != PointerButton.Left)
         {
             return;
         }
 
         e.IsHandled = true;
+        if (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart)
+        {
+            // Where only one item is selected, this has no other meaning.
+            _waiting = row;
+            return;
+        }
+
         if (e.Kind == PointerKind.Touch || (e.ClickCount == 1 && (e.Modifiers & KeyModifiers.Shift) == 0 && RowDrag is { CanDrag: true } && WouldTakeOut(index, (e.Modifiers & PrimaryKey) != 0)))
         {
             _waiting = row;
@@ -532,7 +561,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         var row = _waiting;
         _waiting = null;
-        if (row is null || e.Button != PointerButton.Left || !e.IsInside || e.IsDragging)
+        if (row is null || e.Button is not (PointerButton.Left or PointerButton.Middle) || !e.IsInside || e.IsDragging)
         {
             return;
         }
@@ -541,7 +570,15 @@ public abstract partial class ItemsView : Control, IItemList
         if (row.Bind.Index.Peek() is >= 0 and var index)
         {
             e.IsHandled = true;
-            Press(row, index, e);
+            if (e.Button == PointerButton.Middle || (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart))
+            {
+                // What is open stays as it is, and so does the selection.
+                ActivateApart(index);
+            }
+            else
+            {
+                Press(row, index, e);
+            }
         }
     }
 
@@ -553,7 +590,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         Sync();
         var (current, modifiers) = (Bind.CurrentIndex.Peek(), e.Modifiers);
-        if (modifiers == KeyModifiers.Alt && e.Key is (Key.Up or Key.Down) && IsFocused && current >= 0 && RowDrag?.Move(e.Key == Key.Up ? -1 : 1) == true)
+        if (modifiers == KeyModifiers.Alt && GetMoveStep(e.Key) is not 0 and var step && IsFocused && current >= 0 && RowDrag?.Move(step) == true)
         {
             e.IsHandled = true;
             return;
@@ -591,6 +628,14 @@ public abstract partial class ItemsView : Control, IItemList
                 if (!e.IsRepeat && CreateActivation(current) is { } activation)
                 {
                     Activate(activation);
+                }
+
+                break;
+            case Key.Enter when modifiers == PrimaryKey && current >= 0 && HasActivationApart:
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    ActivateApart(current);
                 }
 
                 break;
@@ -660,7 +705,16 @@ public abstract partial class ItemsView : Control, IItemList
         return null;
     }
 
-    private int FindWithKey(int current, Key key)
+    /// <summary>Gets how many places a key moves an item with Alt, or 0.</summary>
+    private protected virtual int GetMoveStep(Key key) => key switch
+    {
+        Key.Up => -1,
+        Key.Down => 1,
+        _ => 0,
+    };
+
+    /// <summary>Finds the item to which a key goes, or -1 when it is no key for the list.</summary>
+    private protected virtual int FindWithKey(int current, Key key)
     {
         // A page is as long as the rows at this place are high. One of them stays in view.
         var page = 1;

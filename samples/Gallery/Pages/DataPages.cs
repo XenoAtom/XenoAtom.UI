@@ -79,6 +79,57 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
+        new("Tiles", Group, Icons.Grid, "Items beside each other, such as the pictures of a folder. The tiles grow until they fill the line, or keep the shape of their pictures.")
+        {
+            Stage = static () =>
+            {
+                var tiles = CreateTiles(10_000);
+                (tiles.Height, tiles.RowHeight) = (260, 64);
+                return new Stage(
+                    tiles,
+                    Knob.Number("TileWidth", tiles.Bind.TileWidth, 60, 240),
+                    Knob.Number("Spacing", tiles.Bind.Spacing, 0, 24),
+                    Knob.Number("RowHeight", tiles.Bind.RowHeight, 40, 200),
+                    Knob.Choice("SelectionMode", tiles.Bind.SelectionMode),
+                    Knob.Index("CurrentIndex", () => tiles.CurrentIndex),
+                    Knob.Switch("IsEnabled", tiles.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("A wall", "Each line has its own height, so that the tiles fill it and nothing is cut off a picture.", static () => new TileView<TileSample.Photo, int>(
+                    TileSample.CreatePhotos(30),
+                    static photo => photo.Number,
+                    static photo => new Image { Fit = ImageFit.Cover, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Source(() => photo.Value.Picture))
+                    {
+                        Name = "Wall",
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Height = 220,
+                        RowHeight = 80,
+                        Spacing = 3,
+                        TilePadding = default,
+                        ItemShape = static photo => photo.Shape,
+                        ItemText = static photo => photo.Name,
+                    }),
+                new("Groups", "The header of a group has a line of its own, and stays at the top.", static () =>
+                {
+                    var tiles = CreateTiles(400);
+                    (tiles.Name, tiles.Height, tiles.HorizontalAlignment) = ("Notes in groups", 220, HorizontalAlignment.Stretch);
+                    return tiles.GroupBy(static number => s_months[(number - 1) / 40]);
+                }),
+            ],
+            Sample = ("TileSample.cs", TileSample.Create),
+            Keys =
+            [
+                ("Left, Right", "Go to the tile beside this one"),
+                ("Up, Down, Page Up, Page Down", "Go to the tile above or below"),
+                ("Home, End", "Go to the first or the last tile"),
+                ("Letters", "Go to the next tile that begins with them"),
+                ("Space", "Selects the tile"),
+                ("Shift, Ctrl or ⌘ with these", "Select more than one"),
+                ("Enter", "Opens the tile, when it can be opened"),
+            ],
+            Doc = Doc,
+        },
         new("Tree", Group, Icons.Folder, "Items with others in them. Somebody opens an item to see them, and they can be read only then.")
         {
             Stage = static () =>
@@ -331,6 +382,16 @@ internal static class DataPages
         Name = "Numbers",
         RowHeight = 28,
         ItemText = static number => number.ToString(CultureInfo.InvariantCulture),
+    };
+
+    private static TileView<int, int> CreateTiles(int count) => new(
+        new BindableList<int>(Enumerable.Range(1, count)),
+        static number => number,
+        static number => new VStack(new Icon(Icons.File), new TextBlock(() => $"Note {number.Value:N0}")) { Spacing = 6 })
+    {
+        Name = "Notes",
+        TileWidth = 110,
+        ItemText = static number => $"Note {number}",
     };
 
     private static SelectionList<string, string> CreateMonths() => new(new BindableList<string>(s_months), static month => month) { Name = "Months", ShowsAll = true, Height = 200 };
