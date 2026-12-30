@@ -105,6 +105,9 @@ public sealed partial class Field : Control
     /// <summary>Gets or sets the width that the label needs. The form keeps the largest one.</summary>
     internal double LabelWidth { get; set; }
 
+    /// <summary>Gets or sets whether the form gives its label room. It does not while the field is hidden.</summary>
+    internal bool IsCounted { get; set; }
+
     /// <inheritdoc/>
     /// <remarks>A click on the label goes to the control.</remarks>
     protected internal override bool IsPointerTarget => true;

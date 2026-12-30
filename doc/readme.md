@@ -49,4 +49,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Image`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `Field`, `Form`, `ScrollViewer`, `Splitter`, `Menu`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Image`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `Field`, `Form`, `ScrollViewer`, `Splitter`, `TitleBar`, `Menu`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

@@ -262,6 +262,90 @@ public sealed class ImageTests
     }
 
     [TestMethod]
+    public void Reload_SeesAFileWithTheSameLengthAndTime_AndADeletedOneIsForgotten()
+    {
+        var path = Save("same.png", 10, 10);
+        var image = new Image(path);
+        var stack = new VStack(image);
+        using var app = TestApplication.Show(stack);
+        app.WaitUntil(() => image.Shown is not null);
+        var time = File.GetLastWriteTimeUtc(path);
+        File.WriteAllBytes(path, new byte[new FileInfo(path).Length]);
+        File.SetLastWriteTimeUtc(path, time);
+        image.Reload();
+        app.WaitUntil(() => image.Error is BitmapDecodeException);
+
+        // What cannot be shown any more is not shown for a moment by the next one.
+        var next = new Image(path);
+        stack.Add(next);
+        app.Turn();
+        Assert.IsNull(next.Shown);
+    }
+
+    [TestMethod]
+    public void TheCache_KeepsTheNewestLook_AndForgetsFilesWithoutPixels()
+    {
+        var cache = new ImageCache();
+        var (old, now) = (Create("a", 1), Create("a", 2));
+        cache.Add(now, 2, isAgain: false);
+        cache.Add(old, 1, isAgain: false);
+        Assert.AreSame(now, cache.Find(now.Path));
+        cache.Add(old, 3, isAgain: false);
+        Assert.AreSame(old, cache.Find(now.Path));
+        for (var i = 0; i < 5000; i++)
+        {
+            cache.Add(Create($"{i}", 1), i, isAgain: false);
+        }
+
+        Assert.AreEqual(1024, cache.Count);
+
+        static LoadedImage Create(string name, int length) => new(Path.GetFullPath(name, AppContext.BaseDirectory), (length, default), new Size32(10, 10), new SizeF64(10, 10), 1, null);
+    }
+
+    [TestMethod]
+    public void FewerPixels_KeepTheShape()
+    {
+        // The 9 rows become 3 of 200 columns, which alone would say that the image is a third higher.
+        var image = new Image(Save("line.png", 800, 9)) { Name = "Line", Width = 100, Height = 50 };
+        using var app = TestApplication.Show(image);
+        app.WaitUntil(() => image.Shown is not null);
+        Assert.AreEqual(new Size32(200, 3), image.Shown!.Size);
+        app.SetScale(8);
+        var picture = app.Find(Role.Image, "Line").Capture();
+        var (width, column) = (picture.Size.Width * 4, picture.Size.Width * 2 / 4 * 4);
+        var ground = picture.Pixels.Slice(column, 4).ToArray();
+        var rows = Enumerable.Range(0, picture.Size.Height).Count(y => !picture.Pixels.Slice((y * width) + column, 4).SequenceEqual(ground));
+        Assert.IsTrue(rows is 9 or 10, $"{rows} rows of {picture.Size}");
+    }
+
+    [TestMethod]
+    public void AnImageThatIsHiddenWhileItLoads_GetsNothing_UntilItIsSeen()
+    {
+        var image = new Image(Save("large.png", 1500, 1500)) { Width = 1500, Height = 1500 };
+        var other = new Image(Save("other.png", 1500, 1500)) { Width = 1500, Height = 1500 };
+        using var app = TestApplication.Show(new ZStack(image, other));
+        image.IsVisible = false;
+        app.Turn();
+        Assert.IsNull(image.Shown);
+        app.WaitUntil(() => other.Shown is not null);
+        Assert.IsNull(image.Shown);
+        image.IsVisible = true;
+        app.WaitUntil(() => image.Shown is not null);
+    }
+
+    [TestMethod]
+    public void ASizeThatNobodyCanHave_IsRefused_AlsoWithoutARoom()
+    {
+        var path = Path.Combine(_folder, "larger.png");
+        File.WriteAllBytes(path, CreatePng(int.MaxValue, int.MaxValue));
+        var image = new Image(path) { Width = 0, Height = 0 };
+        using var app = TestApplication.Show(image);
+        app.WaitUntil(() => !image.IsLoading || image.NaturalSize != default);
+        Assert.IsInstanceOfType<BitmapDecodeException>(image.Error);
+        Assert.AreEqual(default, image.NaturalSize);
+    }
+
+    [TestMethod]
     public void AHiddenImage_ReadsNothing()
     {
         var image = new Image(s_missing) { IsVisible = false };

@@ -80,6 +80,15 @@ public class UIStrings
     /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
     public virtual string ResizeParts => "Resize";
 
+    /// <summary>Gets the name of the button of a <see cref="Controls.TitleBar"/> that minimizes the window. A screen reader says it, as those of the other two.</summary>
+    public virtual string Minimize => "Minimize";
+
+    /// <summary>Gets the name of the button that lets the window fill the display.</summary>
+    public virtual string Maximize => "Maximize";
+
+    /// <summary>Gets the name of the same button while the window fills the display.</summary>
+    public virtual string Restore => "Restore";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 
@@ -104,7 +113,7 @@ public class UIStrings
     /// <summary>Gets the text of <see cref="DialogButton.No"/>.</summary>
     public virtual string No => "No";
 
-    /// <summary>Gets the text of <see cref="DialogButton.Close"/>.</summary>
+    /// <summary>Gets the text of <see cref="DialogButton.Close"/>, and the name of the button of a <see cref="Controls.TitleBar"/> that closes the window.</summary>
     public virtual string Close => "Close";
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>

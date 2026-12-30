@@ -64,8 +64,8 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets whether it only says something, such as a hint. It changes nothing of what the user does, and the keyboard comes back only when it was in it.</summary>
     public bool IsPassive { get; init; }
 
-    /// <summary>Gets whether it stands in the middle of the lower edge when it has no <see cref="Anchor"/>.</summary>
-    public bool IsAtBottom { get; init; }
+    /// <summary>Gets whether it stands in the lower corner at the end of the lines when it has no <see cref="Anchor"/>.</summary>
+    public bool IsInCorner { get; init; }
 
     /// <summary>Gets whether no key goes on to the owner.</summary>
     public bool KeepsKeys { get; init; }
@@ -106,7 +106,7 @@ internal sealed partial class Layer : Visual
 
     public bool IsOpen => Window is not null;
 
-    /// <summary>Says how the layer comes and goes, before it opens. One with a <see cref="Scrim"/> should only fade.</summary>
+    /// <summary>Says how the layer comes and goes, before it opens. Its <see cref="Scrim"/> moves with it, and has room for a tenth of the window.</summary>
     public void SetTransition(Transition transition, Motion coming, Motion leaving)
     {
         var effects = GetEffects();
@@ -185,8 +185,23 @@ internal sealed partial class Layer : Visual
     /// <summary>Closes the layer, and those that belong to it. The keyboard goes back to where it was before.</summary>
     public void Close() => Close(CloseReason.User);
 
-    /// <summary>The keyboard goes into a layer that has not taken it when it opened.</summary>
-    internal void KeepLastFocused(Visual? focused) => _lastFocused = focused;
+    /// <summary>The keyboard goes to another visual. A passive layer does not take it when it opens, so it learns here to whom it gives it back.</summary>
+    internal void OnFocusMoved(Visual? old, Visual visual)
+    {
+        if (!IsPassive)
+        {
+            return;
+        }
+
+        if (!Window.IsInPlace(this, visual))
+        {
+            _lastFocused = null;
+        }
+        else if (old is not null && !Window.IsInPlace(this, old))
+        {
+            _lastFocused = old;
+        }
+    }
 
     /// <summary>The keyboard leaves a layer that stays open.</summary>
     internal bool GiveKeyboardBack() => _lastFocused is { Window: { } window } last && window.SetFocus(last);
@@ -317,7 +332,10 @@ internal sealed partial class Layer : Visual
         {
             var size = Measure(context, room.Size);
             var (width, height) = (Math.Min(size.Width, room.Width), Math.Min(size.Height, room.Height));
-            place = RectF64.FromSize((room.Width - width) / 2, IsAtBottom ? room.Height - height : (room.Height - height) / 2, width, height);
+            var (left, top) = (room.Width - width, room.Height - height);
+
+            // What is too high for the window goes out at its upper edge, because the newest message is the lowest.
+            place = IsInCorner ? RectF64.FromSize(IsRightToLeft ? 0 : left, room.Height - size.Height, width, size.Height) : RectF64.FromSize(left / 2, top / 2, width, height);
         }
 
         // This is the place in the window, and the layout mirrors what it gets.
@@ -369,7 +387,8 @@ internal sealed partial class Layer : Visual
     {
         if (!Scrim.IsInherited)
         {
-            context.Fill(context.Bounds, Scrim);
+            // The window cuts it off. So its edge is never seen, also while the layer grows.
+            context.Fill(context.Bounds.Inflate(Math.Max(context.Bounds.Width, context.Bounds.Height) / 10), Scrim);
         }
 
         if (!HasWindow)

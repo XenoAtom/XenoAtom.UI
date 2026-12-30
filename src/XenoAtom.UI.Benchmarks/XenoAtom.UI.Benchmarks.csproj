@@ -5,10 +5,17 @@
     <!-- As in the tests: no collection in the background and optimized code from the start, so the numbers are those of the steady state. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredCompilation>false</TieredCompilation>
+    <!-- For numbers of a native program: dotnet publish -c Release -p:Native=true -->
+    <PublishAot Condition="'$(Native)' == 'true'">true</PublishAot>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A test fills in the same form. -->
+    <Compile Include="..\XenoAtom.UI.Tests\LargeForm.cs" />
   </ItemGroup>
 
   <ItemGroup>

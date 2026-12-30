@@ -24,9 +24,14 @@ switch (args)
     case ["memory"]:
         Memory.Run();
         return;
+    case ["form"]:
+        Opening.Run();
+        return;
 }
 
 Memory.Run();
+Console.WriteLine();
+Opening.Run();
 Console.WriteLine();
 Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
 Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
