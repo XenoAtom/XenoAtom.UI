@@ -197,11 +197,12 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
     /// <summary>Finds the row at the place of a drop.</summary>
     /// <param name="e">The drop.</param>
-    /// <param name="depth">How far down in the row it is, from 0 to 1.</param>
+    /// <param name="depth">How far down in the row it is, from 0 to 1, and in a line of tiles how far from the start of the tile.</param>
+    /// <param name="isOn">Whether it is on the row. Between two tiles it is not.</param>
     /// <returns>Its index, or the number of rows behind the last one, or -1 when the pointer is not over the place for rows.</returns>
-    private int Find(DropEvent e, out double depth)
+    private int Find(DropEvent e, out double depth, out bool isOn)
     {
-        depth = 0;
+        (depth, isOn) = (0, true);
         list.UpdateNow();
         if (e.IsPaste)
         {
@@ -232,6 +233,17 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
             return list.RowCount;
         }
 
+        if (list.Rows.HasSides && !list.IsHeader(index))
+        {
+            // The place of a tile goes from its start to its end in a line.
+            var x = e.GetPosition(list.Rows).X;
+            index = list.Rows.FindInLine(index, x);
+            var bounds = list.Rows.GetBounds(index);
+            isOn = y < top + height && x >= bounds.Left && x < bounds.Right;
+            depth = bounds.Width > 0 ? Math.Clamp((list.IsRightToLeft ? bounds.Right - x : x - bounds.Left) / bounds.Width, 0, 1) : 0;
+            return index;
+        }
+
         depth = height > 0 ? Math.Clamp((y - top) / height, 0, 1) : 0;
         return index;
     }
@@ -239,31 +251,42 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     /// <summary>Finds the place between two rows, and shows a line there.</summary>
     private int FindBetween(DropEvent e)
     {
-        var index = Find(e, out var depth);
+        var index = Find(e, out var depth, isOn: out _);
         if (index < 0)
         {
             return -1;
+        }
+
+        if (list.Rows.HasSides && list.RowCount > 0)
+        {
+            var isAfter = depth > .5 || index == list.RowCount;
+            var bounds = list.Rows.GetBounds(Math.Min(index, list.RowCount - 1));
+            var x = isAfter != list.IsRightToLeft ? bounds.Right + (list.Rows.Spacing / 2) : bounds.Left - (list.Rows.Spacing / 2);
+            e.Mark = ToMark(e, new RectF64(x, bounds.Top, x, bounds.Bottom));
+            return index < list.RowCount && isAfter ? index + 1 : index;
         }
 
         index += depth > .5 ? 1 : 0;
         var top = list.RowCount == 0 ? list.Rows.GetPlace(0).Top
             : index < list.RowCount ? list.Rows.GetPlace(index).Top
             : list.Rows.GetPlace(index - 1) is var last ? last.Top + last.Height : 0;
-        e.Mark = ToMark(e, top, 0);
+        e.Mark = ToMark(e, new RectF64(double.NegativeInfinity, top, double.PositiveInfinity, top));
         return index;
     }
 
     /// <summary>Gets a part of the rows as the user sees it, in the list.</summary>
-    private RectF64 ToMark(DropEvent e, double top, double height)
+    private RectF64 ToMark(DropEvent e, RectF64 place)
     {
         var viewer = list.ScrollPart;
         var viewport = viewer.Bind.Viewport.Peek();
         var (inList, inViewer, inRows) = (e.Position, e.GetPosition(viewer), e.GetPosition(list.Rows));
         var (left, above) = (inList.X - inViewer.X, inList.Y - inViewer.Y);
-        var shift = inList.Y - inRows.Y;
-        var start = Math.Clamp(top + shift, viewport.Top + above, viewport.Bottom + above);
-        var end = Math.Clamp(top + height + shift, viewport.Top + above, viewport.Bottom + above);
-        return new RectF64(viewport.Left + left, start, viewport.Right + left, end);
+        var (across, down) = (inList.X - inRows.X, inList.Y - inRows.Y);
+        return new RectF64(GetX(place.Left), GetY(place.Top), GetX(place.Right), GetY(place.Bottom));
+
+        double GetX(double x) => Math.Clamp(x + across, viewport.Left + left, viewport.Right + left);
+
+        double GetY(double y) => Math.Clamp(y + down, viewport.Top + above, viewport.Bottom + above);
     }
 
     /// <summary>Gets whether a drop between two rows is possible, so that the edges of a row are for that.</summary>
@@ -340,8 +363,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         {
             if (Find(e, data) is >= 0 and var index)
             {
-                var (top, height) = owner.List.Rows.GetPlace(index);
-                e.Mark = owner.ToMark(e, top, height);
+                e.Mark = owner.ToMark(e, owner.List.Rows.GetSeenBounds(index));
                 over(e, owner.List.GetItem(index), (TData?)content);
             }
             else
@@ -364,8 +386,8 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         private int Find(DropEvent e, DragData? data)
         {
-            var index = owner.Find(e, out var depth);
-            return owner.List.GetKeyAt(index).IsHere && !(depth is < .25 or > .75 && owner.HasBetween(e, data)) ? index : -1;
+            var index = owner.Find(e, out var depth, out var isOn);
+            return isOn && owner.List.GetKeyAt(index).IsHere && !(depth is < .25 or > .75 && owner.HasBetween(e, data)) ? index : -1;
         }
     }
 

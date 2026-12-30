@@ -107,6 +107,15 @@ public abstract partial class ItemsView : Control, IItemList
     [Bindable]
     internal partial bool HasKeyboard { get; private set; }
 
+    /// <summary>Gets the space around what each item shows, for a list whose app decides it.</summary>
+    internal virtual InsetsF64 ItemPadding => default;
+
+    /// <summary>Gets what the places of the items depend on, for a list with several ones in a line.</summary>
+    internal virtual TileSettings TileSettings => default;
+
+    /// <summary>Makes what knows the places of the items. It is called before the constructor of the list runs.</summary>
+    internal virtual ItemLayout CreateLayout() => new ItemHeights();
+
     /// <summary>Gets the row of the current item.</summary>
     [Bindable]
     internal partial ItemRow? CurrentRow { get; private set; }
@@ -553,7 +562,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         Sync();
         var (current, modifiers) = (Bind.CurrentIndex.Peek(), e.Modifiers);
-        if (modifiers == KeyModifiers.Alt && e.Key is (Key.Up or Key.Down) && IsFocused && current >= 0 && RowDrag?.Move(e.Key == Key.Up ? -1 : 1) == true)
+        if (modifiers == KeyModifiers.Alt && GetMoveStep(e.Key) is not 0 and var step && IsFocused && current >= 0 && RowDrag?.Move(step) == true)
         {
             e.IsHandled = true;
             return;
@@ -660,7 +669,16 @@ public abstract partial class ItemsView : Control, IItemList
         return null;
     }
 
-    private int FindWithKey(int current, Key key)
+    /// <summary>Gets how many places a key moves an item with Alt, or 0.</summary>
+    private protected virtual int GetMoveStep(Key key) => key switch
+    {
+        Key.Up => -1,
+        Key.Down => 1,
+        _ => 0,
+    };
+
+    /// <summary>Finds the item to which a key goes, or -1 when it is no key for the list.</summary>
+    private protected virtual int FindWithKey(int current, Key key)
     {
         // A page is as long as the rows at this place are high. One of them stays in view.
         var page = 1;

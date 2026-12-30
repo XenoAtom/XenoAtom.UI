@@ -236,6 +236,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         return hasMissing && (selection.HasAll || rows.Count < selection.Keys.Count) ? null : rows;
     }
 
+    /// <summary>Gets an item that is here.</summary>
+    private protected bool TryGetItem(int index, [MaybeNullWhen(false)] out T item)
+    {
+        var isHere = (uint)index < (uint)_items.Count && GetKind(index) == RowKind.Item;
+        item = isHere ? _items[index] : default;
+        return isHere;
+    }
+
     /// <summary>Gets the rows that a key such as Copy is about: all that are selected, and without one the current row.</summary>
     /// <returns>The rows in their order, or <see langword="null"/> when there is none, or when the item of one of them is not here.</returns>
     internal List<int>? GetRowsForKeys()
