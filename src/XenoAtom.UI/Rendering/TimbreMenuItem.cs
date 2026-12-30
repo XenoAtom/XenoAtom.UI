@@ -9,9 +9,6 @@ namespace XenoAtom.UI.Rendering;
 /// <summary>Draws an item of a menu as a row: a mark or an icon, the text, and at the end its keys or an arrow. The chosen one has the color of the accent.</summary>
 public class TimbreMenuItem : ControlRenderer<MenuItem>
 {
-    private const double Side = 8;
-    private const double Gap = 9;
-
     // Between the text and the keys, beside the gap.
     private const double BeforeKeys = 16;
 
@@ -82,7 +79,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
 
         if (control.IsFocused)
         {
-            context.Surface(context.Bounds, context.Theme.Sizes.ChoiceRadius, ThemeColor.Accent, Relief.Selection);
+            RowShape.DrawCurrent(context);
         }
         else if (control.IsSubmenuOpen)
         {
@@ -106,7 +103,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     protected virtual void DrawIcon(IconData icon, MenuItem control, DrawContext context, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Icon(icon, GetPlace(context, isRight: control.IsRightToLeft), color);
+        context.Icon(icon, RowShape.GetIconPlace(context, isRight: control.IsRightToLeft), color);
     }
 
     /// <summary>Draws the arrow of an item that opens another menu.</summary>
@@ -116,7 +113,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     protected virtual void DrawArrow(MenuItem control, DrawContext context, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Icon(Icons.ChevronRight, GetPlace(context, isRight: !control.IsRightToLeft), color);
+        context.Icon(Icons.ChevronRight, RowShape.GetIconPlace(context, isRight: !control.IsRightToLeft), color);
     }
 
     /// <summary>Gets the color of the text.</summary>
@@ -140,23 +137,16 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     {
     }
 
-    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.Menu?.HasMarks == true ? Side + sizes.SmallIcon + Gap : Side, 0, Side, 0);
+    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.Menu?.HasMarks == true ? RowShape.GetTextStart(sizes) : RowShape.Side, 0, RowShape.Side, 0);
 
     /// <summary>Gets the width of what stands at the end of the row, with the space before it.</summary>
     private static double GetEnd(MenuItem item, MeasureContext context)
     {
         if (item.Submenu is not null)
         {
-            return context.Round(Gap + context.Sizes.SmallIcon);
+            return context.Round(RowShape.Gap + context.Sizes.SmallIcon);
         }
 
-        return item.Keys is { } keys ? context.Measure(keys, LayoutConstraints.Unbounded, TextKind.Caption).Natural.Width + context.Round(BeforeKeys + Gap) : 0;
-    }
-
-    /// <summary>Gets where an icon stands, at the left or the right side.</summary>
-    private static RectF64 GetPlace(DrawContext context, bool isRight)
-    {
-        var (bounds, side) = (context.Bounds, context.Theme.Sizes.SmallIcon);
-        return RectF64.FromSize(isRight ? bounds.Width - Side - side : Side, (bounds.Height - side) / 2, side, side);
+        return item.Keys is { } keys ? context.Measure(keys, LayoutConstraints.Unbounded, TextKind.Caption).Natural.Width + context.Round(BeforeKeys + RowShape.Gap) : 0;
     }
 }

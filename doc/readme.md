@@ -5,7 +5,7 @@
 | [Getting started](getting-started.md) | An app, its window, values that change, layout, hot reload |
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
-| [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, sliders and numbers |
+| [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, lists of choices, sliders and numbers |
 | [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
 | [Display](display.md) | What only shows something: plates, groups, lamps, progress |
@@ -49,4 +49,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `ScrollViewer`, `Menu`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `ScrollViewer`, `Menu`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

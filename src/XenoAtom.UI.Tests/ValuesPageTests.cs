@@ -112,6 +112,26 @@ public sealed class ValuesPageTests
     }
 
     [TestMethod]
+    public void Rates()
+    {
+        var (file, names) = (new State<string>(""), new BindableList<string> { "a.txt" });
+        var rate = new State<int>(48000);
+
+        var rates = new Select<int>(rate, static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000, 192000) { Name = "Sample rate" };
+        var files = new Select<string>(file) { Choices = names, Placeholder = "No file" };
+
+        using var app = TestApplication.Show(new VStack(rates, files.Name("File")));
+        Assert.AreEqual("48 kHz", app.Find(Role.ComboBox, "Sample rate").Value);
+        app.Find(Role.ComboBox, "Sample rate").Expand();
+        app.Find(Role.ListItem, "44.1 kHz").Click();
+        Assert.AreEqual(44100, rate.Value);
+        app.Run(() => names.Add("b.txt"));
+        app.Find(Role.ComboBox, "File").Expand();
+        app.Find(Role.ListItem, "b.txt").Select();
+        Assert.AreEqual("b.txt", file.Value);
+    }
+
+    [TestMethod]
     public void Gain()
     {
         var saved = new List<double>();

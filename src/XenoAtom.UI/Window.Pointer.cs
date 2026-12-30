@@ -17,6 +17,9 @@ public partial class Window
     private Visual? _captured;
     private PointerPress _lastPress;
 
+    /// <summary>Gets whether the user works with a finger, and has perhaps no keyboard.</summary>
+    internal bool IsTouched => !IsFocusVisible && _lastPress is { IsDown: true, Kind: PointerKind.Touch };
+
     // The event with which the press has begun, and what waits until it is a long one.
     private InputEvent _pressInput;
     private int _pressNumber;

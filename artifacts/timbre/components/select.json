@@ -3,7 +3,7 @@
   "id": "select",
   "name": "Select",
   "category": "Edit",
-  "description": "One choice out of many. It opens over its own place, so the present choice does not move. Type to jump to a name. With more than twelve choices it shows a search field.",
+  "description": "One choice out of many. It opens over its own place, so the present choice does not move, also at the edge of the screen. The list shows twelve rows and scrolls. The arrows and the first letters go to a row, Enter or Space choose. With hundreds of choices, a ComboBox with a field to search is better.",
   "states": [
     "closed",
     "open",
