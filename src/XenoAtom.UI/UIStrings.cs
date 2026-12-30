@@ -132,6 +132,44 @@ public class UIStrings
         _ => $"Use a time from {first} to {last}.",
     };
 
+    /// <summary>Gets what the field of a <see cref="Controls.ColorPanel"/> says while its text is no color.</summary>
+    public virtual string InvalidColor => "Use a color, such as #4BB6FF.";
+
+    /// <summary>Gets the name of the field with the text of a color. A screen reader says it.</summary>
+    public virtual string ColorText => "Color";
+
+    /// <summary>Gets the name of the fader for the lightness of a color.</summary>
+    public virtual string Lightness => "Lightness";
+
+    /// <summary>Gets the name of the fader for the strength of a color.</summary>
+    public virtual string Chroma => "Chroma";
+
+    /// <summary>Gets the name of the fader for the hue of a color.</summary>
+    public virtual string Hue => "Hue";
+
+    /// <summary>Gets the name of the fader for the alpha of a color.</summary>
+    public virtual string Alpha => "Opacity";
+
+    /// <summary>Gets how well black text can be read on a color. The contrast stands at <c>{0}</c>.</summary>
+    public virtual string BlackTextContrast => "Black {0}:1";
+
+    /// <summary>Gets how well white text can be read on a color. The contrast stands at <c>{0}</c>.</summary>
+    public virtual string WhiteTextContrast => "White {0}:1";
+
+    /// <summary>Gets what stands there in the place of a contrast when something can be seen through the color.</summary>
+    public virtual string ContrastDepends => "Depends on what is behind";
+
+    /// <summary>Gets what a screen reader says about text on a color.</summary>
+    /// <param name="isBlack">Whether black text can be read.</param>
+    /// <param name="isWhite">Whether white text can be read.</param>
+    /// <returns>The words.</returns>
+    public virtual string GetReadableText(bool isBlack, bool isWhite) => (isBlack, isWhite) switch
+    {
+        (true, true) => "Black and white text can be read on it.",
+        (true, _) => "Black text can be read on it, white text cannot.",
+        _ => "White text can be read on it, black text cannot.",
+    };
+
     /// <summary>Gets the name of the button of a <see cref="Controls.DatePicker"/> that shows the month before.</summary>
     public virtual string PreviousMonth => "Previous month";
 

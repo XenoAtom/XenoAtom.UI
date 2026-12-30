@@ -70,6 +70,15 @@ public class DraftSkin : Skin
     public override ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day) => DraftCalendarDay.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ColorPicker> GetColorPicker(ColorPicker picker) => DraftColorPicker.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ColorPanel> GetColorPanel(ColorPanel panel) => DraftColorPanel.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Slider> GetColorFader(ColorFader fader) => DraftColorFader.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => DraftTreeFailureRow.Default;
 
     /// <inheritdoc/>
