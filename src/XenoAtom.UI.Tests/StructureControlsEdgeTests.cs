@@ -263,7 +263,7 @@ public sealed class StructureControlsEdgeTests
     [TestMethod]
     public void ADatePicker_WithNothingToChoose_DoesNotOpen()
     {
-        using var app = Show(new DatePicker { Name = "Day", Maximum = new DateOnly(1800, 1, 1) }, CultureInfo.GetCultureInfo("ar-SA"));
+        using var app = Show(new DatePicker { Name = "Day", Maximum = new DateOnly(1800, 1, 1) }, TestCultures.Get("ar-SA", typeof(UmAlQuraCalendar)));
         var picker = app.Find<DatePicker>().Visual;
         app.PressKey(Key.Tab);
         app.PressKey(Key.Down, KeyModifiers.Alt);
