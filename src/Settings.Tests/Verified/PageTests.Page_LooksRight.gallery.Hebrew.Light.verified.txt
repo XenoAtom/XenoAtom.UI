@@ -42,6 +42,8 @@
     Button "חזרה לברירת המחדל: גודל הטקסט" (Disabled)
     NumberBox "קצב" = "120" = 120 in 30..300 help "פעימות בדקה, לכל התנועות"
     Button "חזרה לברירת המחדל: קצב" (Disabled)
+    Switch "פקדים מונפשים" = off help "פקד מחליק או מתחלף בהדרגה למצבו החדש. אחרת הוא שם מיד"
+    Button "חזרה לברירת המחדל: פקדים מונפשים" (Disabled)
     RadioGroup "תנועה"
       RadioButton "כמו המערכת", 1 of 3 (Selected)
       RadioButton "מלאה", 2 of 3

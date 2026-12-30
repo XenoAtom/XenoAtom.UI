@@ -33,6 +33,8 @@
     Button "Bring the default back: Size of texts" (Disabled)
     NumberBox "Tempo" = "120" = 120 in 30..300 help "Beats in a minute, for all motion"
     Button "Bring the default back: Tempo" (Disabled)
+    Switch "Animated controls" = off help "A control glides or fades to its new state. Otherwise it is there at once"
+    Button "Bring the default back: Animated controls" (Disabled)
     RadioGroup "Motion"
       RadioButton "System", 1 of 3 (Selected)
       RadioButton "Full", 2 of 3
@@ -40,3 +42,4 @@
     Button "Bring the default back: Motion" (Disabled)
     Switch "Right to left" = off
     Button "Bring the default back: Right to left" (Disabled)
+    ScrollBar = 0 in 0..83

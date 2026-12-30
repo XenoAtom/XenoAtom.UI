@@ -21,11 +21,10 @@ public interface ISecretInput
 /// <summary>A password. The source only says whether there is one.</summary>
 public sealed partial class SecretSetting : Setting
 {
-    private int _refusedLength;
+    // The values for which somebody writes the password, such as the account.
+    private readonly string?[] _owners;
 
-    internal SecretSetting(GroupEditor group, SettingNode node, string path) : base(group, node, path)
-    {
-    }
+    internal SecretSetting(GroupEditor group, SettingNode node, string path) : base(group, node, path) => _owners = new string?[node.BelongsTo.Count];
 
     /// <summary>Gets whether the source has a password.</summary>
     [Bindable]
@@ -51,12 +50,20 @@ public sealed partial class SecretSetting : Setting
     public override bool IsChanged => IsForgotten || Length > 0;
 
     /// <inheritdoc/>
-    public override string? Problem => (Length == 0 ? null : SettingRules.GetLengthError(Node, Length, Words)) ?? (Refusal is { } refusal && Length == _refusedLength ? refusal : null);
+    /// <remarks>Without a new password there is nothing to decide.</remarks>
+    public override bool IsConflict => HasConflict && Length > 0;
+
+    /// <inheritdoc/>
+    public override string? Problem => Length == 0 ? null : SettingRules.GetLengthError(Node, Length, Words);
+
+    /// <inheritdoc/>
+    /// <remarks>Nobody compares passwords for a message, so the length has to do.</remarks>
+    private protected override string? Written => $"{Length}";
+
+    /// <inheritdoc/>
+    private protected override string? SentText => Group.GetSentPassword(Path) is { } sent ? $"{sent.Characters.Length}" : null;
 
     private int Length => Input?.Length ?? 0;
-
-    [Bindable]
-    private partial string? Refusal { get; set; }
 
     /// <summary>Removes the password of the source with the next save.</summary>
     public void Forget()
@@ -72,7 +79,32 @@ public sealed partial class SecretSetting : Setting
     public override void Discard()
     {
         Input?.Clear();
-        (IsForgotten, Refusal) = (false, null);
+        ForgetRefusal();
+        (IsForgotten, HasConflict) = (false, false);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>A password that somebody else has put in the place of another one cannot be told from it.</remarks>
+    internal override bool IsChangedElsewhere(StateValues values) => values.Get(this).Value != SettingJson.Null != IsSet && Sent is null && Group.GetSentPassword(Path) is null;
+
+    /// <summary>Forgets a password that is saved now, but not what somebody has written since, or that it is not wanted any more.</summary>
+    internal void Finish(Secret saved)
+    {
+        if (IsForgotten)
+        {
+            return;
+        }
+
+        if (Length > 0)
+        {
+            using var written = Input!.Copy();
+            if (!written.Characters.SequenceEqual(saved.Characters))
+            {
+                return;
+            }
+        }
+
+        Discard();
     }
 
     /// <inheritdoc/>
@@ -81,6 +113,13 @@ public sealed partial class SecretSetting : Setting
         var value = values.Get(this);
         (Origin, IsSet) = (value.Origin, value.Value != SettingJson.Null);
         IsForgotten &= IsSet;
+        for (var i = 0; i < _owners.Length; i++)
+        {
+            // A password for one account must not go to the one that somebody else has written meanwhile, or that undo has brought back.
+            var owner = values.Get(GetSibling(Node.BelongsTo[i]));
+            HasConflict |= Length > 0 && _owners[i] is { } before && owner is not null && owner.Value != before && (Group.IsStepping || !Group.IsSent(owner));
+            _owners[i] = owner?.Value;
+        }
     }
 
     /// <inheritdoc/>
@@ -88,6 +127,8 @@ public sealed partial class SecretSetting : Setting
     {
         if (Length > 0)
         {
+            // It takes the place of the old one, so nobody has to remove that.
+            IsForgotten = false;
             builder.Passwords.Add(new SettingPassword(Path, Input!.Copy()));
         }
         else if (IsForgotten)
@@ -96,9 +137,6 @@ public sealed partial class SecretSetting : Setting
             builder.Edits.Add(new SettingEdit(Path, SettingEditKind.Reset));
         }
     }
-
-    /// <inheritdoc/>
-    internal override void Refuse(string text) => (_refusedLength, Refusal) = (Length, text);
 
     private string GetSibling(string name) => Path.LastIndexOf('/') is >= 0 and var end ? SettingPath.Append(Path[..end], name) : name;
 }

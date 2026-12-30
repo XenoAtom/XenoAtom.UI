@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
+using XenoAtom.Drawing.Text;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
@@ -156,7 +157,8 @@ public partial class TextBox : TextField
     {
         if (!Bind.Text.IsBound)
         {
-            // From now on the text is the one of the document, and nobody makes a string until it is read.
+            // From now on the text is the one of the document, and nobody makes a string until it is read. A source that comes later brings its own.
+            _known = null;
             TextVersion++;
             Bind.Text.BindTo(new Binding<string>(this, s_document));
         }
@@ -169,7 +171,27 @@ public partial class TextBox : TextField
             // Before the write: the source can answer with another text.
             _known = Document.ToString();
             Text = _known;
+            if (Bind.Text.Peek() != _known)
+            {
+                // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
+                using var untracked = Run.Untracked();
+                var (written, caret) = (_known, Editor.Selection.Caret.Index);
+                ReadText();
+                if (TryGetPlace(written, Document.ToString(), caret, out var place))
+                {
+                    Editor.Select(place, new TextPosition(place));
+                }
+
+                ShowText();
+            }
         }
+    }
+
+    /// <summary>Gets where a caret of one text is in another one: after the same text, or else before the same text.</summary>
+    private static bool TryGetPlace(ReadOnlySpan<char> from, ReadOnlySpan<char> to, int caret, out int place)
+    {
+        place = to.StartsWith(from[..caret]) ? caret : to.Length - (from.Length - caret);
+        return place == caret || to.EndsWith(from[caret..]);
     }
 
     private bool IsOwnDocument()

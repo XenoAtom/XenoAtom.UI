@@ -44,6 +44,9 @@ public sealed class PracticeSettings : ISettingsSource
     /// <summary>Gets or sets whether the connection is lost after the machine has got the next change, and before its answer.</summary>
     public bool LosesNextAnswer { get; set; }
 
+    /// <summary>Gets or sets whether the machine tells nobody of new values, as when the connection is about to break.</summary>
+    public bool StopsTelling { get; set; }
+
     /// <summary>Gets or sets a rule that only the machine knows, for the values of a group after a change.</summary>
     public Func<string, Func<string, string?>, IEnumerable<SettingProblem>>? Check { get; set; }
 
@@ -332,9 +335,14 @@ public sealed class PracticeSettings : ISettingsSource
         }
     }
 
-    private static void Tell(Group group)
+    private void Tell(Group group)
     {
         group.Version++;
+        if (StopsTelling)
+        {
+            return;
+        }
+
         var state = group.CreateState();
         foreach (var watcher in group.Watchers)
         {

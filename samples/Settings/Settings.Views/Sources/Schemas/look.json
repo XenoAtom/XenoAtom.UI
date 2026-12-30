@@ -6,7 +6,7 @@
     "skin": { "title": "Skin", "type": "string", "enum": ["Timbre", "Draft"], "default": "Timbre" },
     "density": { "title": "Density", "type": "string", "enum": ["Compact", "Regular", "Touch"], "default": "Regular" },
     "textSize": { "title": "Size of texts", "description": "Of the size that you have chosen for the system", "type": "integer", "minimum": 80, "maximum": 200, "x-step": 10, "x-unit": "%", "x-editor": "slider", "default": 100 },
-    "lessMotion": { "title": "Less motion", "description": "What moves becomes a fade", "type": "boolean", "default": false }
+    "lessMotion": { "title": "Less motion", "description": "Nothing glides, and what repeats stands still", "type": "boolean", "default": false }
   },
   "x-risk": "None"
 }

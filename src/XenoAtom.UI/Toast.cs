@@ -113,7 +113,7 @@ public sealed class Toast
         else
         {
             var stack = new VStack(panel) { Spacing = 8, Margin = new InsetsF64(16, 16, 16, 40) }.FocusScope(Input.FocusScope.Pane);
-            layer = Layer.CreateToasts(stack, window);
+            layer = Layer.CreateToasts(stack);
             layer.Open(window);
         }
 
