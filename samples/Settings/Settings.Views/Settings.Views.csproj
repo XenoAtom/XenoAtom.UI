@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The pages of the settings, without a window system: the desktop has one, Melody another one, and a test none. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Settings</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <EmbeddedResource Include="Sources\Schemas\*.json" LogicalName="%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Settings.Tests" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+</Project>

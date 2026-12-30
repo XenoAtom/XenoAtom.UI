@@ -1,0 +1,9 @@
+{
+  "title": "practice.display", "x-title": "Display", "description": "The screen of the machine.", "type": "object",
+  "properties": {
+    "scale": { "title": "Scale", "type": "string", "enum": ["Normal", "Large", "Largest"], "x-enum-descriptions": { "Normal": "For a screen on a desk", "Large": "For a small screen", "Largest": "For a screen at the wall" }, "default": "Normal" },
+    "brightness": { "title": "Brightness", "type": "integer", "minimum": 10, "maximum": 100, "x-step": 5, "x-unit": "%", "x-editor": "slider", "default": 80 },
+    "offAfter": { "title": "Off after", "description": "When nobody uses it", "type": "integer", "format": "int32", "minimum": 1, "maximum": 240, "x-unit": "min", "default": 15 }
+  },
+  "x-risk": "LosesScreen"
+}
