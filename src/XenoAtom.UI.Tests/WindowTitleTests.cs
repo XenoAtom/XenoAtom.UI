@@ -258,7 +258,11 @@ public sealed class WindowTitleTests
         var popup = new Layer { Content = new Button("Item"), IsDismissedOutside = true };
         popup.Open(window);
         app.Turn();
-        app.Find(Role.Button, "Close").Click();
+        var close = app.Find(Role.Button, "Close");
+        Assert.ThrowsExactly<TestFailedException>(close.Click, "An agent hears what is in the way.");
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = close.Bounds.Center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = close.Bounds.Center, Button = PointerButton.Left });
+        app.Turn();
         Assert.IsFalse(popup.IsOpen);
         Assert.AreEqual(1, closing);
     }
