@@ -39,7 +39,7 @@ internal static class MainWindow
                     new TextBlock(() => $"Last: {pressed.Value}"),
                     new If(() => hasDetails.Value, static () => new Plate(new TextBlock("What comes and goes, and the rest makes room.")).IsQuiet(true).Padding(12))
                         .Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
-                    new ScrollViewer(new VStack([.. Enumerable.Range(1, 200).Select(i => Field(i, pressed))]).Spacing(4)).Animate(Motion.Eighth)).Spacing(8).Stretch()).Padding(12).Stretch().Animate(Motion.Eighth)).Stretch(),
+                    new ScrollViewer(new VStack([.. Enumerable.Range(1, 200).Select(i => Field(i, pressed))]).Spacing(4)).Animate(Motion.Eighth)).Spacing(8).Stretch()).Padding(12).Stretch().Animate(Motion.Eighth)),
         };
     }
 

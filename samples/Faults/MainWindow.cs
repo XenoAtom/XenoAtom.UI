@@ -46,7 +46,7 @@ internal static class MainWindow
         {
             Width = 640,
             Height = 480,
-            Content = new DockLayout { Padding = new InsetsF64(16), HorizontalAlignment = HorizontalAlignment.Stretch }
+            Content = new DockLayout { Padding = new InsetsF64(16) }
                 .Top(new VStack(
                     new HStack(new TextBlock("Stations").Kind(TextKind.Title), new TextBlock($"{stations.Count} stations")).Spacing(12),
                     new HStack(

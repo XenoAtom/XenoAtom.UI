@@ -22,7 +22,7 @@ public sealed class DockLayoutTests
         var probes = new[] { new Probe(40, 20), new Probe(30, 40), new Probe(10, 10), new Probe(10, 15), new Probe(50, 40) };
 
         // The order of the center does not count.
-        var dock = Stretch(new DockLayout().Center(probes[4]).Top(probes[0]).Left(probes[1]).Right(probes[2]).Bottom(probes[3]));
+        var dock = new DockLayout().Center(probes[4]).Top(probes[0]).Left(probes[1]).Right(probes[2]).Bottom(probes[3]);
         using var app = Show(dock, width, height);
         foreach (var (probe, expected) in probes.Zip([bar, rail, right, status, center]))
         {
@@ -30,11 +30,23 @@ public sealed class DockLayoutTests
         }
     }
 
+    /// <summary>It is the frame of a window. One that was only as large as its content left half of a window empty.</summary>
+    [TestMethod]
+    public void ByItself_FillsItsRoom()
+    {
+        var (inner, center) = (new DockLayout(), new Probe(10, 10));
+        var dock = new DockLayout().Top(new Probe(10, 20)).Center(new Plate(inner.Center(center)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch });
+        using var app = Show(dock);
+        Assert.AreEqual(new SizeF64(200, 100), dock.Size);
+        Assert.AreEqual(new SizeF64(200, 80), inner.Size);
+        Assert.AreEqual(new SizeF64(200, 80), center.Size);
+    }
+
     [TestMethod]
     public void NaturalSize_HoldsAll()
     {
         var (bar, rail, center) = (new Probe(40, 20), new Probe(30, 90), new Probe(50, 40));
-        var dock = new DockLayout { Padding = new InsetsF64(1) }.Top(bar).Left(rail).Center(center);
+        var dock = AsLargeAsNeeded(new DockLayout { Padding = new InsetsF64(1) }.Top(bar).Left(rail).Center(center));
         using var app = Show(dock, 300, 300);
         Assert.AreEqual(new SizeF64(82, 112), dock.Size);
         Assert.AreEqual(new SizeF64(80, 20), bar.Size);
@@ -48,7 +60,7 @@ public sealed class DockLayoutTests
     [TestMethod]
     public void NoChildren_HasOnlyItsPadding()
     {
-        var dock = new DockLayout { Padding = new InsetsF64(3) };
+        var dock = AsLargeAsNeeded(new DockLayout { Padding = new InsetsF64(3) });
         using var app = Show(dock);
         Assert.AreEqual(new SizeF64(6, 6), dock.Size);
     }
@@ -57,7 +69,7 @@ public sealed class DockLayoutTests
     public void CenterThatGrows_FillsTheWindow()
     {
         var (rail, center) = (new Probe(30, 10) { Grow = 1 }, new Probe(10, 10));
-        var dock = new DockLayout().Left(rail).Center(center);
+        var dock = AsLargeAsNeeded(new DockLayout().Left(rail).Center(center));
         using var app = Show(dock);
         Assert.AreEqual(new SizeF64(40, 10), dock.Size, "At an edge nobody grows.");
         center.Grow = 1;
@@ -74,7 +86,7 @@ public sealed class DockLayoutTests
     public void Hidden_TakesNoRoom()
     {
         var (bar, rail, center) = (new Probe(10, 20), new Probe(30, 10), new Probe(10, 10));
-        using var app = Show(Stretch(new DockLayout().Top(bar).Left(rail).Center(center)));
+        using var app = Show(new DockLayout().Top(bar).Left(rail).Center(center));
         rail.IsVisible = false;
         app.Turn();
         Assert.AreEqual(RectF64.FromSize(0, 20, 200, 80), GetBounds(center));
@@ -89,7 +101,7 @@ public sealed class DockLayoutTests
     public void SeveralAtOneEdge_AreInTheirOrder()
     {
         var (first, second, center) = (new Probe(10, 20), new Probe(10, 5), new Probe(10, 10));
-        var dock = Stretch(new DockLayout().Bottom(first).Bottom(second).Center(center));
+        var dock = new DockLayout().Bottom(first).Bottom(second).Center(center);
         using var app = Show(dock);
         Assert.AreEqual(RectF64.FromSize(0, 80, 200, 20), GetBounds(first));
         Assert.AreEqual(RectF64.FromSize(0, 75, 200, 5), GetBounds(second));
@@ -107,7 +119,7 @@ public sealed class DockLayoutTests
     public void Alignment_WinsOverFilling()
     {
         var (bar, center) = (new Probe(10, 20) { HorizontalAlignment = HorizontalAlignment.End }, new Probe(10, 10) { VerticalAlignment = VerticalAlignment.Center });
-        using var app = Show(Stretch(new DockLayout().Top(bar).Center(center)));
+        using var app = Show(new DockLayout().Top(bar).Center(center));
         Assert.AreEqual(RectF64.FromSize(190, 0, 10, 20), GetBounds(bar));
         Assert.AreEqual(RectF64.FromSize(0, 55, 200, 10), GetBounds(center));
     }
@@ -130,7 +142,7 @@ public sealed class DockLayoutTests
     public void Neighbors_HaveNoGap(double scale)
     {
         var (top, left, right, bottom, center) = (new Probe(1, 7.3), new Probe(9.7, 1), new Probe(3.1, 1), new Probe(1, 5.9), new Probe(1, 1));
-        var dock = Stretch(new DockLayout { Padding = new InsetsF64(1.3) }.Top(top).Left(left).Right(right).Bottom(bottom).Center(center));
+        var dock = new DockLayout { Padding = new InsetsF64(1.3) }.Top(top).Left(left).Right(right).Bottom(bottom).Center(center);
         using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = dock }, scale);
         for (var size = 100; size < 120; size++)
         {
@@ -158,9 +170,9 @@ public sealed class DockLayoutTests
         }));
     }
 
-    private static DockLayout Stretch(DockLayout dock)
+    private static DockLayout AsLargeAsNeeded(DockLayout dock)
     {
-        (dock.HorizontalAlignment, dock.VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        (dock.HorizontalAlignment, dock.VerticalAlignment) = (HorizontalAlignment.Auto, VerticalAlignment.Auto);
         return dock;
     }
 
