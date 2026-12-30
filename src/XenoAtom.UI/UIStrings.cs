@@ -54,7 +54,7 @@ public class UIStrings
     public virtual string Clear => "Clear";
 
     /// <summary>Gets what a screen reader says for a row of a list whose item is on its way.</summary>
-    public virtual string Loading => "Loading";
+    public virtual string ItemIsLoading => "Loading";
 
     /// <summary>Gets what a screen reader says for a row of a list whose item could not be loaded.</summary>
     public virtual string ItemHasFailed => "Not loaded";

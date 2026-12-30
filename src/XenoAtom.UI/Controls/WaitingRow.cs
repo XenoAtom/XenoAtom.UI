@@ -25,7 +25,7 @@ public sealed partial class WaitingRow : ItemRow
     protected internal override void Describe(ref Semantics semantics)
     {
         base.Describe(ref semantics);
-        semantics.Name = HasFailed ? UIStrings.Of(this).ItemHasFailed : UIStrings.Of(this).Loading;
+        semantics.Name = HasFailed ? UIStrings.Of(this).ItemHasFailed : UIStrings.Of(this).ItemIsLoading;
         semantics.States |= HasFailed ? 0 : SemanticStates.Busy;
     }
 
