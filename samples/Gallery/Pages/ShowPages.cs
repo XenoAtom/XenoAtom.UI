@@ -49,6 +49,35 @@ internal static class ShowPages
             Sample = ("LampSample.cs", LampSample.Create),
             Doc = Doc,
         },
+        new("Paragraph", Group, Icons.Text, "A text to read whose parts have different looks: strong, struck, code, a color, a link. All of it wraps as one text.")
+        {
+            Stage = static () =>
+            {
+                var paragraph = new Paragraph(
+                    "Install the ",
+                    new TextRun("SDK") { IsStrong = true },
+                    " and run ",
+                    new TextRun("dotnet build") { IsCode = true },
+                    " once. The ",
+                    new TextRun("guide") { Link = new Uri("https://xenoatom.github.io") },
+                    " says what to do when it ",
+                    new TextRun("fails") { Color = ThemeColor.Fault },
+                    ".")
+                {
+                    Width = 260,
+                    IsSelectable = true,
+                };
+                return new Stage(
+                    paragraph,
+                    Knob.Choice("Kind", paragraph.Bind.Kind),
+                    Knob.Choice("TextAlign", paragraph.Bind.TextAlign),
+                    Knob.Number("Width", paragraph.Bind.Width, 120, 360),
+                    Knob.Switch("IsEnabled", paragraph.Bind.IsEnabled));
+            },
+            Sample = ("ParagraphSample.cs", ParagraphSample.Create),
+            Keys = [("Tab", "Goes from link to link, and to a text that can be selected"), ("Enter, Space", "Opens the link"), ("Shift+arrows", "Selects"), ("Shift+Home, End", "Selects to the start or the end of the line"), ("Esc", "Selects nothing")],
+            Doc = "doc/text.md",
+        },
         new("Key cap", Group, Icons.Keyboard, "Keys as a person finds them on the keyboard. A Mac shows signs, and the others words.")
         {
             Stage = static () => new Stage(new KeyCap(KeyGesture.Primary(Key.F, KeyModifiers.Alt))),
