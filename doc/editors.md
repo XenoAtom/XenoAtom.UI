@@ -41,6 +41,63 @@ var text = editor.GetSelectedText();
 editor.Edit([new TextEdit(0, 0, "// "), new TextEdit(40, 3, "")]);
 ```
 
+## Code
+
+What a `CodeEditor` knows about a language are a few properties:
+
+```csharp
+new CodeEditor(document) { Name = "Code", Colorizer = CSharpColorizer.Default, LineComment = "//", IndentsWithTabs = false, TabSize = 4 }
+```
+
+- **Brackets and quotes close themselves.** Who writes the closing one goes over it, Backspace between them deletes both, and with a selection they go around it. `Brackets` and `Quotes` say which ones there are.
+- **Enter keeps the indent**, and adds one after an open bracket.
+- **Tab indents.** Esc and then Tab leaves the editor. In a dialog Esc closes the dialog, so set `AcceptsTab = false` there, and Tab goes to the next control.
+
+| Keys (⌘ in place of Ctrl on macOS) | |
+| :--- | :--- |
+| Tab, Shift + Tab | Indents the lines, or takes an indent away |
+| Ctrl + / | Makes the lines a comment, or takes the comment away |
+| Alt + Up, Alt + Down | Moves the lines. With Shift it copies them |
+| Ctrl + Shift + K | Deletes the lines |
+| Ctrl + Enter, Ctrl + Shift + Enter | Begins a new line below or above |
+| Ctrl + L | Selects the lines |
+| Ctrl + Alt + Up, Ctrl + Alt + Down | Adds a caret above or below |
+| Ctrl + D | Selects the word, and then the next one like it |
+| Ctrl + Shift + L | Selects all of them |
+| Ctrl + Shift + \ | Goes to the other bracket |
+
+### Colors
+
+The library knows no language. An `ITextColorizer` gets one line at a time, with a number that says how the line before has ended, such as in a comment, and it returns this number for the next line:
+
+```csharp
+internal sealed class IniColorizer : ITextColorizer
+{
+    public bool IsQuick => true;
+
+    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    {
+        if (line.StartsWith(';'))
+        {
+            colors.Add(0, line.Length, TextColorKind.Comment);
+        }
+        else if (line.IndexOf('=') is > 0 and var end)
+        {
+            colors.Add(0, end, TextColorKind.Name);
+        }
+
+        return 0;
+    }
+}
+```
+
+- **It says what a part is, and not how it looks.** The theme gives the colors.
+- **It is called by several threads**, so it keeps nothing between two calls. An error in it turns the colors off, and the application hears of it.
+- `IsQuick` says that a line takes a few microseconds. Then a letter has its color in the same frame. Without it, another thread finds the colors, and they come a moment later.
+- After a change, only the lines whose number is another one are read again.
+
+The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with.
+
 ## An editor of your own
 
 Derive from `DocumentEditor`. It has the document, the carets, the keys, the clipboard, input methods and the view. A class of yours changes what a key means:

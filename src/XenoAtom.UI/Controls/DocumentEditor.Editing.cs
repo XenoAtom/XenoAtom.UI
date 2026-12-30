@@ -80,10 +80,15 @@ public abstract partial class DocumentEditor
                 shift += text.Length - edit.Length;
             }
 
-            Follow(movesCarets: true);
-            if (!carets.IsEmpty)
+            Follow(movesCarets: false);
+            using var buffer = new PooledBuffer<EditorSelection>(carets.IsEmpty ? CaretList.Count : carets.Length);
+            if (carets.IsEmpty)
             {
-                using var buffer = new PooledBuffer<EditorSelection>(carets.Length);
+                Move(CaretList.Items, edits, buffer.Span);
+                CaretList.Set(buffer.Span, CaretList.MainIndex);
+            }
+            else
+            {
                 for (var i = 0; i < carets.Length; i++)
                 {
                     buffer.Span[i] = ToSelection(carets[i]);
@@ -99,6 +104,42 @@ public abstract partial class DocumentEditor
 
         EndEdit();
         return _version != version;
+    }
+
+    /// <summary>Finds where carets are after some edits. Both are in the order of the text, so ten thousand edits at ten thousand carets are no problem.</summary>
+    private static void Move(ReadOnlySpan<EditorSelection> carets, ReadOnlySpan<TextEdit> edits, Span<EditorSelection> moved)
+    {
+        var (first, last) = (default((int Edit, int Shift)), default((int Edit, int Shift)));
+        for (var i = 0; i < carets.Length; i++)
+        {
+            var caret = carets[i];
+            var start = MovePlace(edits, caret.Start, staysBefore: false, ref first);
+            var end = Math.Max(start, MovePlace(edits, caret.End, staysBefore: !caret.IsEmpty, ref last));
+            var isBackward = caret.Caret.Index < caret.Anchor;
+            moved[i] = new EditorSelection(isBackward ? end : start, caret.Caret with { Index = isBackward ? start : end });
+        }
+
+        // It goes on where the caret before has ended.
+        static int MovePlace(ReadOnlySpan<TextEdit> edits, int position, bool staysBefore, ref (int Edit, int Shift) next)
+        {
+            for (; next.Edit < edits.Length; next.Edit++)
+            {
+                ref readonly var edit = ref edits[next.Edit];
+                if (position < edit.Start || (position == edit.Start && staysBefore))
+                {
+                    break;
+                }
+
+                if (position < edit.End)
+                {
+                    return edit.Start + next.Shift + (staysBefore ? 0 : edit.Text?.Length ?? 0);
+                }
+
+                next.Shift += (edit.Text?.Length ?? 0) - edit.Length;
+            }
+
+            return position + next.Shift;
+        }
     }
 
     /// <summary>Writes a text at each caret, in the place of what is selected, as if somebody had pasted it.</summary>
@@ -130,8 +171,8 @@ public abstract partial class DocumentEditor
             Colors.Load(document.Root);
             CaretList.Set(new EditorSelection(0));
             ForgetView();
-            TellCarets();
             OnDocumentChanged(default);
+            TellCarets();
             if (wasComposing)
             {
                 CancelComposition();
@@ -176,8 +217,8 @@ public abstract partial class DocumentEditor
             CaretList.Items.CopyTo(buffer.Span);
             Clamp(buffer.Span);
             CaretList.Set(buffer.Span, CaretList.MainIndex);
-            TellCarets();
             OnDocumentChanged(default);
+            TellCarets();
             if (wasComposing)
             {
                 CancelComposition();
@@ -201,12 +242,13 @@ public abstract partial class DocumentEditor
             request.Carets.Apply(changes);
         }
 
-        if (movesCarets && !isRead && CaretList.Apply(changes))
+        var haveMoved = movesCarets && !isRead && CaretList.Apply(changes);
+        OnDocumentChanged(changes);
+        if (haveMoved)
         {
             TellCarets();
         }
 
-        OnDocumentChanged(changes);
         Surface.Invalidate();
     }
 
@@ -284,6 +326,67 @@ public abstract partial class DocumentEditor
         }
 
         SetCarets(selections, CaretList.MainIndex, isPage || move is CaretMove.Up or CaretMove.Down ? columns : default);
+    }
+
+    /// <summary>Adds a caret in the row above or below each one. A row that is shorter has it at its end, and the next one at the same place as the first one again.</summary>
+    private protected void AddCaretsBeside(bool isDown)
+    {
+        BeginCommand();
+        if (!HasLook)
+        {
+            return;
+        }
+
+        BeginLook();
+        var count = CaretList.Count;
+        using var buffer = new PooledBuffer<EditorSelection>(count * 2);
+        using var columnBuffer = new PooledBuffer<double>(count * 2);
+        var selections = buffer.Span;
+        var columns = columnBuffer.Span;
+        for (var i = 0; i < count; i++)
+        {
+            var column = CaretList.GetColumn(i);
+            var target = FindBelow(CaretList.Items[i].Caret, isDown ? CaretMove.Down : CaretMove.Up, ref column);
+            (selections[i], columns[i]) = (CaretList.Items[i], column);
+            (selections[count + i], columns[count + i]) = (new EditorSelection(target.Index, target), column);
+        }
+
+        // The view goes with the one that is the farthest.
+        SetCarets(selections, isDown ? (2 * count) - 1 : count, columns);
+    }
+
+    /// <summary>Sets carets without a scroll.</summary>
+    private protected void SelectQuietly(ReadOnlySpan<EditorCaret> carets, int main)
+    {
+        BeginCommand();
+        using var buffer = new PooledBuffer<EditorSelection>(carets.Length);
+        for (var i = 0; i < carets.Length; i++)
+        {
+            buffer.Span[i] = ToSelection(carets[i]);
+        }
+
+        SetCarets(buffer.Span, main, reveals: false);
+    }
+
+    /// <summary>Gets the word at a place or just before it, or an empty part.</summary>
+    private protected TextRange GetWordAt(int position)
+    {
+        if (!HasLook)
+        {
+            return new TextRange(position, position);
+        }
+
+        BeginLook();
+        for (var place = position; place >= Math.Max(0, position - 1); place--)
+        {
+            var word = Lines.GetWord(place);
+            if (word.Length > 0 && word.Start <= position && TextNode.GetCharacter(Root!, word.Start) is var c && (char.IsLetterOrDigit(c) || c == '_'))
+            {
+                return word;
+            }
+        }
+
+        return new TextRange(position, position);
     }
 
     private TextPosition FindTarget(EditorSelection selection, CaretMove move, bool extends, bool stopsAtWordEnd, ref double column)
@@ -474,7 +577,7 @@ public abstract partial class DocumentEditor
 
             // Two carets in one word delete it once.
             var start = Math.Max(last, Math.Min(caret, target));
-            last = Math.Max(start, Math.Max(caret, target));
+            last = Math.Max(start, Math.Max(item.IsEmpty && move == CaretMove.Left ? FindBackspaceEnd(caret) : caret, target));
             ranges.Span[i] = new TextRange(start, last);
         }
 
@@ -493,6 +596,9 @@ public abstract partial class DocumentEditor
         var text = new TextOfNode(Root);
         return caret == 0 ? 0 : TextCharacters.FindBackspace(text, TextCharacters.FindStart(text, caret - 1), caret);
     }
+
+    /// <summary>Finds the end of what Backspace deletes. Mostly it is the caret.</summary>
+    private protected virtual int FindBackspaceEnd(int caret) => caret;
 
     private int FindDelete(int caret) => TextCharacters.FindEnd(new TextOfNode(Root), caret);
 

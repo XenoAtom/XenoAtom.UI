@@ -180,6 +180,27 @@ public sealed class EditorColorsTests
 
     [TestMethod]
     [DoNotParallelize]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WhenAllColorsAreThere_NoJobBegins(bool isQuick)
+    {
+        var editor = new CodeEditor(new TextDocument("one # two\nthree")) { Colorizer = new CommentColorizer(isQuick) };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.FinishMotion();
+        Update();
+        Assert.AreEqual(0, app.Allocations(Update));
+        Assert.IsTrue(editor.Colors.IsDone);
+
+        void Update()
+        {
+            editor.Colors.Update(app.Application);
+            editor.Colors.Start(app.Application);
+        }
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
     public void Typing_NeedsNoMemoryForColors()
     {
         var document = new TextDocument(string.Concat(Enumerable.Repeat("a # line of text\n", 5_000)));

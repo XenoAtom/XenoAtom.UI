@@ -107,6 +107,9 @@ public abstract partial class DocumentEditor : Control
         }
     }
 
+    /// <summary>Gets the index of the main caret among all.</summary>
+    internal int MainCaretIndex => CaretList.MainIndex;
+
     internal EditorSurface Surface { get; }
 
     internal EditorLines Lines { get; } = new();
@@ -240,7 +243,10 @@ public abstract partial class DocumentEditor : Control
         return text.ToString();
     }
 
-    /// <summary>Called after the text has changed, before it is shown. By default it does nothing.</summary>
+    /// <summary>
+    /// Called after the text has changed, before it is shown. By default it does nothing. The carets can still be at their old places. When they have others, <see cref="OnSelectionChanged"/> comes
+    /// after this.
+    /// </summary>
     /// <param name="changes">What has changed, one after the other, or nothing when it is another text.</param>
     protected virtual void OnDocumentChanged(ReadOnlySpan<TextChange> changes)
     {
@@ -268,6 +274,7 @@ public abstract partial class DocumentEditor : Control
         }
 
         Sync();
+        Lines.TakeOver(editor.Lines);
         using var buffer = new PooledBuffer<EditorSelection>(editor.CaretList.Count);
         editor.CaretList.Items.CopyTo(buffer.Span);
         Clamp(buffer.Span);

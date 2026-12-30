@@ -31,7 +31,7 @@ internal static class CodeEditorSample
 
             Console.WriteLine($"{count} samples");
             """);
-        var editor = new CodeEditor(script) { Name = "Script", Height = 240, Colorizer = CSharpColorizer.Default };
+        var editor = new CodeEditor(script) { Name = "Script", Height = 240, Colorizer = CSharpColorizer.Default, LineComment = "//" };
         return new VStack(
             new Plate(editor) { Padding = default },
             new WrapStack(

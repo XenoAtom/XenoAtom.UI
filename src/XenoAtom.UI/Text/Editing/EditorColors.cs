@@ -153,6 +153,12 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
             return;
         }
 
+        if (_states.AreRight && (IsQuick || !HasOld()))
+        {
+            // The job and its lists are only for work.
+            return;
+        }
+
         var job = new Job(this, application, _root, colorizer);
         if (!IsQuick && job.Paint.Prepare(lines.Kept, _states))
         {
@@ -188,6 +194,24 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
                 spans.Add(new TextSpan(first - part.Start, last - first) { Color = color });
             }
         }
+    }
+
+    /// <summary>Gets the parts of any line that have a color, as far as this is known without another thread. They are gone with the next call.</summary>
+    public ReadOnlySpan<TextColorSpan> GetSpans(int index)
+    {
+        if (_colorizer is not null && lines.Find(index) is { Colors.IsRight: true } line)
+        {
+            return CollectionsMarshal.AsSpan(line.Colors.Spans);
+        }
+
+        if (_colorizer is null || !IsQuick)
+        {
+            return default;
+        }
+
+        _made.Clear();
+        Find(_root, _colorizer, index, GetState(index), _made);
+        return CollectionsMarshal.AsSpan(_made);
     }
 
     private void Reset()
@@ -274,14 +298,16 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
     private int GetState(int line)
     {
         var start = GetStart(_states, line);
-        if (_walkStart == start.Line && line - start.Line < _walk.Count)
+        if (_walkStart != start.Line)
         {
-            return _walk[line - start.Line];
+            _walkStart = start.Line;
+            _walk.Clear();
+            _walk.Add(start.State);
         }
 
-        _walkStart = start.Line;
-        _walk.Clear();
-        return Walk(_root, _colorizer!, start, line, _walk);
+        // Somebody who goes from line to line, on either way, sees each of them once.
+        var last = _walk.Count - 1;
+        return line - start.Line <= last ? _walk[line - start.Line] : Walk(_root, _colorizer!, new LineState(start.Line + last, _walk[last]), line, _walk);
     }
 
     private static LineState GetStart(ColorStates states, int line)
@@ -290,11 +316,10 @@ internal sealed class EditorColors(EditorLines lines, Action changed)
         return line - start.Line <= MaxWalk ? start : new LineState(line - GuessWalk, 0);
     }
 
-    /// <summary>Goes from a line whose state is known to another one, and remembers all states on the way when there is a list for them.</summary>
+    /// <summary>Goes from a line whose state is known to another one, and remembers all states behind the first one when there is a list for them.</summary>
     private static int Walk(TextNode? root, ITextColorizer colorizer, LineState start, int line, List<int>? passed)
     {
         var state = start.State;
-        passed?.Add(state);
         if (start.Line == line)
         {
             return state;

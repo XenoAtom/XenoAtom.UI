@@ -66,6 +66,9 @@ internal sealed class EditorLines
     private readonly List<TextSpan> _spans = [];
     private TextNode? _root;
     private EditorLinesLook _look;
+
+    // The look and the width of the editor before a hot reload. Without the width, a view that is scrolled to the side would jump.
+    private (EditorLinesLook Look, double Width)? _before;
     private ThemeText _measured;
     private TextLayoutOptions? _options;
     private (int Position, string Text) _composition = (0, "");
@@ -130,7 +133,24 @@ internal sealed class EditorLines
             Direction = look.IsCode ? TextDirection.LeftToRight : TextDirection.Automatic,
         };
         Reset();
+        UseBefore();
         return true;
+    }
+
+    /// <summary>Takes over the width of the lines that somebody has seen in another editor with the same text, as soon as they look the same here.</summary>
+    public void TakeOver(EditorLines before)
+    {
+        _before = (before._look, before.Width);
+        UseBefore();
+    }
+
+    private void UseBefore()
+    {
+        if (_before is var (look, width) && look == _look)
+        {
+            Width = Math.Max(Width, width);
+            _before = null;
+        }
     }
 
     /// <summary>Finds out how wide a character is, before the width of the lines is known.</summary>

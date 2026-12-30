@@ -23,12 +23,14 @@ internal static class CodePages
         {
             Stage = static () =>
             {
-                var editor = new CodeEditor(new TextDocument(SampleText.Read("LogSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code", Colorizer = CSharpColorizer.Default };
+                var editor = new CodeEditor(new TextDocument(SampleText.Read("LogSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code", Colorizer = CSharpColorizer.Default, LineComment = "//" };
                 return new Stage(
                     new Plate(editor) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch },
                     Knob.Switch("WrapsLines", editor.Bind.WrapsLines),
                     Knob.Switch("ShowsLineNumbers", editor.Bind.ShowsLineNumbers),
                     Knob.Choice("TabSize", editor.Bind.TabSize, ("2", 2), ("4", 4), ("8", 8)),
+                    Knob.Switch("IndentsWithTabs", editor.Bind.IndentsWithTabs),
+                    Knob.Switch("AcceptsTab", editor.Bind.AcceptsTab),
                     Knob.Switch("IsReadOnly", editor.Bind.IsReadOnly),
                     Knob.Switch("IsEnabled", editor.Bind.IsEnabled),
                     Knob.Value("Line", () => $"{editor.Line}"),
@@ -41,7 +43,13 @@ internal static class CodePages
                 ("Shift + Alt + drag", "Selects a block"),
                 ("Double click, triple click", "Selects a word, a line"),
                 ("Home", "Goes to the first letter, and then to the start of the line"),
-                ("Esc", "Goes back to one caret"),
+                ("Tab, Shift + Tab", "Indents the lines, or takes an indent away"),
+                ("Ctrl + /", "Makes the lines a comment, or takes the comment away"),
+                ("Alt + Up, Alt + Down", "Moves the lines. With Shift it copies them"),
+                ("Ctrl + D", "Selects the word, and then the next one like it"),
+                ("Ctrl + Shift + L", "Selects all of them at once"),
+                ("Ctrl + Shift + \\", "Goes to the other bracket"),
+                ("Esc", "Goes back to one caret. Then Tab leaves the editor"),
             ],
             Doc = "doc/editors.md",
         },

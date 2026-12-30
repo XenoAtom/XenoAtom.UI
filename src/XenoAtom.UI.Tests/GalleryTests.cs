@@ -75,6 +75,7 @@ public sealed class GalleryTests
     {
         // SelectionListTests looks at the memory of a press without the line for all.
         "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
+        "Code editor" => new ContractOptions { WritesTab = true },
         _ => new ContractOptions(),
     });
 

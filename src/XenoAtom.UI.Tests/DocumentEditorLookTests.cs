@@ -22,6 +22,8 @@ public sealed class DocumentEditorLookTests
         () => new CodeEditor(new TextDocument(Text)) { Name = "Code", WrapsLines = wraps },
         new ContractOptions
         {
+            WritesTab = true,
+
             // A letter is a step of undo, which takes some memory.
             Change = static control =>
             {

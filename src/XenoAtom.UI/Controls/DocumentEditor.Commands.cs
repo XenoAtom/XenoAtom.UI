@@ -145,9 +145,15 @@ public abstract partial class DocumentEditor : IEditTarget
         {
             _editCommands = new EditCommands(this, this, Window!.Application!.KeyboardStyle);
             _editCommands.AddTo(this);
+            AddCommands();
         }
 
         return _editCommands;
+    }
+
+    /// <summary>Adds the commands that only this kind of editor has, as soon as somebody uses it.</summary>
+    private protected virtual void AddCommands()
+    {
     }
 
     /// <summary>A text in work of an input method ends without a result, because the command is about the text without it.</summary>
