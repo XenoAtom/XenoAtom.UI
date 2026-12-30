@@ -316,6 +316,9 @@ unused_by_counter=(
   ColorStates
   CaretEdits
   TextSearch
+  EditorMatches
+  FindBar
+  LineBar
 )
 lacks Counter "${unused_by_counter[@]}"
 

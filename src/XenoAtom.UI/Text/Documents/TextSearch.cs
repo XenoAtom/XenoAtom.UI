@@ -65,6 +65,9 @@ public sealed class TextSearch
     /// <summary>Gets the text or the pattern.</summary>
     public string Text { get; }
 
+    /// <summary>Gets whether it is a pattern. Nobody knows how long one takes.</summary>
+    internal bool IsPattern => _pattern is not null;
+
     /// <summary>Gets how it compares.</summary>
     public TextSearchOptions Options { get; }
 

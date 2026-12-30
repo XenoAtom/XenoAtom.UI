@@ -43,6 +43,8 @@ internal static class CodePages
                 ("Shift + Alt + drag", "Selects a block"),
                 ("Double click, triple click", "Selects a word, a line"),
                 ("Home", "Goes to the first letter, and then to the start of the line"),
+                ("Ctrl + F, Ctrl + H", "Finds a text or a pattern, and replaces it. Enter and F3 go to the next match"),
+                ("Ctrl + G", "Goes to a line. Esc goes back"),
                 ("Tab, Shift + Tab", "Indents the lines, or takes an indent away"),
                 ("Ctrl + /", "Makes the lines a comment, or takes the comment away"),
                 ("Alt + Up, Alt + Down", "Moves the lines. With Shift it copies them"),

@@ -19,7 +19,8 @@ internal static class ColorsPage
         Group("You", "What the person does, and where the keyboard is.", ThemeColor.Accent, ThemeColor.AccentHover, ThemeColor.AccentDown, ThemeColor.AccentSoft, ThemeColor.AccentInk),
         Group("The machine", "What works right now, by itself.", ThemeColor.Signal, ThemeColor.SignalSoft, ThemeColor.SignalInk),
         Group("What it means", "Always with a word or an icon, never the color alone.", ThemeColor.Ok, ThemeColor.OkInk, ThemeColor.Caution, ThemeColor.CautionInk, ThemeColor.Fault, ThemeColor.FaultInk),
-        Group("Charts", "In this order.", ThemeColor.Chart1, ThemeColor.Chart2, ThemeColor.Chart3, ThemeColor.Chart4, ThemeColor.Chart5, ThemeColor.Chart6));
+        Group("Charts", "In this order.", ThemeColor.Chart1, ThemeColor.Chart2, ThemeColor.Chart3, ThemeColor.Chart4, ThemeColor.Chart5, ThemeColor.Chart6),
+        Group("Code", "The words of a language are azure, texts green and numbers yellow. These two are for names.", ThemeColor.CodeType, ThemeColor.CodeName));
 
     private static Visual Group(string title, string text, params ReadOnlySpan<ThemeColor> colors)
     {

@@ -119,6 +119,8 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         EndDrag();
         Colors.Stop();
+        _matches?.Stop();
+        _searchJob?.Cancel();
         _menu?.Close();
         DropPastes();
     }
@@ -127,7 +129,7 @@ public abstract partial class DocumentEditor : IEditTarget
     private static void OpenMenu(object? sender, ContextRequestedEventArgs e)
     {
         var editor = (DocumentEditor)sender!;
-        if (!ReferenceEquals(editor.Input!.Find(ContextRequestedEvent), s_openMenu))
+        if (!ReferenceEquals(editor.Input!.Find(ContextRequestedEvent), s_openMenu) || editor.CornerPart?.IsSelfOrAround(e.Source as Visual) == true)
         {
             return;
         }

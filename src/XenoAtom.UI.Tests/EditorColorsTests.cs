@@ -153,7 +153,7 @@ public sealed class EditorColorsTests
         Assert.AreEqual("0+2|", Describe(editor));
     }
 
-    /// <summary>Code can be read on the plate, on the current line, on a selection and on a match.</summary>
+    /// <summary>Code can be read on the plate, on a selection and on a match.</summary>
     [TestMethod]
     public void EachKind_CanBeReadOnEachGround()
     {
@@ -164,7 +164,7 @@ public sealed class EditorColorsTests
             foreach (var kind in Enum.GetValues<TextColorKind>())
             {
                 var ink = TimbreEditorPart.Default.GetTextColor(kind) is { IsInherited: false } color ? theme[color] : theme[ThemeColor.Ink];
-                foreach (var (name, ground) in new[] { ("the current line", theme[ThemeColor.Hover]), ("a selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: true)), ("a quiet selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: false)), ("a match", theme[ThemeColor.CautionSoft]) })
+                foreach (var (name, ground) in new[] { ("the plate", plate), ("a selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: true)), ("a quiet selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: false)), ("a match", theme[ThemeColor.CautionSoft]) })
                 {
                     var contrast = ThemeColors.GetContrast(ink, ContrastTests.Over(ground, plate));
                     if (contrast < 4.5)

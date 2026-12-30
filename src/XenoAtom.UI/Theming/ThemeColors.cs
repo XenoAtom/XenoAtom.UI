@@ -14,6 +14,9 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
     private const double LightAccentHue = 258;
     private const double DarkSignalHue = 67;
     private const double LightSignalHue = 46;
+    private const double TypeHue = 300;
+    private const double DarkNameHue = 190;
+    private const double LightNameHue = 205;
 
     // In degrees. The user and the machine must stay apart.
     private const double SmallestDistance = 40;
@@ -79,6 +82,8 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
         new(ColorRole.Chart4, 0.695, 0.135, 102, 0.606, 0.118, 92),
         new(ColorRole.Chart5, 0.62, 0.189, 300, 0.519, 0.201, 300),
         new(ColorRole.Chart6, 0.64, 0.13, 162, 0.554, 0.114, 162),
+        new(ColorRole.CodeType, 0.815, 0.11, 300, 0.5, 0.18, 300),
+        new(ColorRole.CodeName, 0.85, 0.11, 190, 0.48, 0.082, 205),
     ];
 
     private readonly Color[] _colors;
@@ -145,6 +150,8 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
         Color.FromSrgb(0xF3, 0xE5, 0x6B), // Chart4
         Color.FromSrgb(0xB7, 0x9B, 0xFF), // Chart5
         Color.FromSrgb(0x4F, 0xD6, 0x9B), // Chart6
+        Color.FromSrgb(0xD0, 0xBC, 0xFF), // CodeType
+        Color.FromSrgb(0x7F, 0xEC, 0xF0), // CodeName
     ]);
 
     public Color this[ColorRole role] => _colors[(int)role - FirstRole];
@@ -187,7 +194,7 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
         return Create(isDark, seed, signal, _signal);
 
         // A gray has no hue that could be close to another one.
-        bool IsClose(Seed other) => seed.Strength > 0 && other.Strength > 0 && Math.Abs(Math.IEEERemainder(seed.Hue - other.Hue, 360)) < SmallestDistance;
+        bool IsClose(Seed other) => seed.Strength > 0 && other.Strength > 0 && GetDistance(seed.Hue, other.Hue) < SmallestDistance;
     }
 
     private static ThemeColors Create(bool isDark, Seed accent, Seed signal, Color? signalOfApp)
@@ -245,9 +252,21 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
             ColorRole.Accent or ColorRole.AccentHover or ColorRole.AccentDown or ColorRole.AccentSoft or ColorRole.AccentInk or ColorRole.AccentEdge or ColorRole.OnAccent
                 or ColorRole.GlowAccent or ColorRole.CapValue => new Seed(accent.Hue - (isDark ? DarkAccentHue : LightAccentHue), accent.Strength),
             ColorRole.Signal or ColorRole.SignalSoft or ColorRole.SignalInk or ColorRole.OnSignal or ColorRole.GlowSignal => new Seed(signal.Hue - (isDark ? DarkSignalHue : LightSignalHue), signal.Strength),
+            ColorRole.CodeType => GetSeedOfCode(TypeHue),
+            ColorRole.CodeName => GetSeedOfCode(isDark ? DarkNameHue : LightNameHue),
             _ => new Seed(0, 1),
         };
+
+        // The words of a language have the accent. A name that would look like them gets the azure that is free then.
+        Seed GetSeedOfCode(double hue)
+        {
+            var azure = isDark ? DarkAccentHue : LightAccentHue;
+            var isTaken = accent.Strength > 0 && GetDistance(accent.Hue, hue) < Math.Min(SmallestDistance, GetDistance(accent.Hue, azure));
+            return new Seed(isTaken ? azure - hue : 0, 1);
+        }
     }
+
+    private static double GetDistance(double hue, double other) => Math.Abs(Math.IEEERemainder(hue - other, 360));
 
     /// <summary>Gets the contrast of two opaque colors, as WCAG defines it.</summary>
     internal static double GetContrast(Color first, Color second)

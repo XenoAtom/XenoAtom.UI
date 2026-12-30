@@ -93,6 +93,54 @@ public class UIStrings
     /// <summary>Gets the command of a code editor that goes from a bracket to its partner.</summary>
     public virtual string GoToBracket => "Go to bracket";
 
+    /// <summary>Gets the command that shows the bar for a search in a text, and the name of its field.</summary>
+    public virtual string Find => "Find";
+
+    /// <summary>Gets the command that shows the bar for a search with the field for what comes in the place of a match.</summary>
+    public virtual string ReplaceInText => "Find and replace";
+
+    /// <summary>Gets the command that goes to the next match of a search.</summary>
+    public virtual string FindNext => "Find next";
+
+    /// <summary>Gets the command that goes to the match before.</summary>
+    public virtual string FindPrevious => "Find previous";
+
+    /// <summary>Gets the name of the field for what comes in the place of a match.</summary>
+    public virtual string ReplaceWith => "Replace with";
+
+    /// <summary>Gets the button that replaces the match that is selected.</summary>
+    public virtual string Replace => "Replace";
+
+    /// <summary>Gets the button that replaces all matches in a text.</summary>
+    public virtual string ReplaceAll => "Replace all";
+
+    /// <summary>Gets the name of the button that shows the field for what comes in the place of a match.</summary>
+    public virtual string ShowReplace => "Show the field to replace";
+
+    /// <summary>Gets the name of the option of a search in which large and small letters are not the same.</summary>
+    public virtual string MatchCase => "Match case";
+
+    /// <summary>Gets the name of the option of a search that finds only whole words.</summary>
+    public virtual string WholeWords => "Whole words";
+
+    /// <summary>Gets the name of the option of a search whose text is a pattern.</summary>
+    public virtual string Pattern => "Regular expression";
+
+    /// <summary>Gets what a bar for a search says while the pattern in it is not complete or not right.</summary>
+    /// <param name="place">The place of the character where it is wrong. The first one is 1.</param>
+    public virtual string GetWrongPattern(string place) => $"The pattern is not right at character {place}.";
+
+    /// <summary>Gets what a bar for a search says when a pattern needs too long for a line.</summary>
+    public virtual string SlowPattern => "The pattern takes too long.";
+
+    /// <summary>Gets the command that asks for a line and goes there, and the name of its field.</summary>
+    public virtual string GoToLine => "Go to line";
+
+    /// <summary>Gets how many lines a text has.</summary>
+    /// <param name="count">The number, as it is written.</param>
+    /// <returns>The text. It has to be short.</returns>
+    public virtual string GetLineCount(string count) => count == "1" ? "1 line" : $"{count} lines";
+
     /// <summary>Gets what a screen reader says about an editor in which the Tab key writes. Without it, nobody would find the way out.</summary>
     public virtual string LeaveWithTab => "Press Esc and then Tab to leave the editor";
 

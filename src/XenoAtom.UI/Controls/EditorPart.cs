@@ -137,8 +137,12 @@ public sealed partial class EditorPart : Control
                 part.Layout.Draw(colors, context.PlaceText(part.Layout.Lines, new PointF64(place.Width - origin.X, place.Height - origin.Y)));
                 colors.End();
             }
+
+            Editor.DrawOverLine(context, GetPlace(line));
         }
     }
+
+    private EditorLinePlace GetPlace(EditorLine line) => new(line.Index + 1, -Origin.X, Lines.GetTop(line.Index) - Origin.Y, Lines.RowHeight, Lines.GetHeight(line.Index));
 
     private void DrawMarks(DrawContext context, EditorPartRenderer renderer)
     {
@@ -150,13 +154,81 @@ public sealed partial class EditorPart : Control
             return;
         }
 
+        foreach (var line in shown)
+        {
+            Editor.DrawBehindLine(context, GetPlace(line));
+        }
+
         var (start, end) = (first.Start, shown[^1].Start + shown[^1].Length);
+        DrawMatches(context, renderer, new TextRange(start, end));
+        if (Editor.FindMarkedPair() is var (one, other))
+        {
+            DrawMark(context, renderer, new TextRange(one, one + 1), EditorMarkKind.Bracket);
+            DrawMark(context, renderer, new TextRange(other, other + 1), EditorMarkKind.Bracket);
+        }
+
         for (var i = Editor.FindCaret(start); i < carets.Length && carets[i].Start <= end; i++)
         {
             if (!carets[i].IsEmpty)
             {
                 DrawSelection(context, renderer, new TextRange(carets[i].Start, carets[i].End), isUsed);
             }
+        }
+    }
+
+    private void DrawMatches(DrawContext context, EditorPartRenderer renderer, TextRange seen)
+    {
+        _ = Editor.SearchVersion;
+        if (Editor.Matches is not { Search: not null } matches)
+        {
+            return;
+        }
+
+        var main = Editor.CaretList.Main;
+        foreach (var match in matches.Get(seen))
+        {
+            if (match.Length > 0)
+            {
+                DrawMark(context, renderer, match, match.Start == main.Start && match.End == main.End ? EditorMarkKind.CurrentMatch : EditorMarkKind.Match);
+            }
+        }
+    }
+
+    /// <summary>Draws a mark behind a part of the text, as far as it has glyphs.</summary>
+    private void DrawMark(DrawContext context, EditorPartRenderer renderer, TextRange range, EditorMarkKind kind)
+    {
+        var shown = Lines.Shown;
+        var (first, last) = (0, shown.Length);
+        while (first < last)
+        {
+            var middle = (first + last) / 2;
+            (first, last) = shown[middle].Start + shown[middle].Length < range.Start ? (middle + 1, last) : (first, middle);
+        }
+
+        var areas = new PooledBuffer<RectF64>(4);
+        try
+        {
+            var shift = new SizeF64(-Origin.X, -Origin.Y);
+            for (; first < shown.Length && shown[first].Start < range.End; first++)
+            {
+                foreach (var part in shown[first].Parts)
+                {
+                    if (shown[first].Start + part.Start >= range.End || shown[first].Start + part.Start + part.Length <= range.Start)
+                    {
+                        continue;
+                    }
+
+                    var count = Lines.GetAreas(shown[first], part, range, ref areas);
+                    foreach (var area in areas.Span[..count])
+                    {
+                        renderer.DrawMark(this, context, area.Offset(shift), kind);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            areas.Dispose();
         }
     }
 

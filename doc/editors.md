@@ -65,6 +65,33 @@ new CodeEditor(document) { Name = "Code", Colorizer = CSharpColorizer.Default, L
 | Ctrl + D | Selects the word, and then the next one like it |
 | Ctrl + Shift + L | Selects all of them |
 | Ctrl + Shift + \ | Goes to the other bracket |
+| Ctrl + G | Goes to a line, such as `120`, or `120:5` for a character in it. The text is there while somebody writes the number, and Esc goes back |
+
+### Find and replace
+
+| Keys (⌘ in place of Ctrl on macOS) | |
+| :--- | :--- |
+| Ctrl + F | Opens the bar. It begins with the text that is selected |
+| Ctrl + H, on macOS Alt + ⌘ + F | Opens it with the field for what comes in the place of a match |
+| Enter, Shift + Enter in the bar | The next match, the one before |
+| F3, Shift + F3, on macOS ⌘ + G | The same while somebody writes in the text |
+| Alt + Enter in the bar | Selects all matches, with a caret at each |
+| Esc in the bar | Closes it |
+
+The bar looks for a text or for a pattern of .NET, and tells which match is selected and how many there are. A long text is searched by another thread. A pattern that takes too long ends by itself, and the bar says so.
+
+An app can do the same without the bar, or with a bar of its own:
+
+```csharp
+editor.Search = new TextSearch(@"\bTODO\b", TextSearchOptions.Pattern);
+editor.FindNext();
+var found = () => editor.SearchStatus == TextSearchStatus.Running ? "…" : $"{editor.MatchNumber} of {editor.MatchCount}";
+editor.ReplaceAllMatches("DONE");   // one step of undo
+```
+
+- `ShowFindBar`, `ShowReplaceBar` and `CloseBar` do what the keys do.
+- `ReplaceMatch` changes the selected match and goes to the next one, and `SelectMatches` puts a caret at each.
+- `EditorPartRenderer.DrawMark` draws the matches, and the two brackets at the caret.
 
 ### Colors
 
@@ -91,12 +118,12 @@ internal sealed class IniColorizer : ITextColorizer
 }
 ```
 
-- **It says what a part is, and not how it looks.** The theme gives the colors.
+- **It says what a part is, and not how it looks.** The theme gives the colors: `ThemeColor.CodeType` for types, `CodeName` for methods and properties, and those of the texts for the rest. Text without a kind keeps the ink. `EditorPartRenderer.GetTextColor` says which kind has which color.
 - **It is called by several threads**, so it keeps nothing between two calls. An error in it turns the colors off, and the application hears of it.
 - `IsQuick` says that a line takes a few microseconds. Then a letter has its color in the same frame. Without it, another thread finds the colors, and they come a moment later.
 - After a change, only the lines whose number is another one are read again.
 
-The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with.
+The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with. That for C# has no compiler, and finds types and methods by what is around a name.
 
 ## An editor of your own
 
@@ -111,3 +138,10 @@ Derive from `DocumentEditor`. It has the document, the carets, the keys, the cli
 | `OnSelectionChanged` | After a caret has moved |
 
 `Write` writes a text at each caret as a person does, and `Edit` changes any part.
+
+What it shows can be changed too:
+
+- **A margin of your own** stands before the text: derive from `EditorMargin`, draw the lines that `GetShownLine` tells, and add it with `AddMargin`. `FindLineAt` says which line somebody presses.
+- `DrawBehindLine` and `DrawOverLine` draw behind and above the letters of each line that is seen. A property that they read draws them again, and so does `InvalidateLines`.
+- `GetPlaceOf` says where a character is in the editor, and `GetPositionAt` which one is at a point. So an app can put something of its own at a word.
+- `Commands` has all commands with their keys. Add one, or give one other keys.
