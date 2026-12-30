@@ -40,6 +40,16 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Presses a key and lets it go.</summary>
     public abstract void Type(Key key);
 
+    /// <summary>Presses a key while others are down, such as Ctrl.</summary>
+    public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("Nobody plays shortcuts here.");
+
+    /// <summary>Gets or sets the text in the clipboard, with another program.</summary>
+    public virtual string Clipboard
+    {
+        get => throw new CheckSkippedException("No other program uses the clipboard here.");
+        set => throw new CheckSkippedException("No other program uses the clipboard here.");
+    }
+
     /// <summary>Changes the size of the content, as a user or the window manager does, in units.</summary>
     public abstract void Resize(Window window, SizeF64 size);
 

@@ -88,6 +88,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
     public IPlatformLauncher? Launcher => _inner.Launcher;
 
+    public IPlatformClipboard? Clipboard => _inner.Clipboard;
+
     public void Start(IPlatformSink sink) => _inner.Start(sink);
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)

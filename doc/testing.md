@@ -127,6 +127,7 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 ```csharp
 app.System.IsDark = true;
 app.System.TextScale = 1.5;
+app.System.Clipboard.Text = "192.168.1.20";
 app.Resize(new SizeF64(400, 300));
 app.SetScale(2);                                          // the window moves to another display
 app.RequestClose();                                       // the user closes the window

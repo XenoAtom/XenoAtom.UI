@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text;
 using SDL3;
 using XenoAtom.UI.Input;
 
@@ -22,7 +23,9 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     // The wheel is two buttons of X11, up and down.
     public override void Wheel(int steps) => Execute("xdotool", "click", "--repeat", Text(Math.Abs(steps)), "--delay", "20", steps > 0 ? "5" : "4");
 
-    public override void Type(Key key) => Execute("xdotool", "key", key switch
+    public override void Type(Key key) => Type(key, KeyModifiers.None);
+
+    public override void Type(Key key, KeyModifiers modifiers) => Execute("xdotool", "key", GetModifiers(modifiers) + key switch
     {
         Key.Enter => "Return",
         Key.Backspace => "BackSpace",
@@ -30,6 +33,16 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
         _ => key.ToString(),
     });
+
+    // The program that gives a text stays there in the background. So it must not keep the output open.
+    public override string Clipboard
+    {
+        get => Encoding.UTF8.GetString(Execute("xclip", "-selection", "clipboard", "-out", "-target", "UTF8_STRING"));
+        set => Execute("bash", "-c", "printf %s \"$1\" | xclip -selection clipboard -in >/dev/null 2>&1", "copy", value);
+    }
+
+    private static string GetModifiers(KeyModifiers modifiers)
+        => ((modifiers & KeyModifiers.Control) != 0 ? "ctrl+" : "") + ((modifiers & KeyModifiers.Shift) != 0 ? "shift+" : "") + ((modifiers & KeyModifiers.Alt) != 0 ? "alt+" : "");
 
     public override void Resize(Window window, SizeF64 size)
         => Execute("xdotool", "windowsize", GetId(window), Text(Math.Round(size.Width * window.Scale)), Text(Math.Round(size.Height * window.Scale)));

@@ -28,12 +28,30 @@ A field has the keys of the system. `TestOptions.KeyboardStyle` gives a test tho
 | Delete a word | Ctrl+Backspace, Ctrl+Delete | ⌥⌫ |
 | Delete to the start | | ⌘⌫ |
 | Of Emacs | | Ctrl with A, E, B, F, H, D and K |
+| Undo | Ctrl+Z | ⌘Z |
+| Redo | Ctrl+Y on Windows, Ctrl+Shift+Z on Linux. Each has the other one too | ⇧⌘Z |
+| Cut, copy, paste | Ctrl with X, C and V. Shift+Delete, Ctrl+Insert and Shift+Insert | ⌘ with X, C and V |
+| Select all | Ctrl+A | ⌘A |
 
 - With Shift, each move selects. A double click selects a word, and a third click all. Then the pointer goes on by words.
 - Ctrl+Right stops at the start of the next word on Windows, and at the end of a word elsewhere.
 - Arrows go over the screen, also in a text from right to left.
 - A character is what a person sees: Backspace deletes a flag or a family as one. In a script such as Hindi or Thai it deletes only the last sign, as people expect there.
 - Tab into a field selects all of its text.
+
+The last four are commands of the field, and stand in its menu for the right button. `box.ContextMenu(...)` puts another menu in its place, and a command of yours in `box.Commands` with the same keys takes the place of one.
+
+## Clipboard
+
+`Application.Current.Clipboard` is the clipboard of the system, or `null` where a window system has none:
+
+```csharp
+await Application.Current.Clipboard!.SetTextAsync(address);
+```
+
+It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, or after an undo. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and a field does nothing.
+
+On Linux, the text is gone when the app ends, except when the desktop keeps it.
 
 ## Input methods
 
@@ -52,7 +70,7 @@ password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnl
 password.Clear();
 ```
 
-The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo. Tools see a bullet for each character, and logs nothing.
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing.
 
 What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
 
@@ -64,6 +82,8 @@ app.Type("cedar-studio");
 app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "とう", Caret = 2 });
 app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "東" });
 ```
+
+`app.System.Clipboard` is a clipboard for this test alone. `IsBusy` lets the answers wait, and `Fails` lets the system refuse.
 
 `app.TextInput` is what the control with the keyboard has told the system: where the caret is, and what kind of text it wants.
 

@@ -18,6 +18,8 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public abstract partial class TextField : Control
 {
+    private static readonly TimeSpan s_dragInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly TextView _view;
     private Visual? _prefix;
     private Visual? _suffix;
@@ -25,6 +27,8 @@ public abstract partial class TextField : Control
     // What a press selects while the pointer moves: characters, words or all.
     private int _dragUnit;
     private TextRange _dragStart;
+    private PointF64 _dragPoint;
+    private UITimer? _dragTimer;
 
     // Whether somebody has changed the text since the last Committed.
     private bool _isEdited;
@@ -34,6 +38,7 @@ public abstract partial class TextField : Control
         Editor = new TextEditor(text) { IsSecret = isSecret };
         AddChild(_view = new TextView(this));
         Cursor = CursorShape.Text;
+        ContextRequested += s_openMenu;
     }
 
     /// <summary>
@@ -228,7 +233,14 @@ public abstract partial class TextField : Control
             return;
         }
 
-        if (EditorKey.Find(e, Window!.Application!.KeyboardStyle, isMultiline: false) is not { } key)
+        var style = Window!.Application!.KeyboardStyle;
+        if (PressSecondKeys(e, style))
+        {
+            e.IsHandled = true;
+            return;
+        }
+
+        if (EditorKey.Find(e, style, isMultiline: false) is not { } key)
         {
             return;
         }
@@ -242,7 +254,7 @@ public abstract partial class TextField : Control
         }
         else
         {
-            Editor.Move(key.Move, key.Extends, stopsAtWordEnd: Window.Application.KeyboardStyle != KeyboardStyle.Windows);
+            Editor.Move(key.Move, key.Extends, stopsAtWordEnd: style != KeyboardStyle.Windows);
             Edit(hasNewText: false, e.Time);
         }
 
@@ -299,13 +311,31 @@ public abstract partial class TextField : Control
         }
 
         e.IsHandled = true;
-        if (!e.IsDragging)
+        if (e.IsDragging)
         {
-            return;
+            _dragPoint = e.GetPosition(_view);
+            Drag(e.Time);
         }
+    }
 
-        // Beyond the edge the text goes on, and the view follows the caret there.
-        var hit = _view.HitTest(e.GetPosition(_view));
+    /// <inheritdoc/>
+    protected internal override void OnPointerReleased(ref PointerEvent e)
+    {
+        if (_dragUnit != 0 && e.Button == PointerButton.Left)
+        {
+            EndDrag();
+            e.IsHandled = true;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerCanceled() => EndDrag();
+
+    /// <summary>Selects up to the place of the pointer.</summary>
+    private void Drag(TimeSpan time)
+    {
+        var version = Editor.Version;
+        var hit = _view.HitTest(_dragPoint);
         if (_dragUnit == 1)
         {
             var index = Editor.GetIndex(hit.Position.Index);
@@ -319,29 +349,33 @@ public abstract partial class TextField : Control
             Editor.Select(isBackwards ? _dragStart.End : _dragStart.Start, new TextPosition(isBackwards ? unit.Start : Math.Max(unit.End, _dragStart.End)));
         }
 
-        Edit(hasNewText: false, e.Time);
-    }
+        Edit(hasNewText: false, time);
 
-    /// <inheritdoc/>
-    protected internal override void OnPointerReleased(ref PointerEvent e)
-    {
-        if (_dragUnit != 0 && e.Button == PointerButton.Left)
+        // Beyond the edge the view follows the caret, so there is more to select while the pointer rests, up to the end of the text.
+        if (Editor.Version != version && (_dragPoint.X < 0 || _dragPoint.X > _view.Size.Width))
         {
-            (_dragUnit, e.IsHandled) = (0, true);
+            _dragTimer ??= new UITimer(s_dragInterval, () => Drag(GetTime()));
+            _dragTimer.Start();
+        }
+        else
+        {
+            _dragTimer?.Stop();
         }
     }
 
-    /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => _dragUnit = 0;
+    private void EndDrag()
+    {
+        _dragUnit = 0;
+        _dragTimer?.Stop();
+        _dragTimer = null;
+    }
 
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
-        if (!IsFocused)
+        if (!IsFocused && _menu is null)
         {
-            // The start of a long text is seen again.
-            _view.InvalidateArrange();
-            Commit(isEnter: false);
+            Leave();
         }
     }
 

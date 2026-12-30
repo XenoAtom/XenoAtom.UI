@@ -24,6 +24,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private TimeSpan _clockOffset = TimeSpan.MinValue;
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
+    private volatile SdlClipboard? _clipboard;
 
     public SdlPlatform(WindowSurfaces surfaces)
     {
@@ -61,6 +62,20 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
     public IPlatformLauncher Launcher { get; } = new SdlLauncher();
+
+    /// <summary>Gets the clipboard, which is made for the first one who asks.</summary>
+    public IPlatformClipboard Clipboard
+    {
+        get
+        {
+            if (_clipboard is null)
+            {
+                Interlocked.CompareExchange(ref _clipboard, new SdlClipboard(Wake), null);
+            }
+
+            return _clipboard;
+        }
+    }
 
     /// <summary>Gets when an event happened, on the clock of the application. SDL counts nanoseconds since its own start.</summary>
     public TimeSpan GetTime(ulong timestamp)
@@ -117,6 +132,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             Handle(next);
         }
 
+        _clipboard?.Run();
         foreach (var window in _windows)
         {
             window.TellFrameDue();
@@ -146,6 +162,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _windows[^1].Dispose();
         }
 
+        _clipboard?.Close();
         Surfaces.Dispose();
         if (_isStarted)
         {
