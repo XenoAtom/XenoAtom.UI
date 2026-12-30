@@ -25,7 +25,9 @@ internal static class LabeledMark
     {
         var room = control.PlacedChildren.IsEmpty ? 0 : mark.Width + gap;
         var label = context.Content(control, isMarkLast ? new InsetsF64(0, 0, room, 0) : new InsetsF64(room, 0, 0, 0), TextKind.Body);
-        return label.AtLeast(context.RoundUp(new SizeF64(mark.Width, Math.Max(Math.Max(mark.Height, context.Sizes.Control), context.MinSize.Height))));
+        var size = context.RoundUp(new SizeF64(mark.Width, Math.Max(Math.Max(mark.Height, context.Sizes.Control), context.MinSize.Height)));
+        var hints = label.AtLeast(size);
+        return hints.Baseline is null ? hints with { Baseline = context.GetBaseline(size.Height) } : hints;
     }
 
     /// <summary>Gives the label its place beside the mark.</summary>

@@ -37,6 +37,15 @@ public class DraftSkin : Skin
     public override ControlRenderer<Rule> GetRule(Rule rule) => DraftRule.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment) => DraftSegmentButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => DraftSegmentedControl.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Slider> GetSlider(Slider slider) => DraftSlider.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
 
     /// <inheritdoc/>

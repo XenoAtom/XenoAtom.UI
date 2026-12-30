@@ -3,7 +3,7 @@
   "id": "slider",
   "name": "Slider",
   "category": "Edit",
-  "description": "A fader. The line on its cap says the value, and the track is azure up to it, because you set it. The hand moves it without a spring. The small mark is the default, and a double click goes back to it.",
+  "description": "A fader. The line on its cap says the value, and the track is azure up to it, because you set it. The hand moves it without a spring. The small mark is the default, and a double click goes back to it. Shorter marks can stand at each step of a distance. The cap looks the same below the pointer: it moves with the hand, and that is the answer. A slider that is off has a frame for its track, and a cap without light.",
   "states": [
     "rest",
     "focus",

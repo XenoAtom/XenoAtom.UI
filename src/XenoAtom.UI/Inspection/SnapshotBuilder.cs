@@ -384,7 +384,8 @@ internal sealed class SnapshotBuilder
             var node = _nodes[read];
             if (node.Parent == parent)
             {
-                isTaken = node is { Role: Role.Text, IsSecret: false };
+                // The name of a picture is there for the same reason as a text: a button with only an icon.
+                isTaken = node is { Role: Role.Text, IsSecret: false } or { Role: Role.Image, IsSecret: false, Name.Length: > 0, Actions: SemanticActions.None };
                 if (isTaken && !string.IsNullOrEmpty(node.Name))
                 {
                     (texts ??= []).Add(node.Name);
