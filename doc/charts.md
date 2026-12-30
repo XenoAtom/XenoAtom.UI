@@ -1,6 +1,11 @@
 # Charts
 
-A chart shows how values have changed, and against others.
+A chart answers one of two questions:
+
+- **How has it changed, and against others?** A `LineChart` has lines over time, or over another number.
+- **Which one is the largest, and how much larger?** A [`BarChart`](#bars) has a bar for each item.
+
+## Lines
 
 ```csharp
 var packages = new ChartData(capacity: 3600);
@@ -23,7 +28,7 @@ display.Add(DateTimeOffset.UtcNow, 11.8);
 
 For one small curve in a row, and for one that glides with the display, see [Live values](live-values.md).
 
-## The points
+### The points
 
 `ChartData` has points that go to the right:
 
@@ -42,14 +47,42 @@ For one small curve in a row, and for one that glides with the display, see [Liv
 - **One axis for values:** two measures with other scales are two charts.
 - **A limit:** `Limits` has lines at values that matter, each with its text.
 
+## Bars
+
+```csharp
+var bars = new BarChart<Service>(services, static service => service.Name)
+{
+    Name = "Memory of the services",
+    ValueAxis = { Unit = "MiB" },
+    Series =
+    {
+        new BarSeries<Service>("code", static service => service.Code),
+        new BarSeries<Service>("data", static service => service.Data),
+    },
+    IsHorizontal = true,
+    IsStacked = true,
+};
+```
+
+- **The items are those of the app,** as in a list, and a function gets the value of each series. When a bindable value changes that it reads, the bar is another one in the next frame. `double.NaN` is no value, and a dash.
+- **Side by side or on each other:** several series stand in groups, and with `IsStacked` they stand on each other. Then their sum can be compared, and of the parts only the first one.
+- **To the side:** `IsHorizontal` is right for long names, and for more than about ten items. Such a chart is as high as its items need, up to twelve of them.
+- **A bar begins at zero,** because its length is compared. So the axis always has the zero, also when `Minimum` says otherwise.
+- **The values** stand at the ends of the bars when there is one series and all of them have room. Otherwise there is an axis. With `Values = BarValues.Bars` several series have their values there too, and bars on each other their sum.
+- **More items than room:** a wheel, a drag and the arrows move the bars. The axis stays, because it is the one of all items.
+- **Ten thousand items** are possible, but nobody can compare so many. Show the largest ones, and the sum of the others as one more item.
+- **From right to left** all of it is mirrored, also the order of the items. Lines are not, because time goes to the right there too.
+
 ## The series
 
 - **The color belongs to the series.** It gets the first of six colors that is free, and keeps it when others are hidden or go. Set `Color` when the same thing is in two charts.
-- **Each series has a sign too,** such as a circle or a square: in the legend, at the end of its line and beside its values. Colors alone do not tell all series apart, see [below](#colors).
+- **Each series has a sign too,** such as a circle or a square: in the legend, at the end of its line and beside its values. Bars stand in the order of the legend, and with `HasPatterns` each series has a pattern. Colors alone do not tell all series apart, see [below](#colors).
 - **The legend** is a row of buttons that hide a series and show it again. In a wide chart with two to six series the names stand at the ends of the lines. `Legend` decides otherwise.
-- **An area:** `IsFilled` is for one line, or for the one that matters most. With several lines it is fainter.
+- **An area:** `IsFilled` of a `LineSeries` is for one line, or for the one that matters most. With several lines it is fainter.
 
 ## The user
+
+With lines:
 
 | Input | What it does |
 | :--- | :--- |
@@ -68,6 +101,18 @@ In a page that scrolls, the wheel belongs to the page. With Ctrl, or Cmd on a Ma
 
 **While the newest point is seen, the chart goes on with new ones.** When somebody looks at something older, it stands still. `VisibleRange = ChartRange.Last(TimeSpan.FromMinutes(5))` begins with the last five minutes.
 
+With bars:
+
+| Input | What it does |
+| :--- | :--- |
+| Pointer, or the arrows along the bars | Shows the values of one item |
+| The other arrows | Another series |
+| Home and End | The first and the last item |
+| Page Up and Page Down | As many items as are seen |
+| Wheel, drag, or a finger | Moves the bars when not all of them have room |
+| `T` | The values as a table |
+| Escape | Takes the item away |
+
 **Two charts of the same time** show the same moment and the same part with a state for each:
 
 ```csharp
@@ -81,9 +126,9 @@ var both = new VStack(
 
 ## For everybody
 
-- **The table** has a row for each point and a column for each series. `ShowsTable` or the key `T` puts it in the place of the picture. It has only the rows that are seen, so a million points are no problem.
-- **A screen reader** says the values of the moment, and the arrows go from point to point. In the table it reads row by row.
-- **In a high contrast** the signs also stand along the lines.
+- **The table** has a row for each point or item and a column for each series. `ShowsTable` or the key `T` puts it in the place of the picture. It has only the rows that are seen, so a million points are no problem.
+- **A screen reader** says the values of the moment, and the arrows go from point to point. Of bars it says the largest item, until somebody goes to another one. In the table it reads row by row.
+- **In a high contrast** the signs also stand along the lines, and bars have patterns.
 
 ### Colors
 
