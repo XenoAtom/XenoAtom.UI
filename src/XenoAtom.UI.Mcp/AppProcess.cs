@@ -153,8 +153,37 @@ internal sealed class AppProcess
     /// <summary>Gets the last lines for a message.</summary>
     public string GetOutput() => GetLines() is { Length: > 0 } lines ? lines : "(none)";
 
-    /// <summary>Gets the code of the process, or <see langword="null"/> while it is there. That of a starter such as "dotnet run" is that of the application.</summary>
-    public int? GetExitCode() => _process.HasExited ? _process.ExitCode : null;
+    /// <summary>
+    /// Finds out whether the application has ended, and with which code. The system says first that it is gone. This process hears of the code a moment later, and
+    /// the last lines come after that, so it waits for both.
+    /// </summary>
+    /// <returns>The code, or <see langword="null"/> while the application runs.</returns>
+    public async Task<int?> FindExitCodeAsync(CancellationToken cancellationToken)
+    {
+        if (IsAppRunning)
+        {
+            return null;
+        }
+
+        try
+        {
+            // What it has started can keep its output open. Then the lines until now have to do.
+            await _process.WaitForExitAsync(cancellationToken).WaitAsync(s_endTime, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+            // Somebody has stopped it at the same time, and it is let go.
+            return null;
+        }
+
+        return GetExitCode();
+    }
+
+    // The code of a starter such as "dotnet run" is that of the application.
+    private int? GetExitCode() => _process.HasExited ? _process.ExitCode : null;
 
     /// <summary>Ends the process, those that it has started, and the application, also when the process between them has ended before.</summary>
     /// <returns>Whether the process and the application have ended.</returns>

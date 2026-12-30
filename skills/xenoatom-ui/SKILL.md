@@ -1,0 +1,63 @@
+---
+name: xenoatom-ui
+description: Write, look at, debug and test a desktop app with XenoAtom.UI, the reactive UI framework for .NET. Use it when a project references XenoAtom.UI, when you change a view, when an app looks wrong, is slow or does not react, and for a test of a view.
+---
+
+# XenoAtom.UI
+
+The docs are in [doc/readme.md](../../doc/readme.md). Read the page that you need, and look at the result: an app that compiles can still look wrong.
+
+## Look at the app
+
+The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](../../doc/agents.md). The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
+
+1. `app_list` tells what runs and what can be started. `app_start` with the path of the `.csproj` builds and starts it.
+2. `ui_screenshot` first, then `ui_tree`. The picture shows what looks wrong, and the tree has the numbers of the nodes.
+3. Do what a person does with `ui_input`: click, type, turn the wheel. `ui_act` is the way of a screen reader, and does not notice that a button is covered or cut off.
+4. After a change of the code: `app_stop`, `app_start`, and the same steps again. `ui_screenshot` with `keep` before and `compare` after tells what is different, also after a restart.
+
+| What is wrong | Ask |
+| :--- | :--- |
+| Something does not update, or stays disabled | `ui_get` of the node: a value without a source follows nothing |
+| A text or a control is cut off | `ui_screenshot` of the node, and `ui_get` for the width, the height and the lines that are set |
+| It is slow, or never at rest | Do the slow thing with `ui_input`, then `ui_explain` without a node: what the frames cost, and what has led to them. `Again:` is a layout that repeats |
+| It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |
+| Does it hold in another look? | `ui_look` with a light theme, `Marcato`, a larger text, `RightToLeft`, a small window. `reset` at the end |
+
+## Write a view
+
+```csharp
+var count = new State<int>(0);
+return new Window("Counter")
+{
+    Width = 320,
+    Height = 160,
+    Content = new VStack(
+        new TextBlock(() => $"Clicked {count.Value} times"),
+        new Button("Click").Primary().Click(() => count.Value++)).Spacing(12).Padding(16),
+};
+```
+
+- **The function that builds a window runs once.** What changes later is a `State<T>`, a `BindableList<T>` or a `[Bindable]` property, and who shows it reads it in a function: `() => $"{count.Value}"`. A variable or `$"{count.Value}"` without `() =>` never changes on the screen.
+- **A property** takes a value, a state or a function: `.IsEnabled(false)`, `.IsEnabled(isReady)`, `.IsEnabled(() => name.Value != "")`.
+- **Functions and phases read, and handlers write.** `OnMeasure`, `OnArrange` and `OnRender` never write a value, and create no objects.
+- **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
+- **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
+- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`.
+- **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
+- An `Id` on what a test or an agent needs: `.Id("save")`.
+
+[Getting started](../../doc/getting-started.md) has the layout, [Values](../../doc/values.md) and [Text](../../doc/text.md) the controls, [Popups](../../doc/popups.md) menus and dialogs, [Controls](../../doc/controls.md) a visual of your own.
+
+## Write a test
+
+```csharp
+using var app = new TestApplication(CreateWindow);
+app.Find(Role.TextBox, "Host").Fill("melody");
+app.Find(Role.Button, "Save").Click();
+app.Find(Role.Text, "Saved melody");   // fails with the tree when it is not there
+```
+
+- It needs `XenoAtom.UI.Testing`, no window and no waiting: `app.Advance(time)` moves the clock.
+- **`ui_test` writes the test** from what you have just done with the tools. Do it before you fix a fault, and see that the test fails first.
+- [Testing](../../doc/testing.md) has pictures, all themes, and `Explore`, which presses everything at random.

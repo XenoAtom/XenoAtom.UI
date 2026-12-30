@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -247,7 +248,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             details.Renderer,
             GetText(details.CoveredBy),
             reads,
-            commands);
+            commands,
+            content.IsCutOff);
     }
 
     /// <summary>The first line of a source is the property itself, which the reader knows already.</summary>
@@ -1117,7 +1119,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var details = inspector.GetDetails(target) ?? throw CreateGone(node);
             var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
             var commands = inspector.GetVisual(target) is Window ? inspector.GetCommands(target) : null;
-            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands);
+            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands, inspector.GetVisual(target) is TextBlock { IsTrimmed: true });
         });
     }
 
@@ -1342,7 +1344,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows);
 
-    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands);
+    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff);
 
     /// <summary>An event of the pointer or a key, or otherwise a text.</summary>
     private readonly record struct ProgramInput(InputEvent? Input, TextInputEvent Text)

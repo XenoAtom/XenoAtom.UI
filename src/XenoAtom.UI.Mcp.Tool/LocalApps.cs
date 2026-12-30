@@ -104,8 +104,17 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         }
     }
 
-    public IReadOnlyList<InspectedAppOutput> GetOutputs()
-        => [.. _started.Select(pair => new InspectedAppOutput(pair.Key, pair.Value.App.Name, pair.Value.GetLines(), pair.Value.IsAppRunning ? null : pair.Value.GetExitCode()))];
+    public async Task<IReadOnlyList<InspectedAppOutput>> GetOutputsAsync(CancellationToken cancellationToken)
+    {
+        return await Task.WhenAll(_started.Select(pair => GetOutputAsync(pair.Key, pair.Value))).ConfigureAwait(false);
+
+        async Task<InspectedAppOutput> GetOutputAsync(string key, AppProcess started)
+        {
+            // The lines are read after the code, because the last ones come late.
+            var code = await started.FindExitCodeAsync(cancellationToken).ConfigureAwait(false);
+            return new InspectedAppOutput(key, started.App.Name, started.GetLines(), code);
+        }
+    }
 
     public IReadOnlyList<StartableProject> FindProjects(CancellationToken cancellationToken) => ProjectFinder.Find(Environment.CurrentDirectory, cancellationToken);
 
