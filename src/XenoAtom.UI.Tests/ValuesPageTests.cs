@@ -112,6 +112,21 @@ public sealed class ValuesPageTests
     }
 
     [TestMethod]
+    public void OutputOfADevice()
+    {
+        var device = new State<(string Output, double Volume)>(("Speakers", .5));
+
+        var output = new Select<string>(new Computed<string>(() => device.Value.Output), "Speakers", "Headphones");
+        output.Chosen += (_, e) => device.Value = device.Value with { Output = e.Value };
+
+        using var app = TestApplication.Show(output);
+        app.Find(Role.ComboBox).Expand();
+        app.Find(Role.ListItem, "Headphones").Click();
+        Assert.AreEqual(("Headphones", .5), device.Value);
+        Assert.AreEqual("Headphones", app.Find(Role.ComboBox).Value);
+    }
+
+    [TestMethod]
     public void Rates()
     {
         var (file, names) = (new State<string>(""), new BindableList<string> { "a.txt" });
