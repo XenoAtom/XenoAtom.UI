@@ -93,6 +93,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         set => _firstWindow = value is null ? null : new WeakReference<Window>(value);
     }
 
+    /// <summary>Gets how often live values have changed. A test wants to know whether another thread was in between.</summary>
+    public int LiveRuns { get; private set; }
+
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
 
@@ -540,6 +543,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
 
         (_hasRun, _hasLive, _isLiveAsked) = (true, true, false);
+        LiveRuns++;
         _liveTime = _windows.TimeProvider.GetTimestamp();
         while (_live.Count > 0)
         {

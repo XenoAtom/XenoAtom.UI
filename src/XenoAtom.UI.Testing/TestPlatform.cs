@@ -22,6 +22,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private readonly List<PlatformWindow> _windows = [];
     private readonly List<PlatformWindow> _popups = [];
     private readonly object _lock = new();
+    private readonly int _threadId = Environment.CurrentManagedThreadId;
     private readonly TestMeter.Shared _meters = new();
 
     // The window or the popup with the pointer. While a button is down there, all events go to it.
@@ -332,9 +333,13 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         lock (_lock)
         {
             _isWoken = true;
+            WakesByOthers += Environment.CurrentManagedThreadId == _threadId ? 0 : 1;
             Monitor.PulseAll(_lock);
         }
     }
+
+    /// <summary>Gets how often another thread than the one of the test has posted something.</summary>
+    public int WakesByOthers { get; private set; }
 
     /// <summary>Waits until something is posted, also when that was before this call.</summary>
     public void WaitForWake(TimeSpan timeout)

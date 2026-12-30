@@ -448,6 +448,28 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     /// <summary>Lays out and draws everything again. When this changes something, an update was forgotten before.</summary>
     private void VerifyLayout()
     {
+        // Another thread can change something between the two layouts, such as work that ends. Then they say nothing. Work that never rests is not worth more tries.
+        for (var tries = 0; tries < 5; tries++)
+        {
+            var others = CountOthers();
+            if (FindForgotten() is not { } problem)
+            {
+                return;
+            }
+
+            if (CountOthers() == others)
+            {
+                throw new TestFailedException(problem);
+            }
+        }
+
+        (int Wakes, int LiveRuns) CountOthers() => (app.Platform.WakesByOthers, app.Application.Loop.LiveRuns);
+    }
+
+    /// <summary>Compares the windows with what they are after a new layout.</summary>
+    /// <returns>What is not the same, or <see langword="null"/>.</returns>
+    private string? FindForgotten()
+    {
         // What moves is somewhere else since the last frame. With the next one something else can be under the mouse, and a hint can open. So this one comes first.
         // The picture lets rest what repeats, but not what passes places at their moments.
         foreach (var window in app.Application.Windows)
@@ -471,14 +493,16 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         {
             if (before[i].Tree != after[i].Tree)
             {
-                throw new TestFailedException($"The layout is not the one of a new window, so an update was forgotten. {TreeText.Compare(after[i].Tree, before[i].Tree)}");
+                return $"The layout is not the one of a new window, so an update was forgotten. {TreeText.Compare(after[i].Tree, before[i].Tree)}";
             }
 
             if (before[i].Picture is { } old && after[i].Picture is { } now && BitmapComparison.Compare(now, old) is { IsEqual: false } comparison)
             {
-                throw new TestFailedException($"The picture is not the one of a new window, so something was not drawn again. {comparison}");
+                return $"The picture is not the one of a new window, so something was not drawn again. {comparison}";
             }
         }
+
+        return null;
     }
 
     private (string Tree, Bitmap? Picture) Look(Window window)
