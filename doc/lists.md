@@ -59,7 +59,7 @@ new ListView<Service, string>(services, static s => s.Name, CreateRow)
     .GroupBy(static s => s.Machine)
 ```
 
-Items with the same name of a group come together under a header. The header of the first group in view stays at the top, until the next one pushes it away.
+Items with the same name of a group come together under a header. The header of the first group in view stays at the top, until the next one pushes it away. One that is more than half as high as the list scrolls with its rows instead, so that it never hides them.
 
 - **The groups are in the order of their names**, in the language of the app. `GroupOrder` puts them in another one. `Order` counts within a group.
 - **An item that changes goes to its new group** when the app writes it again, as with the filter.

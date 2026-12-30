@@ -393,6 +393,17 @@ public sealed class CommandPaletteTests
         }
     }
 
+    [TestMethod]
+    public void ASmallWindow_ShowsTheCurrentCommand()
+    {
+        using var app = Show(new SizeF64(300, 130));
+        Open(app);
+        app.FinishMotion();
+        var list = app.Find(Role.List).As<ItemsView>().Visual;
+        var row = list.Rows.Find(list.CurrentIndex)!;
+        Assert.AreEqual(Math.Min(row.Size.Height, list.ScrollPart.Viewport.Height), Inspection.SnapshotBuilder.GetVisibleBounds(row).Height, .5);
+    }
+
     private Command Create(string text, Key key = Key.None) => new(text, () => _log.Add(text)) { Gesture = key == Key.None ? default : KeyGesture.Primary(key) };
 
     private void Open(TestApplication app)

@@ -62,6 +62,9 @@ public abstract partial class ItemRow : Control
     /// <summary>Gets or sets what the list keeps for the row.</summary>
     internal object? Slot { get; set; }
 
+    /// <summary>Gets or sets whether the row is a header that stays at the top while its rows are scrolled.</summary>
+    internal bool StaysAtTop { get; set; }
+
     /// <summary>Gets or sets how far below the start of the viewport the row was seen before the items have changed, or <see cref="double.NaN"/>.</summary>
     internal double GlidesFrom { get; set; } = double.NaN;
 
