@@ -27,7 +27,7 @@ public abstract partial class ValueField<T> : TextField
     // The values whose texts say less, such as 0.125 as "0.1", with the step that has made the text. So Undo brings back the value and not what its text says.
     private List<(int Step, T Value)>? _exact;
 
-    private protected ValueField() : base(new TextDocument(), isSecret: false)
+    private protected ValueField() : base(new FieldDocument(), isSecret: false)
     {
     }
 
@@ -35,7 +35,7 @@ public abstract partial class ValueField<T> : TextField
     private protected T? KnownValue => _known;
 
     /// <summary>Gets the text with the steps of Undo.</summary>
-    private protected TextDocument Document => (TextDocument)Editor.Text;
+    private protected FieldDocument Document => (FieldDocument)Editor.Text;
 
     /// <inheritdoc/>
     public override string? Error => IsValid ? GetError(ValueProperty.GetValue()) : GetInvalidText();
