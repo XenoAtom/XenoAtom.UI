@@ -120,7 +120,7 @@ ui_input { kind: "steps", steps: [
   { kind: "press", node: "#intro", index: 4 },     before the fifth character
   { kind: "move", node: "#summary", index: 12 },
   { kind: "release" },
-  { kind: "key", key: "C", modifiers: "Control" } ] }
+  { kind: "key", key: "Ctrl+C" } ] }
 ```
 
 - **The steps** are `move`, `press`, `release`, `click`, `wheel`, `key`, `key_down`, `key_up`, `text` and `wait`. A place is a node, a node with `x` and `y` or with `index`, or a place in the window. A node of another window works too, so a drag goes from one window to the other.

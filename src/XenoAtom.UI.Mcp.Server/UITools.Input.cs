@@ -127,6 +127,7 @@ partial class UITools
     private async Task<string> InputAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         _ = arguments.GetRequiredText("kind");
+        var (key, modifiers) = KeyNames.Read(arguments.GetText("key"), arguments.GetText("modifiers"));
         var request = new InputRequest(
             GetName(arguments, "kind", s_inputKinds)!,
             arguments.GetText("node"),
@@ -137,8 +138,8 @@ partial class UITools
             arguments.GetNumber("delta_x") ?? 0,
             arguments.GetNumber("delta_y") ?? 0,
             arguments.GetCount("count", 1, InputRequest.MaxCount),
-            arguments.GetText("key"),
-            arguments.GetText("modifiers"),
+            key,
+            modifiers,
             arguments.GetText("button"),
             arguments.GetText("text"),
             Pace: GetName(arguments, "pace", s_paces),
@@ -221,6 +222,7 @@ partial class UITools
             throw new UIToolException("\"index\" must be a whole number from 0.");
         }
 
+        var (key, modifiers) = KeyNames.Read(step.GetText("key"), step.GetText("modifiers"));
         return new InputStep(
             GetName(step, "kind", s_stepKinds)!,
             step.GetText("node"),
@@ -228,8 +230,8 @@ partial class UITools
             step.GetNumber("y"),
             (int?)index,
             step.GetText("button"),
-            step.GetText("key"),
-            step.GetText("modifiers"),
+            key,
+            modifiers,
             step.GetText("text"),
             step.GetNumber("delta_x") ?? 0,
             step.GetNumber("delta_y") ?? 0,

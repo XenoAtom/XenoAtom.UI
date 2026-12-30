@@ -346,7 +346,7 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     },
     "key": {
       "type": "string",
-      "description": "Such as Enter, Tab, Escape, Down or A."
+      "description": "Such as Enter, Tab, Escape, Down, A or Ctrl+C."
     },
     "modifiers": {
       "type": "string",
