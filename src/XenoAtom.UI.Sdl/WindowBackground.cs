@@ -18,7 +18,7 @@ internal abstract class WindowBackground : IDisposable
     {
         "windows" when OperatingSystem.IsWindows() => new WindowsBackground(window),
         "cocoa" when OperatingSystem.IsMacOS() => new MacBackground(window),
-        "x11" => new X11Background(window),
+        "x11" when OperatingSystem.IsLinux() => new X11Background(window),
         _ => null,
     };
 
@@ -27,6 +27,11 @@ internal abstract class WindowBackground : IDisposable
 
     /// <summary>The window has got a picture, perhaps with new images.</summary>
     public virtual void OnPresented()
+    {
+    }
+
+    /// <summary>Waits until the screen has the picture that the window has got for a new size. The user pulls an edge, and the next size comes after that.</summary>
+    public virtual void WaitForScreen()
     {
     }
 

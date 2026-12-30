@@ -21,61 +21,88 @@ internal sealed class PagePlace : Panel
 
     private readonly Visual _page;
     private Visual? _seen;
-    private double _width;
+    private (SizeF64 View, double Offset, Visual? Focused) _last;
 
     public PagePlace(Visual page) : base(page) => _page = page;
 
     /// <summary>Scrolls to what the person was looking at, as far as necessary. The columns call it when they have changed.</summary>
-    public void KeepInView() => _seen?.ScrollIntoView(Motion.None);
+    public void KeepInView()
+    {
+        // The columns can also change without this page. Then the person can have scrolled to something else before, and it stays. A page that gets shorter scrolls to its new end itself.
+        using var untracked = Run.Untracked();
+        if (_seen is not null && FindViewer() is { Offset.Y: var offset } viewer && (offset == _last.Offset || offset == Math.Min(_last.Offset, viewer.MaxOffset.Y)))
+        {
+            _seen.ScrollIntoView(Motion.None);
+        }
+    }
 
     protected override SizeHints OnMeasure(MeasureContext context)
     {
         var room = context.Constraints.MaxWidth;
         var insets = new InsetsF64(GetMargin(room), 30, GetMargin(room), 40);
-        var hints = context.Measure(_page, new LayoutConstraints(Math.Min(room - insets.Size.Width, GetMax(context.Sizes)), double.PositiveInfinity));
+        var hints = context.Measure(_page, new LayoutConstraints(context.Round(GetPageWidth(room, context.Sizes)), double.PositiveInfinity));
         return new SizeHints(new SizeF64(double.IsInfinity(room) ? hints.Natural.Width + insets.Size.Width : room, hints.Natural.Height + insets.Size.Height)) { GrowX = 1, ShrinkX = 1 };
     }
 
     protected override void OnArrange(ArrangeContext context)
     {
-        // All in it still stands where it was.
-        _seen = FindSeen();
         var room = context.Bounds.Width;
-        if (_width != 0 && _width != room && _seen is Control)
+        if (FindViewer() is { } viewer)
         {
-            // Texts with more or fewer lines move the control with the keyboard too. Of a section, the person still sees enough.
-            KeepInView();
+            See(viewer, new SizeF64(room, viewer.Size.Height));
         }
 
-        _width = room;
-        var width = Math.Min(room - (2 * GetMargin(room)), GetMax(context.Sizes));
-        context.Arrange(_page, new RectF64((room - width) / 2, 30, (room + width) / 2, context.Bounds.Height - 40), HorizontalAlignment.Stretch, VerticalAlignment.Top);
+        var width = context.Round(GetPageWidth(room, context.Sizes));
+        context.Arrange(_page, RectF64.FromSize(context.Round((room - width) / 2), 30, width, context.Bounds.Height - 70), HorizontalAlignment.Stretch, VerticalAlignment.Top);
     }
 
     private static double GetMargin(double room) => room < WidthOfNarrow ? MarginOfNarrow : MarginOfWide;
 
-    private static double GetMax(ThemeSizes sizes) => MaxPageWidth * Math.Max(1, sizes.TextScale);
+    private static double GetPageWidth(double room, ThemeSizes sizes) => Math.Clamp(room - (2 * GetMargin(room)), 0, MaxPageWidth * Math.Max(1, sizes.TextScale));
 
-    /// <summary>Finds the control with the keyboard when the person sees it, or else the section that takes the most of the view. At the top of the page there is nothing to keep.</summary>
-    private Visual? FindSeen()
+    /// <summary>Remembers what the person sees, before the visuals of the page get other places.</summary>
+    private void See(ScrollViewer viewer, SizeF64 view)
     {
         using var untracked = Run.Untracked();
-        ScrollViewer? viewer = null;
-        for (var visual = Parent; visual is not null && viewer is null; visual = visual.Parent)
+        var now = (view, viewer.Offset.Y, Window?.FocusedVisual);
+        if (now == _last)
         {
-            viewer = visual as ScrollViewer;
+            // One layout can come here several times, and only the first time everything still stands where the person saw it.
+            return;
         }
 
-        if (viewer is null)
+        // The view has its new height already, and the person saw what was in the old one.
+        var before = _last.View;
+        _last = now;
+        (_seen, var hasKeyboard) = FindSeen(viewer, before.Height > 0 ? before.Height : view.Height);
+        if (hasKeyboard && before != default && before != view)
         {
-            return null;
+            // Texts with more or fewer lines move the control with the keyboard too, and a lower window hides it. Of a section, the person still sees enough.
+            KeepInView();
+        }
+    }
+
+    private ScrollViewer? FindViewer()
+    {
+        for (var visual = Parent; visual is not null; visual = visual.Parent)
+        {
+            if (visual is ScrollViewer viewer)
+            {
+                return viewer;
+            }
         }
 
+        return null;
+    }
+
+    /// <summary>Finds the control with the keyboard when the person sees all of it, or else the section that takes the most of the view. At the top of the page there is nothing to keep.</summary>
+    private (Visual? Seen, bool HasKeyboard) FindSeen(ScrollViewer viewer, double height)
+    {
         var top = viewer.GetPositionInWindow().Y;
-        var bottom = top + viewer.Size.Height;
-        if (Window?.FocusedVisual is { } focused && IsInPage(focused) && GetSeen(focused) > 0)
+        var bottom = top + height;
+        if (FindInPage(Window?.FocusedVisual) is { } focused && GetSeen(focused) > focused.Size.Height - 1)
         {
-            return focused;
+            return (focused, true);
         }
 
         var (best, most) = ((Visual?)null, 0d);
@@ -84,7 +111,7 @@ internal sealed class PagePlace : Panel
             Visit(_page);
         }
 
-        return best;
+        return (best, false);
 
         void Visit(Visual visual)
         {
@@ -107,14 +134,16 @@ internal sealed class PagePlace : Panel
             return Math.Min(bottom, start + visual.Size.Height) - Math.Max(top, start);
         }
 
-        bool IsInPage(Visual? visual)
+        // Something in a list can be scrolled away in there. So the list counts.
+        Visual? FindInPage(Visual? visual)
         {
-            while (visual is not null && !ReferenceEquals(visual, this))
+            var found = visual;
+            for (; visual is not null && !ReferenceEquals(visual, this); visual = visual.Parent)
             {
-                visual = visual.Parent;
+                found = visual is ScrollViewer ? visual : found;
             }
 
-            return visual is not null;
+            return visual is null ? null : found;
         }
     }
 }

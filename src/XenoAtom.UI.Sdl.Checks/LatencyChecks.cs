@@ -113,6 +113,9 @@ internal static class LatencyChecks
                 CultureInfo.InvariantCulture,
                 $"         {options.Name}: {drawn} frames, newest input {Write(statistics.NewestInputTime)}, oldest {Write(statistics.InputTime)}, update {Write(statistics.UpdateTime)}, draw {Write(statistics.DrawTime)}, present {Write(statistics.PresentTime)}, display {(statistics.DisplayTime is { } display ? Write(display) : "unknown")} ms, {statistics.RefreshInterval?.TotalMilliseconds:0.0} ms each, {statistics.AllocatedByUpdates / Math.Max(1, statistics.Scenes)} B an update"));
             CheckRun.IsTrue(drawn > 5, $"There are only {drawn} frames.");
+
+            // SDL looks for events by itself each three seconds, so a wake that got lost shows as an input that is about as old.
+            CheckRun.IsTrue(statistics.InputTime.P95 < TimeSpan.FromSeconds(1), "The window thread slept while the pointer moved.");
             if (statistics.RefreshInterval is { } interval)
             {
                 CheckRun.IsTrue(drawn <= (watch.Elapsed / interval) + 5, $"{drawn} frames are more than the display shows.");

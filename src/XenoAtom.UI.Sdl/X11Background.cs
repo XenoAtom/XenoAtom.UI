@@ -21,6 +21,9 @@ internal sealed unsafe partial class X11Background : WindowBackground
     private readonly nuint _red;
     private readonly nuint _green;
     private readonly nuint _blue;
+
+    // A window that can be transparent has 8 bits more, and those are opaque.
+    private readonly nuint _alpha;
     private readonly bool _isKnown;
 
     public X11Background(SDL_Window window)
@@ -31,6 +34,7 @@ internal sealed unsafe partial class X11Background : WindowBackground
         if (_display != 0 && XGetWindowAttributes(_display, _window, &attributes) != 0 && attributes.Visual is not null)
         {
             (_red, _green, _blue) = (attributes.Visual->RedMask, attributes.Visual->GreenMask, attributes.Visual->BlueMask);
+            _alpha = attributes.Depth == 32 ? uint.MaxValue & ~(_red | _green | _blue) : 0;
             _isKnown = _red != 0 && _green != 0 && _blue != 0;
         }
     }
@@ -39,7 +43,7 @@ internal sealed unsafe partial class X11Background : WindowBackground
     {
         if (_isKnown)
         {
-            var changes = new Changes { BackgroundPixel = GetPixel(color, _red, _green, _blue), BitGravity = NorthWest };
+            var changes = new Changes { BackgroundPixel = GetPixel(color, _red, _green, _blue) | _alpha, BitGravity = NorthWest };
             XChangeWindowAttributes(_display, _window, BackPixel | BitGravity, &changes);
         }
     }

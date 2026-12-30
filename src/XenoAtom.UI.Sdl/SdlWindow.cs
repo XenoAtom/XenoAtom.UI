@@ -27,6 +27,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private SizeF64 _normalSize;
     private bool _restoresSize;
 
+    // A frame, a new size or another limit of the application is on its way to the window system, which can send events meanwhile.
+    private bool _isChanging;
+
     // SDL was asked for another size, and has not told yet what the window has got.
     private bool _awaitsSize;
 
@@ -53,6 +56,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // Only for a window that is not transparent.
     private WindowBackground? _background;
     private Color? _backgroundColor;
+
+    // The size for which the last picture was made.
+    private Size32 _pictureSize;
 
     // When somebody has asked for a frame that has not come yet.
     private TimeSpan? _frameRequest;
@@ -192,7 +198,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
         _request = request;
         _platform.OfferDrops(request);
         SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
+        _isChanging = true;
         SetLimits(request);
+        _isChanging = false;
         SetIcon(request.Icon);
         if (request.SizeToContent)
         {
@@ -212,6 +220,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void ChangeSize(SizeF64 wanted)
     {
+        _isChanging = true;
         var units = UnitsPerPoint;
         SDL_GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
         SDL_GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
@@ -224,6 +233,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         UpdateMetrics();
+        _isChanging = false;
 
         // SDL would limit it, and its answer would never be what was asked for.
         int Convert(double length, int min, int max) => Math.Max(Math.Max(1, min), Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue));
@@ -375,16 +385,25 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public PresentResult Present(in WindowFrame frame)
     {
         var presented = _surface.FrameCount;
-        if (_background is not null && _backgroundColor != frame.Background)
+        SetBackground(frame.Background);
+        var wasChanging = _isChanging;
+        _isChanging = true;
+        PresentResult result;
+        try
         {
-            _backgroundColor = frame.Background;
-            _background.SetColor((ColorRgba8)frame.Background);
+            result = _isShown ? PresentNext(frame) : PresentFirst(frame);
+        }
+        finally
+        {
+            _isChanging = wasChanging;
         }
 
-        var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
         if (_surface.FrameCount != presented)
         {
+            // The first frame of a popup tells whether it needs one.
+            SetBackground(frame.Background);
             _background?.OnPresented();
+            _pictureSize = frame.Metrics.Pixels;
             var now = Now;
             _pace.OnPresented(now, _surface.LastWait);
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
@@ -404,6 +423,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         return result;
+    }
+
+    private void SetBackground(Color color)
+    {
+        if (_background is not null && _backgroundColor != color)
+        {
+            _backgroundColor = color;
+            _background.SetColor((ColorRgba8)color);
+        }
     }
 
     /// <summary>Reads which frames the display has shown, where the driver tells it.</summary>
@@ -437,23 +465,42 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
     public void UpdateInterval() => _pace.Interval = GetInterval();
 
-    public void DrawInDrag()
+    /// <summary>Draws before the system goes on: the user drags an edge or the title, or the window becomes as large as its display.</summary>
+    /// <param name="isNewSize">Whether the window has another size now. Otherwise only something that moves can have another picture.</param>
+    public void DrawInEvent(bool isNewSize)
     {
-        UpdateMetrics();
+        // A change by the application itself holds up nobody. Its frame comes as each other one.
+        if (_isChanging || (isNewSize && (!_isShown || IsPopup)))
+        {
+            return;
+        }
 
-        // The size can be the same as before, and the pixels are still lost.
-        _surface.Invalidate();
-        Sink.Exposed();
+        var presented = _surface.FrameCount;
 
-        // Nothing else comes until the drag ends, so this frame can wait for an image.
-        _surface.IsUrgent = true;
+        // The window can need another size for its new scale. The event of that one comes in this one, and its picture is drawn here.
+        _isChanging = true;
         try
         {
+            UpdateMetrics();
+            if (!isNewSize)
+            {
+                Sink.Exposed();
+            }
+
+            // Nothing else comes until the drag ends, so this frame can wait for an image.
+            _surface.IsUrgent = true;
             Sink.DrawNow();
         }
         finally
         {
             _surface.IsUrgent = false;
+            _isChanging = false;
+        }
+
+        // Not for an application that is slower than the edge, whose picture has the size before.
+        if (isNewSize && _surface.FrameCount != presented && _pictureSize == _metrics.Pixels)
+        {
+            _background?.WaitForScreen();
         }
     }
 

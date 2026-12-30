@@ -34,6 +34,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private PointerFilter? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
+
+    // The size for which the application had no scene in time, while the user pulled an edge.
+    private long _missedMetrics;
     private long _frameId;
     private UnsafeList<WindowPartArea> _parts = new();
 
@@ -103,6 +106,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private long _handledInput;
     private long _answeredInput;
     private Func<bool>? _isAnswered;
+    private Func<bool>? _hasNewestSize;
     private int _framesWithoutWait;
 
     // The scene from which on the UI thread wants to know that one was seen, or 0. The UI thread writes it.
@@ -639,9 +643,6 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
-    /// <summary>Waits until the UI thread has told something. The wait counts whole milliseconds, and the last part of one is worth it too.</summary>
-    private bool WaitForScene(TimeSpan time) => _published.WaitOne((int)Math.Ceiling(time.TotalMilliseconds));
-
     /// <summary>
     /// Waits a moment for the scene with the newest input. Otherwise a window in which something else moves would show it one refresh later. An application that is slow
     /// does not hold up what moves.
@@ -656,25 +657,30 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         // A scene alone is no answer: it can be the one of an input before this.
         _isAnswered ??= () => Volatile.Read(ref _answeredInput) >= _sentInput;
-        var patience = FrameInterval / 2;
+        _framesWithoutWait = WaitUntil(_isAnswered, FrameInterval / 2) ? 0 : FramesWithoutWait;
+    }
+
+    /// <summary>Waits until the UI thread has told what the window waits for, or until a time is over.</summary>
+    private bool WaitUntil(Func<bool> isReady, TimeSpan patience)
+    {
         if (windows.Waiting is { } waiting)
         {
-            waiting(_isAnswered, patience);
+            waiting(isReady, patience);
+            return isReady();
         }
-        else
+
+        var start = windows.TimeProvider.GetTimestamp();
+        while (!isReady())
         {
-            var start = windows.TimeProvider.GetTimestamp();
-            while (!_isAnswered())
+            // The wait counts whole milliseconds, and the last part of one is worth it too.
+            var rest = patience - windows.TimeProvider.GetElapsedTime(start);
+            if (rest <= TimeSpan.Zero || !_published.WaitOne((int)Math.Ceiling(rest.TotalMilliseconds)))
             {
-                var rest = patience - windows.TimeProvider.GetElapsedTime(start);
-                if (rest <= TimeSpan.Zero || !WaitForScene(rest))
-                {
-                    break;
-                }
+                return isReady();
             }
         }
 
-        _framesWithoutWait = _isAnswered() ? 0 : FramesWithoutWait;
+        return true;
     }
 
     /// <summary>
@@ -877,7 +883,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void DrawNow()
     {
-        if (_isDrawing || _platformWindow is null)
+        if (_isDrawing || _isHidden || _platformWindow is null)
         {
             return;
         }
@@ -889,20 +895,22 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         else
         {
-            var start = windows.TimeProvider.GetTimestamp();
-            while (GetNewestMetrics() < _sentMetrics)
+            // An application that is still busy with a size before is too slow for this one too, and would only hold up the edge that the user pulls.
+            _hasNewestSize ??= () => GetNewestMetrics() >= _sentMetrics;
+            if (GetNewestMetrics() >= _missedMetrics && !WaitUntil(_hasNewestSize, s_resizePatience))
             {
-                var rest = s_resizePatience - windows.TimeProvider.GetElapsedTime(start);
-                if (rest <= TimeSpan.Zero || !WaitForScene(rest))
-                {
-                    break;
-                }
+                _missedMetrics = _sentMetrics;
             }
         }
 
         // The system waits for this frame, so it is worth a try also when there was no image before.
         _waitsForFrame = false;
         Draw(isUrgent: true);
+        if (_isSecondTry)
+        {
+            // The next turn of the loop, which would try it again, comes only when the user releases the edge.
+            Draw(isUrgent: true);
+        }
     }
 
     public IDisposable Read(Action<SemanticUpdate> reader)
@@ -960,9 +968,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
-        // It can be time for this frame before the display has told it.
+        // It can be time for this frame before the display has told it. An urgent one has had its wait, for the new size.
         ReleaseMove();
-        if (_awaitsAnswer && windows.SingleThreadLoop is null)
+        if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
         {
             WaitForAnswer();
             TakeScene();

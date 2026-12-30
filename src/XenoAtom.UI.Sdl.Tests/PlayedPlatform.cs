@@ -33,6 +33,9 @@ internal sealed class PlayedPlatform : IWindowPlatform
     /// <summary>Gets or sets what runs on the window thread after each frame.</summary>
     public Action? Presented { get; set; }
 
+    /// <summary>Gets the platform of SDL.</summary>
+    public SdlPlatform Platform => (SdlPlatform)_inner;
+
     /// <summary>Gets the windows of SDL that are open.</summary>
     public SDL_Window[] Windows { get; private set; } = [];
 

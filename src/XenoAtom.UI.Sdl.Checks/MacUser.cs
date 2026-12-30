@@ -181,8 +181,19 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         SendPointer(SendPointer(menu, "itemAtIndex:", index), "accessibilityPerformPress", 0);
     });
 
+    /// <summary>Lets the loop that runs now do one thing more, from inside of what it does.</summary>
+    public static void RunLoop()
+    {
+        var mode = CFRunLoopCopyCurrentMode(CFRunLoopGetMain());
+        if (mode != 0)
+        {
+            _ = CFRunLoopRunInMode(mode, 0, 1);
+            CFRelease(mode);
+        }
+    }
+
     /// <summary>Runs something on the window thread from its run loop, whoever runs it.</summary>
-    private static unsafe void RunLater(TimeSpan delay, Action action)
+    public static unsafe void RunLater(TimeSpan delay, Action action)
     {
         var context = new TimerContext { Info = GCHandle.ToIntPtr(GCHandle.Alloc(action)) };
         var timer = CFRunLoopTimerCreate(0, CFAbsoluteTimeGetCurrent() + delay.TotalSeconds, 0, 0, 0, &OnTimer, &context);
@@ -495,6 +506,9 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     [LibraryImport(CoreFoundation)]
     private static partial nint CFRunLoopGetMain();
+
+    [LibraryImport(CoreFoundation)]
+    private static partial int CFRunLoopRunInMode(nint mode, double seconds, byte returnsAfterOne);
 
     [LibraryImport(CoreFoundation)]
     private static partial nint CFRunLoopCopyCurrentMode(nint loop);
