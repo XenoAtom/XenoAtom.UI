@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -167,6 +168,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
         public void SetCursor(CursorShape cursor) => inner.SetCursor(cursor);
 
         public void SetTextInput(in TextInputRequest? request) => inner.SetTextInput(request);
+
+        public void SetMenu(ImmutableArray<SystemMenuItem> menus) => inner.SetMenu(menus);
 
         public void SetResponding(bool isResponding) => inner.SetResponding(isResponding);
 

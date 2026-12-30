@@ -199,6 +199,11 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
 
     private void Handle(in SDL.KeyboardEvent e)
     {
+        if (SdlKeys.IsAltLetGoBySdl(e, OperatingSystem.IsMacOS()))
+        {
+            return;
+        }
+
         var input = new InputEvent
         {
             Kind = e.Down ? InputEventKind.KeyDown : InputEventKind.KeyUp,

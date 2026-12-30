@@ -87,7 +87,7 @@ public partial class Visual
         {
             for (var visual = this; visual is not null; visual = visual.Parent)
             {
-                if (!visual.IsVisible)
+                if (!visual.IsPresent)
                 {
                     return false;
                 }
@@ -96,6 +96,12 @@ public partial class Visual
             return true;
         }
     }
+
+    /// <summary>Gets whether this visual is visible and the one around it does not leave it out. The ones further out can be hidden.</summary>
+    internal bool IsPresent => IsVisible && Parent?.ShowsChild(this) != false;
+
+    /// <summary>Gets whether a visual in this one is there. A visual can leave one out that has no room.</summary>
+    internal virtual bool ShowsChild(Visual child) => true;
 
     /// <summary>
     /// Gets whether this visual takes no part in the layout: it is not visible, or it is a <see cref="Controls.Structure"/> with nothing in it. A panel

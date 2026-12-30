@@ -671,7 +671,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             // What scrolls is larger than its place.
             foreach (var child in control.UntrackedChildren)
             {
-                if (child.IsVisible && child is not ScrollViewer)
+                if (child.IsPresent && child is not ScrollViewer)
                 {
                     Expect(
                         child is not TextBlock || (child.Position.X >= -1 && child.Position.Y >= -1 && child.Position.X + child.Size.Width <= control.Size.Width + 1 && child.Position.Y + child.Size.Height <= control.Size.Height + 1),
@@ -736,9 +736,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         {
             // Who hears of an action gets an object that says what has happened.
             const int bytesPerEvent = 64;
-            var before = stage.Probe.Count;
+            var (acted, clicks) = (stage.Probe.Count, stage.ButtonClicks);
             action();
-            var events = stage.Probe.Count - before;
+            var events = Math.Max(stage.Probe.Count - acted, stage.ButtonClicks - clicks);
             var bytes = app.Allocations(action);
             Expect(bytes <= allowed + (events * bytesPerEvent), Invariant($"{what} allocates {bytes} bytes. Set ConcurrentGarbageCollection and TieredCompilation of the test project to false before you look for them."));
         }
@@ -929,6 +929,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 e.IsHandled |= TakesKeys;
             });
             Holder.OnPointerPressed((_, ref _) => HasHeardPress = true);
+            Holder.AddHandler(Button.ClickedEvent, (_, _) => ButtonClicks++);
             Subject = GetSubject(app);
         }
 
@@ -956,6 +957,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         /// <summary>Gets whether a press was not used by the control.</summary>
         public bool HasHeardPress { get; private set; }
+
+        /// <summary>Gets how often a button in the control was clicked. The probe does not hear of a button that is only a part of it.</summary>
+        public int ButtonClicks { get; private set; }
 
         public bool CanCount => _hasProbe || _control is Button or Link;
 

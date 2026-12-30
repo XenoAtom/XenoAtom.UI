@@ -6,6 +6,7 @@ using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 
 namespace Gallery.Pages;
 
@@ -45,6 +46,13 @@ internal static class ShowPages
             ],
             Sample = ("LampSample.cs", LampSample.Create),
             Doc = Doc,
+        },
+        new("Key cap", Group, Icons.Keyboard, "Keys as a person finds them on the keyboard. A Mac shows signs, and the others words.")
+        {
+            Stage = static () => new Stage(new KeyCap(KeyGesture.Primary(Key.F, KeyModifiers.Alt))),
+            Examples = [new("One after the other", null, static () => new KeyCap(KeyGesture.Primary(Key.K).Then(KeyGesture.Primary(Key.S))))],
+            Sample = ("KeyCapSample.cs", KeyCapSample.Create),
+            Doc = "doc/around.md",
         },
         new("Progress bar", Group, Icons.Download, "How far something is. A light runs over it when nobody knows.")
         {

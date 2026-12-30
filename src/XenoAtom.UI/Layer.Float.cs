@@ -145,6 +145,19 @@ internal interface ILiesOver
     void OnPlaced(double shift);
 }
 
+/// <summary>Content of a layer that hears of what the user does beside it, such as a menu that goes over to the next one.</summary>
+internal interface IHearsOutside
+{
+    /// <summary>The pointer moves beside the content.</summary>
+    /// <param name="position">Its place in the window.</param>
+    void OnPointerMovedOutside(PointF64 position);
+
+    /// <summary>The user presses beside the content.</summary>
+    /// <param name="position">The place in the window.</param>
+    /// <returns>Whether the content has used it. Otherwise the layer closes.</returns>
+    bool OnPressedOutside(PointF64 position);
+}
+
 /// <summary>Where something floats.</summary>
 /// <param name="Anchor">The visual at which it stands.</param>
 /// <param name="Side">The side of the visual.</param>

@@ -114,6 +114,12 @@ public sealed partial class Button : Pressable
         return command.Bind.Icon.Peek() is null ? throw new ArgumentException($"The command \"{command}\" has no icon.", nameof(command)) : new Button(command, isIconOnly: true);
     }
 
+    /// <summary>Gets or sets whether a press leaves the keyboard where it is, because the button is in a bar and acts on what somebody works with.</summary>
+    internal bool IsTool { get; set; }
+
+    /// <inheritdoc/>
+    internal override bool IsFocusedByPress => !IsTool;
+
     /// <inheritdoc/>
     protected override bool TakesEnter => true;
 
