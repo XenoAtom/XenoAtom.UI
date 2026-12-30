@@ -401,6 +401,9 @@ public class UIStrings
     /// <summary>Gets the name of the button of a <see cref="Controls.LineChart"/> that shows all points again.</summary>
     public virtual string ShowAll => "Show all";
 
+    /// <summary>Gets what a screen reader says about a <see cref="Controls.CanvasNode"/> that the user can move.</summary>
+    public virtual string MoveNode => "Alt and the arrows move it";
+
     /// <summary>Gets what a chart shows while it has no points.</summary>
     public virtual string NoData => "No data yet";
 

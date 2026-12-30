@@ -148,6 +148,14 @@ public partial class Visual
     /// <param name="position">The place of the pointer in the window.</param>
     internal virtual CursorShape? FindCursor(Visual hovered, PointF64 position) => null;
 
+    /// <summary>Gets whether <see cref="BringIntoView"/> can move what is in this visual.</summary>
+    internal virtual bool CanBringIntoView => false;
+
+    /// <summary>Moves what is in this visual so that a part of it is seen. A canvas does this. A scroll viewer has its own way.</summary>
+    /// <param name="part">The part, from the corner of this visual.</param>
+    /// <returns>How far it has moved.</returns>
+    internal virtual SizeF64 BringIntoView(RectF64 part) => default;
+
     /// <summary>Gives the keyboard to this visual.</summary>
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>
     public bool Focus()
