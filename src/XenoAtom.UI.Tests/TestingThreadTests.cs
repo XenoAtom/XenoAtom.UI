@@ -173,6 +173,15 @@ public sealed class TestingThreadTests
     }
 
     [TestMethod]
+    public void WaitUntil_SleepsAlsoForAPartOfAMillisecond()
+    {
+        var asked = 0;
+        using var app = Show("Text", static () => { });
+        Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => ++asked < 0, TimeSpan.FromMicroseconds(900)));
+        Assert.IsLessThan(6, asked);
+    }
+
+    [TestMethod]
     public void AfterAnException_OfTheWindowThread_TheAppHasEnded()
     {
         using var app = Show(new Button("Go"), static () => { });

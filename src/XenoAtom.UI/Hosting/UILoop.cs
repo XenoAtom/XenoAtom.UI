@@ -339,7 +339,11 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     /// <summary>Sleeps until something is posted, for a loop that is not <see cref="RunThread"/>.</summary>
     /// <returns>Whether something was, also when that was before this call.</returns>
-    public bool WaitForSignal(TimeSpan timeout) => _signal.WaitOne(timeout);
+    public bool WaitForSignal(TimeSpan timeout)
+    {
+        // The wait counts whole milliseconds and leaves out the rest. A loop that waits for its last part would run without any sleep until then.
+        return _signal.WaitOne((int)Math.Min(Math.Ceiling(timeout.TotalMilliseconds), int.MaxValue));
+    }
 
     protected override void Wake()
     {
