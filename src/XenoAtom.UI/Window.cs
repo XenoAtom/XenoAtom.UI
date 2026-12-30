@@ -23,6 +23,9 @@ public sealed partial class Window : Visual
     private RunQueue? _queue;
     private WindowRequest _request;
     private bool _isSceneInvalid;
+
+    // Who counts the first layout already, when this window has come into the place of another one.
+    private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
     private volatile WindowFrameRecorder? _frames;
@@ -165,11 +168,17 @@ public sealed partial class Window : Visual
     {
         _groups?.Dispose();
         _requestRun?.Dispose();
-        (_groups, _requestRun) = (null, null);
+        (_groups, _requestRun, _begun) = (null, null, null);
         try
         {
-            Detach();
-            ForgetLost();
+            try
+            {
+                Detach();
+            }
+            finally
+            {
+                ForgetLost();
+            }
         }
         finally
         {
@@ -229,7 +238,12 @@ public sealed partial class Window : Visual
     private void Update()
     {
         var frames = Frames;
-        frames?.BeginUpdate();
+        if (!ReferenceEquals(frames, _begun))
+        {
+            frames?.BeginUpdate();
+        }
+
+        _begun = null;
         Application!.Changes?.BeginUpdate();
         ReleaseHidden();
         _isInFrame = true;
@@ -239,6 +253,11 @@ public sealed partial class Window : Visual
             if (ReleaseHidden())
             {
                 // The frame itself has hidden it, such as with another item in a list.
+                Queue.Flush();
+            }
+
+            if (ScrollNow() | CloseScrolledLayers())
+            {
                 Queue.Flush();
             }
 
@@ -276,11 +295,18 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
-        Motions.BeginScene(view.MetricsVersion);
+        Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
         Motions.EndScene(scene);
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.MakeScene(SceneNumber);
+            }
+
+            // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
+            Frames?.Finished(SceneNumber);
             Application!.SceneIsMade?.Invoke(this, scene);
         }
 
@@ -295,10 +321,9 @@ public sealed partial class Window : Visual
         {
             foreach (var layer in _layers)
             {
-                layer.PublishWindow(SceneNumber);
+                layer.PublishScene();
             }
 
-            Frames?.Published(SceneNumber);
             Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();
         }

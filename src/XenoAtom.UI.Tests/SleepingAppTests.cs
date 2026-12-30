@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
 
@@ -66,6 +67,93 @@ public sealed class SleepingAppTests
 
         Assert.HasCount(frames + 20, run.Window.Frames, "Two for each of ten seconds, and nothing between them.");
         run.WakeUp();
+    }
+
+    /// <summary>A form with 200 rows scrolls at the rate of the display while a handler sleeps: with a wheel, with a finger that throws, and with the thumb.</summary>
+    [TestMethod]
+    public void Form_Scrolls()
+    {
+        var viewer = ScrollTests.CreateRows(200);
+        using var run = new ThreadedRun(() => new Window("Test") { Width = 400, Height = 100, Content = viewer });
+        run.FallAsleep();
+        var frames = run.Window.Frames.Count;
+        var top = GetTop();
+        Assert.AreEqual(0, top);
+        for (var i = 1; i <= 60; i++)
+        {
+            Tick();
+            if (i % 10 == 1)
+            {
+                Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(20, 50), Scroll = new ScrollDelta(0, 3) { Source = ScrollSource.Wheel } });
+            }
+
+            if (run.Window.IsFrameWanted)
+            {
+                run.Window.TellFrame(GetNow(run.Time));
+            }
+
+            run.Turn();
+            var next = GetTop();
+            Assert.IsLessThan(top, next, $"Frame {i}");
+            top = next;
+        }
+
+        Assert.IsGreaterThanOrEqualTo(frames + 60, run.Window.Frames.Count);
+        Finish();
+        Assert.AreEqual(-6 * 3 * 54, GetTop());
+
+        // A finger throws it to another place, and the thumb goes to the end.
+        Touch(InputEventKind.PointerPressed, 90);
+        for (var y = 80; y >= 20; y -= 10)
+        {
+            Tick();
+            Touch(InputEventKind.PointerMoved, y);
+        }
+
+        Tick();
+        Touch(InputEventKind.PointerReleased, 20);
+        var hand = GetTop();
+        Finish();
+        Assert.IsLessThan(hand - 100, GetTop());
+        var thumb = 2 + (-GetTop() / 3900 * (96 - 24));
+        Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(394, thumb + 5), Button = PointerButton.Left });
+        Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(394, 99) });
+        run.Turn();
+        Assert.AreEqual(-3900, GetTop());
+
+        // When the app wakes up, it hears where the content is.
+        run.WakeUp();
+        var offset = 0d;
+        run.Run(() => offset = viewer.Offset.Y);
+        Assert.AreEqual(3900, offset);
+        Assert.AreEqual(-3900, GetTop());
+
+        void Tick() => run.Time.Advance(TimeSpan.FromMilliseconds(Interval));
+
+        void Send(in InputEvent input) => run.Window.Sink.Input(input);
+
+        void Touch(InputEventKind kind, double y)
+        {
+            Send(new InputEvent { Kind = kind, Position = new PointF64(20, y), PointerKind = PointerKind.Touch, PointerId = 3, Button = kind == InputEventKind.PointerMoved ? PointerButton.None : PointerButton.Left });
+            run.Turn();
+        }
+
+        void Finish()
+        {
+            for (var i = 0; run.Window.IsFrameWanted; i++)
+            {
+                Assert.IsLessThan(1000, i, "It must end.");
+                Tick();
+                run.Window.TellFrame(GetNow(run.Time));
+                run.Turn();
+            }
+        }
+
+        double GetTop()
+        {
+            var scene = viewer.Window!.View!.Scenes.Shown;
+            return scene.GetShownPlace(scene.FindGroup(viewer.UntrackedContent!.Number)).Offset.Y;
+        }
     }
 
     /// <summary>One thread that does everything and two of which one sleeps show the same.</summary>

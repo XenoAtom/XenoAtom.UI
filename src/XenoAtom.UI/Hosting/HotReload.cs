@@ -77,27 +77,60 @@ internal static class HotReload
         }
 
         var next = loop.FirstWindow;
-        try
+        Go(static (application, old, next) => MoveOverlay(application, old, next));
+        Go(static (_, old, next) => MoveFocus(old, next));
+        Go(static (_, old, _) => old.Leave());
+        Go(static (_, old, next) => HandOver(old, next));
+        if (next.HasToClose)
         {
-            if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
-            {
-                next.SetFocus(same);
-            }
-
-            // Before the old one goes, so that the numbers go on.
-            if (old.Overlay is StatisticsOverlay overlay)
-            {
-                AppInspector.Get(application).ShowOverlay(next, overlay.Content);
-            }
-
-            old.Leave();
-        }
-        catch (Exception exception)
-        {
-            Report("The new window is there, but the old one has failed while it went.", exception);
+            application.Remove(next);
         }
 
         return true;
+
+        // Each step is done, also when code of the app has failed in the one before.
+        void Go(Action<Application, Window, Window> step)
+        {
+            try
+            {
+                step(application, old, next);
+            }
+            catch (Exception exception)
+            {
+                Report("The new window is there, but code of the application has failed while the old one went.", exception);
+            }
+        }
+    }
+
+    private static void MoveOverlay(Application application, Window old, Window next)
+    {
+        if (old.Overlay is StatisticsOverlay overlay)
+        {
+            // Somebody listens all the time, so the numbers go on.
+            var inspector = AppInspector.Get(application);
+            using var listening = inspector.Frames.Listen();
+            var content = overlay.Content;
+            inspector.HideOverlay(old);
+            inspector.ShowOverlay(next, content);
+        }
+    }
+
+    private static void MoveFocus(Window old, Window next)
+    {
+        if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
+        {
+            next.SetFocus(same);
+        }
+    }
+
+    /// <summary>Gives each visual that is still there what the user has done with the one before.</summary>
+    private static void HandOver(Visual old, Window window)
+    {
+        FindSame(old, window)?.OnReloaded(old);
+        foreach (var child in old.UntrackedChildren)
+        {
+            HandOver(child, window);
+        }
     }
 
     /// <summary>Finds the visual that has the place of another one: the one with its <see cref="Visual.Id"/>, else the one at the same place in the tree.</summary>

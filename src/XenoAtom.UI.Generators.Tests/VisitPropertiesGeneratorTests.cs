@@ -69,6 +69,21 @@ public sealed class VisitPropertiesGeneratorTests
     }
 
     [TestMethod]
+    [DataRow("System.IParsable<T>", "NullableParsable")]
+    [DataRow("System.Numerics.INumberBase<T>", "NullableNumber")]
+    public void ATypeParameterForAClassOrAValue_CanBeNull(string constraint, string text)
+    {
+        var project = new TestProject($$"""
+            public partial class Box<T> : Visual where T : {{constraint}}
+            {
+                [Bindable] public partial T? Value { get; set; }
+            }
+            """);
+        Assert.IsEmpty(project.GetProblems());
+        Assert.Contains($".{text}<T>(typeof(T).Name)", string.Concat(GetGenerated(project)));
+    }
+
+    [TestMethod]
     public void AbstractMethodOfTheBase_IsNotCalled()
     {
         Assert.AreEqual(

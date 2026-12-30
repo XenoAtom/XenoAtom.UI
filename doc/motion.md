@@ -25,7 +25,7 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 
 - **What leaves is gone at once** for the app, the pointer, the keyboard and a screen reader, and the others take its room. Only its last picture stays until the end, below the rest.
 - **What comes back** on the way goes on from where it is seen.
-- **A picture with a secret does not stay.**
+- **A secret** fades on the screen like the rest. A [picture for a tool](inspection.md#pictures) never has it.
 - **What is there when the structure itself appears** comes without a transition. Otherwise a new page would come in pieces.
 
 ## In a renderer
@@ -41,7 +41,7 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 
 - **States fade by themselves.** Hover is there at once, and when it ends, the old look fades on top of the new one in a sixteenth. A control says with `FadingStates` which other states do this, one bit for each. A renderer that shows no such state is not called for it.
 - **`context.Moving(part, offset, motion)`** lets a part of a control glide. The number says which part it is in the next drawing.
-- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change.
+- **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
 
 ## Each frame in the app
 
@@ -109,3 +109,5 @@ These rules are for everything that draws with `MotionCurve`, such as a composit
 - **A frame that was not shown did not happen.** Its batches have not started, and the time of the last frame is that of the one before.
 - **A new target starts from the last frame that was shown**, at the time of that frame. When more frames of the old scene were shown meanwhile, the new way has the same place and speed there, so nothing jumps back.
 - **Nothing remembers a motion in a visual.** The window has a table for those with effects.
+- **Only a [scroll](scrolling.md) belongs to the window thread.** The scene has its ends and what the app has written last, with a number. The window thread tells where the content goes, together with the number that it knows. So a place from before a write is ignored, and none comes back as a new target.
+- **Each window of the system has its own time**, also a popup.

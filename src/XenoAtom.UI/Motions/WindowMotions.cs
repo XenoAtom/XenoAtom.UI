@@ -13,7 +13,7 @@ namespace XenoAtom.UI;
 /// </summary>
 /// <remarks>
 /// The UI thread writes complete formulas into the scene, and both threads calculate the same places from them. Only the window thread knows when a frame is
-/// seen, and tells it with <see cref="Share"/>. So a motion begins with its first frame, and a new target begins where the user sees the visual.
+/// seen, and tells it with <see cref="ViewMotions.Share"/>. So a motion begins with its first frame, and a new target begins where the user sees the visual.
 /// </remarks>
 internal sealed class WindowMotions(Window window)
 {
@@ -24,25 +24,30 @@ internal sealed class WindowMotions(Window window)
     private readonly Dictionary<int, MovingPart> _parts = [];
     private readonly Stack<LookFade> _freeFades = new();
 
-    // What the user sees now. The window thread writes it.
-    private readonly Lock _lock = new();
-    private readonly MotionClock _shared = new();
-    private bool _isSharedShown;
+    // What the scene that is made now goes to, or what somebody asks about.
+    private ViewMotions _view = new();
+    private MotionClock? _all;
 
     // The motions of one scene start together.
     private long _batch = 1;
     private bool _isBatchUsed;
     private TimeSpan _start;
-    private long _metricsVersion;
+    private long _scene;
 
     /// <summary>Gets whether nothing in the window can move.</summary>
     public bool IsEmpty => _movers.Count == 0;
 
-    /// <summary>Gets the time of the last frame that the user has seen, as <see cref="Refresh"/> has found it.</summary>
-    public MotionClock Clock { get; } = new();
+    /// <summary>Gets what the two threads share about the window itself. A popup with a window of its own has another one.</summary>
+    public ViewMotions Main { get; } = new();
 
-    /// <summary>Gets the number of the scene that is made now. Also one with only another overlay has its own.</summary>
-    public long Scene { get; private set; }
+    /// <summary>Gets what the scene that is made now goes to.</summary>
+    public ViewMotions View => _view;
+
+    /// <summary>Gets the time of the last frame that the user has seen, in the window that <see cref="LookAt"/> or <see cref="BeginScene"/> has chosen.</summary>
+    public MotionClock Clock => _view.Clock;
+
+    /// <summary>Gets the numbers of the last scene, or of the one that is made now, and of the one before. Also one with only another overlay has its own.</summary>
+    public (long Last, long Before) Scenes => _view.Scenes;
 
     /// <summary>Gets or sets whether the user could not see what has changed for the next scene, such as in a window that was hidden.</summary>
     public bool IsUnseen { get; set; }
@@ -57,23 +62,28 @@ internal sealed class WindowMotions(Window window)
     public bool IsComposing { get; private set; }
 
     /// <summary>Gets the last scene for the window. The window thread only reads it, so its pictures can be used again.</summary>
-    public Scene? LastScene { get; private set; }
+    public Scene? LastScene => _view.LastScene;
 
-    /// <summary>Gets the layers that have closed and are still seen.</summary>
-    public List<LeavingPicture> Leaving { get; } = [];
+    /// <summary>Gets what has left and is still seen, and is in nothing else with effects.</summary>
+    public List<LeavingPicture> Leaving => _view.Leaving;
 
     /// <summary>Gets whether the window has another size than before. What the user does with the hand has no motion.</summary>
     public bool IsResized { get; private set; }
 
     /// <summary>Called on the UI thread before the pictures are added to a scene.</summary>
-    public void BeginScene(long metricsVersion)
+    /// <param name="view">What the scene goes to.</param>
+    /// <param name="metricsVersion">The version of the metrics for which it is made.</param>
+    public void BeginScene(ViewMotions view, long metricsVersion)
     {
-        Scene++;
-        IsResized = _metricsVersion != metricsVersion;
-        _metricsVersion = metricsVersion;
+        _view = view;
+        view.Scenes = (++_scene, view.Scenes.Last);
+        IsResized = view.MetricsVersion != metricsVersion;
+        view.MetricsVersion = metricsVersion;
         IsComposing = true;
         var application = window.Application!;
-        HasNoWays = !Refresh() || IsUnseen;
+
+        // A popup opens while the user looks. A window appears complete.
+        HasNoWays = (!view.Refresh() && ReferenceEquals(view, Main)) || IsUnseen;
         IsReduced = application.HasReducedMotion;
         var now = ApplicationInfo.GetTime(application.TimeProvider);
 
@@ -86,51 +96,56 @@ internal sealed class WindowMotions(Window window)
     }
 
     /// <summary>Takes the place of another window. The numbers of its motions are still known on the window thread.</summary>
-    public void GoOnFrom(WindowMotions other) => (_batch, Scene, _metricsVersion) = (other._batch + 1, other.Scene, other._metricsVersion);
+    public void GoOnFrom(WindowMotions other)
+    {
+        (_batch, _scene) = (other._batch + 1, other._scene);
+        Main.GoOnFrom(other.Main);
+    }
 
     /// <summary>Called on the UI thread when everything of the app is in the scene.</summary>
-    public void EndScene(Scene scene) => (IsComposing, LastScene) = (false, scene);
+    public void EndScene(Scene scene) => (IsComposing, _view.LastScene) = (false, scene);
 
     /// <summary>The window closes. It can open again, and then nobody has seen it.</summary>
     public void Leave()
     {
-        LastScene = null;
-        Leaving.Clear();
+        Main.Leave();
         IsUnseen = false;
-        lock (_lock)
-        {
-            _isSharedShown = false;
-        }
     }
 
-    /// <summary>Asks what the user sees now. Called on the UI thread.</summary>
-    /// <returns>Whether the user has seen a frame.</returns>
-    public bool Refresh()
+    /// <summary>Asks what the user sees now in the window that shows a visual.</summary>
+    public void LookAt(Visual visual)
     {
-        lock (_lock)
-        {
-            Clock.CopyFrom(_shared);
-            return _isSharedShown;
-        }
+        _view = GetView(visual);
+        _view.Refresh();
     }
 
-    /// <summary>Called on the window thread when the user sees a frame.</summary>
-    public void Share(MotionClock clock)
+    /// <summary>Gets a clock for a picture of the window with all its popups.</summary>
+    public MotionClock LookAtAll()
     {
-        lock (_lock)
+        Main.Refresh();
+        var all = _all ??= new MotionClock();
+        all.CopyFrom(Main.Clock);
+        foreach (var layer in window.Layers)
         {
-            _shared.CopyFrom(clock);
-            _isSharedShown = true;
+            if (layer.View is { } view)
+            {
+                view.Motions.Refresh();
+                all.Join(view.Motions.Clock);
+            }
         }
+
+        return all;
     }
 
-    /// <summary>Called on the window thread when a frame was not shown. The clock is that of the last one again.</summary>
-    public void Restore(MotionClock clock)
+    private ViewMotions GetView(Visual visual)
     {
-        lock (_lock)
+        var root = visual;
+        while (root.PlaceParent is { } parent)
         {
-            clock.CopyFrom(_shared);
+            root = parent;
         }
+
+        return root is Layer { View: { } view } ? view.Motions : Main;
     }
 
     public Mover? Find(int number) => _movers.GetValueOrDefault(number);
@@ -176,11 +191,7 @@ internal sealed class WindowMotions(Window window)
         _parts.Remove(visual.Number);
         if (_movers.Remove(visual.Number, out var mover))
         {
-            if (!HasSecret(visual))
-            {
-                mover.Leave();
-            }
-
+            mover.Leave();
             mover.Dispose();
         }
     }
@@ -251,22 +262,5 @@ internal sealed class WindowMotions(Window window)
     {
         var now = value.GetPoint(Clock);
         return (now, now.Speed == 0 ? _start : Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.Time);
-    }
-
-    /// <summary>
-    /// Gets whether nobody may see something of a visual. Then its picture does not stay for a moment when the visual has gone: nobody could say later
-    /// that it was a secret.
-    /// </summary>
-    private static bool HasSecret(Visual visual)
-    {
-        try
-        {
-            return Secrets.Touches(visual);
-        }
-        catch (Exception)
-        {
-            // Code of the app. Nobody knows what it would have said.
-            return true;
-        }
     }
 }

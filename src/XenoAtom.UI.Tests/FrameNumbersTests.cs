@@ -113,6 +113,31 @@ public sealed partial class FrameNumbersTests
     }
 
     [TestMethod]
+    public void AHiddenWindow_MissesNoFrame()
+    {
+        using var app = new Played(PlatformFeatures.None);
+        app.Probe.Animate(new Motion(TimeSpan.FromSeconds(10)));
+        app.Due();
+        app.Probe.Margin = new InsetsF64(100, 0, 0, 0);
+        app.Turn();
+        app.Wait(10);
+        app.Due();
+        app.Screen.Sink.StateChanged(WindowState.Hidden);
+        app.Turn();
+        app.Wait(2000);
+        app.Screen.Sink.StateChanged(WindowState.None);
+        app.Turn();
+        for (var i = 0; i < 3; i++)
+        {
+            app.Wait(10);
+            app.Due();
+        }
+
+        Assert.AreEqual(0, app.Statistics.MissedFrames);
+        Assert.AreEqual(Ms(10), app.Statistics.RefreshInterval);
+    }
+
+    [TestMethod]
     public void AnAppAtRest_DoesNotWake()
     {
         using var app = new Played(PlatformFeatures.None);
@@ -231,6 +256,10 @@ public sealed partial class FrameNumbersTests
 
         public ScriptedWindow Screen => _platform.Windows[0];
 
+        public ScriptedPlatform Platform => _platform;
+
+        public ScriptedWindow Popup => _platform.Windows[1];
+
         public FrameStatistics Statistics => Log.GetStatistics(Window, s_ever);
 
         public TimeSpan Now => _clock.Now;
@@ -264,7 +293,15 @@ public sealed partial class FrameNumbersTests
         [Bindable]
         public partial int Value { get; set; }
 
+        public Action? Typed { get; set; }
+
         protected internal override bool IsFocusable => true;
+
+        protected internal override void OnTextInput(in TextInputEvent e)
+        {
+            Typed?.Invoke();
+            Value++;
+        }
 
         protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(50, 20));
 

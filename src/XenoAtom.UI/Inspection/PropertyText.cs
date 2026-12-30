@@ -68,6 +68,13 @@ public static class PropertyText
     /// <exception cref="ArgumentNullException"><paramref name="typeName"/> is <see langword="null"/>.</exception>
     public static PropertyText<T?> NullableParsable<T>(string typeName) where T : IParsable<T> => new NullableParsableText<T>(new ParsableText<T>(typeName));
 
+    /// <summary>Creates the text of a number that can be <see langword="null"/>, when the type can be a class or a value type.</summary>
+    /// <typeparam name="T">The type without <c>?</c>.</typeparam>
+    /// <param name="typeName">The name of the type as in C#, without <c>?</c>.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="typeName"/> is <see langword="null"/>.</exception>
+    public static PropertyText<T?> NullableNumber<T>(string typeName) where T : INumberBase<T> => new NullableParsableText<T>(new NumberText<T>(typeName));
+
     /// <summary>Creates the text of any other type. It can be shown and not read.</summary>
     /// <typeparam name="T">The type.</typeparam>
     /// <param name="typeName">The name of the type as in C#.</param>

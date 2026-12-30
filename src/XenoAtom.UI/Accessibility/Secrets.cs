@@ -38,29 +38,19 @@ internal static class Secrets
         }
     }
 
-    /// <summary>Gets whether a visual belongs to a secret, or has one in it.</summary>
-    public static bool Touches(Visual visual)
-    {
-        return Find(visual) is not null || HasSecret(visual);
-
-        static bool HasSecret(Visual visual)
-        {
-            foreach (var child in visual.UntrackedChildren)
-            {
-                if (IsSecret(child) || HasSecret(child))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    }
-
     private static bool IsSecret(Visual visual)
     {
         var semantics = default(Semantics);
-        visual.Describe(ref semantics);
+        try
+        {
+            visual.Describe(ref semantics);
+        }
+        catch (Exception)
+        {
+            // Nobody knows what it is. A tool asks in the middle of a frame, and the app must not fail because of it.
+            return true;
+        }
+
         return semantics.IsSecret;
     }
 }

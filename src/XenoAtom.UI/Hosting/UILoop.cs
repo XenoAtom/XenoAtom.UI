@@ -38,6 +38,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     // Since when the first message waits, whether a timer looks after it, and whether the window thread has said that the application hangs.
     private long _waitingSince;
+    private WeakReference<Window>? _firstWindow;
 
     // The messages that were taken together with the one that runs now.
     private int _remaining;
@@ -58,8 +59,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Gets what creates the first window.</summary>
     public Func<Window> Create => _create;
 
-    /// <summary>Gets or sets the first window. It can be closed.</summary>
-    public Window? FirstWindow { get; set; }
+    /// <summary>Gets or sets the first window. It can be closed, and then this alone does not keep it in memory.</summary>
+    public Window? FirstWindow
+    {
+        get => _firstWindow?.TryGetTarget(out var window) == true ? window : null;
+        set => _firstWindow = value is null ? null : new WeakReference<Window>(value);
+    }
 
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
@@ -90,6 +95,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
         Wake();
     }
+
+    /// <summary>Runs something for a tool, unless its window is closed. Any thread can call this. The log does not count it as work of the app.</summary>
+    public void PostTool(WindowView view, Action action) => Post(new UIMessage(view, UIMessageKind.Tool) { Action = action });
 
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
     public void RequestFrame() => _isFrameRequested = true;
@@ -142,8 +150,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     {
         Start();
         Application = new Application(this, _windows);
-        FirstWindow = _create() ?? throw new InvalidOperationException("The application has created no window.");
-        Application.Show(FirstWindow);
+        var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
+        FirstWindow = window;
+        Application.Show(window);
         if (MetadataUpdater.IsSupported)
         {
             // Only during development. Otherwise the compiler leaves it out.
@@ -360,10 +369,17 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
+        var reason = message.Kind switch
+        {
+            UIMessageKind.Input or UIMessageKind.TextInput => WakeReasons.Input,
+            UIMessageKind.Tool => WakeReasons.None,
+            _ => WakeReasons.Window,
+        };
         if (message.View.Popup is { } popup)
         {
             if (ReferenceEquals(popup.View, message.View))
             {
+                _messageReasons |= reason;
                 window.HandlePopup(popup, message);
             }
 
@@ -376,28 +392,31 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             return;
         }
 
-        _messageReasons |= message.Kind is UIMessageKind.Input or UIMessageKind.TextInput ? WakeReasons.Input : WakeReasons.Window;
+        _messageReasons |= reason;
         switch (message.Kind)
         {
             case UIMessageKind.Input:
                 window.HandleInput(message.View, message.Input);
                 break;
             case UIMessageKind.TextInput:
-                window.Dispatch(message.Text);
+                window.HandleText(message.Text);
                 break;
             case UIMessageKind.Resized:
                 message.View.MetricsVersion = message.MetricsVersion;
                 message.View.Metrics = message.Metrics;
                 window.Resize(message.Metrics);
                 break;
-            case UIMessageKind.Answered:
-                message.Answered!();
+            case UIMessageKind.Answered or UIMessageKind.Tool:
+                message.Action!();
                 break;
             case UIMessageKind.StateChanged:
                 window.ChangeState(message.State);
                 break;
             case UIMessageKind.Tick:
                 Application!.FrameClock.Tick(message.Time);
+                break;
+            case UIMessageKind.Scrolled:
+                message.View.Motions.Hear(window);
                 break;
             case UIMessageKind.SceneSeen:
                 window.OnSceneSeen(message.SceneNumber, message.Time);

@@ -1,0 +1,66 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Scenes;
+
+namespace XenoAtom.UI;
+
+public partial class Window
+{
+    // The room around a visual that is scrolled into view, so that the user sees that something comes after it.
+    private const double ScrollRoom = 12;
+
+    private (Visual Visual, Motion Motion)? _scrollsTo;
+
+    /// <summary>Gets or sets what makes the handler of the wheel and the fingers for a window thread. The first scroll viewer sets it, before its first scene.</summary>
+    internal Func<UILoop, WindowView, MotionClock, PointerFilter>? CreateScrollInput { get; set; }
+
+    /// <summary>The content of a scroll viewer goes somewhere else.</summary>
+    internal void OnScrolled()
+    {
+        if (_layers.Count > 0)
+        {
+            _hasScrolled = true;
+            Application?.Loop.RequestFrame();
+        }
+    }
+
+    /// <summary>Scrolls to a visual after the next layout. Of several only the last one counts.</summary>
+    internal void ScrollLater(Visual visual, Motion motion)
+    {
+        _scrollsTo = (visual, motion);
+        Application?.Loop.RequestFrame();
+    }
+
+    /// <summary>Does what <see cref="ScrollLater"/> has asked for, when everything has its place.</summary>
+    /// <returns>Whether something was asked.</returns>
+    private bool ScrollNow()
+    {
+        if (_scrollsTo is not var (visual, motion))
+        {
+            return false;
+        }
+
+        _scrollsTo = null;
+        if (!ReferenceEquals(visual.Window, this) || !visual.IsEffectivelyVisible)
+        {
+            return false;
+        }
+
+        var bounds = new RectF64(default, visual.Bind.Size.Peek());
+        for (var inner = visual; inner is not null; inner = inner.PlaceParent)
+        {
+            var position = inner.Bind.Position.Peek();
+            bounds = bounds.Offset(new SizeF64(position.X, position.Y));
+            if (inner.ScrolledBy is { } scroller)
+            {
+                // The one around it scrolls to where the visual is then.
+                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion));
+            }
+        }
+
+        return true;
+    }
+}

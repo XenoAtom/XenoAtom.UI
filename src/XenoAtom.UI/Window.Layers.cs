@@ -2,20 +2,31 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI;
 
 public partial class Window
 {
+    // The first number of the groups around a layer, among the parts of it.
+    private const int AroundPart = -4;
+
     // In the order in which they are drawn: the last one is on top.
     private readonly List<Layer> _layers = [];
 
     // Nothing in the modal layer could have the keyboard when it opened. A structure in it gets its content only with the next frame.
     private bool _focusesModal;
 
+    // Something was scrolled since the last frame.
+    private bool _hasScrolled;
+
     internal IReadOnlyList<Layer> Layers => _layers;
+
+    /// <summary>Gets how far above the content of the window a layer is.</summary>
+    internal int IndexOf(Layer layer) => _layers.IndexOf(layer);
 
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
     private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
@@ -24,9 +35,16 @@ public partial class Window
     internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
 
     /// <summary>Adds the pictures of the window to a scene: its content, and the layers above it that have no window of their own.</summary>
-    internal void AddTo(Scene scene)
+    /// <param name="scene">The scene.</param>
+    /// <param name="cover">What nobody may see in it, or <see langword="null"/> to show all.</param>
+    internal void AddTo(Scene scene, SecretCover? cover = null)
     {
-        Group!.AddTo(scene, default, around: null);
+        if (!Motions.IsComposing)
+        {
+            Motions.LookAt(this);
+        }
+
+        AddTo(scene, Group!, default, around: null, cover);
         LeavingPicture.HandBack(Motions, Motions.Leaving);
         foreach (var layer in _layers)
         {
@@ -35,16 +53,18 @@ public partial class Window
                 continue;
             }
 
-            var offset = layer.GetPositionInWindow();
-            if (Motions.Find(layer.Number) is { } mover)
+            if (layer.View is not null)
             {
-                mover.BeginGroup(scene, offset, around: null);
-                group.AddTo(scene, default, mover);
-                scene.EndGroup();
+                // What comes and goes is in the other window.
+                AddTo(scene, group, layer.GetPositionInWindow(), around: null, cover);
+                continue;
             }
-            else
+
+            var follows = BeginFollowing(scene, layer);
+            AddTo(scene, group, layer, layer.GetPositionInWindow(), cover);
+            for (var i = 0; i < follows; i++)
             {
-                group.AddTo(scene, offset, around: null);
+                scene.EndGroup();
             }
         }
 
@@ -52,14 +72,129 @@ public partial class Window
     }
 
     /// <summary>Adds what has a window of its own, at the place where the user sees it. This is for a picture of all.</summary>
-    internal void AddPopupsTo(Scene scene)
+    internal void AddPopupsTo(Scene scene, SecretCover? cover = null)
     {
         foreach (var layer in _layers)
         {
-            if (layer.WindowPlace is not null)
+            if (layer.WindowPlace is { } place)
             {
-                layer.Frame.Group?.AddTo(scene, layer.Frame.GetPositionInWindow(), around: null);
+                // What moves in it has its place in the other window.
+                Motions.LookAt(layer);
+                scene.PushClip(place);
+                scene.BeginGroup(new SceneGroup { Number = layer.Number, Part = AroundPart, Opacity = 1, Offset = layer.Frame.GetPositionInWindow(), IsWindow = true });
+                AddPopupTo(scene, layer, cover);
+                scene.EndGroup();
+                scene.PopClip();
             }
+        }
+    }
+
+    /// <summary>Adds the content of a layer that has a window of its own.</summary>
+    internal void AddPopupTo(Scene scene, Layer layer, SecretCover? cover)
+    {
+        if (layer.Frame.Group is { } group)
+        {
+            LeavingPicture.HandBack(Motions, Motions.Leaving);
+            AddTo(scene, group, layer, default, cover);
+            LeavingPicture.AddTo(scene, Motions.Leaving);
+        }
+    }
+
+    private void AddTo(Scene scene, RecordRun group, Layer layer, PointF64 offset, SecretCover? cover)
+    {
+        if (Motions.Find(layer.Number) is { } mover)
+        {
+            mover.BeginGroup(scene, offset, around: null);
+            AddTo(scene, group, default, mover, cover);
+            scene.EndGroup();
+        }
+        else
+        {
+            AddTo(scene, group, offset, around: null, cover);
+        }
+    }
+
+    private static void AddTo(Scene scene, RecordRun group, PointF64 offset, Mover? around, SecretCover? cover)
+    {
+        if (cover is { } secrets)
+        {
+            group.AddCoveredTo(scene, offset, around, secrets.IsCovered, secrets.Again);
+        }
+        else
+        {
+            group.AddTo(scene, offset, around);
+        }
+    }
+
+    /// <summary>
+    /// A layer stands where its anchor is when the scroll has arrived. Until then, and while the app does not hear of a scroll, it goes with the anchor.
+    /// </summary>
+    /// <returns>The number of groups that have begun.</returns>
+    private static int BeginFollowing(Scene scene, Layer layer)
+    {
+        var count = 0;
+        Visual? visual = null;
+        while (layer.NextScroller(ref visual) is { } scroller)
+        {
+            ref readonly var scroll = ref scroller.Scroll;
+            var shift = scroller.GetShift(scroll.Target);
+            var group = new SceneGroup { Number = layer.Number, Part = AroundPart - count, Opacity = 1, Offset = new PointF64(-shift.Width, -shift.Height), Scroll = scene.FindScroll(scroll.Number) };
+            if (group.Scroll == 0)
+            {
+                continue;
+            }
+
+            group.ScrollFactor = new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1);
+            scene.BeginGroup(group);
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>Closes the layers whose anchor the user has scrolled away.</summary>
+    /// <returns>Whether there was one.</returns>
+    private bool CloseScrolledLayers()
+    {
+        var isClosed = false;
+        if (!_hasScrolled)
+        {
+            return false;
+        }
+
+        _hasScrolled = false;
+        while (_layers.FindLast(IsScrolledAway) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
+            isClosed = true;
+        }
+
+        return isClosed;
+
+        static bool IsScrolledAway(Layer layer)
+        {
+            if (layer is { IsModal: true } or not { Anchor.Window: not null })
+            {
+                return false;
+            }
+
+            var bounds = new RectF64(default, Layer.GetContent(layer.Anchor).Bind.Size.Peek());
+            for (var visual = Layer.GetContent(layer.Anchor); visual is not null; visual = visual.PlaceParent)
+            {
+                var position = visual.Bind.Position.Peek();
+                bounds = bounds.Offset(new SizeF64(position.X, position.Y));
+                if (visual.ScrolledBy is { } scroller)
+                {
+                    bounds = bounds.Offset(scroller.PeekShift());
+                    var viewport = scroller.Viewport;
+                    if (!(bounds.Bottom > viewport.Top && bounds.Top < viewport.Bottom && bounds.Right > viewport.Left && bounds.Left < viewport.Right))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
     }
 
@@ -78,7 +213,10 @@ public partial class Window
                 HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
                 break;
             case UIMessageKind.TextInput:
-                Dispatch(message.Text);
+                HandleText(message.Text);
+                break;
+            case UIMessageKind.Scrolled:
+                message.View.Motions.Hear(this);
                 break;
             case UIMessageKind.Resized:
                 layer.OnWindowResized(message.Metrics, message.MetricsVersion);
@@ -148,13 +286,24 @@ public partial class Window
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
     private void CloseLayersOf(Visual visual)
     {
+        ExceptionDispatchInfo? error = null;
         for (var i = _layers.Count - 1; i >= 0; i--)
         {
             if (i < _layers.Count && (ReferenceEquals(_layers[i].Parent, visual) || ReferenceEquals(_layers[i].Anchor, visual)))
             {
-                _layers[i].Close(CloseReason.Dismissed);
+                try
+                {
+                    _layers[i].Close(CloseReason.Dismissed);
+                }
+                catch (Exception exception)
+                {
+                    // Its visual goes in each case, so the others have to go too.
+                    error ??= ExceptionDispatchInfo.Capture(exception);
+                }
             }
         }
+
+        error?.Throw();
     }
 
     /// <summary>Closes the layers over which the user has pressed, down to one that is below the pointer.</summary>

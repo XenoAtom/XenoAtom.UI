@@ -31,6 +31,9 @@ internal struct SceneGroup
     /// <summary>What is seen of it, in the space of the group around it, or <see langword="null"/> for everything.</summary>
     public RectF64? Clip;
 
+    /// <summary>Whether it has a window of its own, beside or over the one of the scene: only <see cref="Clip"/> cuts it off. This is for a picture of both.</summary>
+    public bool IsWindow;
+
     /// <summary>Where it goes, in the group around it.</summary>
     public PointF64 Offset;
 
@@ -42,6 +45,15 @@ internal struct SceneGroup
 
     /// <summary>Whether it is only there until its motion ends. It takes no pointer.</summary>
     public bool IsLeaving;
+
+    /// <summary>The number of the scroll viewer in the scene with which it moves, from 1 on, or 0.</summary>
+    public int Scroll;
+
+    /// <summary>How far it goes when the content is scrolled by one unit.</summary>
+    public SizeF64 ScrollFactor;
+
+    /// <summary>Whether it is the content of the scroll viewer. It can go beyond the end, and a thumb cannot.</summary>
+    public bool IsScrolled;
 
     /// <summary>The number of its pulse in the scene, from 1 on, or 0. It is a factor for <see cref="Opacity"/>.</summary>
     public int Pulse;

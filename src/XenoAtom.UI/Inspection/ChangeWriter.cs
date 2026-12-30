@@ -14,28 +14,68 @@ internal static class ChangeWriter
     public static string Write(IReadOnlyList<ChangeEntry> entries)
     {
         var text = new StringBuilder();
-        var start = 0;
-        for (var i = 0; i <= entries.Count; i++)
+        var waiting = new List<ChangeEntry>();
+        foreach (var entry in entries)
         {
-            if (i < entries.Count && entries[i].Kind != ChangeKind.Scene)
+            if (entry.Kind == ChangeKind.Scene)
             {
-                continue;
+                Line(text, 0, entry);
+                WriteTree(text, TakeFor(entry.Target.Number, waiting));
             }
+            else
+            {
+                waiting.Add(entry);
+            }
+        }
 
-            if (i < entries.Count)
-            {
-                Line(text, 0, entries[i]);
-            }
-            else if (start < i)
-            {
-                Line(text, 0).Append("No scene yet");
-            }
-
-            WriteTree(text, entries, start, i);
-            start = i + 1;
+        if (waiting.Count > 0)
+        {
+            Line(text, 0).Append("No scene yet");
+            WriteTree(text, waiting);
         }
 
         return text.ToString();
+    }
+
+    /// <summary>Takes what has led to a scene of a window. What another window does stays, with its causes, until this one has a scene too.</summary>
+    private static List<ChangeEntry> TakeFor(int window, List<ChangeEntry> waiting)
+    {
+        // A cause comes before what it has caused.
+        var ofOthers = new HashSet<long>();
+        foreach (var entry in waiting)
+        {
+            if ((entry.Window != 0 && entry.Window != window) || ofOthers.Contains(entry.Cause))
+            {
+                ofOthers.Add(entry.Number);
+            }
+        }
+
+        var taken = new List<ChangeEntry>(waiting);
+        if (ofOthers.Count == 0)
+        {
+            waiting.Clear();
+            return taken;
+        }
+
+        var (causesHere, causesOfOthers) = (new HashSet<long>(), new HashSet<long>());
+        for (var i = waiting.Count - 1; i >= 0; i--)
+        {
+            var entry = waiting[i];
+            var isOfOthers = ofOthers.Contains(entry.Number);
+            if (isOfOthers || causesOfOthers.Contains(entry.Number))
+            {
+                causesOfOthers.Add(entry.Cause);
+            }
+
+            if (!isOfOthers && (entry.Window != 0 || causesHere.Contains(entry.Number)))
+            {
+                causesHere.Add(entry.Cause);
+            }
+        }
+
+        taken.RemoveAll(entry => ofOthers.Contains(entry.Number) || (causesOfOthers.Contains(entry.Number) && !causesHere.Contains(entry.Number)));
+        waiting.RemoveAll(entry => !ofOthers.Contains(entry.Number) && !causesOfOthers.Contains(entry.Number));
+        return taken;
     }
 
     public static string Write(in ChangeEntry entry)
@@ -45,12 +85,12 @@ internal static class ChangeWriter
         return text.ToString();
     }
 
-    private static void WriteTree(StringBuilder text, IReadOnlyList<ChangeEntry> entries, int start, int end)
+    private static void WriteTree(StringBuilder text, List<ChangeEntry> entries)
     {
         // A cause comes before what it has caused, so one pass finds the depth of each.
         var depths = new Dictionary<long, int>();
         var children = new Dictionary<long, List<int>>();
-        for (var i = start; i < end; i++)
+        for (var i = 0; i < entries.Count; i++)
         {
             // The cause can be in an earlier scene, or have left the log.
             var cause = depths.ContainsKey(entries[i].Cause) ? entries[i].Cause : 0;

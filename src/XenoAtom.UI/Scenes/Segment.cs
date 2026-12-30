@@ -53,7 +53,8 @@ internal sealed class Segment(SegmentPool pool)
 /// <param name="Bounds">The place in the picture.</param>
 /// <param name="Visual">The number of the visual.</param>
 /// <param name="Part">What it is for the window system, or <see langword="null"/> for something that only lies over the window.</param>
-internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content)
+/// <param name="TakesScroll">Whether the visual, or one around it, wants the wheel itself.</param>
+internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content, bool TakesScroll = false)
 {
     // A finger does not hit something smaller.
     private const double FingerSize = 44;

@@ -295,15 +295,34 @@ public abstract partial class Visual : DispatcherObject
     {
     }
 
+    /// <summary>
+    /// Takes over what the user has done, after hot reload has put this visual into the place of another one: how far something is scrolled, or a value that
+    /// was typed. By default nothing.
+    /// </summary>
+    /// <param name="old">The visual before, of the same type. It has left its window, and its properties still have their values.</param>
+    protected internal virtual void OnReloaded(Visual old)
+    {
+    }
+
     /// <summary>Does what a screen reader or a test asks for.</summary>
     /// <param name="request">One of the actions that <see cref="Describe"/> has named, and who asks.</param>
     /// <returns>Whether it was done.</returns>
-    protected internal virtual bool OnAction(in SemanticRequest request) => request.Action switch
+    protected internal virtual bool OnAction(in SemanticRequest request)
     {
-        SemanticActions.Focus => Focus(),
-        SemanticActions.ShowMenu => RequestContext(position: null),
-        _ => false,
-    };
+        switch (request.Action)
+        {
+            case SemanticActions.Focus:
+                return Focus();
+            case SemanticActions.ShowMenu:
+                return RequestContext(position: null);
+            case SemanticActions.ScrollIntoView:
+                // Whoever asks for it goes on at once, and needs no way.
+                ScrollIntoView(Motion.None);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /// <summary>Gets whether this visual, or one around it, is on its way out of the window.</summary>
     internal bool IsLeaving

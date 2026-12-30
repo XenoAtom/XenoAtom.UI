@@ -155,6 +155,23 @@ public sealed class HotReloadTests
     }
 
     [TestMethod]
+    public void ScrollViewer_StaysWhereTheUserHasScrolled()
+    {
+        using var app = new Reloaded(static () => Create("Before", 0));
+        ((ScrollViewer)app.Window.Content!).Offset = new PointF64(0, 120);
+        app.Turn();
+        app.Create = static () => Create("After", 30);
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        var viewer = (ScrollViewer)app.Window.Content!;
+        Assert.AreEqual(new PointF64(0, 120), viewer.Offset);
+        Assert.AreEqual(30 - 120, viewer.Content!.Children[0].GetSeenBounds().Top);
+
+        static Window Create(string title, double top)
+            => new(title) { Content = new ScrollViewer(new VStack(new Probe(20, 1000) { Margin = new InsetsF64(0, top, 0, 0) })) { Height = 100 } };
+    }
+
+    [TestMethod]
     public void TheOverlayAndTheLog_GoOn()
     {
         using var app = new Reloaded(static () => new Window("Test") { Content = new Button("One") });
@@ -191,8 +208,8 @@ public sealed class HotReloadTests
 
         // If a number came again, the window thread would take the motion for one that is over, and a late first frame would jump.
         var motions = app.Window.Motions;
-        Assert.IsTrue(motions.Refresh());
-        motions.BeginScene(0);
+        Assert.IsTrue(motions.Main.Refresh());
+        motions.BeginScene(motions.Main, 0);
         var place = new MovingPlace(default);
         motions.Go(ref place, new PointF64(100, 0), new Motion(TimeSpan.FromSeconds(2)), 1);
         Assert.IsTrue(motions.Clock.IsNew(place.X.Batch));
@@ -205,6 +222,19 @@ public sealed class HotReloadTests
         }
 
         static VStack CreatePanel() => new(new Probe(20, 20) { HorizontalAlignment = HorizontalAlignment.Start }.Animate(new Motion(TimeSpan.FromSeconds(2))));
+    }
+
+    [TestMethod]
+    public void ThePointer_CanLeaveTheNewWindowAtOnce()
+    {
+        using var app = new Reloaded(static () => new Window("Test") { Content = new Button("Go") });
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(10, 10) });
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        Assert.AreEqual(new PointF64(10, 10), app.Window.PointerPosition);
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerLeft });
+        app.Turn();
+        Assert.IsNull(app.Window.PointerPosition);
     }
 
     [TestMethod]
@@ -277,13 +307,14 @@ public sealed class HotReloadTests
         Assert.IsFalse(app.Reload());
     }
 
-    private sealed class Reloaded : IDisposable
+    /// <summary>An app whose first window can be created again.</summary>
+    internal sealed class Reloaded : IDisposable
     {
         private readonly ApplicationRunner _runner;
 
-        public Reloaded(Func<Window> create, TimeProvider? clock = null, PlatformFeatures features = PlatformFeatures.SeveralWindows)
+        public Reloaded(Func<Window> create, TimeProvider? clock = null, PlatformFeatures features = PlatformFeatures.SeveralWindows, ScriptedPlatform? platform = null)
         {
-            Platform = new ScriptedPlatform { Features = features };
+            Platform = platform ?? new ScriptedPlatform { Features = features };
             Create = create;
             _runner = new ApplicationRunner(Platform, new ApplicationInfo { TimeProvider = clock ?? new TestClock() }, () => Create());
             Turn();

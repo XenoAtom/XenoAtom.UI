@@ -29,7 +29,8 @@ internal static class PopupChecks
         {
             RequirePopups(window);
             var item = new Button("Item").Click(() => chosen++);
-            var layer = new Layer { Content = new Plate(new VStack(item)) { Height = 200, Width = 160 }, Anchor = button, IsDismissedOutside = true, Shadow = s_shadow, ShadowRadius = 8 };
+            var layer = new Layer { Content = new Plate(new VStack(item.Animate(Motion.Eighth))) { Height = 200, Width = 160 }, Anchor = button, IsDismissedOutside = true, Shadow = s_shadow, ShadowRadius = 8 };
+            layer.SetTransition(Transition.Fade, Motion.Quarter, Motion.Quarter);
             if (run.User.CanActivate)
             {
                 window.Activate();
@@ -54,6 +55,14 @@ internal static class PopupChecks
             await run.Settle();
             CheckRun.IsTrue(Math.Abs(layer.Content.GetPositionInWindow().X - button.GetPositionInWindow().X) < 1);
             await ShowsOnTheScreen(run, window, layer);
+
+            // Something moves in the popup, and then both windows rest.
+            var frames = (Owner: run.Platform.GetFrames(window), Popup: run.Platform.Get(layer)!.Frames);
+            item.Margin = new InsetsF64(0, 60, 0, 0);
+            await run.Until(() => run.Platform.Get(layer)!.Frames >= frames.Popup + 4);
+            await run.Settle();
+            await ShowsOnTheScreen(run, window, layer);
+            CheckRun.IsTrue(run.Platform.GetFrames(window) <= frames.Owner + 2, "The owner does not draw for its popup.");
             if (!run.User.CanActivate)
             {
                 return;
@@ -76,6 +85,7 @@ internal static class PopupChecks
             await run.Until(() => !layer.IsOpen);
             await run.Settle();
             CheckRun.AreEqual((1, 1), (opened, chosen));
+            await run.ShowsItsScene(window);
 
             // So does the work with another window.
             layer.Open(button);

@@ -69,12 +69,18 @@ public partial class Visual
         return effects;
     }
 
+    /// <summary>Gets what scrolls the content of this visual, or <see langword="null"/>.</summary>
+    internal virtual Scroller? Scroller => null;
+
+    /// <summary>Gets what scrolls this visual, or <see langword="null"/> when it is not the content of a scroll viewer.</summary>
+    internal Scroller? ScrolledBy => PlaceParent?.Scroller is { } scroller && ReferenceEquals(scroller.Content, this) ? scroller : null;
+
     /// <summary>Gets whether this visual is a group of its own in a scene, because it can move or fade.</summary>
     /// <param name="owner">The structure that decides how it comes and goes, or <see langword="null"/>.</param>
     internal bool HasMover(out Visual? owner)
     {
         owner = PlaceParent is { _movesChildren: true } parent ? (parent.HasContentOnly ? parent : parent.Parent) : null;
-        return _hasEffects || owner is not null;
+        return _hasEffects || owner is not null || ScrolledBy is not null;
     }
 
     /// <summary>For a list: lets its rows glide too.</summary>
@@ -92,6 +98,29 @@ public partial class Visual
         }
     }
 
+    /// <summary>
+    /// Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it. It happens after the next layout, so a
+    /// visual that was just added is found.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ScrollIntoView() => ScrollIntoView(Motion.Eighth);
+
+    /// <summary>Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it.</summary>
+    /// <param name="motion">How long it takes.</param>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ScrollIntoView(Motion motion)
+    {
+        VerifyAccess();
+        for (var visual = this; visual is not null; visual = visual.PlaceParent)
+        {
+            if (visual.ScrolledBy is not null)
+            {
+                Window!.ScrollLater(this, motion);
+                return;
+            }
+        }
+    }
+
     /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>
     internal RectF64 GetSeenBounds()
     {
@@ -100,13 +129,25 @@ public partial class Visual
             return new RectF64(GetPositionInWindow(), Size);
         }
 
-        motions.Refresh();
+        motions.LookAt(this);
         var bounds = new RectF64(default, Bind.Size.Peek());
         for (var visual = this; visual is not null; visual = visual.PlaceParent)
         {
+            if (visual is Layer layer)
+            {
+                // It goes with its anchor.
+                Visual? anchor = null;
+                while (layer.NextScroller(ref anchor) is { } around)
+                {
+                    var (seen, target) = (around.GetSeenShift(motions.Clock), around.PeekShift());
+                    bounds = bounds.Offset(new SizeF64(seen.Width - target.Width, seen.Height - target.Height));
+                }
+            }
+
             bounds = motions.Find(visual.Number)?.Move(bounds) ?? bounds;
             var position = visual.Bind.Position.Peek();
-            bounds = bounds.Offset(new SizeF64(position.X, position.Y));
+            var shift = visual.ScrolledBy?.GetSeenShift(motions.Clock) ?? default;
+            bounds = bounds.Offset(new SizeF64(position.X + shift.Width, position.Y + shift.Height));
         }
 
         return bounds;

@@ -76,6 +76,7 @@ public partial class Window
             visual = isBackwards ? GetPrevious(visual) : GetNext(visual, root);
             if (SetFocus(visual))
             {
+                visual.ScrollIntoView();
                 return;
             }
         }

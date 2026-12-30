@@ -15,10 +15,13 @@ internal abstract class ChangeRecorder
     /// <summary>Called before a window handles an event.</summary>
     public abstract void BeginInput(Window window, in InputEvent input);
 
+    /// <summary>Called before a window handles a text.</summary>
+    public abstract void BeginText(Window window);
+
     /// <summary>Called before a tool does something with a visual.</summary>
     public abstract void BeginTool(string name, Visual visual);
 
-    /// <summary>Called after both, unless a handler has failed.</summary>
+    /// <summary>Called after each of them, also when a handler has failed.</summary>
     public abstract void EndInput();
 
     /// <summary>Called before the runs of a window.</summary>
@@ -30,6 +33,9 @@ internal abstract class ChangeRecorder
     /// <param name="old">The size before, or <see langword="null"/> for the first time.</param>
     /// <param name="now">The size now.</param>
     public abstract void Measured(Run run, Visual visual, SizeF64? old, SizeF64 now);
+
+    /// <summary>Called when a visual has given their places to those in it.</summary>
+    public abstract void Arranged(Visual visual);
 
     /// <summary>Called when a group has been recorded.</summary>
     /// <param name="run">The run.</param>
