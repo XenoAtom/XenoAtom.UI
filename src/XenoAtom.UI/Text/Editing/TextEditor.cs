@@ -738,7 +738,7 @@ internal sealed class TextEditor(EditorText text)
 
         for (var look = 32;; look *= 4)
         {
-            var part = characters[..Math.Min(look, characters.Length)];
+            var part = GetStart(characters, look);
             using var buffer = new PooledBuffer<TextBoundaries>(part.Length + 1);
             var boundaries = buffer.Span[..(part.Length + 1)];
             TextAnalysis.GetBoundaries(part, TextBoundaries.Character, boundaries);
@@ -754,6 +754,10 @@ internal sealed class TextEditor(EditorText text)
             }
         }
     }
+
+    /// <summary>Gets the first characters of a text, without a half of a pair at the end: its half would look like a character of its own.</summary>
+    private static ReadOnlySpan<char> GetStart(ReadOnlySpan<char> characters, int most)
+        => characters.Length <= most ? characters : characters[..(char.IsHighSurrogate(characters[most - 1]) ? most - 1 : most)];
 
     /// <summary>
     /// Gets the start of the character in which a place is, or the place itself between two characters. A place beyond the end is the end, so this also finds the
@@ -835,8 +839,8 @@ internal sealed class TextEditor(EditorText text)
         for (var look = 256;; look *= 4)
         {
             using var buffer = new PooledBuffer<char>(Math.Min(length, look));
-            var after = buffer.Span[..Math.Min(length, look)];
-            text.CopyTo(index, after);
+            text.CopyTo(index, buffer.Span[..Math.Min(length, look)]);
+            var after = length <= look ? buffer.Span[..length] : GetStart(buffer.Span, look - 1);
             if (GetCharacterLength(after) is var end && (end < after.Length || after.Length == length))
             {
                 return index + end;

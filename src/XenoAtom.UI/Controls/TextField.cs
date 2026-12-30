@@ -33,9 +33,6 @@ public abstract partial class TextField : Control
     // Whether somebody has changed the text since the last Committed, and since the start.
     private bool _isEdited;
     private bool _wasEdited;
-
-    // Whether the next text is the result of an input method. The text in work can have ended before it comes.
-    private bool _hasComposed;
     private ClearButton? _clear;
 
     private protected TextField(EditorText text, bool isSecret)
@@ -287,7 +284,6 @@ public abstract partial class TextField : Control
         BeginEdit();
         if (e.Kind == TextInputEventKind.Cancel || !CanEdit)
         {
-            _hasComposed = false;
             Editor.EndComposition();
             Edit(hasNewText: false, e.Time);
             return;
@@ -296,7 +292,6 @@ public abstract partial class TextField : Control
         switch (e.Kind)
         {
             case TextInputEventKind.Composition:
-                _hasComposed = true;
                 Editor.Compose(e);
                 Edit(hasNewText: false, e.Time);
                 break;
@@ -305,8 +300,7 @@ public abstract partial class TextField : Control
                 break;
             default:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
-                var kind = _hasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
-                _hasComposed = false;
+                var kind = Window!.HasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
                 Editor.EndComposition();
                 Edit(Editor.Insert(e.Text, kind, e.Time), e.Time);
                 break;
@@ -534,7 +528,7 @@ public abstract partial class TextField : Control
         const int most = 64;
         var (text, selection) = (Editor.Text, Editor.Selection);
         var start = Editor.FindCharacterStart(selection.Start - most);
-        var length = Editor.FindCharacterStart(selection.End + most) - start;
+        var length = Math.Max(selection.End, Editor.FindCharacterStart(selection.End + most)) - start;
         var around = string.Create(length, (text, start), static (destination, from) => from.text.CopyTo(from.start, destination));
         return request with { TextAround = around, SelectionStart = selection.Start - start, SelectionLength = selection.Length };
     }
