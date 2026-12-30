@@ -57,6 +57,29 @@ public sealed class ValuesPageTests
         Assert.AreEqual(SemanticToggle.Off, box.Node.Toggle);
     }
 
+    private enum Update
+    {
+        AtNight,
+        Ask,
+        Never,
+    }
+
+    [TestMethod]
+    public void Updates()
+    {
+        var update = new State<Update>(Update.Ask);
+
+        var updates = new RadioGroup<Update>(update,
+            new RadioButton<Update>(Update.AtNight, "Install at night", "When nobody uses the computer"),
+            new RadioButton<Update>(Update.Ask, "Ask me", "A message, never in the middle of work"),
+            new RadioButton<Update>(Update.Never, "Never")) { Spacing = 8, Name = "Updates" };
+
+        using var app = TestApplication.Show(updates);
+        app.PressKey(Input.Key.Tab);
+        app.PressKey(Input.Key.Down);
+        Assert.AreEqual(Update.Never, update.Value);
+    }
+
     [TestMethod]
     public void Page_HasThisCode()
     {

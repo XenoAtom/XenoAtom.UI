@@ -22,6 +22,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate) => DraftFloatPlate.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<RadioButton> GetRadioButton(RadioButton button) => DraftRadioButton.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
 
     /// <inheritdoc/>

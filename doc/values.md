@@ -51,3 +51,19 @@ all.Toggled += (_, _) =>
 ```
 
 A box with values of its own is on after a press while it was mixed.
+
+## One of a few
+
+```csharp
+var update = new State<Update>(Update.Ask);
+
+var updates = new RadioGroup<Update>(update,
+    new RadioButton<Update>(Update.AtNight, "Install at night", "When nobody uses the computer"),
+    new RadioButton<Update>(Update.Ask, "Ask me", "A message, never in the middle of work"),
+    new RadioButton<Update>(Update.Never, "Never")) { Spacing = 8, Name = "Updates" };
+```
+
+- **Value and event:** the group has the `Value` of the button that is chosen, and raises `Chosen`. When no button has the value, none is chosen.
+- **Keys:** the group is one stop for Tab, which goes to the chosen button. The arrows go to the next button and choose it. After the last one comes the first one. Space chooses the button with the keyboard, when none is chosen yet.
+- **Layout:** the buttons are below each other. They can also be in other visuals in the group, such as a `Grid`, or beside a field that belongs to one of them.
+- **A value that follows a function** is left to the app, as for `IsOn`.

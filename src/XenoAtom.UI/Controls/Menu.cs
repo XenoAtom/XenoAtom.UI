@@ -326,7 +326,7 @@ public sealed partial class Menu : Visual
         }
 
         Focus();
-        if (choosesFirst && FindItem(0) is { } first)
+        if (choosesFirst && ItemTree.Get<MenuItem>(_items, 0) is { } first)
         {
             first.Focus();
         }
@@ -465,9 +465,7 @@ public sealed partial class Menu : Visual
     /// <summary>Chooses the next item that can be used. After the last one comes the first one.</summary>
     private void Move(MenuItem? from, int step)
     {
-        var (count, index) = CountItems(from);
-        index = index >= 0 ? index + step : step > 0 ? 0 : count - 1;
-        if (count > 0 && FindItem((index + count) % count) is { } item)
+        if (ItemTree.GetNext(_items, from, step) is { } item)
         {
             ChooseWithKey(item);
         }
@@ -476,10 +474,10 @@ public sealed partial class Menu : Visual
     /// <summary>Chooses the next item that begins with a letter.</summary>
     private void Find(MenuItem? from, char letter)
     {
-        var (count, index) = CountItems(from);
+        var (count, index) = ItemTree.Count(_items, from);
         for (var i = 1; i <= count; i++)
         {
-            var item = FindItem((index + i) % count)!;
+            var item = ItemTree.Get<MenuItem>(_items, (index + i) % count)!;
             if (CultureInfo.CurrentCulture.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
             {
                 ChooseWithKey(item);
@@ -493,57 +491,4 @@ public sealed partial class Menu : Visual
         Choose(item);
         item.ScrollIntoView();
     }
-
-    /// <summary>Counts the items that can be used.</summary>
-    /// <returns>How many there are, and which one of them an item is, or -1.</returns>
-    private (int Count, int Index) CountItems(MenuItem? item)
-    {
-        var (count, index) = (0, -1);
-        Count(_items);
-        return (count, index);
-
-        void Count(Visual visual)
-        {
-            foreach (var child in visual.UntrackedChildren)
-            {
-                if (child is not MenuItem own)
-                {
-                    Count(child);
-                }
-                else if (CanBeUsed(own))
-                {
-                    index = ReferenceEquals(own, item) ? count : index;
-                    count++;
-                }
-            }
-        }
-    }
-
-    /// <summary>Finds one of the items that can be used, by its number.</summary>
-    private MenuItem? FindItem(int index)
-    {
-        return Find(_items, ref index);
-
-        static MenuItem? Find(Visual visual, ref int index)
-        {
-            foreach (var child in visual.UntrackedChildren)
-            {
-                if (child is not MenuItem item)
-                {
-                    if (Find(child, ref index) is { } found)
-                    {
-                        return found;
-                    }
-                }
-                else if (CanBeUsed(item) && index-- == 0)
-                {
-                    return item;
-                }
-            }
-
-            return null;
-        }
-    }
-
-    private static bool CanBeUsed(MenuItem item) => item is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true, IsLeaving: false };
 }

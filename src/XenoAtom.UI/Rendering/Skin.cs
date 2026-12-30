@@ -72,6 +72,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Plate> GetPlate(Plate plate) => TimbrePlate.Default;
 
+    /// <summary>Gets what draws a radio button.</summary>
+    /// <param name="button">The radio button.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<RadioButton> GetRadioButton(RadioButton button) => TimbreRadioButton.Default;
+
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
     /// <returns>The renderer.</returns>
