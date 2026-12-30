@@ -87,6 +87,9 @@ public sealed class UIStringsTests
         app.PressKey(Key.Menu);
         app.Find(Role.MenuItem, "Alles auswählen");
         app.Find<TextBlock>(static text => text.Text == "Strg+V");
+        app.Run(() => box.Use(UIStrings.English));
+        app.Find(Role.MenuItem, "Select all");
+        app.Find<TextBlock>(static text => text.Text == "Ctrl+V");
     }
 
     [TestMethod]

@@ -34,6 +34,71 @@ public sealed class ComposedContentTests
         Assert.HasCount(2, committed);
     }
 
+    /// <summary>The menu closes with the visuals around the field, and then the field has the keyboard for a moment.</summary>
+    [TestMethod]
+    public void AnEditWithItsMenuOpen_IsCommittedToo()
+    {
+        var committed = new List<int>();
+        var field = TextBox.For<int>();
+        field.OnCommitted(_ => committed.Add(field.Value));
+        var plate = new Plate(field);
+        using var app = Show(plate);
+        app.Run(() => field.Focus());
+        app.PressKey(Key.A, KeyModifiers.Control);
+        app.Type("007");
+        app.PressKey(Key.Menu);
+        Assert.IsTrue(app.Exists<Menu>());
+        plate.Use(new Around());
+        app.Turn();
+        Assert.IsFalse(app.Exists<Menu>());
+        Assert.AreEqual("7", string.Join(", ", committed));
+        Assert.IsTrue(field.IsFocused);
+    }
+
+    [TestMethod]
+    public void ADialogOfTheControl_KeepsTheKeyboardAndTheEdit()
+    {
+        var committed = 0;
+        var field = TextBox.For<int>();
+        field.OnCommitted(_ => committed++);
+        var plate = new Plate(new Button("In it"));
+        using var app = Show(plate);
+        app.Run(() => _ = new Dialog("How many?", field, DialogButton.OK).ShowAsync(plate));
+        app.Run(() => field.Focus());
+        app.Type("007");
+        plate.Use(new Around());
+        app.Turn();
+        Assert.IsTrue(field.IsFocused);
+        Assert.AreEqual(0, committed);
+        app.Type("1");
+        Assert.AreEqual(71, field.Value);
+    }
+
+    [TestMethod]
+    public void AFieldThatGetsTheKeyboardAtTheEndOfAnEdit_KeepsIt()
+    {
+        var (first, second) = (TextBox.For<int>(), new TextBox());
+        var plate = new Plate(new VStack(first, second));
+        first.OnCommitted(_ => second.Focus());
+        using var app = Show(plate);
+        app.Run(() => first.Focus());
+        app.Type("007");
+        plate.Use(new Around());
+        app.Turn();
+        Assert.IsTrue(second.IsFocused);
+    }
+
+    [TestMethod]
+    public void AFieldInNoWindow_CanSelectItsText()
+    {
+        var field = new TextBox { Text = "abc" };
+        field.SelectAll();
+        using var app = Show(field);
+        app.Run(() => field.Focus());
+        app.Type("x");
+        Assert.AreEqual("x", field.Text);
+    }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]

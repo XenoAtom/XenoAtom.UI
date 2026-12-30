@@ -184,6 +184,22 @@ public sealed class TextFieldEdgeTests
     }
 
     [TestMethod]
+    [DataRow("ar-SA")]
+    [DataRow("sv-SE")]
+    [DataRow("en-US")]
+    public void MinusOfTheKeyboard_StandsBesideTheOneOfTheCulture(string culture)
+    {
+        // The exponent has the minus of the culture already.
+        var box = TextBox.For<double>();
+        box.Value = 1e-5;
+        using var app = TextFieldTests.Start(box, new TestOptions { Culture = CultureInfo.GetCultureInfo(culture) });
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Home);
+        app.Type("-");
+        Assert.AreEqual((-1e-5, null), (box.Value, box.Error));
+    }
+
+    [TestMethod]
     public void TextAroundTheCaret_HasTheCaret_InTheMiddleOfALongCharacter()
     {
         var box = new TextBox().Text(new string('\u0301', 80));

@@ -51,9 +51,9 @@ public class DraftButton : ControlRenderer<Button>
             context.Outline(bounds, 0, isPrimary ? 2 : 1, line);
         }
 
-        if (isPrimary)
+        if (isPrimary && control.Content is not Icon)
         {
-            // [ text ]
+            // [ text ]. Around an icon there is no room for them.
             const double Width = 4;
             var ink = GetInk(control);
             var (top, bottom) = (bounds.Top + 8, bounds.Bottom - 8);

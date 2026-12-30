@@ -47,6 +47,7 @@ public sealed class DraftLooksTests
         var button = Button.IconOnly(new Command("Save", static () => { }) { Icon = Icons.Save }).Primary();
         using var app = TestApplication.Show(new VStack(button).Use(new DraftSkin()).Use(Theme.Nocturne with { Density = density }));
         Assert.AreEqual(button.Size.Height, button.Size.Width);
+        app.Capture(button.Bounds).Verify(density.ToString());
     }
 
     private sealed class Button1 : DraftButton

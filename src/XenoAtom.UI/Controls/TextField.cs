@@ -489,10 +489,10 @@ public abstract partial class TextField : Control
     {
         using (Run.Untracked())
         {
-            if (Editor.Look.Texts is null)
+            if (Editor.Look.Texts is null && Scope is { } scope)
             {
                 // Its renderer does not show the text.
-                _view.SetLook(this, Scope!.Sizes);
+                _view.SetLook(this, scope.Sizes);
             }
 
             ReadText();

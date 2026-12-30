@@ -95,13 +95,29 @@ public partial class Window
 
     /// <summary>What is in a control goes to another place in it. The keyboard comes back to the visual that has it now, when this one is still in the window then.</summary>
     /// <param name="control">The control, which stays.</param>
+    /// <remarks>A menu of something in the control closes. A dialog of the control itself stays as it is.</remarks>
     internal void TakeFocusOutOf(Visual control)
     {
-        if (!ReferenceEquals(control, _focused) && HasFocusPlaceIn(control))
+        try
         {
-            KeepFocusPlace(control, 0, control);
-            SetFocus(null);
+            CloseLayers(layer => IsInside(layer.Parent) || IsInside(layer.Anchor));
         }
+        finally
+        {
+            // Who hears that an edit has ended can give the keyboard to another one in it, but not without an end.
+            for (var i = 0; i < 100 && IsInside(_focused ?? _focusPlace?.Parent); i++)
+            {
+                KeepFocusPlace(control, 0, control);
+                if (_focused is null)
+                {
+                    break;
+                }
+
+                SetFocus(null);
+            }
+        }
+
+        bool IsInside(Visual? visual) => !ReferenceEquals(visual, control) && IsInPlace(control, visual);
     }
 
     /// <summary>Gets whether the keyboard is in a visual or in a menu of it, or was there when its own visual went away.</summary>
