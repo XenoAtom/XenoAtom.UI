@@ -131,6 +131,13 @@ public partial class Visual
     }
 
     /// <summary>
+    /// Gives the keyboard to this visual, or else to the first one in it that Tab would reach. This is for what has several controls, such as a <see cref="Controls.Field"/> or a
+    /// page that is shown. A visual with a <see cref="FocusScope"/> gives it to the control that had it last.
+    /// </summary>
+    /// <returns>Whether one of them has the keyboard now. None can when this visual is not in a window or not visible, and before the next frame when a structure in it has no content yet.</returns>
+    public bool FocusFirst() => Window?.FocusFirst(this) == true;
+
+    /// <summary>
     /// Gets all events of the pointer until its button is released, also those outside of this visual, and takes them from the visual that has them. Who sets
     /// <see cref="PointerEvent.IsHandled"/> in <see cref="OnPointerPressed"/> has them already. This is for a visual that finds out later that the user means it, such as one that
     /// scrolls. It does nothing while no button is down.
