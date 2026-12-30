@@ -1,0 +1,9 @@
+{
+  "title": "practice.machine", "x-title": "Machine", "description": "A machine to practice with. Nothing real changes.", "type": "object",
+  "properties": {
+    "name": { "title": "Name", "description": "Other machines see this name", "type": "string", "x-format": "MachineName", "maxLength": 63, "default": "cedar" },
+    "timeZone": { "title": "Time zone", "description": "Empty for the universal time", "type": ["string", "null"], "x-format": "TimeZone", "maxLength": 64, "default": null },
+    "startsAlone": { "title": "Start after a power cut", "type": "boolean", "default": true }
+  },
+  "x-risk": "None"
+}

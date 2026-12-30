@@ -16,7 +16,11 @@ internal static class FieldSample
 
         return new Form(
             new Field("Name", new TextBox().Text(name)) { Help = "Other machines see this name" },
-            new Field("Port", TextBox.For<int>().Value(port).Validate(static port => port is > 0 and < 65536 ? null : "Use a number from 1 to 65535.")) { Help = "The server listens here" },
+            new Field("Port", TextBox.For<int>().Value(port).Validate(static port => port is > 0 and < 65536 ? null : "Use a number from 1 to 65535."))
+            {
+                Help = "The server listens here",
+                Action = new Button("Default").Click(() => port.Value = 5432),
+            },
             new Field("Network", new CheckBox("Share the library").IsOn(isShared))) { MaxWidth = 420 };
     }
 }

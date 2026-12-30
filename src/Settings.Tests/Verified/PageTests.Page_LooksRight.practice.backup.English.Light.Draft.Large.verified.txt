@@ -1,0 +1,23 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  Button "All pages"
+  Text ""
+  Button "Discard" (Disabled)
+  Button "Save" (Disabled)
+  ScrollArea
+    Text "Backup"
+    Text "Where a copy of the files goes."
+    Text "Changes count after Save"
+    TextBox "Server" = "" help "A name or an address"
+    Button "Bring the default back: Server" (Disabled)
+    TextBox "Account" = "" help "The account at the server"
+    Button "Bring the default back: Account" (Disabled)
+    PasswordBox "Password" = "" help "No password"
+    Button "Remove the password" (Disabled)
+    NumberBox "Keep for" = "30 days" = 30 in 1..3650
+      Text "days"
+    Button "Bring the default back: Keep for" (Disabled)

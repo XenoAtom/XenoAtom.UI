@@ -1,0 +1,29 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  TextBox "Find a setting" = "" help "Find a setting"
+  ScrollArea
+    Text "THIS COMPUTER"
+    ToggleButton "Look" = off
+    ToggleButton "Gallery" = off
+    Text "PRACTICE MACHINE"
+    ToggleButton "Machine" = on
+    ToggleButton "Network" = off
+    ToggleButton "Display" = off
+    ToggleButton "Backup" = off
+  Text "The settings cannot be read: The machine does not answer."
+  Button "Try again"
+  ScrollArea
+    Text "Machine"
+    Text "A machine to practice with. Nothing real changes."
+    Text "Changes count at once"
+    TextBox "Name" = "cedar" help "Other machines see this name"
+    Button "Bring the default back: Name" (Disabled)
+    TextBox "Time zone" = "" help "Empty for the universal time"
+    Button "Bring the default back: Time zone" (Disabled)
+    Switch "Start after a power cut" = on
+    Button "Bring the default back: Start after a power cut" (Disabled)
+  Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

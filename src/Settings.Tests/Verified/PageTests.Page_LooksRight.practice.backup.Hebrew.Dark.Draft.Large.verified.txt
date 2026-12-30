@@ -1,0 +1,23 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  Button "כל הדפים"
+  Text ""
+  Button "מחיקת השינויים" (Disabled)
+  Button "שמירה" (Disabled)
+  ScrollArea
+    Text "גיבוי"
+    Text "לאן נשמר עותק של הקבצים."
+    Text "שינויים חלים אחרי שמירה"
+    TextBox "שרת" = "" help "שם או כתובת"
+    Button "חזרה לברירת המחדל: שרת" (Disabled)
+    TextBox "חשבון" = "" help "החשבון בשרת"
+    Button "חזרה לברירת המחדל: חשבון" (Disabled)
+    PasswordBox "סיסמה" = "" help "אין סיסמה"
+    Button "הסרת הסיסמה" (Disabled)
+    NumberBox "שמירה למשך" = "30 ימים" = 30 in 1..3650
+      Text "ימים"
+    Button "חזרה לברירת המחדל: שמירה למשך" (Disabled)

@@ -1,0 +1,17 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  Button "All pages"
+  ScrollArea
+    Text "Machine"
+    Text "A machine to practice with. Nothing real changes."
+    Text "Changes count at once"
+    TextBox "Name" = "cedar" help "Other machines see this name"
+    Button "Bring the default back: Name" (Disabled)
+    TextBox "Time zone" = "" help "Empty for the universal time"
+    Button "Bring the default back: Time zone" (Disabled)
+    Switch "Start after a power cut" = on
+    Button "Bring the default back: Start after a power cut" (Disabled)
