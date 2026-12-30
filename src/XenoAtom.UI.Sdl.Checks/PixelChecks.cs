@@ -12,6 +12,9 @@ using XenoAtom.UI.Inspection;
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>How the pixels of the CPU come to the screen. On Wayland a window has several images, and each frame draws only what is old in the next one.</summary>
+/// <remarks>
+/// Weston puts a new window at a random place where all of it can be seen, and leaves it there when it grows. So each window starts as large as all that the check looks for.
+/// </remarks>
 internal static class PixelChecks
 {
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("wayland-screen", ShowsEachFrame), ("wayland-popup", ShowsAPopup), ("cpu-memory", DrawsWithoutAllocations)];
@@ -21,7 +24,7 @@ internal static class PixelChecks
         var text = new State<string>("first");
         var margin = new State<double>(0);
         var content = new VStack(new TextBlock(() => text.Value).Margin(() => new InsetsF64(margin.Value, 0, 0, 0)), new Button("Go")).Padding(16);
-        CheckRun.Start(options, () => new Window("Screen") { Width = 320, Height = 160, Content = content }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Screen") { Width = 401, Height = 233, Content = content }, async (run, window) =>
         {
             RequireWayland(run);
             await IsOnTheScreen(run, window, window, "first");
@@ -41,7 +44,7 @@ internal static class PixelChecks
             }
 
             await IsOnTheScreen(run, window, window, "fast");
-            foreach (var size in new[] { new SizeF64(401, 233), new SizeF64(250, 120), new SizeF64(320, 160) })
+            foreach (var size in new[] { new SizeF64(320, 160), new SizeF64(250, 120), new SizeF64(401, 233) })
             {
                 window.Resize(size);
                 await run.Until(() => window.Size == size, $"{size}");
@@ -55,10 +58,15 @@ internal static class PixelChecks
     private static void ShowsAPopup(CheckOptions options)
     {
         var button = new Button("Menu");
-        CheckRun.Start(options, () => new Window("Popup") { Width = 240, Height = 100, Content = new VStack(button).Padding(16) }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Popup") { Width = 300, Height = 300, Content = new VStack(button).Padding(16) }, async (run, window) =>
         {
             RequireWayland(run);
             PopupChecks.RequirePopups(window);
+
+            // The popup and its shadow are then over the desktop, and still on the screen.
+            var size = new SizeF64(150, 100);
+            window.Resize(size);
+            await run.Until(() => window.Size == size);
             var layer = new Layer { Content = new Plate(new Button("Item")) { Height = 200, Width = 160 }, Anchor = button, Shadow = new() { Color = Color.Parse("#000000"), Blur = 12, Offset = new SizeF64(0, 4) }, ShadowRadius = 8 };
             for (var i = 0; i < 2; i++)
             {
