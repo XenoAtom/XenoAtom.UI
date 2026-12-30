@@ -244,10 +244,11 @@ public sealed partial class Window : Visual
     }
 
     /// <summary>The theme or the skin is another one, here or in a part of the window. With <see cref="Theme.AnimatesControls"/> the look from before fades.</summary>
+    /// <remarks>It fades over the whole window. So the window has to want it too: what answers at once beside the part would be covered.</remarks>
     /// <param name="scope">What has another one, or <see langword="null"/> when it is in no window.</param>
     internal void FadeLook(StyleScope? scope)
     {
-        if (scope?.Theme is { AnimatesControls: true } theme)
+        if (scope?.Theme is { AnimatesControls: true } theme && Scope is { Theme.AnimatesControls: true })
         {
             Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(theme.Tempo));
 

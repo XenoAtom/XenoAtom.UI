@@ -299,7 +299,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     {
         // Two fingers on a touch pad mean what is around.
         var scroll = e.Scroll;
-        if (scroll.Y == 0 || !IsScrollTarget || !(scroll.Source == ScrollSource.Wheel || (scroll.Source == ScrollSource.Unknown && Math.Floor(scroll.Y) == scroll.Y)))
+        if (scroll.Y == 0 || !IsScrollTarget || !scroll.HasSteps)
         {
             return;
         }
