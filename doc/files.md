@@ -74,7 +74,7 @@ Application.Run(Desktop.Default.WithSingleProcess(), new ApplicationInfo { AppId
 - **macOS** tells a bundle which files to open, with or without `WithSingleProcess`. The bundle names its kinds of files in `CFBundleDocumentTypes`.
 - **Windows and Linux** start another process for each file. With `WithSingleProcess()` this one gives its files to the first one and ends, and without it, it is an app of its own. The app needs an `AppId`.
 - Each user has a process of their own, and on Windows each session.
-- When the first process does not answer for three seconds, the second one runs too.
+- When the first process has no time for the files within three seconds, the second one runs too and opens them, and the first one does not.
 - With Wayland, the desktop decides whether the window may come to the front. It can also only mark it.
 
 In a test, `app.System.Open("/tmp/a.txt")` opens a file with the app.
