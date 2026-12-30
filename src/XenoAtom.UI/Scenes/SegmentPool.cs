@@ -24,20 +24,26 @@ internal sealed class SegmentPool
     private const int MaxWaste = 2;
     private const long MinFreeSize = 64 * 1024;
 
+    // About a second of a window that changes in each frame.
+    private const int ScenesOfPeak = 64;
+
     // A state cuts a picture into up to five, so the next one that is the same can be some places further.
     private const int MaxSkipped = 8;
 
-    private readonly UnsafeList<Segment>[] _free = new UnsafeList<Segment>[ClassCount];
+    private readonly SizeClass[] _classes = new SizeClass[ClassCount];
 
     // What the group that is recorded had before, and the first one of it that can come next.
     private UnsafeList<Segment> _last = new();
     private int _nextLast;
 
+    // Since the last count of what was in use together.
+    private int _scenes;
+
     public SegmentPool()
     {
-        foreach (ref var segments in _free.AsSpan())
+        foreach (ref var sizeClass in _classes.AsSpan())
         {
-            segments = new UnsafeList<Segment>();
+            sizeClass.Free = new UnsafeList<Segment>();
         }
     }
 
@@ -123,19 +129,50 @@ internal sealed class SegmentPool
         var size = EmptySize + segment.Room;
         UsedSize -= size;
         FreeSize += size;
-        _free[GetClass(segment.Room)].Push(segment);
+        ref var sizeClass = ref _classes[GetClass(segment.Room)];
+        sizeClass.Used--;
+        sizeClass.Free.Push(segment);
+        GiveBack();
+    }
 
-        // As much as is in use can all be needed again, such as for another theme. More is left to the garbage collector, the largest first: a window that was
-        // full of text once must not keep its memory.
-        for (var i = ClassCount - 1; i >= 0 && FreeSize > Math.Max(MinFreeSize, UsedSize);)
+    /// <summary>The window has made a scene. After some of them, what was in use long ago does not count any more.</summary>
+    public void EndScene()
+    {
+        if (++_scenes < ScenesOfPeak)
         {
-            if (_free[i].Count == 0)
+            return;
+        }
+
+        _scenes = 0;
+        foreach (ref var sizeClass in _classes.AsSpan())
+        {
+            (sizeClass.LastPeak, sizeClass.Peak) = (sizeClass.Peak, sizeClass.Used);
+        }
+
+        GiveBack();
+    }
+
+    /// <summary>
+    /// Leaves to the garbage collector what is not needed again soon, the largest first: a window that was full of text once must not keep its memory.
+    /// </summary>
+    /// <remarks>
+    /// As much as is in use can always be needed again, such as for another theme. And so can what was in use together in the last scenes: the groups and several scenes have pictures at the
+    /// same time. When all pictures change in some frames, there are three or four times as many as in a window at rest, and the next such frames need them again. This counts for each
+    /// size alone, so that the small pictures of the frames between do not take the place of large ones.
+    /// </remarks>
+    private void GiveBack()
+    {
+        var most = Math.Max(MinFreeSize, UsedSize);
+        for (var i = ClassCount - 1; i >= 0 && FreeSize > most;)
+        {
+            ref var sizeClass = ref _classes[i];
+            if (sizeClass.Free.Count <= Math.Max(sizeClass.Peak, sizeClass.LastPeak) - sizeClass.Used)
             {
                 i--;
                 continue;
             }
 
-            FreeSize -= EmptySize + _free[i].Pop().Room;
+            FreeSize -= EmptySize + sizeClass.Free.Pop().Room;
         }
     }
 
@@ -144,10 +181,12 @@ internal sealed class SegmentPool
     {
         for (var i = Math.Min(largest, ClassCount - 1); i >= smallest; i--)
         {
-            if (_free[i].Count > 0)
+            ref var sizeClass = ref _classes[i];
+            if (sizeClass.Free.Count > 0)
             {
-                var segment = _free[i].Pop();
+                var segment = sizeClass.Free.Pop();
                 segment.AddUse();
+                sizeClass.Use();
                 FreeSize -= EmptySize + segment.Room;
                 UsedSize += EmptySize + segment.Room;
                 return segment;
@@ -161,6 +200,7 @@ internal sealed class SegmentPool
     {
         var segment = new Segment(this);
         segment.AddUse();
+        _classes[0].Use();
         UsedSize += EmptySize;
         return segment;
     }
@@ -171,9 +211,25 @@ internal sealed class SegmentPool
         if (used > segment.Room)
         {
             UsedSize += used - segment.Room;
+            _classes[GetClass(segment.Room)].Used--;
+            _classes[GetClass(used)].Use();
             segment.Room = used;
         }
     }
 
     private static int GetClass(long bytes) => bytes < MinClassSize ? 0 : Math.Min(BitOperations.Log2((ulong)bytes / MinClassSize) + 1, ClassCount - 1);
+
+    /// <summary>The segments that have about the same room.</summary>
+    private struct SizeClass
+    {
+        public UnsafeList<Segment> Free;
+
+        public int Used;
+
+        // The most that were in use at the same time: since the last count of the scenes, and in the scenes before it.
+        public int Peak;
+        public int LastPeak;
+
+        public void Use() => Peak = Math.Max(Peak, ++Used);
+    }
 }

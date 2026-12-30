@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -47,6 +48,8 @@ public sealed class ExploreControlsTests
         var next = 12;
         var log = new TextBlock();
         var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
+        var lines = new LogDocument();
+        LogViewTests.AddLines(lines, 30);
         var isOn = new State<bool>(false);
         var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
@@ -126,6 +129,14 @@ public sealed class ExploreControlsTests
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
+                new HStack(
+                    new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
+                    new Button("Clear the log").Click(lines.Clear),
+                    new LogView(lines) { Name = "Lines", SearchText = "1", Width = 220, Height = 100 }.Wrapping(() => count.Value % 2 == 0 ? TextWrapping.NoWrap : TextWrapping.Wrap).Filter(() =>
+                    {
+                        var rest = count.Value % 3;
+                        return line => line.Number % 3 != rest;
+                    })) { Spacing = 6 },
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,

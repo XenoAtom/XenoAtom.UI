@@ -49,6 +49,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<ListRow> GetListRow(ListRow row) => DraftListRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<LogBar> GetLogBar(LogBar bar) => DraftLogBar.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<LogRow> GetLogRow(LogRow row) => DraftLogRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
 
     /// <inheritdoc/>

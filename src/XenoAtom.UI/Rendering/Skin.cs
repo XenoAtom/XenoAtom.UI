@@ -135,6 +135,21 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ListRow> GetListRow(ListRow row) => TimbreListRow.Default;
 
+    /// <summary>Gets what draws the bar of a log that says how many new lines there are.</summary>
+    /// <param name="bar">The bar.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LogBar> GetLogBar(LogBar bar) => TimbreLogBar.Default;
+
+    /// <summary>Gets what draws a line of a log.</summary>
+    /// <param name="row">The line.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LogRow> GetLogRow(LogRow row) => TimbreLogRow.Default;
+
+    /// <summary>Gets what draws a log, without its lines.</summary>
+    /// <param name="log">The log.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LogView> GetLogView(LogView log) => TimbreLogView.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>

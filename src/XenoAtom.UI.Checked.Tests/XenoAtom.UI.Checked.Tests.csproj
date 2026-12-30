@@ -37,6 +37,8 @@
   <ItemGroup>
     <PackageReference Include="MSTest" />
     <PackageReference Include="Verify" />
+    <!-- The escape sequences of a log are compared with it. -->
+    <PackageReference Include="XenoAtom.Ansi" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />

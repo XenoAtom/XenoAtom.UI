@@ -28,6 +28,7 @@ internal static class Memory
         ("`Image` without a file", static () => new Image { Width = 40, Height = 30 }),
         ("`Lamp`", static () => new Lamp("Ready", LampState.Ok)),
         ("`Link`", static () => new Link("Guide", s_address)),
+        ("`LogView` with 3 lines", static () => new LogView(CreateLog()) { Height = 60 }),
         ("`NumberBox`", static () => new NumberBox<int>()),
         ("`PasswordBox`", static () => new PasswordBox()),
         ("`Plate` with nothing in it", static () => new Plate()),
@@ -45,6 +46,13 @@ internal static class Memory
         ("`TitleBar`", static () => new TitleBar()),
         ("`ToggleButton`", static () => new ToggleButton("Stop")),
     ];
+
+    private static LogDocument CreateLog()
+    {
+        var log = new LogDocument();
+        log.Add("One\nTwo\nThree");
+        return log;
+    }
 
     /// <summary>Writes a table: what one visual takes, in a stack with 1,000 of them.</summary>
     public static void Run()
