@@ -130,7 +130,15 @@ public sealed partial class MenuBarItem : Control
     }
 
     /// <inheritdoc/>
-    protected override void OnDetached() => (Bar, Menu.Host) = (null, null);
+    protected override void OnDetached()
+    {
+        (Bar, Menu.Host) = (null, null);
+        if (ReferenceEquals(Menu.Parent, this))
+        {
+            // The next window can have no menu bar of the system, and then the menu opens there.
+            RemoveChild(Menu);
+        }
+    }
 
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
@@ -167,8 +175,8 @@ public sealed partial class MenuBarItem : Control
 
         e.IsHandled = true;
 
-        // A finger can still begin to scroll what is around it.
-        if (e.Kind != PointerKind.Touch)
+        // A finger can still begin to scroll what is around it, but not while a menu is open.
+        if (e.Kind != PointerKind.Touch || Bar is { IsOpen: true })
         {
             Bar?.Open(this, isByKey: false);
         }
@@ -184,13 +192,14 @@ public sealed partial class MenuBarItem : Control
         }
 
         e.IsHandled = true;
-        if (FindMenu(e.Source) is { } menu)
+        if (Menu.Find(e.Source) is { } menu)
         {
             menu.OnPointerMoved(ref e);
         }
-        else
+        else if (Bar is { IsOpen: true } bar)
         {
-            Bar?.OnPointerOutside(e.Position);
+            // Otherwise Escape has ended it.
+            bar.OnPointerOutside(e.Position);
         }
     }
 
@@ -205,12 +214,12 @@ public sealed partial class MenuBarItem : Control
         e.IsHandled = true;
         if (e.Kind == PointerKind.Touch)
         {
-            if (e.IsInside)
+            if (e.IsInside && !IsOpen)
             {
                 Bar?.Open(this, isByKey: false);
             }
         }
-        else if (e.IsDragging && FindMenu(e.Source) is { } menu)
+        else if (e.IsDragging && Menu.Find(e.Source) is { } menu)
         {
             menu.OnPointerReleased(ref e);
         }
@@ -232,18 +241,11 @@ public sealed partial class MenuBarItem : Control
     }
 
     /// <inheritdoc/>
+    internal override Visual? FocusHeir => Bar?.GetHeir();
+
+    /// <inheritdoc/>
     internal override void OnFocusGot() => Bar?.UpdateLetters();
 
     /// <inheritdoc/>
     protected internal override void OnFocusLost() => Bar?.UpdateLetters();
-
-    private static Menu? FindMenu(Visual? visual)
-    {
-        while (visual is not (null or Controls.Menu))
-        {
-            visual = visual.PlaceParent;
-        }
-
-        return visual as Menu;
-    }
 }

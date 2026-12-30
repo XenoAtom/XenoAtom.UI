@@ -1,0 +1,254 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI;
+
+/// <summary>
+/// The last values of something that changes all the time, such as the load of a processor. Any thread adds to it, and a <see cref="Scope"/> or a <see cref="Sparkline"/> shows it.
+/// </summary>
+/// <remarks>
+/// <code>
+/// var load = new LiveHistory(TimeSpan.FromSeconds(1), 60);        // The last minute
+///
+/// load.Add(sample);                                               // On any thread, as often as values come
+///
+/// new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = load }
+/// new TextBlock(() =&gt; $"{load.Value:0.0}")
+/// </code>
+/// <para>
+/// It keeps one value for each <see cref="Interval"/>, and the mean of those that come more often. The app hears only of the ones that it keeps, and only while somebody shows them.
+/// It allocates nothing after its creation.
+/// </para>
+/// <para>What reads it on the UI thread follows it, as with a <see cref="LiveState{T}"/>.</para>
+/// </remarks>
+public sealed class LiveHistory
+{
+    private readonly LiveState<long> _version = new(0);
+    private readonly Lock _lock = new();
+
+    // The rest is used under the lock. The clock of the application takes the place of one that nobody has given.
+    private TimeProvider _timeProvider;
+    private bool _isClockSure;
+
+    // The points are a ring.
+    private readonly HistoryPoint[] _points;
+    private int _start;
+    private int _count;
+    private long _added;
+    private double _value = double.NaN;
+
+    // What has come since the last point, and when the last point and the last value have come.
+    private double _sum;
+    private int _summed;
+    private TimeSpan? _lastPoint;
+    private TimeSpan _lastValue;
+
+    /// <summary>Initializes a new instance of the <see cref="LiveHistory"/> class, with the clock of the application that runs on this thread, or else of the first one that shows it.</summary>
+    /// <param name="interval">The time between two values that it keeps.</param>
+    /// <param name="count">How many values it keeps.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive, or <paramref name="count"/> is less than 2.</exception>
+    public LiveHistory(TimeSpan interval, int count)
+        : this(interval, count, Application.CurrentOrNull?.TimeProvider ?? TimeProvider.System) => _isClockSure = Application.CurrentOrNull is not null;
+
+    /// <summary>Initializes a new instance of the <see cref="LiveHistory"/> class.</summary>
+    /// <param name="interval">The time between two values that it keeps.</param>
+    /// <param name="count">How many values it keeps.</param>
+    /// <param name="timeProvider">The clock. It has to be the one of the application that shows the values: <see cref="ApplicationInfo.TimeProvider"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive, or <paramref name="count"/> is less than 2.</exception>
+    public LiveHistory(TimeSpan interval, int count, TimeProvider timeProvider)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 2);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        (Interval, Count, _timeProvider, _isClockSure) = (interval, count, timeProvider, true);
+
+        // A value can come a little early, and what leaves the display at one side is still needed for a moment.
+        _points = new HistoryPoint[count + (count / 8) + 8];
+    }
+
+    /// <summary>Gets the time between two values that it keeps.</summary>
+    public TimeSpan Interval { get; }
+
+    /// <summary>Gets how many values it keeps.</summary>
+    public int Count { get; }
+
+    /// <summary>Gets the time from the first value to the last one.</summary>
+    public TimeSpan Span => Interval * (Count - 1);
+
+    /// <summary>Gets the number of values that <see cref="CopyTo"/> can give at most. It is a little more than <see cref="Count"/>.</summary>
+    public int Capacity => _points.Length;
+
+    /// <summary>
+    /// Gets the last value that somebody has added, or <see cref="double.NaN"/> before the first one. It does not change more often than once in an <see cref="Interval"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
+    public double Value
+    {
+        get
+        {
+            _ = Version;
+            lock (_lock)
+            {
+                return _value;
+            }
+        }
+    }
+
+    /// <summary>Gets the number of values that it has got until now. A run that reads it runs again with the next one.</summary>
+    internal long Version => _version.Value;
+
+    /// <summary>Gets the same number, and nothing hears of the next one.</summary>
+    internal long PeekVersion() => _version.Peek();
+
+    /// <summary>Gets how long a value counts when no other one comes: four intervals. After this there is no signal.</summary>
+    internal TimeSpan Patience => 4 * Interval;
+
+    private TimeSpan Now => ApplicationInfo.GetTime(_timeProvider);
+
+    /// <summary>Adds a value. Any thread can call it.</summary>
+    /// <param name="value">The value. One that is no finite number says that there is none, and the curve has a gap.</param>
+    public void Add(double value)
+    {
+        long version;
+        lock (_lock)
+        {
+            if (double.IsFinite(value))
+            {
+                _sum += value;
+                _summed++;
+            }
+
+            // The value that is the nearest to the interval counts, so a source with the same interval that is a little early skips none. It is never much too early, because there
+            // would be too many for the time that they have to fill.
+            var now = Now;
+            var step = now - _lastValue;
+            _lastValue = now;
+            if (_lastPoint is { } last && (now - last < Interval * .9 || now - last < Interval - (step / 2)))
+            {
+                return;
+            }
+
+            _lastPoint = now;
+            _value = value;
+            Append(new HistoryPoint(now, _summed > 0 ? _sum / _summed : double.NaN));
+            version = _added;
+        }
+
+        _version.Set(version);
+    }
+
+    /// <summary>Takes other values in the place of all, as if they had come until now, one after each <see cref="Interval"/>. Any thread can call it.</summary>
+    /// <param name="values">The values, the oldest one first. Only the last ones have room.</param>
+    public void Fill(ReadOnlySpan<double> values)
+    {
+        long version;
+        lock (_lock)
+        {
+            var now = Now;
+            (_start, _count, _lastPoint, _lastValue) = (0, 0, values.IsEmpty ? null : now, now);
+            values = values[Math.Max(0, values.Length - _points.Length)..];
+            for (var i = 0; i < values.Length; i++)
+            {
+                Append(new HistoryPoint(now - (Interval * (values.Length - 1 - i)), double.IsFinite(values[i]) ? values[i] : double.NaN));
+            }
+
+            _value = values.IsEmpty ? double.NaN : values[^1];
+            version = ++_added;
+        }
+
+        _version.Set(version);
+    }
+
+    /// <summary>Copies the values.</summary>
+    /// <param name="destination">Gets them, the oldest one first. When it has less room than <see cref="Capacity"/>, it gets only the last ones.</param>
+    /// <returns>The number of values.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
+    public int CopyTo(Span<HistoryPoint> destination)
+    {
+        _ = Version;
+        lock (_lock)
+        {
+            var count = Math.Min(_count, destination.Length);
+            var first = (_start + _count - count) % _points.Length;
+            var length = Math.Min(count, _points.Length - first);
+            _points.AsSpan(first, length).CopyTo(destination);
+            _points.AsSpan(0, count - length).CopyTo(destination[length..]);
+            return count;
+        }
+    }
+
+    /// <summary>Gets to which side the values go: it compares the mean of the last tenth of them with the one of the tenth before.</summary>
+    /// <param name="tolerance">How much the mean can change while the value still counts as steady.</param>
+    /// <returns>The side, or <see cref="ValueTrend.None"/> when there are not enough values.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
+    public ValueTrend GetTrend(double tolerance)
+    {
+        _ = Version;
+        lock (_lock)
+        {
+            var length = Math.Max(2, Count / 10);
+            if (_count < 2 * length)
+            {
+                return ValueTrend.None;
+            }
+
+            // Without a value somewhere, the sum is none either.
+            var change = 0d;
+            for (var i = 1; i <= length; i++)
+            {
+                change += (GetPoint(_count - i).Value / length) - (GetPoint(_count - length - i).Value / length);
+            }
+
+            return !double.IsFinite(change) ? ValueTrend.None : change > tolerance ? ValueTrend.Rising : change < -tolerance ? ValueTrend.Falling : ValueTrend.Steady;
+        }
+    }
+
+    /// <summary>Takes the clock of an application that shows the values, when nobody has given another one. Two clocks have nothing in common, so the last value counts as one of now.</summary>
+    internal void UseClock(TimeProvider timeProvider)
+    {
+        lock (_lock)
+        {
+            if (!_isClockSure && timeProvider != _timeProvider)
+            {
+                var shift = ApplicationInfo.GetTime(timeProvider) - _lastValue;
+                foreach (ref var point in _points.AsSpan())
+                {
+                    point = point with { Time = point.Time + shift };
+                }
+
+                (_timeProvider, _lastPoint, _lastValue) = (timeProvider, _lastPoint + shift, _lastValue + shift);
+            }
+
+            _isClockSure = true;
+        }
+    }
+
+    /// <summary>Gets when the last value has come. It is <see langword="null"/> before the first one, and when the last one says that there is none.</summary>
+    internal TimeSpan? GetLastTime()
+    {
+        lock (_lock)
+        {
+            return _count > 0 && GetPoint(_count - 1) is var last && !double.IsNaN(last.Value) ? last.Time : null;
+        }
+    }
+
+    private HistoryPoint GetPoint(int index) => _points[(_start + index) % _points.Length];
+
+    private void Append(HistoryPoint point)
+    {
+        if (_count == _points.Length)
+        {
+            _start = (_start + 1) % _points.Length;
+            _count--;
+        }
+
+        _points[(_start + _count++) % _points.Length] = point;
+        (_sum, _summed) = (0, 0);
+        _added++;
+    }
+}

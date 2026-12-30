@@ -1,0 +1,413 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Collections;
+using System.Globalization;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>Documents side by side, of which one is open. The user closes them, brings them into another order, and finds those that have no room in a menu.</summary>
+/// <remarks>
+/// <code>
+/// var tabs = new TabView(
+///     new Tab("Program.cs", () => new Editor(program)) { Icon = Icons.Code },
+///     new Tab("Theme.cs", () => new Editor(theme)) { Icon = Icons.Code });
+/// </code>
+/// <para>
+/// Only the content of the open tab is in the tree. That of a hidden one stays in memory, and nothing in it runs. When a tab opens, the keyboard goes to the control in it that
+/// had it last.
+/// </para>
+/// <para>
+/// Ctrl+Tab and Ctrl+PageDown go to the next tab from everywhere in the view, and Ctrl+W closes the open one. On the tabs the arrows go from one to the next, and Delete closes one.
+/// </para>
+/// </remarks>
+public sealed partial class TabView : Control
+{
+    private readonly OverflowRow _row;
+    private readonly TabBody _body;
+    private readonly Button _more;
+    private readonly Menu _menu = new();
+    private readonly TabList _tabs;
+
+    // Whether somebody has opened a tab. Only then it outlives a hot reload: else it is the one of the new code.
+    private bool _isUsed;
+
+    // The tab that the pointer holds, where it was taken, and its place before.
+    private Tab? _held;
+    private double _grip;
+    private int _heldFrom;
+
+    /// <summary>Initializes a new instance of the <see cref="TabView"/> class.</summary>
+    /// <param name="tabs">The tabs. The first one is open.</param>
+    /// <exception cref="ArgumentNullException">One of them is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">One of them is in a visual already.</exception>
+    public TabView(params ReadOnlySpan<Tab> tabs)
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+        _more = new Button(new HStack(new TextBlock().Text(() => $"+{GetHiddenCount()}"), new Icon(Icons.ChevronDown)) { Spacing = 2 }) { Kind = ButtonKind.Quiet, IsTool = true }
+            .Name(() => UIStrings.Of(this).AllTabs);
+        _more.Clicked += (_, _) => OpenList();
+        AddChild(_row = new OverflowRow(_more) { Spacing = 2, Role = Role.TabList, GetImportance = tab => ReferenceEquals(tab, SelectedTab) ? int.MaxValue : 0 });
+        AddChild(_body = new TabBody(this));
+        _tabs = new TabList(_row);
+        AddCommand(static words => words.NextTab, () => OpenNext(1), new KeyGesture(Key.Tab, KeyModifiers.Control), HasSeveral, isRepeatable: true);
+        AddCommand(static words => words.PreviousTab, () => OpenNext(-1), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), HasSeveral, isRepeatable: true);
+        AddCommand(static words => words.CloseTab, () => OpenTab?.RequestClose(), KeyGesture.Primary(Key.W), () => OpenTab is { CanBeClosed: true });
+        foreach (var tab in tabs)
+        {
+            Add(tab);
+        }
+    }
+
+    /// <summary>Called when somebody has opened another tab, and not when the app sets <see cref="SelectedTab"/>.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? SelectionChanged;
+
+    /// <summary>Gets the tabs in their order. A function that reads them runs again when it changes.</summary>
+    public IReadOnlyList<Tab> Tabs => _tabs;
+
+    /// <summary>Gets or sets the open tab. The first tab that is added is open, and after the open one is closed, the next one is.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial Tab? SelectedTab { get; set; }
+
+    /// <summary>Gets or sets whether the user can close tabs. By default <see langword="true"/>. See also <see cref="Tab.CanClose"/>.</summary>
+    [Bindable]
+    public partial bool CanCloseTabs { get; set; } = true;
+
+    /// <summary>Gets or sets whether the user can move tabs with the pointer. By default <see langword="true"/>.</summary>
+    [Bindable]
+    public partial bool CanMoveTabs { get; set; } = true;
+
+    /// <summary>Gets or sets the space between the edge of the plate and the content. By default 12.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial InsetsF64 Padding { get; set; } = new InsetsF64(12);
+
+    /// <summary>Gets the visual with the tabs. A renderer gives it its place and draws it.</summary>
+    public Visual TabsPart => _row;
+
+    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it.</summary>
+    public Visual ContentPart => _body;
+
+    /// <summary>Gets <see cref="SelectedTab"/> when it is in this view, or <see langword="null"/>.</summary>
+    internal Tab? OpenTab => SelectedTab is { } tab && ReferenceEquals(tab.View, this) ? tab : null;
+
+    /// <summary>Adds a tab at the end. The first one is open.</summary>
+    /// <param name="tab">The tab.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="tab"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="tab"/> is in a visual already.</exception>
+    public void Add(Tab tab) => Insert(_tabs.UntrackedCount, tab);
+
+    /// <summary>Adds a tab at a place among the others.</summary>
+    /// <param name="index">The place.</param>
+    /// <param name="tab">The tab.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="tab"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or greater than the number of tabs.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="tab"/> is in a visual already.</exception>
+    public void Insert(int index, Tab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)_tabs.UntrackedCount, nameof(index));
+        _row.Insert(index, tab);
+        tab.View = this;
+        if (Bind.SelectedTab.Peek() is null)
+        {
+            Choose(tab);
+        }
+    }
+
+    /// <summary>Takes a tab away without a question. When it was the open one, the next one is.</summary>
+    /// <param name="tab">The tab.</param>
+    /// <returns>Whether it was in this view.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="tab"/> is <see langword="null"/>.</exception>
+    public bool Remove(Tab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        if (!ReferenceEquals(tab.Bind.View.Peek(), this))
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(_held, tab))
+        {
+            EndDrag();
+        }
+
+        var hadKeyboard = tab.Bind.IsFocused.Peek();
+        if (ReferenceEquals(Bind.SelectedTab.Peek(), tab))
+        {
+            var index = _row.UntrackedItems.IndexOf(tab);
+            Choose(FindUsable(index + 1, 1, wraps: false) ?? FindUsable(index - 1, -1, wraps: false));
+        }
+
+        _body.Release(tab);
+        tab.View = null;
+        _row.Remove(tab);
+        if (hadKeyboard && Bind.SelectedTab.Peek() is { } next)
+        {
+            FocusTab(next);
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetTabView(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Group;
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        if (e is { Key: Key.PageDown or Key.PageUp, Modifiers: KeyModifiers.Control } && HasSeveral())
+        {
+            e.IsHandled = true;
+            OpenNext(e.Key == Key.PageDown ? 1 : -1);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        if (old is TabView { _isUsed: true } view && view.IndexOf(view.SelectedTab) is >= 0 and var index && index < _tabs.UntrackedCount && _tabs.Get(index) is var tab && tab.Text == view.SelectedTab!.Text)
+        {
+            _isUsed = true;
+            Choose(tab);
+        }
+    }
+
+    /// <summary>Gets the place of a tab among the others, or -1.</summary>
+    internal int IndexOf(Tab? tab) => tab is null ? -1 : _row.Items.IndexOf(tab);
+
+    /// <summary>Opens a tab as the user does.</summary>
+    /// <param name="tab">The tab.</param>
+    /// <param name="takesFocus">Whether the keyboard goes into its content.</param>
+    internal void Open(Tab tab, bool takesFocus)
+    {
+        if (!ReferenceEquals(tab.Bind.View.Peek(), this) || !tab.IsEffectivelyEnabled)
+        {
+            return;
+        }
+
+        var isOther = !ReferenceEquals(tab, Bind.SelectedTab.Peek());
+        if (isOther)
+        {
+            _isUsed = true;
+            Choose(tab);
+        }
+
+        if (takesFocus && ReferenceEquals(tab, Bind.SelectedTab.Peek()))
+        {
+            _body.TakeFocus();
+        }
+
+        if (isOther)
+        {
+            Raise(SelectionChangedEvent);
+        }
+    }
+
+    /// <summary>Gives the keyboard to a tab, or to the button with the list when no tab has room.</summary>
+    internal void FocusTab(Tab tab)
+    {
+        if (!tab.Focus())
+        {
+            _more.Focus();
+        }
+    }
+
+    /// <summary>A key comes to a tab.</summary>
+    internal void OnTabKey(Tab tab, ref KeyEvent e)
+    {
+        if (e.Modifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        if (_held is not null)
+        {
+            // The hand has the tab. Only Escape means it.
+            if (e.Key == Key.Escape)
+            {
+                e.IsHandled = true;
+                CancelDrag();
+            }
+
+            return;
+        }
+
+        var (forth, back) = IsRightToLeft ? (Key.Left, Key.Right) : (Key.Right, Key.Left);
+        var index = _row.UntrackedItems.IndexOf(tab);
+        var next = e.Key == forth ? FindUsable(index + 1, 1, wraps: true)
+            : e.Key == back ? FindUsable(index - 1, -1, wraps: true)
+            : e.Key == Key.Home ? FindUsable(0, 1, wraps: false)
+            : e.Key == Key.End ? FindUsable(_tabs.UntrackedCount - 1, -1, wraps: false)
+            : null;
+        if (next is not null)
+        {
+            e.IsHandled = true;
+            Open(next, takesFocus: false);
+            if (ReferenceEquals(next, Bind.SelectedTab.Peek()))
+            {
+                FocusTab(next);
+            }
+        }
+        else if (e.Key is Key.Enter or Key.Space)
+        {
+            e.IsHandled = true;
+            Open(tab, takesFocus: true);
+        }
+        else if (e.Key == Key.Delete && tab.CanBeClosed)
+        {
+            e.IsHandled = true;
+            tab.RequestClose();
+        }
+    }
+
+    /// <summary>Gets whether the pointer holds a tab.</summary>
+    internal bool IsHeld(Tab tab) => ReferenceEquals(_held, tab);
+
+    /// <summary>The pointer has taken a tab.</summary>
+    /// <param name="tab">The tab.</param>
+    /// <param name="grip">Where it was taken, from its left side.</param>
+    internal void BeginDrag(Tab tab, double grip) => (_held, _grip, _heldFrom) = (tab, grip, _row.UntrackedItems.IndexOf(tab));
+
+    /// <summary>The pointer moves the tab that it holds.</summary>
+    /// <param name="pointer">Where the pointer is, from the left side of the row.</param>
+    internal void Drag(double pointer)
+    {
+        if (_held is not { } tab || !Bind.CanMoveTabs.Peek())
+        {
+            return;
+        }
+
+        var width = tab.Bind.Size.Peek().Width;
+        var left = pointer - _grip;
+        tab.IsDragged = true;
+        _row.MoveHeld(tab, Bind.IsRightToLeft.Peek() ? _row.Bind.Size.Peek().Width - left - width : left);
+    }
+
+    /// <summary>The pointer lets the tab go, which goes to its place.</summary>
+    internal void EndDrag()
+    {
+        if (_held is { } tab)
+        {
+            _held = null;
+            tab.IsDragged = false;
+            _row.Held = null;
+        }
+    }
+
+    /// <summary>The user does not want to move the tab any more.</summary>
+    internal void CancelDrag()
+    {
+        if (_held is { } tab)
+        {
+            var isMoved = tab.Bind.IsDragged.Peek();
+            EndDrag();
+            if (isMoved)
+            {
+                _row.Move(_row.UntrackedItems.IndexOf(tab), Math.Min(_heldFrom, _tabs.UntrackedCount - 1));
+            }
+        }
+    }
+
+    private void AddCommand(Func<UIStrings, string> getText, Action execute, KeyGesture gesture, Func<bool> canExecute, bool isRepeatable = false)
+    {
+        var command = new Command(getText(UIStrings.English), execute) { Gesture = gesture, IsRepeatable = isRepeatable, IsDefault = true, CanExecute = canExecute };
+        command.Bind.Text.BindTo(new Computed<string>(() => getText(UIStrings.Of(this))));
+        Commands.Add(command);
+    }
+
+    private bool HasSeveral() => Tabs.Count > 1;
+
+    /// <summary>Makes a tab the open one, unless only the app can.</summary>
+    private void Choose(Tab? tab)
+    {
+        if (((Binding)Bind.SelectedTab).CanBeWritten())
+        {
+            SelectedTab = tab;
+        }
+    }
+
+    private void OpenNext(int step)
+    {
+        if (FindUsable(_row.UntrackedItems.IndexOf(Bind.SelectedTab.Peek()!) + step, step, wraps: true) is { } tab)
+        {
+            // The keyboard can go to a tab, and these keys alone do not show where it is.
+            Window?.ShowFocus();
+            Open(tab, takesFocus: true);
+        }
+    }
+
+    /// <summary>Finds the first tab on a way that can be opened, also one that has no room.</summary>
+    private Tab? FindUsable(int index, int step, bool wraps)
+    {
+        using var untracked = Run.Untracked();
+        var count = _tabs.UntrackedCount;
+        for (var i = 0; i < count; i++, index += step)
+        {
+            if (!wraps && (index < 0 || index >= count))
+            {
+                return null;
+            }
+
+            index = (index + count) % count;
+            if (_tabs.Get(index) is { IsVisible: true, IsEffectivelyEnabled: true } tab)
+            {
+                return tab;
+            }
+        }
+
+        return null;
+    }
+
+    private string GetHiddenCount() => _row.LeftOutCount.ToString("N0", CultureInfo.CurrentCulture);
+
+    private void OpenList()
+    {
+        _menu.Clear();
+        foreach (var tab in Tabs)
+        {
+            if (tab.IsVisible)
+            {
+                var command = new Command(tab.Bind.Text.Peek(), () => Open(tab, takesFocus: true)) { CheckedWhen = () => tab.IsSelected, CanExecute = () => tab.IsEffectivelyEnabled };
+                command.Bind.Text.BindTo(tab.Bind.Text);
+                _menu.Add(new MenuItem(command));
+            }
+        }
+
+        _menu.Open(_more);
+    }
+
+    private sealed class TabList(OverflowRow row) : IReadOnlyList<Tab>
+    {
+        public int Count => row.Items.Length;
+
+        public int UntrackedCount => row.UntrackedItems.Length;
+
+        public Tab this[int index] => (Tab)row.Items[index];
+
+        public Tab Get(int index) => (Tab)row.UntrackedItems[index];
+
+        public IEnumerator<Tab> GetEnumerator()
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                yield return this[i];
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+}

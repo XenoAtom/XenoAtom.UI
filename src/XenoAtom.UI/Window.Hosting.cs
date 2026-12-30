@@ -313,6 +313,7 @@ public partial class Window
         if (_isBlocked != isBlocked)
         {
             _isBlocked = isBlocked;
+            MenuOwner?.Invalidate();
             InvalidateScene();
         }
     }

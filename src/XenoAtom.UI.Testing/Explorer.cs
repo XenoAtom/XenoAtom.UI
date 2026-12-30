@@ -262,9 +262,10 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
             // It can have to scroll there first, or a popup still fades in around it or fades out over it.
             steps[^1] += ", and wait 1000 ms";
             app.Advance(TimeSpan.FromSeconds(1));
-            if (isMoving && focused.IsFocused && IsSeen(focused) && !HasChanged(window, picture, focused, before))
+            if ((isMoving || before is { Window: null }) && focused.IsFocused && IsSeen(focused) && !HasChanged(window, picture, focused, before))
             {
-                // It can have had the keyboard a moment ago, and its mark was still there in the picture. So look at it without the keyboard.
+                // It can have had the keyboard a moment ago, and its mark was still there in the picture. Or it has come in the place of the last one and looks like it, such as
+                // the field in the next tab. So look at it without the keyboard.
                 app.Run(() => window.SetFocus(null));
                 app.Advance(TimeSpan.FromSeconds(1));
                 (picture, before) = (Draw(window), null);
@@ -448,9 +449,10 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     private void VerifyLayout()
     {
         // What moves is somewhere else since the last frame. With the next one something else can be under the mouse, and a hint can open. So this one comes first.
+        // The picture lets rest what repeats, but not what passes places at their moments.
         foreach (var window in app.Application.Windows)
         {
-            if (app.Platform.IsMoving(window))
+            if (app.Platform.IsMoving(window) || window.Motions.LastScene is { HasWays: true })
             {
                 window.InvalidateScene();
             }

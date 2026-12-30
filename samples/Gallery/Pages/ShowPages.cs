@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Gallery.Looks;
 using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.UI;
@@ -15,6 +16,7 @@ internal static class ShowPages
 {
     private const string Group = "Show";
     private const string Doc = "doc/display.md";
+    private const string LiveDoc = "doc/live-values.md";
 
     public static GalleryPage[] All { get; } =
     [
@@ -54,6 +56,38 @@ internal static class ShowPages
             Sample = ("KeyCapSample.cs", KeyCapSample.Create),
             Doc = "doc/around.md",
         },
+        new("Meter", Group, Icons.Gauge, "A level against a limit, such as the memory in use. Its colors begin at fixed places, so the place alone says it too.")
+        {
+            Stage = static () =>
+            {
+                var meter = new Meter { Name = "Memory", Value = 12.4, Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29, Width = 200 };
+                return new Stage(
+                    meter,
+                    Knob.Number("Value", meter.Bind.Value, 0, 32),
+                    Knob.Choice("CautionFrom", meter.Bind.CautionFrom, ("NaN", double.NaN), ("16", 16), ("24", 24)),
+                    Knob.Choice("FaultFrom", meter.Bind.FaultFrom, ("NaN", double.NaN), ("20", 20), ("29", 29)),
+                    Knob.Switch("HoldsPeak", meter.Bind.HoldsPeak),
+                    Knob.Choice("Trend", meter.Bind.Trend));
+            },
+            Examples =
+            [
+                new("Near the limit, and over it", "Only the marks that are over a limit have its color.", static () => new VStack(
+                    new Meter { Name = "Disk of the system", Value = .42, CautionFrom = .75, FaultFrom = .9 },
+                    new Meter { Name = "Disk of the photos", Value = .81, CautionFrom = .75, FaultFrom = .9 },
+                    new Meter { Name = "Disk of the backups", Value = .97, CautionFrom = .75, FaultFrom = .9 }) { Spacing = 12, Width = 200 }),
+                new("Nothing is measured", "Without a value it is empty, and a screen reader says so.", static () => new Meter { Name = "Disk that is gone", Value = double.NaN, Width = 200 }),
+                new("A value that comes often", "A thin line stays for two seconds at the highest value.", static () =>
+                {
+                    var (level, step) = (new State<double>(.5), 0);
+                    return new Measuring(
+                        TimeSpan.FromMilliseconds(100),
+                        () => level.Value = .45 + (.3 * Math.Sin(++step / 5d)) + (.2 * Math.Sin(step * 1.7)),
+                        new Meter { Name = "Level", CautionFrom = .75, FaultFrom = .9, HoldsPeak = true, Width = 200 }.Value(() => level.Value));
+                }),
+            ],
+            Sample = ("MeterSample.cs", MeterSample.Create),
+            Doc = LiveDoc,
+        },
         new("Progress bar", Group, Icons.Download, "How far something is. A light runs over it when nobody knows.")
         {
             Stage = static () =>
@@ -74,6 +108,45 @@ internal static class ShowPages
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
         },
+        new("Scope", Group, Icons.Wave, "A curve that moves evenly with the display while the values come from another thread.")
+        {
+            Stage = static () =>
+            {
+                var history = CreateHistory(TimeSpan.FromMilliseconds(200), 60, GetLoad);
+                var (scope, step) = (new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = history, Width = 280, Height = 96 }, 0);
+                return new Stage(
+                    new Measuring(TimeSpan.FromMilliseconds(200), () => history.Add(GetLoad(step++)), scope),
+                    Knob.Switch("IsPaused", scope.Bind.IsPaused),
+                    Knob.Number("Minimum", scope.Bind.Minimum, 0, 40),
+                    Knob.Number("Maximum", scope.Bind.Maximum, 60, 200),
+                    Knob.Number("Width", scope.Bind.Width, 80, 300),
+                    Knob.Value("HasSignal", () => $"{scope.HasSignal}"));
+            },
+            Examples = [new("No signal", "After four intervals without a value the curve goes out, and then the words come.", static () => new Scope { Name = "Microphone", Width = 200, Height = 64 })],
+            Sample = ("ScopeSample.cs", ScopeSample.Create),
+            Doc = LiveDoc,
+        },
+        new("Sparkline", Group, Icons.ChartLine, "A small curve in a line of text or in a row: is it quiet, busy or rising?")
+        {
+            Stage = static () =>
+            {
+                var sparkline = new Sparkline { Name = "Processor", History = CreateHistory(TimeSpan.FromSeconds(1), 40, GetLoad), IsLive = true };
+                return new Stage(
+                    sparkline,
+                    Knob.Switch("IsLive", sparkline.Bind.IsLive),
+                    Knob.Choice("Minimum", sparkline.Bind.Minimum, ("NaN", double.NaN), ("0", 0)),
+                    Knob.Choice("Maximum", sparkline.Bind.Maximum, ("NaN", double.NaN), ("100", 100), ("200", 200)));
+            },
+            Examples =
+            [
+                new("With the number", "The curve says how it goes, and the number how much it is.", static () => new HStack(
+                    new TextBlock("Processor"),
+                    new Sparkline { Name = "Processor", Minimum = 0, Maximum = 100, Unit = "%", History = CreateHistory(TimeSpan.FromSeconds(1), 40, GetLoad) },
+                    new TextBlock($"{GetLoad(-1):0} %")) { Spacing = 8 }),
+            ],
+            Sample = ("SparklineSample.cs", SparklineSample.Create),
+            Doc = LiveDoc,
+        },
         new("Spinner", Group, Icons.Sync, "Something goes on, and it will not take long.")
         {
             Stage = static () => new Stage(new Spinner { Name = "Reading the packages" }),
@@ -82,4 +155,14 @@ internal static class ShowPages
             Doc = Doc,
         },
     ];
+
+    private static LiveHistory CreateHistory(TimeSpan interval, int count, Func<int, double> read)
+    {
+        var history = new LiveHistory(interval, count);
+        history.Fill([.. Enumerable.Range(-count, count).Select(read)]);
+        return history;
+    }
+
+    /// <summary>The load of a processor in percent, which nobody has measured.</summary>
+    private static double GetLoad(int step) => 48 + (26 * Math.Sin(step / 9d)) + (12 * Math.Sin(step * .7)) + (6 * Math.Sin(step * 1.9));
 }

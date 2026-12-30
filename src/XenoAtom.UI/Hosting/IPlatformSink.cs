@@ -27,4 +27,11 @@ public interface IPlatformSink
     void Activated(in ActivationRequest request)
     {
     }
+
+    /// <summary>
+    /// Does what is there to do on the window thread, such as frames. The application does this itself each time <see cref="IWindowPlatform.Wait"/> comes back. The platform
+    /// calls it only in the middle of <see cref="IWindowPlatform.Wait"/>, while the system runs a loop of its own there, as macOS does while a menu is open.
+    /// </summary>
+    /// <returns>Whether there is more to do at once.</returns>
+    bool Turn() => false;
 }

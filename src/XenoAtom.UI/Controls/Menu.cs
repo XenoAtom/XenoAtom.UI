@@ -188,15 +188,10 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
 
     void IHearsOutside.OnPointerMovedOutside(PointF64 position) => Host?.OnPointerOutside(position);
 
-    bool IHearsOutside.OnPressedOutside(PointF64 position)
+    bool IHearsOutside.OnPressedOutside(PointF64 position, out Visual? target)
     {
-        if (Host is not { } host)
-        {
-            return false;
-        }
-
-        host.OnPressOutside(position);
-        return true;
+        target = Host?.OnPressOutside(position);
+        return Host is not null;
     }
 
     internal void OnItemAdded(MenuItem item)
@@ -265,6 +260,12 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
     /// <inheritdoc/>
     protected internal override void OnPointerReleased(ref PointerEvent e)
     {
+        if (Find(e.Source) is { } menu && !ReferenceEquals(menu, this))
+        {
+            menu.OnPointerReleased(ref e);
+            return;
+        }
+
         e.IsHandled = true;
         if (e.Button == PointerButton.Left && FindItem(e.Source) is { Submenu: null } item)
         {
@@ -275,6 +276,13 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
     /// <inheritdoc/>
     protected internal override void OnPointerMoved(ref PointerEvent e)
     {
+        if (Find(e.Source) is { } menu && !ReferenceEquals(menu, this))
+        {
+            // This one has the pointer since the press, and the user has gone on into another one.
+            menu.OnPointerMoved(ref e);
+            return;
+        }
+
         e.IsHandled = true;
         if (e.Kind == PointerKind.Touch)
         {
@@ -357,7 +365,11 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
 
                 break;
             case Key.Escape:
-                Close();
+                if (!e.IsRepeat)
+                {
+                    Close();
+                }
+
                 break;
             case var key when key == into && focused?.Submenu is not null:
                 Use(focused);
@@ -576,6 +588,17 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
 
         var part = Math.Min(1, step / way);
         return to.Y >= from.Y + ((place.Top - from.Y) * part) && to.Y <= from.Y + ((place.Bottom - from.Y) * part);
+    }
+
+    /// <summary>Finds the menu in which a visual is.</summary>
+    internal static Menu? Find(Visual? visual)
+    {
+        while (visual is not (null or Menu))
+        {
+            visual = visual.PlaceParent;
+        }
+
+        return visual as Menu;
     }
 
     private MenuItem? FindItem(Visual? visual)

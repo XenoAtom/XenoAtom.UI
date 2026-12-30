@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -128,9 +127,9 @@ public sealed partial class MenuBar : Control, IMenuHost
             return;
         }
 
-        // The window is the first to hear of a key and the last, so a control and a command come before the letters.
+        // A control and a command come before the letters.
         window.PreviewKeyDown += OnPreviewKey;
-        window.KeyDown += OnWindowKey;
+        window.UnusedKey += OnWindowKey;
         window.KeyUp += OnWindowKeyUp;
         window.PreviewPointerPressed += OnPress;
         window.StateChanged += OnWindowChanged;
@@ -140,15 +139,11 @@ public sealed partial class MenuBar : Control, IMenuHost
     protected override void OnDetached()
     {
         var window = Window!;
-        if (_systemMenu is { } systemMenu)
-        {
-            systemMenu.Dispose();
-            _systemMenu = null;
-            window.View?.SetMenu([]);
-        }
+        _systemMenu?.End();
+        _systemMenu = null;
 
         window.PreviewKeyDown -= OnPreviewKey;
-        window.KeyDown -= OnWindowKey;
+        window.UnusedKey -= OnWindowKey;
         window.KeyUp -= OnWindowKeyUp;
         window.PreviewPointerPressed -= OnPress;
         window.StateChanged -= OnWindowChanged;
@@ -171,9 +166,9 @@ public sealed partial class MenuBar : Control, IMenuHost
         if (!ReferenceEquals(shown, _opened))
         {
             CloseOpened();
-            if (_opened is not null || shown.Window is null || !shown.IsEffectivelyVisible)
+            if (!CanOpen(shown))
             {
-                // Who has heard that the other menu closes has opened one, or the bar cannot be seen.
+                // Who has heard that the other menu closes has opened one or a dialog, or the bar cannot be seen.
                 return;
             }
 
@@ -185,6 +180,11 @@ public sealed partial class MenuBar : Control, IMenuHost
             if (isByKey || HasKeyboard)
             {
                 TakeKeyboard(shown);
+                if (!CanOpen(shown))
+                {
+                    // The same with who has lost the keyboard.
+                    return;
+                }
             }
 
             if (shown.IsMore)
@@ -213,11 +213,25 @@ public sealed partial class MenuBar : Control, IMenuHost
         }
     }
 
+    private bool CanOpen(MenuBarItem item) => _opened is null && Window is { } window && ReferenceEquals(item.Window, window) && item.IsEffectivelyVisible && window.CanUse(this);
+
+    /// <summary>Gets the item that gets the keyboard when another one has lost its place: the one for the menus without room, or the last one when all have room again.</summary>
+    internal MenuBarItem? GetHeir() => _more.IsEffectivelyVisible ? _more : ItemTree.GetNext<MenuBarItem>(_row, null, -1);
+
     /// <summary>Runs the command of an item that the user has chosen in the menu of the system.</summary>
     internal void UseFromSystem(MenuItem item)
     {
-        // What the user saw can have changed meanwhile, and nobody goes past a dialog.
-        if (Window is not { Application: { } application } window || !ReferenceEquals(item.Window, window) || !item.IsVisible || !item.IsEffectivelyEnabled || !window.CanUse(this))
+        // Nobody goes past a dialog.
+        if (Window is not { Application: { } application } window || !window.CanUse(this))
+        {
+            return;
+        }
+
+        // The command is for what is behind an open menu or popup, as with a press beside it.
+        window.DismissLayers();
+
+        // What the user saw can have changed meanwhile.
+        if (!ReferenceEquals(item.Window, window) || !IsOffered(item) || !item.IsEffectivelyEnabled)
         {
             return;
         }
@@ -234,16 +248,34 @@ public sealed partial class MenuBar : Control, IMenuHost
         }
     }
 
+    /// <summary>Gets whether an item is in the menus of the system: neither it nor a menu around it is hidden, and the bar is not.</summary>
+    private bool IsOffered(MenuItem item)
+    {
+        for (Visual? visual = item; visual is not null && !ReferenceEquals(visual, this); visual = visual.Parent)
+        {
+            if (!visual.IsVisible)
+            {
+                return false;
+            }
+        }
+
+        return IsEffectivelyVisible;
+    }
+
     /// <summary>Opens the menu with a letter.</summary>
     /// <returns>Whether there is one.</returns>
     internal bool OpenWith(char letter)
     {
         var items = _row.Items;
         var (letters, culture) = (_letters.Value, UIStrings.Of(this).Language);
+
+        // The app can have chosen a letter twice. Then each press goes on to the next one.
+        var first = Window?.FocusedVisual is { } focused ? items.IndexOf(focused) + 1 : 0;
         for (var i = 0; i < items.Length; i++)
         {
-            var item = (MenuBarItem)items[i];
-            if (letters[i] >= 0 && item.IsVisible && item.IsEffectivelyEnabled && char.ToUpper(item.Text[letters[i]], culture) == char.ToUpper(letter, culture))
+            var index = (first + i) % items.Length;
+            var item = (MenuBarItem)items[index];
+            if (letters[index] >= 0 && item.IsVisible && item.IsEffectivelyEnabled && char.ToUpper(item.Text[letters[index]], culture) == char.ToUpper(letter, culture))
             {
                 Open(item, isByKey: true);
                 return true;
@@ -281,10 +313,15 @@ public sealed partial class MenuBar : Control, IMenuHost
                 Open(item, isByKey: true);
                 break;
             case Key.Escape:
-                GoBack();
+                if (!e.IsRepeat)
+                {
+                    GoBack();
+                }
+
                 break;
             case >= Key.A and <= Key.Z:
-                OpenWith((char)('A' + (e.Key - Key.A)));
+                // A letter that is not Latin comes as text after its key.
+                e.IsHandled = OpenWith((char)('A' + (e.Key - Key.A)));
                 break;
             default:
                 e.IsHandled = false;
@@ -315,16 +352,16 @@ public sealed partial class MenuBar : Control, IMenuHost
 
     void IMenuHost.OnPointerOutside(PointF64 position) => OnPointerOutside(position);
 
-    void IMenuHost.OnPressOutside(PointF64 position)
+    Visual? IMenuHost.OnPressOutside(PointF64 position)
     {
         if (FindItem(position) is { } item && !ReferenceEquals(item, _opened))
         {
-            Open(item, isByKey: false);
-            return;
+            return item;
         }
 
         CloseOpened();
         GoBack();
+        return null;
     }
 
     bool IMenuHost.OnMenuKey(in KeyEvent e)
@@ -360,7 +397,10 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <inheritdoc/>
     internal override bool ShowsChild(Visual child) => !IsInSystemMenu;
 
-    private static bool IsAlt(in KeyEvent e) => e.PhysicalKey == PhysicalKey.AltLeft && (e.Modifiers & ~KeyModifiers.Alt) == 0;
+    private static bool IsAlt(in KeyEvent e) => IsAlt(e.PhysicalKey) && (e.Modifiers & ~KeyModifiers.Alt) == 0;
+
+    // On some keyboards the right one is AltGr, which has a modifier of its own.
+    private static bool IsAlt(PhysicalKey key) => key is PhysicalKey.AltLeft or PhysicalKey.AltRight;
 
     private bool IsOwn(Visual? visual) => visual is MenuBarItem { Bar: { } bar } && ReferenceEquals(bar, this);
 
@@ -379,7 +419,8 @@ public sealed partial class MenuBar : Control, IMenuHost
 
     private void OnWindowKey(object? sender, ref KeyEvent e)
     {
-        if (e.IsRepeat || !IsEffectivelyVisible || !IsEffectivelyEnabled)
+        // Another bar in the window can have used it.
+        if (e.IsHandled || e.IsRepeat || !IsEffectivelyVisible || !IsEffectivelyEnabled)
         {
             return;
         }
@@ -397,14 +438,14 @@ public sealed partial class MenuBar : Control, IMenuHost
 
     private void OnWindowKeyUp(object? sender, ref KeyEvent e)
     {
-        if (e.PhysicalKey != PhysicalKey.AltLeft)
+        if (!IsAlt(e.PhysicalKey))
         {
             return;
         }
 
         var isAlone = _isAltAlone;
         (_isAltDown, _isAltAlone) = (false, false);
-        if (isAlone && IsEffectivelyVisible && IsEffectivelyEnabled)
+        if (isAlone && !e.IsHandled && IsEffectivelyVisible && IsEffectivelyEnabled)
         {
             e.IsHandled = true;
             Toggle();
@@ -444,7 +485,9 @@ public sealed partial class MenuBar : Control, IMenuHost
     {
         if (!HasKeyboard)
         {
-            _before = Window!.FocusedVisual;
+            // A popup would stay open below the menus.
+            Window!.DismissLayersBeside(this);
+            _before = Window?.FocusedVisual;
         }
 
         item.Focus();
@@ -486,7 +529,8 @@ public sealed partial class MenuBar : Control, IMenuHost
         {
             if (child is MenuBarItem { IsVisible: true, IsEffectivelyVisible: false } item)
             {
-                menu.Add(new MenuItem(item.Text, item.Menu) { IsEnabled = item.IsEnabled });
+                // The name can change, or the menu be turned off, while the list is open.
+                menu.Add(new MenuItem(() => item.Text, item.Menu).IsEnabled(() => item.IsEnabled).IsVisible(() => item.IsVisible));
             }
         }
     }
@@ -501,22 +545,35 @@ public sealed partial class MenuBar : Control, IMenuHost
         for (var i = 0; i < items.Length; i++)
         {
             var item = (MenuBarItem)items[i];
-            if (item.Letter is { } letter)
+            if (item is { IsVisible: true, Letter: { } letter })
             {
-                letters[i] = culture.CompareInfo.IndexOf(item.Text, letter, CompareOptions.IgnoreCase);
+                letters[i] = IndexOf(item.Text, letter);
             }
         }
 
         for (var i = 0; i < items.Length; i++)
         {
             var item = (MenuBarItem)items[i];
-            for (var index = 0; letters[i] < 0 && item.Letter is null && index < item.Text.Length; index++)
+            for (var index = 0; letters[i] < 0 && item is { IsVisible: true, Letter: null } && index < item.Text.Length; index++)
             {
                 letters[i] = char.IsLetterOrDigit(item.Text[index]) && IsFree(char.ToUpper(item.Text[index], culture), items) ? index : -1;
             }
         }
 
         return letters;
+
+        int IndexOf(string text, char letter)
+        {
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (char.ToUpper(text[i], culture) == char.ToUpper(letter, culture))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
 
         bool IsFree(char letter, ReadOnlySpan<Visual> items)
         {

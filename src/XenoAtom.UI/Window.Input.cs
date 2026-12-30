@@ -47,6 +47,9 @@ public partial class Window
         }
     }
 
+    /// <summary>Called for a key that no control, no handler and no command has used, also none of the application.</summary>
+    internal event KeyEventHandler? UnusedKey;
+
     /// <summary>Takes the keyboard away from what was hidden since the last frame, and gives it to its neighbor.</summary>
     /// <returns>Whether the window is still open. A handler of the lost focus can close it.</returns>
     private bool SettleFocus()
@@ -317,6 +320,11 @@ public partial class Window
         if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route) && !IsBlocked(this))
         {
             Press(commands, ref e);
+        }
+
+        if (!e.IsHandled && Application is not null && ReferenceEquals(route[route.Count - 1], this) && !IsBlocked(this))
+        {
+            UnusedKey?.Invoke(this, ref e);
         }
 
         if (!ReferenceEquals(KeySource, source))
