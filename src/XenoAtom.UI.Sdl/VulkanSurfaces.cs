@@ -183,16 +183,13 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
                 return SwapchainSource.CreateMetalLayer(SdlException.Check(SDL.MetalGetLayer(SdlException.Check(_metalView))));
             }
 
-            var properties = SDL.GetWindowProperties(window);
             return SDL.GetCurrentVideoDriver() switch
             {
-                "windows" => SwapchainSource.CreateWin32(GetPointer(SDL.Props.WindowWin32HWNDPointer), GetPointer(SDL.Props.WindowWin32InstancePointer)),
-                "x11" => SwapchainSource.CreateXlib(GetPointer(SDL.Props.WindowX11DisplayPointer), (nint)SDL.GetNumberProperty(properties, SDL.Props.WindowX11WindowNumber, 0)),
-                "wayland" => SwapchainSource.CreateWayland(GetPointer(SDL.Props.WindowWaylandDisplayPointer), GetPointer(SDL.Props.WindowWaylandSurfacePointer)),
+                "windows" => SwapchainSource.CreateWin32(SdlWindow.GetPointer(window, SDL.Props.WindowWin32HWNDPointer), SdlWindow.GetPointer(window, SDL.Props.WindowWin32InstancePointer)),
+                "x11" => SwapchainSource.CreateXlib(SdlWindow.GetPointer(window, SDL.Props.WindowX11DisplayPointer), (nint)SDL.GetNumberProperty(SDL.GetWindowProperties(window), SDL.Props.WindowX11WindowNumber, 0)),
+                "wayland" => SwapchainSource.CreateWayland(SdlWindow.GetPointer(window, SDL.Props.WindowWaylandDisplayPointer), SdlWindow.GetPointer(window, SDL.Props.WindowWaylandSurfacePointer)),
                 var driver => throw new PlatformNotSupportedException($"Vulkan cannot show frames in a window of the SDL video driver \"{driver}\". Use Desktop.Software."),
             };
-
-            nint GetPointer(string name) => SdlException.Check(SDL.GetPointerProperty(properties, name, 0));
         }
     }
 }

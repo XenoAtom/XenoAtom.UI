@@ -495,6 +495,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
         Sink.StateChanged(state);
     }
 
+    /// <summary>Gets an object of the window system that belongs to a window.</summary>
+    /// <exception cref="SdlException">The window has none.</exception>
+    public static nint GetPointer(nint window, string name) => SdlException.Check(SDL.GetPointerProperty(SDL.GetWindowProperties(window), name, 0));
+
     private NativeWindow GetNativeWindow()
     {
         var properties = SDL.GetWindowProperties(_handle);

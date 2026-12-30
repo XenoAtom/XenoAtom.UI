@@ -189,7 +189,9 @@ public sealed class VulkanPresenter : IDisposable
             var renderer = _graphics.Renderer;
             _meter?.Begin(renderer);
             var changes = _meter is not { IsOn: true } ? default : _history.GetArea(size, age: 1);
-            var result = renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
+
+            // The renderer has to draw what the history has compared, also when another thread gives an image slot something else meanwhile.
+            var result = renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge), History = _history });
             _commands.End();
             _graphics.Device.Submit(_commands, swapchain);
             _meter?.End(renderer, changes, frame.FrameId);
