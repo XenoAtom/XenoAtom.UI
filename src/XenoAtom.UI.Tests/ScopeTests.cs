@@ -156,6 +156,36 @@ public sealed class ScopeTests
         }
     }
 
+    /// <summary>The curve holds its last value for a while. The piece before the end draws this line, and it has to stay until the end has left.</summary>
+    [TestMethod]
+    public void TheEndOfTheCurve_GoesOutWhole()
+    {
+        // Each of these begins at another part of a piece.
+        for (var shift = 0; shift < 800; shift += 50)
+        {
+            LiveHistory history = null!;
+            Scope scope = null!;
+            using var app = new TestApplication(() =>
+            {
+                history = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+                return new Window("Test") { Width = 200, Height = 100, Content = scope = new Scope { Name = "Load", History = history, Maximum = 10, Width = 140, Height = 60 } };
+            });
+            app.Advance(TimeSpan.FromMilliseconds(shift));
+            app.Run(() => history.Fill([3, 1, 4, 1, 5]));
+            app.Advance(TimeSpan.FromMilliseconds(4300));
+            for (var i = 0; i < 60; i++)
+            {
+                app.Advance(TimeSpan.FromMilliseconds(7));
+                app.Run(app.Window.InvalidateScene);
+                var before = app.Capture();
+                app.Run(() => scope.Maximum = 9);
+                app.Run(() => scope.Maximum = 10);
+                var comparison = BitmapComparison.Compare(before, app.Capture());
+                Assert.IsTrue(comparison.IsEqual, $"{shift} ms, {i}: {comparison}");
+            }
+        }
+    }
+
     [TestMethod]
     public void OnlyTheEndOfTheCurve_IsDrawnAgain()
     {

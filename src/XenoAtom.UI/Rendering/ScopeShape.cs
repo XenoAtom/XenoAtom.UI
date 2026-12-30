@@ -151,7 +151,15 @@ internal ref struct ScopeShape : IDisposable
 
         // The round end of a line reaches a little beyond its piece.
         var left = (_now - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds - (Reach / _speed);
-        return ((int)Math.Floor(Math.Max(left, Corners[0].Time) / length), (int)Math.Floor(Corners[^1].Time / length));
+
+        // The piece in which a line begins has it up to its end, so the first one is where the line at the left side begins.
+        var first = FindFrom(left);
+        if (first > 0 && !Corners[first].IsStart)
+        {
+            first--;
+        }
+
+        return ((int)Math.Floor(Corners[first].Time / length), (int)Math.Floor(Corners[^1].Time / length));
     }
 
     /// <summary>Gets the place of a piece, from the lower edge of the plot on.</summary>
