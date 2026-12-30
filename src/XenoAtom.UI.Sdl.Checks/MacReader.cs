@@ -58,7 +58,7 @@ internal sealed partial class MacReader(CheckRun run) : RealReader
             var pool = objc_autoreleasePoolPush();
             try
             {
-                return action(Send(SDL.GetPointerProperty(SDL.GetWindowProperties(handle), SDL.Props.WindowCocoaWindowPointer, 0), "contentView"));
+                return action(Send(SdlWindow.FindPointer(handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), "contentView"));
             }
             finally
             {

@@ -68,7 +68,7 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
         Ask(() => ShowWindow(native, Normal));
     }
 
-    private nint GetNative(Window window) => Ask(() => SDL.GetPointerProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowWin32HWNDPointer, 0));
+    private nint GetNative(Window window) => Ask(() => SdlWindow.FindPointer(GetHandle(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER));
 
     private static void PressLeft(PointerButton button, uint what)
     {

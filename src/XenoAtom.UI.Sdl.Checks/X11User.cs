@@ -15,7 +15,12 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override void MoveOnScreen(int x, int y) => Execute("xdotool", "mousemove", Text(x), Text(y));
 
-    public override void Press(PointerButton button) => Execute("xdotool", "mousedown", GetButton(button));
+    public override void Press(PointerButton button)
+    {
+        // SDL takes a press within 10 ms after the window has got the keyboard for the one that has activated it, and drops it. No person is so quick.
+        Thread.Sleep(20);
+        Execute("xdotool", "mousedown", GetButton(button));
+    }
 
     public override void Release(PointerButton button) => Execute("xdotool", "mouseup", GetButton(button));
 
@@ -35,6 +40,9 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
         _ => key.ToString(),
     });
+
+    /// <summary>Presses Alt, or lets it go.</summary>
+    public void HoldAlt(bool isDown) => Execute("xdotool", isDown ? "keydown" : "keyup", "Alt_L");
 
     // The program that gives a text stays there in the background. So it must not keep the output open.
     public override string Clipboard
@@ -101,7 +109,7 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
 
-    private string GetId(Window window) => Text(Ask(() => SDL.GetNumberProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowX11WindowNumber, 0)));
+    private string GetId(Window window) => Text(Ask(() => SDL_GetNumberProperty(SDL_GetWindowProperties(GetHandle(window)), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
 
     private static string GetButton(PointerButton button) => button switch
     {

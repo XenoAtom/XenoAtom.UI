@@ -9,160 +9,168 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>The keys of SDL.</summary>
 internal static class SdlKeys
 {
+    /// <summary>
+    /// Gets whether SDL has let go of Alt itself, because the window has just lost the keyboard. The user still holds it, such as on the way to another window with Alt and
+    /// Tab, and a press of Alt alone goes to the menu bar. The other keys come up, so that nothing stays pressed.
+    /// </summary>
+    /// <param name="e">The key.</param>
+    /// <param name="isMacOS">On macOS, no modifier has a code of the keyboard, also when the user lets go of it.</param>
+    public static bool IsAltLetGoBySdl(in SDL_KeyboardEvent e, bool isMacOS) => !isMacOS && e is { down: false, raw: 0, scancode: SDL_Scancode.SDL_SCANCODE_LALT or SDL_Scancode.SDL_SCANCODE_RALT };
+
     /// <summary>Gets a key by its meaning. SDL gives the character without Shift, a digit for the upper row of a French keyboard, and a letter of ASCII for a Russian one.</summary>
     /// <param name="key">The key of SDL.</param>
     /// <param name="hasDigits">Whether the number pad writes digits: Num Lock is on, or the keyboard has none, as on a Mac.</param>
-    public static Key GetKey(SDL.Keycode key, bool hasDigits = true) => key switch
+    public static Key GetKey(SDL_Keycode key, bool hasDigits = true) => key switch
     {
-        >= SDL.Keycode.A and <= SDL.Keycode.Z => Key.A + (int)(key - SDL.Keycode.A),
-        >= SDL.Keycode.Alpha0 and <= SDL.Keycode.Alpha9 => Key.D0 + (int)(key - SDL.Keycode.Alpha0),
-        >= SDL.Keycode.F1 and <= SDL.Keycode.F12 => Key.F1 + (int)(key - SDL.Keycode.F1),
-        >= SDL.Keycode.F13 and <= SDL.Keycode.F24 => Key.F13 + (int)(key - SDL.Keycode.F13),
-        >= SDL.Keycode.Kp1 and <= SDL.Keycode.KpPeriod => GetNumberPadKey(key, hasDigits),
-        SDL.Keycode.Return or SDL.Keycode.KpEnter => Key.Enter,
-        SDL.Keycode.Escape => Key.Escape,
-        SDL.Keycode.Space => Key.Space,
-        SDL.Keycode.Tab => Key.Tab,
-        SDL.Keycode.Backspace => Key.Backspace,
-        SDL.Keycode.Delete => Key.Delete,
-        SDL.Keycode.Insert => Key.Insert,
-        SDL.Keycode.Home => Key.Home,
-        SDL.Keycode.End => Key.End,
-        SDL.Keycode.Pageup => Key.PageUp,
-        SDL.Keycode.Pagedown => Key.PageDown,
-        SDL.Keycode.Left => Key.Left,
-        SDL.Keycode.Up => Key.Up,
-        SDL.Keycode.Right => Key.Right,
-        SDL.Keycode.Down => Key.Down,
-        SDL.Keycode.Application or SDL.Keycode.Menu => Key.Menu,
-        SDL.Keycode.Plus or SDL.Keycode.KpPlus => Key.Plus,
-        SDL.Keycode.Minus or SDL.Keycode.KpMinus => Key.Minus,
-        SDL.Keycode.Equals or SDL.Keycode.KpEquals => Key.Equal,
-        SDL.Keycode.Comma => Key.Comma,
-        SDL.Keycode.Period => Key.Period,
-        SDL.Keycode.Slash or SDL.Keycode.KpDivide => Key.Slash,
-        SDL.Keycode.Backslash => Key.Backslash,
-        SDL.Keycode.Semicolon => Key.Semicolon,
-        SDL.Keycode.Apostrophe => Key.Quote,
-        SDL.Keycode.Grave => Key.Backquote,
-        SDL.Keycode.LeftBracket => Key.BracketLeft,
-        SDL.Keycode.RightBracket => Key.BracketRight,
+        >= SDL_Keycode.SDLK_A and <= SDL_Keycode.SDLK_Z => Key.A + (int)(key - SDL_Keycode.SDLK_A),
+        >= SDL_Keycode.SDLK_0 and <= SDL_Keycode.SDLK_9 => Key.D0 + (int)(key - SDL_Keycode.SDLK_0),
+        >= SDL_Keycode.SDLK_F1 and <= SDL_Keycode.SDLK_F12 => Key.F1 + (int)(key - SDL_Keycode.SDLK_F1),
+        >= SDL_Keycode.SDLK_F13 and <= SDL_Keycode.SDLK_F24 => Key.F13 + (int)(key - SDL_Keycode.SDLK_F13),
+        >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_PERIOD => GetNumberPadKey(key, hasDigits),
+        SDL_Keycode.SDLK_RETURN or SDL_Keycode.SDLK_KP_ENTER => Key.Enter,
+        SDL_Keycode.SDLK_ESCAPE => Key.Escape,
+        SDL_Keycode.SDLK_SPACE => Key.Space,
+        SDL_Keycode.SDLK_TAB => Key.Tab,
+        SDL_Keycode.SDLK_BACKSPACE => Key.Backspace,
+        SDL_Keycode.SDLK_DELETE => Key.Delete,
+        SDL_Keycode.SDLK_INSERT => Key.Insert,
+        SDL_Keycode.SDLK_HOME => Key.Home,
+        SDL_Keycode.SDLK_END => Key.End,
+        SDL_Keycode.SDLK_PAGEUP => Key.PageUp,
+        SDL_Keycode.SDLK_PAGEDOWN => Key.PageDown,
+        SDL_Keycode.SDLK_LEFT => Key.Left,
+        SDL_Keycode.SDLK_UP => Key.Up,
+        SDL_Keycode.SDLK_RIGHT => Key.Right,
+        SDL_Keycode.SDLK_DOWN => Key.Down,
+        SDL_Keycode.SDLK_APPLICATION or SDL_Keycode.SDLK_MENU => Key.Menu,
+        SDL_Keycode.SDLK_PLUS or SDL_Keycode.SDLK_KP_PLUS => Key.Plus,
+        SDL_Keycode.SDLK_MINUS or SDL_Keycode.SDLK_KP_MINUS => Key.Minus,
+        SDL_Keycode.SDLK_EQUALS or SDL_Keycode.SDLK_KP_EQUALS => Key.Equal,
+        SDL_Keycode.SDLK_COMMA => Key.Comma,
+        SDL_Keycode.SDLK_PERIOD => Key.Period,
+        SDL_Keycode.SDLK_SLASH or SDL_Keycode.SDLK_KP_DIVIDE => Key.Slash,
+        SDL_Keycode.SDLK_BACKSLASH => Key.Backslash,
+        SDL_Keycode.SDLK_SEMICOLON => Key.Semicolon,
+        SDL_Keycode.SDLK_APOSTROPHE => Key.Quote,
+        SDL_Keycode.SDLK_GRAVE => Key.Backquote,
+        SDL_Keycode.SDLK_LEFTBRACKET => Key.BracketLeft,
+        SDL_Keycode.SDLK_RIGHTBRACKET => Key.BracketRight,
         _ => Key.None,
     };
 
     /// <summary>Gets a key by its place. A scancode is the place on the keyboard, for each layout.</summary>
-    public static PhysicalKey GetPhysicalKey(SDL.Scancode code) => code switch
+    public static PhysicalKey GetPhysicalKey(SDL_Scancode code) => code switch
     {
-        >= SDL.Scancode.A and <= SDL.Scancode.Z => PhysicalKey.A + (code - SDL.Scancode.A),
-        >= SDL.Scancode.Alpha1 and <= SDL.Scancode.Alpha9 => PhysicalKey.D1 + (code - SDL.Scancode.Alpha1),
-        SDL.Scancode.Alpha0 => PhysicalKey.D0,
-        >= SDL.Scancode.F1 and <= SDL.Scancode.F12 => PhysicalKey.F1 + (code - SDL.Scancode.F1),
-        >= SDL.Scancode.F13 and <= SDL.Scancode.F24 => PhysicalKey.F13 + (code - SDL.Scancode.F13),
-        >= SDL.Scancode.Kp1 and <= SDL.Scancode.Kp9 => PhysicalKey.NumPad1 + (code - SDL.Scancode.Kp1),
-        SDL.Scancode.Kp0 => PhysicalKey.NumPad0,
-        SDL.Scancode.KpPlus => PhysicalKey.NumPadAdd,
-        SDL.Scancode.KpMinus => PhysicalKey.NumPadSubtract,
-        SDL.Scancode.KpMultiply => PhysicalKey.NumPadMultiply,
-        SDL.Scancode.KpDivide => PhysicalKey.NumPadDivide,
-        SDL.Scancode.KpPeriod => PhysicalKey.NumPadDecimal,
-        SDL.Scancode.KpEquals => PhysicalKey.NumPadEqual,
-        SDL.Scancode.KpEnter => PhysicalKey.NumPadEnter,
-        SDL.Scancode.Return => PhysicalKey.Enter,
-        SDL.Scancode.Escape => PhysicalKey.Escape,
-        SDL.Scancode.Backspace => PhysicalKey.Backspace,
-        SDL.Scancode.Tab => PhysicalKey.Tab,
-        SDL.Scancode.Space => PhysicalKey.Space,
-        SDL.Scancode.Minus => PhysicalKey.Minus,
-        SDL.Scancode.Equals => PhysicalKey.Equal,
-        SDL.Scancode.Leftbracket => PhysicalKey.BracketLeft,
-        SDL.Scancode.Rightbracket => PhysicalKey.BracketRight,
+        >= SDL_Scancode.SDL_SCANCODE_A and <= SDL_Scancode.SDL_SCANCODE_Z => PhysicalKey.A + (int)(code - SDL_Scancode.SDL_SCANCODE_A),
+        >= SDL_Scancode.SDL_SCANCODE_1 and <= SDL_Scancode.SDL_SCANCODE_9 => PhysicalKey.D1 + (int)(code - SDL_Scancode.SDL_SCANCODE_1),
+        SDL_Scancode.SDL_SCANCODE_0 => PhysicalKey.D0,
+        >= SDL_Scancode.SDL_SCANCODE_F1 and <= SDL_Scancode.SDL_SCANCODE_F12 => PhysicalKey.F1 + (int)(code - SDL_Scancode.SDL_SCANCODE_F1),
+        >= SDL_Scancode.SDL_SCANCODE_F13 and <= SDL_Scancode.SDL_SCANCODE_F24 => PhysicalKey.F13 + (int)(code - SDL_Scancode.SDL_SCANCODE_F13),
+        >= SDL_Scancode.SDL_SCANCODE_KP_1 and <= SDL_Scancode.SDL_SCANCODE_KP_9 => PhysicalKey.NumPad1 + (int)(code - SDL_Scancode.SDL_SCANCODE_KP_1),
+        SDL_Scancode.SDL_SCANCODE_KP_0 => PhysicalKey.NumPad0,
+        SDL_Scancode.SDL_SCANCODE_KP_PLUS => PhysicalKey.NumPadAdd,
+        SDL_Scancode.SDL_SCANCODE_KP_MINUS => PhysicalKey.NumPadSubtract,
+        SDL_Scancode.SDL_SCANCODE_KP_MULTIPLY => PhysicalKey.NumPadMultiply,
+        SDL_Scancode.SDL_SCANCODE_KP_DIVIDE => PhysicalKey.NumPadDivide,
+        SDL_Scancode.SDL_SCANCODE_KP_PERIOD => PhysicalKey.NumPadDecimal,
+        SDL_Scancode.SDL_SCANCODE_KP_EQUALS => PhysicalKey.NumPadEqual,
+        SDL_Scancode.SDL_SCANCODE_KP_ENTER => PhysicalKey.NumPadEnter,
+        SDL_Scancode.SDL_SCANCODE_RETURN => PhysicalKey.Enter,
+        SDL_Scancode.SDL_SCANCODE_ESCAPE => PhysicalKey.Escape,
+        SDL_Scancode.SDL_SCANCODE_BACKSPACE => PhysicalKey.Backspace,
+        SDL_Scancode.SDL_SCANCODE_TAB => PhysicalKey.Tab,
+        SDL_Scancode.SDL_SCANCODE_SPACE => PhysicalKey.Space,
+        SDL_Scancode.SDL_SCANCODE_MINUS => PhysicalKey.Minus,
+        SDL_Scancode.SDL_SCANCODE_EQUALS => PhysicalKey.Equal,
+        SDL_Scancode.SDL_SCANCODE_LEFTBRACKET => PhysicalKey.BracketLeft,
+        SDL_Scancode.SDL_SCANCODE_RIGHTBRACKET => PhysicalKey.BracketRight,
 
         // One key at the same place. Some keyboards of the ISO form send the second code.
-        SDL.Scancode.Backslash or SDL.Scancode.NonUsHash => PhysicalKey.Backslash,
-        SDL.Scancode.Semicolon => PhysicalKey.Semicolon,
-        SDL.Scancode.Apostrophe => PhysicalKey.Quote,
-        SDL.Scancode.Grave => PhysicalKey.Backquote,
-        SDL.Scancode.Comma => PhysicalKey.Comma,
-        SDL.Scancode.Period => PhysicalKey.Period,
-        SDL.Scancode.Slash => PhysicalKey.Slash,
-        SDL.Scancode.NonUsBackSlash => PhysicalKey.IntlBackslash,
-        SDL.Scancode.International1 => PhysicalKey.IntlRo,
-        SDL.Scancode.International2 => PhysicalKey.KanaMode,
-        SDL.Scancode.International3 => PhysicalKey.IntlYen,
-        SDL.Scancode.International4 => PhysicalKey.Convert,
-        SDL.Scancode.International5 => PhysicalKey.NonConvert,
-        SDL.Scancode.Lang1 => PhysicalKey.Lang1,
-        SDL.Scancode.Lang2 => PhysicalKey.Lang2,
-        SDL.Scancode.Capslock => PhysicalKey.CapsLock,
-        SDL.Scancode.NumLockClear => PhysicalKey.NumLock,
-        SDL.Scancode.Scrolllock => PhysicalKey.ScrollLock,
-        SDL.Scancode.Printscreen => PhysicalKey.PrintScreen,
-        SDL.Scancode.Pause => PhysicalKey.Pause,
-        SDL.Scancode.Insert => PhysicalKey.Insert,
-        SDL.Scancode.Delete => PhysicalKey.Delete,
-        SDL.Scancode.Home => PhysicalKey.Home,
-        SDL.Scancode.End => PhysicalKey.End,
-        SDL.Scancode.Pageup => PhysicalKey.PageUp,
-        SDL.Scancode.Pagedown => PhysicalKey.PageDown,
-        SDL.Scancode.Left => PhysicalKey.Left,
-        SDL.Scancode.Up => PhysicalKey.Up,
-        SDL.Scancode.Right => PhysicalKey.Right,
-        SDL.Scancode.Down => PhysicalKey.Down,
-        SDL.Scancode.LShift => PhysicalKey.ShiftLeft,
-        SDL.Scancode.RShift => PhysicalKey.ShiftRight,
-        SDL.Scancode.LCtrl => PhysicalKey.ControlLeft,
-        SDL.Scancode.RCtrl => PhysicalKey.ControlRight,
-        SDL.Scancode.LAlt => PhysicalKey.AltLeft,
-        SDL.Scancode.RAlt => PhysicalKey.AltRight,
-        SDL.Scancode.LGUI => PhysicalKey.SystemLeft,
-        SDL.Scancode.RGUI => PhysicalKey.SystemRight,
-        SDL.Scancode.Application or SDL.Scancode.Menu => PhysicalKey.Menu,
+        SDL_Scancode.SDL_SCANCODE_BACKSLASH or SDL_Scancode.SDL_SCANCODE_NONUSHASH => PhysicalKey.Backslash,
+        SDL_Scancode.SDL_SCANCODE_SEMICOLON => PhysicalKey.Semicolon,
+        SDL_Scancode.SDL_SCANCODE_APOSTROPHE => PhysicalKey.Quote,
+        SDL_Scancode.SDL_SCANCODE_GRAVE => PhysicalKey.Backquote,
+        SDL_Scancode.SDL_SCANCODE_COMMA => PhysicalKey.Comma,
+        SDL_Scancode.SDL_SCANCODE_PERIOD => PhysicalKey.Period,
+        SDL_Scancode.SDL_SCANCODE_SLASH => PhysicalKey.Slash,
+        SDL_Scancode.SDL_SCANCODE_NONUSBACKSLASH => PhysicalKey.IntlBackslash,
+        SDL_Scancode.SDL_SCANCODE_INTERNATIONAL1 => PhysicalKey.IntlRo,
+        SDL_Scancode.SDL_SCANCODE_INTERNATIONAL2 => PhysicalKey.KanaMode,
+        SDL_Scancode.SDL_SCANCODE_INTERNATIONAL3 => PhysicalKey.IntlYen,
+        SDL_Scancode.SDL_SCANCODE_INTERNATIONAL4 => PhysicalKey.Convert,
+        SDL_Scancode.SDL_SCANCODE_INTERNATIONAL5 => PhysicalKey.NonConvert,
+        SDL_Scancode.SDL_SCANCODE_LANG1 => PhysicalKey.Lang1,
+        SDL_Scancode.SDL_SCANCODE_LANG2 => PhysicalKey.Lang2,
+        SDL_Scancode.SDL_SCANCODE_CAPSLOCK => PhysicalKey.CapsLock,
+        SDL_Scancode.SDL_SCANCODE_NUMLOCKCLEAR => PhysicalKey.NumLock,
+        SDL_Scancode.SDL_SCANCODE_SCROLLLOCK => PhysicalKey.ScrollLock,
+        SDL_Scancode.SDL_SCANCODE_PRINTSCREEN => PhysicalKey.PrintScreen,
+        SDL_Scancode.SDL_SCANCODE_PAUSE => PhysicalKey.Pause,
+        SDL_Scancode.SDL_SCANCODE_INSERT => PhysicalKey.Insert,
+        SDL_Scancode.SDL_SCANCODE_DELETE => PhysicalKey.Delete,
+        SDL_Scancode.SDL_SCANCODE_HOME => PhysicalKey.Home,
+        SDL_Scancode.SDL_SCANCODE_END => PhysicalKey.End,
+        SDL_Scancode.SDL_SCANCODE_PAGEUP => PhysicalKey.PageUp,
+        SDL_Scancode.SDL_SCANCODE_PAGEDOWN => PhysicalKey.PageDown,
+        SDL_Scancode.SDL_SCANCODE_LEFT => PhysicalKey.Left,
+        SDL_Scancode.SDL_SCANCODE_UP => PhysicalKey.Up,
+        SDL_Scancode.SDL_SCANCODE_RIGHT => PhysicalKey.Right,
+        SDL_Scancode.SDL_SCANCODE_DOWN => PhysicalKey.Down,
+        SDL_Scancode.SDL_SCANCODE_LSHIFT => PhysicalKey.ShiftLeft,
+        SDL_Scancode.SDL_SCANCODE_RSHIFT => PhysicalKey.ShiftRight,
+        SDL_Scancode.SDL_SCANCODE_LCTRL => PhysicalKey.ControlLeft,
+        SDL_Scancode.SDL_SCANCODE_RCTRL => PhysicalKey.ControlRight,
+        SDL_Scancode.SDL_SCANCODE_LALT => PhysicalKey.AltLeft,
+        SDL_Scancode.SDL_SCANCODE_RALT => PhysicalKey.AltRight,
+        SDL_Scancode.SDL_SCANCODE_LGUI => PhysicalKey.SystemLeft,
+        SDL_Scancode.SDL_SCANCODE_RGUI => PhysicalKey.SystemRight,
+        SDL_Scancode.SDL_SCANCODE_APPLICATION or SDL_Scancode.SDL_SCANCODE_MENU => PhysicalKey.Menu,
         _ => PhysicalKey.None,
     };
 
-    public static KeyModifiers GetModifiers(SDL.Keymod modifiers) => GetModifiers(modifiers, OperatingSystem.IsWindows());
+    public static KeyModifiers GetModifiers(SDL_Keymod modifiers) => GetModifiers(modifiers, OperatingSystem.IsWindows());
 
     /// <param name="modifiers">The modifiers of SDL.</param>
     /// <param name="isWindows">Whether the left Control and the right Alt together are AltGr.</param>
-    public static KeyModifiers GetModifiers(SDL.Keymod modifiers, bool isWindows)
+    public static KeyModifiers GetModifiers(SDL_Keymod modifiers, bool isWindows)
     {
-        const SDL.Keymod AltGrOfWindows = SDL.Keymod.LCtrl | SDL.Keymod.RAlt;
+        const SDL_Keymod AltGrOfWindows = SDL_Keymod.SDL_KMOD_LCTRL | SDL_Keymod.SDL_KMOD_RALT;
         var altGr = KeyModifiers.None;
         if (isWindows && (modifiers & AltGrOfWindows) == AltGrOfWindows)
         {
             altGr = KeyModifiers.AltGr;
             modifiers &= ~AltGrOfWindows;
         }
-        else if ((modifiers & SDL.Keymod.Mode) != 0)
+        else if ((modifiers & SDL_Keymod.SDL_KMOD_MODE) != 0)
         {
             altGr = KeyModifiers.AltGr;
-            modifiers &= ~SDL.Keymod.RAlt;
+            modifiers &= ~SDL_Keymod.SDL_KMOD_RALT;
         }
 
         return altGr
-            | ((modifiers & SDL.Keymod.Shift) != 0 ? KeyModifiers.Shift : 0)
-            | ((modifiers & SDL.Keymod.Ctrl) != 0 ? KeyModifiers.Control : 0)
-            | ((modifiers & SDL.Keymod.Alt) != 0 ? KeyModifiers.Alt : 0)
-            | ((modifiers & SDL.Keymod.GUI) != 0 ? KeyModifiers.System : 0);
+            | ((modifiers & SDL_Keymod.SDL_KMOD_SHIFT) != 0 ? KeyModifiers.Shift : 0)
+            | ((modifiers & SDL_Keymod.SDL_KMOD_CTRL) != 0 ? KeyModifiers.Control : 0)
+            | ((modifiers & SDL_Keymod.SDL_KMOD_ALT) != 0 ? KeyModifiers.Alt : 0)
+            | ((modifiers & SDL_Keymod.SDL_KMOD_GUI) != 0 ? KeyModifiers.System : 0);
     }
 
-    public static KeyLocks GetLocks(SDL.Keymod modifiers)
-        => ((modifiers & SDL.Keymod.Caps) != 0 ? KeyLocks.Caps : 0)
-            | ((modifiers & SDL.Keymod.Num) != 0 ? KeyLocks.Num : 0)
-            | ((modifiers & SDL.Keymod.Scroll) != 0 ? KeyLocks.Scroll : 0);
+    public static KeyLocks GetLocks(SDL_Keymod modifiers)
+        => ((modifiers & SDL_Keymod.SDL_KMOD_CAPS) != 0 ? KeyLocks.Caps : 0)
+            | ((modifiers & SDL_Keymod.SDL_KMOD_NUM) != 0 ? KeyLocks.Num : 0)
+            | ((modifiers & SDL_Keymod.SDL_KMOD_SCROLL) != 0 ? KeyLocks.Scroll : 0);
 
-    private static Key GetNumberPadKey(SDL.Keycode key, bool hasDigits) => key switch
+    private static Key GetNumberPadKey(SDL_Keycode key, bool hasDigits) => key switch
     {
-        SDL.Keycode.Kp0 => hasDigits ? Key.D0 : Key.Insert,
-        SDL.Keycode.Kp1 => hasDigits ? Key.D1 : Key.End,
-        SDL.Keycode.Kp2 => hasDigits ? Key.D2 : Key.Down,
-        SDL.Keycode.Kp3 => hasDigits ? Key.D3 : Key.PageDown,
-        SDL.Keycode.Kp4 => hasDigits ? Key.D4 : Key.Left,
-        SDL.Keycode.Kp5 => hasDigits ? Key.D5 : Key.None,
-        SDL.Keycode.Kp6 => hasDigits ? Key.D6 : Key.Right,
-        SDL.Keycode.Kp7 => hasDigits ? Key.D7 : Key.Home,
-        SDL.Keycode.Kp8 => hasDigits ? Key.D8 : Key.Up,
-        SDL.Keycode.Kp9 => hasDigits ? Key.D9 : Key.PageUp,
+        SDL_Keycode.SDLK_KP_0 => hasDigits ? Key.D0 : Key.Insert,
+        SDL_Keycode.SDLK_KP_1 => hasDigits ? Key.D1 : Key.End,
+        SDL_Keycode.SDLK_KP_2 => hasDigits ? Key.D2 : Key.Down,
+        SDL_Keycode.SDLK_KP_3 => hasDigits ? Key.D3 : Key.PageDown,
+        SDL_Keycode.SDLK_KP_4 => hasDigits ? Key.D4 : Key.Left,
+        SDL_Keycode.SDLK_KP_5 => hasDigits ? Key.D5 : Key.None,
+        SDL_Keycode.SDLK_KP_6 => hasDigits ? Key.D6 : Key.Right,
+        SDL_Keycode.SDLK_KP_7 => hasDigits ? Key.D7 : Key.Home,
+        SDL_Keycode.SDLK_KP_8 => hasDigits ? Key.D8 : Key.Up,
+        SDL_Keycode.SDLK_KP_9 => hasDigits ? Key.D9 : Key.PageUp,
         _ => hasDigits ? Key.Period : Key.Delete,
     };
 }

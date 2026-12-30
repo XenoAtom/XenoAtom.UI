@@ -11,99 +11,93 @@ namespace XenoAtom.UI.Sdl;
 /// <remarks>
 /// SDL also makes events of the mouse from fingers and pens, and the other way around. Only the first ones count, so nothing comes twice.
 /// </remarks>
-internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint handle)
+internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Window handle)
 {
-    // The ids of the events that SDL makes itself. They are not constants in the binding.
-    private const uint TouchMouseId = uint.MaxValue;
-    private const uint PenMouseId = uint.MaxValue - 1;
-    private const ulong MouseTouchId = ulong.MaxValue;
-    private const ulong PenTouchId = ulong.MaxValue - 1;
-
     private readonly SdlText _text = new(handle, window.Sink);
     private PointerButtons _mouseButtons;
     private (uint Pen, float Pressure) _penPressure;
     private CursorShape _cursor;
 
     /// <summary>Gets the window of an event of the pointer, the keyboard or text, or 0 for another event.</summary>
-    public static uint GetWindowId(in SDL.Event e) => (SDL.EventType)e.Type switch
+    public static uint GetWindowId(in SDL_Event e) => (SDL_EventType)e.type switch
     {
-        SDL.EventType.MouseMotion => e.Motion.WindowID,
-        SDL.EventType.MouseButtonDown or SDL.EventType.MouseButtonUp => e.Button.WindowID,
-        SDL.EventType.MouseWheel => e.Wheel.WindowID,
-        SDL.EventType.KeyDown or SDL.EventType.KeyUp => e.Key.WindowID,
-        SDL.EventType.TextInput => e.Text.WindowID,
-        SDL.EventType.TextEditing => e.Edit.WindowID,
-        SDL.EventType.FingerDown or SDL.EventType.FingerUp or SDL.EventType.FingerMotion or SDL.EventType.FingerCanceled => e.TFinger.WindowID,
-        SDL.EventType.PenProximityOut => e.PProximity.WindowID,
-        SDL.EventType.PenDown or SDL.EventType.PenUp => e.PTouch.WindowID,
-        SDL.EventType.PenButtonDown or SDL.EventType.PenButtonUp => e.PButton.WindowID,
-        SDL.EventType.PenMotion => e.PMotion.WindowID,
-        SDL.EventType.PenAxis => e.PAxis.WindowID,
+        SDL_EventType.SDL_EVENT_MOUSE_MOTION => e.motion.windowID,
+        SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP => e.button.windowID,
+        SDL_EventType.SDL_EVENT_MOUSE_WHEEL => e.wheel.windowID,
+        SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP => e.key.windowID,
+        SDL_EventType.SDL_EVENT_TEXT_INPUT => e.text.windowID,
+        SDL_EventType.SDL_EVENT_TEXT_EDITING => e.edit.windowID,
+        SDL_EventType.SDL_EVENT_FINGER_DOWN or SDL_EventType.SDL_EVENT_FINGER_UP or SDL_EventType.SDL_EVENT_FINGER_MOTION or SDL_EventType.SDL_EVENT_FINGER_CANCELED => e.tfinger.windowID,
+        SDL_EventType.SDL_EVENT_PEN_PROXIMITY_OUT => e.pproximity.windowID,
+        SDL_EventType.SDL_EVENT_PEN_DOWN or SDL_EventType.SDL_EVENT_PEN_UP => e.ptouch.windowID,
+        SDL_EventType.SDL_EVENT_PEN_BUTTON_DOWN or SDL_EventType.SDL_EVENT_PEN_BUTTON_UP => e.pbutton.windowID,
+        SDL_EventType.SDL_EVENT_PEN_MOTION => e.pmotion.windowID,
+        SDL_EventType.SDL_EVENT_PEN_AXIS => e.paxis.windowID,
         _ => 0,
     };
 
     /// <summary>Gets whether an event is a key or a text.</summary>
-    public static bool IsKeyboard(in SDL.Event e) => (SDL.EventType)e.Type is SDL.EventType.KeyDown or SDL.EventType.KeyUp or SDL.EventType.TextInput or SDL.EventType.TextEditing;
+    public static bool IsKeyboard(in SDL_Event e) => (SDL_EventType)e.type is SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP or SDL_EventType.SDL_EVENT_TEXT_INPUT or SDL_EventType.SDL_EVENT_TEXT_EDITING;
 
-    public void Handle(in SDL.Event e)
+    public void Handle(in SDL_Event e)
     {
-        switch ((SDL.EventType)e.Type)
+        switch ((SDL_EventType)e.type)
         {
-            case SDL.EventType.MouseMotion:
-                Handle(e.Motion);
+            case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
+                Handle(e.motion);
                 break;
-            case SDL.EventType.MouseButtonDown or SDL.EventType.MouseButtonUp:
-                Handle(e.Button);
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
+                Handle(e.button);
                 break;
-            case SDL.EventType.MouseWheel:
-                Handle(e.Wheel);
+            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
+                Handle(e.wheel);
                 break;
-            case SDL.EventType.KeyDown or SDL.EventType.KeyUp:
-                Handle(e.Key);
+            case SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP:
+                Handle(e.key);
                 break;
-            case SDL.EventType.TextInput:
-                _text.Handle(e.Text, GetTime(e.Text.Timestamp));
+            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
+                _text.Handle(e.text, GetTime(e.text.timestamp));
                 break;
-            case SDL.EventType.TextEditing:
-                _text.Handle(e.Edit, GetTime(e.Edit.Timestamp));
+            case SDL_EventType.SDL_EVENT_TEXT_EDITING:
+                _text.Handle(e.edit, GetTime(e.edit.timestamp));
                 break;
-            case SDL.EventType.FingerDown or SDL.EventType.FingerUp or SDL.EventType.FingerMotion or SDL.EventType.FingerCanceled:
-                Handle(e.TFinger);
+            case SDL_EventType.SDL_EVENT_FINGER_DOWN or SDL_EventType.SDL_EVENT_FINGER_UP or SDL_EventType.SDL_EVENT_FINGER_MOTION or SDL_EventType.SDL_EVENT_FINGER_CANCELED:
+                Handle(e.tfinger);
                 break;
-            case SDL.EventType.PenProximityOut:
-                Send(CreatePen(InputEventKind.PointerLeft, e.PProximity.Which, e.PProximity.PenState, e.PProximity.Timestamp));
+            case SDL_EventType.SDL_EVENT_PEN_PROXIMITY_OUT:
+                Send(CreatePen(InputEventKind.PointerLeft, e.pproximity.which, e.pproximity.pen_state, e.pproximity.timestamp));
                 break;
-            case SDL.EventType.PenDown or SDL.EventType.PenUp:
-                HandlePenButton(e.PTouch.Which, e.PTouch.PenState, e.PTouch.Timestamp, e.PTouch.X, e.PTouch.Y, PointerButton.Left, e.PTouch.Down);
+            case SDL_EventType.SDL_EVENT_PEN_DOWN or SDL_EventType.SDL_EVENT_PEN_UP:
+                HandlePenButton(e.ptouch.which, e.ptouch.pen_state, e.ptouch.timestamp, e.ptouch.x, e.ptouch.y, PointerButton.Left, e.ptouch.down);
                 break;
-            case SDL.EventType.PenButtonDown or SDL.EventType.PenButtonUp:
-                HandlePenButton(e.PButton.Which, e.PButton.PenState, e.PButton.Timestamp, e.PButton.X, e.PButton.Y, GetPenButton(e.PButton.Button), e.PButton.Down);
+            case SDL_EventType.SDL_EVENT_PEN_BUTTON_DOWN or SDL_EventType.SDL_EVENT_PEN_BUTTON_UP:
+                HandlePenButton(e.pbutton.which, e.pbutton.pen_state, e.pbutton.timestamp, e.pbutton.x, e.pbutton.y, GetPenButton(e.pbutton.button), e.pbutton.down);
                 break;
-            case SDL.EventType.PenMotion:
-                Send(CreatePen(InputEventKind.PointerMoved, e.PMotion.Which, e.PMotion.PenState, e.PMotion.Timestamp) with { Position = GetPosition(e.PMotion.X, e.PMotion.Y) });
+            case SDL_EventType.SDL_EVENT_PEN_MOTION:
+                Send(CreatePen(InputEventKind.PointerMoved, e.pmotion.which, e.pmotion.pen_state, e.pmotion.timestamp) with { Position = GetPosition(e.pmotion.x, e.pmotion.y) });
                 break;
-            case SDL.EventType.PenAxis when e.PAxis.Axis == SDL.PenAxis.Pressure:
+            case SDL_EventType.SDL_EVENT_PEN_AXIS when e.paxis.axis == SDL_PenAxis.SDL_PEN_AXIS_PRESSURE:
                 // It comes beside a move, which tells it.
-                _penPressure = (e.PAxis.Which, e.PAxis.Value);
+                _penPressure = (e.paxis.which, e.paxis.value);
                 break;
         }
     }
 
     /// <summary>Handles what an event of the window means for the input. It comes before the window tells its new state.</summary>
-    public void Handle(in SDL.WindowEvent e)
+    public void Handle(in SDL_WindowEvent e)
     {
-        switch (e.Type)
+        switch (e.type)
         {
-            case SDL.EventType.WindowMouseEnter:
+            case SDL_EventType.SDL_EVENT_WINDOW_MOUSE_ENTER:
                 platform.Cursors.Apply(_cursor);
                 break;
-            case SDL.EventType.WindowMouseLeave:
-                Send(new InputEvent { Kind = InputEventKind.PointerLeft, Time = GetTime(e.Timestamp) });
+            case SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE:
+                Send(new InputEvent { Kind = InputEventKind.PointerLeft, Time = GetTime(e.timestamp) });
                 break;
-            case SDL.EventType.WindowFocusLost:
-                Cancel(GetTime(e.Timestamp));
+            case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST:
+                Cancel(GetTime(e.timestamp));
                 break;
-            case SDL.EventType.WindowResized or SDL.EventType.WindowPixelSizeChanged or SDL.EventType.WindowDisplayScaleChanged or SDL.EventType.WindowDisplayChanged:
+            case SDL_EventType.SDL_EVENT_WINDOW_RESIZED or SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED or SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED:
                 _text.UpdateArea(window.UnitsPerPoint);
                 break;
         }
@@ -122,7 +116,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
     public void SetCursor(CursorShape cursor)
     {
         _cursor = cursor;
-        if (SDL.GetMouseFocus() == handle)
+        if (SDL_GetMouseFocus() == handle)
         {
             platform.Cursors.Apply(cursor);
         }
@@ -143,10 +137,10 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
     /// <summary>Gets how far to scroll.</summary>
     /// <remarks>
     /// SDL counts away from the user, so to the upper end of the content. The values are those of the system, with the direction that the user has
-    /// chosen. <see cref="SDL.MouseWheelDirection.Flipped"/> only says that this is not the direction in which the wheel was turned, for a program that
+    /// chosen. <see cref="SDL_MouseWheelDirection.SDL_MOUSEWHEEL_FLIPPED"/> only says that this is not the direction in which the wheel was turned, for a program that
     /// wants to know that. So nothing is turned around because of it. SDL 3.4 does not tell the source and the phase.
     /// </remarks>
-    internal static ScrollDelta GetScroll(in SDL.MouseWheelEvent e) => new(e.X, 0 - (double)e.Y);
+    internal static ScrollDelta GetScroll(in SDL_MouseWheelEvent e) => new(e.x, 0 - (double)e.y);
 
     private static PointerButtons GetFlag(PointerButton button) => button == PointerButton.None ? 0 : (PointerButtons)(1 << ((int)button - 1));
 
@@ -160,56 +154,61 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         _ => PointerButton.None,
     };
 
-    private void Handle(in SDL.MouseMotionEvent e)
+    private void Handle(in SDL_MouseMotionEvent e)
     {
-        if (e.Which is TouchMouseId or PenMouseId)
+        if (e.which.Value is SDL_TOUCH_MOUSEID or SDL_PEN_MOUSEID)
         {
             return;
         }
 
         // Both count the bits in the same order: left, middle, right, back, forward.
-        _mouseButtons = (PointerButtons)((uint)e.State & 31);
-        Send(CreateMouse(InputEventKind.PointerMoved, e.Timestamp, e.X, e.Y));
+        _mouseButtons = (PointerButtons)((uint)e.state & 31);
+        Send(CreateMouse(InputEventKind.PointerMoved, e.timestamp, e.x, e.y));
     }
 
-    private void Handle(in SDL.MouseButtonEvent e)
+    private void Handle(in SDL_MouseButtonEvent e)
     {
-        var button = GetButton(e.Button);
-        if (button == PointerButton.None || e.Which is TouchMouseId or PenMouseId)
+        var button = GetButton(e.button);
+        if (button == PointerButton.None || e.which.Value is SDL_TOUCH_MOUSEID or SDL_PEN_MOUSEID)
         {
             return;
         }
 
-        if (button == PointerButton.Right && window.TakesMenuOfTitle(e.Down, e.X, e.Y))
+        if (button == PointerButton.Right && window.TakesMenuOfTitle(e.down, e.x, e.y))
         {
             return;
         }
 
-        _mouseButtons = e.Down ? _mouseButtons | GetFlag(button) : _mouseButtons & ~GetFlag(button);
-        Send(CreateMouse(e.Down ? InputEventKind.PointerPressed : InputEventKind.PointerReleased, e.Timestamp, e.X, e.Y) with { Button = button });
+        _mouseButtons = e.down ? _mouseButtons | GetFlag(button) : _mouseButtons & ~GetFlag(button);
+        Send(CreateMouse(e.down ? InputEventKind.PointerPressed : InputEventKind.PointerReleased, e.timestamp, e.x, e.y) with { Button = button });
     }
 
-    private void Handle(in SDL.MouseWheelEvent e)
+    private void Handle(in SDL_MouseWheelEvent e)
     {
-        if (e.Which is not (TouchMouseId or PenMouseId))
+        if (e.which.Value is not (SDL_TOUCH_MOUSEID or SDL_PEN_MOUSEID))
         {
-            Send(CreateMouse(InputEventKind.PointerScrolled, e.Timestamp, e.MouseX, e.MouseY) with { Scroll = GetScroll(e) });
+            Send(CreateMouse(InputEventKind.PointerScrolled, e.timestamp, e.mouse_x, e.mouse_y) with { Scroll = GetScroll(e) });
         }
     }
 
-    private void Handle(in SDL.KeyboardEvent e)
+    private void Handle(in SDL_KeyboardEvent e)
     {
+        if (SdlKeys.IsAltLetGoBySdl(e, OperatingSystem.IsMacOS()))
+        {
+            return;
+        }
+
         var input = new InputEvent
         {
-            Kind = e.Down ? InputEventKind.KeyDown : InputEventKind.KeyUp,
-            Time = GetTime(e.Timestamp),
-            Key = SdlKeys.GetKey(e.Key, hasDigits: OperatingSystem.IsMacOS() || (e.Mod & SDL.Keymod.Num) != 0),
-            PhysicalKey = SdlKeys.GetPhysicalKey(e.Scancode),
-            Modifiers = SdlKeys.GetModifiers(e.Mod),
-            Locks = SdlKeys.GetLocks(e.Mod),
-            IsRepeat = e.Repeat,
+            Kind = e.down ? InputEventKind.KeyDown : InputEventKind.KeyUp,
+            Time = GetTime(e.timestamp),
+            Key = SdlKeys.GetKey(e.key, hasDigits: OperatingSystem.IsMacOS() || (e.mod & SDL_Keymod.SDL_KMOD_NUM) != 0),
+            PhysicalKey = SdlKeys.GetPhysicalKey(e.scancode),
+            Modifiers = SdlKeys.GetModifiers(e.mod),
+            Locks = SdlKeys.GetLocks(e.mod),
+            IsRepeat = e.repeat,
         };
-        if (platform.IsX11 && e.Down && input.Modifiers == KeyModifiers.None && input.Key != Key.None)
+        if (platform.IsX11 && e.down && input.Modifiers == KeyModifiers.None && input.Key != Key.None)
         {
             // An input method with a text in work takes each such key. SDL 3.4 does not hear when IBus 1.5.29 gives a text up with Escape: its callback for
             // the end of XIM does nothing. The field would keep the text, and wait for the input method with each key.
@@ -219,29 +218,29 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         Send(input);
     }
 
-    private void Handle(in SDL.TouchFingerEvent e)
+    private void Handle(in SDL_TouchFingerEvent e)
     {
         // The place on a touch pad is not a place in the window. Its fingers move the mouse, or scroll.
-        if (e.TouchID is MouseTouchId or PenTouchId
-            || SDL.GetTouchDeviceType(e.TouchID) is SDL.TouchDeviceType.IndirectAbsolute or SDL.TouchDeviceType.IndirectRelative)
+        if (e.touchID.Value is SDL_MOUSE_TOUCHID or SDL_PEN_TOUCHID
+            || SDL_GetTouchDeviceType(e.touchID) is SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE or SDL_TouchDeviceType.SDL_TOUCH_DEVICE_INDIRECT_RELATIVE)
         {
             return;
         }
 
-        var kind = e.Type switch
+        var kind = e.type switch
         {
-            SDL.EventType.FingerDown => InputEventKind.PointerPressed,
-            SDL.EventType.FingerUp => InputEventKind.PointerReleased,
-            SDL.EventType.FingerCanceled => InputEventKind.PointerCanceled,
+            SDL_EventType.SDL_EVENT_FINGER_DOWN => InputEventKind.PointerPressed,
+            SDL_EventType.SDL_EVENT_FINGER_UP => InputEventKind.PointerReleased,
+            SDL_EventType.SDL_EVENT_FINGER_CANCELED => InputEventKind.PointerCanceled,
             _ => InputEventKind.PointerMoved,
         };
         var size = window.Size;
-        var input = Create(kind, e.Timestamp) with
+        var input = Create(kind, e.timestamp) with
         {
-            Position = new PointF64(e.X * size.Width, e.Y * size.Height),
-            PointerId = (long)e.FingerID,
+            Position = new PointF64(e.x * size.Width, e.y * size.Height),
+            PointerId = (long)e.fingerID.Value,
             PointerKind = PointerKind.Touch,
-            Pressure = e.Pressure,
+            Pressure = e.pressure,
             Button = kind is InputEventKind.PointerPressed or InputEventKind.PointerReleased ? PointerButton.Left : PointerButton.None,
             HeldButtons = kind is InputEventKind.PointerPressed or InputEventKind.PointerMoved ? PointerButtons.Left : PointerButtons.None,
         };
@@ -253,7 +252,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         }
     }
 
-    private void HandlePenButton(uint pen, SDL.PenInputFlags state, ulong timestamp, float x, float y, PointerButton button, bool isDown)
+    private void HandlePenButton(uint pen, SDL_PenInputFlags state, ulong timestamp, float x, float y, PointerButton button, bool isDown)
     {
         if (button == PointerButton.Left && !isDown)
         {
@@ -283,23 +282,23 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
 
     private InputEvent Create(InputEventKind kind, ulong timestamp)
     {
-        var modifiers = SDL.GetModState();
+        var modifiers = SDL_GetModState();
         return new InputEvent { Kind = kind, Time = GetTime(timestamp), Modifiers = SdlKeys.GetModifiers(modifiers), Locks = SdlKeys.GetLocks(modifiers) };
     }
 
     private InputEvent CreateMouse(InputEventKind kind, ulong timestamp, float x, float y)
         => Create(kind, timestamp) with { Position = GetPosition(x, y), HeldButtons = _mouseButtons };
 
-    private InputEvent CreatePen(InputEventKind kind, uint pen, SDL.PenInputFlags state, ulong timestamp) => Create(kind, timestamp) with
+    private InputEvent CreatePen(InputEventKind kind, uint pen, SDL_PenInputFlags state, ulong timestamp) => Create(kind, timestamp) with
     {
         PointerId = pen,
         PointerKind = PointerKind.Pen,
         Pressure = _penPressure.Pen == pen ? _penPressure.Pressure : 0,
-        HeldButtons = ((state & SDL.PenInputFlags.Down) != 0 ? PointerButtons.Left : 0)
-            | ((state & SDL.PenInputFlags.Button1) != 0 ? PointerButtons.Right : 0)
-            | ((state & SDL.PenInputFlags.Button2) != 0 ? PointerButtons.Middle : 0)
-            | ((state & SDL.PenInputFlags.Button3) != 0 ? PointerButtons.Back : 0)
-            | ((state & SDL.PenInputFlags.Button4) != 0 ? PointerButtons.Forward : 0),
+        HeldButtons = ((state & SDL_PenInputFlags.SDL_PEN_INPUT_DOWN) != 0 ? PointerButtons.Left : 0)
+            | ((state & SDL_PenInputFlags.SDL_PEN_INPUT_BUTTON_1) != 0 ? PointerButtons.Right : 0)
+            | ((state & SDL_PenInputFlags.SDL_PEN_INPUT_BUTTON_2) != 0 ? PointerButtons.Middle : 0)
+            | ((state & SDL_PenInputFlags.SDL_PEN_INPUT_BUTTON_3) != 0 ? PointerButtons.Back : 0)
+            | ((state & SDL_PenInputFlags.SDL_PEN_INPUT_BUTTON_4) != 0 ? PointerButtons.Forward : 0),
     };
 
     private TimeSpan GetTime(ulong timestamp) => platform.GetTime(timestamp);

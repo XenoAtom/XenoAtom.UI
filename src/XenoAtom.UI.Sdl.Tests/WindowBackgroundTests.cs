@@ -65,7 +65,7 @@ public sealed class WindowBackgroundTests
 
         public Setup()
         {
-            SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+            SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
             _platform = new SdlPlatform(new Surfaces(this), static _ => null);
             _platform.Start(this);
             Window = (SdlWindow)_platform.Create(new WindowRequest("Test", new SizeF64(100, 100)), this);
@@ -95,7 +95,7 @@ public sealed class WindowBackgroundTests
         public void Dispose()
         {
             _platform.Dispose();
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
 
         public void FrameDue(in FrameTiming timing)
@@ -154,9 +154,9 @@ public sealed class WindowBackgroundTests
 
     private sealed class Surfaces(Setup test) : WindowSurfaces
     {
-        public override SDL.WindowFlags WindowFlags => 0;
+        public override SDL_WindowFlags WindowFlags => 0;
 
-        public override WindowSurface Create(nint window, bool isTransparent) => new Surface(test);
+        public override WindowSurface Create(SDL_Window window, bool isTransparent) => new Surface(test);
 
         public override void Dispose()
         {

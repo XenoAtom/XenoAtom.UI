@@ -63,7 +63,7 @@ internal sealed class SemanticRun(SemanticWindow window, Visual visual) : Run, I
         // One that is hidden has no run of its own.
         foreach (var child in visual.PlacedChildren)
         {
-            _ = child.IsVisible;
+            _ = child.IsPresent;
         }
 
         if (visual is Window own)

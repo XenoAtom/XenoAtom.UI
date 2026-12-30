@@ -99,16 +99,16 @@ internal static class SelectChecks
             var handle = run.Platform.Get(window).Inner.NativeWindow;
             var room = await run.Platform.Do(() =>
             {
-                SDL.GetDisplayUsableBounds(SDL.GetDisplayForWindow(handle), out var bounds);
+                SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(handle), out var bounds);
                 return bounds;
             });
-            await Open(room.Y + 300);
+            await Open(room.y + 300);
             var height = window.Layers[0].Content.Size.Height;
             Close();
             await IsClosed(run, window);
 
             // The edges cut the list, and the row stays where it is.
-            foreach (var top in new[] { room.Y, room.Y + room.H - 100 })
+            foreach (var top in new[] { room.y, room.y + room.h - 100 })
             {
                 await Open(top);
                 CheckRun.IsTrue(window.Layers[0].Content.Size.Height < height - 20, $"{top}: the edge cuts {window.Layers[0].Content.Size.Height} of {height}.");
@@ -118,7 +118,7 @@ internal static class SelectChecks
 
             async Task Open(int top)
             {
-                await run.Platform.Do(() => SDL.SetWindowPosition(handle, room.X + 300, top));
+                await run.Platform.Do(() => SDL_SetWindowPosition(handle, room.x + 300, top));
                 await run.Settle();
                 select.Open();
                 await IsOver(run, window, select, "Kelp");

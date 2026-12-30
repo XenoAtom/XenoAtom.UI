@@ -15,7 +15,7 @@ public sealed class SignalTests
     [Timeout(10_000)]
     public void Signal_ClosesTheWindowsOfAnAppAtRest()
     {
-        SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         try
         {
             var platform = new SdlPlatform(new SoftwareSurfaces());
@@ -61,7 +61,7 @@ public sealed class SignalTests
         }
         finally
         {
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
     }
 

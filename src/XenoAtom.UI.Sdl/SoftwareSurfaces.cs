@@ -19,23 +19,23 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
     public SoftwareSurfaces() => Graphics = new GraphicsInfo("CPU", IsCpu: true);
 
-    public override SDL.WindowFlags WindowFlags => 0;
+    public override SDL_WindowFlags WindowFlags => 0;
 
-    public override WindowSurface Create(nint window, bool isTransparent)
+    public override WindowSurface Create(SDL_Window window, bool isTransparent)
     {
-        var driver = SDL.GetCurrentVideoDriver();
+        var driver = SDL_GetCurrentVideoDriver();
         if (OperatingSystem.IsLinux() && driver == "wayland")
         {
             // SDL has no pixels of its own there, and shows ours with OpenGL, which can be missing.
-            _wayland ??= new WaylandMemory(SdlWindow.GetPointer(window, SDL.Props.WindowWaylandDisplayPointer));
-            return Create(new WaylandMemory.Window(_wayland, SdlWindow.GetPointer(window, SDL.Props.WindowWaylandSurfacePointer), isTransparent));
+            _wayland ??= new WaylandMemory(SdlWindow.GetPointer(window, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER));
+            return Create(new WaylandMemory.Window(_wayland, SdlWindow.GetPointer(window, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER), isTransparent));
         }
 
         if (driver == "x11")
         {
             // Otherwise SDL draws the pixels with OpenGL, which can still have the old size of a window that has just got another one. Then the picture
             // is shrunk, and stays so.
-            SDL.SetHint(SDL.Hints.FramebufferAcceleration, "0");
+            SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "0");
         }
 
         // With X11, SDL tells the format without an alpha also for a window that has one. The platform has checked that.

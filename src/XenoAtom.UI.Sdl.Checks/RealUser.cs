@@ -19,6 +19,7 @@ internal abstract class RealUser(CheckRun run)
         "x11" => new X11User(run),
         "cocoa" => new MacUser(run),
         "windows" => new WindowsUser(run),
+        "wayland" when OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("CHECK_PLACE") is { } place => new WaylandUser(run, place),
         _ => new NoUser(run),
     };
 
@@ -106,7 +107,7 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Changes how large the desktop shows everything.</summary>
     public virtual void SetScale(double scale) => throw new CheckSkippedException("No program changes the scale of this desktop.");
 
-    protected nint GetHandle(Window window) => run.Platform.Get(window).Inner.NativeWindow;
+    protected SDL_Window GetHandle(Window window) => run.Platform.Get(window).Inner.NativeWindow;
 
     /// <summary>Runs something on the window thread, and waits for it. SDL and the system want most calls there.</summary>
     protected T Ask<T>(Func<T> action) => run.Platform.Do(action).GetAwaiter().GetResult();
@@ -131,7 +132,7 @@ internal abstract class RealUser(CheckRun run)
     protected static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
 }
 
-/// <summary>There is no way to send input to this window system from outside, such as Wayland, or nobody has written it.</summary>
+/// <summary>There is no way to send input to this window system from outside, such as Wayland with Weston, or nobody has written it.</summary>
 internal class NoUser(CheckRun run) : RealUser(run)
 {
     // A compositor without a screen has no keyboard.

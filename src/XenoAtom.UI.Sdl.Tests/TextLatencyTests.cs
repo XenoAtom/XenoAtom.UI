@@ -44,7 +44,7 @@ public sealed class TextLatencyTests
         IEnumerable<Func<bool>> Play(PlayedPlatform platform)
         {
             platform.Press(40, 14);
-            yield return () => SDL.TextInputActive(platform.Window);
+            yield return () => SDL_TextInputActive(platform.Window);
             Assert.AreEqual(0, CountInk(platform));
             platform.Presented = () =>
             {

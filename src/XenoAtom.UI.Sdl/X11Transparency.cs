@@ -17,11 +17,11 @@ internal static partial class X11Transparency
 
     /// <summary>Finds the visual for a window beside another one.</summary>
     /// <returns>The number of the visual as SDL wants it in a hint, or <see langword="null"/> when a window cannot be transparent.</returns>
-    public static unsafe string? FindVisual(nint window)
+    public static unsafe string? FindVisual(SDL_Window window)
     {
-        var properties = SDL.GetWindowProperties(window);
-        var display = SDL.GetPointerProperty(properties, SDL.Props.WindowX11DisplayPointer, 0);
-        var screen = (int)SDL.GetNumberProperty(properties, SDL.Props.WindowX11ScreenNumber, 0);
+        var properties = SDL_GetWindowProperties(window);
+        var display = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_X11_DISPLAY_POINTER);
+        var screen = (int)SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_SCREEN_NUMBER, 0);
         if (display == 0)
         {
             return null;
@@ -36,11 +36,11 @@ internal static partial class X11Transparency
     }
 
     /// <summary>Gets whether a window has an alpha. SDL tells the same format for a window with it and without it.</summary>
-    public static unsafe bool HasAlpha(nint window)
+    public static unsafe bool HasAlpha(SDL_Window window)
     {
-        var properties = SDL.GetWindowProperties(window);
-        var display = SDL.GetPointerProperty(properties, SDL.Props.WindowX11DisplayPointer, 0);
-        var id = (nuint)SDL.GetNumberProperty(properties, SDL.Props.WindowX11WindowNumber, 0);
+        var properties = SDL_GetWindowProperties(window);
+        var display = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_X11_DISPLAY_POINTER);
+        var id = (nuint)SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
         nuint root;
         int x, y;
         uint width, height, border, depth;

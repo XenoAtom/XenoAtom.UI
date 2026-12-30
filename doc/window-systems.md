@@ -63,8 +63,8 @@ var window = new Window("Letters")
 - **The size:** the bar belongs to the content of the window. `Width`, `Height`, `MinSize`, `MaxSize` and `Size` have it in them, as all that the app draws. `SizeToContent` adds it, and makes the window at least as wide as its title. A frame of the system is never in a size. Without a `MinSize`, the user can make the window as small as its buttons need, 120 × 40 units, and no smaller.
 - **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
 - **A dialog** in the window does not block these buttons, as it does not block those of a system. A window with a modal window above it is blocked completely: the user cannot move it by its title either.
-- **The mouse** does what people know: a drag moves the window, two clicks make it large or do what the settings of macOS say, and on Windows and Linux the right button opens the menu of the system, when the window manager has one. With Wayland, two clicks do nothing, because SDL does not tell them.
-- **A press on the title** closes an open menu or popup, as each press beside it. The system takes the pointer then, so the app gets `PointerPressed` and right after it `PointerCanceled`. A window system of your own sends both too. One that cannot know the press has `PlatformFeatures.SilentTitle`, as SDL with Wayland: there the first press closes the menu, and the next one moves the window.
+- **The mouse** does what people know: a drag moves the window, two clicks make it large or do what the settings of macOS say, and on Windows and Linux the right button opens the menu of the system, when the window manager has one.
+- **A press on the title** closes an open menu or popup, as each press beside it. The system takes the pointer then, so the app gets `PointerPressed` and right after it `PointerCanceled`. A window system of your own sends both too. One that cannot know the press has `PlatformFeatures.SilentTitle`: there the first press closes the menu, and the next one moves the window. SDL does not tell this press with Wayland, so `XenoAtom.UI.Sdl` listens to the compositor itself. Only where libwayland is older than 1.20 it has `SilentTitle`, and two clicks on the title do nothing.
 
 | | The buttons and the edges |
 | :--- | :--- |
@@ -182,6 +182,10 @@ foreach (var name in PlatformTests.Names)
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
+
+### A menu bar of the system
+
+With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. It gives each key to the window too. When the system chooses an item because of its shortcut, the platform says nothing, or the command would run twice.
 
 ### Screen readers
 

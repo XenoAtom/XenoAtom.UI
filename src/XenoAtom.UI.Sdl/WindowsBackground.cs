@@ -21,11 +21,10 @@ internal sealed partial class WindowsBackground : WindowBackground
     private readonly WindowsFrame.Procedure _procedure;
     private nint _brush;
 
-    public WindowsBackground(nint window)
+    public WindowsBackground(SDL_Window window)
     {
         _procedure = Handle;
-        var native = SDL.GetPointerProperty(SDL.GetWindowProperties(window), SDL.Props.WindowWin32HWNDPointer, 0);
-        _next = WindowsFrame.SetProcedure(native, Marshal.GetFunctionPointerForDelegate(_procedure));
+        _next = WindowsFrame.SetProcedure(SdlWindow.FindPointer(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER), Marshal.GetFunctionPointerForDelegate(_procedure));
     }
 
     public override void SetColor(ColorRgba8 color)

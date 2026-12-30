@@ -64,10 +64,10 @@ internal static class BackgroundChecks
             };
             await run.Platform.Do(() =>
             {
-                var native = SDL.GetPointerProperty(SDL.GetWindowProperties(run.Platform.Get(second).Inner.NativeWindow), SDL.Props.WindowWin32HWNDPointer, 0);
+                var native = SdlWindow.FindPointer(run.Platform.Get(second).Inner.NativeWindow, SDL_PROP_WINDOW_WIN32_HWND_POINTER);
                 next = WindowsFrame.SetProcedure(native, System.Runtime.InteropServices.Marshal.GetFunctionPointerForDelegate(procedure));
                 messages.Clear();
-                SDL.SetWindowSize(run.Platform.Get(second).Inner.NativeWindow, 300, 150);
+                SDL_SetWindowSize(run.Platform.Get(second).Inner.NativeWindow, 300, 150);
                 messages.Add("end");
                 return true;
             });
@@ -101,7 +101,7 @@ internal static class BackgroundChecks
                 {
                     run.Platform.Sizes.Clear();
                     var start = Stopwatch.GetTimestamp();
-                    SDL.SetWindowSize(handle, width, 240);
+                    SDL_SetWindowSize(handle, width, 240);
                     var end = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     var wanted = run.Platform.Sizes.Last(static size => !size.IsFrame).Size;
                     return (end, run.Platform.Sizes.Any(size => size.IsFrame && size.Size == wanted));
@@ -128,7 +128,7 @@ internal static class BackgroundChecks
         {
             const int Steps = 60;
             await run.Settle();
-            var (left, top) = await run.Platform.Do(() => SDL.GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var x, out var y) ? (x, y) : default);
+            var (left, top) = await run.Platform.Do(() => SDL_GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var x, out var y) ? (x, y) : default);
             var (right, middle) = (left + (int)(window.Size.Width * window.Scale) - 2, top + (int)(window.Size.Height * window.Scale / 2));
             run.User.MoveOnScreen(right, middle);
             await run.Settle();

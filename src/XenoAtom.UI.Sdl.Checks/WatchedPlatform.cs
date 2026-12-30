@@ -3,8 +3,10 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -19,8 +21,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     private long _activity;
     private volatile bool _isPresenting;
 
-    // SDL keeps only a pointer to it.
-    private SDL.EventFilter? _sizeWatch;
+    // What SDL gives back with an event.
+    private GCHandle<WatchedPlatform> _self;
 
     /// <summary>Gets each size in pixels that a window has got from the system, and each frame with the size of its layout.</summary>
     public ConcurrentQueue<(long Time, Size32 Size, bool IsFrame)> Sizes { get; } = new();
@@ -32,6 +34,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public long Activity => Interlocked.Read(ref _activity);
 
     public PlatformFeatures Features => inner.Features;
+
+    public SdlPlatform Inner => inner;
 
     /// <summary>Gets the window system that SDL has chosen. Only the window thread may ask SDL.</summary>
     public string? Driver { get; private set; }
@@ -47,19 +51,14 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public void Start(IPlatformSink sink)
     {
         inner.Start(sink);
-        Driver = SDL.GetCurrentVideoDriver();
+        Driver = SDL_GetCurrentVideoDriver();
 
         // Before the platform itself hears of the size, also while the system does not come back.
-        _sizeWatch = (nint _, ref SDL.Event e) =>
+        _self = new GCHandle<WatchedPlatform>(this);
+        unsafe
         {
-            if (e.Type == (uint)SDL.EventType.WindowPixelSizeChanged)
-            {
-                Sizes.Enqueue((Stopwatch.GetTimestamp(), new Size32(e.Window.Data1, e.Window.Data2), false));
-            }
-
-            return true;
-        };
-        SdlException.Check(SDL.AddEventWatch(_sizeWatch, 0));
+            SdlException.Check(SDL_AddEventWatch(new(&Watch), (void*)GCHandle<WatchedPlatform>.ToIntPtr(_self)));
+        }
     }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
@@ -138,12 +137,28 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public void Dispose()
     {
-        if (_sizeWatch is not null)
+        if (_self.IsAllocated)
         {
-            SDL.RemoveEventWatch(_sizeWatch, 0);
+            unsafe
+            {
+                SDL_RemoveEventWatch(new(&Watch), (void*)GCHandle<WatchedPlatform>.ToIntPtr(_self));
+            }
+
+            _self.Dispose();
         }
 
         inner.Dispose();
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe byte Watch(void* data, SDL_Event* e)
+    {
+        if (e->type == SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+        {
+            GCHandle<WatchedPlatform>.FromIntPtr((nint)data).Target.Sizes.Enqueue((Stopwatch.GetTimestamp(), new Size32(e->window.data1, e->window.data2), false));
+        }
+
+        return 1;
     }
 
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
@@ -225,6 +240,10 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             Count(details: request is { } text ? $"{text.Kind} {text.Area} {text.Caret}" : "none");
             Volatile.Write(ref _textRequest, request is { } next ? new StrongBox<TextInputRequest>(next) : null);
         }
+
+        public void SetMenu(ImmutableArray<SystemMenuItem> menus) => ((IPlatformWindow)Inner).SetMenu(menus);
+
+        public void MenuChosen(SystemMenuItem item) => sink.MenuChosen(item);
 
         public void SetResponding(bool isResponding) => ((IPlatformWindow)Inner).SetResponding(isResponding);
 

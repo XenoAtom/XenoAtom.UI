@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -21,7 +22,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     /// <param name="play">What the user does. After each step it returns what has to be true before the next one. The window is closed at the end.</param>
     private PlayedPlatform(Func<PlayedPlatform, IEnumerable<Func<bool>>> play)
     {
-        SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         _inner = Desktop.Software;
         _script = play(this).GetEnumerator();
     }
@@ -35,69 +36,70 @@ internal sealed class PlayedPlatform : IWindowPlatform
     public SdlPlatform Platform => (SdlPlatform)_inner;
 
     /// <summary>Gets the windows of SDL that are open.</summary>
-    public nint[] Windows { get; private set; } = [];
+    public SDL_Window[] Windows { get; private set; } = [];
 
-    public nint Window => Windows[0];
+    public SDL_Window Window => Windows[0];
 
     /// <summary>Runs an application until the script ends.</summary>
     public static void Run(Func<Window> create, Func<PlayedPlatform, IEnumerable<Func<bool>>> play) => Application.Run(new PlayedPlatform(play), create);
 
-    public static void Push(SDL.Event e) => Assert.IsTrue(SDL.PushEvent(ref e));
+    public static void Push(SDL_Event e) => Assert.IsTrue(SDL_PushEvent(ref e));
 
     public void Move(float x, float y)
     {
-        var e = default(SDL.Event);
-        e.Motion.Type = SDL.EventType.MouseMotion;
-        (e.Motion.WindowID, e.Motion.X, e.Motion.Y) = (SDL.GetWindowID(Window), x, y);
+        var e = default(SDL_Event);
+        e.motion.type = SDL_EventType.SDL_EVENT_MOUSE_MOTION;
+        (e.motion.windowID, e.motion.x, e.motion.y) = (SDL_GetWindowID(Window), x, y);
         Push(e);
     }
 
     public void Press(float x, float y, byte button = 1)
     {
-        var e = default(SDL.Event);
-        (e.Button.WindowID, e.Button.X, e.Button.Y, e.Button.Button) = (SDL.GetWindowID(Window), x, y, button);
-        (e.Button.Type, e.Button.Down) = (SDL.EventType.MouseButtonDown, true);
+        var e = default(SDL_Event);
+        (e.button.windowID, e.button.x, e.button.y, e.button.button) = (SDL_GetWindowID(Window), x, y, button);
+        (e.button.type, e.button.down) = (SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN, true);
         Push(e);
-        (e.Button.Type, e.Button.Down) = (SDL.EventType.MouseButtonUp, false);
+        (e.button.type, e.button.down) = (SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP, false);
         Push(e);
     }
 
-    public void Type(SDL.Keycode key, SDL.Keymod modifiers = SDL.Keymod.None)
+    public void Type(SDL_Keycode key, SDL_Keymod modifiers = SDL_Keymod.SDL_KMOD_NONE)
     {
-        var e = default(SDL.Event);
-        (e.Key.WindowID, e.Key.Key, e.Key.Mod) = (SDL.GetWindowID(Window), key, modifiers);
-        (e.Key.Type, e.Key.Down) = (SDL.EventType.KeyDown, true);
+        var e = default(SDL_Event);
+        (e.key.windowID, e.key.key, e.key.mod) = (SDL_GetWindowID(Window), key, modifiers);
+        (e.key.type, e.key.down) = (SDL_EventType.SDL_EVENT_KEY_DOWN, true);
         Push(e);
-        (e.Key.Type, e.Key.Down) = (SDL.EventType.KeyUp, false);
+        (e.key.type, e.key.down) = (SDL_EventType.SDL_EVENT_KEY_UP, false);
         Push(e);
     }
 
     /// <param name="text">A constant of the program, because SDL keeps only the pointer.</param>
     public unsafe void PushText(ReadOnlySpan<byte> text)
     {
-        var e = default(SDL.Event);
+        var e = default(SDL_Event);
         fixed (byte* start = text)
         {
-            (e.Text.Type, e.Text.WindowID, e.Text.Text) = (SDL.EventType.TextInput, SDL.GetWindowID(Window), (nint)start);
+            (e.text.type, e.text.windowID) = (SDL_EventType.SDL_EVENT_TEXT_INPUT, SDL_GetWindowID(Window));
+            e.text.text = start;
         }
 
         Push(e);
     }
 
-    public void PushWindowEvent(SDL.EventType type, int data = 0)
+    public void PushWindowEvent(SDL_EventType type, int data = 0)
     {
-        var e = default(SDL.Event);
-        (e.Window.Type, e.Window.WindowID, e.Window.Data1) = (type, SDL.GetWindowID(Window), data);
+        var e = default(SDL_Event);
+        (e.window.type, e.window.windowID, e.window.data1) = (type, SDL_GetWindowID(Window), data);
         Push(e);
     }
 
     /// <summary>Gets the pixels that SDL shows: blue, green, red and something.</summary>
     public unsafe byte[] GetPixels()
     {
-        ref readonly var surface = ref *(SDL.Surface*)SDL.GetWindowSurface(Window);
-        Assert.AreEqual(SDL.PixelFormat.XRGB8888, surface.Format);
-        Assert.AreEqual(surface.Width * 4, surface.Pitch);
-        return new ReadOnlySpan<byte>((void*)surface.Pixels, surface.Pitch * surface.Height).ToArray();
+        ref readonly var surface = ref *(SDL_Surface*)SDL_GetWindowSurface(Window);
+        Assert.AreEqual(SDL_PixelFormat.SDL_PIXELFORMAT_XRGB8888, surface.format);
+        Assert.AreEqual(surface.w * 4, surface.pitch);
+        return new ReadOnlySpan<byte>((void*)surface.pixels, surface.pitch * surface.h).ToArray();
     }
 
     public PlatformFeatures Features => _inner.Features;
@@ -113,7 +115,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlayedWindow(this, _inner.Create(request with { Owner = (request.Owner as PlayedWindow)?.Inner }, sink));
-        Windows = SDL.GetWindows(out _) ?? [];
+        Windows = SDL_GetWindows()!;
         return window;
     }
 
@@ -130,12 +132,12 @@ internal sealed class PlayedPlatform : IWindowPlatform
     {
         // The script goes on when the window is quiet, because showing a window gives events and frames of its own. The thread is not awake for the
         // script: when an event or a frame does not wake it, the test hangs, as a user would see it.
-        while (!_isAtEnd && FrameCount > 0 && mayBlock && !SDL.HasEvents((uint)SDL.EventType.First, (uint)SDL.EventType.Last) && _script.Current?.Invoke() != false)
+        while (!_isAtEnd && FrameCount > 0 && mayBlock && !SDL_HasEvents(SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST) && _script.Current?.Invoke() != false)
         {
             if (!_script.MoveNext())
             {
                 _isAtEnd = true;
-                PushWindowEvent(SDL.EventType.WindowCloseRequested);
+                PushWindowEvent(SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED);
             }
         }
     }
@@ -145,7 +147,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     public void Dispose()
     {
         _inner.Dispose();
-        SDL.ResetHint(SDL.Hints.VideoDriver);
+        SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         Assert.IsTrue(_isAtEnd || _hasFailed, "The application has ended before the script.");
     }
 
@@ -171,6 +173,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
         public void SetTextInput(in TextInputRequest? request) => inner.SetTextInput(request);
 
+        public void SetMenu(ImmutableArray<SystemMenuItem> menus) => inner.SetMenu(menus);
+
         public void SetResponding(bool isResponding) => inner.SetResponding(isResponding);
 
         public PresentResult Present(in WindowFrame frame)
@@ -184,7 +188,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
         public void Dispose()
         {
             inner.Dispose();
-            platform.Windows = SDL.GetWindows(out _) ?? [];
+            platform.Windows = SDL_GetWindows()!;
         }
     }
 }

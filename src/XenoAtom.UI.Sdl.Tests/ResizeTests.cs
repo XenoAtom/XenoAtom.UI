@@ -25,7 +25,7 @@ public sealed class ResizeTests
             for (var i = 0; i < 10; i++)
             {
                 var frames = platform.FrameCount;
-                Assert.IsTrue(SDL.SetWindowSize(platform.Window, 210 + i, 100));
+                Assert.IsTrue(SDL_SetWindowSize(platform.Window, 210 + i, 100));
                 Assert.IsGreaterThan(frames, platform.FrameCount);
                 Assert.HasCount((210 + i) * 100 * 4, platform.GetPixels());
             }
@@ -61,11 +61,11 @@ public sealed class ResizeTests
                     application!.Dispatcher.Post(isFree.Set);
                     wasFree = isFree.Wait(TimeSpan.FromSeconds(5));
                 };
-                Assert.IsTrue(SDL.SetWindowSize(platform.Window, 210 + i, 100));
+                Assert.IsTrue(SDL_SetWindowSize(platform.Window, 210 + i, 100));
                 Assert.IsNull(platform.Presented);
                 Assert.IsTrue(wasFree, "The UI thread waits for the event that shows its picture.");
                 var frames = platform.FrameCount;
-                platform.PushWindowEvent(SDL.EventType.WindowExposed);
+                platform.PushWindowEvent(SDL_EventType.SDL_EVENT_WINDOW_EXPOSED);
                 yield return () => platform.FrameCount > frames;
             }
         }
@@ -129,7 +129,7 @@ public sealed class ResizeTests
             var frames = platform.FrameCount;
             for (var i = 0; i < 10; i++)
             {
-                Assert.IsTrue(SDL.SetWindowSize(platform.Window, 210 + i, 100));
+                Assert.IsTrue(SDL_SetWindowSize(platform.Window, 210 + i, 100));
             }
 
             Assert.AreEqual(frames, platform.FrameCount);
@@ -183,7 +183,7 @@ public sealed class ResizeTests
 
         public ResizeModel(bool drawsInEvents)
         {
-            SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+            SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
             _platform = new ModelPlatform(new SdlPlatform(new Surfaces(this), static _ => null));
             Window? window = null;
             _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _time }, () => window = new Window("Test") { Width = 200, Height = 100, Content = new Slow(this) });
@@ -205,7 +205,7 @@ public sealed class ResizeTests
 
         private TimeSpan Now => ApplicationInfo.GetTime(_time);
 
-        public void Resize(int width) => Assert.IsTrue(SDL.SetWindowSize(_platform.Window.NativeWindow, width, 100));
+        public void Resize(int width) => Assert.IsTrue(SDL_SetWindowSize(_platform.Window.NativeWindow, width, 100));
 
         /// <summary>The application changes its limit.</summary>
         public void SetMinWidth(double width)
@@ -245,7 +245,7 @@ public sealed class ResizeTests
                     width = wanted;
                     sizes++;
                     waiting.Enqueue((width, Now));
-                    Assert.IsTrue(SDL.SetWindowSize(_platform.Window.NativeWindow, width, 100));
+                    Assert.IsTrue(SDL_SetWindowSize(_platform.Window.NativeWindow, width, 100));
                 }
                 else if (Now >= timer)
                 {
@@ -269,7 +269,7 @@ public sealed class ResizeTests
         public void Dispose()
         {
             _runner.Dispose();
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
 
         private void RunFrames()
@@ -283,8 +283,8 @@ public sealed class ResizeTests
 
         private void PushTimer()
         {
-            var e = default(SDL.Event);
-            (e.Window.Type, e.Window.WindowID, e.Window.Data1) = (SDL.EventType.WindowExposed, _platform.Window.Id, 1);
+            var e = default(SDL_Event);
+            (e.window.type, e.window.windowID, e.window.data1) = (SDL_EventType.SDL_EVENT_WINDOW_EXPOSED, _platform.Window.Id, 1);
             PlayedPlatform.Push(e);
         }
 
@@ -312,9 +312,9 @@ public sealed class ResizeTests
         {
             private readonly SoftwareSurfaces _inner = new();
 
-            public override SDL.WindowFlags WindowFlags => 0;
+            public override SDL_WindowFlags WindowFlags => 0;
 
-            public override WindowSurface Create(nint window, bool isTransparent) => new Surface(model, _inner.Create(window, isTransparent));
+            public override WindowSurface Create(SDL_Window window, bool isTransparent) => new Surface(model, _inner.Create(window, isTransparent));
 
             public override void Dispose() => _inner.Dispose();
         }

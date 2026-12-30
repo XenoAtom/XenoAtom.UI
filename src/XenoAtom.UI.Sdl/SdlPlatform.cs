@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
@@ -16,13 +17,14 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     private readonly List<SdlWindow> _windows = [];
 
-    // SDL keeps only a pointer to it.
-    private readonly SDL.EventFilter _watch;
+    // What SDL gives back with an event.
+    private GCHandle<SdlPlatform> _self;
     private ExceptionDispatchInfo? _watchFailure;
     private uint _wakeEvent;
     private int _threadId;
     private volatile bool _isStarted;
     private int _isWoken;
+    private WaylandPresses? _presses;
     private TimeSpan _clockOffset = TimeSpan.MinValue;
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
@@ -51,7 +53,6 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         _startSettings = startSettings;
         Surfaces = surfaces;
-        _watch = Watch;
         surfaces.Lost += () =>
         {
             foreach (var window in _windows)
@@ -70,13 +71,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// <summary>Gets what connects each window with the screen readers of the system, or <see langword="null"/>.</summary>
     public IScreenReaderBridge? ScreenReaders { get; private set; }
 
+    /// <summary>Gets or sets the menu bar of macOS, or <see langword="null"/> while no window has menus for it.</summary>
+    public MacMenu? Menu { get; set; }
+
+    /// <summary>
+    /// Gets or sets what hears that the user works with a window now, or that the window has gone. It is there with the <see cref="Menu"/>, which a native app without menus
+    /// does not contain: a direct call would bring it in.
+    /// </summary>
+    public Action<IWindowSink, bool>? MenuOwnerChanged { get; set; }
+
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
 
-    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
+    public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL_GetCurrentVideoDriver() switch
     {
-        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered,
-        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.SilentTitle | PlatformFeatures.Covered,
+        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
+            | PlatformFeatures.SystemMenu,
+        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered | (HearsPresses ? 0 : PlatformFeatures.SilentTitle),
 
         // SDL does not know there when a window is covered.
         "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
@@ -87,6 +98,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public bool IsWayland { get; private set; }
 
     public bool IsX11 { get; private set; }
+
+    /// <summary>Gets whether something here listens to a pointer of Wayland now, for a check.</summary>
+    internal bool HearsPointer => OperatingSystem.IsLinux() && _presses is { HasPointer: true };
+
+    /// <summary>Gets whether a press on a title comes to the application with Wayland.</summary>
+    private bool HearsPresses => OperatingSystem.IsLinux() && _presses is not null;
 
     public bool IsCocoa { get; private set; }
 
@@ -130,7 +147,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         // The thread can stop between the two clocks, which makes the difference too small. So the largest one is right, but only for a while, because
         // the clocks do not run equally fast.
         var now = Now;
-        var offset = now - GetSpan(SDL.GetTicksNS());
+        var offset = now - GetSpan(SDL_GetTicksNS());
         if (offset > _clockOffset || now >= _clockCheck)
         {
             (_clockOffset, _clockCheck) = (offset, now + TimeSpan.FromSeconds(1));
@@ -154,6 +171,22 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public void Remove(SdlWindow window) => _windows.Remove(window);
 
+    /// <summary>Tells the window with a surface of Wayland that the left button goes down or up there.</summary>
+    /// <param name="surface">The surface.</param>
+    /// <param name="time">When, on the clock of SDL.</param>
+    /// <param name="seat">Which pointer it is.</param>
+    /// <param name="isDown">Whether it goes down.</param>
+    public void TellPress(nint surface, ulong time, int seat, bool isDown)
+    {
+        foreach (var window in _windows)
+        {
+            if (window.TellPress(surface, time, seat, isDown))
+            {
+                return;
+            }
+        }
+    }
+
     /// <summary>Places all popups over a window again. A popup in another one comes after it.</summary>
     public void PlacePopups(SdlWindow owner)
     {
@@ -174,7 +207,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             WaitForEvent();
         }
 
-        while (SDL.PollEvent(out var next))
+        while (SDL_PollEvent(out var next))
         {
             Handle(next);
         }
@@ -210,8 +243,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             // Not with PushEvent: it calls the watches, and SDL holds a lock for as long as one runs. The window thread draws in a watch while the user pulls an edge, and
             // waits for the application there, which can be the one that calls this.
-            var wake = new SDL.Event { Type = _wakeEvent };
-            SDL.PeepEvents(ref wake, 1, SDL.EventAction.AddEvent, 0, 0);
+            var wake = new SDL_Event { type = (SDL_EventType)_wakeEvent };
+            SDL_PeepEvents(new Span<SDL_Event>(ref wake), SDL_EventAction.SDL_ADDEVENT, SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST);
         }
     }
 
@@ -238,9 +271,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         if (_isStarted)
         {
             _isStarted = false;
-            SDL.RemoveEventWatch(_watch, 0);
+            RemoveWatch();
+            if (OperatingSystem.IsLinux())
+            {
+                // SDL closes the connection below.
+                _presses?.Dispose();
+            }
+
             Cursors.Dispose();
-            SDL.QuitSubSystem(SDL.InitFlags.Video);
+            SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO);
         }
     }
 
@@ -257,15 +296,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             // SDL sleeps through an event that another thread pushes after its last look at the queue, and before it notes which window to wake. The application
             // answers soon after an event, so a second look finds such an answer. Without it, the window would not show it until the user moves the pointer.
-            if (!SDL.WaitEventTimeout(out var e, SecondLook))
+            if (!SDL_WaitEventTimeout(out var e, SecondLook))
             {
-                SdlException.Check(SDL.WaitEvent(out e));
+                SdlException.Check(SDL_WaitEvent(out e));
             }
 
             TakeWake();
             Handle(e);
         }
-        else if (time - Now is var rest && rest > TimeSpan.Zero && SDL.WaitEventTimeout(out var e, (int)Math.Min(Math.Ceiling(rest.TotalMilliseconds), 1000)))
+        else if (time - Now is var rest && rest > TimeSpan.Zero && SDL_WaitEventTimeout(out var e, (int)Math.Min(Math.Ceiling(rest.TotalMilliseconds), 1000)))
         {
             TakeWake();
             Handle(e);
@@ -284,25 +323,25 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         _sink = sink;
         Placements = new SdlPlacements(Identity?.SettingsFolder);
-        SDL.SetMainReady();
-        if (OperatingSystem.IsMacOS() && !IsMainThreadOfMacOS() && (SDL.GetHint(SDL.Hints.VideoDriver) is null or "" or "cocoa"))
+        SDL_SetMainReady();
+        if (OperatingSystem.IsMacOS() && !IsMainThreadOfMacOS() && (SDL_GetHint(SDL_HINT_VIDEO_DRIVER) is null or "" or "cocoa"))
         {
             // Otherwise macOS ends the program without a word. SDL knows its main thread only after its start.
             throw new InvalidOperationException("On macOS, windows need the main thread of the program. Call Application.Run there, and not after an await.");
         }
 
         // The application decides itself when it ends.
-        SDL.SetHint(SDL.Hints.QuitOnLastWindowClose, "0");
-        SDL.SetHint(SDL.Hints.VideoAllowScreensaver, "1");
-        SDL.SetHint(SDL.Hints.NoSignalHandlers, "1");
+        SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"u8);
+        SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1"u8);
+        SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"u8);
 
         // The application draws a text in work itself. Otherwise Windows shows it a second time.
-        SDL.SetHint(SDL.Hints.IMEImplementedUI, "composition");
+        SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition"u8);
         var info = sink.Application;
         if (info is not { AppId: null, Name: null, Version: null })
         {
-            // SDL takes null for what is not known. Its binding does not say so.
-            SdlException.Check(SDL.SetAppMetadata(info.Name!, info.Version!, info.AppId!));
+            // SDL takes null for what is not known, and the span of null is one.
+            SdlException.Check(SDL_SetAppMetadata(info.Name.AsSpan(), info.Version.AsSpan(), info.AppId.AsSpan()));
         }
 
         _settings = _startSettings(() =>
@@ -313,19 +352,24 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
         // The driver of the GPU starts on another thread, and before SDL: on macOS it takes 0.2 seconds longer when the application object is there.
         Surfaces.Start(Identity?.CacheFolder);
-        SdlException.Check(SDL.InitSubSystem(SDL.InitFlags.Video));
+        SdlException.Check(SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO));
         _threadId = Environment.CurrentManagedThreadId;
-        _wakeEvent = SDL.RegisterEvents(1);
-        SdlException.Check(SDL.AddEventWatch(_watch, 0));
+        _wakeEvent = SDL_RegisterEvents(1);
+        AddWatch();
         _isStarted = true;
         _signals[0] = PosixSignalRegistration.Create(PosixSignal.SIGTERM, HandleSignal);
         _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
-        var driver = SDL.GetCurrentVideoDriver();
+        var driver = SDL_GetCurrentVideoDriver();
         (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
         DrawsInEvents = driver is "windows" or "cocoa";
         if (OperatingSystem.IsLinux() && IsX11)
         {
             X11Errors.IgnoreEventsToDeadWindows();
+        }
+
+        if (OperatingSystem.IsLinux() && IsWayland)
+        {
+            _presses = WaylandPresses.TryStart(this);
         }
 
         TellSettings();
@@ -337,10 +381,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         var settings = _settings?.Read() ?? default;
         _sink!.SettingsChanged(settings with
         {
-            IsDark = SDL.GetSystemTheme() switch
+            IsDark = SDL_GetSystemTheme() switch
             {
-                SDL.SystemTheme.Dark => true,
-                SDL.SystemTheme.Light => false,
+                SDL_SystemTheme.SDL_SYSTEM_THEME_DARK => true,
+                SDL_SystemTheme.SDL_SYSTEM_THEME_LIGHT => false,
                 _ => null,
             },
 
@@ -349,29 +393,29 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         });
     }
 
-    private void Handle(in SDL.Event e)
+    private void Handle(in SDL_Event e)
     {
-        switch ((SDL.EventType)e.Type)
+        switch (e.type)
         {
-            case SDL.EventType.Quit:
+            case SDL_EventType.SDL_EVENT_QUIT:
                 // The command of the system that ends an application, such as Command+Q on a Mac.
                 CloseWindows();
                 break;
-            case SDL.EventType.Terminating:
+            case SDL_EventType.SDL_EVENT_TERMINATING:
                 _sink!.Stopping();
                 break;
-            case SDL.EventType.DisplayCurrentModeChanged:
+            case SDL_EventType.SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
                 foreach (var window in _windows)
                 {
                     window.UpdateInterval();
                 }
 
                 break;
-            case SDL.EventType.SystemThemeChanged:
+            case SDL_EventType.SDL_EVENT_SYSTEM_THEME_CHANGED:
                 TellSettings();
                 break;
-            case >= SDL.EventType.WindowFirst and <= SDL.EventType.WindowLast:
-                Find(e.Window.WindowID)?.Handle(e.Window);
+            case >= SDL_EventType.SDL_EVENT_WINDOW_FIRST and <= SDL_EventType.SDL_EVENT_WINDOW_LAST:
+                Find(e.window.windowID)?.Handle(e.window);
                 break;
             default:
                 if (SdlInput.GetWindowId(e) is var id and not 0)
@@ -432,15 +476,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// Windows and macOS do not come back from an event while the user drags the edge of a window. SDL calls this method inside of the drag: for each new size, before
     /// the system goes on, and sometimes between them.
     /// </summary>
-    private bool Watch(nint data, ref SDL.Event e)
+    private void Watch(in SDL_Event e)
     {
         // SDL sends several events for a new size. Only at this one, the last, it has also dropped the old pixels of the window.
-        var isNewSize = e.Type == (uint)SDL.EventType.WindowSafeAreaChanged && DrawsInEvents;
-        if ((isNewSize || (e.Type == (uint)SDL.EventType.WindowExposed && e.Window.Data1 == 1)) && _watchFailure is null && Environment.CurrentManagedThreadId == _threadId)
+        var isNewSize = e.type == SDL_EventType.SDL_EVENT_WINDOW_SAFE_AREA_CHANGED && DrawsInEvents;
+        if ((isNewSize || (e.type == SDL_EventType.SDL_EVENT_WINDOW_EXPOSED && e.window.data1 == 1)) && _watchFailure is null && Environment.CurrentManagedThreadId == _threadId)
         {
             try
             {
-                Find(e.Window.WindowID)?.DrawInEvent(isNewSize);
+                Find(e.window.windowID)?.DrawInEvent(isNewSize);
             }
             catch (Exception exception)
             {
@@ -448,8 +492,27 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 _watchFailure = ExceptionDispatchInfo.Capture(exception);
             }
         }
+    }
 
-        return true;
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe byte Watch(void* data, SDL_Event* e)
+    {
+        GCHandle<SdlPlatform>.FromIntPtr((nint)data).Target.Watch(*e);
+
+        // SDL ignores the answer of a watch.
+        return 1;
+    }
+
+    private unsafe void AddWatch()
+    {
+        _self = new GCHandle<SdlPlatform>(this);
+        SdlException.Check(SDL_AddEventWatch(new(&Watch), (void*)GCHandle<SdlPlatform>.ToIntPtr(_self)));
+    }
+
+    private unsafe void RemoveWatch()
+    {
+        SDL_RemoveEventWatch(new(&Watch), (void*)GCHandle<SdlPlatform>.ToIntPtr(_self));
+        _self.Dispose();
     }
 
     private static bool IsMainThreadOfMacOS() => pthread_main_np() != 0;
