@@ -243,7 +243,8 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
   - It counts from the last rest of the app, and stays at rest. A color that goes after a moment would be over before somebody has looked.
 - [ ] It colors the pixels that the last frame drew. Needs G9.
 - [x] F12 twice, Shift+F12 and a click in `samples/Counter` with Vulkan on macOS, driven through the MCP tool: no key reaches the app, the numbers do not count the overlay, and the app comes to rest.
-- [ ] A person looks at the second and the third part, the visual under the pointer and the redraws, in a real window. The user has seen the first one there. macOS gives no picture of a window while the screen is locked, so until now only pictures drawn by the CPU were looked at.
+- [x] The visual under the pointer and the redraws in a real window: seen on 2026-12-30 on Linux with Lavapipe at scale 1 and 2, in Xvfb with `eng/windows/check-x11.sh`. The text is sharp and in its place, the marks are around the right visuals, and F12 takes all away. In these pictures the mark did not go to another visual, because the window stood still in `Present` for seconds (task `6tkj`).
+- [ ] A person looks at the same on macOS, and with a GPU. The user has seen the first part there. macOS gives no picture of a window while the screen is locked.
 - [ ] In a popup with a window of its own (plan 3) there are no marks and no outlines, because the overlay is in the window of its owner. Its frames are not in the log either.
 
 ## 6. Hot reload
@@ -272,7 +273,10 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] A review of sections 3 to 6 by two models, on 2026-12-30: 33 and 20 findings, many of them the same. Most were secrets in the log and in "where from", a hot reload whose new code fails or closes the window, and numbers when several things come together. What is right is fixed with a test. Not taken, with the reason:
   - A write allocates while somebody listens to the change log: it keeps the values and what woke each run. It is a tool, without a listener there is nothing, and a hover stays at 0 bytes also with one.
   - An override that the app has ended by binding again is kept until its visual goes or somebody resets it. This needs a tool, and is one small object.
-- [ ] A second review, of the fixes after this one.
+- [x] A second review, of the fixes after this one, by the same two models: 22 and 13 findings, 8 of them the same. Again most were secrets in the log, in ways that need several steps, and hot reload in the middle of something else. What is right is fixed with a test, except two races of `FrameLog` with a writer that overtakes the reader: they were only read, and no test can force them. Not taken, with the reason:
+  - `GetDetails` tells the name of a label that shows a secret openly, although its property `Text` is hidden. The tree and the picture show this text too, because the window shows it to everybody. An app that does not want this makes the label a secret.
+  - A property of a custom control that a secret in the same group reads only while it is drawn. Nobody knows which of the two has read it, and to hide it would hide the user name beside each password. The docs say so.
+  - A popup beside its owner that is cut off in a picture: `main` had the fix already.
 
 ## Ends when
 
