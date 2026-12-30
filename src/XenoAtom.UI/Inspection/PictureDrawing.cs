@@ -37,6 +37,7 @@ internal sealed class PictureDrawing
             Origin = _result.Origin,
             Scale = _result.Scale,
             IsCut = _result.IsCut,
+            CoveredBy = _result.CoveredBy,
         };
 
     private Bitmap DrawPixels(Picture picture)
@@ -121,6 +122,7 @@ internal sealed class PictureDrawing
             Scene = scene.Number,
             Origin = new PointF64(surface.Left + (left / scale), surface.Top + (top / scale)),
             Scale = scale,
+            CoveredBy = SnapshotBuilder.FindOver(target, seen)?.GetNodeRef() ?? default,
             IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !surface.Contains(whole)),
         };
         return new PictureDrawing(Record(window, scene, scale, request.ShowNumbers, request.ShowSecrets), start, new Size32((int)width, (int)height), options, result);

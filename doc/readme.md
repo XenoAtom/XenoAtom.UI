@@ -2,7 +2,7 @@
 
 | Page | What it is about |
 | :--- | :--- |
-| [Getting started](getting-started.md) | An app, its window, values that change, layout |
+| [Getting started](getting-started.md) | An app, its window, values that change, layout, hot reload |
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |

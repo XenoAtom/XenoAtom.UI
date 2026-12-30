@@ -28,6 +28,14 @@
     <None Include="$(MSBuildThisFileDirectory)../readme.md" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
+  <!--
+    Hot reload compares the version of a library in the build with the one of a design-time build, which does not run MinVer, and refuses each change when
+    they are different. Only a package needs the version.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <MinVerSkip>true</MinVerSkip>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="MinVer">
       <PrivateAssets>all</PrivateAssets>

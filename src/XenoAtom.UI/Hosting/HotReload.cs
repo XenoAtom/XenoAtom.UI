@@ -1,0 +1,164 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Reflection.Metadata;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
+
+[assembly: MetadataUpdateHandler(typeof(HotReload))]
+
+namespace XenoAtom.UI.Hosting;
+
+/// <summary>
+/// Shows new code in an app that runs, with <c>dotnet watch</c> or a debugger: the function that creates the first window runs again, and the new window
+/// takes the place of the old one. Only code behind <see cref="MetadataUpdater.IsSupported"/> calls it, so no published app contains it.
+/// </summary>
+internal static class HotReload
+{
+    private static readonly Lock s_lock = new();
+    private static readonly List<Application> s_applications = [];
+
+    /// <summary>Looks after an application until it ends.</summary>
+    public static void Watch(Application application)
+    {
+        lock (s_lock)
+        {
+            s_applications.Add(application);
+        }
+
+        application.Ended += () =>
+        {
+            lock (s_lock)
+            {
+                s_applications.Remove(application);
+            }
+        };
+    }
+
+    /// <summary>The runtime calls it by its name after new code has come, on one of its threads.</summary>
+    internal static void UpdateApplication(Type[]? types)
+    {
+        lock (s_lock)
+        {
+            foreach (var application in s_applications)
+            {
+                application.Loop.Post(static application => Reload(application), application);
+            }
+        }
+    }
+
+    /// <summary>Creates the first window again. When this fails, the old one stays as it is.</summary>
+    /// <returns>Whether there is a new window.</returns>
+    public static bool Reload(Application application)
+    {
+        var loop = application.Loop;
+        if (loop.FirstWindow is not { Application: not null } old)
+        {
+            // The user has closed it, and another window keeps the application.
+            return false;
+        }
+
+        try
+        {
+            var window = loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
+            if (ReferenceEquals(window, old))
+            {
+                return false;
+            }
+
+            application.Replace(old, window);
+            loop.FirstWindow = window;
+        }
+        catch (Exception exception)
+        {
+            Report("The window stays as it was, because the new one has failed.", exception);
+            return false;
+        }
+
+        var next = loop.FirstWindow;
+        try
+        {
+            if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
+            {
+                next.SetFocus(same);
+            }
+
+            // Before the old one goes, so that the numbers go on.
+            if (old.Overlay is StatisticsOverlay overlay)
+            {
+                AppInspector.Get(application).ShowOverlay(next, overlay.Content);
+            }
+
+            old.Leave();
+        }
+        catch (Exception exception)
+        {
+            Report("The new window is there, but the old one has failed while it went.", exception);
+        }
+
+        return true;
+    }
+
+    /// <summary>Finds the visual that has the place of another one: the one with its <see cref="Visual.Id"/>, else the one at the same place in the tree.</summary>
+    internal static Visual? FindSame(Visual old, Window window)
+    {
+        if (old is Window)
+        {
+            return window;
+        }
+
+        if (old.Id is { } id && FindId(window) is { } named)
+        {
+            return named;
+        }
+
+        if (old.Parent is not { } parent || old is Layer || FindSame(parent, window) is not { } place)
+        {
+            return null;
+        }
+
+        // Only visuals of its type count, so a new text above a button does not matter.
+        var index = 0;
+        foreach (var child in parent.UntrackedChildren)
+        {
+            if (ReferenceEquals(child, old))
+            {
+                break;
+            }
+
+            index += child.GetType() == old.GetType() ? 1 : 0;
+        }
+
+        foreach (var child in place.UntrackedChildren)
+        {
+            if (child.GetType() == old.GetType() && index-- == 0)
+            {
+                return child;
+            }
+        }
+
+        return null;
+
+        Visual? FindId(Visual visual)
+        {
+            if (visual.Id == id && visual.GetType() == old.GetType())
+            {
+                return visual;
+            }
+
+            foreach (var child in visual.UntrackedChildren)
+            {
+                if (FindId(child) is { } found)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Who changes the code looks at the console of <c>dotnet watch</c>.</summary>
+    private static void Report(string message, Exception exception) => Console.Error.WriteLine($"XenoAtom.UI: hot reload. {message} {exception}");
+}

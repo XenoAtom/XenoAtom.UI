@@ -81,6 +81,12 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
 
         // What stands for a type parameter is known when the code runs.
         var name = type is ITypeParameterSymbol ? $"typeof({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}).Name" : $"\"{type.ToDisplayString(s_nameFormat)}\"";
+        if (method == "Parsable" && type is ITypeParameterSymbol { IsValueType: false, NullableAnnotation: NullableAnnotation.Annotated })
+        {
+            // It can stand for a class or for a value type.
+            return $"{Factory}.NullableParsable<{type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(FluentTypeModel.NullableFormat)}>({name})";
+        }
+
         return $"{Factory}.{method}<{type.ToDisplayString(FluentTypeModel.NullableFormat)}>({name})";
     }
 

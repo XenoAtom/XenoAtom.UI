@@ -208,6 +208,9 @@ public class ReviewTests
         try
         {
             scope.App.Run(() => McpEndpoint.Start(scope.App.Application, new McpEndpointOptions { Folder = folder.FullName }));
+
+            // Hot reload runs the function of the window again, and with it this call.
+            scope.App.Run(() => McpEndpoint.Start(scope.App.Application, new McpEndpointOptions { Folder = folder.FullName }));
             var app = RunningApp.Find(folder.FullName).Single();
             var path = Path.Combine(folder.FullName, app.Instance + ".json");
             var picture = scope.Call("ui_screenshot", "{}").Split('\n').Single(static line => line.StartsWith("file ", StringComparison.Ordinal))["file ".Length..];

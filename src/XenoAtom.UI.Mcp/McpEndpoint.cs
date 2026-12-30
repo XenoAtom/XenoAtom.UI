@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Inspection;
 
@@ -22,6 +23,9 @@ public sealed class McpEndpoint : IDisposable
 {
     // One for an agent, and some for others such as an inspector. The next one waits.
     private const int MaxConnections = 8;
+
+    // Hot reload runs the function that starts it again.
+    private static readonly ConditionalWeakTable<Application, McpEndpoint> s_endpoints = [];
 
     private readonly CancellationTokenSource _end = new();
     private readonly Application _application;
@@ -74,8 +78,8 @@ public sealed class McpEndpoint : IDisposable
 
     /// <summary>Opens a pipe for the same user, and writes the file by which a tool finds it. It ends with the application.</summary>
     /// <param name="application">The application.</param>
-    /// <param name="options">How it works.</param>
-    /// <returns>The endpoint. <see cref="Dispose"/> closes it earlier.</returns>
+    /// <param name="options">How it works. When the application has an endpoint already, it goes on with its own options.</param>
+    /// <returns>The endpoint: the one that is there, or a new one. <see cref="Dispose"/> closes it earlier.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     /// <exception cref="IOException">The pipe or the file cannot be created.</exception>
@@ -84,7 +88,14 @@ public sealed class McpEndpoint : IDisposable
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(options);
         application.Dispatcher.VerifyAccess();
-        return new McpEndpoint(application, options);
+        if (s_endpoints.TryGetValue(application, out var endpoint) && Volatile.Read(ref endpoint._isDisposed) == 0)
+        {
+            return endpoint;
+        }
+
+        endpoint = new McpEndpoint(application, options);
+        s_endpoints.AddOrUpdate(application, endpoint);
+        return endpoint;
     }
 
     /// <summary>Serves one reader over a connection that somebody else has opened. No pipe and no file is created.</summary>
