@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Testing;
 
@@ -29,6 +30,12 @@ public sealed record TestOptions
     /// action that has caused it.
     /// </summary>
     public bool ShowsFailedParts { get; init; }
+
+    /// <summary>
+    /// Gets the main modifier key for shortcuts, and how keys are written. By default <see cref="KeyboardStyle.Windows"/> on each system, so a test gives the
+    /// same result everywhere.
+    /// </summary>
+    public KeyboardStyle KeyboardStyle { get; init; } = KeyboardStyle.Windows;
 
     /// <summary>Gets what the user has chosen for all applications, before this one starts. <see cref="TestApplication.System"/> changes it later.</summary>
     public SystemSettings SystemSettings { get; init; }

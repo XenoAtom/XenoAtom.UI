@@ -76,7 +76,7 @@ public partial class Window
     {
         foreach (var layer in _layers)
         {
-            if (layer.WindowPlace is { } place)
+            if (layer.WindowPlace is { } place && layer.IsEffectivelyVisible)
             {
                 // What moves in it has its place in the other window.
                 Motions.LookAt(layer);
@@ -341,25 +341,25 @@ public partial class Window
         }
 
         return true;
+    }
 
-        // A hint above a menu does not count, and a dialog keeps what is behind it.
-        Layer? FindDismissed()
+    /// <summary>Finds what closes with a press outside of it or with Escape. A hint above a menu does not count, and a dialog keeps what is behind it.</summary>
+    private Layer? FindDismissed()
+    {
+        for (var i = _layers.Count - 1; i >= 0; i--)
         {
-            for (var i = _layers.Count - 1; i >= 0; i--)
+            if (_layers[i].IsDismissedOutside)
             {
-                if (_layers[i].IsDismissedOutside)
-                {
-                    return _layers[i];
-                }
-
-                if (_layers[i].IsModal)
-                {
-                    break;
-                }
+                return _layers[i];
             }
 
-            return null;
+            if (_layers[i].IsModal)
+            {
+                break;
+            }
         }
+
+        return null;
     }
 
     /// <summary>The user works with another window, so what is only open for a moment closes.</summary>
@@ -374,7 +374,7 @@ public partial class Window
     /// <summary>Gets where the focus goes around: the layer with the focus, the modal one, or the window.</summary>
     private Visual GetFocusRoot()
     {
-        for (var visual = _focused; visual is not null; visual = visual.Parent)
+        for (var visual = _focused ?? GetFocusPlace()?.Parent; visual is not null; visual = visual.Parent)
         {
             if (visual is Layer)
             {

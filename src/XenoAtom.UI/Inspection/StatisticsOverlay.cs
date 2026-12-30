@@ -412,7 +412,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         }
 
         var values = new List<string>();
-        foreach (var run in new SourceReader(_inspector.FindSecrets()).ReadRuns(visual))
+        foreach (var run in _inspector.Read(secrets => new SourceReader(secrets).ReadRuns(visual)))
         {
             foreach (var read in run.Reads)
             {

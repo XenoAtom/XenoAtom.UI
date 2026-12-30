@@ -116,6 +116,46 @@ public sealed partial class ChangeLogTests
     }
 
     [TestMethod]
+    [DataRow(long.MinValue)]
+    [DataRow(-2L)]
+    [DataRow(-1L)]
+    public void ANumberBeforeTheFirst_GivesAll(long after)
+    {
+        var count = new State<int>(0);
+        using var app = new TestApplication(() => new Window("Test") { Content = new TextBlock(() => $"{count.Value}") });
+        using var listening = app.Inspector.Changes.Listen();
+        count.Value++;
+        app.Turn();
+        Assert.IsNotEmpty(app.Inspector.Changes.GetEntries());
+        Assert.HasCount(app.Inspector.Changes.GetEntries().Length, app.Inspector.Changes.GetEntries(after));
+    }
+
+    [TestMethod]
+    public void AWriteThatWakesNothingNew_IsToldWithItsWindow()
+    {
+        var (left, right) = (new Probe(50, 20), new Probe(50, 20));
+        using var app = Create(new VStack(left, new TextBlock(() => $"{right.Fill}")));
+        var other = new Window("Other") { Content = new VStack(right) };
+        app.Application.Show(other);
+        app.Turn();
+        app.Turn();
+        using var listening = app.Inspector.Changes.Listen();
+        app.Run(() =>
+        {
+            left.Wanted = new SizeF64(60, 20);
+            right.Wanted = new SizeF64(70, 20);
+            right.Wanted = new SizeF64(71, 20);
+            right.Fill = ThemeColor.Signal;
+        });
+        app.Turn();
+        var scenes = app.Inspector.Changes.ToString().Split("Scene ", StringSplitOptions.RemoveEmptyEntries);
+        Assert.HasCount(2, scenes);
+        Assert.DoesNotContain("71 × 20", scenes[0]);
+        Assert.Contains("70 × 20 → 71 × 20", scenes[1]);
+        Assert.IsTrue(scenes.All(static scene => scene.Contains(".Fill:", StringComparison.Ordinal)), "Both windows show it.");
+    }
+
+    [TestMethod]
     public void AWriteThatIsNotTold_ReplacesNoEntry()
     {
         // The layout writes something that nobody reads, and there is no scene after it.

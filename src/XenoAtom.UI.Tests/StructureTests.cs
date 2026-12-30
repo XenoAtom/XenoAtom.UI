@@ -112,9 +112,10 @@ public sealed partial class StructureTests
         items.RemoveAt(3);
         app.Turn();
         Assert.IsNull(b.Window);
-        Assert.IsNull(app.Window.FocusedVisual);
+        Assert.AreSame(a, app.Window.FocusedVisual, "The keyboard goes to the neighbor.");
         items.Clear();
         app.Turn();
+        Assert.IsNull(app.Window.FocusedVisual);
         Assert.IsTrue(list.IsCollapsed);
 
         Visual Find(string name) => app.Inspector.GetVisual(app.Find(Role.Button, name).Target)!;

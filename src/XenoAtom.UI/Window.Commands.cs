@@ -1,0 +1,74 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI;
+
+public partial class Window
+{
+    // The first key of a sequence such as Ctrl+K, S. The next one belongs to it.
+    private KeyGesture? _firstKey;
+
+    // Whether a visual or a command has used the last key that went down. Then its text is for nobody.
+    private bool _isKeyUsed;
+
+    /// <summary>Finds what can be done now: the commands of the visual with the keyboard, of those around it, of the window, and of the application.</summary>
+    /// <returns>The commands, the inner ones first. Those that are off are there too. What is behind a dialog is not.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public IReadOnlyList<Command> GetCommands()
+    {
+        var commands = new List<Command>();
+        FindCommands((_, found) => commands.AddRange(found));
+        return commands;
+    }
+
+    /// <summary>Finds the commands that a key can reach now, each time with the visual to which they belong. Those of the application come with <see langword="null"/>.</summary>
+    internal void FindCommands(Action<Visual?, CommandCollection> found)
+    {
+        VerifyAccess();
+        using var route = new EventRoute(KeySource, isKey: true);
+        for (var i = 0; i < route.Count; i++)
+        {
+            if (route[i] is { Input.Commands: CommandCollection commands, IsEffectivelyEnabled: true } visual)
+            {
+                found(visual, commands);
+            }
+        }
+
+        if (HasCommandsOfApplication(route) && Application?.OwnCommands is CommandCollection last)
+        {
+            found(null, last);
+        }
+    }
+
+    // A dialog keeps all that is behind it.
+    private bool HasCommandsOfApplication(EventRoute route) => !IsModal && ReferenceEquals(route[route.Count - 1], this);
+
+    /// <summary>Uses the second key of a sequence. Also when no command has it, it is not for the visual with the keyboard: the user meant a command.</summary>
+    private void EndSequence(KeyGesture first, in KeyEvent e)
+    {
+        _firstKey = null;
+        if (KeyGesture.Find(e) is not { } pressed)
+        {
+            return;
+        }
+
+        var source = KeySource;
+        var press = new KeyPress(source, Application!.KeyboardStyle, IsForText: false, e.IsRepeat, e.IsFromProgram);
+        using var route = new EventRoute(source, isKey: true);
+        for (var i = 0; i < route.Count; i++)
+        {
+            if (route[i] is { IsEffectivelyEnabled: true, Input.Commands: { } commands } && commands.Press(first, pressed, press) != KeyUse.None)
+            {
+                return;
+            }
+        }
+
+        if (HasCommandsOfApplication(route))
+        {
+            Application.OwnCommands?.Press(first, pressed, press);
+        }
+    }
+}

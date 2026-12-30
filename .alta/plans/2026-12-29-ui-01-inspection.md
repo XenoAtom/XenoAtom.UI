@@ -44,7 +44,7 @@ public sealed class AppInspector
 
     public UISnapshot Capture(in SnapshotOptions options);            // Can leave the thread
     public VisualDetails GetDetails(NodeRef target);                  // Type, layout, styles, renderer, properties
-    public IReadOnlyList<CommandInfo> GetCommands(NodeRef window);    // With plan 6: names, keys, can it run?
+    public IReadOnlyList<CommandInfo> GetCommands(NodeRef window);    // Names, keys, can it run?
     public void SetProperty(NodeRef target, string property, PropertyEdit edit);
     public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin);
     public PictureResult Render(in PictureRequest request);           // Bitmap, frame, origin, scale
@@ -243,7 +243,8 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
   - It counts from the last rest of the app, and stays at rest. A color that goes after a moment would be over before somebody has looked.
 - [ ] It colors the pixels that the last frame drew. Needs G9.
 - [x] F12 twice, Shift+F12 and a click in `samples/Counter` with Vulkan on macOS, driven through the MCP tool: no key reaches the app, the numbers do not count the overlay, and the app comes to rest.
-- [ ] A person looks at the second and the third part, the visual under the pointer and the redraws, in a real window. The user has seen the first one there. macOS gives no picture of a window while the screen is locked, so until now only pictures drawn by the CPU were looked at.
+- [x] The visual under the pointer and the redraws in a real window: seen on 2026-12-30 on Linux with Lavapipe at scale 1 and 2, in Xvfb with `eng/windows/check-x11.sh`. The text is sharp and in its place, the marks are around the right visuals, and F12 takes all away. In these pictures the mark did not go to another visual, because the window stood still in `Present` for seconds (task `6tkj`).
+- [ ] A person looks at the same on macOS, and with a GPU. The user has seen the first part there. macOS gives no picture of a window while the screen is locked.
 - [ ] In a popup with a window of its own (plan 3) there are no marks and no outlines, because the overlay is in the window of its owner. Its frames are not in the log either.
 
 ## 6. Hot reload
@@ -252,7 +253,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 
 - [x] `MetadataUpdateHandler` in development only: `MetadataUpdater.IsSupported` guards it, and the native check looks for it. The new `Window` object takes the place of the old one on the same window of the system, so code that has the window in a variable is right, and nothing flashes. It is laid out before the old one goes, and when anything fails, the old one stays and the console has the error.
 - [x] The focus finds its visual by `Id`, else by its type and its place among the visuals of this type. The overlay and the frame log go on.
-- [x] Tried on 2026-12-30 with `dotnet watch` and a copy of `samples/Counter` in a window with Vulkan on macOS, driven through the MCP tool: another text, another title, a new visual, code that throws, a compile error, a click and F12 after it. Found on the way: MinVer gave a debug build another version than the design-time build, so Roslyn refused each change in this repository. A debug build has no MinVer now. Tried again the same day with the fixes of the review and a list that was scrolled: the focus and the scroll offset stay, and new code that throws leaves the old window.
+- [x] Tried on 2026-12-30 with `dotnet watch` and a copy of `samples/Counter` in a window with Vulkan on macOS, driven through the MCP tool: another text, another title, a new visual, code that throws, a compile error, a click and F12 after it. Found on the way: MinVer gave a debug build another version than the design-time build, so Roslyn refused each change in this repository. A debug build has no MinVer now. Tried again the same day with the fixes of the review and a list that was scrolled: the focus and the scroll offset stay, and new code that throws leaves the old window. Tried again after the fixes of both reviews: focus and scroll offset stay, a `ScrollViewer` with another `Id` begins at 0, and code that throws at once or while it is laid out leaves the old window as it was, also when the new one wanted to be hidden.
 - [x] The offset of a `ScrollViewer`. A control says with `Visual.OnReloaded` what it takes over.
 - [ ] The other properties that input changes: plans 7 (text, except a secret) and 10. Skip those that follow a source.
 - [x] A popup closes with the old visuals, also one with a window of its own.
@@ -268,14 +269,18 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no log. With code that reads only `Frames` it has the log, and still no `VisitProperties`. CI looks into the map file with `eng/native/check.sh` and fails with the name of what came in.
 - [x] Hover with and without a listener of `FrameLog`: 0 bytes on both threads. Median of 60 rounds with 2,000 frames each, one process, on a busy Apple M4 Pro with .NET 11: 16.2 µs for a frame without, 16.5 µs with one. `GetStatistics` of 1,000 scenes and 1,000 frames takes 32 µs.
 - [ ] Compare p99 with phase 0 on the same machine, at rest.
+- [ ] The cause of 8,216 bytes that `FrameLogTests.Listener_AllocatesNothing` found once, on a busy computer. It is the size of one array of 8,192 bytes from the shared `ArrayPool`, which `GetStatistics` rents through `PooledBuffer` for up to 1,000 times of 8 bytes. The pool lets its arrays go when memory is short, so this is the likely cause, but nobody has made it happen on purpose. Collections of other threads do not change the count: 5 million reads showed no difference. The test takes the smallest of five reads since then, so it still fails when each read allocates.
 
 - [x] A review of sections 3 to 6 by two models, on 2026-12-30: 33 and 20 findings, many of them the same. Most were secrets in the log and in "where from", a hot reload whose new code fails or closes the window, and numbers when several things come together. What is right is fixed with a test. Not taken, with the reason:
   - A write allocates while somebody listens to the change log: it keeps the values and what woke each run. It is a tool, without a listener there is nothing, and a hover stays at 0 bytes also with one.
   - An override that the app has ended by binding again is kept until its visual goes or somebody resets it. This needs a tool, and is one small object.
-- [ ] A second review, of the fixes after this one.
+- [x] A second review, of the fixes after this one, by the same two models: 22 and 13 findings, 5 of them the same. Again most were secrets in the log, in ways that need several steps, and hot reload in the middle of something else. What is right is fixed with a test, except two races of `FrameLog` with a writer that overtakes the reader: they were only read, and no test can force them. Not taken, with the reason:
+  - `GetDetails` tells the name of a label that shows a secret openly, although its property `Text` is hidden. The tree and the picture show this text too, because the window shows it to everybody. An app that does not want this makes the label a secret.
+  - A property of a custom control that a secret in the same group reads only while it is drawn. Nobody knows which of the two has read it, and to hide it would hide the user name beside each password. The docs say so.
+  - A popup beside its owner that is cut off in a picture: `main` had the fix already.
 
 ## Ends when
 
 An opt-in `Counter` build prints its two trees, the properties of its button, and the reason and the cost of a hover. The normal native `Counter` is not larger than before by more than 16 KB.
 
-- [x] Done on 2026-12-30 on macOS, in a native program of 6.4 MB. The hover: `PointerMoved` on the button, `IsHovered` from `False` to `True`, one group recorded, nothing measured or arranged, 12 µs. The native `Counter` has 12,181,832 bytes with this plan and on `main` before the merge, so its last parts add nothing.
+- [x] Done on 2026-12-30 on macOS, in a native program of 6.4 MB. The hover: `PointerMoved` on the button, `IsHovered` from `False` to `True`, one group recorded, nothing measured or arranged, 12 µs. The native `Counter` has 12,181,832 bytes with this plan and on `main` before the merge, so its last parts add nothing. The fixes of the second review add 384 bytes of code, and the file is one page larger for it: 12,381,192 bytes, and 12,364,680 on `main`.

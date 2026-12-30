@@ -76,6 +76,31 @@ public partial class Visual
         }
     }
 
+    /// <summary>Gets or sets how the keyboard goes through the controls in this visual. By default each one is a stop of the Tab key.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public FocusScope FocusScope
+    {
+        get => _input?.FocusScope ?? FocusScope.None;
+        set
+        {
+            if (value != FocusScope.None || _input is not null)
+            {
+                GetInput().FocusScope = value;
+            }
+        }
+    }
+
+    /// <summary>Gets the commands of this visual. Their keys work while the keyboard is in it, after those of the visuals in it. A window has those for all of it.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public CommandCollection Commands
+    {
+        get
+        {
+            var input = GetInput();
+            return (CommandCollection)(input.Commands ??= new CommandCollection());
+        }
+    }
+
     /// <summary>
     /// Gets or sets whether the pointer finds this visual and what is in it. When it does not, the one behind gets the pointer. By default <see langword="true"/>.
     /// </summary>

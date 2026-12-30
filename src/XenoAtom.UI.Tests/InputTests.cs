@@ -140,10 +140,10 @@ public sealed class InputTests
         stack.Add(new Button("Other"));
         using var app = Show(stack);
         app.Find(Role.Button, "Go").Click();
-        Assert.AreEqual("Window \"Test\"\n  Button \"Other\"", app.Window.GetSemanticTree().ToString());
+        Assert.AreEqual("Window \"Test\"\n  Button \"Other\" (Focused)", app.Window.GetSemanticTree().ToString());
         Assert.IsFalse(button.IsHovered);
         Assert.IsFalse(button.IsFocused);
-        Assert.IsNull(app.Window.FocusedVisual);
+        Assert.AreSame(stack.Children[0], app.Window.FocusedVisual, "The keyboard goes to the neighbor.");
 
         // Another one has come under the pointer, which has not moved.
         Assert.IsTrue(stack.Children[0].IsHovered);

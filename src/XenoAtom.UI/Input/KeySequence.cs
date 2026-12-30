@@ -1,0 +1,54 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Input;
+
+/// <summary>The keys of a <see cref="Command"/>: one shortcut such as <c>Ctrl+S</c>, or two after each other such as <c>Ctrl+K, S</c>.</summary>
+public readonly record struct KeySequence
+{
+    /// <summary>Initializes a new instance of the <see cref="KeySequence"/> struct with one shortcut.</summary>
+    /// <param name="first">The shortcut.</param>
+    public KeySequence(KeyGesture first) => First = first;
+
+    /// <summary>Initializes a new instance of the <see cref="KeySequence"/> struct with two shortcuts.</summary>
+    /// <param name="first">What comes first.</param>
+    /// <param name="second">What comes then.</param>
+    /// <exception cref="ArgumentException">One of them has no key.</exception>
+    public KeySequence(KeyGesture first, KeyGesture second)
+    {
+        if (first.Key == Key.None || second.Key == Key.None)
+        {
+            throw new ArgumentException("Both need a key.");
+        }
+
+        (First, Second) = (first, second);
+    }
+
+    /// <summary>Gets the first shortcut.</summary>
+    public KeyGesture First { get; }
+
+    /// <summary>Gets the second shortcut, or <see langword="null"/>.</summary>
+    public KeyGesture? Second { get; }
+
+    /// <summary>Gets whether there is no key.</summary>
+    public bool IsEmpty => First.Key == Key.None;
+
+    /// <summary>Makes a sequence with one shortcut.</summary>
+    /// <param name="gesture">The shortcut.</param>
+    public static implicit operator KeySequence(KeyGesture gesture) => new(gesture);
+
+    /// <summary>Gets the text for people who use Windows. A user sees the one for their system.</summary>
+    /// <returns>The text.</returns>
+    public override string ToString() => ToString(KeyboardStyle.Windows);
+
+    /// <summary>Gets the text as a system writes it, such as <c>Ctrl+K, S</c> or <c>⌘K S</c>.</summary>
+    /// <param name="style">The style of the keyboard, see <see cref="Application.KeyboardStyle"/>.</param>
+    /// <returns>The text, which is empty without a key.</returns>
+    public string ToString(KeyboardStyle style)
+        => Second is { } second ? $"{First.ToString(style)}{(style == KeyboardStyle.Mac ? " " : ", ")}{second.ToString(style)}" : First.ToString(style);
+
+    /// <summary>Gets whether one press can mean both, or can begin the one and be the other one.</summary>
+    internal bool Overlaps(KeySequence other)
+        => First.Overlaps(other.First) && (Second is not { } second || other.Second is not { } otherSecond || second.Overlaps(otherSecond));
+}

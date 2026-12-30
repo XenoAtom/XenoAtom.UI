@@ -411,8 +411,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
 
-            // Another one can come into its place while this frame is drawn. It is still a frame of this one.
-            var motions = Motions;
+            // Another window can have come into the place of this one, or comes while the frame is drawn. It is still a frame of this one.
+            var motions = scene.Motions!;
             var frames = GetFrames();
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();

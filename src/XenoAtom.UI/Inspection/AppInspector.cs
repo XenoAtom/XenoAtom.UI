@@ -245,7 +245,30 @@ public sealed class AppInspector
             return null;
         }
 
-        return DetailsReader.Read(visual, FindSecrets());
+        return Read(secrets => DetailsReader.Read(visual, secrets));
+    }
+
+    /// <summary>
+    /// Tells what can be done in a window now: the commands of the visual with the keyboard, of those around it, of the window, and of the application. The
+    /// inner ones come first, and those behind a dialog are not there. A command of a secret, or with a text that is made from one, is not told.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <returns>The commands. There is none when the window is not open any more.</returns>
+    /// <exception cref="ArgumentException"><paramref name="window"/> is a visual that is no window.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public IReadOnlyList<CommandInfo> GetCommands(NodeRef window)
+    {
+        if (GetVisual(window) is not { } visual)
+        {
+            return [];
+        }
+
+        if (visual is not Window opened)
+        {
+            throw new ArgumentException($"{visual} is no window.", nameof(window));
+        }
+
+        return Read(secrets => ReadCommands(opened, secrets));
     }
 
     /// <summary>
@@ -447,11 +470,52 @@ public sealed class AppInspector
         return window.Overlay is not null;
     }
 
-    /// <summary>Gets what must not be told, also of what the app has shown since the last time.</summary>
-    internal SecretValues FindSecrets()
+    private List<CommandInfo> ReadCommands(Window window, SecretValues secrets)
+    {
+        var infos = new List<CommandInfo>();
+        window.FindCommands((owner, commands) =>
+        {
+            if (owner is not null && SnapshotBuilder.IsSecret(owner))
+            {
+                return;
+            }
+
+            foreach (var command in commands)
+            {
+                // A function that nobody has called yet does not know what it reads.
+                var (text, description) = (command.Text, command.Description);
+                if (!secrets.IsMadeFromOne(command.Bind.Text) && !secrets.IsMadeFromOne(command.Bind.Description))
+                {
+                    infos.Add(new CommandInfo
+                    {
+                        Text = text,
+                        Description = description,
+                        Gesture = command.Gesture.IsEmpty ? null : command.Gesture.ToString(_application.KeyboardStyle),
+                        IsEnabled = command.IsEnabled,
+                        IsRunning = command.IsRunning,
+                        IsChecked = command.IsChecked,
+                        Importance = command.Importance,
+                        Owner = owner?.GetNodeRef() ?? default,
+                    });
+                }
+            }
+        });
+        return infos;
+    }
+
+    /// <summary>Reads something for a tool, with all that is a secret now.</summary>
+    /// <param name="read">Reads it, without what it must not tell.</param>
+    internal T Read<T>(Func<SecretValues, T> read)
     {
         _secrets.Find(_application);
-        return _secrets;
+        T result;
+        do
+        {
+            // A function of the app can run for this, and then a secret follows another value than before.
+            result = read(_secrets);
+        }
+        while (_secrets.Find(_application));
+        return result;
     }
 
     private void Verify(Window window)

@@ -5,7 +5,7 @@
 | [Getting started](getting-started.md) | An app, its window, values that change, layout, hot reload |
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
-| [Input](input.md) | Events of the pointer, the keyboard and controls |
+| [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |
 | [Scrolling](scrolling.md) | `ScrollViewer`, which scrolls while the app works |
 | [Analyzers](analyzers.md) | The warnings of the compiler for mistakes with visuals and renderers |

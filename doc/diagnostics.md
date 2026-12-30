@@ -58,7 +58,7 @@ Scene 4 of Window [1], 0.42 ms after the first change
 - **Several windows:** a scene has only what led to it. A write that only another window reads is told with the scene of that one.
 - **Names help:** `new State<int>(0) { Name = "count" }`.
 - **`GetEntries`** has the same as values, for a tool. The log keeps the last 1,000 while somebody listens.
-- **Secrets:** the value of a secret visual is not told, and neither is the one of a `State` or an object that it follows or has read, also in the text of another label, before and after the change. All that is read directly while a group with a secret in it is drawn counts too, because nobody knows which visual has read it. A value that the app copies out of one is not known: give it to no `State` that something else shows.
+- **Secrets:** the value of a secret visual is not told, and neither is the one of a `State` or an object that it follows or has read, also in the text of another label, before and after the change. All that is read directly while a group with a secret in it is drawn counts too, because nobody knows which visual has read it. Two things are not known, so give a secret to nothing else that shows it: a value that the app copies out of one, and the property of a custom control that a secret in the same group reads only while it is drawn.
 
 ## What a frame costs
 

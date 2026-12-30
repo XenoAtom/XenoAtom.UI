@@ -147,6 +147,8 @@ public abstract partial class Visual : DispatcherObject
             return false;
         }
 
+        Window?.KeepFocusPlace(this, (int)index, child);
+
         // The code of the app that runs now sees the visuals as they are afterwards, and can change them again.
         ChildrenVersion = ++_version;
         _children.RemoveAt(index);
@@ -253,6 +255,7 @@ public abstract partial class Visual : DispatcherObject
             }
         }
 
+        KeepFocusPlace(removed.AsSpan(0, removedCount), children);
         _children.Clear();
         foreach (var child in children)
         {
@@ -277,6 +280,31 @@ public abstract partial class Visual : DispatcherObject
         }
 
         error?.Throw();
+    }
+
+    /// <summary>Remembers where the keyboard goes when it is in a visual that is removed now: to what comes after it, or to what takes its place.</summary>
+    private void KeepFocusPlace(ReadOnlySpan<Visual> removed, ReadOnlySpan<Visual> children)
+    {
+        if (Window is not { } window)
+        {
+            return;
+        }
+
+        foreach (var child in removed)
+        {
+            if (window.HasFocusPlaceIn(child))
+            {
+                var index = (int)_children.IndexOf(child);
+                var place = -1;
+                for (var next = index + 1; next < _children.Count && place < 0; next++)
+                {
+                    place = children.IndexOf(_children[next]);
+                }
+
+                window.KeepFocusPlace(this, place < 0 ? Math.Min(index, children.Length) : place, child);
+                return;
+            }
+        }
     }
 
     /// <summary>Called when this visual, or one around it, has come into a window.</summary>
