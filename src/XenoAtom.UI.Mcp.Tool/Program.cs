@@ -62,7 +62,11 @@ internal static class ToolServer
         Handlers = new McpServerHandlers
         {
             ListToolsHandler = static (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = [.. Tools] }),
-            CallToolHandler = async (request, cancellationToken) => await CallAsync(apps, tools, request.Params!, cancellationToken).ConfigureAwait(false),
+            CallToolHandler = async (request, cancellationToken) =>
+            {
+                tools.ClientName = request.Server.ClientInfo is { } client ? client.Title ?? client.Name : null;
+                return await CallAsync(apps, tools, request.Params!, cancellationToken).ConfigureAwait(false);
+            },
         },
     };
 

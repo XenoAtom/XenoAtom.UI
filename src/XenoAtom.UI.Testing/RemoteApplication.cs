@@ -13,6 +13,7 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
+using XenoAtom.UI.Mcp.Agents;
 
 namespace XenoAtom.UI.Testing;
 
@@ -53,6 +54,8 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     private readonly AppProcess? _process;
     private bool _hasEnded;
     private bool _isDisposed;
+    private PointerButtons _heldButtons;
+    private KeyModifiers _heldKeys;
 
     private RemoteApplication(JsonRpcConnection connection, AppProcess? process)
         => (_connection, _client, _process) = (connection, connection.GetClient<IInspectedApp>(), process);
@@ -208,6 +211,47 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">The place is outside of the window, or there is not exactly one window.</exception>
     public void MovePointer(PointF64 position) => OnlyWindow.MovePointer(position);
 
+    /// <summary>Presses the left button of the pointer where it is, and holds it. Moves are a drag then, until <see cref="PointerUp()"/>, at most 10 seconds from one to the next.</summary>
+    /// <exception cref="TestFailedException">Nothing has moved the pointer to a window yet.</exception>
+    public void PointerDown() => PointerDown(PointerButton.Left);
+
+    /// <summary>Presses a button of the pointer where it is, and holds it.</summary>
+    /// <param name="button">The button.</param>
+    /// <exception cref="TestFailedException">Nothing has moved the pointer to a window yet.</exception>
+    public void PointerDown(PointerButton button)
+    {
+        PlayStep(new InputStep(InputStepKind.Press, Button: button.ToString()));
+        _heldButtons |= AgentTurn.GetFlag(button);
+    }
+
+    /// <summary>Lets the left button go where the pointer is.</summary>
+    /// <exception cref="TestFailedException">The button is not down.</exception>
+    public void PointerUp() => PointerUp(PointerButton.Left);
+
+    /// <summary>Lets a button go where the pointer is.</summary>
+    /// <param name="button">The button.</param>
+    /// <exception cref="TestFailedException">The button is not down.</exception>
+    public void PointerUp(PointerButton button)
+    {
+        PlayStep(new InputStep(InputStepKind.Release, Button: button.ToString()));
+        _heldButtons &= ~AgentTurn.GetFlag(button);
+    }
+
+    /// <summary>Holds modifier keys down from now on, for clicks, drags and other keys, and lets go of those that it does not name.</summary>
+    /// <param name="modifiers">The keys. <see cref="KeyModifiers.None"/> lets all go.</param>
+    /// <exception cref="TestFailedException">No window can get a key.</exception>
+    public void HoldKeys(KeyModifiers modifiers)
+    {
+        foreach (var modifier in (ReadOnlySpan<KeyModifiers>)[KeyModifiers.Control, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.System])
+        {
+            if (((_heldKeys ^ modifiers) & modifier) != 0)
+            {
+                PlayStep(new InputStep((modifiers & modifier) != 0 ? InputStepKind.KeyDown : InputStepKind.KeyUp, Key: modifier.ToString()));
+                _heldKeys ^= modifier;
+            }
+        }
+    }
+
     /// <summary>Presses a key and lets it go. The active window gets it.</summary>
     /// <param name="key">The key.</param>
     /// <exception cref="TestFailedException">No window can get a key.</exception>
@@ -313,6 +357,10 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     WindowState ITestDriver.GetState(NodeRef window) => ParseNames<WindowState>(Probe(window).WindowState);
 
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value) => Change(client => client.ActAsync(new ActRequest(target.ToString(), action.ToString(), value)));
+
+    bool ITestDriver.IsPointerDown => _heldButtons != 0;
+
+    void ITestDriver.MovePointerToText(NodeRef target, int index) => PlayStep(new InputStep(InputStepKind.Move, target.ToString(), Index: index));
 
     void ITestDriver.MovePointer(NodeRef window, PointF64 place) => Input(new InputRequest(InputKind.Hover, window.ToString(), place.X, place.Y));
 
@@ -470,6 +518,8 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     }
 
     private bool WaitForRest(TimeSpan time) => Call(client => client.WaitAsync(new WaitQuery(Seconds: time.TotalSeconds))).IsMet;
+
+    private void PlayStep(InputStep step) => Input(new InputRequest(InputKind.Steps, Steps: [step]));
 
     private void Input(InputRequest request) => Change(client => client.InputAsync(request));
 

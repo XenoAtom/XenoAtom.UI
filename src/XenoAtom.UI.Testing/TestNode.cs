@@ -170,6 +170,27 @@ public class TestNode : TestScope
     /// <exception cref="TestFailedException">It cannot be seen there, something covers it, or it is not there.</exception>
     public void Hover() => MovePointerToCenter(needsPointer: (Node.Actions & ~SemanticActions.Focus) != 0);
 
+    /// <summary>Moves the pointer to a place in it. A button that is down stays down, see <see cref="TestApplication.PointerDown()"/>, so this is a drag then.</summary>
+    /// <param name="place">The place, from its left top.</param>
+    /// <exception cref="TestFailedException">It is not there.</exception>
+    public void Hover(PointF64 place)
+    {
+        _driver.Turn();
+        var bounds = FindNode().Bounds;
+        _driver.MovePointer(FindWindow(), new PointF64(bounds.Left + place.X, bounds.Top + place.Y));
+    }
+
+    /// <summary>Moves the pointer to a place in the text that it shows, to select a part of the text with the button down.</summary>
+    /// <param name="index">The number of characters before the place. A larger number than there are means the end.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative.</exception>
+    /// <exception cref="TestFailedException">It is not there, or shows no text that can be selected.</exception>
+    public void HoverText(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        _driver.Turn();
+        _driver.MovePointerToText(Target, index);
+    }
+
     /// <summary>Moves the pointer to its center, presses the left button and lets it go.</summary>
     /// <exception cref="TestFailedException">It cannot be seen there, something covers it, or it is not there.</exception>
     public void Click() => Click(PointerButton.Left, count: 1);
@@ -298,7 +319,12 @@ public class TestNode : TestScope
             var moved = GetVisibleCenter();
             if (moved == center)
             {
-                VerifyHasPointer(window, center, needsPointer);
+                if (!_driver.IsPointerDown)
+                {
+                    // During a drag, what was pressed keeps the pointer.
+                    VerifyHasPointer(window, center, needsPointer);
+                }
+
                 return (window, center);
             }
 

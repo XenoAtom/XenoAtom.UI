@@ -7,6 +7,7 @@ using System.IO.Pipes;
 using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp.Agents;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -170,7 +171,10 @@ public sealed class McpEndpoint : IDisposable
     private static JsonRpcConnection Connect(Application application, IJsonRpcTransport transport, McpEndpointOptions options, string instance)
     {
         var connection = new JsonRpcConnection(transport);
-        connection.Serve<IInspectedApp>(new InspectedApp(application, options, instance));
+        var desk = AgentDesk.Get(application);
+        var agent = desk.Join();
+        connection.Serve<IInspectedApp>(new InspectedApp(application, options, instance, agent));
+        connection.Closed.Register(() => desk.Leave(agent));
         Listen(application, connection);
         connection.Start();
         return connection;

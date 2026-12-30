@@ -280,7 +280,7 @@ partial class UITools
             }
         }
 
-        return apps.ConnectAsync(entry.Key, cancellationToken);
+        return IntroduceAsync(apps.ConnectAsync(entry.Key, cancellationToken), cancellationToken);
     }
 
     /// <summary>Adds the open recordings to the list of the apps, and says what is recorded.</summary>

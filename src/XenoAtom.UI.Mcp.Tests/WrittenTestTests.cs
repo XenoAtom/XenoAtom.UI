@@ -109,7 +109,7 @@ public class WrittenTestTests
         var number = ToolTests.GetNumber(scope.Call("ui_find", """{ "role": "Button", "name": "Quit" }"""));
         scope.Call("ui_act", $$"""{ "node": "{{number}}", "action": "press" }""");
         scope.Call("ui_act", """{ "node": "#two", "action": "press" }""");
-        scope.CallWithError("ui_act", """{ "node": "#fails", "action": "press" }""");
+        scope.CallWithError("ui_act", """{ "node": "#fails", "action": "press", "way": "direct" }""");
         var code = WrittenTest.GetCode(scope.Call("ui_test", """{ "name": "IsNoCode", "window": "XenoAtom.UI.Mcp.Tests.WrittenTestTests.CreateStrangeWindow()", "expect": ["#strange"] }"""));
         Assert.DoesNotContain("\n        System.Environment.Exit", code);
         Assert.Contains("app.Find(\"two\")", code, "Two buttons have the same name, so the id counts.");

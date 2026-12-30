@@ -32,10 +32,13 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
 
     private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
     private static readonly string[] s_propertyChanges = [PropertyChange.Set, PropertyChange.Override, PropertyChange.Reset];
-    private static readonly string[] s_inputKinds = [InputKind.Hover, InputKind.Click, InputKind.Drag, InputKind.Wheel, InputKind.Key, InputKind.Text];
 
     private const string App = """ "app": { "type": "string", "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs." } """;
     private const string Node = """ "node": { "type": "string", "description": "The number of the node in brackets, such as 12, or its id, such as #save." } """;
+
+    private const string Pace = """ "pace": { "type": "string", "enum": ["person", "fast", "now"], "description": "person is slow enough for somebody who watches, about half a second for a click, and the default. now is at once." } """;
+
+    private const string Steps = """{ "type": "array", "description": "For the kind steps, one after the other, at most 200, such as press at a node, move to another one, release.", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["move", "press", "release", "click", "key_down", "key_up", "key", "text", "wheel", "wait"] }, "node": { "type": "string", "description": "The place is its center, or that of x and y from its left top, or of index. Without a node, x and y are a place in the window, and without a place the pointer stays." }, "x": { "type": "number" }, "y": { "type": "number" }, "index": { "type": "integer", "description": "The place before this character of the text of the node, from 0." }, "button": { "type": "string" }, "key": { "type": "string", "description": "Also Shift, Control, Alt or System, to hold it with key_down." }, "modifiers": { "type": "string", "description": "For this step only." }, "text": { "type": "string" }, "delta_x": { "type": "number" }, "delta_y": { "type": "number" }, "count": { "type": "integer" }, "seconds": { "type": "number", "description": "For wait, at most 5." } }, "required": ["kind"], "additionalProperties": false } }""";
 
     private const string Filter = """ "role": { "type": "string", "description": "Such as Button, Text or TextBox." }, "name": { "type": "string", "description": "A part of the name." }, "id": { "type": "string", "description": "The whole id." }, "type": { "type": "string", "description": "The name of the C# type." }, "text": { "type": "string", "description": "A part of the name or of the value." } """;
 
@@ -48,7 +51,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     /// <summary>Gets the tools, always in the same order.</summary>
     public static IReadOnlyList<Tool> Tools { get; } =
     [
-        Create("app_list", "Lists the running apps that can be seen with their windows, and the projects here that can be started. Begin here.", isReadOnly: true, "{}"),
+        Create("app_list", "Lists the running apps that can be seen with their windows, and the projects here that can be started. It also tells who else is connected, and what the user sees of you. Begin here.", isReadOnly: true, """{ "name": { "type": "string", "description": "What the user reads beside your pointer in the app, up to 40 characters, such as Claude: checks the dialog. Without it, it is the name of your program." } }"""),
         Create(
             "ui_tree",
             "Shows what is in an app as a tree of text: roles, names, values and states, with the number of each node in brackets. Use it first to learn what is there, before a picture. A number holds as long as the node is there.",
@@ -69,12 +72,12 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
             "ui_screenshot",
             "Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a small node to see its details. To see what a change does, keep a picture under a name, and compare with this name later, also after the app has started again.",
             isReadOnly: true,
-            $$"""{ {{App}}, {{Node}}, "x": { "type": "number", "description": "With y, width and height: the region, in units of the window." }, "y": { "type": "number" }, "width": { "type": "number" }, "height": { "type": "number" }, "scale": { "type": "number", "description": "Pixels in one unit. The default is that of the window." }, "marks": { "type": "boolean", "description": "Draws a frame with its number around each node." }, "keep": { "type": "string", "description": "A name under which this picture is kept." }, "compare": { "type": "string", "description": "The name of a kept picture. The answer says where the two differ." }, "max_pixels": { "type": "integer", "description": "The default is 1500000. A larger picture gets a smaller scale." } }"""),
+            $$"""{ {{App}}, {{Node}}, "x": { "type": "number", "description": "With y, width and height: the region, in units of the window." }, "y": { "type": "number" }, "width": { "type": "number" }, "height": { "type": "number" }, "scale": { "type": "number", "description": "Pixels in one unit. The default is that of the window." }, "marks": { "type": "boolean", "description": "Draws a frame with its number around each node." }, "pointers": { "type": "boolean", "description": "Draws the pointers of the agents too. The mouse of the user is never in it." }, "keep": { "type": "string", "description": "A name under which this picture is kept." }, "compare": { "type": "string", "description": "The name of a kept picture. The answer says where the two differ." }, "max_pixels": { "type": "integer", "description": "The default is 1500000. A larger picture gets a smaller scale." } }"""),
         Create(
             "ui_act",
-            "Does something with a node, as a screen reader does, and tells what has changed in the tree. ui_get lists the actions of a node.",
+            "Does something with a node, and tells what has changed in the tree. To press, toggle, select and fill it uses the pointer and the keyboard as a person does, and the user sees it. For another action, or when the pointer does not reach the node, the control does it itself, and the answer says so. ui_get lists the actions of a node.",
             isReadOnly: false,
-            $$"""{ {{App}}, {{Node}}, "action": { "type": "string", "description": "press, focus, toggle, fill, increase, decrease, expand, collapse, select, scroll_into_view, show_menu or dismiss." }, "value": { "type": "string", "description": "The value for fill." } }""",
+            $$"""{ {{App}}, {{Node}}, "action": { "type": "string", "description": "press, focus, toggle, fill, increase, decrease, expand, collapse, select, scroll_into_view, show_menu or dismiss." }, "value": { "type": "string", "description": "The value for fill." }, "way": { "type": "string", "enum": ["pointer", "direct"], "description": "With direct the control does it itself, as for a screen reader. This is the way to test accessibility. The default is pointer." }, {{Pace}} }""",
             "node",
             "action"),
         Create(
@@ -86,9 +89,9 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
             "property"),
         Create(
             "ui_input",
-            "Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes.",
+            "Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes. For everything else that a hand can do, such as to select an area or a text, to hold Shift, or to stop a drag over something, give steps. A button or a key that is still down at the end stays down for your next call, so that you can look in between, at most 10 seconds.",
             isReadOnly: false,
-            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key", "text"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or that gets the keyboard before a key or a text. A window only says which one is meant. Without a node a key or a text goes where the keyboard is." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift. The Command key of macOS is System." }, "text": { "type": "string", "description": "For the kind text: up to 1000 characters without a new line or a tab, which are keys." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
+            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key", "text", "steps"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or that gets the keyboard before a key or a text. A window only says which one is meant. Without a node a key or a text goes where the keyboard is." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift. The Command key of macOS is System." }, "text": { "type": "string", "description": "For the kind text: up to 1000 characters without a new line or a tab, which are keys." }, "button": { "type": "string", "description": "Left, Right or Middle." }, "steps": {{Steps}}, "pointer": { "type": "string", "enum": ["mouse", "touch", "pen"], "description": "The default is mouse." }, {{Pace}} }""",
             "kind"),
         Create(
             "ui_look",
@@ -166,7 +169,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
             var values = new UIToolArguments(tool.InputSchema, arguments);
             return name switch
             {
-                "app_list" => CreateAnswer(await ListAsync(cancellationToken).ConfigureAwait(false)),
+                "app_list" => CreateAnswer(await ListAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_tree" => CreateAnswer(await GetTreeAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_find" => CreateAnswer(await FindAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_get" => CreateAnswer(await GetDetailsAsync(values, cancellationToken).ConfigureAwait(false)),
@@ -207,6 +210,16 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     /// <returns>The answer.</returns>
     public static CallToolResult CreateError(string message) => new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
 
+    private Task<string> ListAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        if (arguments.GetText("name") is { } name)
+        {
+            _name = name;
+        }
+
+        return ListAsync(cancellationToken);
+    }
+
     private async Task<string> ListAsync(CancellationToken cancellationToken)
     {
         // One can end between the two questions. What is told last counts.
@@ -244,10 +257,10 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         end.CancelAfter(s_timeToList);
         try
         {
-            var app = await apps.ConnectAsync(entry.Key, end.Token).ConfigureAwait(false);
+            var app = await ConnectToAsync(entry, end.Token).ConfigureAwait(false);
             text += (await app.GetInfoAsync(end.Token).ConfigureAwait(false)).IsReadOnly ? ", only lets you look" : "";
             var (_, windows) = await app.ReadTreeAsync(new TreeQuery(Filter: new NodeFilter(nameof(Role.Window)), MaxNodes: MaxSearchedNodes), end.Token).ConfigureAwait(false);
-            return string.Concat([text, .. windows.Select(static window => $"\n  {window.Line}, {Write(window.Bounds)}")]);
+            return string.Concat([text, .. windows.Select(static window => $"\n  {window.Line}, {Write(window.Bounds)}"), await DescribeAgentsAsync(app, end.Token).ConfigureAwait(false)]);
         }
         catch (Exception exception) when (exception is JsonRpcException or UIToolException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
@@ -528,35 +541,6 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         return text.ToString().TrimEnd('\n');
     }
 
-    private async Task<string> ActAsync(UIToolArguments arguments, CancellationToken cancellationToken)
-    {
-        var node = arguments.GetRequiredText("node");
-        var action = arguments.GetRequiredText("action").Replace("_", "", StringComparison.Ordinal);
-        if (action.Equals("fill", StringComparison.OrdinalIgnoreCase))
-        {
-            action = nameof(SemanticActions.SetValue);
-        }
-
-        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var value = arguments.GetText("value");
-        var probe = await ProbeAsync(app, new ProbeRequest(node, HasLocator: true), cancellationToken).ConfigureAwait(false);
-
-        // The number is always the same node. An id can go over to another one, such as a field for a password.
-        var result = await RecordAsync(
-            entry,
-            () => app.ActAsync(new ActRequest(probe?.Node ?? node, action, value), cancellationToken),
-            isSecret => TestWriter.WriteAction(probe?.Locator, action, value, isSecret ?? false)).ConfigureAwait(false);
-        return Write(result, "Done.", result.IsDone ? "" : $"It was not done: {await FindReasonAsync().ConfigureAwait(false)}");
-
-        async Task<string> FindReasonAsync()
-        {
-            var now = await app.ProbeAsync(new ProbeRequest(node), cancellationToken).ConfigureAwait(false);
-            return !now.IsShown ? "nobody can see the node, or it is gone."
-                : !now.IsEnabled ? "the node is disabled. ui_get tells what turns it off."
-                : "the node refuses, for example because it does not have this action or the value is wrong. ui_get tells its actions.";
-        }
-    }
-
     private async Task<string> SetAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var mode = arguments.GetText("mode") ?? PropertyChange.Set;
@@ -570,40 +554,13 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
 
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
         var probe = await ProbeAsync(app, new ProbeRequest(request.Node, HasLocator: true), cancellationToken).ConfigureAwait(false);
-        var result = await RecordAsync(entry, () => app.SetPropertyAsync(request, cancellationToken), isSecret => TestWriter.WriteProperty(probe?.Locator, request, isSecret ?? true)).ConfigureAwait(false);
+        var result = await RecordAsync(entry, () => app.SetPropertyAsync(request, cancellationToken), result => TestWriter.WriteProperty(probe?.Locator, request, result?.IsSecret ?? true)).ConfigureAwait(false);
         return change switch
         {
             PropertyChange.Set => Write(result, "Set.", "It was not set: the node is gone."),
             PropertyChange.Override => Write(result, "Overridden, until you reset it or the app binds the property again.", "It was not overridden: the node is gone."),
             _ => Write(result, "The property follows its source again. What was written with the mode set stays as it is.", "There was no override. What was written with the mode set stays as it is: set the value from before."),
         };
-    }
-
-    private async Task<string> InputAsync(UIToolArguments arguments, CancellationToken cancellationToken)
-    {
-        var kind = arguments.GetRequiredText("kind");
-        var request = new InputRequest(
-            s_inputKinds.FirstOrDefault(name => name.Equals(kind, StringComparison.OrdinalIgnoreCase))
-                ?? throw new UIToolException($"There is no kind \"{kind}\". There are hover, click, drag, wheel, key and text."),
-            arguments.GetText("node"),
-            arguments.GetNumber("x"),
-            arguments.GetNumber("y"),
-            arguments.GetNumber("to_x"),
-            arguments.GetNumber("to_y"),
-            arguments.GetNumber("delta_x") ?? 0,
-            arguments.GetNumber("delta_y") ?? 0,
-            arguments.GetCount("count", 1, InputRequest.MaxCount),
-            arguments.GetText("key"),
-            arguments.GetText("modifiers"),
-            arguments.GetText("button"),
-            arguments.GetText("text"));
-        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var isForKeyboard = request.Kind is InputKind.Key or InputKind.Text;
-        var place = !isForKeyboard && request is { X: { } x, Y: { } y } ? new Place(x, y) : null;
-        var probe = await ProbeAsync(app, new ProbeRequest(request.Node, place, HasLocator: true), cancellationToken).ConfigureAwait(false);
-        var window = probe is { WindowCount: > 1, Window: { } target } ? await ProbeAsync(app, new ProbeRequest(target, HasLocator: true), cancellationToken).ConfigureAwait(false) : null;
-        var result = await RecordAsync(entry, () => app.InputAsync(request, cancellationToken), isSecret => TestWriter.WriteInput(request, probe, window?.Locator, isSecret ?? true)).ConfigureAwait(false);
-        return Write(result, "Sent.", "It was not sent: the window has closed.");
     }
 
     /// <summary>Finds out how a test finds what a step is about, before the step changes it. A step does not fail because of this.</summary>
@@ -622,15 +579,15 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
     /// <summary>Does a step and writes it down for ui_test, also when the code of the app fails in it. One that was refused is no step.</summary>
     /// <param name="entry">The application.</param>
     /// <param name="act">Does the step.</param>
-    /// <param name="write">Writes the step. It gets whether it was about a secret, or <see langword="null"/> when the application has not said it.</param>
-    private async Task<ActResult> RecordAsync(InspectedAppEntry entry, Func<Task<ActResult>> act, Func<bool?, TestStep> write)
+    /// <param name="write">Writes the step. It gets the answer, or <see langword="null"/> when the application has not given one.</param>
+    private async Task<ActResult> RecordAsync(InspectedAppEntry entry, Func<Task<ActResult>> act, Func<ActResult?, TestStep> write)
     {
         try
         {
             var result = await act().ConfigureAwait(false);
             if (result.IsDone)
             {
-                var step = write(result.IsSecret);
+                var step = write(result);
                 Record(entry, result.HasEnded ? TestWriter.AddNote(step, AfterTheEnd) : step);
             }
 
@@ -648,7 +605,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         lock (_lock)
         {
             // The last one is the one that was used last.
-            var log = _logs.Find(log => log.App.Key == entry.Key && log.App.Program == entry.Program) ?? new StepLog(entry);
+            var log = FindLog(entry) ?? new StepLog(entry);
             _logs.Remove(log);
             if (_logs.Count == MaxLogs)
             {
@@ -659,6 +616,9 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
             log.Add(step);
         }
     }
+
+    /// <summary>Finds what was done with an app, in the lock.</summary>
+    private StepLog? FindLog(InspectedAppEntry entry) => _logs.Find(log => log.App.Key == entry.Key && log.App.Program == entry.Program);
 
     private async Task<string> WriteTestAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
@@ -695,7 +655,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         var expectations = new List<string>();
         if (arguments.GetTexts("expect") is { Count: > 0 } nodes)
         {
-            var running = await apps.ConnectAsync(entry.Key, cancellationToken).ConfigureAwait(false);
+            var running = await ConnectToAsync(entry, cancellationToken).ConfigureAwait(false);
             foreach (var node in nodes)
             {
                 var locator = (await running.ProbeAsync(new ProbeRequest(node, HasLocator: true), cancellationToken).ConfigureAwait(false)).Locator;
@@ -780,7 +740,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var request = new CaptureRequest(arguments.GetText("node"), GetRegion(arguments), arguments.GetNumber("scale") ?? 0, hasMarks, arguments.GetCount("max_pixels", CaptureRequest.DefaultMaxPixels, PictureRequest.MaxPixels));
+        var request = new CaptureRequest(arguments.GetText("node"), GetRegion(arguments), arguments.GetNumber("scale") ?? 0, hasMarks, arguments.GetCount("max_pixels", CaptureRequest.DefaultMaxPixels, PictureRequest.MaxPixels), HasPointers: arguments.GetFlag("pointers") ? true : null);
         var (data, info) = await app.ReadPictureAsync(request, cancellationToken).ConfigureAwait(false);
         if (keep is not null)
         {
@@ -918,7 +878,8 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
 
     private static string Write(ActResult result, string done, string refused)
     {
-        var text = new StringBuilder(result.IsDone ? done : refused).Append('\n');
+        var text = new StringBuilder(result.IsDone ? done : refused);
+        text.Append(result.Note is { } note ? $" {note}" : "").Append('\n');
         if (result.Changes.Count == 0)
         {
             text.Append("Nothing has changed in the tree.\n");
@@ -936,7 +897,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
 
         if (result.HasMessages)
         {
-            text.Append("The app has reported an exception or a warning meanwhile. ui_messages tells it.\n");
+            text.Append("The app has reported an exception or a warning meanwhile. ui_messages tells all of it.").Append(result.Message is { } message ? $"\n  {message}\n" : "\n");
         }
 
         if (!result.IsQuiet)

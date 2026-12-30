@@ -100,7 +100,7 @@ public sealed class ExplainTests
             Content = new VStack(new TextBlock(() => $"Clicked {count.Value} times").Id("label"), new TextBlock(() => $"Other {other.Value}").Id("other"), new Button("Go").Id("go").Click(() => count.Value++)),
         });
         Assert.Contains("Nothing was measured or drawn again", scope.Call("ui_explain", """{ "node": "#label" }"""));
-        scope.Call("ui_act", """{ "node": "#go", "action": "press" }""");
+        scope.Call("ui_act", """{ "node": "#go", "action": "press", "way": "direct" }""");
         other.Value++;
         scope.App.Turn();
         var text = scope.Call("ui_explain", """{ "node": "#label" }""");
@@ -128,7 +128,7 @@ public sealed class ExplainTests
 
         // The start of a frame that is too long has its cause.
         var cut = scope.Call("ui_explain", """{ "lines": 2 }""");
-        Assert.Contains("Press on Button #click", cut);
+        Assert.Contains("PointerReleased on Button #click", cut);
         Assert.Contains("more lines", cut);
     }
 

@@ -1,8 +1,13 @@
 # app_list (reads)
-Lists the running apps that can be seen with their windows, and the projects here that can be started. Begin here.
+Lists the running apps that can be seen with their windows, and the projects here that can be started. It also tells who else is connected, and what the user sees of you. Begin here.
 {
   "type": "object",
-  "properties": {},
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "What the user reads beside your pointer in the app, up to 40 characters, such as Claude: checks the dialog. Without it, it is the name of your program."
+    }
+  },
   "required": [],
   "additionalProperties": false
 }
@@ -185,6 +190,10 @@ Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a sm
       "type": "boolean",
       "description": "Draws a frame with its number around each node."
     },
+    "pointers": {
+      "type": "boolean",
+      "description": "Draws the pointers of the agents too. The mouse of the user is never in it."
+    },
     "keep": {
       "type": "string",
       "description": "A name under which this picture is kept."
@@ -203,7 +212,7 @@ Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a sm
 }
 
 # ui_act (changes)
-Does something with a node, as a screen reader does, and tells what has changed in the tree. ui_get lists the actions of a node.
+Does something with a node, and tells what has changed in the tree. To press, toggle, select and fill it uses the pointer and the keyboard as a person does, and the user sees it. For another action, or when the pointer does not reach the node, the control does it itself, and the answer says so. ui_get lists the actions of a node.
 {
   "type": "object",
   "properties": {
@@ -222,6 +231,23 @@ Does something with a node, as a screen reader does, and tells what has changed 
     "value": {
       "type": "string",
       "description": "The value for fill."
+    },
+    "way": {
+      "type": "string",
+      "enum": [
+        "pointer",
+        "direct"
+      ],
+      "description": "With direct the control does it itself, as for a screen reader. This is the way to test accessibility. The default is pointer."
+    },
+    "pace": {
+      "type": "string",
+      "enum": [
+        "person",
+        "fast",
+        "now"
+      ],
+      "description": "person is slow enough for somebody who watches, about half a second for a click, and the default. now is at once."
     }
   },
   "required": [
@@ -268,7 +294,7 @@ Changes a property of a node while the app runs, to try something out before you
 }
 
 # ui_input (changes)
-Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes.
+Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes. For everything else that a hand can do, such as to select an area or a text, to hold Shift, or to stop a drag over something, give steps. A button or a key that is still down at the end stays down for your next call, so that you can look in between, at most 10 seconds.
 {
   "type": "object",
   "properties": {
@@ -284,7 +310,8 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
         "drag",
         "wheel",
         "key",
-        "text"
+        "text",
+        "steps"
       ]
     },
     "node": {
@@ -332,6 +359,93 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     "button": {
       "type": "string",
       "description": "Left, Right or Middle."
+    },
+    "steps": {
+      "type": "array",
+      "description": "For the kind steps, one after the other, at most 200, such as press at a node, move to another one, release.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "move",
+              "press",
+              "release",
+              "click",
+              "key_down",
+              "key_up",
+              "key",
+              "text",
+              "wheel",
+              "wait"
+            ]
+          },
+          "node": {
+            "type": "string",
+            "description": "The place is its center, or that of x and y from its left top, or of index. Without a node, x and y are a place in the window, and without a place the pointer stays."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "index": {
+            "type": "integer",
+            "description": "The place before this character of the text of the node, from 0."
+          },
+          "button": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "Also Shift, Control, Alt or System, to hold it with key_down."
+          },
+          "modifiers": {
+            "type": "string",
+            "description": "For this step only."
+          },
+          "text": {
+            "type": "string"
+          },
+          "delta_x": {
+            "type": "number"
+          },
+          "delta_y": {
+            "type": "number"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "For wait, at most 5."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "enum": [
+        "mouse",
+        "touch",
+        "pen"
+      ],
+      "description": "The default is mouse."
+    },
+    "pace": {
+      "type": "string",
+      "enum": [
+        "person",
+        "fast",
+        "now"
+      ],
+      "description": "person is slow enough for somebody who watches, about half a second for a click, and the default. now is at once."
     }
   },
   "required": [

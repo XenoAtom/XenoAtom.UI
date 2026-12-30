@@ -155,7 +155,7 @@ public sealed class PlaceTests
     {
         var control = new Failing { Width = 50, Height = 50 };
         using var scope = new ToolScope(() => new Window("Test") { Content = control });
-        var answer = scope.Call("ui_act", $$"""{ "node": "{{scope.App.Inspector.GetNode(control)}}", "action": "press" }""");
+        var answer = scope.Call("ui_act", $$"""{ "node": "{{scope.App.Inspector.GetNode(control)}}", "action": "press", "way": "direct" }""");
         Assert.Contains("Done.", answer);
         Assert.Contains("What has changed cannot be told", answer);
         Assert.Contains("It cannot say what it is.", answer);

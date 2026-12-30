@@ -68,7 +68,7 @@ public class SafetyTests
         var control = new Watching { Width = 100, Height = 50 };
         using var scope = new ToolScope(() => new Window("Test") { Width = 200, Height = 100, Content = control });
         var node = scope.App.Inspector.GetNode(control).ToString();
-        scope.Call("ui_act", $$"""{ "node": "{{node}}", "action": "press" }""");
+        scope.Call("ui_act", $$"""{ "node": "{{node}}", "action": "press", "way": "direct" }""");
         Assert.AreEqual(ActionSource.Agent, control.Origin!.Value.Source);
         Assert.IsTrue(control.Origin.Value.IsFromProgram);
         scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{node}}" }""");

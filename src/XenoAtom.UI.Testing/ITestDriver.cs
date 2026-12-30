@@ -51,6 +51,13 @@ internal interface ITestDriver
     /// <summary>Presses the left button, moves the pointer in some steps, and lets the button go.</summary>
     void Drag(NodeRef window, PointF64 start, PointF64 end);
 
+    /// <summary>Gets whether a button of the pointer is held down.</summary>
+    bool IsPointerDown { get; }
+
+    /// <summary>Moves the pointer to the place before a character of the text that a visual shows.</summary>
+    /// <exception cref="TestFailedException">The visual has no such text.</exception>
+    void MovePointerToText(NodeRef target, int index);
+
     /// <summary>Gets where a place in another window is, seen from a window.</summary>
     /// <exception cref="TestFailedException">Nobody knows where the windows are.</exception>
     PointF64 GetPlace(NodeRef window, NodeRef other, PointF64 place);

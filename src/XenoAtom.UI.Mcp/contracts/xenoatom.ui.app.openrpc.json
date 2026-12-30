@@ -2,7 +2,7 @@
   "openrpc": "1.4.0",
   "info": {
     "title": "xenoatom.ui.app",
-    "version": "1.2",
+    "version": "1.3",
     "description": "What a reader outside of an application can ask it and do in it. McpEndpoint serves it."
   },
   "methods": [
@@ -346,6 +346,43 @@
         }
       },
       "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/introduce",
+      "description": "Says who the reader is. From then on it has a name and a color that no other reader has, and the user sees its pointer in the windows of the application. A later call gives it another name.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "Who it is.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "description": "What it is called here.",
+        "schema": {
+          "$ref": "#/components/schemas/AgentInfo"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/getAgents",
+      "description": "Gets who is connected, and what each has done last. Agents says when there is something new.",
+      "paramStructure": "either",
+      "params": [],
+      "result": {
+        "name": "result",
+        "description": "The readers, in the order in which they came.",
+        "schema": {
+          "$ref": "#/components/schemas/AgentList"
+        }
+      },
+      "x-idempotent": true
     }
   ],
   "components": {
@@ -364,6 +401,16 @@
           },
           "value": {
             "description": "The value for SetValue.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "way": {
+            "description": "How to do it, a name in ActWay, or null for Direct.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "pace": {
+            "description": "How fast, a name in InputPace, or null for the default.",
             "type": ["string", "null"],
             "default": null
           }
@@ -420,6 +467,26 @@
             "description": "Whether the application has reported an exception or a warning meanwhile, see GetMessagesAsync.",
             "type": "boolean",
             "default": false
+          },
+          "way": {
+            "description": "How it was done, a name in ActWay.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "note": {
+            "description": "What else there is to say in one or two sentences, such as why a gesture has ended early, or null.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "held": {
+            "description": "The buttons and keys that are still down, or null. The next call of the reader goes on with them.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "message": {
+            "description": "The beginning of the newest message, when there are some.",
+            "type": ["string", "null"],
+            "default": null
           }
         },
         "required": [
@@ -431,7 +498,155 @@
           "omittedChanges",
           "isSecret",
           "hasEnded",
-          "hasMessages"
+          "hasMessages",
+          "way",
+          "note",
+          "held",
+          "message"
+        ]
+      },
+      "AgentEntry": {
+        "description": "A reader with what it has done.",
+        "type": "object",
+        "properties": {
+          "agent": {
+            "description": "Who it is.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentInfo"
+              }
+            ]
+          },
+          "steps": {
+            "description": "What it has done, the oldest first, with at most MaxSteps.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentStep"
+            }
+          }
+        },
+        "required": [
+          "agent",
+          "steps"
+        ]
+      },
+      "AgentInfo": {
+        "description": "Who a reader is, as people see it.",
+        "type": "object",
+        "properties": {
+          "number": {
+            "description": "The number of its connection.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "name": {
+            "description": "Its name. The part before a colon stands beside its pointer. When another one has this part already, there is a number behind it.",
+            "type": "string"
+          },
+          "color": {
+            "description": "Its color, as #RRGGBB. It is empty for the tool of a person.",
+            "type": "string"
+          },
+          "colorName": {
+            "description": "The word for the color.",
+            "type": "string"
+          },
+          "isPerson": {
+            "description": "Whether a person uses it.",
+            "type": "boolean",
+            "default": false
+          },
+          "hasPointer": {
+            "description": "Whether the user sees a pointer of it.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "color",
+          "colorName",
+          "isPerson",
+          "hasPointer"
+        ]
+      },
+      "AgentList": {
+        "description": "Who is connected.",
+        "type": "object",
+        "properties": {
+          "agents": {
+            "description": "The readers.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentEntry"
+            }
+          },
+          "own": {
+            "description": "The number of the one who asks.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "agents",
+          "own"
+        ]
+      },
+      "AgentRequest": {
+        "description": "Says who a reader is.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Its name, such as Claude: tests of the dialog. It is cut to one line with at most 40 characters.",
+            "type": "string"
+          },
+          "isPerson": {
+            "description": "Whether a person uses it, such as an inspector. Then it has no pointer, and what it does is not slower for somebody who watches.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "AgentStep": {
+        "description": "What a reader has done. The times are microseconds on the clock of FramePage.",
+        "type": "object",
+        "properties": {
+          "what": {
+            "description": "What it was, such as press. It never has a text that was written.",
+            "type": "string"
+          },
+          "window": {
+            "description": "The window.",
+            "type": "string"
+          },
+          "node": {
+            "description": "The node, or null.",
+            "type": ["string", "null"]
+          },
+          "start": {
+            "description": "When it began.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "end": {
+            "description": "When it ended, or null while it goes on.",
+            "type": ["integer", "null"],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "what",
+          "window",
+          "node",
+          "start",
+          "end"
         ]
       },
       "AppInfo": {
@@ -514,6 +729,12 @@
             "type": "number",
             "format": "double",
             "default": 0
+          },
+          "agents": {
+            "description": "Another number when a reader has come, gone or done something, see GetAgentsAsync.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         },
         "required": [
@@ -523,7 +744,8 @@
           "frames",
           "pointerTarget",
           "activity",
-          "activitySeconds"
+          "activitySeconds",
+          "agents"
         ]
       },
       "Box": {
@@ -697,6 +919,11 @@
             "description": "The space around a node, or null for DefaultPadding.",
             "type": ["number", "null"],
             "format": "double",
+            "default": null
+          },
+          "hasPointers": {
+            "description": "Whether the pointers of the readers are in it, or null for no.",
+            "type": ["boolean", "null"],
             "default": null
           }
         },
@@ -1371,6 +1598,107 @@
             "description": "The text to write, with at most MaxTextLength characters. Lines and tabs are keys.",
             "type": ["string", "null"],
             "default": null
+          },
+          "steps": {
+            "description": "The steps of Steps, at most MaxSteps. Node is then the window of places without a node. When a button or a key is still down at the end, the next call of the reader goes on with it. After 10 seconds without one the gesture is canceled.",
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/InputStep"
+            },
+            "default": null
+          },
+          "pace": {
+            "description": "How fast, a name in InputPace, or null for the default.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "pointer": {
+            "description": "What moves the pointer, a name of PointerKind, or null for the mouse.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "InputStep": {
+        "description": "One step of a gesture. The place is a node, a place in a node, a place in the text of a node, or a place in the window.",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What to do, a name in InputStepKind.",
+            "type": "string"
+          },
+          "node": {
+            "description": "The node of the place, or the one that gets the keyboard before a key or a text.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "x": {
+            "description": "With Node: how far from its left side, otherwise the place in the window. Without it, it is the center of the node.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "y": {
+            "description": "With Node: how far from its top, otherwise the place in the window.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "index": {
+            "description": "The place before a character of the text of Node, from 0. A larger number is the end of the text.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "button": {
+            "description": "A name of PointerButton, or null for the left one.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "key": {
+            "description": "A name of Key, or one of Shift, Control, Alt and System.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "modifiers": {
+            "description": "Names of KeyModifiers, with a comma between them, for this step only.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "text": {
+            "description": "The text to write.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "deltaX": {
+            "description": "The steps of the wheel to the right.",
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "deltaY": {
+            "description": "The steps of the wheel down.",
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "count": {
+            "description": "How many times, for a click, a key and the wheel.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 1
+          },
+          "seconds": {
+            "description": "How long to wait, at most MaxSeconds.",
+            "type": "number",
+            "format": "double",
+            "default": 0
           }
         },
         "required": [

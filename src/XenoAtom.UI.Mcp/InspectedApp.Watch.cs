@@ -48,7 +48,7 @@ partial class InspectedApp
                 if (before is { Activity: null } && !watcher.TakeChange())
                 {
                     // Only the window thread has done something, and the UI thread can rest.
-                    return before with { Frames = CountFrames() };
+                    return before with { Frames = CountFrames(), Agents = _desk.Changes };
                 }
 
                 // When the UI thread is found hanging, there is no reason to wait for the whole patience.
@@ -68,7 +68,7 @@ partial class InspectedApp
                             return watcher.Read(inspector);
                         },
                         asking.Token).ConfigureAwait(false);
-                    return state with { Frames = CountFrames() };
+                    return state with { Frames = CountFrames(), Agents = _desk.Changes };
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
