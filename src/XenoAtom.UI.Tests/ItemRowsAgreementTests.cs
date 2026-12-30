@@ -4,6 +4,7 @@
 
 using System.Text;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
@@ -36,10 +37,12 @@ public sealed class ItemRowsAgreementTests
         var isUniform = seed % 2 == 0;
         var start = random.Next(3) switch { 0 => random.Next(6), 1 => 40, _ => 300 };
         var steps = Enumerable.Range(0, ActionsPerLife).Select(_ => new Step(random.Next(14), random.Next(), random.Next())).ToList();
-        if (Play(steps, isUniform, start, seed) is null)
+        if (Play(steps, isUniform, start, seed) is not { } reason)
         {
             return;
         }
+
+        var all = steps;
 
         // As few as possible, so that somebody can read them.
         for (var count = steps.Count / 2; count > 0; count /= 2)
@@ -54,7 +57,17 @@ public sealed class ItemRowsAgreementTests
             }
         }
 
-        Assert.Fail($"Seed {seed}, {(isUniform ? "one height" : "different heights")}, {start} items:\n{string.Join('\n', steps)}\n{Play(steps, isUniform, start, seed)}");
+        // With two threads a failure can depend on time. Then the reason of the first run counts, with all of its actions.
+        if (Play(steps, isUniform, start, seed) is { } shortReason)
+        {
+            reason = shortReason;
+        }
+        else
+        {
+            (steps, reason) = (all, $"It depends on time: the shortest list of actions, with {steps.Count} of them, has passed when it was played again. The first run:\n{reason}");
+        }
+
+        Assert.Fail($"Seed {seed}, {(isUniform ? "one height" : "different heights")}, {start} items:\n{string.Join('\n', steps)}\n{reason}");
     }
 
     private static string? Play(List<Step> steps, bool isUniform, int start, int seed)
@@ -84,6 +97,7 @@ public sealed class ItemRowsAgreementTests
     {
         private const double Width = 160;
         private readonly bool _isUniform;
+        private readonly bool _hasTwoThreads = new TestOptions().Threads == TestThreads.Two;
         private readonly BindableList<Item> _items = [];
         private readonly TestApplication _app;
         private readonly ListView<Item, int> _list;
@@ -92,6 +106,7 @@ public sealed class ItemRowsAgreementTests
         private double _height = 200;
         private double _width = Width;
         private int _next;
+        private int _looks;
 
         public Stage(bool isUniform, int count, double scale)
         {
@@ -202,7 +217,11 @@ public sealed class ItemRowsAgreementTests
 
         public void Dispose() => _app.Dispose();
 
-        /// <summary>Brings the simple list to the same row at the same place.</summary>
+        /// <summary>
+        /// Brings the simple list to the same row at the same place. With two threads the tick of a frame can come to the list before the frame is drawn, so it has made its rows for the place in the
+        /// frame before. An app shows the right ones a frame later. In a viewport of less than one row a wheel goes further in one frame than the rows ahead of it, so here the list has to look again
+        /// after the frame. With one thread the frame waits for the rows, and the list gets no help.
+        /// </summary>
         private void Follow()
         {
             for (var i = 0; _items.Count > 0 && i < 5; i++)
@@ -211,7 +230,14 @@ public sealed class ItemRowsAgreementTests
                 var offset = GetSeen();
                 var index = Math.Clamp(_list.Rows.FindIndex(offset), 0, _items.Count - 1);
                 var below = offset - _list.Rows.GetPlace(index).Top;
-                _app.Run(() => _simple.Offset = new PointF64(0, GetSimpleTop(index) + below));
+                _app.Run(() =>
+                {
+                    _simple.Offset = new PointF64(0, GetSimpleTop(index) + below);
+                    if (_hasTwoThreads)
+                    {
+                        LookAgain();
+                    }
+                });
                 _app.Turn();
                 if (GetSeen() == offset)
                 {
@@ -219,6 +245,9 @@ public sealed class ItemRowsAgreementTests
                 }
             }
         }
+
+        /// <summary>The time goes on by next to nothing, so what follows the frames runs again.</summary>
+        private void LookAgain() => _app.Application.FrameClock.Tick(ApplicationInfo.GetTime(_app.Application.TimeProvider) + TimeSpan.FromTicks(++_looks));
 
         private double GetSeen() => _list.ScrollPart.Scroller!.GetOffsetOnWay().Y;
 
