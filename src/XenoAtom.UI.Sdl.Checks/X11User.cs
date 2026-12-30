@@ -1,0 +1,53 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Sdl.Checks;
+
+/// <summary>Plays the user of an X server with xdotool, which uses the extension XTest, and takes pictures with ImageMagick.</summary>
+internal sealed class X11User(CheckRun run) : RealUser(run)
+{
+    public override void Move(Window window, PointF64 position)
+        => Execute("xdotool", "mousemove", "--window", GetId(window), Text(Math.Round(position.X * window.Scale)), Text(Math.Round(position.Y * window.Scale)));
+
+    public override void Press(PointerButton button) => Execute("xdotool", "mousedown", GetButton(button));
+
+    public override void Release(PointerButton button) => Execute("xdotool", "mouseup", GetButton(button));
+
+    // The wheel is two buttons of X11, up and down.
+    public override void Wheel(int steps) => Execute("xdotool", "click", "--repeat", Text(Math.Abs(steps)), "--delay", "20", steps > 0 ? "5" : "4");
+
+    public override void Type(Key key) => Execute("xdotool", "key", key switch
+    {
+        Key.Enter => "Return",
+        Key.Backspace => "BackSpace",
+        Key.Space => "space",
+        >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
+        _ => key.ToString(),
+    });
+
+    public override void Resize(Window window, SizeF64 size)
+        => Execute("xdotool", "windowsize", GetId(window), Text(Math.Round(size.Width * window.Scale)), Text(Math.Round(size.Height * window.Scale)));
+
+    // As the button of the window manager does it.
+    public override void Close(Window window) => Execute("wmctrl", "-i", "-c", GetId(window));
+
+    public override Bitmap? TakePicture(Window window) => Bitmap.Decode(Execute("import", "-silent", "-window", GetId(window), "png:-"));
+
+    private string GetId(Window window)
+    {
+        var properties = SDL3.SDL.GetWindowProperties(GetHandle(window));
+        return Text(SDL3.SDL.GetNumberProperty(properties, SDL3.SDL.Props.WindowX11WindowNumber, 0));
+    }
+
+    private static string GetButton(PointerButton button) => button switch
+    {
+        PointerButton.Middle => "2",
+        PointerButton.Right => "3",
+        PointerButton.Back => "8",
+        PointerButton.Forward => "9",
+        _ => "1",
+    };
+}

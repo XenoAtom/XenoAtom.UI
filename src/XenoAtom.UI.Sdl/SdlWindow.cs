@@ -79,6 +79,9 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public uint Id { get; }
 
+    /// <summary>Gets the window of SDL.</summary>
+    public nint NativeWindow => _handle;
+
     public IWindowSink Sink { get; }
 
     /// <summary>Gets the pointer, the keys and the text of this window.</summary>

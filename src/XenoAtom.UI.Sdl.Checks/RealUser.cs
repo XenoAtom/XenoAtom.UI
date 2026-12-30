@@ -1,0 +1,115 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using System.Globalization;
+using SDL3;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Sdl.Checks;
+
+/// <summary>Input that comes through the window system, as the one of a person, and pictures of what the system shows.</summary>
+internal abstract class RealUser(CheckRun run)
+{
+    protected CheckRun Run => run;
+
+    /// <summary>Gets the user for the window system that SDL has chosen.</summary>
+    public static RealUser Create(CheckRun run) => SDL.GetCurrentVideoDriver() switch
+    {
+        "x11" => new X11User(run),
+        "cocoa" => new MacUser(run),
+        _ => new NoUser(run),
+    };
+
+    /// <summary>Moves the pointer to a place in the content of a window, in units.</summary>
+    public abstract void Move(Window window, PointF64 position);
+
+    public abstract void Press(PointerButton button);
+
+    public abstract void Release(PointerButton button);
+
+    /// <summary>Turns the wheel. Down is positive.</summary>
+    public abstract void Wheel(int steps);
+
+    /// <summary>Presses a key and lets it go.</summary>
+    public abstract void Type(Key key);
+
+    /// <summary>Changes the size of the content, as a user or the window manager does, in units.</summary>
+    public abstract void Resize(Window window, SizeF64 size);
+
+    /// <summary>Clicks on the button that closes the window.</summary>
+    public abstract void Close(Window window);
+
+    /// <summary>Takes a picture of the content of a window from the screen, or <see langword="null"/> where a program cannot do it.</summary>
+    public abstract Bitmap? TakePicture(Window window);
+
+    public void Click(Window window, PointF64 position)
+    {
+        Move(window, position);
+        Press(PointerButton.Left);
+        Release(PointerButton.Left);
+    }
+
+    public void Click(Visual visual) => Click(visual.Window!, GetCenter(visual));
+
+    public static PointF64 GetCenter(Visual visual)
+    {
+        var position = visual.GetPositionInWindow();
+        return new PointF64(position.X + (visual.Size.Width / 2), position.Y + (visual.Size.Height / 2));
+    }
+
+    /// <summary>Gets whether a window can become active. On a Mac with a locked screen it cannot.</summary>
+    public virtual bool CanActivate => true;
+
+    /// <summary>Gets whether a program can bring back its window from the task bar. With Wayland only the user can.</summary>
+    public virtual bool CanRestore => true;
+
+    protected nint GetHandle(Window window) => run.Platform.Get(window).Inner.NativeWindow;
+
+    /// <summary>Runs a program and gets what it writes.</summary>
+    protected static byte[] Execute(string program, params string[] arguments)
+    {
+        var info = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(info) ?? throw new CheckFailedException($"{program} does not start.");
+        using var output = new MemoryStream();
+        var errors = process.StandardError.ReadToEndAsync();
+        process.StandardOutput.BaseStream.CopyTo(output);
+        process.WaitForExit();
+        return process.ExitCode == 0 ? output.ToArray() : throw new CheckFailedException($"{program} {string.Join(' ', arguments)}: {errors.Result}");
+    }
+
+    protected static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>There is no way to send input to this window system from outside, such as Wayland.</summary>
+    private sealed class NoUser(CheckRun run) : RealUser(run)
+    {
+        // A compositor without a screen has no keyboard.
+        public override bool CanActivate => false;
+
+        public override bool CanRestore => false;
+
+        public override void Move(Window window, PointF64 position) => throw Skip();
+
+        public override void Press(PointerButton button) => throw Skip();
+
+        public override void Release(PointerButton button) => throw Skip();
+
+        public override void Wheel(int steps) => throw Skip();
+
+        public override void Type(Key key) => throw Skip();
+
+        public override void Resize(Window window, SizeF64 size) => throw Skip();
+
+        public override void Close(Window window) => throw Skip();
+
+        public override Bitmap? TakePicture(Window window) => null;
+
+        private static CheckSkippedException Skip() => new($"No program can play the user with {SDL.GetCurrentVideoDriver()}.");
+    }
+}
