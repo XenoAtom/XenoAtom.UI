@@ -80,7 +80,7 @@ public sealed partial class TabView : Control
     [Bindable]
     public partial bool CanCloseTabs { get; set; } = true;
 
-    /// <summary>Gets or sets whether the user can move tabs with the pointer. By default <see langword="true"/>.</summary>
+    /// <summary>Gets or sets whether the user can move tabs, with the pointer or with Alt and an arrow. By default <see langword="true"/>.</summary>
     [Bindable]
     public partial bool CanMoveTabs { get; set; } = true;
 
@@ -229,6 +229,13 @@ public sealed partial class TabView : Control
     /// <summary>A key comes to a tab.</summary>
     internal void OnTabKey(Tab tab, ref KeyEvent e)
     {
+        if (e is { Modifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right } && _held is null && Bind.CanMoveTabs.Peek())
+        {
+            e.IsHandled = true;
+            MoveTab(tab, (e.Key == Key.Right) == IsRightToLeft ? -1 : 1);
+            return;
+        }
+
         if (e.Modifiers != KeyModifiers.None)
         {
             return;
@@ -347,6 +354,20 @@ public sealed partial class TabView : Control
             // The keyboard can go to a tab, and these keys alone do not show where it is.
             Window?.ShowFocus();
             Open(tab, takesFocus: true);
+        }
+    }
+
+    /// <summary>Moves a tab behind the next one that the user sees on a way.</summary>
+    private void MoveTab(Tab tab, int step)
+    {
+        var from = _row.UntrackedItems.IndexOf(tab);
+        for (var to = from + step; to >= 0 && to < _tabs.UntrackedCount; to += step)
+        {
+            if (_tabs.Get(to).Bind.IsVisible.Peek())
+            {
+                _row.Move(from, to);
+                return;
+            }
         }
     }
 
