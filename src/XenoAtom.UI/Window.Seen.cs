@@ -2,7 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI;
 
@@ -64,7 +67,7 @@ public partial class Window
             return;
         }
 
-        var content = GetSemanticTree().Nodes;
+        var content = GetContent();
         var isNew = false;
         foreach (var watch in watches)
         {
@@ -75,6 +78,19 @@ public partial class Window
         {
             view.AwaitScene(SceneNumber);
         }
+    }
+
+    /// <summary>Describes what the window says, with each visual at the end of its way. So a motion does not make it another content.</summary>
+    private ImmutableArray<UINode> GetContent()
+    {
+        var nodes = GetSemanticTree().Nodes.ToArray();
+        foreach (ref var node in nodes.AsSpan())
+        {
+            var visual = FindTarget(node.Number)!;
+            node = node with { Bounds = new RectF64(visual.GetPositionInWindow(), visual.Bind.Size.Peek()), IsVisible = visual.IsEffectivelyVisible };
+        }
+
+        return ImmutableCollectionsMarshal.AsImmutableArray(nodes);
     }
 
     private void WatchState()
