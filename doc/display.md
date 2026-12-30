@@ -1,0 +1,60 @@
+# Display
+
+The controls that show something, and with which nobody changes a value.
+
+```csharp
+var services = new Plate(new VStack(
+    new Group("Services", new VStack(
+        new Lamp("Database", LampState.Ok),
+        new Lamp().Text(() => backup.Value).State(() => isCopying.Value ? LampState.Busy : LampState.Off)) { Spacing = 8 }),
+    new Rule(),
+    new ProgressBar { Name = "Copying files" }.Value(() => progress.Value)) { Spacing = 16 });
+```
+
+| Control | What it shows |
+| :--- | :--- |
+| `Plate` | A pane of the window |
+| `Group` | A title above controls that belong together |
+| `Rule` | A thin line. `IsVertical` for one between visuals side by side |
+| `Lamp` | A state, as a light and a word |
+| `ProgressBar` | How far something is, or that nobody knows |
+| `Spinner` | That something goes on |
+
+## Plate and group
+
+A window has a few plates, and the user goes from one to the next with F6 when each is a pane:
+
+```csharp
+var panes = new HStack(
+    new Plate(files).FocusScope(FocusScope.Pane),
+    new Plate(details).FocusScope(FocusScope.Pane)) { Spacing = 3 };
+```
+
+The edge of the plate with the keyboard is lit then, while the window is active. `IsLit` tells it.
+
+A `Group` has no box in Timbre, because it is on a plate already. A screen reader says the title when it comes to a control in the group.
+
+## Lamp
+
+- **Word:** the color is never alone. When the word is somewhere else, such as in another column of a table, leave out `Text` and set the `Name` of the lamp.
+- **States:** `Off` is an empty square. Only `Busy` shines.
+
+## Progress
+
+```csharp
+var copy = new VStack(
+    new ProgressBar { Name = "Copying files" }.Value(() => progress.Value).IsFailed(() => error.Value is not null),
+    new TextBlock(() => error.Value ?? $"{progress.Value:P0} copied")) { Spacing = 4 };
+```
+
+- **Value:** from 0 to 1. Without a value a light runs over the bar.
+- **Text:** the bar has no text of its own. Put one beside it which says what goes on, and in the end what came of it.
+- **Error:** `IsFailed` colors the bar and leaves it where it was.
+
+A `Spinner` is for an answer that comes soon. It is seen only an eighth after it has come into the window, so quick work does not make it flash:
+
+```csharp
+var packages = new If(() => isLoading.Value, () => new HStack(new Spinner(), "Reading the packages") { Spacing = 8 });
+```
+
+Both move in steps and on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.

@@ -26,17 +26,3 @@ internal sealed class CardButton : TimbreButton
         }
     }
 }
-
-/// <summary>A lamp that breathes while the machine works.</summary>
-internal sealed class Lamp : Visual
-{
-    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(context.Sizes.Lamp, context.Sizes.Lamp));
-
-    protected override void OnRender(DrawContext context)
-    {
-        using (context.Pulsing(Pulse.Breathe(new Motion(TimeSpan.FromSeconds(2)), .45)))
-        {
-            context.Surface(context.Bounds, context.Bounds.Width / 2, ThemeColor.Signal, Relief.Live);
-        }
-    }
-}
