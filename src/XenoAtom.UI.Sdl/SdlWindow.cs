@@ -49,6 +49,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // The last frames, by their number in the surface: what the display shows comes later.
     private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
 
+    // Only for a window that is not transparent.
+    private WindowBackground? _background;
+    private Color? _backgroundColor;
+
     // When somebody has asked for a frame that has not come yet.
     private TimeSpan? _frameRequest;
 
@@ -67,9 +71,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _pace.Interval = GetInterval();
                 _metrics = GetMetrics();
                 _surface = platform.Surfaces.Create(_handle, _isTransparent);
+                _background = _isTransparent ? null : WindowBackground.Create(_handle);
             }
             catch
             {
+                _surface?.Dispose();
                 DestroyNativeWindow();
                 throw;
             }
@@ -96,6 +102,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             }
 
             _request = request;
+            _background = WindowBackground.Create(_handle);
             StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
@@ -124,6 +131,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         catch
         {
             _windowsFrame?.Dispose();
+            _background?.Dispose();
             _surface?.Dispose();
             DestroyNativeWindow();
             throw;
@@ -323,6 +331,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public bool CanPresent => _pace.CanPresent(Now);
 
+    /// <summary>Gets or sets the background that the system shows beside the picture. A test has one of its own.</summary>
+    internal WindowBackground? Background
+    {
+        get => _background;
+        set => _background = value;
+    }
+
     /// <summary>Gets how many frames the window system has got.</summary>
     internal long FrameCount => _surface.FrameCount;
 
@@ -332,9 +347,16 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public PresentResult Present(in WindowFrame frame)
     {
         var presented = _surface.FrameCount;
+        if (_background is not null && _backgroundColor != frame.Background)
+        {
+            _backgroundColor = frame.Background;
+            _background.SetColor((ColorRgba8)frame.Background);
+        }
+
         var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
         if (_surface.FrameCount != presented)
         {
+            _background?.OnPresented();
             var now = Now;
             _pace.OnPresented(now, _surface.LastWait);
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
@@ -474,6 +496,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             KeepPlacement();
             _screenReader?.Dispose();
             _windowsFrame?.Dispose();
+            _background?.Dispose();
             _surface.Dispose();
             DestroyNativeWindow();
         }

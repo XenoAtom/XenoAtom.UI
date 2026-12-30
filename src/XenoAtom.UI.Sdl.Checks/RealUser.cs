@@ -53,6 +53,16 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Changes the size of the content, as a user or the window manager does, in units.</summary>
     public abstract void Resize(Window window, SizeF64 size);
 
+    /// <summary>Makes a window larger while it cannot draw, and takes a picture of it.</summary>
+    /// <param name="window">The window.</param>
+    /// <param name="size">The new size in units, or <see langword="null"/> for as large as the display.</param>
+    /// <param name="background">The color that the new part must have, for a user who takes no picture.</param>
+    /// <returns>The picture, or <see langword="null"/> where the user has compared the color in another way.</returns>
+    public virtual Bitmap? TakeLarger(Window window, SizeF64? size, ColorRgba8 background) => throw new CheckSkippedException("No program changes the size of this window while it cannot draw.");
+
+    /// <summary>Gives a window that is as large as the display its size again.</summary>
+    public virtual void Restore(Window window) => throw new CheckSkippedException("No program can play the user here.");
+
     /// <summary>Clicks on the button that closes the window.</summary>
     public abstract void Close(Window window);
 

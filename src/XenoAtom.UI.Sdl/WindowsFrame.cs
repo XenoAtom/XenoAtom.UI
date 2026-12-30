@@ -45,7 +45,7 @@ internal sealed partial class WindowsFrame : IDisposable
         AskForEdges();
     }
 
-    private delegate nint Procedure(nint window, uint message, nint wide, nint @long);
+    internal delegate nint Procedure(nint window, uint message, nint wide, nint @long);
 
     /// <summary>What a message means for the button.</summary>
     [Flags]
@@ -274,7 +274,7 @@ internal sealed partial class WindowsFrame : IDisposable
 
     /// <summary>Changes the procedure of a window. The function for pointers is a macro in C, and Windows has it only in a process with 64 bits.</summary>
     /// <returns>The last one.</returns>
-    private static nint SetProcedure(nint window, nint procedure)
+    internal static nint SetProcedure(nint window, nint procedure)
         => Environment.Is64BitProcess ? SetWindowLongPtrW(window, WindowProcedure, procedure) : SetWindowLongW(window, WindowProcedure, (int)procedure);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -357,7 +357,7 @@ internal sealed partial class WindowsFrame : IDisposable
     private static partial int SetWindowLongW(nint window, int index, int value);
 
     [LibraryImport("user32.dll")]
-    private static partial nint CallWindowProcW(nint procedure, nint window, uint message, nint wide, nint @long);
+    internal static partial nint CallWindowProcW(nint procedure, nint window, uint message, nint wide, nint @long);
 
     [LibraryImport("user32.dll")]
     private static partial int ScreenToClient(nint window, ref Point point);
