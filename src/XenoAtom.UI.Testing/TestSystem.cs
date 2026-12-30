@@ -17,10 +17,14 @@ public sealed class TestSystem
     {
         (_app, _platform) = (app, platform);
         platform.Clipboard = Clipboard = new TestClipboard(app);
+        platform.Launcher = Launcher = new TestLauncher();
     }
 
     /// <summary>Gets the clipboard. It is only for this application, and not the one of the computer.</summary>
     public TestClipboard Clipboard { get; }
+
+    /// <summary>Gets what opens links. It only writes them down.</summary>
+    public TestLauncher Launcher { get; }
 
     /// <summary>Gets or sets whether the user wants dark colors.</summary>
     public bool? IsDark

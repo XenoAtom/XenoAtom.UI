@@ -872,6 +872,10 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         {
             button.Clicked += (_, e) => probe.Acted(e);
         }
+        else if (!hasProbe && control is Link link)
+        {
+            link.Clicked += (_, e) => probe.Acted(e);
+        }
 
         return new Window("Contract")
         {
@@ -947,7 +951,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         /// <summary>Gets whether a press was not used by the control.</summary>
         public bool HasHeardPress { get; private set; }
 
-        public bool CanCount => _hasProbe || _control is Button;
+        public bool CanCount => _hasProbe || _control is Button or Link;
 
         public bool CanSee => Control.Size is { Width: > 0, Height: > 0 };
 

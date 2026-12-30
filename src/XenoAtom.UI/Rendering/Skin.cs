@@ -67,15 +67,30 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => TimbreCheckBox.Default;
 
+    /// <summary>Gets what draws a field: a label with its control.</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Field> GetField(Field field) => TimbreField.Default;
+
     /// <summary>Gets what draws a group.</summary>
     /// <param name="group">The group.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Group> GetGroup(Group group) => TimbreGroup.Default;
 
+    /// <summary>Gets what draws an image.</summary>
+    /// <param name="image">The image.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Image> GetImage(Image image) => TimbreImage.Default;
+
     /// <summary>Gets what draws a lamp.</summary>
     /// <param name="lamp">The lamp.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Lamp> GetLamp(Lamp lamp) => TimbreLamp.Default;
+
+    /// <summary>Gets what draws a link.</summary>
+    /// <param name="link">The link.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Link> GetLink(Link link) => TimbreLink.Default;
 
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
@@ -126,6 +141,11 @@ public class Skin
     /// <param name="spinner">The spinner.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => TimbreSpinner.Default;
+
+    /// <summary>Gets what draws the seam of a splitter.</summary>
+    /// <param name="handle">What the user takes.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => TimbreSplitterHandle.Default;
 
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>

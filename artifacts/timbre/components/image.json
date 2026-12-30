@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "image",
+  "name": "Image",
+  "category": "Show",
+  "description": "A photo or another image. It has square corners and no frame. Before it is there, its place is a well without a text, and nothing moves when it comes. An image that cannot be shown leaves an icon in the well.",
+  "states": [
+    "shown",
+    "loading",
+    "failed"
+  ],
+  "variants": [
+    {
+      "id": "states",
+      "label": "States",
+      "root": {
+        "tag": "div",
+        "className": "line",
+        "children": [
+          {
+            "tag": "div",
+            "className": "image shown"
+          },
+          {
+            "tag": "div",
+            "className": "image well"
+          },
+          {
+            "tag": "div",
+            "className": "image well",
+            "children": [
+              {
+                "tag": "span",
+                "className": "sign",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;gap:var(--ds-space-md);min-width:0;} .image{width:160px;height:100px;display:grid;place-items:center;} .shown{background:linear-gradient(180deg,var(--ds-color-accent),var(--ds-color-signal));} .well{background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);} .sign{color:var(--ds-color-ink-faint);font:var(--ds-typography-label);}"
+}

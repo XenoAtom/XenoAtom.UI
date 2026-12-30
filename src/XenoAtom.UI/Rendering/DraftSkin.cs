@@ -16,10 +16,19 @@ public class DraftSkin : Skin
     public override ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => DraftCheckBox.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Field> GetField(Field field) => DraftField.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Group> GetGroup(Group group) => DraftGroup.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Image> GetImage(Image image) => DraftImage.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Lamp> GetLamp(Lamp lamp) => DraftLamp.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Link> GetLink(Link link) => DraftLink.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
@@ -50,6 +59,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
