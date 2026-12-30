@@ -66,6 +66,19 @@ internal sealed partial class SdlWindow
         }
     }
 
+    /// <summary>Gets the smallest size of a window. As a system does with its own title, one with a title of the application leaves room for the buttons in it.</summary>
+    internal static SizeF64 GetLeastSize(in WindowRequest request)
+    {
+        const double LeastWidth = 120;
+        const double LeastHeight = 40;
+        return request.Frame != WindowFrameKind.Content || request.SizeToContent
+            ? request.MinSize
+            : new SizeF64(Choose(request.MinSize.Width, LeastWidth, request.Size.Width, request.MaxSize.Width), Choose(request.MinSize.Height, LeastHeight, request.Size.Height, request.MaxSize.Height));
+
+        // What the application has chosen is right, also a window that opens smaller.
+        static double Choose(double min, double least, double size, double max) => min > 0 ? min : Math.Min(Math.Min(least, size), max > 0 ? max : least);
+    }
+
     private void ApplyMacFrame()
     {
         SDL.GetWindowSize(_handle, out var width, out var height);

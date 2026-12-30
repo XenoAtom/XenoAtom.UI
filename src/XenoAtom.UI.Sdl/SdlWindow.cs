@@ -564,7 +564,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         var scale = 1 / UnitsPerPoint;
         // SDL refuses a minimum above the last maximum.
         SDL.SetWindowMaximumSize(_handle, 0, 0);
-        SDL.SetWindowMinimumSize(_handle, Convert(request.MinSize.Width), Convert(request.MinSize.Height));
+        var least = GetLeastSize(request);
+        SDL.SetWindowMinimumSize(_handle, Convert(least.Width), Convert(least.Height));
         SDL.SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
 
         int Convert(double length) => length > 0 ? (int)Math.Min(Math.Round(length * scale), int.MaxValue) : 0;

@@ -60,7 +60,7 @@ var window = new Window("Letters")
 
 - **The title** is the one of the window, or the `Title` of the bar. When the window gets narrow, the `Subtitle` goes first.
 - **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar. When they cannot get smaller, the title gives them its room.
-- **The size:** the bar belongs to the content of the window. `Width`, `Height`, `MinSize`, `MaxSize` and `Size` have it in them, as all that the app draws. `SizeToContent` adds it, and makes the window at least as wide as its title. A frame of the system is never in a size.
+- **The size:** the bar belongs to the content of the window. `Width`, `Height`, `MinSize`, `MaxSize` and `Size` have it in them, as all that the app draws. `SizeToContent` adds it, and makes the window at least as wide as its title. A frame of the system is never in a size. Without a `MinSize`, the user can make the window as small as its buttons need, 120 × 40 units, and no smaller.
 - **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
 - **A dialog** in the window does not block these buttons, as it does not block those of a system. A window with a modal window above it is blocked completely.
 - **The mouse** does what people know: a drag moves the window, two clicks make it large or do what the settings of macOS say, and on Windows and Linux the right button opens the menu of the system, when the window manager has one.

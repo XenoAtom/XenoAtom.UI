@@ -289,6 +289,22 @@ public sealed class WindowTitleTests
         Assert.AreEqual(before, app.Window.SceneNumber);
     }
 
+    [TestMethod]
+    [DoNotParallelize] // Its memory comes from a pool that all tests share.
+    public void ThePointer_OverTheTitleAndItsButtons_AllocatesNothing()
+    {
+        using var app = Show(new Window("Letters") { Width = 300, Height = 100, Content = new TextBlock("Dear reader") }, WithParts | PlatformFeatures.PlainEdges);
+        var close = app.Find(Role.Button, "Close").Bounds.Center;
+        Assert.AreEqual(0, app.Allocations(() =>
+        {
+            app.MovePointer(new PointF64(100, 19));
+            app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(100, 19), Button = PointerButton.Left });
+            app.Send(new InputEvent { Kind = InputEventKind.PointerCanceled });
+            app.MovePointer(close);
+            app.LeavePointer();
+        }));
+    }
+
     private static uint GetPixel(Bitmap bitmap, int x, int y) => BitConverter.ToUInt32(bitmap.GetRow(y).Slice(x * 4, 4));
 
     private static TestApplication Show(Window window, PlatformFeatures features) => new(() => window, new TestOptions { Features = features });

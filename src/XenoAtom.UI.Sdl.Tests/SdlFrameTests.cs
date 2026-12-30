@@ -243,6 +243,21 @@ public sealed class SdlFrameTests
         Assert.AreEqual(PresentResult.Shown, result, "Present should not stall with Later when window is already at MinSize.");
     }
 
+    /// <summary>The user could make a window so narrow that its buttons were gone. A system does not allow this with its own title.</summary>
+    [TestMethod]
+    [DataRow(WindowFrameKind.Content, 0, 0, 300, 120)]
+    [DataRow(WindowFrameKind.Content, 60, 0, 300, 60)]
+    [DataRow(WindowFrameKind.Content, 0, 100, 300, 100)]
+    [DataRow(WindowFrameKind.Content, 0, 0, 80, 80)]
+    [DataRow(WindowFrameKind.System, 0, 0, 300, 0)]
+    [DataRow(WindowFrameKind.None, 0, 0, 300, 0)]
+    public void AWindowWithItsOwnTitle_KeepsRoomForItsButtons(WindowFrameKind frame, double min, double max, double width, double expected)
+    {
+        var request = new WindowRequest("Test", new SizeF64(width, 200)) { Frame = frame, MinSize = new SizeF64(min, 0), MaxSize = new SizeF64(max, 0) };
+        Assert.AreEqual(new SizeF64(expected, expected > 0 ? 40 : 0), SdlWindow.GetLeastSize(request));
+        Assert.AreEqual(request.MinSize, SdlWindow.GetLeastSize(request with { SizeToContent = true }));
+    }
+
     internal sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         public Setup() : this(new ManualTime(), new ApplicationInfo())
