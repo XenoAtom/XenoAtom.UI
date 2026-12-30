@@ -184,13 +184,7 @@ internal static class TitleChecks
             await Task.Delay(600);
             CheckRun.AreEqual(size, window.Size);
             CheckRun.AreEqual(state, window.State);
-            await ClickTwice();
-            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
-            await run.ShowsItsScene(window);
-            await Task.Delay(600);
-            await ClickTwice();
-            await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
-            await run.ShowsItsScene(window);
+
             // The system takes a press on the title, and what closes with a press beside it closes.
             var popup = new Popup(new TextBlock("Closes"));
             popup.Open(window.Content!);
@@ -199,19 +193,31 @@ internal static class TitleChecks
             run.User.Click(window, title);
             await run.Until(() => !popup.IsOpen);
             CheckRun.AreEqual(size, window.Size);
-            await Task.Delay(600);
-            if (OperatingSystem.IsMacOS())
+            if (!OperatingSystem.IsMacOS())
             {
-                return;
+                // The right button is for the menu of the system, and the application does not hear of it. A click beside the menu closes it.
+                var watched = run.Platform.Get(window);
+                run.User.Move(window, title);
+                run.User.Click(PointerButton.Right);
+                await run.Settle();
+                CheckRun.IsTrue(!watched.Inputs.Any(static input => input.Button == PointerButton.Right));
+                CheckRun.AreEqual(size, window.Size);
+                run.User.Click(window, new PointF64(250, 120));
+                await run.Settle();
             }
 
-            // The right button is for the menu of the system, and the application does not hear of it.
-            var watched = run.Platform.Get(window);
-            run.User.Move(window, title);
-            run.User.Click(PointerButton.Right);
-            await run.Settle();
-            CheckRun.IsTrue(!watched.Inputs.Any(static input => input.Button == PointerButton.Right));
-            CheckRun.AreEqual(size, window.Size);
+            await Task.Delay(600);
+            await ClickTwice();
+            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
+            await run.ShowsItsScene(window);
+            await Task.Delay(600);
+            await ClickTwice();
+            await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
+            if (run.Platform.Driver != "wayland")
+            {
+                // labwc 0.7 brings it back already at the first press, and puts it below the pointer. So nobody knows its place now.
+                await run.ShowsItsScene(window);
+            }
 
             async Task ClickTwice()
             {
