@@ -13,9 +13,21 @@ new TextBlock(error.Message).IsSelectable(true)
 - **`TextAlign`** moves the lines inside of the text block. `Start` is left, also for Hebrew and Arabic: it belongs to the layout, and not to the text.
 - **`Spans`** give parts of the text a color, a weight, the font for code or a line below. They are in the order of the text. A new look needs a new list. A color of the theme follows the theme.
 
-`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. The copied text is the one that is seen, so an `Overline` gives capitals. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard.
+`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. The copied text is the one that is seen, so an `Overline` gives capitals. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard or with Esc.
 
 [Looks](looks.md#fonts) has the fonts, and how an app brings its own.
+
+### Parts with different looks
+
+```csharp
+new Paragraph("Read the ", new TextRun("release notes") { Link = notes }, " before you run ", new TextRun("install") { IsCode = true }, ".")
+```
+
+A `Paragraph` is a text to read, made of runs. All of them wrap as one text.
+
+- **`TextRun`** has a text and its look: `IsStrong`, `IsEmphasized`, `IsStruck`, `IsCode`, a `Color` and a `Link`. A string is a run too. An emphasized run is a little bold, because Timbre has no italics. `Runs` takes a new list for each change.
+- **Links:** Tab goes from one to the next, and a screen reader finds each one. A link opens as a [`Link`](display.md#link) does: only `http`, `https` and `mailto`. `LinkOpened` asks the app first, for each address. Set `IsHandled`, and the link does nothing else. Runs beside each other with the same `Uri` object are one link.
+- **`IsSelectable(true)`** is as above, but Tab stops at the text. Shift with the keys that move a caret selects.
 
 ## Fields
 

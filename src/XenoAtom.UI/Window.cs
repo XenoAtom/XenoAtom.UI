@@ -516,7 +516,7 @@ public sealed partial class Window : Visual
         CloseLayersOf(visual);
         ForgetInput(visual);
         ForgetNumber(visual);
-        if (_scrollsTo is var (wanted, _) && ReferenceEquals(wanted, visual))
+        if (_scrollsTo is var (wanted, _, _) && ReferenceEquals(wanted, visual))
         {
             // Somebody wanted to see the item before.
             _scrollsTo = null;

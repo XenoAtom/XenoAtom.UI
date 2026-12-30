@@ -22,4 +22,18 @@ public static class TextSelectionFluent
             return self;
         }
     }
+
+    /// <summary>Methods for a paragraph.</summary>
+    /// <param name="self">The paragraph.</param>
+    extension(Paragraph self)
+    {
+        /// <summary>Sets <see cref="Paragraph.IsSelectable"/>.</summary>
+        /// <param name="value">Whether the user can select the text.</param>
+        /// <returns>The paragraph.</returns>
+        public Paragraph IsSelectable(bool value)
+        {
+            self.IsSelectable = value;
+            return self;
+        }
+    }
 }

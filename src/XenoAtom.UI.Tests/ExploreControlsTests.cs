@@ -116,6 +116,18 @@ public sealed class ExploreControlsTests
                 return Task.FromResult<string?>(null);
             },
         }.OnChosen(_ => count.Value++);
+        var article = new VStack(
+            new Paragraph("Title") { Kind = TextKind.Heading },
+            new Paragraph().Runs(() =>
+            [
+                "Words ",
+                new TextRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
+                new TextRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
+                .. count.Value % 4 == 1 ? new TextRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
+            ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
+            new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
+            new TextBlock("Alone") { IsSelectable = true },
+            new Paragraph("Alone too").IsSelectable(true));
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -140,6 +152,7 @@ public sealed class ExploreControlsTests
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
                 breadcrumb.Width(() => 30 + (count.Value * 61 % 240)),
                 new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
+                article.Width(() => 60 + (count.Value * 43 % 180)),
                 places.Width(() => 40 + (count.Value * 59 % 200)),
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),

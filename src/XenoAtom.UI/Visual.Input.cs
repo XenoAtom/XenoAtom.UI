@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
@@ -53,6 +54,16 @@ public partial class Visual
     /// draws reads it, so it can come from a bindable property.
     /// </summary>
     protected internal virtual double PointerRadius => 0;
+
+    /// <summary>
+    /// Gets where the pointer finds this visual when it is not one rectangle, such as a link that goes on in the next line, from the corner of the visual. By default there are none, and it is
+    /// found in its bounds.
+    /// </summary>
+    internal virtual PooledBuffer<RectF64> GetPointerPlaces(out int count)
+    {
+        count = 0;
+        return default;
+    }
 
     /// <summary>
     /// Gets what this visual is for the window system, in a window whose <see cref="Window.FrameKind"/> is <see cref="WindowFrameKind.Content"/>. The user moves the

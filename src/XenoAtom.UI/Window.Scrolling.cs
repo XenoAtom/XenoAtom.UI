@@ -12,7 +12,7 @@ public partial class Window
     // The room around a visual that is scrolled into view, so that the user sees that something comes after it.
     private const double ScrollRoom = 12;
 
-    private (Visual Visual, Motion? Motion)? _scrollsTo;
+    private (Visual Visual, Motion? Motion, RectF64? Part)? _scrollsTo;
 
     /// <summary>Gets or sets what makes the handler of the wheel and the fingers for a window thread. The first scroll viewer sets it, before its first scene.</summary>
     internal Func<UILoop, WindowView, MotionClock, PointerFilter>? CreateScrollInput { get; set; }
@@ -32,9 +32,10 @@ public partial class Window
     /// <summary>Scrolls to a visual after the next layout. Of several only the last one counts.</summary>
     /// <param name="visual">The visual.</param>
     /// <param name="motion">How long it takes, or <see langword="null"/> when each scroll viewer does it as its theme says.</param>
-    internal void ScrollLater(Visual visual, Motion? motion)
+    /// <param name="part">The part of the visual that should be seen, or <see langword="null"/> for all of it.</param>
+    internal void ScrollLater(Visual visual, Motion? motion, RectF64? part = null)
     {
-        _scrollsTo = (visual, motion);
+        _scrollsTo = (visual, motion, part);
         Application?.Loop.RequestFrame();
     }
 
@@ -42,7 +43,7 @@ public partial class Window
     /// <returns>Whether something was asked.</returns>
     private bool ScrollNow()
     {
-        if (_scrollsTo is not var (visual, motion))
+        if (_scrollsTo is not var (visual, motion, part))
         {
             return false;
         }
@@ -53,7 +54,7 @@ public partial class Window
             return false;
         }
 
-        var bounds = new RectF64(default, visual.Bind.Size.Peek());
+        var bounds = part ?? new RectF64(default, visual.Bind.Size.Peek());
         for (var inner = visual; inner is not null; inner = inner.PlaceParent)
         {
             var position = inner.Bind.Position.Peek();

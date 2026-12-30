@@ -195,14 +195,23 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         var first = _items.Count;
         if (!_isPointerOff && isTarget && _isCovered is null && !visual.IsMadeByRenderer)
         {
-            var bounds = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height);
-            GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), isPressed ? visual.WindowPart : null, TakesScroll(visual, out var drags))
+            var area = new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), isPressed ? visual.WindowPart : null, TakesScroll(visual, out var drags))
             {
                 Radius = visual.PointerRadius,
                 Drags = drags,
                 IsShade = visual is Layer { IsModal: true },
                 IsControl = visual is { IsFocusable: true, IsFocusStop: true },
-            });
+            };
+            using var places = visual.GetPointerPlaces(out var count);
+            if (count == 0)
+            {
+                GetOpenSegment().Areas.Add(area);
+            }
+
+            foreach (var place in places.Span[..count])
+            {
+                GetOpenSegment().Areas.Add(area with { Bounds = place.Offset(new SizeF64(offset.X, offset.Y)) });
+            }
         }
 
         var context = new DrawContext(this, visual, offset, ink);
