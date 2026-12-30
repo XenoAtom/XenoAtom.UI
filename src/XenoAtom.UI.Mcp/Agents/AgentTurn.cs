@@ -28,6 +28,9 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     private static readonly TimeSpan s_letter = TimeSpan.FromMilliseconds(35);
     private static readonly TimeSpan s_maxText = TimeSpan.FromSeconds(1.5);
 
+    // Together with the wait for another agent and the waits of the steps, this is less than the deadline of the call.
+    private static readonly TimeSpan s_maxMotion = TimeSpan.FromSeconds(6);
+
     private readonly CancellationTokenSource _ended = new();
     private readonly Lock _lock = new();
     private string? _broken;
@@ -41,11 +44,16 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     private PointF64 _heldPlace;
     private Window? _keyWindow;
     private long _buttonsSeen;
+    private TimeSpan _motion;
 
     public Agent Agent => agent;
 
-    /// <summary>Gets or sets how fast it is.</summary>
-    public AgentPace Pace { get; set; }
+    /// <summary>Begins a call.</summary>
+    /// <param name="pace">How fast it is.</param>
+    public void Begin(AgentPace pace) => (Pace, _motion) = (pace, TimeSpan.Zero);
+
+    /// <summary>Gets how fast it is. After some seconds of motion in one call, the rest of its steps goes at once.</summary>
+    public AgentPace Pace { get; private set; }
 
     /// <summary>Gets or sets whether the user sees a pointer of it.</summary>
     public bool IsSeen { get; set; }
@@ -252,7 +260,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             (pointer.IsWriting, pointer.IsDragging) = (false, _buttons != 0);
             if (Pace != AgentPace.Now && distance >= 1 && window.View is not null)
             {
-                pointer.Way = way = new AgentWay(from, to, Scale(AgentWay.GetDuration(distance)), sends);
+                pointer.Way = way = new AgentWay(from, to, Take(AgentWay.GetDuration(distance)), sends);
             }
 
             desk.Update(pointer);
@@ -397,7 +405,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <param name="cancellationToken">Ends it.</param>
     public async Task TextAsync(Window window, IReadOnlyList<(InputEvent? Key, TextInputEvent Text)> letters, CancellationToken cancellationToken)
     {
-        var time = Scale(TimeSpan.FromTicks(Math.Min(s_maxText.Ticks, s_letter.Ticks * letters.Count)));
+        var time = Take(TimeSpan.FromTicks(Math.Min(s_maxText.Ticks, s_letter.Ticks * letters.Count)));
         var rest = time / letters.Count;
         rest = rest < s_step ? s_step : rest;
         var start = desk.Now;
@@ -494,7 +502,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
 
     private async Task RunRestedAsync(TimeSpan rest, Action<WindowLoop> action, CancellationToken cancellationToken)
     {
-        await DelayAsync(Scale(rest), cancellationToken).ConfigureAwait(false);
+        await DelayAsync(Take(rest), cancellationToken).ConfigureAwait(false);
         await RunAsync(action, cancellationToken).ConfigureAwait(false);
     }
 
@@ -539,7 +547,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <summary>Waits until the frames have brought the pointer to the end of its way. When the system shows no frames, it goes there at once.</summary>
     private async Task FollowAsync(AgentWay way, Window window, CancellationToken cancellationToken)
     {
-        var patience = Scale(TimeSpan.FromMilliseconds(500)) + TimeSpan.FromMilliseconds(500);
+        var patience = TimeSpan.FromSeconds(1);
         try
         {
             if (desk.Application.TimeProvider is IPlayedClock clock && !desk.IsWatched)
@@ -598,9 +606,23 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
 
     private void SeeHeld() => Volatile.Write(ref _buttonsSeen, (long)_buttons | (_keys.Count > 0 ? 1L << 32 : 0));
 
-    private TimeSpan Scale(TimeSpan time) => Pace == AgentPace.Now ? TimeSpan.Zero : time * GetScale();
+    /// <summary>Gets how long something takes at the pace of now, and counts it.</summary>
+    private TimeSpan Take(TimeSpan time)
+    {
+        if (Pace == AgentPace.Now)
+        {
+            return TimeSpan.Zero;
+        }
 
-    private double GetScale() => Pace == AgentPace.Fast ? 1 / 3d : 1;
+        time = Pace == AgentPace.Fast ? time / 3 : time;
+        _motion += time;
+        if (_motion >= s_maxMotion)
+        {
+            Pace = AgentPace.Now;
+        }
+
+        return time;
+    }
 
     public static PointerButtons GetFlag(PointerButton button) => button switch
     {

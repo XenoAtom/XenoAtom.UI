@@ -154,6 +154,20 @@ partial class UITools
             throw new UIToolException("Files belong to the kind files.");
         }
 
+        if (arguments.GetText("to") is { } target)
+        {
+            if (request.Kind != InputKind.Drag || request.ToX is not null || request.ToY is not null)
+            {
+                throw new UIToolException("\"to\" is the node where a drag ends, without \"to_x\" and \"to_y\".");
+            }
+
+            // An x and y without a node is a place in the window, as for the other kinds.
+            var start = new InputStep(InputStepKind.Press, request.X is null ? request.Node : null, request.X, request.Y, Button: request.Button, Modifiers: request.Modifiers);
+            var end = new InputStep(InputStepKind.Release, target, Button: request.Button, Modifiers: request.Modifiers);
+            var drag = new InputRequest(InputKind.Steps, request.Node, Steps: [start, end], Pace: request.Pace, Pointer: request.Pointer);
+            return await PlayAsync(arguments, drag, cancellationToken).ConfigureAwait(false);
+        }
+
         if (request.Kind == InputKind.Steps)
         {
             var steps = arguments.GetObjects("steps").Select(CreateStep).ToArray();

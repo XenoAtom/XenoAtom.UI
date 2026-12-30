@@ -44,6 +44,35 @@ public sealed class AgentTests
 
     [TestMethod]
     [Timeout(60_000)]
+    public void ALongGestureEndsBeforeItsCall()
+    {
+        var places = new List<PointF64>();
+        using var scope = new ToolScope(() => CreateArea([], places)) { RunsClock = true };
+        var start = GetTime(scope);
+        var steps = string.Join(", ", Enumerable.Range(0, 200).Select(static i => $$"""{ "kind": "move", "x": {{(i % 2 == 0 ? 20 : 380)}}, "y": {{20 + i}} }"""));
+        scope.Call("ui_input", $$"""{ "kind": "steps", "pace": "person", "steps": [{{steps}}] }""");
+        Assert.AreEqual(new PointF64(380, 219), places[^1]);
+        Assert.IsGreaterThan(TimeSpan.FromSeconds(5), GetTime(scope) - start, "A person can follow the first ones.");
+        Assert.IsLessThan(TimeSpan.FromSeconds(15), GetTime(scope) - start);
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void ADragEndsOverANode()
+    {
+        using var scope = new ToolScope(() => new Window("Test")
+        {
+            Width = 300, Height = 200, Content = new VStack(new Button("From").Id("from"), new Button("To").Id("to")),
+        }) { RunsClock = true };
+        scope.Call("ui_input", """{ "kind": "drag", "node": "#from", "to": "#to" }""");
+        var position = GetPointer(scope).Position;
+        var bounds = scope.App.Find("to").Bounds;
+        Assert.IsTrue(bounds.Contains(position), $"{position} is in {bounds}");
+        Assert.Contains("node where a drag ends", scope.CallWithError("ui_input", """{ "kind": "click", "node": "#from", "to": "#to" }"""));
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
     public void NobodyWaits_WhenTheAgentAsksForIt()
     {
         var places = new List<PointF64>();

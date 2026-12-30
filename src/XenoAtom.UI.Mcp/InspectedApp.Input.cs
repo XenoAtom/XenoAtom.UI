@@ -354,9 +354,9 @@ partial class InspectedApp
         var hasTime = ReferenceEquals(application.TimeProvider, TimeProvider.System) || application.TimeProvider is IPlayedClock;
         var isWindowSeen = (window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
         turn.HasMotion = !application.HasReducedMotion;
-        turn.Pace = !isWindowSeen || !turn.HasMotion ? AgentPace.Now
+        turn.Begin(!isWindowSeen || !turn.HasMotion ? AgentPace.Now
             : pace is not null ? Parse(pace, AgentPace.Now)
-            : turn.IsSeen && hasTime ? AgentPace.Person : AgentPace.Now;
+            : turn.IsSeen && hasTime ? AgentPace.Person : AgentPace.Now);
     }
 
     private Task<string> NameWindowAsync(Window window, CancellationToken cancellationToken) => CallAsync(inspector => inspector.GetNode(window).ToString(), cancellationToken);

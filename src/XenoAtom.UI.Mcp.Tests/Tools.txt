@@ -348,9 +348,13 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     "y": {
       "type": "number"
     },
+    "to": {
+      "type": "string",
+      "description": "The node over whose center a drag ends."
+    },
     "to_x": {
       "type": "number",
-      "description": "With to_y: the place in the window where a drag ends."
+      "description": "With to_y: the place in the window where a drag ends, instead of a node."
     },
     "to_y": {
       "type": "number"
@@ -373,7 +377,7 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     },
     "modifiers": {
       "type": "string",
-      "description": "Such as Control, Shift. The Command key of macOS is System."
+      "description": "Such as Control, Shift. The Command key of macOS is System, and an app there has it in its shortcuts instead of Control."
     },
     "text": {
       "type": "string",
