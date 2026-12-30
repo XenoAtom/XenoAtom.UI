@@ -106,12 +106,14 @@ public partial class Visual
     /// visual that was just added is found. The content is there at once, or after an eighth with <see cref="Theme.AnimatesControls"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void ScrollIntoView() => ScrollIntoView(GetControlMotion(Motion.Eighth));
+    public void ScrollIntoView() => ScrollLater(null);
 
     /// <summary>Scrolls all that is around this visual as far as necessary, until the user can see it with some room around it.</summary>
     /// <param name="motion">How long it takes.</param>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public void ScrollIntoView(Motion motion)
+    public void ScrollIntoView(Motion motion) => ScrollLater(motion);
+
+    private void ScrollLater(Motion? motion)
     {
         VerifyAccess();
         for (var visual = this; visual is not null; visual = visual.PlaceParent)

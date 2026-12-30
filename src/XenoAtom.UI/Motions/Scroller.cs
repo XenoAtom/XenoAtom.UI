@@ -42,6 +42,8 @@ internal sealed class Scroller : Run
 
     public override int Order => Phase.Record.GetOrder(_viewer.Depth);
 
+    public ScrollViewer Viewer => _viewer;
+
     /// <summary>Gets what scrolls.</summary>
     public Visual? Content => _viewer.UntrackedContent;
 

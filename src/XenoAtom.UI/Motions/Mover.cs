@@ -163,10 +163,16 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         var opacity = _effects?.Opacity ?? 1;
         _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
         _animation = _effects?.Animation ?? default;
-        _tempo = visual.Scope!.Theme.Tempo;
+        var theme = visual.Scope!.Theme;
+        _tempo = theme.Tempo;
         if (_owner?.Effects is { } owner)
         {
             (_transition, _coming, _leaving) = (owner.Transition, owner.Coming, owner.Leaving);
+            if (visual is Layer { IsOfControl: true } && !theme.AnimatesControls)
+            {
+                _transition = Transition.None;
+            }
+
             if (_animation == Motion.None && !ReferenceEquals(_owner, visual.Parent) && !ReferenceEquals(_owner, visual))
             {
                 // A row glides with the motion of its list.

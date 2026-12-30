@@ -18,7 +18,7 @@ app.Use(app.Theme with { AnimatesControls = true });
 | A step of the wheel, a page of a bar, a key and `ScrollIntoView()` have a way | An eighth |
 | Menus, lists of a `Select`, popups and hints fade | A sixteenth, and a grace to close |
 | A dialog grows from its owner, and a toast fades | An eighth |
-| Another theme or skin fades | A sixteenth |
+| Another theme or skin fades, over the whole window | A sixteenth |
 
 An app that follows the light and dark colors of the system says it for both themes, because one theme alone ends that:
 
@@ -26,7 +26,9 @@ An app that follows the light and dark colors of the system says it for both the
 app.Use(Theme.Aubade with { AnimatesControls = true }, Theme.Nocturne with { AnimatesControls = true });
 ```
 
-A part of a window can have a theme of its own, and so its own answer.
+A part of a window can have a theme of its own, and so its own answer. Only the fade to another theme or skin needs the theme of the window too, because it covers everything in it.
+
+When an app turns it off, the next action is there at once. What is on its way at this moment still arrives, in less than a second.
 
 **Some things move in any case:** what repeats because it says something (a spinner, progress without an end, a caret), the progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
 

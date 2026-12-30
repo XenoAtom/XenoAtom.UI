@@ -106,6 +106,43 @@ public sealed class InstantLayerTests
         }
     }
 
+    /// <summary>The theme counts when something closes, and not the one that was there when it has opened.</summary>
+    [TestMethod]
+    [DynamicData(nameof(Kinds))]
+    public void WhatFloats_ClosesAsTheThemeSaysThen(string kind, bool hasWindows)
+    {
+        using var app = Show(isAnimated: true, hasWindows, out var button);
+        var close = Open(app, button, kind);
+        app.FinishMotion();
+        Change(false);
+        close();
+        Assert.IsEmpty(app.Window.Layers);
+        AssertRests(app);
+        Assert.IsEmpty(app.Window.Motions.Leaving);
+        Assert.IsEmpty(app.Platform.Popups);
+
+        // A hint right after another one does not wait.
+        app.Advance(TimeSpan.FromSeconds(2));
+        close = Open(app, button, kind);
+        AssertRests(app);
+        Change(true);
+        app.FinishMotion();
+        close();
+        Assert.IsNotNull(app.Platform.NextFrame);
+        app.FinishMotion();
+
+        void Change(bool isAnimated) => app.Run(() => app.Window.Use(Theme.Nocturne with { AnimatesControls = isAnimated }));
+    }
+
+    /// <summary>The old look lies over the whole window while it fades. So it does this only when the window wants it, and not for a part of one that answers at once.</summary>
+    [TestMethod]
+    public void AnotherLookOfAnAnimatedPart_CoversNothingElse()
+    {
+        using var app = Show(isAnimated: false, hasWindows: false, out var button);
+        app.Run(() => button.Use(Theme.Aubade with { AnimatesControls = true }));
+        AssertRests(app);
+    }
+
     /// <summary>A system with a high contrast changes the colors, and not whether controls move.</summary>
     [TestMethod]
     [DataRow(false)]
