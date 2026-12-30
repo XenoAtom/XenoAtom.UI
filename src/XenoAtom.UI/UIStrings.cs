@@ -401,6 +401,9 @@ public class UIStrings
     /// <summary>Gets the name of the button of a <see cref="Controls.LineChart"/> that shows all points again.</summary>
     public virtual string ShowAll => "Show all";
 
+    /// <summary>Gets what a <see cref="Controls.MaskedInput"/> says when somebody has left it and a sign is missing.</summary>
+    public virtual string Incomplete => "Something is missing";
+
     /// <summary>Gets what a screen reader says about a <see cref="Controls.CanvasNode"/> that the user can move.</summary>
     public virtual string MoveNode => "Alt and the arrows move it";
 

@@ -61,6 +61,7 @@ public sealed class ExploreControlsTests
         owner.Click(() => popup.Open(owner));
         Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
         nodes[2].Clicked += (_, _) => count.Value++;
+        var serial = new State<string>("12");
         var menuOwner = new Button("Menu");
         var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar, Importance = CommandImportance.High };
         var menu = new Menu(
@@ -238,6 +239,7 @@ public sealed class ExploreControlsTests
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
+                new WrapStack(new MaskedInput(">AA-990-LL") { Name = "Serial" }.OnCommitted(_ => count.Value++), new MaskedInput("(00) 0") { Name = "Short", KeepsSeparators = false }.Text(serial)) { Spacing = 6 },
                 new ColorPanel { Name = "Ground", Width = 220, Swatches = [Color.FromSrgb(0xC2, 0x5B, 0x3F), Color.FromSrgb(255, 255, 255, 96)] }.HasAlpha(() => count.Value % 3 == 1),
                 new WrapStack(
                     new DatePicker { Name = "Day", IsOptional = true }.Minimum(() => new DateOnly(2025, 12, 20).AddDays(count.Value)).Maximum(() => count.Value % 4 == 3 ? DateOnly.MaxValue : new DateOnly(2026, 2, 10)),

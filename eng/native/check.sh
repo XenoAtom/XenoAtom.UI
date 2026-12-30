@@ -308,6 +308,8 @@ unused_by_counter=(
   CanvasContext
   CanvasView
   ReusableTexts
+  MaskedInput
+  InputMask
 )
 lacks Counter "${unused_by_counter[@]}"
 
