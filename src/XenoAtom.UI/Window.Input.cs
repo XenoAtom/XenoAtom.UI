@@ -52,6 +52,23 @@ public partial class Window
         }
     }
 
+    /// <summary>Handles a text of the window system, and tells the logs that there is one. They do not get to know the text.</summary>
+    internal void HandleText(in TextInputEvent input)
+    {
+        var application = Application!;
+        application.Changes?.BeginText(this);
+        Frames?.BeginInput(kind: null, input.Time);
+        try
+        {
+            Dispatch(input);
+        }
+        finally
+        {
+            Frames?.EndInput();
+            application.Changes?.EndInput();
+        }
+    }
+
     /// <summary>Handles an event of the window system.</summary>
     /// <param name="view">The window that tells it: this one, or the one of a popup.</param>
     /// <param name="input">The event, with a place in this window.</param>

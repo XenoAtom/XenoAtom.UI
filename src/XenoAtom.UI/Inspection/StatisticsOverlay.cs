@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI.Inspection;
@@ -33,7 +34,10 @@ internal sealed class StatisticsOverlay : SceneOverlay
     private const int MaxReads = 3;
 
     private readonly Window _window;
+    private readonly WindowView _view;
     private readonly Application _application;
+    private readonly Action _onTime;
+    private readonly Action _onFrame;
     private readonly AppInspector _inspector;
     private readonly FrameLog _log;
     private readonly IDisposable _listening;
@@ -68,7 +72,9 @@ internal sealed class StatisticsOverlay : SceneOverlay
     {
         _content = content;
         _window = window;
+        _view = window.View!;
         _application = window.Application!;
+        (_onTime, _onFrame) = (OnTime, OnFrame);
         _inspector = inspector;
         _log = inspector.Frames;
         _listening = _log.ListenTo(window);
@@ -77,7 +83,9 @@ internal sealed class StatisticsOverlay : SceneOverlay
         _timer = _application.TimeProvider.CreateTimer(static overlay => ((StatisticsOverlay)overlay!).OnTimer(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         if (window.SceneNumber > 0)
         {
+            _frameCount = _log.GetFrameCount(window);
             Refresh();
+            WaitForFrame();
         }
     }
 
@@ -150,6 +158,11 @@ internal sealed class StatisticsOverlay : SceneOverlay
             _timer.Dispose();
             _log.CodeRan -= OnCodeRan;
             _log.WatchGroups(_window, null);
+            if (_window.Frames is { } frames)
+            {
+                frames.FrameCame = null;
+            }
+
             _listening.Dispose();
             _segment?.Release();
             _mark?.Release();
@@ -208,7 +221,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
     {
         try
         {
-            _application.Loop.Post(static overlay => overlay.OnTime(), this);
+            _application.Loop.PostTool(_view, _onTime);
         }
         catch (Exception) when (_isDisposed || _application.Loop.IsDone)
         {
@@ -218,7 +231,6 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void OnTime()
     {
-        _log.MarkOwnTurn();
         if (_isDisposed)
         {
             return;
@@ -235,11 +247,19 @@ internal sealed class StatisticsOverlay : SceneOverlay
         {
             Wait();
         }
-        else if (_window.Frames is { } frames)
+        else
         {
-            // A frame can still come without a scene: one that had to wait for the display, or one of something that moves.
+            WaitForFrame();
+        }
+    }
+
+    /// <summary>Waits for the next frame that comes without a scene: one that had to wait for the display, or one of something that moves.</summary>
+    private void WaitForFrame()
+    {
+        if (_window.Frames is { } frames)
+        {
             frames.FrameCame = OnFrameCame;
-            if (_log.GetFrameCount(_window) != count)
+            if (_log.GetFrameCount(_window) != _frameCount)
             {
                 Wait();
             }
@@ -251,7 +271,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
     {
         try
         {
-            _application.Loop.Post(static overlay => overlay.OnFrame(), this);
+            _application.Loop.PostTool(_view, _onFrame);
         }
         catch (Exception) when (_isDisposed || _application.Loop.IsDone)
         {
@@ -261,7 +281,6 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void OnFrame()
     {
-        _log.MarkOwnTurn();
         if (!_isDisposed)
         {
             Wait();

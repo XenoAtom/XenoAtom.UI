@@ -231,6 +231,10 @@ public sealed partial class FrameNumbersTests
 
         public ScriptedWindow Screen => _platform.Windows[0];
 
+        public ScriptedPlatform Platform => _platform;
+
+        public ScriptedWindow Popup => _platform.Windows[1];
+
         public FrameStatistics Statistics => Log.GetStatistics(Window, s_ever);
 
         public TimeSpan Now => _clock.Now;
@@ -264,7 +268,15 @@ public sealed partial class FrameNumbersTests
         [Bindable]
         public partial int Value { get; set; }
 
+        public Action? Typed { get; set; }
+
         protected internal override bool IsFocusable => true;
+
+        protected internal override void OnTextInput(in TextInputEvent e)
+        {
+            Typed?.Invoke();
+            Value++;
+        }
 
         protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(50, 20));
 

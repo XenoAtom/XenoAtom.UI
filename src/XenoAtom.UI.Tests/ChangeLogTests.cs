@@ -89,6 +89,51 @@ public sealed partial class ChangeLogTests
     }
 
     [TestMethod]
+    public void EachWindow_HasItsOwnCausesAndItsTime()
+    {
+        var clock = new State<int>(1) { Name = "both" };
+        var (left, right) = (new Probe(50, 20), new Probe(50, 20));
+        using var app = Create(new VStack(left, new TextBlock(() => $"{clock.Value}")));
+        var other = new Window("Other") { Content = new VStack(right, new TextBlock(() => $"{clock.Value}")) };
+        app.Application.Show(other);
+        app.Turn();
+        app.Turn();
+        using var listening = app.Inspector.Changes.Listen();
+        app.Run(() =>
+        {
+            left.Wanted = new SizeF64(60, 20);
+            right.Wanted = new SizeF64(70, 20);
+            clock.Value = 2;
+        });
+        app.Turn();
+        var scenes = app.Inspector.Changes.ToString().Split("Scene ", StringSplitOptions.RemoveEmptyEntries);
+        Assert.HasCount(2, scenes);
+        Assert.Contains("60 × 20", scenes[0]);
+        Assert.DoesNotContain("70 × 20", scenes[0]);
+        Assert.Contains("70 × 20", scenes[1]);
+        Assert.DoesNotContain("60 × 20", scenes[1]);
+        Assert.IsTrue(scenes.All(static scene => scene.Contains("\"both\".Value: 1 → 2", StringComparison.Ordinal) && scene.Split("Layout: \"1\" → \"2\"").Length == 2));
+    }
+
+    [TestMethod]
+    public void AWriteThatIsNotTold_ReplacesNoEntry()
+    {
+        // The layout writes something that nobody reads, and there is no scene after it.
+        var (trigger, unread) = (new State<int>(0), new State<int>(0));
+        using var app = Create(new Follower(new Probe(5, 5)) { Arranged = () => unread.Value = trigger.Value });
+        using var listening = app.Inspector.Changes.Listen();
+        for (var i = 1; i < 700; i++)
+        {
+            trigger.Value = i;
+            app.Turn();
+            var numbers = app.Inspector.Changes.GetEntries().Select(static entry => entry.Number).ToArray();
+            CollectionAssert.AreEqual(Enumerable.Range(0, numbers.Length).Select(index => numbers[0] + index).ToArray(), numbers);
+        }
+
+        Assert.IsGreaterThan(1000, app.Inspector.Changes.GetEntries()[^1].Number);
+    }
+
+    [TestMethod]
     public void Explain_TellsOnlyWhatLedToAVisual()
     {
         var (left, right) = (new Probe(50, 20), new Probe(50, 20));
@@ -193,6 +238,10 @@ public sealed partial class ChangeLogTests
 
     private sealed class Follower(Visual other) : Visual
     {
+        public Action? Arranged { get; init; }
+
+        protected override void OnArrange(Rendering.ArrangeContext context) => Arranged?.Invoke();
+
         protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(10, other.Size.Height));
     }
 }

@@ -169,6 +169,7 @@ public sealed class ChangeLog
         // The values of the app that this one was made from, to find them again when one of them turns out to be a secret. The app can still lose them.
         public (OwnerName Owner, string Name)[]? Behind;
         public RunKind Run;
+        public int Window;
         public RunKind Writer;
         public NodeRef WriterTarget;
         public bool IsRepeat;
@@ -198,6 +199,7 @@ public sealed class ChangeLog
         private InputEvent _input;
         private Visual? _inputTarget;
         private bool _isInputSecret;
+        private bool _isText;
         private (string Name, NodeRef Target, string Subject, string? Id) _tool;
         private long _cause;
 
@@ -212,6 +214,7 @@ public sealed class ChangeLog
         private bool _isWriteKept;
         private long _firstChange;
         private bool _hasChange;
+        private bool _hasScene;
 
         private TimeProvider Clock => application.TimeProvider;
 
@@ -264,9 +267,16 @@ public sealed class ChangeLog
             }
         }
 
+        public override void BeginText(Window window)
+        {
+            EndInput();
+            (_inputWindow, _inputTarget, _input) = (window, window.FocusedVisual, default);
+            _isText = true;
+        }
+
         public override void EndInput()
         {
-            (_inputWindow, _inputTarget, _isInputSecret) = (null, null, false);
+            (_inputWindow, _inputTarget, _isInputSecret, _isText) = (null, null, false, false);
             _tool = default;
             _cause = 0;
         }
@@ -280,7 +290,14 @@ public sealed class ChangeLog
         public override void BeginUpdate() => EndInput();
 
         /// <summary>All windows have run what was woken. Another window can still be hidden, and nobody asks for its runs then.</summary>
-        public void EndTurn() => _runs.Clear();
+        public void EndTurn()
+        {
+            _runs.Clear();
+            if (_hasScene)
+            {
+                (_hasScene, _hasChange) = (false, false);
+            }
+        }
 
         public override void Measured(Run run, Visual visual, SizeF64? old, SizeF64 now)
         {
@@ -316,7 +333,7 @@ public sealed class ChangeLog
             SetTarget(ref entry, window);
             entry.Scene = scene;
             entry.Time = _hasChange ? Clock.GetElapsedTime(_firstChange) : TimeSpan.Zero;
-            _hasChange = false;
+            _hasScene = true;
         }
 
         public void OnWriting(Binding value)
@@ -412,6 +429,7 @@ public sealed class ChangeLog
             if (visual is not null)
             {
                 SetTarget(ref entry, visual);
+                entry.Window = visual.Window?.Number ?? 0;
                 _runs[run] = entry.Number;
             }
             else
@@ -435,10 +453,14 @@ public sealed class ChangeLog
             var entries = ImmutableArray.CreateBuilder<ChangeEntry>((int)(_last - first + 1));
             for (var number = first; number <= _last; number++)
             {
-                entries.Add(Format(_entries[number % Capacity]));
+                // An entry that nobody needed has replaced the oldest one.
+                if (TryGet(number, out var index))
+                {
+                    entries.Add(Format(_entries[index]));
+                }
             }
 
-            return entries.MoveToImmutable();
+            return entries.DrainToImmutable();
         }
 
         private static ChangeEntry Format(in Entry entry)
@@ -457,6 +479,7 @@ public sealed class ChangeLog
                 NewValue = now,
                 IsSecret = entry.IsSecret,
                 Run = entry.Run,
+                Window = entry.Window,
                 Writer = entry.Writer,
                 WriterTarget = entry.WriterTarget,
                 IsRepeat = entry.IsRepeat,
@@ -616,11 +639,11 @@ public sealed class ChangeLog
             else if (_inputWindow is not null)
             {
                 ref var entry = ref Add(ChangeKind.Input, cause: 0);
-                entry.Name = Enum.GetName(_input.Kind);
+                entry.Name = _isText ? "TextInput" : Enum.GetName(_input.Kind);
                 if (_inputTarget is { } target)
                 {
                     SetTarget(ref entry, target);
-                    if (!_input.IsPointer && !_isInputSecret)
+                    if (_input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && !_isText && !_isInputSecret)
                     {
                         entry.Name = $"{_input.Kind} {_input.Key}";
                     }

@@ -5,6 +5,7 @@
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI.Hosting;
@@ -201,7 +202,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _platformWindow?.Update(GetRequest());
         if (answered is not null)
         {
-            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Answered = answered });
+            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Action = answered });
         }
     });
 
@@ -231,6 +232,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
+        if (isHidden)
+        {
+            GetFrames()?.Pause();
+        }
+
         AskForMotion();
     }
 
@@ -257,11 +263,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void FrameShown(long frameId, in FrameTiming timing)
     {
         FrameWasShown?.Invoke(frameId, timing);
-        if (_window.Frames is { } frames && ReferenceEquals(frames.View, this))
-        {
-            frames.Shown(frameId, timing.Time);
-        }
+        GetFrames()?.Shown(frameId, timing.Time);
     }
+
+    /// <summary>Gets the log of the window. One that was opened again has another view, and this one writes nothing into its log. A popup has no log.</summary>
+    private WindowFrameRecorder? GetFrames() => _window.Frames is { } frames && ReferenceEquals(frames.View, this) ? frames : null;
 
     public void Input(in InputEvent input)
     {
@@ -341,9 +347,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             // Another one can come into its place while this frame is drawn. It is still a frame of this one.
             var current = _window;
-
-            // A window that was opened again has another view, and this one writes nothing into its log. A popup has no log.
-            var frames = current.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
+            var frames = GetFrames();
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
             var hasMoved = IsMoving;
@@ -370,6 +374,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Parts = GetParts(scene),
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);
+            if (result == PresentResult.Hidden)
+            {
+                frames?.Pause();
+            }
+
             if (result == PresentResult.Shown)
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
@@ -543,7 +552,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         if ((Scenes.SetShown() | hasMoved) && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
-            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Button = PointerButton.None, Scroll = default, Target = target };
+            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
         }
     }

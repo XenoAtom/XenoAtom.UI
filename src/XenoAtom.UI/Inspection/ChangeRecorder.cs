@@ -15,10 +15,13 @@ internal abstract class ChangeRecorder
     /// <summary>Called before a window handles an event.</summary>
     public abstract void BeginInput(Window window, in InputEvent input);
 
+    /// <summary>Called before a window handles a text.</summary>
+    public abstract void BeginText(Window window);
+
     /// <summary>Called before a tool does something with a visual.</summary>
     public abstract void BeginTool(string name, Visual visual);
 
-    /// <summary>Called after both, unless a handler has failed.</summary>
+    /// <summary>Called after each of them, also when a handler has failed.</summary>
     public abstract void EndInput();
 
     /// <summary>Called before the runs of a window.</summary>

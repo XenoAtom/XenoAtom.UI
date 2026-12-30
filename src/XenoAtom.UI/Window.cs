@@ -293,6 +293,8 @@ public sealed partial class Window : Visual
         Motions.EndScene(scene);
         if (isNew)
         {
+            // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
+            Frames?.Finished(SceneNumber);
             Application!.SceneIsMade?.Invoke(this, scene);
         }
 
@@ -305,7 +307,6 @@ public sealed partial class Window : Visual
                 layer.PublishWindow(SceneNumber);
             }
 
-            Frames?.Published(SceneNumber);
             Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();
         }

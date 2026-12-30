@@ -96,6 +96,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         Wake();
     }
 
+    /// <summary>Runs something for a tool, unless its window is closed. Any thread can call this. The log does not count it as work of the app.</summary>
+    public void PostTool(WindowView view, Action action) => Post(new UIMessage(view, UIMessageKind.Tool) { Action = action });
+
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
     public void RequestFrame() => _isFrameRequested = true;
 
@@ -366,10 +369,17 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
+        var reason = message.Kind switch
+        {
+            UIMessageKind.Input or UIMessageKind.TextInput => WakeReasons.Input,
+            UIMessageKind.Tool => WakeReasons.None,
+            _ => WakeReasons.Window,
+        };
         if (message.View.Popup is { } popup)
         {
             if (ReferenceEquals(popup.View, message.View))
             {
+                _messageReasons |= reason;
                 window.HandlePopup(popup, message);
             }
 
@@ -382,22 +392,22 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             return;
         }
 
-        _messageReasons |= message.Kind is UIMessageKind.Input or UIMessageKind.TextInput ? WakeReasons.Input : WakeReasons.Window;
+        _messageReasons |= reason;
         switch (message.Kind)
         {
             case UIMessageKind.Input:
                 window.HandleInput(message.View, message.Input);
                 break;
             case UIMessageKind.TextInput:
-                window.Dispatch(message.Text);
+                window.HandleText(message.Text);
                 break;
             case UIMessageKind.Resized:
                 message.View.MetricsVersion = message.MetricsVersion;
                 message.View.Metrics = message.Metrics;
                 window.Resize(message.Metrics);
                 break;
-            case UIMessageKind.Answered:
-                message.Answered!();
+            case UIMessageKind.Answered or UIMessageKind.Tool:
+                message.Action!();
                 break;
             case UIMessageKind.StateChanged:
                 window.ChangeState(message.State);

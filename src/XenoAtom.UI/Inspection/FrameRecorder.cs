@@ -30,9 +30,9 @@ internal abstract class WindowFrameRecorder(WindowView view)
     public abstract Action? FrameCame { set; }
 
     /// <summary>Called on the UI thread before a window handles an event.</summary>
-    /// <param name="kind">What the user has done.</param>
+    /// <param name="kind">What the user has done, or <see langword="null"/> for a text.</param>
     /// <param name="time">When, on the clock of the application, or zero when nobody knows it.</param>
-    public abstract void BeginInput(InputEventKind kind, TimeSpan time);
+    public abstract void BeginInput(InputEventKind? kind, TimeSpan time);
 
     /// <summary>Called on the UI thread after it, unless a handler has failed.</summary>
     public abstract void EndInput();
@@ -61,8 +61,8 @@ internal abstract class WindowFrameRecorder(WindowView view)
     /// <summary>Called on the UI thread when a group comes into a scene, recorded now or before.</summary>
     public abstract void Added();
 
-    /// <summary>Called on the UI thread when the window thread has got a scene.</summary>
-    public abstract void Published(long scene);
+    /// <summary>Called on the UI thread when all of a scene is there, before the window thread gets it.</summary>
+    public abstract void Finished(long scene);
 
     /// <summary>Called on the window thread before it draws a scene.</summary>
     /// <param name="scene">The number of the scene.</param>
@@ -78,6 +78,9 @@ internal abstract class WindowFrameRecorder(WindowView view)
 
     /// <summary>Called on the window thread after this.</summary>
     public abstract void EndFrame(bool isShown);
+
+    /// <summary>Called on the window thread when nobody sees the window any more. Until the next frame nothing is missed.</summary>
+    public abstract void Pause();
 
     /// <summary>Called on the window thread when the display has shown a frame.</summary>
     public abstract void Shown(long frame, TimeSpan time);

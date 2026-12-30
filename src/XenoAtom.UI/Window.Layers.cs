@@ -79,7 +79,7 @@ public partial class Window
                 HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
                 break;
             case UIMessageKind.TextInput:
-                Dispatch(message.Text);
+                HandleText(message.Text);
                 break;
             case UIMessageKind.Resized:
                 layer.OnWindowResized(message.Metrics, message.MetricsVersion);
