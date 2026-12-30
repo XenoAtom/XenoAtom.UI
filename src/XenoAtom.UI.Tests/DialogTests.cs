@@ -137,8 +137,30 @@ public sealed class DialogTests
         app.Run(() => first = Dialog.AskAsync(_button, "Save?", s_buttons));
         app.Run(app.Window.Close);
         Assert.IsFalse(app.IsRunning);
-        Assert.AreEqual(DialogButton.Cancel, first!.Result);
-        Assert.IsEmpty(_log, "Nothing runs on the UI thread of an application that has ended, also not the rest of an async method.");
+        app.Dispose();
+        Assert.IsTrue(first!.Wait(TimeSpan.FromSeconds(10)), "The answer comes on another thread, because who waits may have something to save.");
+        Assert.AreEqual(DialogButton.Cancel, first.Result);
+    }
+
+    [TestMethod]
+    [DataRow("Cancel", true)]
+    [DataRow("Discard", false)]
+    public void WindowThatTheUserCloses_AsksFirst(string choice, bool staysOpen)
+    {
+        using var app = Show();
+        app.Window.Closing += async e =>
+        {
+            var answer = await Dialog.AskAsync(app.Window, "Save?", s_buttons);
+            _log.Add(answer.Text);
+            e.IsCanceled = answer == DialogButton.Cancel;
+        };
+        app.RequestClose();
+        app.RequestClose();
+        Assert.IsEmpty(_log, "The second request does not end the question.");
+        app.Find(Role.Button, choice).Click();
+        app.Turn();
+        Assert.AreEqual(choice, string.Join(' ', _log));
+        Assert.AreEqual(staysOpen, app.IsRunning);
     }
 
     [TestMethod]

@@ -1,4 +1,4 @@
-# Popups and menus
+# Popups, menus and dialogs
 
 What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Nothing in your code changes for this.
 
@@ -20,7 +20,7 @@ button.Click(() => popup.Open(button));
 
 The press that closes a popup does nothing else in the app. So a click on the button that has opened a popup closes it, and does not open it again.
 
-`Close()` closes a popup and everything that was opened in it, the innermost first. `Closed` is called each time, whatever the reason was. The content stays in the popup while it is closed, with all its values.
+`Open` at the same owner leaves an open popup as it is, and at another owner it moves the popup there. `Close()` closes a popup and everything that was opened in it, the innermost first. `Closed` is called each time, whatever the reason was. The content stays in the popup while it is closed, with all its values.
 
 ## Menus
 
@@ -53,6 +53,39 @@ A `MenuItem` has a [command](input.md#commands) or a menu of its own. It shows w
 - All menus have closed before the command runs. So the keyboard is back at its place, and the command can open a dialog. Its `Source` is the owner of the first menu. It is an act of a person when a person has chosen the item.
 
 The letters work with a Latin keyboard. For other scripts see the open steps of the [plan](../.alta/plans/2026-12-29-ui-06-input.md).
+
+## Dialogs
+
+A dialog asks something, and the code goes on with the answer. The UI thread does not wait: the window still draws and animates.
+
+```csharp
+var answer = await Dialog.AskAsync(window, "Save the changes?", DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
+if (answer == DialogButton.Save)
+{
+    Save();
+}
+```
+
+A `Dialog` with a content of its own is for a form. It keeps the content while it is closed, so it can open again.
+
+```csharp
+var rename = new Dialog("Rename the file", form, new DialogButton("Rename") { IsMain = true, CanChoose = () => IsValid }, DialogButton.Cancel);
+if ((await rename.ShowAsync(list)).IsMain)
+{
+    Rename();
+}
+```
+
+- **Where it stands:** `ShowAsync(owner)` opens it above the window of the owner. Nothing behind it can be used, and all menus and popups of the window close first. `ShowAsync()` opens a window of its own, as large as its content, and the other windows can still be used. The window system needs `SeveralWindows` for this, see [Window systems](window-systems.md#what-a-window-system-can-do).
+- **The keyboard** goes to the first control of the content. When there is none, it goes to the safe button. Tab stays in the dialog. The keyboard goes back to its place when the dialog closes.
+- **The answer** is always one of the buttons, and comes once.
+- **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it.
+- **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. When no button is safe, the last one counts.
+- **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it when only a person may decide.
+- When the window is small, the content scrolls and the buttons stay.
+
+> [!NOTE]
+> When the last window closes, the application ends. The code after the `await` then runs on another thread, perhaps while the program ends, and it cannot use a window or a control any more. To ask before a window closes, open the dialog in `Window.Closing`.
 
 ## How they look
 

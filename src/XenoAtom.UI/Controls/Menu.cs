@@ -82,7 +82,7 @@ public sealed partial class Menu : Visual
     /// <summary>Opens the menu below a visual, or above it when there is more room.</summary>
     /// <param name="owner">The visual. The menu closes when it goes away. The commands get it as their <see cref="CommandContext.Source"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The menu is open already, the owner is not in a window, or this is not the UI thread.</exception>
+    /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public void Open(Visual owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -93,7 +93,7 @@ public sealed partial class Menu : Visual
     /// <param name="owner">The visual to which the place belongs. The menu goes with it, and closes when it goes away.</param>
     /// <param name="position">The place in the window.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The menu is open already, the owner is not in a window, or this is not the UI thread.</exception>
+    /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public void Open(Visual owner, PointF64 position)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -286,7 +286,12 @@ public sealed partial class Menu : Visual
     {
         if (IsOpen)
         {
-            throw new InvalidOperationException("The menu is open already.");
+            if (ReferenceEquals(_layer!.Anchor, place.Anchor) && _layer.AnchorPoint == place.Point)
+            {
+                return;
+            }
+
+            Close();
         }
 
         Layer.OpenFloat(_opener is null ? FloatKind.Menu : FloatKind.Submenu, this, owner, place, isDismissedOutside: true, layer =>

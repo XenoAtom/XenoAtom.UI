@@ -181,8 +181,7 @@ public sealed class Dialog
         _release?.Invoke();
         (_release, _chosen, IsAnsweredByPerson) = (null, null, false);
 
-        // Who waits goes on later, when the dialog has gone and the keyboard is back.
-        return _answer = new TaskCompletionSource<DialogButton>(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _answer = new TaskCompletionSource<DialogButton>();
     }
 
     private Task<DialogButton> Show(TaskCompletionSource<DialogButton> answer, Action open)
@@ -208,8 +207,20 @@ public sealed class Dialog
     /// <summary>The content has left the window, whatever the reason is.</summary>
     private void End()
     {
-        var answer = _answer;
+        if (_answer is not { } answer)
+        {
+            return;
+        }
+
         (_answer, _close) = (null, null);
-        answer?.TrySetResult(_chosen ?? _safe);
+        var chosen = _chosen ?? _safe;
+        if (SynchronizationContext.Current is { } loop)
+        {
+            // Who waits goes on when the dialog has gone and the keyboard is back, and on another thread when the application has ended.
+            loop.Post(_ => answer.TrySetResult(chosen), null);
+            return;
+        }
+
+        answer.TrySetResult(chosen);
     }
 }

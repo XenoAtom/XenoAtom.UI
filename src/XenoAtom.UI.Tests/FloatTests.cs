@@ -36,7 +36,6 @@ public sealed class FloatTests
         Assert.IsTrue(second.IsFocused);
         app.PressKey(Key.Tab);
         Assert.IsTrue(first.IsFocused, "Tab stays in it.");
-        Assert.ThrowsExactly<InvalidOperationException>(() => popup.Open(_button));
         Assert.IsTrue(popup.IsOpen);
         app.PressKey(Key.Escape);
         Assert.AreEqual((false, 1, true), (popup.IsOpen, closed, _button.IsFocused));
@@ -98,6 +97,31 @@ public sealed class FloatTests
         Click(app, new PointF64(200, 200));
         Assert.IsTrue(popup.IsOpen);
         popup.Close();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void OpenAgain_StaysOrMoves(bool isMenu)
+    {
+        // A tool and a screen reader press the button of an open popup: no press beside it has closed it before.
+        var (other, closed) = (new Button("Other"), 0);
+        var popup = new Popup(new TextBlock("Volume"));
+        popup.Closed += (_, _) => closed++;
+        var menu = new Menu(new MenuItem("Volume", static () => { }));
+        Action<Visual> open = isMenu ? menu.Open : popup.Open;
+        _button.Clicked += (_, _) => open(_button);
+        other.Clicked += (_, _) => open(other);
+        using var app = new TestApplication(() => new Window("Test") { Width = 500, Height = 300, Content = new VStack(_button, other) });
+        app.Find(Role.Button, "Settings").Press();
+        var first = app.Window.Layers.Single();
+        app.Find(Role.Button, "Settings").Press();
+        Assert.AreSame(first, app.Window.Layers.Single(), "It stays as it is.");
+        Assert.AreEqual(0, closed);
+
+        app.Find(Role.Button, "Other").Press();
+        Assert.AreSame(other, app.Window.Layers.Single().Anchor);
+        Assert.AreEqual(isMenu ? 0 : 1, closed);
     }
 
     [TestMethod]
