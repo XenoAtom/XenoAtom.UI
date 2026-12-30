@@ -91,6 +91,18 @@ public sealed class SdlBindingTests
         static string GetName(Type type) => type.IsGenericType ? $"{type.Name}<{string.Join(", ", type.GetGenericArguments().Select(GetName))}>".Replace("ReadOnlySpan`1<Rect>", "Rect[]", StringComparison.Ordinal) : type.Name;
     }
 
+    /// <summary>In a process with 32 bits on Windows, the default is another convention, and the stack would be wrong after a call.</summary>
+    [TestMethod]
+    public void Functions_AreCalledAsInC()
+    {
+        var imports = typeof(SDL).GetMethods(All).Where(static method => method.GetCustomAttribute<DllImportAttribute>() is not null).ToArray();
+        Assert.IsGreaterThan(80, imports.Length);
+        foreach (var import in imports)
+        {
+            CollectionAssert.AreEqual(new[] { typeof(CallConvCdecl) }, import.GetCustomAttribute<UnmanagedCallConvAttribute>()?.CallConvs, import.Name);
+        }
+    }
+
     [TestMethod]
     public void Library_HasEachFunction()
     {

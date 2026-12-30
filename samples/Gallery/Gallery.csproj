@@ -3,6 +3,13 @@
     <PublishAot>true</PublishAot>
     <AssemblyName>gallery</AssemblyName>
     <RootNamespace>Gallery</RootNamespace>
+    <ApplicationIcon>..\..\img\XenoAtom.UI.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- Users get no console window on Windows. During development it shows the errors. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputType>WinExe</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
