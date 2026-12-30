@@ -9,6 +9,8 @@ namespace XenoAtom.UI.Phases;
 /// <summary>Decides what is in a structure. It is the first phase, so the others see the tree as it is at the end of the frame.</summary>
 internal sealed class BuildRun(Structure structure) : Run
 {
+    public Structure Structure => structure;
+
     public override int Order => Phase.Build.GetOrder(structure.Depth);
 
     public override string ToString() => $"Build {structure}";

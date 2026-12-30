@@ -56,6 +56,26 @@ public partial class Visual
         return hints;
     }
 
+    /// <summary>Gets the runs of this visual alone. What it draws is recorded with others, see <see cref="Group"/>.</summary>
+    internal virtual IEnumerable<Run> GetRuns()
+    {
+        var runs = new List<Run>();
+        foreach (var measure in _measures)
+        {
+            if (measure.HasResult)
+            {
+                runs.Add(measure);
+            }
+        }
+
+        if (_arrange is not null)
+        {
+            runs.Add(_arrange);
+        }
+
+        return runs;
+    }
+
     /// <summary>Gets the value by which the outside knows this visual. It has to be in a window.</summary>
     internal NodeRef GetNodeRef() => new(Window!.GetNumber(this), NodeVersion);
 }

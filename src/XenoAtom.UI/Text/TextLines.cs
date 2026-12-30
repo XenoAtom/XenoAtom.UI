@@ -6,6 +6,11 @@ using XenoAtom.Drawing.Text;
 
 namespace XenoAtom.UI.Text;
 
+/// <summary>Lines as they were at one time. The same object can get another text later, and then its number is another one.</summary>
+/// <param name="Lines">The lines, or <see langword="null"/> when there are none yet.</param>
+/// <param name="Version">Their <see cref="TextLines.Version"/>.</param>
+internal readonly record struct ShownText(TextLines? Lines, int Version);
+
 /// <summary>A text in lines, and what they were made from.</summary>
 /// <remarks>
 /// A text that stays has a <see cref="TextLayout"/>, which a renderer draws faster. One that changes has a <see cref="ReusableTextLayout"/>, whose memory is

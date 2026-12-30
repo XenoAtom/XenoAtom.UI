@@ -1,0 +1,581 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+using XenoAtom.Reactive.Inspection;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>
+/// Writes down why something was measured or drawn, while somebody listens: the input, the values that its handler has written, and what had to run again.
+/// It keeps the last 1,000 entries.
+/// </summary>
+/// <remarks>
+/// <code>
+/// using var listening = AppInspector.Get(app).Changes.Listen();
+/// // Later
+/// Console.WriteLine(AppInspector.Get(app).Changes);
+/// </code>
+/// <para>
+/// All methods belong to the UI thread. A value is told after somebody has read it, because before this its change has no effect. The value of a secret is
+/// never told, and neither is the one of a <c>State</c> that a secret visual follows or has read.
+/// </para>
+/// </remarks>
+public sealed class ChangeLog
+{
+    /// <summary>The number of entries that are kept.</summary>
+    internal const int Capacity = 1000;
+
+    private readonly Application _application;
+    private Recorder? _recorder;
+    private int _listeners;
+
+    internal ChangeLog(Application application) => _application = application;
+
+    /// <summary>Gets who writes, while somebody listens.</summary>
+    internal ChangeRecorder? CurrentRecorder => _recorder;
+
+    /// <summary>Starts the log, unless somebody listens already.</summary>
+    /// <returns>Dispose it on the UI thread to stop listening. The last one ends the log and frees its memory.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The calling thread is not the UI thread, the application has ended, or the thread has another <see cref="ChangeListener"/>.
+    /// </exception>
+    public IDisposable Listen()
+    {
+        _application.Dispatcher.VerifyAccess();
+        if (_listeners == 0)
+        {
+            var recorder = new Recorder(_application);
+            recorder.Start();
+            _application.Changes = _recorder = recorder;
+            _application.Ended += Stop;
+            _application.SceneIsReady += recorder.EndTurn;
+        }
+
+        _listeners++;
+        return new Listener(this);
+    }
+
+    /// <summary>Gets what has happened, the oldest entry first.</summary>
+    /// <returns>The entries. There are none when nobody listens.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public ImmutableArray<ChangeEntry> GetEntries() => GetEntries(after: 0);
+
+    /// <summary>Gets what has happened since an entry, the oldest one first.</summary>
+    /// <param name="after">The <see cref="ChangeEntry.Number"/> of the last entry that the caller knows.</param>
+    /// <returns>The entries.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public ImmutableArray<ChangeEntry> GetEntries(long after)
+    {
+        _application.Loop.Dispatcher?.VerifyAccess();
+        return _recorder?.GetEntries(after) ?? [];
+    }
+
+    /// <summary>Gets why a visual has run again: its runs, and for each one the changes that have led to it.</summary>
+    /// <param name="target">The visual. For what was drawn it is also the root of its group, see <see cref="VisualDetails.Group"/>.</param>
+    /// <returns>The entries, the oldest one first.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public ImmutableArray<ChangeEntry> Explain(NodeRef target)
+    {
+        var entries = GetEntries();
+        var wanted = new HashSet<long>();
+        for (var i = entries.Length - 1; i >= 0; i--)
+        {
+            var entry = entries[i];
+            if (wanted.Contains(entry.Number) || (entry.Kind == ChangeKind.Run && entry.Target == target))
+            {
+                wanted.Add(entry.Number);
+                wanted.Add(entry.Cause);
+            }
+        }
+
+        return [.. entries.Where(entry => wanted.Contains(entry.Number))];
+    }
+
+    /// <summary>Writes each scene, and below it what has led to it.</summary>
+    /// <returns>The lines.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public override string ToString() => Write(GetEntries());
+
+    /// <summary>Writes entries as text: each scene, and below it what has led to it.</summary>
+    /// <param name="entries">The entries, the oldest one first.</param>
+    /// <returns>The lines.</returns>
+    public static string Write(ImmutableArray<ChangeEntry> entries) => ChangeWriter.Write(entries.IsDefault ? [] : entries);
+
+    /// <summary>Gets what a run does.</summary>
+    internal static RunKind GetKind(Run run) => Describe(run).Kind;
+
+    private static (RunKind Kind, Visual? Visual) Describe(Run run) => run switch
+    {
+        MeasureRun measure => (RunKind.Measure, measure.Visual),
+        ArrangeRun arrange => (RunKind.Arrange, arrange.Visual),
+        RecordRun record => (RunKind.Record, record.Root),
+        BuildRun build => (RunKind.Build, build.Structure),
+        GroupRun group => (RunKind.Group, group.Window),
+        _ => (RunKind.None, null),
+    };
+
+    private void Leave()
+    {
+        // After the end of the application its thread can come here once more.
+        _application.Loop.Dispatcher?.VerifyAccess();
+        if (--_listeners == 0)
+        {
+            Stop();
+        }
+    }
+
+    /// <summary>Lets the thread go, which can get another application.</summary>
+    private void Stop()
+    {
+        _application.Ended -= Stop;
+        if (_recorder is { } recorder)
+        {
+            _application.SceneIsReady -= recorder.EndTurn;
+            recorder.Stop();
+        }
+
+        _application.Changes = _recorder = null;
+    }
+
+    private sealed class Listener(ChangeLog log) : IDisposable
+    {
+        private ChangeLog? _log = log;
+
+        public void Dispose() => Interlocked.Exchange(ref _log, null)?.Leave();
+    }
+
+    /// <summary>An entry as it is kept. A number becomes text when somebody reads the log.</summary>
+    private struct Entry
+    {
+        public long Number;
+        public long Cause;
+        public ChangeKind Kind;
+        public NodeRef Target;
+        public string Subject;
+        public string? Id;
+        public string? Name;
+        public object? Old;
+        public object? New;
+        public bool HasOld;
+        public bool IsSecret;
+
+        // The values of the app that this one was made from, to find them again when one of them turns out to be a secret. The app can still lose them.
+        public (OwnerName Owner, string Name)[]? Behind;
+        public RunKind Run;
+        public RunKind Writer;
+        public NodeRef WriterTarget;
+        public bool IsRepeat;
+        public int Visuals;
+        public long Scene;
+        public TimeSpan Time;
+    }
+
+    private sealed class Recorder(Application application) : ChangeRecorder
+    {
+        private static readonly object s_same = new();
+
+        private readonly Entry[] _entries = new Entry[Capacity];
+        private readonly WriteListener _listener = new();
+        private readonly SecretValues _secrets = new();
+        private readonly ConditionalWeakTable<object, OwnerName> _names = [];
+
+        // The runs that were woken in this turn, and the last entry of each.
+        private readonly Dictionary<Run, long> _runs = [];
+        private long _last;
+
+        // The input or the action of a tool that is handled now. It gets an entry when it changes something.
+        private Window? _inputWindow;
+        private InputEvent _input;
+        private (string Name, NodeRef Target, string Subject, string? Id) _tool;
+        private long _cause;
+
+        // The write that is told now.
+        private object? _old;
+        private bool _hasOld;
+        private long _write;
+        private bool _isWriteKept;
+        private long _firstChange;
+        private bool _hasChange;
+
+        private TimeProvider Clock => application.TimeProvider;
+
+        public void Start()
+        {
+            _listener.Recorder = this;
+            _listener.Start();
+            _secrets.Find(application);
+        }
+
+        public void Stop() => _listener.Stop();
+
+        public override void BeginInput(Window window, in InputEvent input)
+        {
+            EndInput();
+            (_inputWindow, _input) = (window, input);
+        }
+
+        public override void EndInput()
+        {
+            _inputWindow = null;
+            _tool = default;
+            _cause = 0;
+        }
+
+        public override void BeginTool(string name, Visual visual)
+        {
+            EndInput();
+            _tool = (name, visual.GetNodeRef(), SnapshotBuilder.GetTypeName(visual), visual.Id);
+        }
+
+        public override void BeginUpdate() => EndInput();
+
+        /// <summary>All windows have run what was woken. Another window can still be hidden, and nobody asks for its runs then.</summary>
+        public void EndTurn() => _runs.Clear();
+
+        public override void Measured(Run run, Visual visual, SizeF64? old, SizeF64 now)
+        {
+            if (_runs.TryGetValue(run, out var number) && TryGet(number, out var index))
+            {
+                ref var entry = ref _entries[index];
+                (entry.Old, entry.HasOld) = (old == now ? s_same : old, old is not null);
+                entry.New = now;
+            }
+
+            // It has read now which value it shows.
+            if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
+            {
+                HideSecrets();
+            }
+        }
+
+        public override void Recorded(Run run, int visuals)
+        {
+            if (_runs.TryGetValue(run, out var number) && TryGet(number, out var index))
+            {
+                _entries[index].Visuals = visuals;
+            }
+        }
+
+        public override void Published(Window window, long scene)
+        {
+            DropWrite();
+            ref var entry = ref Add(ChangeKind.Scene, cause: 0);
+            SetTarget(ref entry, window);
+            entry.Scene = scene;
+            entry.Time = _hasChange ? Clock.GetElapsedTime(_firstChange) : TimeSpan.Zero;
+            _hasChange = false;
+        }
+
+        public void OnWriting(Binding value) => _hasOld = !_secrets.Contains(value) && ReactiveInspector.TryGetValue(value, out _old);
+
+        public void OnWritten(Binding value, Run? writer)
+        {
+            var (old, hasOld) = (_old, _hasOld);
+            (_old, _hasOld) = (null, false);
+
+            DropWrite();
+            var isSecret = _secrets.Contains(value);
+            (OwnerName Owner, string Name)[] behind = [];
+            object? now = null;
+            var hasNew = !isSecret && ReactiveInspector.TryGetValue(value, out now);
+
+            // Another text is what the user sees of a change, also when its group waits already because of something else.
+            _isWriteKept = writer is null || now is ShownText;
+            if (_isWriteKept)
+            {
+                Touch();
+            }
+
+            if (now is ShownText && value.Owner is Visual label)
+            {
+                // A label can show a secret openly. The log does not tell it.
+                behind = GetBehind(label);
+                isSecret = Array.Exists(behind, part => _secrets.Contains(part.Owner.Target!, part.Name));
+                hasNew = !isSecret;
+            }
+
+            ref var entry = ref Add(ChangeKind.Write, writer is null ? GetCause() : _runs.GetValueOrDefault(writer));
+            _write = entry.Number;
+            entry.Name = value.Accessor.Name;
+            entry.IsSecret = isSecret;
+            if (value.Owner is Visual visual)
+            {
+                SetTarget(ref entry, visual);
+            }
+            else
+            {
+                var name = GetName(value);
+                (entry.Subject, behind) = (name.Text, [(name, value.Accessor.Name)]);
+            }
+
+            entry.Behind = behind;
+            (entry.Old, entry.HasOld) = isSecret ? (null, false) : (Keep(old), hasOld);
+            entry.New = hasNew ? Keep(now) : null;
+            if (writer is not null)
+            {
+                (entry.Writer, var by) = Describe(writer);
+                entry.WriterTarget = by?.Window is null ? default : by.GetNodeRef();
+            }
+        }
+
+        public void OnWoken(Run run, in RunInvalidation reason)
+        {
+            var isWrite = !reason.Source.IsEmpty && _write > 0;
+            if (!isWrite)
+            {
+                DropWrite();
+            }
+
+            // Also what the layout writes counts now.
+            _isWriteKept = true;
+            Touch();
+
+            var (kind, visual) = Describe(run);
+            if (visual is not null && isWrite && SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
+            {
+                // It follows this value, and nobody has known it yet.
+                HideSecrets();
+            }
+
+            // A run can also wake another one itself, as each measure does with the arrange.
+            var cause = isWrite ? _write : reason.Writer is { } by ? _runs.GetValueOrDefault(by) : GetCause();
+            ref var entry = ref Add(ChangeKind.Run, cause);
+            entry.Run = kind;
+            entry.IsRepeat = reason.Writer is { } writer && kind != RunKind.None && writer.Order > run.Order;
+            if (visual is not null)
+            {
+                SetTarget(ref entry, visual);
+                _runs[run] = entry.Number;
+            }
+            else
+            {
+                entry.Subject = run.ToString() ?? "";
+            }
+        }
+
+        public ImmutableArray<ChangeEntry> GetEntries(long after)
+        {
+            // What a secret has begun to follow since the last look.
+            DropWrite();
+            _secrets.Find(application);
+            HideSecrets();
+            var first = Math.Max(after, _last - Capacity) + 1;
+            if (first > _last)
+            {
+                return [];
+            }
+
+            var entries = ImmutableArray.CreateBuilder<ChangeEntry>((int)(_last - first + 1));
+            for (var number = first; number <= _last; number++)
+            {
+                entries.Add(Format(_entries[number % Capacity]));
+            }
+
+            return entries.MoveToImmutable();
+        }
+
+        private static ChangeEntry Format(in Entry entry)
+        {
+            var now = entry.IsSecret || entry.Kind is not (ChangeKind.Write or ChangeKind.Run) || (entry.Kind == ChangeKind.Run && entry.New is null) ? null : Text(entry.New);
+            return new ChangeEntry
+            {
+                Number = entry.Number,
+                Cause = entry.Cause,
+                Kind = entry.Kind,
+                Target = entry.Target,
+                Subject = entry.Subject,
+                Id = entry.Id,
+                Name = entry.Name,
+                OldValue = entry.IsSecret || !entry.HasOld ? null : ReferenceEquals(entry.Old, s_same) ? now : Text(entry.Old),
+                NewValue = now,
+                IsSecret = entry.IsSecret,
+                Run = entry.Run,
+                Writer = entry.Writer,
+                WriterTarget = entry.WriterTarget,
+                IsRepeat = entry.IsRepeat,
+                Visuals = entry.Visuals,
+                Scene = entry.Scene,
+                Time = entry.Time,
+            };
+        }
+
+        private static string Text(object? value) => value is Description description ? description.Text : SourceReader.GetText(value);
+
+        /// <summary>Gets something that says what a value was, and keeps no object of the app alive.</summary>
+        private static object? Keep(object? value) => value switch
+        {
+            null or bool or string => value,
+            ShownText shown => shown.Lines?.Text.ToString(),
+            IFormattable when value.GetType().IsValueType => value,
+            _ => new Description(SourceReader.GetText(value)),
+        };
+
+        private static void SetTarget(ref Entry entry, Visual visual)
+        {
+            entry.Target = visual.Window is null ? default : visual.GetNodeRef();
+            entry.Subject = SnapshotBuilder.GetTypeName(visual);
+            entry.Id = visual.Id;
+        }
+
+        private OwnerName GetName(Binding value)
+        {
+            if (!_names.TryGetValue(value.Owner, out var name))
+            {
+                // The name of an object is its type, and a value such as a State can have one of its own.
+                var text = value.Owner is ReactiveValue ? value.ToString() : SnapshotBuilder.GetTypeName(value.Owner);
+name = new OwnerName(text, value.Owner);
+                _names.Add(value.Owner, name);
+            }
+
+            return name;
+        }
+
+        /// <summary>
+        /// Lets the entry of the last write go, when nothing runs because of it. The layout writes places and sizes all the time, and only those that wake
+        /// something help to understand it.
+        /// </summary>
+        private void DropWrite()
+        {
+            if (!_isWriteKept && _write == _last && _last > 0)
+            {
+                _last--;
+            }
+
+            (_write, _isWriteKept) = (0, true);
+        }
+
+        /// <summary>Gets the values of the app that the text of a label was made from, also through functions.</summary>
+        private (OwnerName Owner, string Name)[] GetBehind(Visual visual)
+        {
+            var behind = new List<(OwnerName, string)>();
+            var seen = new HashSet<Binding>();
+            foreach (var run in visual.GetRuns())
+            {
+                Add(ReactiveInspector.GetReads(run));
+            }
+
+            return [.. behind];
+
+            void Add(Binding[] reads)
+            {
+                foreach (var read in reads)
+                {
+                    if (!seen.Add(read) || read.Owner is ReactiveValue style && StyleScope.IsStyle(style))
+                    {
+                        continue;
+                    }
+
+                    if (ReactiveInspector.GetOrigin(read).Source is { IsEmpty: false } source)
+                    {
+                        Add([source]);
+                    }
+
+                    if (read.Owner is not Visual)
+                    {
+                        behind.Add((GetName(read), read.Accessor.Name));
+                    }
+
+                    if (read.Owner is ReactiveValue value)
+                    {
+                        Add(ReactiveInspector.GetReads(value));
+                    }
+                }
+            }
+        }
+
+        /// <summary>Takes the values of secrets out of the log.</summary>
+        private void HideSecrets()
+        {
+            for (var number = Math.Max(1, _last - Capacity + 1); number <= _last; number++)
+            {
+                ref var entry = ref _entries[number % Capacity];
+                if (!entry.IsSecret && entry.Behind is { Length: > 0 } behind && Array.Exists(behind, part => part.Owner.Target is { } owner && _secrets.Contains(owner, part.Name)))
+                {
+                    (entry.Old, entry.New, entry.HasOld, entry.IsSecret) = (null, null, false, true);
+                }
+            }
+        }
+
+        private void Touch()
+        {
+            if (!_hasChange)
+            {
+                (_firstChange, _hasChange) = (Clock.GetTimestamp(), true);
+            }
+        }
+
+        /// <summary>Gets the entry of what is handled now.</summary>
+        private long GetCause()
+        {
+            if (_cause != 0)
+            {
+                return _cause;
+            }
+
+            if (_tool.Name is not null)
+            {
+                ref var entry = ref Add(ChangeKind.Tool, cause: 0);
+                (entry.Name, entry.Target, entry.Subject, entry.Id) = _tool;
+                _cause = entry.Number;
+            }
+            else if (_inputWindow is { } window)
+            {
+                ref var entry = ref Add(ChangeKind.Input, cause: 0);
+                entry.Name = Enum.GetName(_input.Kind);
+                if ((_input.IsPointer ? window.FindTarget(_input.Target) : window.FocusedVisual) is { Window: not null } target)
+                {
+                    SetTarget(ref entry, target);
+                    if (!_input.IsPointer && !SnapshotBuilder.IsSecret(target))
+                    {
+                        entry.Name = $"{_input.Kind} {_input.Key}";
+                    }
+                }
+
+                _cause = entry.Number;
+            }
+
+            return _cause;
+        }
+
+        private bool TryGet(long number, out int index)
+        {
+            index = (int)(number % Capacity);
+            return _entries[index].Number == number;
+        }
+
+        private ref Entry Add(ChangeKind kind, long cause)
+        {
+            var number = ++_last;
+            ref var entry = ref _entries[number % Capacity];
+            entry = new Entry { Number = number, Kind = kind, Cause = cause, Subject = "" };
+            return ref entry;
+        }
+
+        /// <summary>What an object of the app was, as text.</summary>
+        private sealed record Description(string Text);
+    }
+
+/// <summary>The name of a value of the app. It does not keep the value alive.</summary>
+    private sealed class OwnerName(string text, object owner) : WeakReference(owner)
+    {
+        public string Text => text;
+    }
+
+    /// <summary>Hears the writes of the UI thread.</summary>
+    private sealed class WriteListener : ChangeListener
+    {
+        public Recorder Recorder { get; set; } = null!;
+
+        protected override void OnWriting(Binding value, Run? writer) => Recorder.OnWriting(value);
+
+        protected override void OnWritten(Binding value, Run? writer) => Recorder.OnWritten(value, writer);
+
+        protected override void OnWoken(Run run, in RunInvalidation reason) => Recorder.OnWoken(run, reason);
+    }
+}

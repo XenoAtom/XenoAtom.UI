@@ -66,11 +66,11 @@ public sealed partial class TextBlock : Visual
     public partial ThemeColor Color { get; set; }
 
     /// <summary>Gets the lines that are drawn, or <see langword="null"/> before the text has got its size.</summary>
-    internal TextLines? Shown { get; private set; }
+    internal TextLines? Shown => Layout.Lines;
 
-    /// <summary>The number of what is drawn. The lines can be the same object with another text.</summary>
+    /// <summary>Gets what is drawn. The change log tells its text.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
-    private partial int ShownVersion { get; set; }
+    internal partial ShownText Layout { get; private set; }
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
@@ -92,14 +92,13 @@ public sealed partial class TextBlock : Visual
         _ = IsRightToLeft;
         var style = GetStyle(context.TextKind, context.Sizes);
         var width = context.Bounds.Width;
-        Shown = _lines is { } newest && newest.Style == style ? GetLines(newest, width) : ReadLines(style, width);
-        ShownVersion = Shown.Version;
+        var lines = _lines is { } newest && newest.Style == style ? GetLines(newest, width) : ReadLines(style, width);
+        Layout = new ShownText(lines, lines.Version);
     }
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
     {
-        _ = ShownVersion;
         if (Shown is { } lines)
         {
             // From right to left, all lines end at the same place, which is the right edge.
@@ -162,8 +161,15 @@ public sealed partial class TextBlock : Visual
             _changes++;
         }
 
-        var free = TakeFree(text, style, maxWidth) ?? new TextLines(isReusable: _changes == ChangesOfALiveText);
-        free.Fill(Window.Application!.Texts, text, style, maxWidth, isAtRight, ++_version);
+        var application = Window.Application!;
+        var free = TakeFree(text, style, maxWidth);
+        if (free is null || application.Changes is not null)
+        {
+            // The change log tells also the text from before, so its lines have to stay as they are.
+            free = new TextLines(isReusable: _changes == ChangesOfALiveText);
+        }
+
+        free.Fill(application.Texts, text, style, maxWidth, isAtRight, ++_version);
         (free.Next, _lines) = (_lines, free);
         return free;
     }

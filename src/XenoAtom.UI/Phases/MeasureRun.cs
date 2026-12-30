@@ -106,6 +106,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
             result = default;
         }
 
+        visual.Window?.Application?.Changes?.Measured(this, visual, HasResult ? Result.Natural : null, result.Natural);
         var isChanged = !HasResult || result != Result;
         (Result, HasResult) = (result, true);
         visual.InvalidateArrange();

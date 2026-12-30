@@ -140,6 +140,9 @@ public readonly record struct MotionCurve
     public static MotionCurve Linear(double from, double target, TimeSpan start, TimeSpan duration)
         => CreateTimed(Kind.Linear, from, target, 0, start, duration);
 
+    /// <summary>Gets the same way to another place: each moment is as far from the target as before.</summary>
+    internal MotionCurve MoveTo(double target) => new(_kind, _way, target, _push, _rate, _swing, Start, End);
+
     /// <summary>Gets where it is at a moment.</summary>
     /// <param name="time">The moment, on the clock of <see cref="Start"/>.</param>
     /// <returns>The place and the speed.</returns>

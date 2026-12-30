@@ -140,8 +140,8 @@ internal sealed class SnapshotBuilder
         return bounds;
     }
 
-    /// <summary>Gets the place of a visual in its window.</summary>
-    public static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
+    /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>
+    public static RectF64 GetBounds(Visual visual) => visual.GetSeenBounds();
 
     /// <summary>Gets whether nobody may read a visual.</summary>
     public static bool IsSecret(Visual visual) => FindSecret(visual) is not null;
@@ -411,9 +411,9 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>Gets the name of a type as in C#, without its arguments.</summary>
-    public static string GetTypeName(Visual visual)
+    public static string GetTypeName(object value)
     {
-        var name = visual.GetType().Name;
+        var name = value.GetType().Name;
         var end = name.IndexOf('`');
         return end < 0 ? name : name[..end];
     }

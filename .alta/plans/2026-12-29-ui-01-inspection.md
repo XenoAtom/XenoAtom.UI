@@ -151,11 +151,13 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [x] Text to value and back, with the invariant culture: numbers, `bool`, enums, `string`, `ThemeColor` by role, colors, sizes, insets, records with `IParsable<T>`. Another type is shown and cannot be set.
 - [x] `SetProperty` writes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it. It takes a text. `PropertyEdit` comes with the override, because one kind of edit needs no type.
 - [ ] A property of the type `T?` with `where T : IParsable<T>` alone cannot be set to `null` by name, because the generator does not know whether `T` is a class.
-- [ ] `GetDetails` tells the range and the default of a property where the generator knows them, and "can be set" is also `false` for a source that can only be read.
+- [x] "Can be set" is `false` for a source that can only be read.
+- [ ] `GetDetails` tells the range and the default of a property where the generator knows them.
 - [x] A popup that belongs to a secret field or stands at one, such as a list of suggestions, is as secret as the field: in both trees, in pictures, in details and in the overlay.
-- [ ] An override is for a property that follows a function. The reset gives the function back. XenoAtom.Reactive must first be able to save and restore a source, because `Unbind` loses it. The override ends when the app binds the property again or the visual goes.
-- [ ] XenoAtom.Reactive tells which values a run has read. It has the links already, but no public way to list them. Add it there, with a test that it changes nothing for others.
-- [ ] "Where from" goes on through each `Computed` and `Command.CanExecute`, up to the values that somebody has written. Two answers find many faults: "the function reads nothing that can change", and "the command is still running".
+- [x] An override is for a property that follows a function: `OverrideProperty` and `ResetProperty`. It ends when the app binds the property again or the visual goes. A type `PropertyEdit` was not needed.
+- [x] XenoAtom.Reactive tells which values a run has read, since 0.2.0, and the old value of a write, since 0.3.0. From 0.4.0 on it does not list the reads of layout properties, so `Reads` leaves them out already now.
+- [x] "Where from" goes on through each `Computed`, up to the values that somebody has written. It tells a function that reads nothing which can change, and one that fails.
+- [ ] The same for `Command.CanExecute`, and "the command is still running". Needs the commands of plan 6.
 - [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works. A picture covers it, unless the caller asks with `ShowSecrets`.
 
 ## 3. Why did this happen?
@@ -170,9 +172,9 @@ Frame 812 · input to scene 0.4 ms
     Record of the group of #9 (12 visuals), 84 × 20 pixels drawn
 ```
 
-- [ ] `ChangeLog`: a ring of structs with numbers and texts, without references to visuals or sources. A benchmark compares an update without a listener with a build that has no log.
-- [ ] A message when layout repeats in a frame: which property, written by whom, read by whom.
-- [ ] Functions have names that a developer recognizes: the file and line where they were given, from the compiler (`CallerFilePath`), in development builds.
+- [x] `ChangeLog`: a ring of structs with numbers and texts, without references to visuals or sources. Without a listener the app only has a null check at five places. Median of 10,000 changes on an Apple M4 Pro with .NET 11: another color 1.1 µs without and 1.5 µs with the log, another text 2.2 and 6.2 µs. A hover allocates nothing with it.
+- [x] A message when layout repeats in a frame: which property, written by whom, read by whom. It is a line in the log.
+- [x] Functions have names that a developer recognizes: the file and line. They come from the debug information, and not from `CallerFilePath`: this would put file names into each app, also into a released one, and change each constructor that takes a function.
 
 ## 4. Statistics
 
@@ -246,12 +248,12 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 
 - [x] After 1,000 tree edits numbers stay stable. An old action fails after detach and reattach.
 - [x] Round-trip supported properties. Test invalid input and write-through, also from another assembly.
-- [ ] Test the reset of an override, and the replacement of its source.
+- [x] Test the reset of an override, and the replacement of its source.
 - [x] Compare a crop to the same window pixels at scale 1.25. Change one pixel, then mask it. Reuse scene buffers and check the old capture has not changed.
 - [x] Statistics with a clock that the test moves: 100 frames with known times give known percentiles. A click that changes one label of the same size records one group and arranges nothing. A scene that is replaced before it is drawn has no frame.
 - [x] **Inside the binary:** the native `Counter` has no `VisitProperties`, no `AppInspector` and no log. With code that reads only `Frames` it has the log, and still no `VisitProperties`. CI looks into the map file with `eng/native/check.sh` and fails with the name of what came in.
 - [x] Hover with and without a listener of `FrameLog`: 0 bytes on both threads. Median of 60 rounds with 2,000 frames each, one process, on a busy Apple M4 Pro with .NET 11: 16.2 µs for a frame without, 16.5 µs with one. `GetStatistics` of 1,000 scenes and 1,000 frames takes 32 µs.
-- [ ] The same for `ChangeLog` and the overlay. Format logs only on read. Compare p99 with phase 0 on the same machine, at rest.
+- [ ] Compare p99 with phase 0 on the same machine, at rest.
 
 ## Ends when
 

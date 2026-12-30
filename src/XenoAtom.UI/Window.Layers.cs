@@ -26,10 +26,10 @@ public partial class Window
     /// <summary>Adds all pictures of the window to a scene: its content, and the layers above it.</summary>
     internal void AddTo(Scene scene)
     {
-        Group!.AddTo(scene, default);
+        Group!.AddTo(scene, default, around: null);
         foreach (var layer in _layers)
         {
-            layer.Group?.AddTo(scene, layer.GetPositionInWindow());
+            layer.Group?.AddTo(scene, layer.GetPositionInWindow(), around: null);
         }
     }
 

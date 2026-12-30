@@ -532,15 +532,15 @@ public sealed class HostingTests
         }, timeout));
     }
 
-    internal static ScriptedRun Start(ScriptedPlatform platform, Window window) => new(platform, window);
+    internal static ScriptedRun Start(ScriptedPlatform platform, Window window) => new(platform, window, TimeProvider.System);
 }
 
 /// <summary>An application on a <see cref="ScriptedPlatform"/>, on the thread of the test.</summary>
-internal sealed class ScriptedRun(ScriptedPlatform platform, Window window) : IDisposable
+internal sealed class ScriptedRun(ScriptedPlatform platform, Window window, TimeProvider time) : IDisposable
 {
     public ScriptedPlatform Platform => platform;
 
-    public ApplicationRunner Runner { get; } = new(platform, () => window);
+    public ApplicationRunner Runner { get; } = new(platform, new ApplicationInfo { TimeProvider = time }, () => window);
 
     public ScriptedWindow Window => platform.Windows[0];
 

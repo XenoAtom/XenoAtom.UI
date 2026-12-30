@@ -33,6 +33,7 @@ public sealed partial class Window : Visual
     public Window(string title)
     {
         ArgumentNullException.ThrowIfNull(title);
+        Motions = new WindowMotions(this);
         Title = title;
         Background = ThemeColor.Plate;
         Scale = 1;
@@ -85,6 +86,9 @@ public sealed partial class Window : Visual
 
     /// <summary>Gets or sets what a tool shows above everything, or <see langword="null"/>.</summary>
     internal SceneOverlay? Overlay { get; set; }
+
+    /// <summary>Gets everything that moves in the window.</summary>
+    internal WindowMotions Motions { get; }
 
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
@@ -218,6 +222,7 @@ public sealed partial class Window : Visual
     {
         var frames = Frames;
         frames?.BeginUpdate();
+        Application!.Changes?.BeginUpdate();
         ReleaseHidden();
         _isInFrame = true;
         try
@@ -236,6 +241,7 @@ public sealed partial class Window : Visual
 
         frames?.EndUpdate();
         Publish();
+        Motions.IsUnseen = _isHidden;
     }
 
     /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>
@@ -251,6 +257,7 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
+        Motions.BeginScene(view.MetricsVersion);
         AddTo(scene);
         if (isNew)
         {
@@ -262,6 +269,7 @@ public sealed partial class Window : Visual
         if (isNew)
         {
             Frames?.Published(SceneNumber);
+            Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();
         }
     }
@@ -279,6 +287,7 @@ public sealed partial class Window : Visual
         CloseLayersOf(visual);
         ForgetInput(visual);
         ForgetNumber(visual);
+        Motions.Forget(visual);
     }
 
     /// <summary>Lets nobody find a visual by its number.</summary>
@@ -290,6 +299,9 @@ public sealed partial class Window : Visual
         _targets.TryAdd(visual.Number, visual);
         return visual.Number;
     }
+
+    /// <summary>Finds the visual to which the window thread sends an event of the pointer.</summary>
+    internal Visual? FindTarget(int number) => _targets.GetValueOrDefault(number);
 
     /// <summary>Finds a visual that is still where it was when the outside heard of it.</summary>
     internal Visual? FindVisual(NodeRef target)

@@ -2,9 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Buffers;
 using System.Globalization;
 using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
@@ -66,17 +66,10 @@ internal sealed class TextService : IDisposable
             return builder.Append(text, GetStyle(style).Style);
         }
 
-        var capitals = ArrayPool<char>.Shared.Rent(text.Length);
-        try
-        {
-            // The casing of .NET keeps the number of characters.
-            var length = text.ToUpper(capitals, CultureInfo.CurrentCulture);
-            return builder.Append(capitals.AsSpan(0, length), GetStyle(style).Style);
-        }
-        finally
-        {
-            ArrayPool<char>.Shared.Return(capitals);
-        }
+        // The casing of .NET keeps the number of characters.
+        using var capitals = new PooledBuffer<char>(text.Length);
+        var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
+        return builder.Append(capitals.Span[..length], GetStyle(style).Style);
     }
 
     private (TextStyle Style, TextLayoutOptions Options) GetStyle(in ThemeText style)

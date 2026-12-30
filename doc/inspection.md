@@ -66,9 +66,45 @@ inspector.SetProperty(target, "Kind", "Primary");
 ```
 
 - **`GetDetails`** tells the size that a visual wants, which visual turns it off, what draws it, which styles count and who has set them, and its properties.
+- **`Origin`** tells where a value comes from, through each function up to the values that somebody has written:
+
+  ```text
+  Button.IsEnabled [21] = False
+    function in SettingsWindow.cs:48 = False
+      Settings.IsChanged = False
+  ```
+
+  A function that has read nothing which can change says so: its value stays as it is for ever, and most often this is an error. A function that fails has its exception in `Error`.
+- **`Reads`** tells which values of the app the layout and the group of a visual have read. A change of one of them wakes them. The properties of the visuals themselves, such as `Width`, are not there, because all of them count anyway.
 - **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
+- **`OverrideProperty`** gives also such a property another value, until `ResetProperty` gives the function back or the app binds the property again.
 - **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.
 - **A secret** has no properties here, and neither has a visual in it.
+
+## Why did this happen?
+
+```csharp
+using var listening = inspector.Changes.Listen();
+// The user presses a button
+Console.WriteLine(inspector.Changes);
+```
+
+```text
+Scene 4 of Window [1], 0.42 ms after the first change
+  PointerReleased on Button #go [4]
+    Button #go [4].IsPressed: True → False
+      Record of Window [1], 5 visuals
+    State<Int32> "count".Value: 2 → 3
+      Measure of TextBlock [3], same size 99 × 18
+        Arrange of TextBlock [3]
+          TextBlock [3].Layout: "Clicked 2 times" → "Clicked 3 times", by the arrange of [3]
+```
+
+- **Read it from the scene down:** the input, what its handler has written, and what had to run again because of it. `Explain(node)` has only what led to one visual.
+- **`Again:`** is before a run that comes a second time for the same scene, because something later has written a value that it reads. This is a layout that repeats, and the line above tells the value and who has written it.
+- **Names help:** `new State<int>(0) { Name = "count" }`.
+- **`GetEntries`** has the same as values, for a tool. The log keeps the last 1,000 while somebody listens.
+- **Secrets:** the value of a secret visual is not told, and neither is the one of a `State` or an object that it follows or has read, also in the text of another label. A value that the app copies out of one is not known: give it to no `State` that something else shows.
 
 ## What a frame costs
 
