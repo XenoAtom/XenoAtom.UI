@@ -676,8 +676,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private int FindTarget(in InputEvent input)
     {
         var isTouch = input.PointerKind == PointerKind.Touch;
-        return (input.HeldButtons != 0 || input.Kind == InputEventKind.PointerReleased) && windows.FindPopup(this, input.Position) is var (popupView, position)
-            && !ReferenceEquals(popupView, this) && popupView.Scenes.Shown.HitTest(position, isTouch) is not 0 and var target ? target : Scenes.Shown.HitTest(input.Position, isTouch);
+        return (input.HeldButtons != 0 || input.Kind == InputEventKind.PointerReleased) && windows.HitTestPopups(this, input.Position, isTouch) is not 0 and var target
+            ? target : Scenes.Shown.HitTest(input.Position, isTouch);
     }
 
     /// <summary>Gets the window that is no popup, and the place of this one in it.</summary>

@@ -13,9 +13,10 @@ internal interface IMenuHost
     /// <param name="position">Its place in the window.</param>
     void OnPointerOutside(PointF64 position);
 
-    /// <summary>The user presses beside the open menu. The menu closes, or another one opens.</summary>
+    /// <summary>The user presses beside the open menu, which closes.</summary>
     /// <param name="position">The place in the window.</param>
-    void OnPressOutside(PointF64 position);
+    /// <returns>The visual that gets the press and opens the next menu, or <see langword="null"/>.</returns>
+    Visual? OnPressOutside(PointF64 position);
 
     /// <summary>A key comes to the open menu, or to one that was opened in it.</summary>
     /// <returns>Whether it was for the host.</returns>

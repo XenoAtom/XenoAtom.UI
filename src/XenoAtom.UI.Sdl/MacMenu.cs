@@ -13,35 +13,55 @@ namespace XenoAtom.UI.Sdl;
 /// The menu bar of macOS, which all windows of an app share. SDL makes the menu of the app and the one for its windows, and has no interface for others. The menus of the
 /// window that the user works with stand between these two. A window without menus leaves those of the last one, as the system does.
 /// </summary>
-internal sealed unsafe partial class MacMenu
+internal sealed unsafe partial class MacMenu : IAppMenus
 {
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
 
-    // Shift, Control, Option and Command.
-    private const nint AllModifiers = 15 << 17;
+    // Control, Option and Command. With one of them a key is a shortcut, and Shift alone writes another letter.
+    private const nint CommandModifiers = 14 << 17;
 
     // The methods of Objective-C cannot have an object of .NET. There is one menu bar in a process.
     private static MacMenu? s_current;
 
-    private readonly Dictionary<IWindowSink, ImmutableArray<SystemMenuItem>> _menus = [];
-    private readonly List<SystemMenuItem> _items = [];
-    private readonly List<nint> _shownMenus = [];
-    private readonly nint _target;
-    private IWindowSink? _shown;
+    // What the items call. AppKit can still have an item of a menu that has gone, and an item does not keep its target. So it stays as long as the process.
+    private static nint s_target;
 
-    public MacMenu()
+    // The number of the last item. No number is used again: AppKit can still choose an item of the menus before, and it must not do what another one does now.
+    private static nint s_lastItem;
+
+    private readonly Dictionary<IWindowSink, ImmutableArray<SystemMenuItem>> _menus = [];
+    private readonly Dictionary<nint, SystemMenuItem> _items = [];
+    private readonly List<nint> _shownMenus = [];
+    private readonly SdlPlatform _platform;
+
+    // The window whose menus are there, and the one whose menus should be. They differ while a menu is open.
+    private IWindowSink? _shown;
+    private IWindowSink? _wanted;
+    private bool _isStale;
+
+    // When the last key was pressed that a window has got, on the clock of the events of AppKit.
+    private double _heardKey;
+
+    public MacMenu(SdlPlatform platform)
     {
-        const string name = "XenoAtomUIMenu";
-        var type = objc_getClass(name);
-        if (type == 0)
+        _platform = platform;
+        if (s_target == 0)
         {
-            type = objc_allocateClassPair(objc_getClass("NSObject"), name, 0);
+            var type = objc_allocateClassPair(objc_getClass("NSObject"), "XenoAtomUIMenu", 0);
             class_addMethod(type, sel_registerName("choose:"), (nint)(delegate* unmanaged<nint, nint, nint, void>)&OnChosen, "v@:@");
             objc_registerClassPair(type);
+            s_target = Get(type, sel_registerName("new"));
         }
 
-        _target = Get(type, sel_registerName("new"));
         s_current = this;
+    }
+
+    public void Dispose()
+    {
+        _menus.Clear();
+        _wanted = null;
+        Update();
+        s_current = ReferenceEquals(s_current, this) ? null : s_current;
     }
 
     /// <summary>Changes the menus of a window.</summary>
@@ -53,7 +73,7 @@ internal sealed unsafe partial class MacMenu
         if (menus.IsDefaultOrEmpty)
         {
             _menus.Remove(window);
-            if (ReferenceEquals(window, _shown))
+            if (ReferenceEquals(window, _wanted))
             {
                 Show(null);
             }
@@ -62,28 +82,40 @@ internal sealed unsafe partial class MacMenu
         }
 
         _menus[window] = menus;
-        if (isActive || _shown is null || ReferenceEquals(window, _shown))
+        if (isActive || _wanted is null || ReferenceEquals(window, _wanted))
         {
             Show(window);
         }
     }
 
-    /// <summary>The user works with a window now, or it has gone.</summary>
+    /// <inheritdoc/>
     public void OnOwnerChanged(IWindowSink window, bool isActive)
     {
         if (!isActive)
         {
             Set(window, [], isActive: false);
         }
-        else if (!ReferenceEquals(window, _shown) && _menus.ContainsKey(window))
+        else if (!ReferenceEquals(window, _wanted) && _menus.ContainsKey(window))
         {
             Show(window);
         }
     }
 
-    /// <summary>Gets the key as AppKit names it, or an empty text for one that the menu does not show. Enter and Space alone choose the items of an open menu.</summary>
+    /// <inheritdoc/>
+    public void OnClosed()
+    {
+        if (_isStale)
+        {
+            Update();
+        }
+    }
+
+    /// <summary>
+    /// Gets the key as AppKit names it, or an empty text for one that the menu does not show. AppKit listens to each key that it shows, and one without Command, Control or
+    /// Option writes a letter, goes somewhere, or chooses an item of an open menu. Only F1 and the others like it do not.
+    /// </summary>
     private static string GetKey(KeyGesture gesture)
-        => gesture.Key == Key.None || (gesture.Key is Key.Enter or Key.Space && gesture.GetModifiers(KeyboardStyle.Mac) == KeyModifiers.None) ? "" : GetKey(gesture.Key);
+        => gesture.Key is >= Key.F1 and <= Key.F24 || (gesture.Key != Key.None && (GetModifiers(gesture) & CommandModifiers) != 0) ? GetKey(gesture.Key) : "";
 
     /// <summary>Gets the key as AppKit names it: a character, or a number of its own in the private part of Unicode.</summary>
     internal static string GetKey(Key key) => key switch
@@ -110,8 +142,21 @@ internal sealed unsafe partial class MacMenu
 
     private void Show(IWindowSink? window)
     {
-        _shown = window;
+        _wanted = window;
+
+        // The user has a menu open. It would close in their hand, and AppKit tells of an item only after the menu has closed.
+        _isStale = _platform.IsMenuOpen;
+        if (!_isStale)
+        {
+            Update();
+        }
+    }
+
+    private void Update()
+    {
+        var window = _wanted;
         var bar = Get(GetApplication(), sel_registerName("mainMenu"));
+        (_shown, _wanted, _isStale) = (bar == 0 ? null : window, bar == 0 ? null : window, false);
         if (bar == 0)
         {
             return;
@@ -122,7 +167,13 @@ internal sealed unsafe partial class MacMenu
         {
             foreach (var menu in _shownMenus)
             {
-                Send(bar, sel_registerName("removeItem:"), menu);
+                // Somebody else can have changed the bar meanwhile.
+                if (Send(bar, sel_registerName("indexOfItem:"), menu) >= 0)
+                {
+                    Send(bar, sel_registerName("removeItem:"), menu);
+                }
+
+                Get(menu, sel_registerName("release"));
             }
 
             _shownMenus.Clear();
@@ -138,9 +189,6 @@ internal sealed unsafe partial class MacMenu
             {
                 var item = Create(menu);
                 Insert(bar, sel_registerName("insertItem:atIndex:"), item, index++);
-
-                // The bar keeps it.
-                Get(item, sel_registerName("release"));
                 _shownMenus.Add(item);
             }
         }
@@ -165,15 +213,15 @@ internal sealed unsafe partial class MacMenu
         Send(result, sel_registerName("setEnabled:"), item.IsEnabled ? 1 : 0);
         if (key.Length > 0)
         {
-            Send(result, sel_registerName("setKeyEquivalentModifierMask:"), GetModifiers(item.Gesture.GetModifiers(KeyboardStyle.Mac)));
+            Send(result, sel_registerName("setKeyEquivalentModifierMask:"), GetModifiers(item.Gesture));
         }
 
         if (!hasMenu)
         {
-            Send(result, sel_registerName("setTarget:"), _target);
+            Send(result, sel_registerName("setTarget:"), s_target);
             Send(result, sel_registerName("setState:"), item.IsChecked ? 1 : 0);
-            Send(result, sel_registerName("setTag:"), _items.Count);
-            _items.Add(item);
+            Send(result, sel_registerName("setTag:"), ++s_lastItem);
+            _items.Add(s_lastItem, item);
             return result;
         }
 
@@ -193,8 +241,9 @@ internal sealed unsafe partial class MacMenu
         return result;
     }
 
-    private static nint GetModifiers(KeyModifiers modifiers)
+    private static nint GetModifiers(KeyGesture gesture)
     {
+        var modifiers = gesture.GetModifiers(KeyboardStyle.Mac);
         nint result = 0;
         result |= (modifiers & KeyModifiers.Shift) != 0 ? 1 << 17 : 0;
         result |= (modifiers & KeyModifiers.Control) != 0 ? 1 << 18 : 0;
@@ -207,24 +256,38 @@ internal sealed unsafe partial class MacMenu
     [UnmanagedCallersOnly]
     private static void OnChosen(nint target, nint selector, nint sender)
     {
-        if (s_current is { _shown: { } window } current && (int)Get(sender, sel_registerName("tag")) is var tag && tag >= 0 && tag < current._items.Count && !IsByShortcut(current._items[tag]))
+        if (s_current is not { } current)
         {
-            window.MenuChosen(current._items[tag]);
+            return;
+        }
+
+        try
+        {
+            if (current._shown is { } window && current._menus.ContainsKey(window) && current._items.TryGetValue(Get(sender, sel_registerName("tag")), out var item) && !current.IsByHeardKey())
+            {
+                window.MenuChosen(item);
+            }
+        }
+        catch (Exception exception)
+        {
+            current._platform.FailLater(exception);
         }
     }
 
+    /// <inheritdoc/>
+    public void OnKeyHeard() => _heardKey = GetDouble(GetEvent(), sel_registerName("timestamp"));
+
     /// <summary>
-    /// Gets whether AppKit has chosen an item because its shortcut was pressed. SDL hears of each key before the menus, so the window has got it, and a control can have used
-    /// it. The menu must not do it a second time.
+    /// Gets whether AppKit has chosen an item because of a key that a window has got. SDL hears of each key before the menus, and a control can have used it. The menu must not
+    /// do it a second time. SDL hears of no key while a menu is open, and no window gets one while none is active.
     /// </summary>
-    private static bool IsByShortcut(SystemMenuItem item)
+    private bool IsByHeardKey()
     {
         const int KeyDown = 10;
-        var e = Get(GetApplication(), sel_registerName("currentEvent"));
-        return e != 0 && Get(e, sel_registerName("type")) == KeyDown && GetKey(item.Gesture) is { Length: > 0 } key
-            && (Get(e, sel_registerName("modifierFlags")) & AllModifiers) == GetModifiers(item.Gesture.GetModifiers(KeyboardStyle.Mac))
-            && string.Equals(key, Marshal.PtrToStringUTF8(Get(Get(e, sel_registerName("charactersIgnoringModifiers")), sel_registerName("UTF8String"))), StringComparison.OrdinalIgnoreCase);
+        return GetEvent() is var e and not 0 && Get(e, sel_registerName("type")) == KeyDown && GetDouble(e, sel_registerName("timestamp")) == _heardKey;
     }
+
+    private static nint GetEvent() => Get(GetApplication(), sel_registerName("currentEvent"));
 
     private static nint GetApplication() => Get(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
 
@@ -251,6 +314,9 @@ internal sealed unsafe partial class MacMenu
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint Get(nint target, nint selector);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial double GetDouble(nint target, nint selector);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint Send(nint target, nint selector, nint value);

@@ -18,16 +18,38 @@ internal sealed class SystemMenuRun(MenuBar bar) : Run
 
     public override string ToString() => $"Menus of {bar} for the system";
 
+    // Whether no dialog is open.
+    private bool _canUse;
+
     public SystemMenuRun Start()
     {
+        // A window has one set of menus. When a view changes, the next bar can come before the last one has gone.
+        _window.MenuOwner = this;
         _window.Queue.Enqueue(this);
         return this;
     }
 
+    /// <summary>The bar leaves the window.</summary>
+    public void End()
+    {
+        Dispose();
+        if (ReferenceEquals(_window.MenuOwner, this))
+        {
+            _window.MenuOwner = null;
+            _window.View?.SetMenu([]);
+        }
+    }
+
     protected override void Execute()
     {
+        if (!ReferenceEquals(_window.MenuOwner, this))
+        {
+            return;
+        }
+
+        _canUse = _window.CanUse(bar);
         var menus = ImmutableArray.CreateBuilder<SystemMenuItem>();
-        foreach (var child in bar.Items)
+        foreach (var child in bar.IsEffectivelyVisible ? bar.Items : [])
         {
             if (child is MenuBarItem { IsVisible: true } item)
             {
@@ -69,7 +91,7 @@ internal sealed class SystemMenuRun(MenuBar bar) : Run
                 case MenuItem item:
                     items.Add(new SystemMenuItem(item.Text, () => bar.UseFromSystem(item))
                     {
-                        IsEnabled = item.IsEffectivelyEnabled,
+                        IsEnabled = _canUse && item.IsEffectivelyEnabled,
                         IsChecked = item.IsChecked == true,
 
                         // No system shows two shortcuts one after the other.

@@ -1,6 +1,6 @@
 # Display
 
-The controls that show something, and with which nobody changes a value.
+The controls that show something, and with which nobody changes a value. Levels and curves of values that change all the time are in [Live values](live-values.md).
 
 ```csharp
 var services = new Plate(new VStack(

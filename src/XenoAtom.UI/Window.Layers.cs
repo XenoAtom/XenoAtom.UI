@@ -21,7 +21,10 @@ public partial class Window
     private bool _focusesModal;
 
     // The same for a popup that takes the keyboard.
-    private Layer? _focusesFloat;
+    private Visual? _focusesLater;
+
+    /// <summary>Gets or sets what tells the menus of this window to the system, or <see langword="null"/>. A dialog turns them off.</summary>
+    internal Run? MenuOwner { get; set; }
 
     // Something was scrolled since the last frame.
     private bool _hasScrolled;
@@ -296,6 +299,8 @@ public partial class Window
             return;
         }
 
+        MenuOwner?.Invalidate();
+
         // What is behind it must not go on with a press or a key.
         CancelPointer();
         SetFocus(null);
@@ -303,8 +308,8 @@ public partial class Window
         _focusesModal = _focused is null;
     }
 
-    /// <summary>Gives the keyboard to the first control in a popup that has just opened. A structure in it gets its content only with the next frame.</summary>
-    internal void FocusIn(Layer layer) => _focusesFloat = FocusFirst(layer) ? null : layer;
+    /// <summary>Gives the keyboard to the first control in what has just come, such as a popup or the page of a tab. A structure in it gets its content only with the next frame.</summary>
+    internal void FocusIn(Visual visual) => _focusesLater = FocusFirst(visual) ? null : visual;
 
     /// <summary>Gives the keyboard to the first control in a visual, as Tab does.</summary>
     internal bool FocusFirst(Visual visual)
@@ -324,12 +329,12 @@ public partial class Window
     /// <summary>Gives the keyboard to a dialog or a popup whose content was not there when it opened.</summary>
     private void FocusModal()
     {
-        if (_focusesFloat is { } layer)
+        if (_focusesLater is { } visual)
         {
-            _focusesFloat = null;
-            if (ReferenceEquals(layer.Window, this) && !layer.IsSelfOrAround(_focused))
+            _focusesLater = null;
+            if (ReferenceEquals(visual.Window, this) && !visual.IsSelfOrAround(_focused))
             {
-                FocusFirst(layer);
+                FocusFirst(visual);
             }
         }
 
@@ -349,6 +354,8 @@ public partial class Window
         _layers.Remove(layer);
         if (layer.IsModal)
         {
+            MenuOwner?.Invalidate();
+
             // A popup behind the dialog can have a window of its own again.
             foreach (var other in _layers)
             {
@@ -387,8 +394,10 @@ public partial class Window
     }
 
     /// <summary>Closes the layers over which the user has pressed, down to one that is below the pointer.</summary>
+    /// <param name="target">What is below the pointer. What is open can give the press to another visual.</param>
+    /// <param name="position">The place in the window.</param>
     /// <returns>Whether the press is used up.</returns>
-    private bool DismissLayers(Visual? target, PointF64 position)
+    private bool DismissLayers(ref Visual? target, PointF64 position)
     {
         if (target is null)
         {
@@ -409,9 +418,10 @@ public partial class Window
             return false;
         }
 
-        if (target is Layer { Content: IHearsOutside content } && content.OnPressedOutside(position))
+        if (target is Layer { Content: IHearsOutside content } && content.OnPressedOutside(position, out var next))
         {
-            return true;
+            target = next;
+            return next is null;
         }
 
         // The one that a handler opens for the one that closes stays.
@@ -451,8 +461,11 @@ public partial class Window
         return null;
     }
 
-    /// <summary>The user works with another window, so what is only open for a moment closes.</summary>
-    private void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside);
+    /// <summary>The user works with another window or with a menu of the system, so what is only open for a moment closes.</summary>
+    internal void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside);
+
+    /// <summary>The keyboard goes to a bar with menus, so what is only open for a moment closes, but not a popup with the bar in it.</summary>
+    internal void DismissLayersBeside(Visual visual) => CloseLayers(layer => layer.IsDismissedOutside && !layer.IsSelfOrAround(visual));
 
     /// <summary>
     /// Closes the layers of one kind, the inner ones first. One that a handler opens meanwhile stays: with one that opens itself again there would be no end. An

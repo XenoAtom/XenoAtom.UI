@@ -1,6 +1,6 @@
 # Around the work
 
-The controls at the edges of a window show what a person can do and what goes on. All of them show [commands](input.md#commands), so a text, an icon, a key and "can it run now" are written once. A bar with menus is on the page about [menus](popups.md#a-bar-with-menus).
+The controls at the edges of a window show what a person can do and what goes on. Most of them show [commands](input.md#commands), so a text, an icon, a key and "can it run now" are written once. A bar with menus is on the page about [menus](popups.md#a-bar-with-menus).
 
 ## ToolBar
 
@@ -14,6 +14,23 @@ Each array is a group, and a line stands between two groups. A command with an i
 - **Other visuals** come in with `Add(visual)`, such as a `SearchBox`. A menu cannot show them, so they stay longer than all commands. `BeginGroup()` draws a line before the next one.
 - **A press leaves the keyboard** where it is. So who writes in a field goes on writing after a press on "Bold".
 - **The keys:** Tab goes to the bar and leaves it. The arrows, Home and End go through it. A button that loses its room while it has the keyboard gives it to the menu at the end.
+
+## TabView
+
+```csharp
+var tab = new Tab("Program.cs", () => new Editor(file)) { Icon = Icons.Code }.IsChanged(() => file.IsChanged);
+tab.Closing += async e => e.IsCanceled = file.IsChanged && !await AskToSaveAsync(file);
+var view = new TabView(tab, new Tab("Theme.cs", () => new Editor(theme)));
+```
+
+One document is open, and the others are only names. `SelectedTab` is the open one, and `SelectionChanged` tells when somebody opens another one.
+
+- **The content** of a tab is made when it opens for the first time. Then it stays in memory with all that the user has done in it, and nothing in it runs or draws while it is hidden. `KeepsContent = false` makes it again each time. When a tab opens, the keyboard goes to the control that had it last.
+- **Closing:** the cross, the middle button, Delete on the tab and Ctrl+W ask `Closing`, which can say no, also after an `await`. `Closed` comes after it. `Remove(tab)` closes without a question. `CanCloseTabs` and `Tab.CanClose` turn it off.
+- **Something is not saved:** `IsChanged` puts a dot in the place of the cross. The cross is back while the pointer is on the tab.
+- **Another order:** the user drags a tab with the pointer, and Escape brings it back. `CanMoveTabs` turns it off, and `Tabs` has the order.
+- **No room:** the open tab stays the longest. A button at the end says how many are hidden, and opens a list of all tabs.
+- **The keys:** Ctrl+Tab and Ctrl+Page Down open the next tab from everywhere in the view, with Shift and Ctrl+Page Up the one before. On the tabs the arrows, Home and End open one, and Enter goes into its content.
 
 ## StatusBar
 
@@ -43,4 +60,4 @@ It shows <kbd>Ctrl</kbd> <kbd>K</kbd> then <kbd>S</kbd> on Windows and Linux, an
 
 ## How they look
 
-`Skin.GetToolBar`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.
+`Skin.GetToolBar`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.

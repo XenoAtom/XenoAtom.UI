@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Input;
 
@@ -15,11 +16,18 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 {
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
 
+    // The run loop compares the pointer, and not the text.
+    private static readonly nint s_commonModes = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), "kCFRunLoopCommonModes"));
+
     // While the screen is locked, no window is active, and none has pixels.
     private readonly bool _isLocked = IsScreenLocked();
     private Window? _window;
     private CGPoint _position;
     private nuint _held;
+    private volatile bool _isMenuOpen;
+
+    /// <summary>Gets whether a menu that <see cref="OpenMenu"/> has opened is still open.</summary>
+    public bool IsMenuOpen => _isMenuOpen;
 
     public override bool CanActivate => !_isLocked;
 
@@ -107,30 +115,141 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     /// <summary>Chooses an item in the menu bar, as AppKit does when the user lets the button go over it.</summary>
     public void Choose(params string[] path) => Do(() =>
     {
+        var (menu, index) = FindItem(path);
+        Send(menu, "performActionForItemAtIndex:", index);
+    });
+
+    /// <summary>Holds an item of the menu bar, as AppKit does with the one that the user has chosen in an open menu.</summary>
+    public nint Hold(params string[] path) => Ask(() =>
+    {
+        var (menu, index) = FindItem(path);
+        return SendPointer(SendPointer(menu, "itemAtIndex:", index), "retain", 0);
+    });
+
+    /// <summary>Does what AppKit does with an item that the user has chosen, also when it is in no menu any more, and lets it go.</summary>
+    public void ChooseHeld(nint item) => Do(() =>
+    {
+        objc_msgSend(SendPointer(item, "target", 0), SendPointer(item, "action", 0), item);
+        Send(item, "release", 0);
+    });
+
+    /// <summary>
+    /// Opens a menu of the menu bar, as a screen reader does for its user, and closes it after a time. AppKit runs a loop of its own meanwhile. It begins inside of the events of SDL.
+    /// </summary>
+    /// <param name="name">The menu.</param>
+    /// <param name="time">How long it is open, when nothing else closes it.</param>
+    /// <returns>How long it was open.</returns>
+    public async Task<TimeSpan> OpenMenu(string name, TimeSpan time)
+    {
+        var closed = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Do(() =>
+        {
+            var (bar, index) = FindItem([name]);
+            SendPointer(SendPointer(bar, "itemAtIndex:", index), "accessibilityPerformPress", 0);
+            RunLater(time, () =>
+            {
+                if (!closed.Task.IsCompleted)
+                {
+                    Send(bar, "cancelTracking", 0);
+                }
+            });
+
+            var start = Stopwatch.GetTimestamp();
+            Watch(wasOpen: false);
+
+            void Watch(bool wasOpen)
+            {
+                _isMenuOpen = ReadText(CFRunLoopCopyCurrentMode(CFRunLoopGetMain())) == "NSEventTrackingRunLoopMode";
+                if (wasOpen && !_isMenuOpen)
+                {
+                    closed.SetResult(Stopwatch.GetElapsedTime(start));
+                }
+                else
+                {
+                    RunLater(TimeSpan.FromMilliseconds(10), () => Watch(_isMenuOpen));
+                }
+            }
+        });
+        await Run.Until(() => _isMenuOpen, "The menu opens.");
+        return await closed.Task;
+    }
+
+    /// <summary>Chooses an item of the menu that is open, as a screen reader does for its user.</summary>
+    public static void ChooseInMenu(params string[] path) => RunLater(TimeSpan.Zero, () =>
+    {
+        var (menu, index) = FindItem(path);
+        SendPointer(SendPointer(menu, "itemAtIndex:", index), "accessibilityPerformPress", 0);
+    });
+
+    /// <summary>Lets the loop that runs now do one thing more, from inside of what it does.</summary>
+    public static void RunLoop()
+    {
+        var mode = CFRunLoopCopyCurrentMode(CFRunLoopGetMain());
+        if (mode != 0)
+        {
+            _ = CFRunLoopRunInMode(mode, 0, 1);
+            CFRelease(mode);
+        }
+    }
+
+    /// <summary>Runs something on the window thread from its run loop, whoever runs it.</summary>
+    public static unsafe void RunLater(TimeSpan delay, Action action)
+    {
+        var context = new TimerContext { Info = GCHandle.ToIntPtr(GCHandle.Alloc(action)) };
+        var timer = CFRunLoopTimerCreate(0, CFAbsoluteTimeGetCurrent() + delay.TotalSeconds, 0, 0, 0, &OnTimer, &context);
+        CFRunLoopAddTimer(CFRunLoopGetMain(), timer, s_commonModes);
+        CFRelease(timer);
+    }
+
+    [UnmanagedCallersOnly]
+    private static void OnTimer(nint timer, nint info)
+    {
+        var handle = GCHandle.FromIntPtr(info);
+        var action = (Action)handle.Target!;
+        handle.Free();
+        action();
+    }
+
+    /// <summary>
+    /// Tells SDL what AppKit tells it when a window gets the keyboard, or loses it. So keys go to the window also while the screen is locked. For AppKit nothing changes.
+    /// </summary>
+    public void TellActive(Window window, bool isActive) => Do(() =>
+    {
+        var center = SendPointer(objc_getClass("NSNotificationCenter"), "defaultCenter", 0);
+        PostNotification(center, sel_registerName("postNotificationName:object:"), GetText(isActive ? "NSWindowDidBecomeKeyNotification" : "NSWindowDidResignKeyNotification"), GetWindow(window));
+    });
+
+    /// <summary>Presses Command with a key, and lets both go. The menu bar hears of it also while no window is active.</summary>
+    public void TypeShortcut(Window window, string key, ushort code, bool withShift = false) => Do(() =>
+    {
+        // SDL asks which one of the two keys it is, the left one here.
+        const nuint LeftShift = 1 << 17 | 2, LeftCommand = 1 << 20 | 8;
+        var modifiers = LeftCommand | (withShift ? LeftShift : 0);
+        var characters = GetText(key);
+        Send(12, modifiers, GetText(""), 55);
+        Send(10, modifiers, characters, code);
+        Send(12, 0, GetText(""), 55);
+
+        void Send(nuint type, nuint held, nint text, ushort code)
+            => Post(SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
+                type, default, held, GetUptime(), GetNumber(window), 0, text, text, 0, code));
+    });
+
+    private static (nint Menu, nint Index) FindItem(string[] path)
+    {
         var menu = SendPointer(GetApplication(), "mainMenu", 0);
-        for (var i = 0; i < path.Length; i++)
+        for (var i = 0; ; i++)
         {
             var index = SendPointer(menu, "indexOfItemWithTitle:", GetText(path[i]));
             CheckRun.IsTrue(index >= 0, $"There is a menu item {path[i]}");
             if (i == path.Length - 1)
             {
-                Send(menu, "performActionForItemAtIndex:", index);
-                return;
+                return (menu, index);
             }
 
             menu = SendPointer(SendPointer(menu, "itemAtIndex:", index), "submenu", 0);
         }
-    });
-
-    /// <summary>Presses Command with a key. The menu bar hears of it also while no window is active.</summary>
-    public void TypeShortcut(Window window, string key, ushort code) => Do(() =>
-    {
-        const nuint Command = 1 << 20;
-        var characters = GetText(key);
-        var e = SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
-            10, default, Command, GetUptime(), GetNumber(window), 0, characters, characters, 0, code);
-        Post(e);
-    });
+    }
 
     private static nint GetApplication() => SendPointer(objc_getClass("NSApplication"), "sharedApplication", 0);
 
@@ -315,6 +434,9 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     private static partial nint SendPoint(nint target, nint selector, CGPoint point);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial void PostNotification(nint target, nint selector, nint name, nint sender);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial void SendPost(nint target, nint selector, nint e, byte atStart);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
@@ -365,4 +487,32 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     [LibraryImport(CoreFoundation)]
     private static partial void CFRelease(nint value);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TimerContext
+    {
+        public nint Version;
+        public nint Info;
+        public nint Retain;
+        public nint Release;
+        public nint Description;
+    }
+
+    [LibraryImport(CoreFoundation)]
+    private static unsafe partial nint CFRunLoopTimerCreate(nint allocator, double time, double interval, nuint flags, nint order, delegate* unmanaged<nint, nint, void> action, TimerContext* context);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial void CFRunLoopAddTimer(nint loop, nint timer, nint mode);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nint CFRunLoopGetMain();
+
+    [LibraryImport(CoreFoundation)]
+    private static partial int CFRunLoopRunInMode(nint mode, double seconds, byte returnsAfterOne);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nint CFRunLoopCopyCurrentMode(nint loop);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial double CFAbsoluteTimeGetCurrent();
 }
