@@ -194,7 +194,8 @@ public sealed partial class HeldMoveTests
         {
             _clock.MoveTo(TimeSpan.FromSeconds(1));
             Content = new Listener(Log, "");
-            Run = new ScriptedRun(new ScriptedPlatform { Features = PlatformFeatures.Popups }, new Window("Test") { Width = 300, Height = 100, Content = Content }, _clock);
+            Window = new Window("Test") { Width = 300, Height = 100, Content = Content };
+            Run = new ScriptedRun(new ScriptedPlatform { Features = PlatformFeatures.Popups }, Window, _clock);
             Run.Turn();
             Content.Focus();
             Run.Turn();
@@ -204,6 +205,8 @@ public sealed partial class HeldMoveTests
         public List<string> Log { get; } = [];
 
         public Listener Content { get; }
+
+        public Window Window { get; }
 
         public ScriptedRun Run { get; }
 
@@ -215,6 +218,19 @@ public sealed partial class HeldMoveTests
         {
             _clock.MoveTo(_clock.Now + TimeSpan.FromMilliseconds(1));
             Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(x, 5), HeldButtons = isHeld ? PointerButtons.Left : 0, Time = Now });
+        }
+
+        public void Press(double x) => Screen.Sink.Input(new InputEvent
+        {
+            Kind = InputEventKind.PointerPressed, Position = new PointF64(x, 5), Button = PointerButton.Left, HeldButtons = PointerButtons.Left, Time = Now,
+        });
+
+        public void Pen(double x) => Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, PointerKind = PointerKind.Pen, Position = new PointF64(x, 5), Time = Now });
+
+        public void Wait(double milliseconds)
+        {
+            _clock.MoveTo(Now + TimeSpan.FromMilliseconds(milliseconds));
+            _clock.RunDueTimers();
         }
 
         /// <summary>The display has taken the last frame.</summary>
