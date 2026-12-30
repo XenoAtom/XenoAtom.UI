@@ -137,6 +137,29 @@ public sealed class NumberReaderTests
         Assert.IsNull(Read<int>("MiB", unit: "MiB"));
     }
 
+    /// <summary>Windows has a culture like this, mn-Mong-MN. The last separator is the one of the decimals.</summary>
+    [TestMethod]
+    [DataRow("1,5", 1.5)]
+    [DataRow("1,234", 1.234)]
+    [DataRow("5,", 5d)]
+    [DataRow(",5", .5)]
+    [DataRow("1234567,25", 1234567.25)]
+    [DataRow("-1,234,567,25", -1234567.25)]
+    [DataRow("1,234.5", 1234.5)]
+    [DataRow("1,234,5+1", 1235.5)]
+    [DataRow("1,5,5", null)]
+    [DataRow("1234,567,25", null)]
+    [DataRow("1,,5", null)]
+    [DataRow(",5,5", null)]
+    [DataRow("1.234,5", null)]
+    public void OneSeparatorForGroupsAndDecimals_IsReadAsBoth(string text, double? expected)
+    {
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NumberGroupSeparator = ",";
+        culture.NumberFormat.NumberDecimalSeparator = ",";
+        Assert.AreEqual(expected, NumberReader.TryRead<double>(text, unit: null, culture, out var value) ? value : null);
+    }
+
     /// <summary>What the field writes, it reads again.</summary>
     [TestMethod]
     public void EachCulture_ReadsWhatItWrites()
