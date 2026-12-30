@@ -569,14 +569,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         var log = Inspector.Frames;
         using var listener = log.Listen();
 
-        // A window that closes and opens again gets another node, and its counts start again.
-        var before = Application.Windows.ToDictionary(Inspector.GetNode, Read);
+        // A window that closes and opens again gets another recorder, and its counts start again. After a hot reload it is the same one in another window.
+        var before = Application.Windows.ToDictionary(static window => window.Frames!, Read);
         action();
         Turn();
         var work = default(WorkCount);
         foreach (var window in Application.Windows)
         {
-            var (start, end) = (before.GetValueOrDefault(Inspector.GetNode(window)), Read(window));
+            var (start, end) = (before.GetValueOrDefault(window.Frames!), Read(window));
             work = new WorkCount
             {
                 Scenes = work.Scenes + end.Scenes - start.Scenes,

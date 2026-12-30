@@ -5,6 +5,7 @@
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -62,6 +63,20 @@ public sealed class OverlayContentTests
         Assert.IsTrue(lines.Any(static line => line.StartsWith("Reads ", StringComparison.Ordinal) && line.Contains("\"count\" = 3", StringComparison.Ordinal)), string.Join('\n', lines));
         Assert.IsNull(Line(app, "App"), "Only the visual was asked for.");
         Assert.IsFalse(lines.Any(static line => line.Contains("VisualInput", StringComparison.Ordinal)), string.Join('\n', lines));
+    }
+
+    [TestMethod]
+    public void Reads_TellWhatIsOnlyOfTheGroup()
+    {
+        var (own, other) = (new State<string>("own"), new State<int>(3));
+        var label = new TextBlock(() => own.Value);
+        var neighbor = new Reader(other);
+        using var app = Create(new VStack(label, neighbor) { Spacing = 0 });
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Visual);
+        app.MovePointer(new PointF64(3, 5));
+        app.Advance(s_second);
+        var reads = Overlay(app).Lines.Where(static line => line.Contains("State<", StringComparison.Ordinal)).Select(static line => line.Replace("Reads ", "", StringComparison.Ordinal).Trim()).ToArray();
+        CollectionAssert.AreEqual(new[] { "State<String> = \"own\"", "State<Int32> = 3 (its group)" }, reads, string.Join('|', reads));
     }
 
     [TestMethod]
@@ -164,5 +179,10 @@ public sealed class OverlayContentTests
         public SecretText(State<string> text) => AddChild(new TextBlock(() => text.Value));
 
         protected internal override void Describe(ref Accessibility.Semantics semantics) => semantics.IsSecret = true;
+    }
+
+    private sealed class Reader(State<int> value) : Visual
+    {
+        protected override void OnRender(DrawContext context) => _ = value.Value;
     }
 }

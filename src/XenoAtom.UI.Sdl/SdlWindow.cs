@@ -277,6 +277,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
     }
 
+    public void SetResponding(bool isResponding) => _platform.IsResponding = isResponding;
+
     public void RequestFrame()
     {
         if (FrameDueAt is null)
