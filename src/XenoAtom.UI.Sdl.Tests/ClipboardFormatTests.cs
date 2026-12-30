@@ -64,11 +64,13 @@ public sealed class ClipboardFormatTests
                 await clipboard.SetAsync(new ClipboardData { Text = "two", Files = new FileList(Files), IsCut = true, [Own] = new byte[] { 1, 0, 2 }, ["application/x-empty"] = default });
                 var first = (await clipboard.GetTextAsync(), await clipboard.GetAsync(Own), await clipboard.GetFilesAsync(), await clipboard.GetAsync(ClipboardData.Png));
                 await clipboard.SetTextAsync("next");
-                return (first, second: (await clipboard.GetTextAsync(), await clipboard.GetAsync(Own), await clipboard.GetFilesAsync()));
+                var second = (await clipboard.GetTextAsync(), await clipboard.GetAsync(Own), await clipboard.GetFilesAsync());
+                await clipboard.SetAsync(new ClipboardData());
+                return (first, second, third: await clipboard.GetTextAsync());
             });
             _ = all.ContinueWith(_ => platform.Wake(), TaskScheduler.Default);
             yield return () => all.IsCompleted;
-            var ((text, own, files, png), (nextText, nextOwn, nextFiles)) = all.GetAwaiter().GetResult();
+            var ((text, own, files, png), (nextText, nextOwn, nextFiles), empty) = all.GetAwaiter().GetResult();
             Assert.AreEqual("two", text);
             CollectionAssert.AreEqual(new byte[] { 1, 0, 2 }, own);
             Assert.IsNull(png);
@@ -77,6 +79,7 @@ public sealed class ClipboardFormatTests
             Assert.AreEqual("next", nextText);
             Assert.IsNull(nextOwn);
             Assert.AreEqual(ClipboardFiles.None, nextFiles);
+            Assert.IsNull(empty);
         }
 
         Window Create()
@@ -115,7 +118,7 @@ public sealed class ClipboardFormatTests
             Assert.Inconclusive("The paths are those of Unix.");
         }
 
-        var text = $"# a comment\r\nfile:///a%20b\r\nhttps://example.com/c\r\nfile://localhost/d\r\nfile://other-computer/e\r\nfile://{Environment.MachineName}/f\r\nfile:\r\n/g\r\nfile:///h%25%23\0";
+        var text = $"# a comment\r\nfile:///a%20b\r\nhttps://example.com/c\r\nfile://localhost/d\r\nfile://other-computer/e\r\nfile://{Environment.MachineName}/f\r\nfile:\r\n/g\r\nfile:///bad%00name\r\nfile:///h%25%23\0";
         CollectionAssert.AreEqual(new[] { "/a b", "/d", "/f", "/h%#" }, SdlClipboard.ReadLinks(Encoding.UTF8.GetBytes(text)).Select(static file => file.Path).ToArray());
     }
 
@@ -149,6 +152,14 @@ public sealed class ClipboardFormatTests
         {
             // It is damaged, and throws nothing.
             _ = WindowsClipboard.ToPng(bitmap.AsSpan(0, length));
+        }
+
+        // The number of bits, and that of the colors.
+        foreach (var (place, value) in new[] { (14, 0), (14, 255), (15, 255), (35, 255) })
+        {
+            var damaged = bitmap.ToArray();
+            damaged[place] = (byte)value;
+            _ = WindowsClipboard.ToPng(damaged);
         }
 
         Assert.IsNull(WindowsClipboard.CreateBitmap([1, 2, 3]));

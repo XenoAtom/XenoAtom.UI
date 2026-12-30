@@ -187,7 +187,10 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
         Send(CreateMouse(e.down ? InputEventKind.PointerPressed : InputEventKind.PointerReleased, e.timestamp, e.x, e.y) with { Button = button });
     }
 
-    /// <summary>A press that activates a window of an X server does not keep the pointer for it, see <see cref="X11Pointer"/>.</summary>
+    /// <summary>
+    /// A press that activates a window of an X server does not keep the pointer for it, see <see cref="X11Pointer"/>. The events do not say which one this is, because the focus can come before the
+    /// press or after it. So each press asks for the pointer, at the first move.
+    /// </summary>
     /// <param name="isPress">Whether a button goes down now.</param>
     private void KeepPointer(bool isPress)
     {
@@ -205,7 +208,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
 
             _keep = Keep.No;
         }
-        else if (isPress && _keep == Keep.No && (SDL_GetWindowFlags(handle) & SDL_WindowFlags.SDL_WINDOW_INPUT_FOCUS) == 0)
+        else if (isPress && _keep == Keep.No)
         {
             _keep = Keep.Wanted;
         }

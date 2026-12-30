@@ -38,7 +38,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private WaylandPresses? _presses;
     private MacLoop? _macLoop;
 
-    // Whether SDL looks for events now. Then nothing here is in the middle of its work.
+    // What a drag of the system has to do at the end of this turn.
+    private Action? _afterDrops;
+
+    // The windows that have closed during a drag of the system with a loop of its own, or null without one. The system can still call their targets until its end.
+    private List<Action>? _closedInDrag;
+
+    // Whether SDL or the system looks for events now. Then nothing here is in the middle of its work.
     private bool _isPumping;
     private EarlyKeys _earlyKeys;
     private TimeSpan _clockOffset = TimeSpan.MinValue;
@@ -101,11 +107,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | PlatformFeatures.DragAndDrop | SDL_GetCurrentVideoDriver() switch
     {
         "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
-            | PlatformFeatures.SystemMenu,
+            | PlatformFeatures.SystemMenu | PlatformFeatures.DragOut,
         "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered | (HearsPresses ? 0 : PlatformFeatures.SilentTitle),
 
         // SDL does not know there when a window is covered.
-        "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
+        "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.DragOut,
         "x11" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges,
         _ => 0,
     };
@@ -294,6 +300,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         TellFrames();
+        if (_afterDrops is { } afterDrops)
+        {
+            _afterDrops = null;
+            HandleDrops();
+            afterDrops();
+        }
+
         if (_nativeFailure is { } failure)
         {
             _nativeFailure = null;
@@ -337,10 +350,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         SDL_PeepEvents(new Span<SDL_Event>(ref wake), SDL_EventAction.SDL_ADDEVENT, SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST);
     }
 
-    /// <summary>
-    /// Does what <see cref="Wait"/> and the window thread do after it, but looks for no event: the system has a loop of its own now, inside of one event, and all others are
-    /// for that loop.
-    /// </summary>
+    /// <summary>A turn while macOS has a loop of its own for a menu.</summary>
     /// <returns>How long the thread can wait then, or <see langword="null"/> when nothing is planned.</returns>
     private TimeSpan? TurnInMenu()
     {
@@ -349,6 +359,116 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             return null;
         }
 
+        if (!TryTurnInside(out var rest))
+        {
+            // Wait has to come back.
+            _macLoop!.Close();
+        }
+
+        return rest;
+    }
+
+    /// <summary>Gets what handles the drops, or <see langword="null"/> while no window has wanted any.</summary>
+    public SdlDrops? Drops => _drops;
+
+    /// <summary>Does something at the end of this turn, when the windows have heard of all that was dragged over them or dropped there.</summary>
+    public void AfterDrops(Action action)
+    {
+        _afterDrops = action;
+
+        // The system can call this while SDL waits for an event.
+        Wake();
+    }
+
+    /// <summary>Lets a drag of the system with a loop of its own run at the end of this turn.</summary>
+    public void DragLater(Action<SystemDrag> drag) => AfterDrops(() =>
+    {
+        var closed = _closedInDrag = [];
+        _isPumping = true;
+        try
+        {
+            drag(new SystemDrag(this));
+        }
+        finally
+        {
+            _isPumping = false;
+            _closedInDrag = null;
+            _drops?.EndOwn();
+            foreach (var destroy in closed)
+            {
+                destroy();
+            }
+        }
+    });
+
+    /// <summary>Destroys the native window of a window that closes, but not during a drag of the system with a loop of its own.</summary>
+    /// <returns>Whether it waits for the end of the drag.</returns>
+    public bool DestroyAfterDrag(Action destroy)
+    {
+        _closedInDrag?.Add(destroy);
+        return _closedInDrag is not null;
+    }
+
+    /// <summary>Finds the window of the application that is on top below the pointer, wherever the pointer is.</summary>
+    public SdlWindow? FindWindowBelowPointer()
+    {
+        if (_windows.Count == 0)
+        {
+            return null;
+        }
+
+        var from = _windows[0];
+        SDL_GetGlobalMouseState(out var x, out var y);
+        var (left, top) = from.GetOrigin();
+        return WindowsOnTop.Find(_windows, from.NativeWindow, x - left, y - top);
+    }
+
+    /// <summary>A turn while Windows has a loop of its own for a drag.</summary>
+    /// <returns>Whether the drag can go on.</returns>
+    public bool TurnInDrag()
+    {
+        if (!_isPumping)
+        {
+            // This turn waits for something, and Windows handles a message meanwhile.
+            return true;
+        }
+
+        _isPumping = false;
+        try
+        {
+            HandleDrops();
+        }
+        catch (Exception exception)
+        {
+            FailLater(exception);
+        }
+        finally
+        {
+            _isPumping = true;
+        }
+
+        return TryTurnInside(out _);
+    }
+
+    /// <summary>Handles what SDL has put into its queue about drags over the windows and drops, and leaves the other events there.</summary>
+    private void HandleDrops()
+    {
+        SDL_Event e = default;
+        while (SDL_PeepEvents(new Span<SDL_Event>(ref e), SDL_EventAction.SDL_GETEVENT, SDL_EventType.SDL_EVENT_DROP_FILE, SDL_EventType.SDL_EVENT_DROP_POSITION) > 0)
+        {
+            Handle(e);
+        }
+    }
+
+    /// <summary>
+    /// Does what <see cref="Wait"/> and the window thread do after it, but looks for no event: the system has a loop of its own now, inside of one event, and all others are
+    /// for that loop.
+    /// </summary>
+    /// <param name="rest">How long the thread can wait then, or <see langword="null"/> when nothing is planned.</param>
+    /// <returns><see langword="false"/> when <see cref="Wait"/> has to come back.</returns>
+    private bool TryTurnInside(out TimeSpan? rest)
+    {
+        rest = null;
         _isPumping = false;
         try
         {
@@ -364,7 +484,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 var hasWork = _sink!.Turn();
                 if (_windows.Count > 0 && Volatile.Read(ref _isAskedToEnd) == 0)
                 {
-                    return hasWork ? TimeSpan.Zero : GetFrameDue() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
+                    rest = hasWork ? TimeSpan.Zero : GetFrameDue() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
+                    return true;
                 }
             }
         }
@@ -377,9 +498,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _isPumping = true;
         }
 
-        // Wait has to come back.
-        _macLoop!.Close();
-        return null;
+        return false;
     }
 
     public void Dispose()
@@ -630,7 +749,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 TellSettings();
                 break;
             case >= SDL_EventType.SDL_EVENT_WINDOW_FIRST and <= SDL_EventType.SDL_EVENT_WINDOW_LAST:
-                Find(e.window.windowID)?.Handle(e.window);
+                FindWindow(e.window.windowID)?.Handle(e.window);
                 break;
             case >= SDL_EventType.SDL_EVENT_DROP_FILE and <= SDL_EventType.SDL_EVENT_DROP_POSITION:
                 if (e.drop.windowID == 0)
@@ -639,7 +758,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 }
                 else
                 {
-                    _drops?.Handle(Find(e.drop.windowID), e.drop);
+                    _drops?.Handle(FindWindow(e.drop.windowID), e.drop);
                 }
 
                 break;
@@ -647,7 +766,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 if (SdlInput.GetWindowId(e) is var id and not 0)
                 {
                     // Keys and text belong to the owner of a popup, also where the system gives them to the popup.
-                    var window = Find(id);
+                    var window = FindWindow(id);
                     (SdlInput.IsKeyboard(e) ? window?.Root : window)?.Input.Handle(e);
                 }
 
@@ -685,7 +804,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
-    private SdlWindow? Find(uint id)
+    /// <summary>Finds a window that is open by its number in SDL.</summary>
+    public SdlWindow? FindWindow(uint id)
     {
         foreach (var window in _windows)
         {
@@ -713,7 +833,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _isPumping = false;
             try
             {
-                Find(e.window.windowID)?.DrawInEvent(isNewSize);
+                FindWindow(e.window.windowID)?.DrawInEvent(isNewSize);
             }
             catch (Exception exception)
             {

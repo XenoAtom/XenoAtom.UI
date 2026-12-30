@@ -133,6 +133,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
+    // When a button of the mouse went down or up last, in this window or a popup of it.
+    private TimeSpan _buttonTime;
+
     // The last event of something from another application that is over the window, for the same reason.
     private InputEvent _outsideDrag;
 
@@ -561,7 +564,18 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// </summary>
     public bool IsDragging
     {
-        get => Volatile.Read(ref field);
+        // The button can have gone down in a popup, whose events come to that one.
+        get => popup is not null && owner is not null ? owner.IsDragging : Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
+    /// <summary>
+    /// Gets or sets what other applications can take of what is dragged, or <see langword="null"/>. When the pointer leaves all windows of the application, a drag of the system goes on
+    /// with it. The UI thread sets it before <see cref="IsDragging"/>.
+    /// </summary>
+    public DragOutRequest? DragOutContent
+    {
+        get => popup is not null && owner is not null ? owner.DragOutContent : Volatile.Read(ref field);
         set => Volatile.Write(ref field, value);
     }
 
@@ -744,6 +758,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (input is { PointerKind: PointerKind.Mouse, Kind: InputEventKind.PointerPressed or InputEventKind.PointerReleased })
+        {
+            GetPlace().Root._buttonTime = input.Time;
+        }
+
         if (_scrollInput is null && Scenes.Shown.Scrolls.Length > 0)
         {
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);
@@ -767,6 +786,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
         var pointer = !isOver ? input with { Target = 0 } : IsDragging ? FindDropTarget(input) : input with { Target = FindTarget(input) };
+        if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved, PointerKind: PointerKind.Mouse, HeldButtons: not 0 } && IsDragging && DragOutContent is { } request && TryDragOut(request))
+        {
+            return;
+        }
+
         PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
@@ -806,6 +830,35 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             ? input with { Target = target, TargetWindow = 0 }
             : input with { Target = target, TargetWindow = root.Number, TargetPosition = inRoot };
     }
+
+    /// <summary>The pointer has left all windows of the application: the system can go on with the drag, during the event of the pointer, as it wants.</summary>
+    private bool TryDragOut(DragOutRequest request)
+    {
+        // The popup of the press can close before the end, and the window hears of it.
+        var root = GetPlace().Root;
+        if (_platformWindow is not { } platformWindow || request.Time < root._buttonTime || !request.TryTake())
+        {
+            return false;
+        }
+
+        if (!request.TryStart(platformWindow))
+        {
+            if (request.Refuse())
+            {
+                DragOutEnded(DropEffect.None);
+            }
+
+            return false;
+        }
+
+        // The events of the pointer go to the system now.
+        root.IsDragging = false;
+        _hasPointer = false;
+        root.PostInput(new UIMessage(root, UIMessageKind.DraggedOut));
+        return true;
+    }
+
+    public void DragOutEnded(DropEffect effect) => ui.Post(new UIMessage(GetPlace().Root, UIMessageKind.DragOutEnded) { Effect = effect });
 
     /// <summary>Gets whether this is the window of the platform.</summary>
     public bool IsOf(IPlatformWindow platformWindow) => ReferenceEquals(platformWindow, _platformWindow);
@@ -1005,7 +1058,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
         {
             WaitForAnswer();
+            if (!ReferenceEquals(platformWindow, _platformWindow))
+            {
+                return;
+            }
+
+            // Windows can handle a message of the window while its thread waits, and the frame for that one has been drawn already.
             TakeScene();
+            if (!NeedsFrame)
+            {
+                return;
+            }
         }
 
         _awaitsAnswer = false;

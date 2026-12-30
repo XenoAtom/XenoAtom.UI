@@ -149,6 +149,34 @@ public sealed class AnswerTests
         Assert.AreEqual(200, app.Screen.Frames[^1].Metrics.Pixels.Width);
     }
 
+    /// <summary>On Windows, a thread with a single apartment handles messages of its windows while it waits.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFrameDuringTheWait_IsNotDrawnAgain(bool closes)
+    {
+        using var app = new Shown();
+        app.Area.IsDeaf = true;
+        app.Type();
+        Assert.IsTrue(app.Entered.Wait(s_timeout));
+        app.CanGoOn.Release();
+        app.UntilAtRest();
+        app.Screen.Sink.Exposed();
+        var frames = app.Screen.Frames.Count;
+        app.Waiting = _ =>
+        {
+            app.Screen.Sink.Exposed();
+            app.Screen.Sink.DrawNow();
+            if (closes)
+            {
+                app.Screen.Sink.StateChanged(WindowState.Hidden);
+            }
+        };
+        app.Windows.Turn();
+        Assert.IsNull(app.Waiting, "It has waited.");
+        Assert.HasCount(frames + 1, app.Screen.Frames);
+    }
+
     [TestMethod]
     public void AHiddenWindowWithANewSize_DoesNotWait()
     {

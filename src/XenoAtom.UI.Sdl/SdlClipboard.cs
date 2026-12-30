@@ -72,7 +72,12 @@ internal sealed class SdlClipboard(WindowThreadRequests requests) : IPlatformCli
             var text = line.Trim('\r', '\0', ' ');
             if (text.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(text, UriKind.Absolute, out var link) && link.IsFile && (link.Host.Length == 0 || link.IsLoopback || IsThisComputer(link.Host)))
             {
-                files.Add(new FileGrant(Uri.UnescapeDataString(link.AbsolutePath)));
+                // No file has a zero in its name, and a link can.
+                var path = Uri.UnescapeDataString(link.AbsolutePath);
+                if (!path.Contains('\0', StringComparison.Ordinal))
+                {
+                    files.Add(new FileGrant(path));
+                }
             }
         }
 

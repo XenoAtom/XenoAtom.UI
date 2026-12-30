@@ -674,6 +674,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             case UIMessageKind.Drag:
                 window.HandleDrag(message.Input, message.Dropped);
                 break;
+            case UIMessageKind.DraggedOut or UIMessageKind.DragOutEnded:
+                window.HandleDragOut(message);
+                break;
             case UIMessageKind.TextInput:
                 window.HandleText(message.Text, message.TextSession);
                 break;

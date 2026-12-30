@@ -106,7 +106,7 @@ public sealed class DropEvent
         // The place is the middle of the target, for a handler that asks for one.
         var origin = target.GetPositionInWindow();
         var size = target.Bind.Size.Peek();
-        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsByKeys) = (target, new PointF64(origin.X + size.Width / 2, origin.Y + size.Height / 2), KeyModifiers.None, allowed, isFromOutside, null, true);
+        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsByKeys) = (target, new PointF64(origin.X + size.Width / 2, origin.Y + size.Height / 2), KeyModifiers.None, effect == DropEffect.Move ? allowed : allowed & ~DropEffect.Move, isFromOutside, null, true);
         Effect = effect;
     }
 
