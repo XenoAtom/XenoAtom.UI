@@ -87,7 +87,7 @@ internal sealed class AccessTree(bool isForLinux)
             var isSame = isKnown && before.Target == node.Target;
             var told = _notes.TryGetValue(node.Number, out var notes) ? notes.Error : before.Error;
             KeepNotes(node, isSame ? before : default);
-            if (!IsField(node.Role))
+            if (!IsField(node))
             {
                 // AccessKit forgets the parts of the text with the field. When it is one again, all of them have to go there.
                 _texts.TryRemove(node.Number, out _);
@@ -298,8 +298,8 @@ internal sealed class AccessTree(bool isForLinux)
     {
         var id = AccessId.Get(node.Target);
         var children = ImmutableArray.CreateBuilder<ulong>();
-        var text = IsField(node.Role) ? AddText(nodes, children, node, id, isWhole) : null;
-        if (isForLinux && node is { Role: Role.ComboBox, Value: { } choice })
+        var text = IsField(node) ? AddText(nodes, children, node, id, isWhole) : null;
+        if (isForLinux && text is null && node is { Role: Role.ComboBox, Value: { } choice })
         {
             // Orca then calls it an editable combo box, but its value is right. It says a chosen item twice, and keeps a description for up to two seconds, so that one is the old
             // choice when the list closes.
@@ -372,8 +372,8 @@ internal sealed class AccessTree(bool isForLinux)
             ClipsChildren = node.Role == Role.ScrollArea,
             Range = node.Range is not { } range ? null : node.Role == Role.NumberBox ? range : Round(range),
             PositionInSet = isRow || isCell ? null : node.Position?.Index,
-            SizeOfSet = node.Role == Role.Grid ? null : node.ItemCount ?? setSize,
-            Level = node.Role == Role.TreeItem ? GetLevel(node) : null,
+            SizeOfSet = node.Role is Role.Grid or Role.Tree ? null : node.ItemCount ?? setSize, // A tree counts all its rows, and a reader wants those beside one
+            Level = node.Role == Role.TreeItem ? node.Level ?? GetLevel(node) : null,
             RowIndex = isRow ? node.Position?.Index : null,
             RowCount = node.Role == Role.Grid ? node.ItemCount : null,
             ColumnIndex = isCell ? node.Position?.Index : null,
@@ -478,7 +478,11 @@ internal sealed class AccessTree(bool isForLinux)
         return around.Name is not null || node.Role is not (Role.Text or Role.Status) ? accesskit_live.ACCESSKIT_LIVE_OFF : null;
     }
 
-    private static bool IsField(Role role) => role is Role.TextBox or Role.PasswordBox or Role.SearchBox or Role.NumberBox;
+    private static bool IsField(in UINode node) => node.Role is Role.TextBox or Role.PasswordBox or Role.SearchBox or Role.NumberBox || IsEditableChoice(node);
+
+    /// <summary>Gets whether somebody writes in a field with a list, and does not only choose from it.</summary>
+    private static bool IsEditableChoice(in UINode node)
+        => node.Role == Role.ComboBox && ((node.Actions & SemanticActions.SetValue) != 0 || (node.States & SemanticStates.ReadOnly) != 0);
 
     private static accesskit_toggled? GetToggled(in UINode node) => node.Toggle switch
     {
@@ -549,7 +553,7 @@ internal sealed class AccessTree(bool isForLinux)
         Role.TextBox => accesskit_role.ACCESSKIT_ROLE_TEXT_INPUT,
         Role.PasswordBox => accesskit_role.ACCESSKIT_ROLE_PASSWORD_INPUT,
         Role.SearchBox => accesskit_role.ACCESSKIT_ROLE_SEARCH_INPUT,
-        Role.ComboBox => accesskit_role.ACCESSKIT_ROLE_COMBO_BOX,
+        Role.ComboBox => IsEditableChoice(node) ? accesskit_role.ACCESSKIT_ROLE_EDITABLE_COMBO_BOX : accesskit_role.ACCESSKIT_ROLE_COMBO_BOX,
         Role.DatePicker => accesskit_role.ACCESSKIT_ROLE_DATE_INPUT,
         Role.TimePicker => accesskit_role.ACCESSKIT_ROLE_TIME_INPUT,
         Role.ColorPicker => accesskit_role.ACCESSKIT_ROLE_COLOR_WELL,

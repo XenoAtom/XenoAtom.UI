@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Mcp.Tests;
@@ -132,6 +133,51 @@ public sealed class ReplayTests
         }
     }
 
+    /// <summary>
+    /// On a busy computer, the window shows only later what the first click has changed. The second one waits for it. The app is slow at the three places where the endpoint can be
+    /// faster than the window.
+    /// </summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public void TheSecondClick_GoesToWhatTheFirstHasOpened_AlsoWhenItsFrameIsLate()
+    {
+        var slow = Slow.No;
+        using var host = new RemoteHost(
+            () =>
+            {
+                var hasClicked = new State<bool>(false);
+                var clicks = new State<int>(0);
+                var first = new Button("First").Id("first").IsVisible(() => !hasClicked.Value).Click(() => (slow, hasClicked.Value) = (Slow.TurnOfTheClick, true));
+                first.PreviewPointerPressed += (Visual _, ref PointerEvent _) => slow = Slow.TurnOfThePress;
+                AppInspector.Get(Application.Current).TurnEnded += () =>
+                {
+                    // The button goes up after the first of them. After the second one the other button is in the scene, and no frame has it yet.
+                    WaitIn(Slow.TurnOfThePress, next: Slow.FrameOfThePress);
+                    WaitIn(Slow.TurnOfTheClick, next: Slow.No);
+                };
+                return new Window("Test")
+                {
+                    Width = 300,
+                    Height = 300,
+                    Content = new VStack(first, new Button("Next").IsVisible(() => hasClicked.Value).Click(() => clicks.Value++), new TextBlock(() => $"Clicks: {clicks.Value}")),
+                };
+            },
+
+            // The app hears that the button went up only after this frame, together with the question for the end of the turn.
+            new TestOptions { Threads = TestThreads.One, Presenting = () => WaitIn(Slow.FrameOfThePress, next: Slow.No) });
+        host.App.Find("first").DoubleClick();
+        Assert.IsTrue(host.App.Exists(Role.Text, "Clicks: 1"), host.App.GetTree());
+
+        void WaitIn(Slow place, Slow next)
+        {
+            if (slow == place)
+            {
+                Thread.Sleep(200);
+                slow = next;
+            }
+        }
+    }
+
     [TestMethod]
     [Timeout(60_000)]
     public void BothDriversRefuseTheSame()
@@ -147,6 +193,14 @@ public sealed class ReplayTests
             Assert.ThrowsExactly<ArgumentException>(() => capture(new CaptureOptions { Region = RectF64.FromSize(0, 0, -5, 5) }));
             Assert.ThrowsExactly<ArgumentException>(() => capture(new CaptureOptions { Scale = 100 }));
         }
+    }
+
+    private enum Slow
+    {
+        No,
+        TurnOfThePress,
+        FrameOfThePress,
+        TurnOfTheClick,
     }
 
     public static Window CreateWindow() => CreateWindow("hello", s_long);

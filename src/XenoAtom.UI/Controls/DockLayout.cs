@@ -212,6 +212,16 @@ public sealed partial class DockLayout : Panel
         return this;
     }
 
+    /// <summary>Gets when a visual is read: what is at the start and above, then the center, then what is at the end and below, from the inside to the outside.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="index">Its place among the children.</param>
+    internal long GetReadingPlace(Visual visual, int index) => GetEdge(visual) switch
+    {
+        Edge.Left or Edge.Top => index,
+        Edge.None => (1L << 32) + index,
+        _ => (3L << 32) - index,
+    };
+
     /// <summary>Gets the edge of a visual. One that came with <see cref="Panel.Add"/> is in the center.</summary>
     private Edge GetEdge(Visual visual)
     {

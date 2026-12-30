@@ -210,11 +210,12 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
 
 /// <summary>A class that gets the method <c>VisitProperties</c>.</summary>
 /// <param name="Namespace">The namespace, or an empty string.</param>
+/// <param name="Name">The name of the class.</param>
 /// <param name="Declarations">The declarations to repeat, from the outermost type to the class.</param>
 /// <param name="FileName">The name of the generated file, without its extension.</param>
 /// <param name="Modifiers">The modifiers of the method.</param>
 /// <param name="CallsBase">Whether the method calls the one of the base class.</param>
-internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string> Declarations, string FileName, string Modifiers, bool CallsBase)
+internal sealed record VisitedTypeModel(string Namespace, string Name, EquatableArray<string> Declarations, string FileName, string Modifiers, bool CallsBase)
 {
     public const string MethodName = "VisitProperties";
     public const string VisitorName = "XenoAtom.UI.Inspection.PropertyVisitor";
@@ -247,7 +248,7 @@ internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string>
     private static VisitedTypeModel Create(INamedTypeSymbol type, string modifiers, bool callsBase)
     {
         var (containingNamespace, declarations, fileName) = GetPlace(type);
-        return new VisitedTypeModel(containingNamespace, declarations, fileName, modifiers, callsBase);
+        return new VisitedTypeModel(containingNamespace, type.Name, declarations, fileName, modifiers, callsBase);
     }
 
     /// <summary>Gets what a file has to say to add members to a class.</summary>

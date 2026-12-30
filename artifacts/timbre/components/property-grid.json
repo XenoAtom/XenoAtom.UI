@@ -3,11 +3,12 @@
   "id": "property-grid",
   "name": "PropertyGrid",
   "category": "Data",
-  "description": "The properties of an object, each with the editor that fits its type. A generator reads the [Bindable] properties, so an app writes nothing. A dot says that a value is not the default, and a click on it brings the default back.",
+  "description": "Names and values, each with the editor that fits its type: the properties of a visual, or a list that the app names itself. A dot says that a value is not the default, and a click on it brings the default back. The dot stands below the arrow of the group, so nothing moves when it comes. A value that nobody can change is a text. The user moves the line between names and values.",
   "states": [
     "default",
     "changed",
-    "several objects"
+    "read-only",
+    "search"
   ],
   "variants": [
     {

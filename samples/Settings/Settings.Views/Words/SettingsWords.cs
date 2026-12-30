@@ -42,8 +42,6 @@ public class SettingsWords : UIStrings
 
     // Values
 
-    public virtual string NotSet => "Not set";
-
     public virtual string On => "On";
 
     public virtual string Off => "Off";

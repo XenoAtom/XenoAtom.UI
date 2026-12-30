@@ -320,7 +320,7 @@ public abstract partial class ItemsView : Control, IItemList
         }
         else if (hasGone)
         {
-            var next = count >= 0 || Bind.CurrentIndex.Peek() < 0 ? old : Bind.CurrentIndex.Peek();
+            var next = FindSuccessor(count >= 0 || Bind.CurrentIndex.Peek() < 0 ? old : Bind.CurrentIndex.Peek());
             CurrentIndex = FindUsable(Math.Min(next, Bind.RowCount.Peek() - 1));
         }
 
@@ -328,6 +328,10 @@ public abstract partial class ItemsView : Control, IItemList
         _rows.FinishChanges(found >= 0 && !double.IsNaN(top) ? (found, top) : null);
         OnCurrentChanged();
     }
+
+    /// <summary>Gets the row to which the keys go when the current item has gone. By default it is what comes at its place.</summary>
+    /// <param name="index">The row at its place. It can be behind the last one.</param>
+    private protected virtual int FindSuccessor(int index) => index;
 
     /// <summary>Makes an item the current one without scrolling to it.</summary>
     private protected void SetCurrentIndex(int index)
@@ -597,7 +601,7 @@ public abstract partial class ItemsView : Control, IItemList
                 }
 
                 break;
-            case Key.Space when !_typed.IsTyping(e.Time) && current >= 0 && SelectionMode != SelectionMode.None && (modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0:
+            case Key.Space when !_typed.IsTyping(e.Time) && current >= 0 && TakesSpace && (modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0:
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
@@ -638,7 +642,8 @@ public abstract partial class ItemsView : Control, IItemList
         return IsItemSelected(index);
     }
 
-    private ItemRow? FindRow(Visual? visual)
+    /// <summary>Finds the row around a visual.</summary>
+    private protected ItemRow? FindRow(Visual? visual)
     {
         for (; visual is not null && !ReferenceEquals(visual, this); visual = visual.PlaceParent)
         {
@@ -684,7 +689,7 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Goes to an item with a key.</summary>
-    private void Go(int index, KeyModifiers modifiers)
+    private protected void Go(int index, KeyModifiers modifiers)
     {
         if (index < 0)
         {
@@ -754,7 +759,11 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
-    private void PressSpace(int index, KeyModifiers modifiers)
+    /// <summary>Gets whether Space does something with the current item.</summary>
+    private protected virtual bool TakesSpace => SelectionMode != SelectionMode.None;
+
+    /// <summary>Does what Space does with an item.</summary>
+    private protected virtual void PressSpace(int index, KeyModifiers modifiers)
     {
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {

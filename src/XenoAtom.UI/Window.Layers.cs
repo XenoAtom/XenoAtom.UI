@@ -441,6 +441,18 @@ public partial class Window
         return true;
     }
 
+    /// <summary>Closes the layers that let a press pass, unless it is on them or on the visual to which they belong.</summary>
+    private void ClosePassed(Visual? target)
+    {
+        // Without a function when there is none.
+        if (_layers.Exists(static layer => layer.PassesPress))
+        {
+            Close(target);
+        }
+
+        void Close(Visual? target) => CloseLayers(layer => layer.PassesPress && !layer.IsSelfOrAround(target) && layer.Parent?.IsSelfOrAround(target) != true);
+    }
+
     /// <summary>Finds what closes with a press outside of it or with Escape. A hint above a menu does not count, and a dialog keeps what is behind it.</summary>
     /// <param name="last">The number of the last layer that counts.</param>
     private Layer? FindDismissed(long last = long.MaxValue)
@@ -467,7 +479,7 @@ public partial class Window
     }
 
     /// <summary>The user works with another window or with a menu of the system, so what is only open for a moment closes.</summary>
-    internal void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside);
+    internal void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside || layer.PassesPress);
 
     /// <summary>The keyboard goes to a bar with menus, so what is only open for a moment closes, but not a popup with the bar in it.</summary>
     internal void DismissLayersBeside(Visual visual) => CloseLayers(layer => layer.IsDismissedOutside && !layer.IsSelfOrAround(visual));

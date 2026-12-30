@@ -61,7 +61,46 @@ public class DraftSkin : Skin
     public override ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => DraftNavigationRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => DraftBreadcrumbPart.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Paragraph> GetParagraph(Paragraph paragraph) => DraftParagraph.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ParagraphLink> GetParagraphLink(ParagraphLink link) => DraftParagraphLink.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area) => DraftTextSelectionArea.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row) => DraftPropertyRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<PropertyReset> GetPropertyReset(PropertyReset reset) => DraftPropertyReset.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header) => DraftCollapsibleHeader.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitButton> GetSplitButton(SplitButton button) => DraftSplitButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitButtonPart> GetSplitButtonPart(SplitButtonPart part) => DraftSplitButtonPart.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<CheckRow> GetCheckRow(CheckRow row) => DraftCheckRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => DraftTreeRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => DraftTreeFailureRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ComboRow> GetComboRow(ComboRow row) => DraftComboRow.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<MenuBar> GetMenuBar(MenuBar bar) => DraftMenuBar.Default;

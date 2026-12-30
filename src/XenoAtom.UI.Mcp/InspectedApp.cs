@@ -396,7 +396,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 else if (i > 0 && kind == InputEventKind.PointerPressed && events[i - 1].Input?.Kind == InputEventKind.PointerReleased)
                 {
                     // A person is slower than the app, so the second click goes to what the first one has opened.
-                    await FinishTurnAsync(cancellationToken).ConfigureAwait(false);
+                    await FinishTurnAsync(window, cancellationToken).ConfigureAwait(false);
                 }
 
                 release = kind switch
@@ -1133,8 +1133,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         return false;
     }
 
-    /// <summary>Waits for the end of a turn, when the scenes have all that was sent before.</summary>
-    private async Task FinishTurnAsync(CancellationToken cancellationToken)
+    /// <summary>Waits for the end of a turn, when the scenes have all that was sent before, and until the window shows it: the pointer is over what is shown.</summary>
+    private async Task FinishTurnAsync(Window window, CancellationToken cancellationToken)
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await CallAsync(
@@ -1146,6 +1146,14 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             },
             cancellationToken).ConfigureAwait(false);
         await ending.Task.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await application.WaitForFrameAsync(window).WaitAsync(s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // The system can hold back the frames of a window that is covered. The input still goes to it.
+        }
 
         void End()
         {
@@ -1414,7 +1422,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 node.ItemCount,
                 help,
                 error,
-                GetText(node.LabeledBy)),
+                GetText(node.LabeledBy),
+                node.Level),
             node.IsCut);
 
         string? Fit(string? text)

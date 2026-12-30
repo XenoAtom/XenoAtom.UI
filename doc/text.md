@@ -13,9 +13,49 @@ new TextBlock(error.Message).IsSelectable(true)
 - **`TextAlign`** moves the lines inside of the text block. `Start` is left, also for Hebrew and Arabic: it belongs to the layout, and not to the text.
 - **`Spans`** give parts of the text a color, a weight, the font for code or a line below. They are in the order of the text. A new look needs a new list. A color of the theme follows the theme.
 
-`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. The copied text is the one that is seen, so an `Overline` gives capitals. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard.
+`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. The copied text is the one that is seen, so an `Overline` gives capitals. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard or with Esc.
 
 [Looks](looks.md#fonts) has the fonts, and how an app brings its own.
+
+### Parts with different looks
+
+```csharp
+new Paragraph("Read the ", new TextRun("release notes") { Link = notes }, " before you run ", new TextRun("install") { IsCode = true }, ".")
+```
+
+A `Paragraph` is a text to read, made of runs. All of them wrap as one text.
+
+- **`TextRun`** has a text and its look: `IsStrong`, `IsEmphasized`, `IsStruck`, `IsCode`, a `Color` and a `Link`. A string is a run too. An emphasized run is a little bold, because Timbre has no italics. `Runs` takes a new list for each change.
+- **Links:** Tab goes from one to the next, and a screen reader finds each one. A link opens as a [`Link`](display.md#link) does: only `http`, `https` and `mailto`. `LinkOpened` asks the app first, for each address. Set `IsHandled`, and the link does nothing else. Runs beside each other with the same `Uri` object are one link.
+- **`IsSelectable(true)`** is as above, but Tab stops at the text. Shift with the keys that move a caret selects.
+
+### Select over several texts
+
+By default nobody can select a text. A `TextSelectionArea` lets the user select from any place in one text to any place in another, as in a browser:
+
+```csharp
+new TextSelectionArea(new VStack(title, first, new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 0, name).Cell(0, 1, size)))
+```
+
+It finds each `TextBlock` and each `Paragraph` in it, however deep, in stacks, grids, plates and tabs.
+
+- **What is left out:** what uses the pointer keeps it, such as a button, a slider, a field, a list, or a visual with a handler for a click. Its words are not selected. A text with `IsSelectable` and another area have a selection of their own. `SelectsText(false)` leaves out any other visual with all that is in it, such as line numbers.
+- **Pointer:** a drag selects, also from a link, which only opens with a click. Shift with a click goes on to this place. A double click selects words and a third click a paragraph, and a drag goes on with them. Between two texts it is the nearest place. Beyond the edge of a `ScrollViewer` the text scrolls along.
+- **Keys:** the area is one stop for Tab, and the links in it are others. Shift with the arrows goes from text to text. The keys to copy and to select all work as in a field, and Esc selects nothing. The menu has the same commands.
+- **The copy** has the texts in the order in which they are read: a `Grid` row by row, and a `DockLayout` from its start over the center to its end. Between two texts in one row of a `Grid` there is a tab, and between all others a new line. A text that is cut by `…` is copied whole. A row without letters has no line.
+- **One at a time:** a window has one selection, and it goes with the keyboard. So a button that quotes the selection has to take it with `GetSelectedText` before it gets the keyboard, or be a command with a key.
+- `SelectAllText` and `ClearSelection` do for the app what the keys do for the user.
+
+The texts can change while something is selected. Each end of the selection is a place in a text:
+
+| What happens | The selection |
+| --- | --- |
+| The text of an end changes | The end stays at the same index, or goes to the end of a shorter text |
+| The text of an end moves in the area | The end goes with it, and all between both ends is selected |
+| The text of an end leaves the area or is hidden | Nothing is selected any more |
+| A text between the ends comes, goes or changes | It is selected whole while it is there |
+
+Rows of a `ListView` and a `DataGrid` are not selected this way: only those in the view exist. They have a selection of their own.
 
 ## Fields
 

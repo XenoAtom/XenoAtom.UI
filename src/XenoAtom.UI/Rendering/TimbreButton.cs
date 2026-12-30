@@ -55,37 +55,9 @@ public class TimbreButton : ControlRenderer<Button>
     /// <param name="context">What it draws with.</param>
     protected virtual void DrawFace(Button control, DrawContext context)
     {
-        var (bounds, radius, kind) = (context.Bounds, GetRadius(context), control.Kind);
-        if (!control.IsEffectivelyEnabled)
-        {
-            // What cannot be pressed has no body.
-            if (kind != ButtonKind.Quiet)
-            {
-                context.Outline(bounds, radius, 1, ThemeColor.Line);
-            }
-        }
-        else if (kind == ButtonKind.Primary)
-        {
-            // A key that is down is out of the light.
-            context.Surface(
-                bounds,
-                radius,
-                control.IsPressed ? ThemeColor.AccentDown : control.IsHovered ? ThemeColor.AccentHover : ThemeColor.Accent,
-                control.IsPressed ? Relief.None : Relief.MainKey);
-        }
-        else if (control.IsPressed || control.IsChecked == true)
-        {
-            context.Surface(bounds, radius, ThemeColor.KeyDown, Relief.KeyDown);
-        }
-        else if (kind != ButtonKind.Quiet)
-        {
-            var face = control.IsHovered ? ThemeColor.KeyHover : context.Style(static (ButtonStyle style) => style.Face) ?? ThemeColor.Key;
-            context.Surface(bounds, radius, face, Relief.Key);
-        }
-        else if (control.IsHovered)
-        {
-            context.Surface(bounds, radius, ThemeColor.Choice, Relief.Choice);
-        }
+        ArgumentNullException.ThrowIfNull(control);
+        var isDown = control.IsPressed || (control.Kind != ButtonKind.Primary && control.IsChecked == true);
+        KeyShape.DrawFace(context, context.Bounds, GetRadius(context), control.Kind, control.IsEffectivelyEnabled, control.IsHovered, isDown);
     }
 
     /// <summary>Draws the mark of a button that is checked: a short line near its lower edge.</summary>

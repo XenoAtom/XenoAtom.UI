@@ -188,7 +188,7 @@ private static readonly ControlState[] s_more = [ControlState.Hovered, ControlSt
 - **`StateSheet`** draws all states, themes and densities. Look at it at 200 % beside the recipe before you keep it. Add the states that the control has itself.
 - **What the control is for** needs tests of its own: the values, the events and the keys.
 - **Its words:** a text that the control shows by itself, such as the name of a small button in it, is a member of [`UIStrings`](languages.md) and comes from `UIStrings.Of(this)`.
-- **The random window:** add the control to `ExploreControlsTests`, and run it once with `XAUI_RANDOM=300000,7`.
+- **The random window:** add the control to `ExploreControlsTests`, and run it once with `XAUI_RANDOM=300000,7`. `XAUI_SEEDS=70217,71073` replays only the seeds that have failed.
 - **A program without it:** add its name to the list of `eng/native/check.sh`.
 
 ## 6. The page in the gallery

@@ -16,16 +16,22 @@ public class DraftLink : TimbreLink
     protected override void DrawMark(Link control, DrawContext context, RectF64 line)
     {
         ArgumentNullException.ThrowIfNull(control);
-        const double Dot = 2;
         if (!control.IsEffectivelyEnabled || control.IsHovered)
         {
             base.DrawMark(control, context, new RectF64(line.Left, line.Top, line.Right, line.Bottom));
             return;
         }
 
+        DrawDots(context, line, GetInk(control));
+    }
+
+    /// <summary>Draws a line of dots.</summary>
+    internal static void DrawDots(DrawContext context, RectF64 line, ThemeColor ink)
+    {
+        const double Dot = 2;
         for (var left = line.Left; left < line.Right; left += 2 * Dot)
         {
-            context.Fill(new RectF64(left, line.Top, Math.Min(left + Dot, line.Right), line.Bottom), GetInk(control));
+            context.Fill(new RectF64(left, line.Top, Math.Min(left + Dot, line.Right), line.Bottom), ink);
         }
     }
 
