@@ -17,12 +17,14 @@ public sealed class FaultsTests
         using var scope = Create();
         scope.Call("ui_act", $$"""{ "node": "{{Find(scope, "TextBox", "Name")}}", "action": "fill", "value": "Pier 7" }""");
         var changes = scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{Find(scope, "Button", "Add")}}" }""");
+        Assert.DoesNotContain("ui_messages", changes);
         Assert.Contains("+ Button \"Pier 7\"", changes);
         Assert.DoesNotContain("stations", changes);
 
         // What does update has a source.
         var label = Get(scope, "Text", "60 stations");
         Assert.Contains("One without ← follows nothing", label);
+        Assert.DoesNotContain("←", label.Split("follows nothing")[1].Split("Source")[0]);
         Assert.Contains("  Text = 60 stations (string?)\n  Source", label);
         scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{Find(scope, "Button", "Lighthouse")}}" }""");
         Assert.Contains("State<String> = \"Lighthouse\"", scope.Call("ui_get", $$"""{ "node": "{{FindType(scope, "Headline")}}" }"""));
@@ -66,7 +68,7 @@ public sealed class FaultsTests
     public void ALayoutRepeats()
     {
         using var scope = Create();
-        scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{Find(scope, "Button", "Harbour")}}" }""");
+        Assert.Contains("ui_messages", scope.Call("ui_input", $$"""{ "kind": "click", "node": "{{Find(scope, "Button", "Harbour")}}" }"""));
         var text = scope.Call("ui_explain", "{}");
         Assert.Contains("rounds, so the layout has changed itself", text);
         Assert.Contains("Again: Measure of TextBlock", text);

@@ -856,6 +856,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             text.Append(CultureInfo.InvariantCulture, $"  … {result.OmittedChanges} more\n");
         }
 
+        if (result.HasMessages)
+        {
+            text.Append("The app has reported an exception or a warning meanwhile. ui_messages tells it.\n");
+        }
+
         if (!result.IsQuiet)
         {
             text.Append("The app still changes or moves something. Look again later.\n");

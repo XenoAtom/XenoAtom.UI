@@ -14,6 +14,9 @@ internal static class ChangeWriter
     private const int MinJoined = 4;
     private const int MaxJoinedNumbers = 5;
 
+    // What a group has read was asked again and is the same, or its window is hidden.
+    private const string NotDrawn = ", not drawn again";
+
     /// <summary>Writes each scene, and below it what has led to it.</summary>
     public static string Write(IReadOnlyList<ChangeEntry> entries)
     {
@@ -153,6 +156,10 @@ internal static class ChangeWriter
         {
             text.Append(CultureInfo.InvariantCulture, $", {first.Visuals} {(first.Visuals == 1 ? "visual" : "visuals")} each");
         }
+        else if (first.Run == RunKind.Record)
+        {
+            text.Append(NotDrawn);
+        }
 
         text.Append(": ");
         for (var i = 0; i < Math.Min(count, MaxJoinedNumbers); i++)
@@ -219,6 +226,10 @@ internal static class ChangeWriter
                 if (entry.Visuals > 0)
                 {
                     text.Append(culture, $", {entry.Visuals} {(entry.Visuals == 1 ? "visual" : "visuals")}");
+                }
+                else if (entry.Run == RunKind.Record)
+                {
+                    text.Append(NotDrawn);
                 }
 
                 if (entry.NewValue is { } size)

@@ -221,7 +221,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 property.IsSecret,
                 Cut(property.Value, MaxValueLength),
                 Cut(property.Error, MaxTextLength),
-                WriteOrigin(property.Origin));
+                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null));
             size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin);
 
             // The first page can be full before the first property. Each other one has at least one.
@@ -251,6 +251,14 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             commands,
             content.IsCutOff);
     }
+
+    /// <summary>Tells how the two properties for the text of a label belong together. The function has no origin of its own, because the layout runs it.</summary>
+    private static string? DescribeText(string property) => property switch
+    {
+        nameof(TextBlock.Source) => "this function, which the layout runs, so what the layout reads counts",
+        nameof(TextBlock.Text) => "nothing, because the Source counts",
+        _ => null,
+    };
 
     /// <summary>The first line of a source is the property itself, which the reader knows already.</summary>
     private static string? WriteOrigin(ValueSource? origin)
@@ -959,6 +967,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var turns = new TurnCounter();
         var isDone = false;
         var scene = "";
+        var messages = 0L;
         try
         {
             (isDone, var before) = await CallAsync(
@@ -966,6 +975,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 {
                     var before = CaptureAll(inspector);
                     inspector.TurnEnded += turns.OnTurnEnded;
+                    messages = MessageLog.Get(application).Total;
                     return (change(inspector), before);
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -976,7 +986,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
 
             var isQuiet = await WaitForRestAsync(turns, s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
-            var after = await CallAsync(CaptureAll, cancellationToken).ConfigureAwait(false);
+            var (after, hasMessages) = await CallAsync(inspector => (CaptureAll(inspector), MessageLog.Get(application).Total > messages), cancellationToken).ConfigureAwait(false);
             var changes = Compare(before, after);
             var count = 0;
             for (var size = 0; count < Math.Min(changes.Count, MaxChanges); count++)
@@ -988,7 +998,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 }
             }
 
-            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count);
+            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, HasMessages: hasMessages);
         }
         catch (JsonRpcException exception) when (isDone)
         {
@@ -1150,7 +1160,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var details = inspector.GetDetails(target) ?? throw CreateGone(node);
             var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
             var commands = inspector.GetVisual(target) is Window ? inspector.GetCommands(target) : null;
-            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands, inspector.GetVisual(target) is TextBlock { IsTrimmed: true });
+            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands, inspector.GetVisual(target) is TextBlock { IsTrimmed: true }, inspector.GetVisual(target) is TextBlock { Source: not null });
         });
     }
 
@@ -1378,7 +1388,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows);
 
-    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff);
+    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff, bool HasTextSource);
 
     /// <summary>An event of the pointer or a key, or otherwise a text.</summary>
     private readonly record struct ProgramInput(InputEvent? Input, TextInputEvent Text)
