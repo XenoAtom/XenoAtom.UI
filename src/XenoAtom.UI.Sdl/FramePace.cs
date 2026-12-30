@@ -77,6 +77,8 @@ internal sealed class FramePace
             {
                 field = value;
                 (_slowUntil, _slowFrames, _shown, _lastWaited) = (default, 0, null, null);
+                (_nextCatchUp, _catchUpPause, _framesSinceCatchUp) = (default, s_slowTime, MinFramesWithoutWait);
+                _next = _last is { } last ? last + value : default;
             }
         }
     }
@@ -86,7 +88,7 @@ internal sealed class FramePace
 
     /// <summary>Gets when the next frame is due that something has asked for. A frame that comes between moves it.</summary>
     public TimeSpan GetNext(TimeSpan requested)
-        => _lateSince is not null ? _retryAt : Max(Max(requested, _next), _last is { } last ? last + Interval : requested);
+        => _lateSince is not null ? Max(_retryAt, _next) : Max(Max(requested, _next), _last is { } last ? last + Interval : requested);
 
     /// <summary>Begins a frame that was due at a time. After a long pause the rhythm starts again.</summary>
     /// <returns>When the frame begins in the rhythm.</returns>
