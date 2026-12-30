@@ -37,6 +37,10 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
             {
                 isDefault = EqualityComparer<T>.Default.Equals(current, start);
                 defaultText = text.Format(start);
+                if (start is string words && sources.QuotesSecret(words))
+                {
+                    (isDefault, defaultText) = (null, null);
+                }
             }
         }
         catch (Exception exception)

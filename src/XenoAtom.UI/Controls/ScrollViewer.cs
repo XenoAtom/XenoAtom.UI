@@ -36,7 +36,6 @@ public sealed partial class ScrollViewer : Control
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
-        Directions = ScrollDirections.Vertical;
     }
 
     /// <summary>Initializes a new instance of the <see cref="ScrollViewer"/> class that scrolls up and down.</summary>
@@ -77,7 +76,7 @@ public sealed partial class ScrollViewer : Control
 
     /// <summary>Gets or sets in which directions it scrolls. By default up and down.</summary>
     [Bindable]
-    public partial ScrollDirections Directions { get; set; }
+    public partial ScrollDirections Directions { get; set; } = ScrollDirections.Vertical;
 
     /// <summary>
     /// Gets or sets how far the content is scrolled. This is where it goes: a wheel changes it once for each step, and the picture gets there a moment later.

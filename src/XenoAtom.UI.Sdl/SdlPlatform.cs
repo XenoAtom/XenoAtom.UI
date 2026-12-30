@@ -153,7 +153,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public void Wait(bool mayBlock)
     {
         var isWoken = TakeWake();
-        if (mayBlock && !isWoken)
+        if (mayBlock && !isWoken && !(_windows.Count > 0 && Volatile.Read(ref _isAskedToEnd) != 0))
         {
             WaitForEvent();
         }
@@ -361,14 +361,22 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
+    /// <summary>Gets or sets whether the thread of the app answers. The thread of the windows says so, and signals come on others.</summary>
+    public bool IsResponding
+    {
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    } = true;
+
     /// <summary>
     /// Somebody wants the program to end: a script, a service manager, or Ctrl+C in a terminal. The windows close as with a command of the system, so they can
-    /// ask whether to save. A second signal before the thread of the windows has taken the first one ends the program at once, because that thread hangs.
+    /// ask whether to save. When the thread of the app hangs, nobody would answer, and the system ends the program at once. It also does with a second signal before
+    /// the thread of the windows has taken the first one, because then that one hangs.
     /// </summary>
     /// <remarks>It comes on a thread of its own.</remarks>
     internal void HandleSignal(PosixSignalContext context)
     {
-        if (Interlocked.Exchange(ref _isAskedToEnd, 1) == 0)
+        if (IsResponding && Interlocked.Exchange(ref _isAskedToEnd, 1) == 0)
         {
             context.Cancel = true;
             Wake();

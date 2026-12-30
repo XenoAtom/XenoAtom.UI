@@ -65,6 +65,31 @@ public sealed partial class VulkanTests
     }
 
     [TestMethod]
+    public void WindowsAtRest_TakeAllRoomForTimes_AndNothingGrows()
+    {
+        // The renderer keeps the room of a frame until its window draws the next one.
+        using var graphics = CreateGraphics();
+        RequireGpuTimes(graphics);
+        var resting = Enumerable.Range(0, 16).Select(_ => new FakeWindow(graphics)).ToList();
+        foreach (var window in resting)
+        {
+            window.Meter.IsOn = true;
+            window.Present();
+        }
+
+        using var busy = new FakeWindow(graphics);
+        busy.Meter.IsOn = true;
+        for (var i = 0; i < 100; i++)
+        {
+            busy.Color = Color.Parse(i % 2 == 0 ? "#ff0000" : "#00ff00");
+            busy.Present();
+        }
+
+        Assert.AreEqual(64, graphics.Meter.PendingCount);
+        resting.ForEach(static window => window.Dispose());
+    }
+
+    [TestMethod]
     public void Meter_GoesOnAfterALostDevice()
     {
         using var graphics = CreateGraphics();

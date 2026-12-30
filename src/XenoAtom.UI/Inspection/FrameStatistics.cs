@@ -67,7 +67,10 @@ public readonly record struct FrameStatistics
     /// </summary>
     public TimeDistribution? GpuTime { get; init; }
 
-    /// <summary>Gets what the renderer did for the frames of this time together, or <see langword="null"/> when the window system does not tell it.</summary>
+    /// <summary>
+    /// Gets what the renderer did for the frames of this time together, or <see langword="null"/> when the window system does not tell it. When a frame of the app also has another picture
+    /// of the overlay, that is in it.
+    /// </summary>
     public DrawStatistics? Drawings { get; init; }
 
     /// <summary>

@@ -642,7 +642,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var isMoving = MoveTo(scene, frameTime);
             scene.DrawTo(_frame);
             isMoving |= _look.DrawTo(_frame, _clock.Time);
-            (_isStale, _hasNews) = (false, false);
+            var isFrameOfApp = _isFrameOfApp;
+
+            // What asks for a frame from here on wants another one than this.
+            (_isStale, _hasNews, _isFrameOfApp) = (false, false, false);
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
             var time = _clock.Time;
             if (frames is not null && !_hasAskedInterval)
@@ -667,7 +670,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
-                WantsShown = canTellShown && (isAwaited || frames is not null),
+                WantsShown = canTellShown && (isAwaited || (frames is not null && isFrameOfApp)),
                 Parts = GetParts(scene),
             });
             if (frames?.EndFrame(result) == true && result == PresentResult.Shown)
@@ -682,7 +685,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _shownOverlay, _isFrameOfApp) = (scene.Number, scene.OverlayVersion, false);
+                (_shownScene, _shownOverlay) = (scene.Number, scene.OverlayVersion);
                 scene.MarkShown();
                 _look.MarkShown();
 
@@ -705,6 +708,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 }
 
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
+                _isFrameOfApp |= isFrameOfApp;
                 _isScrolled = hasMoved || isMoving;
                 Motions.Restore(_clock);
             }
