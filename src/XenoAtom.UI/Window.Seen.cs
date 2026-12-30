@@ -14,6 +14,9 @@ public partial class Window
     // Null for a window without a question that matters, so the others do not pay for it.
     private List<SeenWatch>? _watches;
 
+    // Set with the first watch, so that an application without one does not contain the semantic tree.
+    private Func<ImmutableArray<UINode>>? _getContent;
+
     /// <summary>Gets when the person has done what is handled now, or <see langword="null"/> when nothing is, or a program has done it.</summary>
     internal TimeSpan? PersonActedAt { get; set; }
 
@@ -28,6 +31,7 @@ public partial class Window
         VerifyAccess();
         var watch = new SeenWatch(this);
         (_watches ??= []).Add(watch);
+        _getContent ??= GetContent;
         if (Application is not null)
         {
             watch.OnAttention(IsAttentive, Now);
@@ -67,7 +71,7 @@ public partial class Window
             return;
         }
 
-        var content = GetContent();
+        var content = _getContent!();
         var isNew = false;
         foreach (var watch in watches)
         {
