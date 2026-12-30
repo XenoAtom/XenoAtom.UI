@@ -1,0 +1,99 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.CompilerServices;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>The code of <c>doc/values.md</c>. It compiles, and does what the page says.</summary>
+[TestClass]
+public sealed class ValuesPageTests
+{
+    [TestMethod]
+    public void Settings()
+    {
+        var keepsLog = new State<bool>(false);
+        var isShared = new State<bool>(true);
+        var isFollowing = new State<bool>(true);
+
+        var settings = new VStack(
+            new CheckBox("Keep a full log").IsOn(keepsLog),
+            new Switch("Share with this network", "Others see this computer").IsOn(isShared).HorizontalAlignment(HorizontalAlignment.Stretch),
+            new ToggleButton("Follow").IsOn(isFollowing));
+
+        using var app = TestApplication.Show(settings);
+        app.Find(Role.CheckBox, "Keep a full log").Click();
+        app.Find(Role.Switch, "Share with this network").Click();
+        Assert.IsTrue(keepsLog.Value);
+        Assert.IsFalse(isShared.Value);
+    }
+
+    [TestMethod]
+    public void AllServices()
+    {
+        State<bool>[] services = [new(true), new(false), new(false)];
+        var all = new CheckBox("All services")
+            .IsOn(() => services.All(static service => service.Value))
+            .IsMixed(() => services.Any(static service => service.Value) && !services.All(static service => service.Value));
+        all.Toggled += (_, _) =>
+        {
+            var isOn = !services.All(static service => service.Value);
+            foreach (var service in services)
+            {
+                service.Value = isOn;
+            }
+        };
+
+        using var app = TestApplication.Show(all);
+        var box = app.Find(Role.CheckBox, "All services");
+        Assert.AreEqual(SemanticToggle.Mixed, box.Node.Toggle);
+        box.Click();
+        Assert.AreEqual(SemanticToggle.On, box.Node.Toggle);
+        box.Click();
+        Assert.AreEqual(SemanticToggle.Off, box.Node.Toggle);
+    }
+
+    private enum Update
+    {
+        AtNight,
+        Ask,
+        Never,
+    }
+
+    [TestMethod]
+    public void Updates()
+    {
+        var update = new State<Update>(Update.Ask);
+
+        var updates = new RadioGroup<Update>(update,
+            new RadioButton<Update>(Update.AtNight, "Install at night", "When nobody uses the computer"),
+            new RadioButton<Update>(Update.Ask, "Ask me", "A message, never in the middle of work"),
+            new RadioButton<Update>(Update.Never, "Never")) { Spacing = 8, Name = "Updates" };
+
+        using var app = TestApplication.Show(updates);
+        app.PressKey(Input.Key.Tab);
+        app.PressKey(Input.Key.Down);
+        Assert.AreEqual(Update.Never, update.Value);
+    }
+
+    [TestMethod]
+    public void Page_HasThisCode()
+    {
+        var code = Squeeze(File.ReadAllText(GetPath()));
+        var page = File.ReadAllText(Path.Combine(Path.GetDirectoryName(GetPath())!, "..", "..", "doc", "values.md"));
+        var samples = page.Split("```csharp").Skip(1).Select(static part => part[..part.IndexOf("```", StringComparison.Ordinal)]).ToArray();
+        Assert.IsNotEmpty(samples);
+        foreach (var sample in samples)
+        {
+            Assert.Contains(Squeeze(sample), code, StringComparison.Ordinal, sample);
+        }
+
+        static string Squeeze(string text) => string.Concat(text.Where(static character => !char.IsWhiteSpace(character)));
+
+        static string GetPath([CallerFilePath] string path = "") => path;
+    }
+}

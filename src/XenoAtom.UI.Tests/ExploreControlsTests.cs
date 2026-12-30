@@ -37,6 +37,7 @@ public sealed class ExploreControlsTests
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
         var log = new TextBlock();
+        var isOn = new State<bool>(false);
         var owner = new Button("Popup").Tooltip("Opens something");
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
@@ -65,6 +66,8 @@ public sealed class ExploreControlsTests
                 new PasswordBox { Name = "Password" },
                 new TextBlock(() => $"Count {count.Value}") { IsSelectable = true },
                 log,
+                new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },
+                new RadioGroup<int>(count, new RadioButton<int>(1, "One"), new If(() => isOn.Value, static () => new RadioButton<int>(2, "Two", "Comes and goes")), new HStack(new RadioButton<int>(3, "Three"), new TextBox { Name = "Of three" })),
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {
                     if (rows.Count > 0)

@@ -3,10 +3,20 @@
 # another program with the clipboard, and an input method for Chinese.
 set -euo pipefail
 sudo=$([ "$(id -u)" = 0 ] || echo sudo)
-$sudo apt-get update -q
-$sudo apt-get install -yq --no-install-recommends \
-  xvfb x11-utils x11-xserver-utils openbox picom hsetroot xsettingsd procps xdotool wmctrl imagemagick weston \
-  mesa-vulkan-drivers libvulkan1 \
-  libxkbcommon0 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxext6 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+packages=(
+  xvfb x11-utils x11-xserver-utils openbox picom hsetroot xsettingsd procps xdotool wmctrl imagemagick weston
+  mesa-vulkan-drivers libvulkan1
+  libxkbcommon0 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxext6 libwayland-client0 libwayland-cursor0 libwayland-egl1
   ibus ibus-libpinyin dbus locales fonts-noto-cjk xclip
+)
+
+# The first mirror of the computers of GitHub is sometimes so slow that ten minutes are not enough for what takes 40 seconds. apt changes to the next one
+# only after an error, so this does it after two minutes.
+mirrors=/etc/apt/apt-mirrors.txt
+if ! { $sudo timeout 60 apt-get update -q && $sudo timeout 120 apt-get install -yq --no-install-recommends --download-only "${packages[@]}"; }; then
+  if [ -f $mirrors ] && grep -qv azure $mirrors; then $sudo sed -i /azure/d $mirrors; fi
+  $sudo apt-get update -q
+fi
+
+$sudo apt-get install -yq --no-install-recommends "${packages[@]}"
 $sudo localedef -i en_US -f UTF-8 en_US.UTF-8

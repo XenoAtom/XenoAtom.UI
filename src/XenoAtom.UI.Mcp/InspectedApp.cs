@@ -18,6 +18,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 {
     // A message has at most 64 KiB.
     private const int MaxPageBytes = 52 * 1024;
+    private const int MaxNodeBytes = 45 * 1024;
     private const int MaxTextLength = 400;
     private const int MaxLineLength = 1500;
     private const int MaxValueLength = 1500;
@@ -61,7 +62,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var size = 0;
         for (var i = query.Skip; i < tree.Nodes.Length; i++)
         {
-            var node = CreateInfo(tree.Nodes[i]);
+            var node = query.HasSemantics ? CreateWholeInfo(tree.Nodes[i]) : CreateInfo(tree.Nodes[i]);
             size += GetSize(node);
             if (nodes.Count > 0 && size > MaxPageBytes)
             {
@@ -71,7 +72,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             nodes.Add(node);
         }
 
-        return new NodePage(Keep(query.Snapshot, tree, isLast: query.Skip + nodes.Count >= tree.Nodes.Length), tree.Scene, nodes, tree.Nodes.Length, tree.Omitted);
+        return new NodePage(Keep(query.Snapshot, tree, isLast: query.Skip + nodes.Count >= tree.Nodes.Length), tree.Scene, nodes, tree.Nodes.Length, tree.Omitted,
+            query is { HasSemantics: true, Skip: 0 } ? tree.Windows : null);
     }
 
     private static Tree ReadTree(AppInspector inspector, TreeQuery query)
@@ -82,9 +84,69 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             Tree = query.IsVisual || filter is { NeedsVisualTree: true } ? SnapshotTree.Visual : SnapshotTree.Semantic,
             Target = query.Root is null ? default : Resolve(inspector, query.Root),
             MaxNodes = query.MaxNodes,
-            MaxTextLength = filter is null ? MaxTextLength : WholeText,
+            MaxTextLength = filter is null && !query.HasSemantics ? MaxTextLength : WholeText,
         });
-        return new Tree(filter is null ? snapshot.Nodes : [.. snapshot.Nodes.Where(node => Matches(filter, node))], GetScene(snapshot), snapshot.OmittedVisuals);
+        return new Tree(filter is null ? snapshot.Nodes : [.. snapshot.Nodes.Where(node => Matches(filter, node))], GetScene(snapshot), snapshot.OmittedVisuals, CreateWindows(snapshot));
+    }
+
+    private static WindowInfo[] CreateWindows(UISnapshot snapshot)
+        => [.. snapshot.Windows.Select(static window => new WindowInfo(window.Target.ToString(), window.Scene, window.Size.Width, window.Size.Height, window.Scale, window.IsActive, GetText(window.Focus)))];
+
+    public Task<ProbeResult> ProbeAsync(ProbeRequest request, CancellationToken cancellationToken = default) => CallAsync(
+        inspector =>
+        {
+            var window = FindWindow(inspector, request.Node);
+            var visual = request.Place is { } place ? SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y))
+                : request is { Node: { } node, IsFocused: false } ? inspector.GetVisual(Resolve(inspector, node))
+                : window.FocusedVisual;
+            if (visual is null)
+            {
+                return new ProbeResult(WindowState: window.State.ToString());
+            }
+
+            // The visuals under the pointer are around each other, and the inner one comes later in the tree.
+            var over = default(NodeRef);
+            foreach (var other in inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = inspector.GetNode(window), MaxNodes = AllNodes, MaxTextLength = 1 }).Nodes)
+            {
+                if (inspector.GetVisual(other.Target) is { IsHovered: true })
+                {
+                    over = other.Target;
+                }
+            }
+
+            return new ProbeResult(
+                inspector.GetNode(visual).ToString(),
+                visual.IsEffectivelyVisible,
+                visual.IsEffectivelyEnabled,
+                visual.IsHovered,
+                GetText(over),
+                window.State.ToString(),
+                request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null);
+        },
+        cancellationToken);
+
+    /// <summary>Finds out how a test finds a visual. What is at a place can be a part of a control, such as the label of a button, and then the control counts.</summary>
+    private static NodeLocator CreateLocator(AppInspector inspector, Visual visual, bool isAround)
+    {
+        var isSecret = SnapshotBuilder.IsSecret(visual);
+        var snapshot = inspector.Capture(new SnapshotOptions { MaxNodes = AllNodes, MaxTextLength = WholeText });
+        UINode? found = null;
+        for (var current = visual; current is not null && found is null; current = isAround ? current.Parent : null)
+        {
+            var target = inspector.GetNode(current);
+            found = snapshot.Nodes.Where(node => node.Target == target).Select(static node => (UINode?)node).FirstOrDefault();
+        }
+
+        var id = found is { } semantic ? semantic.Id : visual.Id;
+        id = id is null || id.Length > MaxTextLength || inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = AllNodes, MaxTextLength = 1 }).DuplicateIds.Contains(id) ? null : id;
+        if (found is not { } known)
+        {
+            return new NodeLocator(nameof(Role.None), Name: null, id, Index: 0, Count: 0, isSecret);
+        }
+
+        var name = known.Name is { Length: <= MaxTextLength } ? known.Name : null;
+        var same = snapshot.Nodes.Where(node => node.Role == known.Role && (name is null || node.Name == name)).Select(static node => node.Target).ToList();
+        return new NodeLocator(known.Role.ToString(), name, id, same.IndexOf(known.Target), same.Count, isSecret);
     }
 
     public Task<PickResult> PickAsync(PickRequest request, CancellationToken cancellationToken = default)
@@ -791,7 +853,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         return result.Status switch
         {
             PictureStatus.Ready => (result, result.Bitmap!.Encode(new PngEncodeOptions()), window),
-            PictureStatus.NotVisible => throw new JsonRpcException(InspectedAppErrors.Refused, "Nothing of it can be seen: it is hidden, outside of the window, or cut off by something around it. Take a picture of the window, or look at its bounds."),
+            PictureStatus.NotVisible => throw new JsonRpcException(InspectedAppErrors.NotVisible, "Nothing of it can be seen: it is hidden, outside of the window, or cut off by something around it. Take a picture of the window, or look at its bounds."),
             PictureStatus.Gone => throw CreateGone(request.Node ?? "the window"),
             _ => throw new JsonRpcException(InspectedAppErrors.NotReady, "The window has not drawn anything yet. Ask again."),
         };
@@ -800,9 +862,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     /// <summary>A picture that would have too many pixels gets a smaller scale.</summary>
     private static PictureRequest CreatePictureRequest(AppInspector inspector, CaptureRequest request)
     {
-        if (!double.IsFinite(request.Scale))
+        if (!double.IsFinite(request.Scale) || request.Padding is not (null or >= 0 and <= 10_000))
         {
-            throw new JsonRpcException(InspectedAppErrors.Refused, "The scale must be a finite number.");
+            throw new JsonRpcException(InspectedAppErrors.Refused, "The scale must be a finite number, and the padding one from 0 to 10000.");
         }
 
         var target = request.Node is null ? default : Resolve(inspector, request.Node);
@@ -820,8 +882,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         else if (!target.IsNone && snapshot.Nodes.Length > 0)
         {
-            var bounds = snapshot.Nodes[0].Bounds;
-            size = new SizeF64(Math.Min(size.Width, bounds.Width + (2 * PictureRequest.DefaultPadding)), Math.Min(size.Height, bounds.Height + (2 * PictureRequest.DefaultPadding)));
+            var (bounds, padding) = (snapshot.Nodes[0].Bounds, request.Padding ?? PictureRequest.DefaultPadding);
+            size = new SizeF64(Math.Min(size.Width, bounds.Width + (2 * padding)), Math.Min(size.Height, bounds.Height + (2 * padding)));
         }
 
         var scale = request.Scale == 0 ? window.Scale : request.Scale;
@@ -837,6 +899,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             Target = target.IsNone ? window.Target : target,
             Region = request.Region is { } part ? RectF64.FromSize(part.X, part.Y, part.Width, part.Height) : null,
+            Padding = request.Padding,
             Scale = scale,
             ShowNumbers = request.ShowNumbers,
         };
@@ -892,7 +955,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             // Nothing may say now that it was not done.
             return exception.Code switch
             {
-                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0),
+                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0, HasEnded: true),
                 InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown
                     => throw new JsonRpcException(InspectedAppErrors.Unknown, "It was done, but then the UI thread of the app did not answer any more: a handler works or hangs."),
                 _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
@@ -1155,10 +1218,60 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         Cut(node.Name, MaxTextLength),
         Cut(node.Value, MaxTextLength));
 
+    /// <summary>Creates a node for a program. It has at most <see cref="MaxNodeBytes"/> of text, and the value comes last because it is the longest one.</summary>
+    private static NodeInfo CreateWholeInfo(UINode node)
+    {
+        var rest = MaxNodeBytes;
+        var (id, name, help, error, value) = (Fit(node.Id), Fit(node.Name), Fit(node.Help), Fit(node.Error), Fit(node.Value));
+        return new NodeInfo(
+            node.Target.ToString(),
+            node.Parent,
+            node.Number,
+            node.Type,
+            node.Role.ToString(),
+            CreateBox(node.Bounds),
+            "",
+            node.Actions == SemanticActions.None ? "" : node.Actions.ToString(),
+            id,
+            name,
+            value,
+            new NodeSemantics(
+                node.States == SemanticStates.None ? null : node.States.ToString(),
+                node.Toggle == SemanticToggle.None ? null : node.Toggle.ToString(),
+                node.IsVisible,
+                node.IsSecret,
+                node.IsCut,
+                node.Range is { } range ? new SemanticRange(GetNumber(range.Value), GetNumber(range.Minimum), GetNumber(range.Maximum), GetNumber(range.Step)) : null,
+                node.Selection,
+                node.Position,
+                node.ItemCount,
+                help,
+                error,
+                GetText(node.LabeledBy)));
+
+        string? Fit(string? text)
+        {
+            if (text is null)
+            {
+                return null;
+            }
+
+            // A character has at most six bytes.
+            if (GetSize(text) > rest)
+            {
+                text = Cut(text, Math.Max(1, rest / 6))!;
+            }
+
+            rest = Math.Max(0, rest - GetSize(text));
+            return text;
+        }
+    }
+
     private static string CreateLine(UINode node) => Cut(node.ToString(), MaxLineLength)!;
 
     private static int GetSize(NodeInfo node)
-        => 300 + GetSize(node.Type) + GetSize(node.Line) + GetSize(node.Actions) + GetSize(node.Id) + GetSize(node.Name) + GetSize(node.Value);
+        => 300 + GetSize(node.Type) + GetSize(node.Line) + GetSize(node.Actions) + GetSize(node.Id) + GetSize(node.Name) + GetSize(node.Value)
+            + (node.Semantics is { } semantics ? 300 + GetSize(semantics.Help) + GetSize(semantics.Error) : 0);
 
     /// <summary>Gets the bytes of a text in JSON, or a few more: a character that is escaped needs six.</summary>
     private static int GetSize(string? text)
@@ -1214,7 +1327,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private static JsonRpcException CreateEnded() => new(JsonRpcErrorCodes.Unavailable, "The app has ended.");
 
-    private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted);
+    private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows);
 
     private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands);
 

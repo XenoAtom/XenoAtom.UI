@@ -16,9 +16,7 @@ public class DraftButton : ControlRenderer<Button>
     public override SizeHints Measure(Button control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var height = context.Style(static (ButtonStyle style) => style.Height) ?? context.Sizes.Control;
-        var side = control.GetSidePadding(context.Sizes) + (control.Kind == ButtonKind.Primary ? 8 : 0);
-        return context.Content(control, new InsetsF64(side, 0), TextKind.Numeric).AtLeast(context.RoundUp(new SizeF64(height, Math.Max(height, context.MinSize.Height)))) with { ShrinkX = 0 };
+        return KeyShape.Measure(control, context, KeyShape.GetSidePadding(control.Content, context.Sizes) + (control.Kind == ButtonKind.Primary ? 8 : 0), TextKind.Numeric);
     }
 
     /// <inheritdoc/>

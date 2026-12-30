@@ -114,9 +114,6 @@ public sealed partial class Button : Pressable
         return command.Bind.Icon.Peek() is null ? throw new ArgumentException($"The command \"{command}\" has no icon.", nameof(command)) : new Button(command, isIconOnly: true);
     }
 
-    /// <summary>Gets the space at both sides of what is on it. With nothing but an icon, it is a square.</summary>
-    internal double GetSidePadding(ThemeSizes sizes) => Content is Icon ? 0 : sizes.ControlPadding;
-
     /// <inheritdoc/>
     protected override bool TakesEnter => true;
 
