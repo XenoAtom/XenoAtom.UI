@@ -59,6 +59,15 @@ public sealed class TitleClicksTests
         Assert.IsFalse(Click(1300));
     }
 
+    [TestMethod]
+    public void FirstPressThatMovesTheWindow_IsNoFirstClick()
+    {
+        Press(1000, 100);
+        Assert.IsFalse(_clicks.Release(At(150)));
+        Assert.IsFalse(Click(1300, 100));
+        Assert.IsTrue(Click(1400, 100));
+    }
+
     private static SDL_Point At(int x) => new() { x = x, y = 10 };
 
     private bool Press(int time, int x = 20, bool isOnTitle = true) => _clicks.Press(TimeSpan.FromMilliseconds(time), At(x), isOnTitle);

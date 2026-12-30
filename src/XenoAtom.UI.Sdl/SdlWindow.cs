@@ -401,14 +401,14 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN or SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-                if (_self.IsAllocated && SDL_GetCurrentVideoDriver() == "cocoa" && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
+                if (_self.IsAllocated && _platform.IsCocoa && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
                 {
                     // SDL gives the window its own style again.
                     ApplyMacFrame();
                 }
 
-                // SDL asks for the plain corners of a whole display, and then for those that Windows chooses.
-                _windowsFrame?.AskForEdges();
+                // SDL has asked for the corners of its own, and does not know the shadow.
+                _windowsFrame?.AskForEdges(isFullScreen: e.type == SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
                 UpdateMetrics();
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_HIT_TEST:
@@ -566,8 +566,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
         var scale = 1 / UnitsPerPoint;
         // SDL refuses a minimum above the last maximum.
         SDL_SetWindowMaximumSize(_handle, 0, 0);
-        SDL_SetWindowMinimumSize(_handle, Convert(request.MinSize.Width), Convert(request.MinSize.Height));
-        SDL_SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
+        var least = GetLeastSize(request);
+        SDL_SetWindowMinimumSize(_handle, Convert(least.Width), Convert(least.Height));
+        var (width, height) = (Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
+        if (width > 0 || height > 0)
+        {
+            // On Windows SDL forgets the limit of one side when the other one has none, and X11 takes 0 for a limit.
+            const int NoLimit = ushort.MaxValue;
+            SDL_SetWindowMaximumSize(_handle, width > 0 ? width : NoLimit, height > 0 ? height : NoLimit);
+        }
+
+        _windowsFrame?.UpdateStyle();
 
         int Convert(double length) => length > 0 ? (int)Math.Min(Math.Round(length * scale), int.MaxValue) : 0;
     }
@@ -658,7 +667,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         return Math.Abs(wanted.Width - points.Width) > 1 || Math.Abs(wanted.Height - points.Height) > 1 ? wanted : null;
     }
 
-    private WindowMetrics GetMetrics()
+    /// <summary>Reads the size and what belongs to it. Each frame does it, so it allocates nothing.</summary>
+    internal WindowMetrics GetMetrics()
     {
         SdlException.Check(SDL_GetWindowSizeInPixels(_handle, out var width, out var height));
         var scale = Scale;

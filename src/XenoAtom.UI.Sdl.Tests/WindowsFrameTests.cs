@@ -20,12 +20,24 @@ public sealed class WindowsFrameTests
         Assert.AreEqual(16, sizeof(Margins));
         Assert.AreEqual(16, sizeof(Rect));
         Assert.AreEqual(40, sizeof(DisplayInfo));
-        Assert.AreEqual(48, sizeof(BarRequest));
-        Assert.AreEqual(24, sizeof(TrackRequest));
+        var isLong = nint.Size == 8;
+        Assert.AreEqual(isLong ? 48 : 36, sizeof(BarRequest));
+        Assert.AreEqual(isLong ? 24 : 16, sizeof(TrackRequest));
         var bar = default(BarRequest);
-        Assert.AreEqual(24, (int)((byte*)&bar.Bounds - (byte*)&bar));
-        Assert.AreEqual(40, (int)((byte*)&bar.Value - (byte*)&bar));
+        Assert.AreEqual(isLong ? 24 : 16, (int)((byte*)&bar.Bounds - (byte*)&bar));
+        Assert.AreEqual(isLong ? 40 : 32, (int)((byte*)&bar.Value - (byte*)&bar));
     }
+
+    /// <summary>WS_MAXIMIZEBOX is 0x10000, WS_MINIMIZEBOX 0x20000, WS_THICKFRAME 0x40000 and WS_MAXIMIZE 0x1000000.</summary>
+    [TestMethod]
+    [DataRow(0x70000u, true, true, 0x70000u)]
+    [DataRow(0x70000u, false, true, 0x60000u)]
+    [DataRow(0x70000u, true, false, 0x50000u)]
+    [DataRow(0x60000u, true, true, 0x70000u)]
+    [DataRow(0x20000u, true, true, 0x20000u)]
+    [DataRow(0x1070000u, false, true, 0x1070000u)]
+    public void Style_HasOnlyWhatTheWindowCanDo(uint style, bool canBeLarge, bool canBeSmall, uint expected)
+        => Assert.AreEqual(expected, GetStyle(style, canBeLarge, canBeSmall));
 
     [TestMethod]
     public void Click_IsOneOfTheApplication()
@@ -62,6 +74,14 @@ public sealed class WindowsFrameTests
             // The button of the mouse was released in the content, and comes back later.
             (NcMouseMove, MaximizeButton, Steps.Move | Steps.Track),
             (NcLeftUp, MaximizeButton, Steps.Take));
+
+    /// <summary>Another button of the application can come below a pointer that does not move.</summary>
+    [TestMethod]
+    public void ReleaseOverAnotherPart_IsNoClick_AndEndsThePress()
+        => Verify(
+            (NcLeftDown, MaximizeButton, Steps.Press | Steps.Take | Steps.Track),
+            (NcLeftUp, Caption, Steps.ReleaseOutside | Steps.Leave),
+            (NcLeftUp, Caption, Steps.None));
 
     [TestMethod]
     public void PressWithoutAMove_IsAlsoTracked()

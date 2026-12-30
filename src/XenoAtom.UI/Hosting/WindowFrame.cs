@@ -42,6 +42,7 @@ public enum WindowPart
     /// <summary>
     /// The title, with which the user moves the window. The system takes the pointer there, so for a press the platform sends <see cref="Input.InputEventKind.PointerPressed"/>
     /// and <see cref="Input.InputEventKind.PointerCanceled"/> right after it. So a press on the title closes an open menu, as one beside it does.
+    /// A platform that cannot do it has <see cref="PlatformFeatures.SilentTitle"/>.
     /// </summary>
     Title,
 
