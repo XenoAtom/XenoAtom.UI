@@ -18,6 +18,7 @@ public sealed class FileServiceTests
         Assert.AreSame(Icons.Image, FileIcons.Get("holiday.JPG"));
         Assert.AreSame(Icons.Code, FileIcons.Get("/src.old/Program.cs"));
         Assert.AreSame(Icons.Archive, FileIcons.Get("a.tar.gz"));
+        Assert.AreSame(Icons.Display, FileIcons.Get("talk.pptx"));
         foreach (var name in new[] { "", ".", "README", "a.", "folder.zip/file", "a.unknown", "a." + new string('x', 300), ".gitignore" })
         {
             Assert.AreSame(Icons.File, FileIcons.Get(name), name);
