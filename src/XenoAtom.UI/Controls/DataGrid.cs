@@ -298,7 +298,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <inheritdoc/>
     string? IDataGrid.GetCurrentCellText(DataGridRow row)
         => _columns.Current is DataGridColumn<T> column && _columns.Places?.IndexOf(column) >= 0 && row.ScrolledPart is DataGridCells<T> cells
-            ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}"
+            ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}{(column.GetDetail(cells.Item) is { Length: > 0 } detail ? $", {detail}" : "")}"
             : null;
 
     /// <inheritdoc/>
@@ -571,6 +571,11 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             if (((DataGridColumn<T>)place.Column).GetText(item, words) is { Length: > 0 } cell)
             {
                 text.Append(text.Length > 0 ? ", " : "").Append(cell);
+            }
+
+            if (((DataGridColumn<T>)place.Column).GetDetail(item) is { Length: > 0 } detail)
+            {
+                text.Append(text.Length > 0 ? ", " : "").Append(detail);
             }
         }
 

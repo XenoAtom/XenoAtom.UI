@@ -53,6 +53,39 @@ public readonly ref struct DataGridCell
         }
     }
 
+    /// <summary>Writes a text with a second line below it that says more about it. The second line is quiet, and is only there in a row that has room for both.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="color">The color, or <see cref="ThemeColor.Inherited"/> for the usual one.</param>
+    /// <param name="kind">The style of the text.</param>
+    /// <param name="detail">The second line. When it is empty, the text is in the middle of the row.</param>
+    public void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind, ReadOnlySpan<char> detail)
+    {
+        if (_renderer is null)
+        {
+            _cells.AddText(text, kind, detail);
+        }
+        else
+        {
+            _cells.DrawText(_context, text, kind, color, detail);
+        }
+    }
+
+    /// <summary>Draws something of a fixed size, such as a small picture. It is in the middle of the row, and what comes next is beside it.</summary>
+    /// <typeparam name="TState">What the function needs.</typeparam>
+    /// <param name="size">The size.</param>
+    /// <param name="state">What the function gets. So it can be a static one, and costs no memory for each cell.</param>
+    /// <param name="draw">Draws it into a place of this size.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="draw"/> is <see langword="null"/>.</exception>
+    public void Drawing<TState>(SizeF64 size, TState state, DataGridDrawing<TState> draw)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        var place = _cells.Take(size.Width, size.Height, DataGridCells.LampGap);
+        if (_renderer is not null)
+        {
+            draw(_context, place, state);
+        }
+    }
+
     /// <summary>Writes a number with digits of one width.</summary>
     /// <param name="text">The number.</param>
     /// <param name="unit">The unit after it, or <see langword="null"/>. It is the same in all cells of the column.</param>
@@ -102,3 +135,10 @@ public readonly ref struct DataGridCell
         _renderer?.DrawCheck(_cells, _context, place, isOn, canChange);
     }
 }
+
+/// <summary>Draws a part of a cell. See <see cref="DataGridCell.Drawing{TState}"/>.</summary>
+/// <typeparam name="TState">What the function needs.</typeparam>
+/// <param name="context">What it draws with.</param>
+/// <param name="place">Where it draws.</param>
+/// <param name="state">What it needs.</param>
+public delegate void DataGridDrawing<in TState>(DrawContext context, RectF64 place, TState state);

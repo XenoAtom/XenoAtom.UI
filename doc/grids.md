@@ -27,13 +27,13 @@ A `DataGrid` is a [list](lists.md) with columns. The keys, the selection, `Filte
 
 | Column | A cell shows |
 | :--- | :--- |
-| `TextColumn<T>` | A text in one line. `Color`, `Icon` and `Lamp` go by the item |
+| `TextColumn<T>` | A text in one line. `Color`, `Icon` and `Lamp` go by the item. `Detail` is a quiet second line below it, for a grid whose `RowHeight` has room for both |
 | `NumberColumn<T, TValue>` | A number at the right side, with `Format` and `Unit`. One for which `HasValue` says no is a dash |
 | `CheckColumn<T>` | A check box. A press on it writes at once |
 | `LampColumn<T>` | A lamp and a word |
 | `VisualColumn<T>` | Any visual, such as a button or a progress bar |
 
-- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets.
+- **The grid draws the cells itself.** Only a cell of a `VisualColumn` has a visual, and the one in which somebody writes. So take a `VisualColumn` only for what the others cannot do. For another look, make a class from `DataGridColumn<T>` and draw with the `DataGridCell` that its `Show` gets: texts, icons, and with `Drawing` anything of a fixed size, such as a small picture.
 - **The functions of a column run for each picture and each comparison.** Give them a text that is there already. One that is put together each time costs memory with each scroll, and makes a sort three times slower.
 - **A value that never rests** can be a `State<T>` in the item: `static s => s.Load.Value`. When it changes, the grid draws only this row again.
 

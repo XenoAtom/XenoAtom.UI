@@ -30,6 +30,16 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     public Func<T, IconData?>? Icon { get; init; }
 
     /// <summary>
+    /// Gets what gets a second line below the text, or <see langword="null"/> without one. It is quiet and says more about the item, such as the kind of a file. Give the grid a
+    /// <see cref="ItemsView.RowHeight"/> with room for both, because a lower row shows only the text. A screen reader reads it after the text.
+    /// </summary>
+    public Func<T, string?>? Detail { get; init; }
+
+    /// <summary>Gets the style of the text.</summary>
+    [System.ComponentModel.DefaultValue(TextKind.Body)]
+    public TextKind Kind { get; init; } = TextKind.Body;
+
+    /// <summary>
     /// Gets how many characters of a text are selected when somebody begins to write in its cell, or <see langword="null"/> for all of them. The name of a file keeps its ending with
     /// <c>static (_, name) => Path.GetFileNameWithoutExtension(name).Length</c>.
     /// </summary>
@@ -53,7 +63,7 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
             cell.Icon(icon, color);
         }
 
-        cell.Text(Get(item), color);
+        cell.Text(Get(item), color, Kind, Detail?.Invoke(item));
     }
 
     /// <inheritdoc/>
@@ -68,6 +78,9 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
 
     /// <inheritdoc/>
     protected internal override string GetText(T item) => Get(item);
+
+    /// <inheritdoc/>
+    internal override string? GetDetail(T item) => Detail?.Invoke(item);
 
     /// <inheritdoc/>
     internal override Comparison<T> GetOrder(CultureInfo language)
