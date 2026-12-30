@@ -7,12 +7,12 @@ using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
-/// <summary>A text with the steps that have made it.</summary>
+/// <summary>The text of a field, with the steps that have made it. It is for short texts: each change goes through all of its pieces.</summary>
 /// <remarks>
 /// A step remembers the pieces that have left the text, and no text. So a key allocates nothing until a list has to grow. All that was ever written since
 /// <see cref="Load(string)"/> stays in memory.
 /// </remarks>
-internal sealed class TextDocument : EditorText
+internal sealed class FieldDocument : EditorText
 {
     /// <summary>Somebody who has stopped for this long begins something new.</summary>
     internal static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(1);
@@ -31,11 +31,11 @@ internal sealed class TextDocument : EditorText
     // The text as a string, until it changes.
     private string? _string = "";
 
-    public TextDocument()
+    public FieldDocument()
     {
     }
 
-    public TextDocument(string text) => Load(text);
+    public FieldDocument(string text) => Load(text);
 
     public override int Length => _table.Length;
 

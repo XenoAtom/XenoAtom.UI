@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Tests;
 
 /// <summary>The text of an editor and its undo.</summary>
 [TestClass]
-public sealed class TextDocumentTests
+public sealed class FieldDocumentTests
 {
     private static readonly TimeSpan s_second = TimeSpan.FromSeconds(1);
 
@@ -21,7 +21,7 @@ public sealed class TextDocumentTests
     {
         const int actions = 50_000;
         var random = new Random(seed);
-        var document = new TextDocument("The start.");
+        var document = new FieldDocument("The start.");
         var states = new List<string> { "The start." };
         var last = 0;
         var time = TimeSpan.Zero;
@@ -111,9 +111,9 @@ public sealed class TextDocumentTests
     [TestMethod]
     public void Letters_AreOneStep_UntilAPauseOrAMove()
     {
-        var document = new TextDocument();
+        var document = new FieldDocument();
         var time = Type(document, "ab", s_second);
-        time = Type(document, "cd", time + TextDocument.LongestPause + TimeSpan.FromMilliseconds(1));
+        time = Type(document, "cd", time + FieldDocument.LongestPause + TimeSpan.FromMilliseconds(1));
         document.EndStep();
         Type(document, "ef", time);
         Assert.AreEqual(3, document.UndoCount);
@@ -134,7 +134,7 @@ public sealed class TextDocumentTests
     [TestMethod]
     public void DeletedCharacters_AreOneStepForEachKey()
     {
-        var document = new TextDocument("abcdef");
+        var document = new FieldDocument("abcdef");
         for (var i = 4; i > 2; i--)
         {
             document.Replace(i - 1, 1, "", EditKind.Backspace, new EditorSelection(i), new EditorSelection(i - 1), s_second);
@@ -153,7 +153,7 @@ public sealed class TextDocumentTests
     [TestMethod]
     public void ReplacedWord_IsAStepOfItsOwn_WithItsSelection()
     {
-        var document = new TextDocument();
+        var document = new FieldDocument();
         Type(document, "one two", s_second);
         var selection = new EditorSelection(4, new TextPosition(7));
         document.Replace(4, 3, "2", EditKind.Other, selection, new EditorSelection(5), s_second);
@@ -167,7 +167,7 @@ public sealed class TextDocumentTests
     [TestMethod]
     public void Load_ForgetsTheSteps()
     {
-        var document = new TextDocument();
+        var document = new FieldDocument();
         Type(document, "abc", s_second);
         document.Undo();
         document.Load("new");
@@ -201,7 +201,7 @@ public sealed class TextDocumentTests
     }
 
     /// <summary>Writes letters, one after the other.</summary>
-    private static TimeSpan Type(TextDocument document, string text, TimeSpan time, int at = -1)
+    private static TimeSpan Type(FieldDocument document, string text, TimeSpan time, int at = -1)
     {
         foreach (var c in text)
         {
