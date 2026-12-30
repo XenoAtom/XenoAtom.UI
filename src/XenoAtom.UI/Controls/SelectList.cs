@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -49,6 +50,8 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     }
 
     public TypeToFind Typed { get; } = new();
+
+    CultureInfo IItemList.Language => UIStrings.Of(_select).Language;
 
     int IItemList.ItemCount => _rows.Children.Length;
 

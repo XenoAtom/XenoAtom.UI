@@ -46,9 +46,12 @@ public class Skin
         where TPart : SkinPart
     {
         ArgumentNullException.ThrowIfNull(fallback);
-        foreach (var part in Parts)
+
+        // Each frame asks, and an enumerator of a list that is only known as an interface is an object.
+        var parts = Parts;
+        for (var i = 0; i < parts.Count; i++)
         {
-            if (part is TPart found)
+            if (parts[i] is TPart found)
             {
                 return found;
             }

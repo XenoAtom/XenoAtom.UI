@@ -25,6 +25,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
 
+    private readonly Func<Action, NativeSettings?> _startSettings;
+    private NativeSettings? _settings;
+    private volatile bool _hasNewSettings;
+
     // The clipboard through delegates, so that NativeAOT leaves it out of an app that never asks for it.
     private readonly Lock _clipboardLock = new();
     private IPlatformClipboard? _clipboard;
@@ -32,8 +36,14 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private Action? _closeClipboard;
     private bool _isClipboardClosed;
 
-    public SdlPlatform(WindowSurfaces surfaces)
+    public SdlPlatform(WindowSurfaces surfaces) : this(surfaces, NativeSettings.Start)
     {
+    }
+
+    /// <summary>Creates the platform with other settings of the system, for a test.</summary>
+    internal SdlPlatform(WindowSurfaces surfaces, Func<Action, NativeSettings?> startSettings)
+    {
+        _startSettings = startSettings;
         Surfaces = surfaces;
         _watch = Watch;
         surfaces.Lost += () =>
@@ -150,6 +160,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             Handle(next);
         }
 
+        if (_hasNewSettings)
+        {
+            TellSettings();
+        }
+
         _runClipboard?.Invoke();
         foreach (var window in _windows)
         {
@@ -186,6 +201,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _closeClipboard?.Invoke();
         }
 
+        _settings?.Dispose();
         Surfaces.Dispose();
         if (_isStarted)
         {
@@ -244,6 +260,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             SdlException.Check(SDL.SetAppMetadata(info.Name!, info.Version!, info.AppId!));
         }
 
+        _settings = _startSettings(() =>
+        {
+            _hasNewSettings = true;
+            Wake();
+        });
+
         // The driver of the GPU starts on another thread, and before SDL: on macOS it takes 0.2 seconds longer when the application object is there.
         Surfaces.Start(Identity?.CacheFolder);
         SdlException.Check(SDL.InitSubSystem(SDL.InitFlags.Video));
@@ -260,15 +282,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         TellSettings();
     }
 
-    private void TellSettings() => _sink!.SettingsChanged(new SystemSettings
+    private void TellSettings()
     {
-        IsDark = SDL.GetSystemTheme() switch
+        _hasNewSettings = false;
+        var settings = _settings?.Read() ?? default;
+        _sink!.SettingsChanged(settings with
         {
-            SDL.SystemTheme.Dark => true,
-            SDL.SystemTheme.Light => false,
-            _ => null,
-        },
-    });
+            IsDark = SDL.GetSystemTheme() switch
+            {
+                SDL.SystemTheme.Dark => true,
+                SDL.SystemTheme.Light => false,
+                _ => null,
+            },
+
+            // On X11 the scale of the display, which SDL reads, already has the size of texts in it.
+            TextScale = IsX11 ? null : settings.TextScale,
+        });
+    }
 
     private void Handle(in SDL.Event e)
     {

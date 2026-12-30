@@ -76,9 +76,9 @@ public sealed partial class TextBox : TextField
         }
 
         // The minus of some cultures, such as Arabic, begins with a sign for the direction, which no keyboard writes.
-        var number = text.AsSpan().TrimStart();
+        // It also stands in an exponent, as in 1e-5. A date has other signs there, and is read above.
         var minus = culture.NumberFormat.NegativeSign;
-        return number is ['-', ..] && minus != "-" && T.TryParse(string.Concat(minus, number[1..]), culture, out value);
+        return minus != "-" && text.Contains('-') && T.TryParse(text.Replace(minus, "-", StringComparison.Ordinal).Replace("-", minus, StringComparison.Ordinal), culture, out value);
     }
 
     private static string Format<T>(T value) where T : struct, IFormattable

@@ -234,7 +234,11 @@ public sealed partial class TextBlock : Visual
         return left - line.Left;
     }
 
-    private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes) => sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
+    private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes)
+    {
+        var style = sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
+        return style.IsCapitals ? style with { Language = UIStrings.Of(this).Language } : style;
+    }
 
     /// <summary>Gets the lines of the text of now.</summary>
     private TextLines ReadLines(in ThemeText style, double maxWidth)

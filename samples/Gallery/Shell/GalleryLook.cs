@@ -20,6 +20,9 @@ internal sealed class GalleryLook
         ("Violet", Color.FromOklch(.68, .16, 300)),
     ];
 
+    // Another one would be another skin, and all windows would fade to it.
+    private static readonly DraftSkin s_draft = new();
+
     private readonly Application _application;
     private readonly Window _window;
 
@@ -77,7 +80,7 @@ internal sealed class GalleryLook
                 break;
         }
 
-        _application.Use(Skin.Value == SkinChoice.Draft ? new DraftSkin() : XenoAtom.UI.Rendering.Skin.Default);
+        _application.Use(Skin.Value == SkinChoice.Draft ? s_draft : XenoAtom.UI.Rendering.Skin.Default);
         _application.ReducesMotion = Motion.Value switch { MotionChoice.Less => true, MotionChoice.Full => false, _ => null };
         _window.FlowDirection = IsRightToLeft.Value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 

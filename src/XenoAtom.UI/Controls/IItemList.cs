@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -10,6 +11,9 @@ namespace XenoAtom.UI.Controls;
 internal interface IItemList
 {
     int ItemCount { get; }
+
+    /// <summary>Gets the language of the texts, which decides what letters are the same.</summary>
+    CultureInfo Language { get; }
 
     /// <summary>Gets whether an item can be chosen now.</summary>
     bool CanUse(int index);

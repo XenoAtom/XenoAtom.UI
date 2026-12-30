@@ -27,8 +27,11 @@ internal sealed record Knob(string Name, Visual Editor)
     public static Knob Text(string name, Binding<string> property) => new(name, new TextBox { Name = name, Width = 200 }.Text(property));
 
     public static Knob Number(string name, Binding<double> property, double min, double max)
-        => new(name, TextBox.For<double>().Name(name).Width(80).Value(property).InvalidText("Use a number.").Validate(
-            value => value >= min && value <= max ? null : string.Create(CultureInfo.InvariantCulture, $"Use a number from {min} to {max}.")));
+    {
+        var range = new RangeAccessor(property, min, max);
+        return new(name, TextBox.For<double>().Name(name).Width(80).Value(range.Binding).InvalidText("Use a number.").Validate(
+            value => range.IsInRange(value) ? null : string.Create(CultureInfo.InvariantCulture, $"Use a number from {min} to {max}.")));
+    }
 
     /// <summary>Something that can only be seen.</summary>
     public static Knob Value(string name, Func<string> read) => new(name, new TextBlock(() => read()).Kind(TextKind.Code).Color(ThemeColor.InkSoft));

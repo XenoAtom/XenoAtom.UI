@@ -53,9 +53,13 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-x11.sh eng/windows/with-ibus.sh $CHECKS software input-method text-popup --pictures pictures/input-method
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: eng/windows/check-x11.sh eng/windows/with-portal.sh $CHECKS software settings --pictures pictures/settings
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS software platform
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: eng/windows/check-wayland.sh eng/windows/with-portal.sh $CHECKS software settings
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - uses: actions/upload-artifact@v7
         if: failure()

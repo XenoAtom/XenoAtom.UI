@@ -317,7 +317,7 @@ public sealed partial class ControlContractFaultTests
 
         protected override void OnRender(DrawContext context)
         {
-            context.Fill(context.Bounds, 4, !IsEffectivelyEnabled ? ThemeColor.Line : IsOn ? ThemeColor.Accent : ThemeColor.Well);
+            context.Fill(context.Bounds, 4, !IsEffectivelyEnabled ? ThemeColor.Line : IsOn ? ThemeColor.Accent : ThemeColor.InkFaint);
             if (IsFocused && Window!.IsFocusVisible && _fault != Fault.HidesFocus)
             {
                 context.Fill(RectF64.FromSize(0, 18, 40, 2), ThemeColor.Signal);
@@ -490,7 +490,7 @@ public sealed partial class ControlContractFaultTests
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
 
-        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, IsFocused ? ThemeColor.Signal : ThemeColor.Well);
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, IsFocused ? ThemeColor.Signal : ThemeColor.InkFaint);
     }
 
     /// <summary>Turns three times, so in the end it is where it should be.</summary>
@@ -521,7 +521,7 @@ public sealed partial class ControlContractFaultTests
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
 
-        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, !IsEffectivelyEnabled ? ThemeColor.Line : IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, !IsEffectivelyEnabled ? ThemeColor.Line : IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.InkFaint);
 
         private bool Turn()
         {
@@ -566,7 +566,7 @@ public sealed partial class ControlContractFaultTests
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
 
-        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, !IsEffectivelyEnabled ? ThemeColor.Line : IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, !IsEffectivelyEnabled ? ThemeColor.Line : IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.InkFaint);
 
         private bool Turn()
         {
@@ -610,7 +610,7 @@ public sealed partial class ControlContractFaultTests
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
 
-        protected override void OnRender(DrawContext context) => context.Fill(RectF64.FromSize(0, 0, 10 + Text.Length, 20), IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+        protected override void OnRender(DrawContext context) => context.Fill(RectF64.FromSize(0, 0, 10 + Text.Length, 20), IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.InkFaint);
     }
 
     /// <summary>Shows a page that it tells nobody.</summary>
@@ -633,7 +633,7 @@ public sealed partial class ControlContractFaultTests
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(60, 20));
 
-        protected override void OnRender(DrawContext context) => context.Fill(RectF64.FromSize(0, 0, 10 + (Page * 10), 20), IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+        protected override void OnRender(DrawContext context) => context.Fill(RectF64.FromSize(0, 0, 10 + (Page * 10), 20), IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.InkFaint);
     }
 
     /// <summary>Its value costs memory.</summary>

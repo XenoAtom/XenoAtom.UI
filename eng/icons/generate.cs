@@ -163,7 +163,7 @@ void AddIcon(string name, XElement root)
 
     var paths = root.Descendants().Where(static element => element.Name.LocalName == "path").ToArray();
     var box = (root.Attribute("viewBox")?.Value ?? throw new FormatException("It has no viewBox.")).Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(static number => double.Parse(number, CultureInfo.InvariantCulture)).ToArray();
-    if (paths.Length == 0 || box is not [0, 0, var width, var height] || width != height)
+    if (paths.Length == 0 || box is not [0, 0, var width, var height] || width != height || !(width > 0 && double.IsFinite(width)))
     {
         throw new FormatException("It needs at least one path, and a square viewBox that begins at 0 0.");
     }
@@ -190,6 +190,11 @@ void AddIcon(string name, XElement root)
     var data = string.Concat(paths.Select(static (path, index) => path.Attribute("d")!.Value.Trim() is ['m', ..] text && index > 0 ? $"M0 0{text}" : path.Attribute("d")!.Value.Trim()));
     var isFilled = root.Attribute("fill")?.Value != "none";
     var line = double.Parse(root.Attribute("stroke-width")?.Value ?? "1", CultureInfo.InvariantCulture);
+    if (!(line > 0 && double.IsFinite(line)))
+    {
+        throw new FormatException("Its stroke-width is not above 0.");
+    }
+
     if (!icons.TryAdd(name, (data, isFilled ? 1.4 : line, width, isFilled, root.Attribute("data-mirror")?.Value == "true")))
     {
         throw new FormatException("There are two icons with this name.");

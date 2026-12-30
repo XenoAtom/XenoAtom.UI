@@ -38,6 +38,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
 
+    // The one of the thread before the application began.
+    private CultureInfo? _outerCulture;
+
     // How often the application runs after its end what it has posted meanwhile.
     private const int MaxLastRounds = 16;
     private bool _hasRunLast;
@@ -159,6 +162,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         Start();
 
         // An await goes on with it too: it belongs to what flows from the one method to the next.
+        _outerCulture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = _windows.Application.Culture;
         Application = new Application(this, _windows);
         var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
@@ -291,6 +295,11 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
         finally
         {
+            if (_outerCulture is not null)
+            {
+                CultureInfo.CurrentCulture = _outerCulture;
+            }
+
             Stop();
         }
     }
