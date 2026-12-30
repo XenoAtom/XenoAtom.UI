@@ -223,10 +223,10 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 | `FreeKeys` | leaves Tab, F6, Shift+F10, unknown keys with Ctrl and, when nothing is open, Escape to those around it. Enter too, unless it is a button |
 | `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was |
 | `CanceledPress`, `Disabled` | does nothing after a press that something has ended, or while it is disabled |
-| `RightToLeft`, `Scales` | is mirrored, and has the same size on each display |
+| `RightToLeft`, `Scales` | has mirrored places for what is in it, and the same size on each display. For what it draws itself, look at a `StateSheet` of one with `FlowDirection.RightToLeft` |
 | `Allocations` | allocates nothing for hover, press, focus and, with `Change`, a new value |
 | `Leaving` | leaves no timer, no frame and no memory when it goes, and gives the keyboard to its neighbor |
-| `Reload`, `Secret` | keeps after hot reload what a person has changed, and tells no secret |
+| `Reload`, `Secret` | keeps after hot reload what a person has changed, and tells no secret, also not to an input method |
 | `Random` | survives `Explore` |
 
 The message has all rules that it breaks. When a rule makes no sense for a control, say why: `new ContractOptions().Skip(ContractCheck.FreeKeys, "It is a terminal, and each key is for the program in it.")`.
@@ -248,7 +248,7 @@ A failed test can leave a record: a folder with the last actions, the tree and a
 </ItemGroup>
 ```
 
-It is written when an exception leaves the `using` statement of the app, so it works with each test framework, and the output of the test has its path. To see why something has changed, run the test again with an environment variable. Then the record also has the tree before the last action, and the [change log](inspection.md):
+It is written when an exception leaves the `using` statement of the app, so it works with each test framework, and the output of the test has its path. A test that expects the exception outside of this statement gets one too. A test that disposes the app elsewhere, such as in a cleanup method, gets none: call `SaveRecord` there. To see why something has changed, run the test again with an environment variable. Then the record also has the tree before the last action, and the [change log](inspection.md):
 
 ```sh
 XENOATOM_UI_RECORD=/tmp/records dotnet test --filter Counter_Counts

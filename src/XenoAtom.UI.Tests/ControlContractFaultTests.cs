@@ -192,7 +192,8 @@ public sealed partial class ControlContractFaultTests
         [Bindable]
         private partial bool IsDown { get; set; }
 
-        protected internal override bool IsPointerTarget => true;
+        // A press gives the keyboard, and with this fault only Tab does.
+        protected internal override bool IsPointerTarget => _fault != Fault.AllocatesWithoutFocus;
 
         protected internal override bool IsFocusable => _fault != Fault.NoFocus;
 

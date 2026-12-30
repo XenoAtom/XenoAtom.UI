@@ -33,7 +33,7 @@ public enum ContractCheck
     /// <summary>Who comes with Tab sees where the keyboard is.</summary>
     FocusIsSeen,
 
-    /// <summary>From right to left it has the same size, and what is in it has the mirrored place. What it draws itself nobody can check: look at it in a <see cref="StateSheet"/>.</summary>
+    /// <summary>From right to left it has the same size, and what is in it has the mirrored place. What it draws itself nobody can check: look at a <see cref="StateSheet"/> of one with <see cref="FlowDirection.RightToLeft"/>.</summary>
     RightToLeft,
 
     /// <summary>It has the same size on a display with a scale from 1 to 3.</summary>
