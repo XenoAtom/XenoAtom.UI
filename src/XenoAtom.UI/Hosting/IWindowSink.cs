@@ -30,7 +30,7 @@ public interface IWindowSink
     void FrameShown(long frameId, in FrameTiming timing);
 
     /// <summary>The user has done something with the pointer or a key.</summary>
-    /// <param name="input">What it was.</param>
+    /// <param name="input">What it was. A key that writes something while the window takes no text has it in <see cref="InputEvent.MissedCharacter"/>, and no <see cref="TextInput"/> follows.</param>
     void Input(in InputEvent input);
 
     /// <summary>

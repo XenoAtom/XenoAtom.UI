@@ -50,6 +50,9 @@ internal abstract class RealUser(CheckRun run) : IDisposable
     /// <summary>Presses a key together with Shift or Control.</summary>
     public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("No program presses a key with a modifier here.");
 
+    /// <summary>Presses a key and holds it, or lets it go.</summary>
+    public virtual void Hold(Key key, bool isDown) => throw new CheckSkippedException("No program holds a key here.");
+
     /// <summary>Gets whether <see cref="HoldAlt"/> works.</summary>
     public virtual bool CanHoldAlt => false;
 

@@ -168,6 +168,8 @@ internal sealed unsafe partial class WaylandUser : RealUser
         Hold(KeyModifiers.None);
     }
 
+    public override void Hold(Key key, bool isDown) => PressKey(GetNumber(key), isDown ? 1 : 0);
+
     public override bool CanHoldAlt => true;
 
     public override void HoldAlt(bool isDown) => Hold(isDown ? KeyModifiers.Alt : KeyModifiers.None);

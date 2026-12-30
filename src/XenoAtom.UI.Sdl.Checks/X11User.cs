@@ -29,7 +29,11 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override void Type(Key key) => Type(key, KeyModifiers.None);
 
-    public override void Type(Key key, KeyModifiers modifiers) => Execute("xdotool", "key", GetModifiers(modifiers) + key switch
+    public override void Type(Key key, KeyModifiers modifiers) => Execute("xdotool", "key", GetModifiers(modifiers) + GetName(key));
+
+    public override void Hold(Key key, bool isDown) => Execute("xdotool", isDown ? "keydown" : "keyup", GetName(key));
+
+    private static string GetName(Key key) => key switch
     {
         Key.Enter => "Return",
         Key.Backspace => "BackSpace",
@@ -39,7 +43,7 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         >= Key.F1 and <= Key.F10 => Text(67 + (key - Key.F1)),
         >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
         _ => key.ToString(),
-    });
+    };
 
     public override bool CanHoldAlt => true;
 

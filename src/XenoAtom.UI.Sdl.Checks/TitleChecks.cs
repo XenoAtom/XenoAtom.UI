@@ -270,12 +270,7 @@ internal static class TitleChecks
             }
 
             // The window goes with the pointer, which so comes back at the same place in it.
-            var handle = run.Platform.Get(window).Inner.NativeWindow;
-            var (x, y) = OperatingSystem.IsLinux() && run.User is WaylandUser user ? ((int)user.Place.X, (int)user.Place.Y) : await run.Platform.Do(() =>
-            {
-                SDL_GetWindowPosition(handle, out var left, out var top);
-                return (left, top);
-            });
+            var (x, y) = await run.FindOnScreen(window);
             await Task.Delay(600);
             run.User.Click(window, title);
             await Task.Delay(100);
