@@ -1,6 +1,6 @@
 # Testing
 
-A test of a UI is as easy to write as a test of a method, and it does not fail at random. The package `XenoAtom.UI.Testing` runs an app without a window, on the thread of the test. It needs no display, no GPU and no test framework: a failure is a `TestFailedException`.
+A test of a UI is as easy to write as a test of a method, and it does not fail at random. The package `XenoAtom.UI.Testing` runs an app without a window. The test is the UI thread. It needs no display, no GPU and no test framework: a failure is a `TestFailedException`.
 
 ## A model needs no app
 
@@ -120,6 +120,22 @@ For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` slee
 > [!IMPORTANT]
 > Do not use `await` in a test while an app runs: the test would go on on another thread, and the app says so with an exception. When a test calls an asynchronous method of a view or a model itself, `app.Run(() => _ = model.LoadAsync())` makes it come back to the app.
 
+## Two threads
+
+By default all of an app runs on the thread of the test: the app, and then its frame. So a test that fails once fails each time. A real app shows its frames on another thread, the window thread, which also scrolls and moves. With `TestThreads.Two` a test does the same:
+
+```csharp
+using var app = new TestApplication(CreateWindow, new TestOptions { Threads = TestThreads.Two });
+```
+
+The test stays as it is. A turn ends when both threads rest, the clock is the same, and an exception on the window thread fails the test. This finds code that touches something from the wrong thread. To run all tests of a project in this way too, compile them a second time in another project with this switch:
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.TwoThreads" Value="true" />
+</ItemGroup>
+```
+
 ## The system
 
 `app.System` changes what the user has chosen for all apps, while the app runs:
@@ -137,10 +153,10 @@ app.RequestClose();                                       // the user closes the
 ## Pictures and allocations
 
 - **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
-- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. The method describes how to compile such a test, because code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
+- **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. With `TestThreads.Two`, `AllocationsByThread` tells the bytes of each. The method describes how to compile such a test, because code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
 - **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
 - **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
-- **Many tests:** an app belongs to its thread, so tests run at the same time. 1,000 apps with a button and a click take less than a second on an Apple M4 Pro.
+- **Many tests:** an app belongs to its test, so tests run at the same time. 1,000 apps with a button and a click take less than a second on an Apple M4 Pro.
 
 ```csharp
 var position = button.Bounds.Center;

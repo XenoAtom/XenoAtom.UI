@@ -55,6 +55,9 @@ internal interface ITestDriver
 
     void RequestClose(NodeRef window);
 
+    /// <summary>Gets whether something of a secret can be in the last frame of a window, also in a picture that fades.</summary>
+    bool HasSecret(NodeRef window);
+
     /// <summary>Gets the last frame that the window has shown.</summary>
     Bitmap Capture(NodeRef window);
 

@@ -2,6 +2,8 @@
   <!--
     The tests of XenoAtom.UI.Tests a second time, with a check in XenoAtom.Reactive: a visual whose property changes, and which forgets to notify a run that has
     read it, is an error that names both. See Visual.Notify.cs. An app would show an old value, and nothing would tell.
+
+    They also run with a real window thread here, see TestThreads. What fails only in this project is about one of the two.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -11,6 +13,7 @@
 
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="XenoAtom.Reactive.CheckNotifications" Value="true" />
+    <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.TwoThreads" Value="true" />
   </ItemGroup>
 
   <ItemGroup>
