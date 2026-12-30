@@ -656,6 +656,9 @@ internal sealed class StatisticsOverlay : SceneOverlay
             if (statistics.LastInput is { } input)
             {
                 Add(
+                    "Delay", dropsFirst: false, $"newest input p50 {Ms(statistics.NewestInputTime.P50)}", $"p95 {Ms(statistics.NewestInputTime.P95)} ms", $"oldest p50 {Ms(statistics.InputTime.P50)}",
+                    $"p95 {Ms(statistics.InputTime.P95)} ms");
+                Add(
                     "Input", dropsFirst: false, $"{Ms(input.Total)} ms", $"queue {Ms(input.Queue)}", $"app {Ms(input.Handler + input.Update)}", $"wait {Ms(input.Wait)}",
                     $"draw {Ms(input.Draw + input.Present)}{(input.Display is { } display ? $" · display {Ms(display)}" : "")}");
             }

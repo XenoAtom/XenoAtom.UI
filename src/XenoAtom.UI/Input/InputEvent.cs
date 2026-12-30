@@ -57,6 +57,12 @@ public readonly record struct InputEvent
 
     internal bool IsPointer => Kind is >= InputEventKind.PointerMoved and <= InputEventKind.PointerCanceled;
 
+    /// <summary>Gets when the first move happened that this one replaces, or <see langword="null"/> when it replaces none. The user has waited since then.</summary>
+    internal TimeSpan? FirstTime { get; init; }
+
+    /// <summary>Gets this move in the place of the one before it.</summary>
+    internal InputEvent Replace(in InputEvent last) => this with { FirstTime = last.FirstTime ?? last.Time };
+
     /// <summary>Gets whether this move makes the one before it useless.</summary>
     internal bool Replaces(in InputEvent last)
         => Kind == InputEventKind.PointerMoved && last.Kind == InputEventKind.PointerMoved

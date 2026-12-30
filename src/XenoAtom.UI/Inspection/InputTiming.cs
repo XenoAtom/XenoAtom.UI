@@ -43,6 +43,12 @@ public readonly record struct InputTiming
     /// </summary>
     public TimeSpan? Gpu { get; init; }
 
-    /// <summary>Gets the time of all steps together.</summary>
+    /// <summary>Gets the time from the first input that the picture answers until the newest one. While the user drags something, many moves come for one picture.</summary>
+    public TimeSpan Gathered { get; init; }
+
+    /// <summary>Gets the time from the newest input to the picture. While the user drags something, this is how old the place is that the picture shows.</summary>
+    public TimeSpan Newest => Total - Gathered;
+
+    /// <summary>Gets the time of all steps together, from the first input.</summary>
     public TimeSpan Total => Queue + Handler + Update + Wait + Draw + Present + (Display ?? TimeSpan.Zero);
 }

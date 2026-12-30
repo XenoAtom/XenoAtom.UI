@@ -39,8 +39,16 @@ public readonly record struct FrameStatistics
     /// </summary>
     public int FramesWithoutRows { get; init; }
 
-    /// <summary>Gets the time from an input to the picture that it has changed. It counts the inputs that have changed something.</summary>
+    /// <summary>
+    /// Gets the time from an input to the picture that it has changed, for the first input that each picture answers. It counts the inputs that have changed something.
+    /// </summary>
     public TimeDistribution InputTime { get; init; }
+
+    /// <summary>
+    /// Gets the same time for the newest input that each picture answers. While the user drags something, this is how old the place is that the window shows. What the display needs is in
+    /// it only when the window system tells it.
+    /// </summary>
+    public TimeDistribution NewestInputTime { get; init; }
 
     /// <summary>Gets the way of the newest input to its picture, or <see langword="null"/> when there was none.</summary>
     public InputTiming? LastInput { get; init; }
