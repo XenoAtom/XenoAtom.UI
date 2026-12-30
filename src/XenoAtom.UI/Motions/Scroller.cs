@@ -142,7 +142,7 @@ internal sealed class Scroller : Run
         var offset = _viewer.Offset;
         var wanted = GetOffset(offset, max, scale);
         var theme = _viewer.Scope!.Theme;
-        var isReduced = _window.Application!.SystemSettings.HasReducedMotion == true;
+        var isReduced = _window.Application!.TracksReducedMotion;
         var duration = _scroll.Duration;
 
         // It is for this write only, also when that changes nothing.

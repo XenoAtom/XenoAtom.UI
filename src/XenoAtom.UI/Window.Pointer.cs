@@ -107,7 +107,7 @@ public partial class Window
 
             // The focus can have changed what is there.
             target = CanHavePointer(target) ? target : null;
-            _press = new PointerPress(GetSource(target), input, _lastPress);
+            _press = new PointerPress(GetSource(target), input, _lastPress, Application?.SystemSettings.DoubleClickTime);
             _lastPress = _press with { Source = null };
         }
 
