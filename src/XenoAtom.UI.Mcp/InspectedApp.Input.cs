@@ -587,8 +587,9 @@ partial class InspectedApp
     /// <summary>Gets the part of a visual that the window can show, or <see langword="null"/> when there is none.</summary>
     private static RectF64? GetShown(Visual visual, Window window)
     {
-        var bounds = RectF64.Intersect(SnapshotBuilder.GetBounds(visual), RectF64.FromSize(0, 0, window.Size.Width, window.Size.Height));
-        return bounds.IsEmpty ? null : bounds;
+        var bounds = SnapshotBuilder.GetBounds(visual);
+        var inside = RectF64.Intersect(bounds, RectF64.FromSize(0, 0, window.Size.Width, window.Size.Height));
+        return !inside.IsEmpty ? inside : !bounds.IsEmpty && IsInWindow(window, bounds.Center) ? bounds : null;
     }
 
     /// <summary>Finds the place, the keys and the pictures of a step, on the UI thread. What is wrong with the step is said here.</summary>
@@ -722,7 +723,7 @@ partial class InspectedApp
     /// <summary>Gets whether a click at a place goes to a visual, and not to something over it or a control in it.</summary>
     private static bool Reaches(AppInspector inspector, Window window, Visual visual, PointF64 place)
     {
-        if (window.IsBlocked || !visual.IsEffectivelyEnabled || !RectF64.FromSize(0, 0, window.Size.Width, window.Size.Height).Contains(place))
+        if (window.IsBlocked || !visual.IsEffectivelyEnabled || !IsInWindow(window, place))
         {
             return false;
         }
@@ -856,9 +857,28 @@ partial class InspectedApp
         }
 
         var size = window.Size;
-        return place.X >= 0 && place.Y >= 0 && place.X < size.Width && place.Y < size.Height
+        return IsInWindow(window, place)
             ? place
             : throw Refuse(string.Create(CultureInfo.InvariantCulture, $"The place ({place.X:0.##}, {place.Y:0.##}) is outside of the window, which has {size.Width:0.##} × {size.Height:0.##}. Scroll the node into view first."));
+    }
+
+    /// <summary>Gets whether a place is in a window, or in one of its popups that has a window of its own and can go over the edge.</summary>
+    private static bool IsInWindow(Window window, PointF64 place)
+    {
+        if (place.X >= 0 && place.Y >= 0 && place.X < window.Size.Width && place.Y < window.Size.Height)
+        {
+            return true;
+        }
+
+        foreach (var layer in window.Layers)
+        {
+            if (layer is { HasWindow: true, WindowPlace: { } popup } && popup.Contains(place))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Makes what the window gets for a text: for each letter the key, the text and the key again. A sign that no key has comes alone, as from an input method.</summary>
