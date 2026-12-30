@@ -18,7 +18,10 @@ public class TimbreSpinner : ControlRenderer<Spinner>
 
     /// <inheritdoc/>
     public override SizeHints Measure(Spinner control, MeasureContext context)
-        => new(context.RoundUp(new SizeF64((2 * Pitch) + Mark + LeaningMarks.GetLean(Height), Height)));
+    {
+        var scale = GetScale(context.Sizes);
+        return new SizeHints(context.RoundUp(new SizeF64(scale * ((2 * Pitch) + Mark + LeaningMarks.GetLean(Height)), scale * Height)));
+    }
 
     /// <inheritdoc/>
     public override void Render(Spinner control, DrawContext context)
@@ -47,6 +50,16 @@ public class TimbreSpinner : ControlRenderer<Spinner>
     protected virtual void DrawMark(Spinner control, DrawContext context, int mark, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
-        LeaningMarks.Fill(context, RectF64.FromSize(mark * Pitch, (context.Bounds.Height - Height) / 2, Mark, Height), control.IsRightToLeft, color);
+        var scale = GetScale(context.Theme.Sizes);
+        LeaningMarks.Fill(context, RectF64.FromSize(scale * mark * Pitch, (context.Bounds.Height - (scale * Height)) / 2, scale * Mark, scale * Height), control.IsRightToLeft, color);
+    }
+
+    /// <summary>Gets how much larger the marks are. They grow with the text beside them.</summary>
+    /// <param name="sizes">The sizes of the theme.</param>
+    /// <returns>The factor.</returns>
+    protected static double GetScale(ThemeSizes sizes)
+    {
+        ArgumentNullException.ThrowIfNull(sizes);
+        return Math.Max(1, sizes.TextScale);
     }
 }

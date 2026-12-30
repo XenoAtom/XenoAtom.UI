@@ -36,10 +36,7 @@ public class TimbreGroup : ControlRenderer<Group>
     {
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
-        if (HasTitle(control))
-        {
-            context.Arrange(control.Label, GetTitlePlace(control, context));
-        }
+        context.Arrange(control.Label, HasTitle(control) ? GetTitlePlace(control, context) : default);
 
         if (control.Content is { } content)
         {

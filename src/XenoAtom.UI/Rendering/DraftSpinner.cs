@@ -16,9 +16,9 @@ public class DraftSpinner : TimbreSpinner
     protected override void DrawMark(Spinner control, DrawContext context, int mark, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
-        const double Side = 4;
+        var side = Math.Round(4 * GetScale(context.Theme.Sizes));
         var bounds = context.Bounds;
-        var left = mark * (Side + 2);
-        context.Fill(RectF64.FromSize(control.IsRightToLeft ? bounds.Right - left - Side : left, (bounds.Height - Side) / 2, Side, Side), color);
+        var left = mark * side * 1.5;
+        context.Fill(RectF64.FromSize(control.IsRightToLeft ? bounds.Right - left - side : left, (bounds.Height - side) / 2, side, side), color);
     }
 }

@@ -1,0 +1,4 @@
+﻿Window "Test"
+  Button "One" (Focused)
+  Button "Two"
+  Button "Three"

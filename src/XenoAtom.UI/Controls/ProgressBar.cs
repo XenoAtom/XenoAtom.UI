@@ -52,7 +52,9 @@ public sealed partial class ProgressBar : Control
         if (Done is { } done)
         {
             semantics.Range = new SemanticRange(done, 0, 1, 0);
-            semantics.Value = string.Create(CultureInfo.InvariantCulture, $"{Math.Floor(done * 100)} %");
+
+            // Not 100 before it is done, but 29 for .29, which is a little less in a double.
+            semantics.Value = string.Create(CultureInfo.InvariantCulture, $"{Math.Floor((done * 100) + 1e-6)} %");
         }
         else if (!IsFailed)
         {

@@ -16,7 +16,7 @@ public sealed partial class Plate : Control
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
-        Padding = new InsetsF64(16);
+        Padding = new InsetsF64(12);
     }
 
     /// <summary>Initializes a new instance of the <see cref="Plate"/> class.</summary>

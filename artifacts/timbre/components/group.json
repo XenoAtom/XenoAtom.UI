@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "id": "group",
+  "name": "Group",
+  "category": "Show",
+  "description": "Controls that belong together, below an engraved title with a line beside it. There is no box: a group is on a plate, which is one already. Without a title, or between two visuals side by side, a Rule is the line alone.",
+  "states": [
+    "with a title",
+    "rule"
+  ],
+  "variants": [
+    {
+      "id": "title",
+      "label": "Group",
+      "root": {
+        "tag": "div",
+        "className": "group",
+        "children": [
+          {
+            "tag": "div",
+            "className": "head",
+            "children": [
+              {
+                "tag": "span",
+                "className": "engraved",
+                "text": "Sound"
+              },
+              {
+                "tag": "span",
+                "className": "rule"
+              }
+            ]
+          },
+          {
+            "tag": "span",
+            "text": "Built-in output"
+          },
+          {
+            "tag": "span",
+            "className": "soft",
+            "text": "48 kHz"
+          }
+        ],
+        "attributes": {
+          "role": "group"
+        }
+      }
+    },
+    {
+      "id": "rule",
+      "label": "Rule",
+      "root": {
+        "tag": "div",
+        "className": "stack",
+        "children": [
+          {
+            "tag": "span",
+            "text": "Above"
+          },
+          {
+            "tag": "span",
+            "className": "rule"
+          },
+          {
+            "tag": "div",
+            "className": "side",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Left"
+              },
+              {
+                "tag": "span",
+                "className": "rule up"
+              },
+              {
+                "tag": "span",
+                "text": "Right"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .group,.stack{display:grid;gap:var(--ds-space-sm);min-width:0;} .head{display:flex;align-items:center;gap:var(--ds-space-sm);} .engraved{font:var(--ds-typography-overline);letter-spacing:var(--ds-typography-overline-tracking);text-transform:uppercase;color:var(--ds-color-ink-faint);white-space:nowrap;} .rule{flex:1;height:1px;background:var(--ds-color-line);} .side{display:flex;gap:var(--ds-space-sm);} .rule.up{flex:none;width:1px;height:auto;align-self:stretch;} .soft{color:var(--ds-color-ink-soft);}"
+}

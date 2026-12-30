@@ -38,6 +38,10 @@ public class TimbreLamp : ControlRenderer<Lamp>
             var left = context.Round(context.Sizes.Lamp) + context.Round(Gap);
             context.Arrange(control.Label, new RectF64(Math.Min(left, bounds.Right), 0, bounds.Right, bounds.Bottom), HorizontalAlignment.Start, VerticalAlignment.Center);
         }
+        else
+        {
+            context.Arrange(control.Label, default);
+        }
     }
 
     /// <inheritdoc/>
