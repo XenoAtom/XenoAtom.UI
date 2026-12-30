@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
@@ -90,6 +91,9 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets the radius of the corners of the shadow.</summary>
     public double ShadowRadius { get; init; }
 
+    /// <summary>Gets whether it belongs to a visual that is a secret, although its owner is another one.</summary>
+    public bool IsOfSecret { get; init; }
+
     public bool IsOpen => Window is not null;
 
     /// <summary>Says how the layer comes and goes, before it opens. One with a <see cref="Scrim"/> should only fade.</summary>
@@ -139,7 +143,25 @@ internal sealed partial class Layer : Visual
             _isOpening = false;
         }
 
-        window.OnLayerOpened(this);
+        try
+        {
+            window.OnLayerOpened(this);
+        }
+        catch
+        {
+            // The visual that had the keyboard can fail. Then nobody gets to know the layer, so nobody could close it.
+            try
+            {
+                Close(CloseReason.Dismissed);
+            }
+            catch
+            {
+                // The first error says what has happened.
+            }
+
+            throw;
+        }
+
         if (_closesWith is not null || !ReferenceEquals(owner.Window, window))
         {
             Close(_closesWith ?? CloseReason.Dismissed);
@@ -177,9 +199,16 @@ internal sealed partial class Layer : Visual
         var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
         window.OnLayerClosing(this);
         var view = TakeWindow();
+
+        // Code of the app runs in each of these steps. It can fail, and the layer has to be gone and to say so in each case.
+        ExceptionDispatchInfo? error = null;
         try
         {
             DetachLayer();
+        }
+        catch (Exception exception)
+        {
+            error = ExceptionDispatchInfo.Capture(exception);
         }
         finally
         {
@@ -188,18 +217,36 @@ internal sealed partial class Layer : Visual
         }
 
         _hasFailed = false;
-        if (hadFocus && _lastFocused is { } last && !(ReferenceEquals(last.Window, window) && window.SetFocus(last)) && owner is not null)
+        try
         {
-            // It has gone meanwhile.
-            window.FocusNear(owner);
+            // A layer in this one that has closed can have opened another one, which has the keyboard now.
+            if (hadFocus && window.FocusedVisual is null && _lastFocused is { } last && !(ReferenceEquals(last.Window, window) && window.SetFocus(last)) && owner is not null)
+            {
+                // It has gone meanwhile.
+                window.FocusNear(owner);
+            }
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
         _lastFocused = null;
-        Closed?.Invoke(reason);
+        try
+        {
+            Closed?.Invoke(reason);
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
+        error?.Throw();
     }
 
     protected internal override void Describe(ref Semantics semantics)
     {
+        semantics.IsSecret = IsOfSecret;
         if (IsModal)
         {
             semantics.Role = Role.Dialog;

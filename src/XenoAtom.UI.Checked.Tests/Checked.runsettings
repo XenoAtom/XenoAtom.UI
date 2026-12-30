@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <!--
+        The compiler of the runtime can leave out an object that nobody keeps, such as an empty list to go through. It does this on one computer and not on
+        another one. Here it never does, so a test that counts allocations sees each one.
+      -->
+      <DOTNET_JitObjectStackAllocation>0</DOTNET_JitObjectStackAllocation>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

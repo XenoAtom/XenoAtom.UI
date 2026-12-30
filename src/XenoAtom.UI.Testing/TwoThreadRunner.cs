@@ -113,10 +113,11 @@ internal sealed class TwoThreadRunner : ITestRunner
     {
         try
         {
-            _ui.Close();
+            _ui.Leave();
         }
         finally
         {
+            _ui.Close();
             _windows.End();
             if (!_thread.Join(s_patience))
             {

@@ -130,19 +130,7 @@ public sealed partial class Command
     public bool Execute(Visual source)
     {
         ArgumentNullException.ThrowIfNull(source);
-
-        // The code can run because of something else that a person has done.
-        var window = source.Window;
-        var actedAt = window?.PersonActedAt;
-        window?.PersonActedAt = null;
-        try
-        {
-            return Run(source, isFromProgram: true);
-        }
-        finally
-        {
-            window?.PersonActedAt = actedAt;
-        }
+        return Run(source, isFromProgram: true);
     }
 
     /// <summary>Runs the command because of an event, such as the click of a control of your own. It is an act of a person when the event was one.</summary>
@@ -164,6 +152,9 @@ public sealed partial class Command
 
     internal bool Run(Visual? source, bool isFromProgram)
     {
+        // The code can run because of something else that a person has done.
+        using var act = isFromProgram ? ProgramAct.Begin() : default;
+
         // The function is asked again: it can have read something that tells nobody of its changes.
         if (Bind.IsRunning.Peek() || CanExecute?.Invoke() == false)
         {

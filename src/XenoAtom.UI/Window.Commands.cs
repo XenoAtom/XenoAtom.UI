@@ -10,6 +10,7 @@ public partial class Window
 {
     // The first key of a sequence such as Ctrl+K, S. The next one belongs to it.
     private KeyGesture? _firstKey;
+    private bool _isFirstKeyOfProgram;
 
     // Whether a visual or a command has used the last key that went down. Then its text is for nobody.
     private bool _isKeyUsed;

@@ -225,7 +225,9 @@ public partial class Window
         {
             var children = parent.UntrackedChildren;
             visual = isBackwards ? index > 0 ? GetLast(children[index - 1]) : parent : index < children.Length ? children[index] : GetLast(parent);
-            isStart = false;
+
+            // The place can be after the last one there, which is not the next stop.
+            isStart = !isBackwards && index >= children.Length;
         }
 
         // The second time everything was seen once.

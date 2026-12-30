@@ -316,6 +316,8 @@ public sealed class ChangeLog
             FollowSecret(visual);
         }
 
+        public override void Attached(Visual visual) => FollowSecret(visual);
+
         public override void Arranged(Visual visual) => FollowSecret(visual);
 
         public override void Recorded(Run run, int visuals)

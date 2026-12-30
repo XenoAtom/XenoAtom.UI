@@ -214,7 +214,44 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         _hasRun = true;
         for (var round = 0; _hasRun && round < MaxLastRounds; round++)
         {
-            Try(static loop => loop._hasRun = loop.RunPosted());
+            Try(static loop =>
+            {
+                loop._hasRun = loop.RunPosted();
+                if (loop.Application is { Windows.Count: > 0 } application)
+                {
+                    // Nobody sees a window that opens now. When it is a dialog, who asks gets its safe answer.
+                    loop._hasRun = true;
+                    application.Shutdown();
+                }
+            });
+        }
+    }
+
+    /// <summary>Closes all windows that are open, and does what this has posted. Who waits for the answer of a dialog goes on.</summary>
+    public void Leave()
+    {
+        if (!_isDone && Application is { } application)
+        {
+            try
+            {
+                application.Shutdown();
+            }
+            catch (Exception exception)
+            {
+                // Who disposes an application can do so because of another error, which this one must not hide.
+                if (!application.Report(exception))
+                {
+                    Trace.TraceError($"XenoAtom.UI: a window has failed while it was closed. {exception}");
+                }
+            }
+        }
+
+        var failure = _failure;
+        RunLast();
+        if (!ReferenceEquals(failure, _failure))
+        {
+            // There is no other turn that could tell it.
+            ThrowIfFailed();
         }
     }
 

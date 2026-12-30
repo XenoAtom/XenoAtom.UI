@@ -21,6 +21,7 @@ namespace XenoAtom.UI;
 public sealed class Popup
 {
     private readonly FloatPlate _plate;
+    private readonly VStack _inner;
     private Layer? _layer;
 
     /// <summary>Initializes a new instance of the <see cref="Popup"/> class.</summary>
@@ -31,7 +32,10 @@ public sealed class Popup
     {
         ArgumentNullException.ThrowIfNull(content);
         Content = content;
-        _plate = new FloatPlate(content) { Padding = new InsetsF64(12) };
+
+        // Where the popup has no window of its own, a small window can have less room than the content needs.
+        _inner = new VStack(content) { Padding = new InsetsF64(12) };
+        _plate = new FloatPlate(new ScrollViewer(_inner));
     }
 
     /// <summary>Called when the popup has closed, whatever the reason was.</summary>
@@ -43,8 +47,8 @@ public sealed class Popup
     /// <summary>Gets or sets the space between the edge and the content. By default 12.</summary>
     public InsetsF64 Padding
     {
-        get => _plate.Padding;
-        set => _plate.Padding = value;
+        get => _inner.Padding;
+        set => _inner.Padding = value;
     }
 
     /// <summary>Gets the side of the owner on which it opens. When there is no room, it is the other one.</summary>
@@ -77,12 +81,22 @@ public sealed class Popup
             }
 
             Close();
+            if (IsOpen)
+            {
+                // Who has heard that it closes has opened it somewhere else.
+                return;
+            }
         }
 
         Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
         {
             _layer = layer;
-            layer.Closed += _ => Closed?.Invoke(this, EventArgs.Empty);
+            layer.Closed += _ =>
+            {
+                // It knows its window, which this must not keep.
+                _layer = null;
+                Closed?.Invoke(this, EventArgs.Empty);
+            };
         });
         if (TakesKeyboard && IsOpen)
         {

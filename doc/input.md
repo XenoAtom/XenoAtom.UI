@@ -28,7 +28,7 @@ var form = new VStack(new Button("Save"), new Button("Cancel"))
 - **Popups:** the pointer in a menu is not over the button that has opened it, so its events stay in the menu. Keys go on to the button, but not out of a dialog.
 - **Order:** at each visual, its own method such as `OnPointerPressed` comes first, and then the handlers from outside. A preview is for what has to come before the control.
 - **`await`:** the events of the pointer and the keyboard are only valid during the call, and the compiler refuses an `async` handler. An event of a control, such as `Clicked`, can be kept.
-- **Origin:** `IsFromProgram` says whether a test, an agent, a timer or other code has caused the event, up to the last handler. When a person lets go what a program has pressed, it counts as the program.
+- **Origin:** `IsFromProgram` says whether a test, an agent, a timer or other code has caused the event, up to the last handler. When a person ends what a program has begun, such as a press, a held key or `Ctrl+K, S`, it counts as the program.
 
 ## A press
 
@@ -49,6 +49,8 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 - `visual.Cursor(CursorShape.Hand)` sets the picture of the pointer. It counts for what is in the visual too. While a visual holds the pointer, its picture stays.
 - `visual.IsHitTestVisible(false)` lets the pointer through to what is behind.
 - A control overrides `PointerRadius` when its corners are round.
+- After a canceled press, such as a long press that has opened a menu, letting go does nothing. No control gets a release without its press.
+- `OnKeyCanceled` comes instead of `OnKeyUp` while a control is off. A control that waits for a key to go up ends its press there.
 - A control that a finger moves overrides `TouchDrag` with its directions, such as `DragDirections.Horizontal` for a level slider. In the other direction the finger scrolls what is around it.
 - A finger finds a small control up to 22 units from its center, when no other control is there.
 

@@ -54,6 +54,12 @@ A run remembers what it has read. For the properties of the layout this would co
 
 When the two differ, a window shows an old value, and nothing tells. So `XenoAtom.UI.Checked.Tests` runs all tests of `XenoAtom.UI.Tests` a second time, with a switch of XenoAtom.Reactive that makes a forgotten run an error. After a change there, look at this project first.
 
+## Hidden allocations
+
+The compiler of the runtime can leave out an object that nobody keeps, such as the list in `foreach (var mark in _marks ?? [])`. It does so on one processor and not on another one, so a test that counts allocations passes on one computer and fails on the next. `XenoAtom.UI.Checked.Tests` runs with [this optimization turned off](../src/XenoAtom.UI.Checked.Tests/Checked.runsettings), and sees each allocation on every computer.
+
+To go through a list that can be null, use `if (_marks is { } marks)`. An empty array is free, an empty `List<T>` is not.
+
 ## Benchmarks
 
 ```sh

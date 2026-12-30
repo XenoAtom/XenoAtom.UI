@@ -80,9 +80,12 @@ public partial class Window
     /// <param name="time">When it was seen.</param>
     internal void OnSceneSeen(WindowView view, long scene, TimeSpan time)
     {
-        foreach (var watch in _watches ?? [])
+        if (_watches is { } watches)
         {
-            watch.OnSeen(view, scene, time);
+            foreach (var watch in watches)
+            {
+                watch.OnSeen(view, scene, time);
+            }
         }
     }
 
@@ -178,17 +181,23 @@ public partial class Window
 
     private void LeaveContent()
     {
-        foreach (var watch in _watches ?? [])
+        if (_watches is { } watches)
         {
-            watch.LeaveContent();
+            foreach (var watch in watches)
+            {
+                watch.LeaveContent();
+            }
         }
     }
 
     private void LeaveWatches()
     {
-        foreach (var watch in _watches ?? [])
+        if (_watches is { } watches)
         {
-            watch.Reset();
+            foreach (var watch in watches)
+            {
+                watch.Reset();
+            }
         }
     }
 }

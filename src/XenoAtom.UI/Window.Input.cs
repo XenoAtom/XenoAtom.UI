@@ -116,7 +116,7 @@ public partial class Window
         }
     }
 
-    /// <summary>Gets whether a person lets go what a program has pressed. Both together are not an act of the person.</summary>
+    /// <summary>Gets whether a person ends what a program has begun: lets go or repeats a key that it has pressed, or types the second key of a sequence. Both together are not an act of the person.</summary>
     private bool IsEndOfProgram(in InputEvent input)
     {
         if (input.Kind is not (InputEventKind.KeyDown or InputEventKind.KeyUp))
@@ -139,7 +139,7 @@ public partial class Window
                 _keysOfProgram.Add((input.Key, input.PhysicalKey));
             }
 
-            return false;
+            return index >= 0 || (_firstKey is not null && _isFirstKeyOfProgram);
         }
 
         if (index >= 0)
@@ -219,7 +219,16 @@ public partial class Window
         {
             for (var i = 0; i < route.Count && !e.IsHandled; i++)
             {
-                if (route[i] is { IsEffectivelyEnabled: true } visual)
+                if (route[i] is not { } visual)
+                {
+                    continue;
+                }
+
+                if (!visual.IsEffectivelyEnabled)
+                {
+                    visual.OnKeyCanceled();
+                }
+                else
                 {
                     visual.OnKeyUp(ref e);
                     if (!e.IsHandled)
@@ -240,9 +249,15 @@ public partial class Window
             }
         }
 
+        if (e.IsHandled || Application is null)
+        {
+            // The handler can have closed the window.
+            return;
+        }
+
         // A command that is off keeps its key from those around it. Else the key does what it does without a command.
         var pressed = KeyGesture.Find(e);
-        var press = new KeyPress(source, Application!.KeyboardStyle, source.IsTextTarget, e.IsRepeat, e.IsFromProgram);
+        var press = new KeyPress(source, Application.KeyboardStyle, source.IsTextTarget, e.IsRepeat, e.IsFromProgram);
         for (var i = 0; i < route.Count && !e.IsHandled; i++)
         {
             if (route[i] is not { IsEffectivelyEnabled: true } visual)
@@ -280,7 +295,7 @@ public partial class Window
                     e.IsHandled = true;
                     break;
                 case KeyUse.Begin:
-                    (e.IsHandled, _firstKey) = (true, key);
+                    (e.IsHandled, _firstKey, _isFirstKeyOfProgram) = (true, key, e.IsFromProgram);
                     break;
                 case KeyUse.Off:
                     pressed = null;
@@ -295,10 +310,7 @@ public partial class Window
     /// </summary>
     internal void ForgetLost()
     {
-        while (_layers.FindLast(static layer => layer.Parent is { Window: null } || layer.Anchor is { Window: null }) is { } layer)
-        {
-            layer.Close(CloseReason.Dismissed);
-        }
+        CloseLayers(static layer => layer.Parent is { Window: null } || layer.Anchor is { Window: null });
 
         if (_focused is { Window: null } lost)
         {
@@ -334,12 +346,7 @@ public partial class Window
         }
 
         // The menu of a button that nobody sees.
-        while (_layers.FindLast(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false }) is { } layer)
-        {
-            layer.Close(CloseReason.Dismissed);
-            isReleased = true;
-        }
-
+        isReleased |= CloseLayers(static layer => layer.Parent is { IsEffectivelyVisible: false } || layer.Anchor is { IsEffectivelyVisible: false });
         return isReleased;
     }
 
@@ -355,22 +362,12 @@ public partial class Window
         if (ReferenceEquals(visual, _press.Source))
         {
             _press.Source = null;
+            _holding?.Stop();
         }
 
         if (ReferenceEquals(visual, _focused))
         {
             SetFocus(null);
-        }
-
-        if (visual.IsFocusable)
-        {
-            for (var around = visual; around is not null; around = around.PlaceParent)
-            {
-                if (around.Input is { } input && ReferenceEquals(input.LastFocused, visual))
-                {
-                    input.LastFocused = null;
-                }
-            }
         }
 
         // What is around it stays hovered until the next event says otherwise.

@@ -115,7 +115,7 @@ app.Turn();
 Assert.AreEqual("melody", app.Find(Role.Text).Name);
 ```
 
-For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` sleeps until something is posted, at most 5 seconds.
+For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` sleeps until something is posted, at most 5 seconds. When it waits in vain, the message has the tree, and each `AsyncState` that still loads.
 
 > [!IMPORTANT]
 > Do not use `await` in a test while an app runs: the test would go on on another thread, and the app says so with an exception. When a test calls an asynchronous method of a view or a model itself, `app.Run(() => _ = model.LoadAsync())` makes it come back to the app.
@@ -206,6 +206,37 @@ The application fails after 3 actions of the seed 1: Three times
 ```
 
 It presses each button that it finds. Give the app a fake model, and never real files or a real network. The function has to make a new model each time. `MinSize` of the window tells how small a person can make it.
+
+## Controls of your own
+
+`ControlContract` checks what each control must do, whatever it is for. It serves the controls of the library and yours:
+
+```csharp
+ControlContract.Verify(() => new Knob().Name("Gain"));
+ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     // a control that does something tells the probe
+```
+
+| Check | The control |
+| :--- | :--- |
+| `Meaning` | has a role, a name, and the states and actions of its role |
+| `Tab`, `FocusIsSeen` | is one stop for Tab, forth and back, and shows that it has the keyboard |
+| `FreeKeys` | leaves Tab, F6, Shift+F10, unknown keys with Ctrl and, when nothing is open, Escape to those around it. Enter too, unless it is a button |
+| `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was |
+| `CanceledPress`, `Disabled` | does nothing after a press that something has ended, or while it is disabled |
+| `RightToLeft`, `Scales` | is mirrored, and has the same size on each display |
+| `Allocations` | allocates nothing for hover, press, focus and, with `Change`, a new value |
+| `Leaving` | leaves no timer, no frame and no memory when it goes, and gives the keyboard to its neighbor |
+| `Reload`, `Secret` | keeps after hot reload what a person has changed, and tells no secret |
+| `Random` | survives `Explore` |
+
+The message has all rules that it breaks. When a rule makes no sense for a control, say why: `new ContractOptions().Skip(ContractCheck.FreeKeys, "It is a terminal, and each key is for the program in it.")`.
+
+`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. A state of your own is a name and a function that brings the control there:
+
+```csharp
+var on = new ControlState("On", (app, node) => node.Toggle());
+var sheet = StateSheet.Capture(() => new Lever(), new StateSheetOptions { States = [ControlState.Normal, on, ControlState.Focused] });
+```
 
 ## When a test fails
 

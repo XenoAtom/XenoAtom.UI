@@ -91,6 +91,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
+    // The hint with a window of its own over which the pointer is.
+    private WindowView? _pointerHint;
+
     // The UI thread writes it.
     private volatile CursorShape _cursor;
     private Action? _applyCursor;
@@ -205,6 +208,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _platformWindow = null;
             windows.Remove(this);
             platformWindow.Dispose();
+        }
+
+        if (owner is not null && ReferenceEquals(owner._pointerHint, this))
+        {
+            owner._pointerHint = null;
         }
 
         lock (_pulseLock)
@@ -371,6 +379,29 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Input(in InputEvent input)
     {
+        if (!input.IsPointer || IsPointerFrom(hint: null, input.Kind))
+        {
+            HandleInput(input);
+        }
+    }
+
+    /// <summary>
+    /// Gets whether an event of the pointer counts: one that comes from this window, or from the one of a hint through which the pointer goes. When the pointer goes
+    /// from one to the other, the first one can say that it has left after the second one has it.
+    /// </summary>
+    private bool IsPointerFrom(WindowView? hint, InputEventKind kind)
+    {
+        if (kind == InputEventKind.PointerLeft || (kind == InputEventKind.PointerCanceled && hint is not null))
+        {
+            return ReferenceEquals(_pointerHint, hint);
+        }
+
+        _pointerHint = hint;
+        return true;
+    }
+
+    private void HandleInput(in InputEvent input)
+    {
         if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
         {
             // A driver can be wrong, and nothing can be at such a place.
@@ -391,9 +422,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         if (popup is { IsPassive: true })
         {
-            // The pointer goes through a hint, also when this has a window.
-            var place = _platformWindow?.Metrics?.PlaceInOwner ?? default;
-            owner!.Input(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
+            // The pointer goes through a hint, also when this has a window. After that has gone, nobody knows where the event was.
+            if (_platformWindow?.Metrics?.PlaceInOwner is not { } place)
+            {
+                return;
+            }
+
+            if (owner!.IsPointerFrom(this, input.Kind))
+            {
+                owner.HandleInput(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
+            }
+
             return;
         }
 

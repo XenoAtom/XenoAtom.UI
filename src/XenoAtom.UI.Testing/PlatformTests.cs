@@ -101,29 +101,39 @@ public static class PlatformTests
         test.Platform.Wake();
         test.Platform.Wait(mayBlock: true);
 
-        // An event of the system can end a wait too, but not in each round.
-        var fewest = int.MaxValue;
-        for (var round = 0; round < 3; round++)
+        // An event of the system can end a wait too, and a busy computer can stop this thread for a while, but not in most rounds.
+        const int most = 5;
+        var counts = new int[3];
+        for (var round = 0; round < counts.Length; round++)
         {
             var (isWoken, waits) = (false, 0);
             var waker = new Thread(() =>
             {
                 Thread.Sleep(30);
+
+                // Something has ended a wait already. Whoever never waits soon has more of them.
+                for (var i = 0; i < 20 && Volatile.Read(ref waits) is > 0 and <= most; i++)
+                {
+                    Thread.Sleep(10);
+                }
+
                 Volatile.Write(ref isWoken, true);
                 test.Platform.Wake();
             }) { IsBackground = true };
             waker.Start();
-            for (; !Volatile.Read(ref isWoken); waits++)
+            while (!Volatile.Read(ref isWoken))
             {
                 test.Platform.Wait(mayBlock: true);
+                Volatile.Write(ref waits, waits + 1);
             }
 
             waker.Join();
             test.Platform.Wait(mayBlock: false);
-            fewest = Math.Min(fewest, waits);
+            counts[round] = waits;
         }
 
-        test.IsTrue(fewest <= 5, $"A wait lasts until something happens. It has ended {fewest} times in 30 ms.");
+        Array.Sort(counts);
+        test.IsTrue(counts[1] <= most + 1, $"A wait lasts until something happens. It has ended {counts[1]} times before.");
         return true;
     }
 

@@ -1,0 +1,702 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
+
+namespace XenoAtom.UI.Testing;
+
+/// <summary>The checks of <see cref="ControlContract"/>.</summary>
+internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractOptions options, bool hasProbe)
+{
+    private const string HolderId = "xaui-contract";
+
+    // What the pointer can do with a control. Without one of these, nobody needs to come to it with a key.
+    private const SemanticActions Uses = SemanticActions.Press | SemanticActions.Toggle | SemanticActions.SetValue | SemanticActions.Increase | SemanticActions.Decrease
+        | SemanticActions.Expand | SemanticActions.Select;
+
+    private static readonly double[] s_scales = [1.25, 1.5, 2, 3];
+
+    /// <summary>Gets the name of the type, for a message.</summary>
+    public string Name { get; private set; } = "The control";
+
+    public void Run(ContractCheck check)
+    {
+        switch (check)
+        {
+            case ContractCheck.Meaning:
+                VerifyMeaning();
+                break;
+            case ContractCheck.Tab:
+                VerifyTab();
+                break;
+            case ContractCheck.FreeKeys:
+                VerifyFreeKeys();
+                break;
+            case ContractCheck.Actions:
+                VerifyActions();
+                break;
+            case ContractCheck.CanceledPress:
+                VerifyCanceledPress();
+                break;
+            case ContractCheck.Disabled:
+                VerifyDisabled();
+                break;
+            case ContractCheck.WhoActs:
+                VerifyWhoActs();
+                break;
+            case ContractCheck.FocusIsSeen:
+                VerifyFocusIsSeen();
+                break;
+            case ContractCheck.RightToLeft:
+                VerifyRightToLeft();
+                break;
+            case ContractCheck.Scales:
+                VerifyScales();
+                break;
+            case ContractCheck.Allocations:
+                VerifyAllocations();
+                break;
+            case ContractCheck.Leaving:
+                VerifyLeaving();
+                break;
+            case ContractCheck.Reload:
+                VerifyReload();
+                break;
+            case ContractCheck.Secret:
+                VerifySecret();
+                break;
+            case ContractCheck.Random:
+                TestApplication.Explore(() => CreateWindow(new ActionProbe()), seed: 1, actions: 400, options.Application with { RecordFolder = null });
+                break;
+        }
+    }
+
+    private void VerifyMeaning()
+    {
+        using var stage = Open();
+        var node = stage.Node;
+        if (node.Role == Role.None)
+        {
+            Expect(!stage.Control.IsFocusable, "It can have the keyboard, and has no role: a screen reader says nothing. Override Describe.");
+            return;
+        }
+
+        var isUsed = (node.Actions & Uses) != 0;
+        Expect(!isUsed || !string.IsNullOrWhiteSpace(node.Name), $"{node.Role} has no name, so nobody who hears it knows what it is for. Create it with one.");
+        var (actions, hasToggle, hasRange) = node.Role switch
+        {
+            Role.Button or Role.Link or Role.MenuItem => (SemanticActions.Press, false, false),
+            Role.ToggleButton or Role.CheckBox or Role.Switch => (SemanticActions.Toggle, true, false),
+            Role.RadioButton or Role.Tab => (SemanticActions.Select, false, false),
+            Role.TextBox or Role.PasswordBox or Role.SearchBox => (SemanticActions.SetValue, false, false),
+            Role.Slider or Role.NumberBox => (SemanticActions.Increase | SemanticActions.Decrease, false, true),
+            Role.Meter => (SemanticActions.None, false, true),
+            _ => (SemanticActions.None, false, false),
+        };
+        Expect((node.Actions & actions) == actions, $"The role {node.Role} needs the actions {actions}, and it has {node.Actions}.");
+        Expect(!hasToggle || node.Toggle != SemanticToggle.None, $"The role {node.Role} has to say whether it is on.");
+        Expect(!hasRange || node.Range is not null, $"The role {node.Role} has to say its number and its range.");
+    }
+
+    private void VerifyTab()
+    {
+        using var stage = Open();
+        var app = stage.App;
+        var forth = Go(stage.Before, stage.After, KeyModifiers.None);
+        var back = Go(stage.After, stage.Before, KeyModifiers.Shift);
+        back.Reverse();
+        Expect(forth.SequenceEqual(back), $"Tab goes to {Write(forth)}, and Shift+Tab on another way to {Write(back)}.");
+        Expect(forth.Count > 0 || (stage.Node.Actions & Uses) == 0, "The pointer can use it, and Tab does not come to it. Override IsFocusable.");
+
+        List<Visual> Go(Visual from, Visual to, KeyModifiers modifiers)
+        {
+            const int most = 100;
+            from.Focus();
+            var stops = new List<Visual>();
+            for (var i = 0; i < most; i++)
+            {
+                app.PressKey(Key.Tab, modifiers);
+                if (app.Window.FocusedVisual is not { } visual)
+                {
+                    throw new TestFailedException("Tab takes the keyboard away from everything.");
+                }
+
+                if (ReferenceEquals(visual, to))
+                {
+                    return stops;
+                }
+
+                Expect(!stops.Contains(visual), $"Tab does not come out of it: it was at {Write(stops)}, and then at {visual} again.");
+                Expect(stage.Holder.IsSelfOrAround(visual), $"Tab went to {visual}, and not to the control or to the next one.");
+                stops.Add(visual);
+            }
+
+            throw new TestFailedException($"Tab does not come out of it after {most} stops.");
+        }
+
+        static string Write(List<Visual> stops) => stops.Count == 0 ? "nothing in it" : string.Join(", ", stops);
+    }
+
+    private void VerifyFreeKeys()
+    {
+        using var stage = Open();
+        if (!stage.FocusByTab())
+        {
+            return;
+        }
+
+        (Key Key, KeyModifiers Modifiers, string Reason)[] keys =
+        [
+            (Key.Escape, KeyModifiers.None, "nobody can leave a dialog around it"),
+            (Key.Tab, KeyModifiers.None, "nobody comes out of it"),
+            (Key.Tab, KeyModifiers.Shift, "nobody comes out of it"),
+            (Key.F6, KeyModifiers.None, "nobody comes to the next pane"),
+            (Key.F10, KeyModifiers.Shift, "nobody gets its menu"),
+            (Key.J, KeyModifiers.Control, "a command with this key does not run"),
+            (Key.F12, KeyModifiers.Control | KeyModifiers.Shift, "a command with this key does not run"),
+        ];
+        foreach (var (key, modifiers, reason) in keys)
+        {
+            Expect(IsFree(key, modifiers), $"It uses {(modifiers == KeyModifiers.None ? "" : $"{modifiers}+")}{key}, so {reason}.");
+        }
+
+        var isButton = stage.App.Inspector.Capture(new SnapshotOptions { Target = stage.App.Inspector.GetNode(stage.App.Window.FocusedVisual!) }).Nodes is [var focused, ..]
+            && (focused.Actions & (SemanticActions.Press | SemanticActions.Toggle | SemanticActions.Expand | SemanticActions.Select)) != 0;
+        Expect(isButton || stage.App.TextInput is { IsMultiline: true } || IsFree(Key.Enter, KeyModifiers.None), "It uses Enter and is no button, so Enter does not give the main answer of a dialog around it.");
+
+        bool IsFree(Key key, KeyModifiers modifiers)
+        {
+            (stage.Heard, stage.TakesKeys) = (null, true);
+            stage.App.PressKey(key, modifiers);
+            return stage.Heard == key;
+        }
+    }
+
+    private void VerifyActions()
+    {
+        using var stage = Open();
+        var (app, probe) = (stage.App, stage.Probe);
+        var actions = stage.Node.Actions;
+        if ((actions & SemanticActions.Press) != 0)
+        {
+            Expect(stage.CanCount, "It can be pressed, and nobody can count it. Use the Verify whose function gets a probe, and call its Acted when the control acts.");
+            ExpectOnce("a click", () => stage.Subject.Click());
+            ExpectOnce("Press of a screen reader", () => stage.Subject.Press());
+            Expect(stage.FocusByTab(), "No key can press it, because it cannot have the keyboard.");
+            foreach (var key in new[] { Key.Enter, Key.Space })
+            {
+                ExpectOnce($"{key}, held down", () =>
+                {
+                    Send(InputEventKind.KeyDown, key, isRepeat: false);
+                    Send(InputEventKind.KeyDown, key, isRepeat: true);
+                    Send(InputEventKind.KeyDown, key, isRepeat: true);
+                    Send(InputEventKind.KeyUp, key, isRepeat: false);
+                });
+            }
+        }
+
+        if ((actions & SemanticActions.Toggle) != 0)
+        {
+            ExpectOther("A click", () => stage.Subject.Click());
+            ExpectOther("Toggle of a screen reader", () => stage.Subject.Toggle());
+            Expect(stage.FocusByTab(), "No key can turn it on or off, because it cannot have the keyboard.");
+            ExpectOther("Space", () => app.PressKey(Key.Space));
+            ExpectOther("Space, held down,", () =>
+            {
+                Send(InputEventKind.KeyDown, Key.Space, isRepeat: false);
+                Send(InputEventKind.KeyDown, Key.Space, isRepeat: true);
+                Send(InputEventKind.KeyUp, Key.Space, isRepeat: false);
+            });
+        }
+
+        if ((actions & SemanticActions.Increase) != 0 && stage.Node.Range is { } range)
+        {
+            Expect(stage.FocusByTab(), "No key can change it, because it cannot have the keyboard.");
+
+            // From the middle on there is room on both sides.
+            while (stage.Node.Range is { } now && now.Value < (range.Minimum + range.Maximum) / 2 && Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, SemanticActions.Increase, value: null)) > 0)
+            {
+            }
+
+            var step = Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, SemanticActions.Increase, value: null));
+            Expect(step > 0, "Increase of a screen reader does not make its number larger.");
+            Expect(Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, SemanticActions.Decrease, value: null)) < 0, "Decrease of a screen reader does not make its number smaller.");
+            Expect(Change(() => app.PressKey(Key.Up)) > 0, "The arrow up does not make its number larger.");
+            Expect(Change(() => app.PressKey(Key.Down)) < 0, "The arrow down does not make its number smaller.");
+        }
+
+        if ((actions & SemanticActions.SetValue) != 0 && stage.FocusByTab() && app.TextInput is not null)
+        {
+            Expect(app.Window.FocusedVisual!.IsTextTarget, "It takes text, and the arrows and letters go to groups and commands around it. Override IsTextTarget.");
+            stage.Subject.Fill("");
+            app.Type("7");
+            Expect(stage.Node.Value?.Length == 1, $"After the key 7 its value is \"{stage.Node.Value}\".");
+            stage.Subject.Fill("42");
+            Expect(stage.Node.Value?.Length == 2, $"After a screen reader has set 42, its value is \"{stage.Node.Value}\".");
+        }
+
+        if ((actions & SemanticActions.Expand) != 0)
+        {
+            stage.Subject.Expand();
+            Expect((stage.Node.States & SemanticStates.Expanded) != 0, "After Expand of a screen reader it does not say that it is open.");
+            stage.Subject.Collapse();
+            Expect((stage.Node.States & SemanticStates.Expanded) == 0, "After Collapse of a screen reader it says that it is open.");
+        }
+
+        void Send(InputEventKind kind, Key key, bool isRepeat) => app.Send(new InputEvent { Kind = kind, Key = key, IsRepeat = isRepeat });
+
+        void ExpectOnce(string what, Action act)
+        {
+            var before = probe.Count;
+            act();
+            Expect(probe.Count == before + 1, $"After {what} it has acted {probe.Count - before} times, and not once.");
+        }
+
+        void ExpectOther(string what, Action act)
+        {
+            var before = stage.Node.Toggle;
+            act();
+            Expect(stage.Node.Toggle != before, $"{what} does not turn it on or off.");
+        }
+
+        double Change(Action act)
+        {
+            var before = stage.Node.Range?.Value ?? 0;
+            act();
+            return (stage.Node.Range?.Value ?? 0) - before;
+        }
+    }
+
+    private void VerifyCanceledPress()
+    {
+        (string Reason, Action<Stage> Cancel, Action<Stage> Undo)[] ways =
+        [
+            ("it was removed", static stage => stage.Holder.Remove(stage.Control), static stage => stage.Holder.Add(stage.Control)),
+            ("it was hidden", static stage => stage.Control.IsVisible = false, static stage => stage.Control.IsVisible = true),
+            ("it was disabled", static stage => stage.Control.IsEnabled = false, static stage => stage.Control.IsEnabled = true),
+            ("another window came to the front", static stage => stage.App.ChangeState(WindowState.None), static stage => stage.App.ChangeState(WindowState.Active)),
+            ("the system took the pointer away", static stage => stage.App.Send(new InputEvent { Kind = InputEventKind.PointerCanceled }), static _ => { }),
+            ("a dialog opened", static stage => stage.OpenDialog(), static stage => stage.CloseDialog()),
+            ("the pointer left it", static stage => stage.App.MovePointer(new PointF64(1, 1)), static _ => { }),
+        ];
+        foreach (var (reason, cancel, undo) in ways)
+        {
+            using var stage = Open();
+            if ((stage.Node.Actions & (SemanticActions.Press | SemanticActions.Toggle)) == 0 || !stage.CanSee)
+            {
+                return;
+            }
+
+            stage.App.ChangeState(WindowState.Active);
+            var (center, toggle) = (stage.Subject.Bounds.Center, stage.Node.Toggle);
+            stage.App.MovePointer(center);
+            stage.App.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+            cancel(stage);
+            stage.App.Turn();
+            var isLeft = reason == ways[^1].Reason;
+            stage.App.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = isLeft ? new PointF64(1, 1) : center, Button = PointerButton.Left });
+            undo(stage);
+            stage.App.Turn();
+            var node = stage.Node;
+            Expect(stage.Probe.Count == 0 && node.Toggle == toggle, $"It acts after a press although {reason}.");
+            Expect((node.States & SemanticStates.Pressed) == 0, $"It stays pressed after {reason}.");
+        }
+    }
+
+    private void VerifyDisabled()
+    {
+        using var stage = Open();
+        if ((stage.Node.Actions & Uses) == 0 || !stage.CanSee)
+        {
+            return;
+        }
+
+        var hasFocus = stage.FocusByTab();
+        stage.Control.IsEnabled = false;
+        stage.App.Turn();
+        var before = stage.Node;
+        Expect((before.States & SemanticStates.Disabled) != 0, "It does not say that it is disabled.");
+        Expect(!hasFocus || stage.Holder.IsSelfOrAround(stage.App.Window.FocusedVisual), "It loses the keyboard when it is disabled for a while.");
+        stage.App.PressKey(Key.Enter);
+        stage.App.PressKey(Key.Space);
+        stage.App.PressKey(Key.Up);
+        stage.Subject.Click();
+        foreach (var action in new[] { SemanticActions.Press, SemanticActions.Toggle, SemanticActions.Increase })
+        {
+            if ((before.Actions & action) != 0)
+            {
+                Expect(!((ITestDriver)stage.App).Perform(before.Target, action, value: null), $"It does {action} for a screen reader although it is disabled.");
+            }
+        }
+
+        var after = stage.Node;
+        Expect(stage.Probe.Count == 0, "It acts although it is disabled.");
+        Expect((after.Toggle, after.Value, after.Range) == (before.Toggle, before.Value, before.Range), "Its value changes although it is disabled.");
+    }
+
+    private void VerifyWhoActs()
+    {
+        using var stage = Open();
+        if ((stage.Node.Actions & SemanticActions.Press) == 0 || !stage.CanCount || !stage.CanSee)
+        {
+            return;
+        }
+
+        stage.Subject.Click();
+        if (stage.Probe.IsFromProgram is not { } isFromProgram)
+        {
+            return;
+        }
+
+        Expect(!isFromProgram, "After a click of a person its event says that a program has acted.");
+        stage.Subject.Press();
+        Expect(stage.Probe.IsFromProgram == true, "After Press of a program its event says that a person has acted.");
+        if (stage.FocusByTab())
+        {
+            stage.App.PressKey(Key.Enter);
+            Expect(stage.Probe.IsFromProgram == false, "After a key of a person its event says that a program has acted.");
+        }
+    }
+
+    private void VerifyFocusIsSeen()
+    {
+        using var stage = Open();
+        stage.App.FinishMotion();
+        var before = stage.Capture();
+        if (before is null || !stage.FocusByTab())
+        {
+            return;
+        }
+
+        stage.App.FinishMotion();
+        Expect(stage.Capture() is { } after && !BitmapComparison.Compare(before, after).IsEqual, "It looks the same with the keyboard and without it.");
+    }
+
+    private void VerifyRightToLeft()
+    {
+        using var stage = Open();
+        stage.App.FinishMotion();
+        var (size, places) = (stage.Control.Size, GetPlaces(stage.Control));
+        stage.App.Window.FlowDirection = FlowDirection.RightToLeft;
+        stage.App.Turn();
+        stage.App.FinishMotion();
+        Expect(IsNear(stage.Control.Size, size), Invariant($"It is {size} large from left to right, and {stage.Control.Size} from right to left."));
+        var mirrored = GetPlaces(stage.Control);
+        for (var i = 0; i < places.Count && i < mirrored.Count; i++)
+        {
+            var (visual, place) = places[i];
+            var expected = size.Width - place.Right;
+            Expect(
+                Math.Abs(mirrored[i].Place.Left - expected) <= 1,
+                Invariant($"{visual} in it is at {place.Left:0.##} from left to right, so it has to be at {expected:0.##} from right to left. It is at {mirrored[i].Place.Left:0.##}."));
+        }
+
+        static List<(Visual Visual, RectF64 Place)> GetPlaces(Visual control)
+        {
+            var places = new List<(Visual, RectF64)>();
+            foreach (var child in control.UntrackedChildren)
+            {
+                if (child.IsVisible)
+                {
+                    places.Add((child, new RectF64(child.Position, child.Size)));
+                }
+            }
+
+            return places;
+        }
+    }
+
+    private void VerifyScales()
+    {
+        using var stage = Open();
+        var size = stage.Control.Size;
+        foreach (var scale in s_scales)
+        {
+            stage.App.SetScale(scale);
+            Expect(IsNear(stage.Control.Size, size), Invariant($"It is {size} large at the scale 1, and {stage.Control.Size} at {scale}."));
+            if (stage.CanSee)
+            {
+                Expect(stage.Capture() is not null, Invariant($"There is nothing to see of it at the scale {scale}."));
+            }
+        }
+    }
+
+    private void VerifyAllocations()
+    {
+        using var stage = Open();
+        var app = stage.App;
+        if (stage.CanSee)
+        {
+            var center = stage.Center;
+            ExpectNone("The pointer over it", () =>
+            {
+                app.MovePointer(center);
+                app.LeavePointer();
+            });
+            ExpectNone("A press", () =>
+            {
+                app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+                app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = center, Button = PointerButton.Left });
+            });
+        }
+
+        ExpectNone("Tab through it", () =>
+        {
+            app.PressKey(Key.Tab);
+            app.PressKey(Key.Tab, KeyModifiers.Shift);
+        });
+        if (options.Change is { } change)
+        {
+            var control = stage.Control;
+            ExpectNone("A new value", () =>
+            {
+                change(control);
+                app.Turn();
+            });
+        }
+
+        void ExpectNone(string what, Action action)
+        {
+            // Who hears of an action gets an object that says what has happened.
+            const int bytesPerEvent = 64;
+            var before = stage.Probe.Count;
+            action();
+            var events = stage.Probe.Count - before;
+            var bytes = app.Allocations(action);
+            Expect(bytes <= events * bytesPerEvent, Invariant($"{what} allocates {bytes} bytes. Set ConcurrentGarbageCollection and TieredCompilation of the test project to false before you look for them."));
+        }
+    }
+
+    private void VerifyLeaving()
+    {
+        using var stage = Open();
+        var app = stage.App;
+        var hadFocus = stage.FocusByTab();
+        if (stage.CanSee)
+        {
+            app.MovePointer(stage.Center);
+            app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = stage.Center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        }
+
+        var gone = stage.Remove();
+        app.Turn();
+        Expect(!hadFocus || app.Window.FocusedVisual == stage.After || app.Window.FocusedVisual == stage.Before, $"It goes with the keyboard, and then {app.Window.FocusedVisual?.ToString() ?? "nobody"} has it, and not its neighbor.");
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = new PointF64(1, 1), Button = PointerButton.Left });
+        app.LeavePointer();
+        app.FinishMotion();
+
+        // A timer that repeats comes again and again.
+        app.Advance(TimeSpan.FromSeconds(30));
+        Expect(app.Platform.NextFrame is null, "It is gone, and the window still draws one frame after the other.");
+        Expect(app.NextTimer is null, "It is gone, and its timer still runs. Stop it in OnDetached.");
+        app.ExpectCollected(gone);
+    }
+
+    private void VerifyReload()
+    {
+        using var stage = Open();
+        if (stage.Node.Role == Role.None && !stage.CanSee)
+        {
+            return;
+        }
+
+        var app = stage.App;
+        var isSecret = stage.Node.IsSecret;
+        if (stage.FocusByTab())
+        {
+            if (app.TextInput is not null)
+            {
+                app.Type("7a");
+            }
+            else if ((stage.Node.Actions & SemanticActions.Toggle) != 0)
+            {
+                app.PressKey(Key.Space);
+            }
+            else if ((stage.Node.Actions & SemanticActions.Increase) != 0)
+            {
+                app.PressKey(Key.Up);
+            }
+            else if ((stage.Node.Actions & SemanticActions.Press) == 0)
+            {
+                app.PressKey(Key.PageDown);
+            }
+        }
+
+        app.FinishMotion();
+        var before = app.Find(HolderId).GetTree();
+        app.Run(() => Expect(HotReload.Reload(app.Application), "Hot reload has not run."));
+        app.FinishMotion();
+        if (isSecret)
+        {
+            var value = GetSubject(app).Node.Value;
+            Expect(string.IsNullOrEmpty(value), "After hot reload it still has the secret that a person has written.");
+            return;
+        }
+
+        var after = app.Find(HolderId).GetTree();
+        Expect(before == after, $"Hot reload loses what a person has changed. Override OnReloaded. Before:\n{before}\nAfter:\n{after}");
+    }
+
+    private void VerifySecret()
+    {
+        const string secret = "Zx9Qw";
+        using var stage = Open();
+        if (!stage.Node.IsSecret)
+        {
+            return;
+        }
+
+        var app = stage.App;
+        using var listening = app.Inspector.Changes.Listen();
+        if (stage.FocusByTab() && app.TextInput is not null)
+        {
+            app.Type(secret);
+        }
+
+        if ((stage.Node.Actions & SemanticActions.SetValue) != 0)
+        {
+            stage.Subject.Fill(secret);
+        }
+
+        ExpectHidden("The tree", app.GetTree());
+        ExpectHidden("The change log", app.Inspector.Changes.ToString());
+        foreach (var node in app.Inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Nodes)
+        {
+            ExpectHidden($"A property of {node.Type}", string.Join('\n', app.Inspector.GetDetails(node.Target)?.Properties.Select(static property => property.Value) ?? []));
+        }
+
+        static void ExpectHidden(string what, string text) => Expect(!text.Contains(secret, StringComparison.OrdinalIgnoreCase), $"{what} shows its secret.");
+    }
+
+    private Stage Open()
+    {
+        var probe = new ActionProbe();
+        var stage = new Stage(new TestApplication(() => CreateWindow(probe), options.Application), probe, hasProbe);
+        Name = SnapshotBuilder.GetTypeName(stage.Control);
+        return stage;
+    }
+
+    /// <summary>The control has a neighbor on each side, so that the keyboard can come and go.</summary>
+    private Window CreateWindow(ActionProbe probe)
+    {
+        var control = create(probe) ?? throw new InvalidOperationException("The function has created no control.");
+        if (!hasProbe && control is Button button)
+        {
+            button.Clicked += (_, e) => probe.Acted(e);
+        }
+
+        return new Window("Contract")
+        {
+            Width = 600,
+            Height = 440,
+
+            // The window of an app has to be large enough for its controls. This is not a question for the control.
+            MinSize = new SizeF64(600, 440),
+            Content = new VStack(new Button("Before"), new VStack(control) { Id = HolderId }, new Button("After")) { Spacing = 12, Padding = new InsetsF64(20) },
+        };
+    }
+
+    /// <summary>Gets the node of the control, which is the first one in its place.</summary>
+    private static TestNode GetSubject(TestApplication app) => app.Find<Visual>(static visual => visual.Parent is { Id: HolderId });
+
+    private static bool IsNear(SizeF64 one, SizeF64 other) => Math.Abs(one.Width - other.Width) <= 1.01 && Math.Abs(one.Height - other.Height) <= 1.01;
+
+    private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
+
+    private static void Expect(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new TestFailedException(message);
+        }
+    }
+
+    /// <summary>An application with the control, for one check.</summary>
+    private sealed class Stage : IDisposable
+    {
+        private readonly bool _hasProbe;
+        private Visual? _control;
+        private Layer? _dialog;
+
+        public Stage(TestApplication app, ActionProbe probe, bool hasProbe)
+        {
+            (App, Probe, _hasProbe) = (app, probe, hasProbe);
+            var children = ((VStack)app.Window.Content!).Children;
+            (Before, Holder, After) = (children[0], (VStack)children[1], children[2]);
+            _control = Holder.Children[0];
+            Holder.OnKeyDown((_, ref e) =>
+            {
+                // Nobody has used the key. While somebody asks for this, the window must not do something with it.
+                Heard = e.Key;
+                e.IsHandled |= TakesKeys;
+            });
+            Subject = GetSubject(app);
+        }
+
+        public TestApplication App { get; }
+
+        public ActionProbe Probe { get; }
+
+        public Visual Before { get; }
+
+        public VStack Holder { get; }
+
+        public Visual After { get; }
+
+        public Visual Control => _control!;
+
+        public TestNode Subject { get; }
+
+        public UINode Node => Subject.Node;
+
+        /// <summary>Gets or sets whether the keys that the control has not used end here.</summary>
+        public bool TakesKeys { get; set; }
+
+        /// <summary>Gets or sets the last key that the control has not used.</summary>
+        public Key? Heard { get; set; }
+
+        public bool CanCount => _hasProbe || _control is Button;
+
+        public bool CanSee => Control.Size is { Width: > 0, Height: > 0 };
+
+        public PointF64 Center => new RectF64(Control.GetPositionInWindow(), Control.Size).Center;
+
+        /// <summary>Gives the keyboard to the control as a person does.</summary>
+        /// <returns>Whether it is in the control now.</returns>
+        public bool FocusByTab()
+        {
+            Before.Focus();
+            App.PressKey(Key.Tab);
+            return Holder.IsSelfOrAround(App.Window.FocusedVisual) && App.Window.FocusedVisual != Holder;
+        }
+
+        public Bitmap? Capture() => CanSee ? Subject.Capture(new CaptureOptions { ShowSecrets = true }) : null;
+
+        public void OpenDialog()
+        {
+            _dialog = new Layer { Content = new Button("Yes"), IsModal = true };
+            _dialog.Open(Holder);
+        }
+
+        public void CloseDialog() => _dialog?.Close();
+
+        /// <summary>Takes the control out of the window, and forgets it.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public WeakReference Remove()
+        {
+            var gone = new WeakReference(_control);
+            Holder.Remove(_control!);
+            _control = null;
+            return gone;
+        }
+
+        public void Dispose() => App.Dispose();
+    }
+}

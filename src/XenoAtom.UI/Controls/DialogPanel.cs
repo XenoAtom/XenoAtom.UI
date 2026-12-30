@@ -3,7 +3,9 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Layout;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
 
@@ -12,6 +14,9 @@ internal sealed class DialogPanel : Visual
 {
     // The ring of a control with the keyboard is outside of it, and the content is cut off where it scrolls.
     private const double Ring = 4;
+
+    // A window can be smaller.
+    private const double UsualWidth = 320;
 
     private readonly Visual? _content;
     private readonly DialogButton[] _answers;
@@ -23,14 +28,18 @@ internal sealed class DialogPanel : Visual
     {
         (_content, _answers, _safe, _choose) = (content, answers, safe, choose);
         _keys = [.. answers.Select(CreateKey)];
-        var stack = new VStack { Spacing = 8, Padding = new InsetsF64(16 - Ring), MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Stretch };
-        stack.Add(new TextBlock(title) { Kind = TextKind.Heading, Margin = new InsetsF64(Ring, Ring, Ring, 0), MaxWidth = 420 });
+        var stack = new VStack { Spacing = 8, Padding = new InsetsF64(16 - Ring), HorizontalAlignment = HorizontalAlignment.Stretch };
+
+        // Without room all but the buttons scrolls.
+        var text = new VStack(new TextBlock(title) { Kind = TextKind.Heading, MaxWidth = 420 }) { Spacing = 8 + Ring, Padding = new InsetsF64(Ring, Ring, Ring, 0) };
         if (content is not null)
         {
-            stack.Add(new ScrollViewer(new VStack(content) { Padding = new InsetsF64(Ring) }));
+            text.Add(content);
+            text.Padding = new InsetsF64(Ring);
         }
 
-        var row = new HStack { Spacing = 8, Margin = new InsetsF64(Ring), HorizontalAlignment = HorizontalAlignment.End };
+        stack.Add(new ScrollViewer(text));
+        var row = new WrapStack { Spacing = 8, LineSpacing = 8, Margin = new InsetsF64(Ring), HorizontalAlignment = HorizontalAlignment.End };
         foreach (var key in _keys)
         {
             row.Add(key);
@@ -92,6 +101,12 @@ internal sealed class DialogPanel : Visual
                 _choose(_answers[main], !e.IsFromProgram);
             }
         }
+    }
+
+    protected override SizeHints OnMeasure(MeasureContext context)
+    {
+        var hints = context.MeasureChildren(context.Constraints, TextKind.Body);
+        return hints with { Natural = new SizeF64(Math.Max(hints.Natural.Width, Math.Min(UsualWidth, context.Constraints.MaxWidth)), hints.Natural.Height) };
     }
 
     protected override void OnDetached() => Left?.Invoke();

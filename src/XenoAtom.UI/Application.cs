@@ -66,6 +66,9 @@ public sealed class Application
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread of an application.</exception>
     public static Application Current => t_current ?? throw new InvalidOperationException("No application runs on this thread.");
 
+    /// <summary>Gets the application of the calling thread, or <see langword="null"/>.</summary>
+    internal static Application? CurrentOrNull => t_current;
+
     /// <summary>Gets the way to the UI thread from another one.</summary>
     public Dispatcher Dispatcher => Loop.Dispatcher ?? throw new InvalidOperationException("The application has ended.");
 
@@ -288,6 +291,12 @@ public sealed class Application
             _windows.Remove(window);
             _changes++;
             view.Close();
+            if (window.HasToClose && _windows.Count == 0)
+            {
+                // Its content has asked for the end before it has failed.
+                Loop.End();
+            }
+
             throw;
         }
 
@@ -304,17 +313,24 @@ public sealed class Application
         }
     }
 
+    /// <summary>Finds the window in which something runs because of a person.</summary>
+    internal Window? FindActing() => _windows.Find(static window => window.PersonActedAt is not null);
+
     /// <summary>Closes all windows and ends the application.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void Shutdown()
     {
         Dispatcher.VerifyAccess();
-        while (_windows.Count > 0)
+        while (_windows.FindLast(static window => !window.IsClosing && !window.HasToClose) is { } window)
         {
-            Remove(_windows[^1]);
+            Remove(window);
         }
 
-        Loop.End();
+        if (_windows.Count == 0)
+        {
+            // Else a window is on its way in or out, and the application ends with it.
+            Loop.End();
+        }
     }
 
     internal void Remove(Window window)

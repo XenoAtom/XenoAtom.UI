@@ -156,8 +156,9 @@ public sealed partial class Menu : Visual
         Forget();
         if (item.Submenu is not null)
         {
+            var takesKeyboard = Window!.IsFocusVisible;
             Choose(item);
-            OpenSubmenu(item, takesKeyboard: Window!.IsFocusVisible);
+            OpenSubmenu(item, takesKeyboard);
             return true;
         }
 
@@ -292,6 +293,11 @@ public sealed partial class Menu : Visual
             }
 
             Close();
+            if (IsOpen)
+            {
+                // Who has heard that it closes has opened it somewhere else.
+                return;
+            }
         }
 
         Layer.OpenFloat(_opener is null ? FloatKind.Menu : FloatKind.Submenu, this, owner, place, isDismissedOutside: true, layer =>
@@ -310,7 +316,7 @@ public sealed partial class Menu : Visual
         }
 
         Focus();
-        if (choosesFirst && GetItems() is [var first, ..])
+        if (choosesFirst && FindItem(0) is { } first)
         {
             first.Focus();
         }
@@ -324,7 +330,9 @@ public sealed partial class Menu : Visual
     private void OnClosed()
     {
         Forget();
-        (_pointer, _choosesFirst) = (null, false);
+
+        // The layer knows its window, which this must not keep.
+        (_layer, _pointer, _choosesFirst) = (null, null, false);
         if (_opener is { } item)
         {
             item.IsSubmenuOpen = false;
@@ -341,6 +349,11 @@ public sealed partial class Menu : Visual
         if (!submenu.IsOpen)
         {
             _opened?.Submenu!.Close();
+            if (!IsOpen || item.Window is null || _opened is not null)
+            {
+                // Who has heard that the other menu closes has closed this one too, or has opened the next one.
+                return;
+            }
 
             // Its first item stands beside this one.
             (_opened, item.IsSubmenuOpen, submenu._opener, submenu._outer) = (item, true, item, this);
@@ -442,23 +455,21 @@ public sealed partial class Menu : Visual
     /// <summary>Chooses the next item that can be used. After the last one comes the first one.</summary>
     private void Move(MenuItem? from, int step)
     {
-        var items = GetItems();
-        var index = from is null ? -1 : items.IndexOf(from);
-        index = index >= 0 ? index + step : step > 0 ? 0 : items.Count - 1;
-        if (items.Count > 0)
+        var (count, index) = CountItems(from);
+        index = index >= 0 ? index + step : step > 0 ? 0 : count - 1;
+        if (count > 0 && FindItem((index + count) % count) is { } item)
         {
-            ChooseWithKey(items[(index + items.Count) % items.Count]);
+            ChooseWithKey(item);
         }
     }
 
     /// <summary>Chooses the next item that begins with a letter.</summary>
     private void Find(MenuItem? from, char letter)
     {
-        var items = GetItems();
-        var start = from is null ? 0 : items.IndexOf(from) + 1;
-        for (var i = 0; i < items.Count; i++)
+        var (count, index) = CountItems(from);
+        for (var i = 1; i <= count; i++)
         {
-            var item = items[(start + i) % items.Count];
+            var item = FindItem((index + i) % count)!;
             if (CultureInfo.CurrentCulture.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
             {
                 ChooseWithKey(item);
@@ -473,26 +484,56 @@ public sealed partial class Menu : Visual
         item.ScrollIntoView();
     }
 
-    /// <summary>Gets the items that can be used, in their order.</summary>
-    private List<MenuItem> GetItems()
+    /// <summary>Counts the items that can be used.</summary>
+    /// <returns>How many there are, and which one of them an item is, or -1.</returns>
+    private (int Count, int Index) CountItems(MenuItem? item)
     {
-        var items = new List<MenuItem>();
-        Add(_items, items);
-        return items;
+        var (count, index) = (0, -1);
+        Count(_items);
+        return (count, index);
 
-        static void Add(Visual visual, List<MenuItem> items)
+        void Count(Visual visual)
+        {
+            foreach (var child in visual.UntrackedChildren)
+            {
+                if (child is not MenuItem own)
+                {
+                    Count(child);
+                }
+                else if (CanBeUsed(own))
+                {
+                    index = ReferenceEquals(own, item) ? count : index;
+                    count++;
+                }
+            }
+        }
+    }
+
+    /// <summary>Finds one of the items that can be used, by its number.</summary>
+    private MenuItem? FindItem(int index)
+    {
+        return Find(_items, ref index);
+
+        static MenuItem? Find(Visual visual, ref int index)
         {
             foreach (var child in visual.UntrackedChildren)
             {
                 if (child is not MenuItem item)
                 {
-                    Add(child, items);
+                    if (Find(child, ref index) is { } found)
+                    {
+                        return found;
+                    }
                 }
-                else if (item is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true, IsLeaving: false })
+                else if (CanBeUsed(item) && index-- == 0)
                 {
-                    items.Add(item);
+                    return item;
                 }
             }
+
+            return null;
         }
     }
+
+    private static bool CanBeUsed(MenuItem item) => item is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true, IsLeaving: false };
 }

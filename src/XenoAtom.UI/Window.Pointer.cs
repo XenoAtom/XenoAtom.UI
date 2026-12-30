@@ -19,6 +19,7 @@ public partial class Window
 
     // The event with which the press has begun, and what waits until it is a long one.
     private InputEvent _pressInput;
+    private int _pressNumber;
     private UITimer? _holding;
 
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
@@ -60,6 +61,14 @@ public partial class Window
                 break;
             case InputEventKind.PointerReleased when _press.IsOf(input) && _press.Button == input.Button:
                 Release(target, input);
+                break;
+            case InputEventKind.PointerReleased when !_press.IsOf(input):
+                // Its press was canceled, or has closed a menu. So letting go does nothing either.
+                if (input.PointerKind == PointerKind.Touch)
+                {
+                    SetHovered(null);
+                }
+
                 break;
             default:
                 if (_press.IsOf(input))
@@ -112,10 +121,13 @@ public partial class Window
                 Capture(user);
             }
 
-            _press.HasBegun = true;
-            if (isFirst)
+            if (_press.IsDown)
             {
-                StartHolding(input);
+                _press.HasBegun = true;
+                if (isFirst)
+                {
+                    StartHolding(input);
+                }
             }
         }
         catch
@@ -135,7 +147,8 @@ public partial class Window
         }
 
         _pressInput = input;
-        _holding ??= new UITimer(PointerPress.LongTime, Hold);
+        _pressNumber++;
+        _holding ??= new UITimer(PointerPress.LongTime, () => Hold(_pressNumber));
         _holding.Start();
 
         static bool HasListener(Visual source)
@@ -153,9 +166,10 @@ public partial class Window
     }
 
     /// <summary>The button is down for a while at the same place.</summary>
-    private void Hold()
+    /// <param name="number">The press. There can be another one meanwhile.</param>
+    private void Hold(int number)
     {
-        if (Application is not { } application || _press is not { IsDown: true, IsDragging: false, Source: { } source } || !CanHavePointer(source) || GetModalWindow() is not null)
+        if (number != _pressNumber || Application is not { } application || _press is not { IsDown: true, IsDragging: false, Source: { } source } || !CanHavePointer(source) || GetModalWindow() is not null)
         {
             return;
         }
@@ -163,7 +177,7 @@ public partial class Window
         if (application.Loop.HasMessages)
         {
             // The app was busy, and the button can be up already.
-            application.Dispatcher.Post(static window => window.Hold(), this);
+            application.Dispatcher.Post(() => Hold(number));
             return;
         }
 
@@ -267,7 +281,7 @@ public partial class Window
             if (route[i] is { Input: { } input, IsEffectivelyEnabled: true } visual)
             {
                 (input.Find(preview) as PointerEventHandler)?.Invoke(visual, ref e);
-                if (e.IsHandled || !ReferenceEquals(holder, _captured))
+                if (e.IsHandled || !ReferenceEquals(holder, _captured) || IsCanceled())
                 {
                     return visual;
                 }
@@ -276,7 +290,7 @@ public partial class Window
 
         if (captured is null)
         {
-            return Bubble(route, GetEvent(kind), ref e);
+            return Bubble(route, GetEvent(kind), ref e, endsWithPress: kind == InputEventKind.PointerPressed);
         }
 
         if (route[0] is { } first)
@@ -285,6 +299,9 @@ public partial class Window
         }
 
         return e.IsHandled ? captured : null;
+
+        // A handler can have opened a dialog.
+        bool IsCanceled() => kind == InputEventKind.PointerPressed && !_press.IsDown;
 
         static RoutedEvent<PointerEventHandler> GetEvent(InputEventKind kind) => kind switch
         {
@@ -295,14 +312,14 @@ public partial class Window
         };
     }
 
-    private static Visual? Bubble(in EventRoute route, RoutedEvent<PointerEventHandler> routed, ref PointerEvent e)
+    private Visual? Bubble(in EventRoute route, RoutedEvent<PointerEventHandler> routed, ref PointerEvent e, bool endsWithPress = false)
     {
         for (var i = 0; i < route.Count; i++)
         {
             if (route[i] is { IsEffectivelyEnabled: true } visual)
             {
                 Handle(visual, routed, ref e);
-                if (e.IsHandled)
+                if (e.IsHandled || (endsWithPress && !_press.IsDown))
                 {
                     return visual;
                 }

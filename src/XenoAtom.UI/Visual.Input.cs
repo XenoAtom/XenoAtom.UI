@@ -182,6 +182,13 @@ public partial class Visual
     {
     }
 
+    /// <summary>
+    /// Called instead of <see cref="OnKeyUp"/> while this visual is not enabled. What a key has begun, such as the press of a button, ends without a result.
+    /// </summary>
+    protected internal virtual void OnKeyCanceled()
+    {
+    }
+
     /// <summary>Called when the keyboard or an input method writes a text while this visual has the keyboard.</summary>
     /// <param name="e">The text.</param>
     protected internal virtual void OnTextInput(in TextInputEvent e)
