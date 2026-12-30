@@ -25,6 +25,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const int MaxRegions = 10;
     private const int MaxKept = 20;
     private const int MaxLogs = 10;
+    private const int MaxCutNodes = 5;
     private const string AfterTheEnd = "The app has ended after this.";
 
     private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
@@ -99,7 +100,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "ui_explain",
             "Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. It knows only what has happened since the first call of a tool.",
             isReadOnly: true,
-            $$"""{ {{App}}, {{Node}}, "seconds": { "type": "number", "description": "How far to look back for the cost of frames. The default is 10." }, "lines": { "type": "integer", "description": "The largest number of lines of what has led to the frames. The default is 60." } }"""),
+            $$"""{ {{App}}, {{Node}}, "seconds": { "type": "number", "description": "How far to look back for the cost of frames. The default is 10, or since the last input or action when this was longer ago." }, "lines": { "type": "integer", "description": "The largest number of lines of what has led to the frames. The default is 60." } }"""),
         Create(
             "ui_messages",
             "Tells what went wrong in an app: its last exceptions with the place in the code, the warnings of the framework, and for an app that app_start has started also the last lines that it has written, even after it has ended. Use it when an app does nothing, looks broken or is gone.",
@@ -331,7 +332,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         if (page.Omitted > 0)
         {
-            text.Append(CultureInfo.InvariantCulture, $"… {page.Omitted} more visuals. Give a node to see what is in it, or a higher limit.\n");
+            var cut = nodes.Where(static node => node.IsCut).Select(static node => $"[{node.Node}]").ToArray();
+            text.Append(CultureInfo.InvariantCulture, $"… {page.Omitted} more visuals in {string.Join(", ", cut.Take(MaxCutNodes))}{(cut.Length > MaxCutNodes ? " …" : "")}. Give one of these nodes to see what is in it, or a higher limit.\n");
         }
 
         return text.Append(CultureInfo.InvariantCulture, $"frame {page.Scene} · {nodes.Count} nodes").ToString();
@@ -691,7 +693,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> ExplainAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
-        var query = new ExplainQuery(arguments.GetText("node"), arguments.GetNumber("seconds") ?? 10, arguments.GetCount("lines", 0, ExplainQuery.LargestMaxLines));
+        var query = new ExplainQuery(arguments.GetText("node"), arguments.GetNumber("seconds"), arguments.GetCount("lines", 0, ExplainQuery.LargestMaxLines));
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         return string.Join('\n', (await app.ExplainAsync(query, cancellationToken).ConfigureAwait(false)).Lines);
     }
