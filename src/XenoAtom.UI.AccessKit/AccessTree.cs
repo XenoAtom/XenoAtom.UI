@@ -37,6 +37,9 @@ internal sealed class AccessTree(bool isForLinux)
     // The texts that AccessKit has. An action of a reader asks for one on another thread.
     private readonly ConcurrentDictionary<int, FieldText> _texts = [];
 
+    // What is told in place of an error and a help text of which one is hidden, because it quotes a password.
+    private readonly Dictionary<int, (string? Error, string? Help)> _notes = [];
+
     private readonly List<(int Number, SemanticAnnouncement Text, long Time)> _announcements = [];
     private int _lastAnnouncement;
     private int _lastSentAnnouncement;
@@ -67,9 +70,11 @@ internal sealed class AccessTree(bool isForLinux)
             _changed.Clear();
             _setSizes.Clear();
             _texts.Clear();
+            _notes.Clear();
             _tree.Apply(update);
             foreach (var node in update.Nodes)
             {
+                KeepNotes(node, default);
                 Change(node);
             }
 
@@ -78,9 +83,12 @@ internal sealed class AccessTree(bool isForLinux)
 
         foreach (var node in update.Nodes)
         {
-            if (_tree.TryGet(node.Number, out var before))
+            var isKnown = _tree.TryGet(node.Number, out var before);
+            var isSame = isKnown && before.Target == node.Target;
+            KeepNotes(node, isSame ? before : default);
+            if (isKnown)
             {
-                if (before.Target != node.Target)
+                if (!isSame)
                 {
                     // It has another number for AccessKit, so the node around it names another one.
                     _changed.Add(node.Parent);
@@ -102,6 +110,7 @@ internal sealed class AccessTree(bool isForLinux)
                 _changed.Remove(node.Number);
                 _setSizes.Remove(node.Number);
                 _texts.TryRemove(node.Number, out _);
+                _notes.Remove(node.Number);
             }
         }
 
@@ -114,10 +123,31 @@ internal sealed class AccessTree(bool isForLinux)
         {
             Change(node);
         }
-
-        // An error that the control shows in place of a password.
-        static bool IsHidden(string text) => text.AsSpan().Trim('\u2022').IsEmpty;
     }
+
+    /// <summary>
+    /// Keeps the last note that everybody may hear in the place of one that is hidden. A reader says each change, so a hidden note would tell that the password is a
+    /// part of it, letter by letter.
+    /// </summary>
+    private void KeepNotes(in UINode node, in UINode before)
+    {
+        var (isError, isHelp) = (IsHidden(node.Error), IsHidden(node.Help));
+        if (!isError && !isHelp)
+        {
+            _notes.Remove(node.Number);
+            return;
+        }
+
+        if (before.Target.IsNone || !_notes.TryGetValue(node.Number, out var last))
+        {
+            last = (before.Error, before.Help);
+        }
+
+        _notes[node.Number] = (isError ? last.Error : node.Error, isHelp ? last.Help : node.Help);
+    }
+
+    /// <summary>Gets whether a text has only the bullets that the framework shows in the place of a password.</summary>
+    private static bool IsHidden(string? text) => text is { Length: > 0 } && text.AsSpan().Trim('\u2022').IsEmpty;
 
     /// <summary>Gets what has changed since the last time.</summary>
     /// <param name="isWhole">Whether AccessKit has nothing of the tree.</param>
@@ -259,7 +289,7 @@ internal sealed class AccessTree(bool isForLinux)
             // The text of a label is its value for AccessKit. A field has it in its parts.
             Label = node.Role == Role.Text ? null : node.Name,
             Value = node.Role == Role.Text ? node.Name ?? node.Value : text is null ? node.Value : null,
-            Description = (node.Error, node.Help) switch
+            Description = (_notes.TryGetValue(node.Number, out var notes) ? notes : (node.Error, node.Help)) switch
             {
                 ({ } error, { } help) => $"{error}\n{help}",
                 var (error, help) => error ?? help,

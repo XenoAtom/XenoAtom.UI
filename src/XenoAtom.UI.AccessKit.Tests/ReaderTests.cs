@@ -131,6 +131,48 @@ public class ReaderTests
     }
 
     [TestMethod]
+    public void AHintThatContainsThePassword_StaysAsItWas()
+    {
+        // The framework hides a text that quotes the password. A reader that says the change would tell that the password is a part of the hint.
+        var bridge = new ModelBridge();
+        var box = new PasswordBox { Name = "Secret", Placeholder = "Password" };
+        using var app = Create(bridge, () => box);
+        app.PressKey(Key.Tab);
+        app.Turn();
+        foreach (var letter in "abc")
+        {
+            Assert.AreEqual("Password", bridge.Window.Model.Find("Secret").Description);
+            app.Type(letter.ToString());
+            app.Turn();
+        }
+
+        Assert.AreEqual("Password", bridge.Window.Model.Find("Secret").Description);
+        app.Run(() => box.Set("a"));
+        app.Turn();
+        bridge.Window.Restart();
+        app.Turn();
+
+        // Somebody who comes now has never heard it.
+        Assert.IsNull(bridge.Window.Model.Find("Secret").Description);
+    }
+
+    [TestMethod]
+    public void AnErrorThatQuotesThePassword_IsNotSaid()
+    {
+        var bridge = new ModelBridge();
+        var box = new PasswordBox { Name = "Secret" }.Validate(static password => password.IsEmpty ? null : $"{password} is too short");
+        using var app = Create(bridge, () => new VStack(box, new Button("Go")));
+        app.PressKey(Key.Tab);
+        app.Type("ab");
+        app.PressKey(Key.Tab);
+        app.Turn();
+        var field = bridge.Window.Model.Find("Secret");
+        Assert.IsTrue(field.IsInvalid);
+        Assert.IsNull(field.Description);
+        Assert.IsEmpty(bridge.Window.Model.Said);
+    }
+
+    [TestMethod]
     public void AText_IsSentOnlyWhereItChanges()
     {
         var bridge = new ModelBridge();
