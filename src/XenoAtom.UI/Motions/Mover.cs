@@ -113,6 +113,14 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         return new RectF64((bounds.Left * scale) + x, (bounds.Top * scale) + y, (bounds.Right * scale) + x, (bounds.Bottom * scale) + y);
     }
 
+    /// <summary>The visual shows something else. Where it was says nothing about this.</summary>
+    public void Renew()
+    {
+        (_place, _last, _glide) = (new MovingPlace(default), null, null);
+        (_scene, _view, _around, _group, IsNew) = (-1, null, null, 0, false);
+        Leaving = null;
+    }
+
     /// <summary>The visual leaves the window. Its last picture stays until it is gone, unless the user has not seen it.</summary>
     public void Leave()
     {

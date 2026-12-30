@@ -28,13 +28,12 @@ public abstract partial class ItemsView : Control, IItemList
     private readonly ItemRows _rows;
     private readonly TypeToFind _typed = new();
 
-    // Where a selection with Shift begins, or -1.
     private int _rangeStart = -1;
 
     private Visual? _lastFocused;
 
-    // The item on which a press has begun with a finger, or -1. It is selected when the finger goes up, because it can scroll too.
-    private int _touched = -1;
+    // The row on which a press has begun with a finger. It is selected when the finger goes up, because it can scroll too. Until then no other item gets the row.
+    private ItemRow? _touched;
 
     private protected ItemsView()
     {
@@ -187,13 +186,17 @@ public abstract partial class ItemsView : Control, IItemList
 
     private protected abstract void SelectAll();
 
+    /// <summary>Gets what tells the app that somebody wants to use an item, or <see langword="null"/> when nobody listens.</summary>
+    private protected abstract RoutedEventArgs? CreateActivation(int index);
+
     /// <summary>Tells the app that somebody wants to use an item.</summary>
-    private protected abstract void Activate(int index);
+    private protected abstract void Activate(RoutedEventArgs activation);
 
     /// <summary>Called when another item is the current one.</summary>
-    private protected virtual void OnCurrentChanged()
-    {
-    }
+    private protected abstract void OnCurrentChanged();
+
+    /// <summary>Called when a selection with Shift begins at another item.</summary>
+    private protected abstract void OnRangeStarted();
 
     /// <summary>Takes one change of the items, in the order in which they have happened.</summary>
     private protected void ApplyChange(in ListChange change)
@@ -210,7 +213,6 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
-        _touched = ItemRows.MoveIndex(_touched, change);
         _rangeStart = ItemRows.MoveIndex(_rangeStart, change);
         var current = Bind.CurrentIndex.Peek();
         if (current >= 0)
@@ -219,39 +221,50 @@ public abstract partial class ItemsView : Control, IItemList
 
             // After an item that has gone comes the next one, or the last one.
             CurrentIndex = next >= 0 ? next : FindUsable(Math.Min(change.Index, ItemCount - 1));
-            if (next < 0)
-            {
-                OnCurrentChanged();
-            }
         }
     }
 
-    /// <summary>All items can be other ones.</summary>
-    /// <param name="count">The number of items.</param>
-    /// <param name="current">The index of the current item now, or -1 when it has gone.</param>
-    /// <param name="rangeStart">The same for the item at which a selection with Shift begins.</param>
-    private protected void ResetItems(int count, int current, int rangeStart)
+    /// <summary>Gets how far the current row is from the top of the content, when the user sees it, and otherwise <see cref="double.NaN"/>.</summary>
+    private protected double GetSeenTop()
     {
-        var old = Bind.CurrentIndex.Peek();
-        (int Index, double Top)? anchor = null;
-        if (old >= 0 && current >= 0 && ScrollPart.Scroller is { } scroller && old < _rows.Count)
+        if (Bind.CurrentIndex.Peek() is >= 0 and var current && current < _rows.Count && ScrollPart.Scroller is { } scroller)
         {
-            // Who works with a row that can be seen finds it at the same place.
-            var ((top, height), offset) = (_rows.GetPlace(old), scroller.GetOffsetOnWay().Y);
+            var ((top, height), offset) = (_rows.GetPlace(current), scroller.GetOffsetOnWay().Y);
             if (top + height > offset && top < offset + ScrollPart.Bind.Viewport.Peek().Height)
             {
-                anchor = (current, top);
+                return top;
             }
         }
 
-        ItemCount = count;
-        (_touched, _rangeStart) = (-1, rangeStart);
-        _rows.Reset(count, anchor);
-        CurrentIndex = old < 0 ? -1 : current >= 0 ? current : FindUsable(Math.Min(old, count - 1));
-        if (current < 0 && old >= 0)
+        return double.NaN;
+    }
+
+    /// <summary>All changes are known, and the rows have the indices of their items, or -1 when these have gone.</summary>
+    /// <param name="count">The number of items when all can be other ones, or -1.</param>
+    /// <param name="old">The index of the current item before.</param>
+    /// <param name="found">The index at which it was found by its key, or -1 when it was not looked for or has gone.</param>
+    /// <param name="hasGone">Whether it was looked for, and has gone.</param>
+    /// <param name="top">Where the user has seen it, or <see cref="double.NaN"/>.</param>
+    private protected void FinishChanges(int count, int old, int found, bool hasGone, double top)
+    {
+        if (count >= 0)
         {
-            OnCurrentChanged();
+            ItemCount = count;
+            _rows.Reset(count);
         }
+
+        if (found >= 0)
+        {
+            CurrentIndex = found;
+        }
+        else if (hasGone && (count >= 0 || Bind.CurrentIndex.Peek() < 0))
+        {
+            CurrentIndex = FindUsable(Math.Min(old, Bind.ItemCount.Peek() - 1));
+        }
+
+        // Who works with a row that can be seen finds it at the same place.
+        _rows.FinishChanges(found >= 0 && !double.IsNaN(top) ? (found, top) : null);
+        OnCurrentChanged();
     }
 
     /// <summary>Makes an item the current one without scrolling to it.</summary>
@@ -261,7 +274,16 @@ public abstract partial class ItemsView : Control, IItemList
         OnCurrentChanged();
     }
 
-    private protected int RangeStart => _rangeStart;
+    /// <summary>Gets or sets where a selection with Shift begins, or -1.</summary>
+    private protected int RangeStart
+    {
+        get => _rangeStart;
+        set
+        {
+            _rangeStart = value;
+            OnRangeStarted();
+        }
+    }
 
     /// <inheritdoc/>
     protected override void OnDetached() => _lastFocused = null;
@@ -285,7 +307,6 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Called when each item that can be seen has its row.</summary>
     internal void UpdateRows()
     {
-
         var current = CurrentIndex;
         foreach (var row in _rows.Rows)
         {
@@ -300,28 +321,40 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Tab goes to the controls in a visual of this list. It does in the current row, and in one that has the keyboard already.</summary>
     internal bool TakesTab(ItemRow row) => row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
 
-    internal bool SelectByTool(int index)
+    /// <inheritdoc/>
+    /// <remarks>A row that goes gives the keyboard to its list, and not to a control in the next row.</remarks>
+    internal override bool KeepsFocus => true;
+
+    internal bool SelectByTool(ItemRow row)
     {
+        Sync();
+        var index = row.Bind.Index.Peek();
         if (SelectionMode == SelectionMode.None || (uint)index >= (uint)ItemCount || !CanUse(index))
         {
             return false;
         }
 
-        _rangeStart = index;
+        RangeStart = index;
         SetCurrent(index, Motion.None);
         SelectOnly(index);
         return true;
     }
 
-    internal bool ActivateByTool(int index)
+    internal bool ActivateByTool(ItemRow row)
     {
+        Sync();
+        var index = row.Bind.Index.Peek();
         if ((uint)index >= (uint)ItemCount || !CanUse(index))
         {
             return false;
         }
 
         SetCurrent(index, Motion.None);
-        Activate(index);
+        if (CreateActivation(index) is { } activation)
+        {
+            Activate(activation);
+        }
+
         return true;
     }
 
@@ -382,7 +415,8 @@ public abstract partial class ItemsView : Control, IItemList
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
         Sync();
-        var index = FindRow(e.Source)?.Bind.Index.Peek() ?? -1;
+        var row = FindRow(e.Source);
+        var index = row?.Bind.Index.Peek() ?? -1;
         if (index < 0 || !CanUse(index))
         {
             return;
@@ -391,13 +425,13 @@ public abstract partial class ItemsView : Control, IItemList
         if (e.Button == PointerButton.Right)
         {
             // The menu is about what is selected, or about the row that was pressed.
+            SetCurrent(index, motion: null);
             if (SelectionMode != SelectionMode.None && !IsSelectedNow(index))
             {
+                RangeStart = index;
                 SelectOnly(index);
-                _rangeStart = index;
             }
 
-            SetCurrent(index, motion: null);
             return;
         }
 
@@ -409,7 +443,7 @@ public abstract partial class ItemsView : Control, IItemList
         e.IsHandled = true;
         if (e.Kind == PointerKind.Touch)
         {
-            _touched = index;
+            _touched = row;
             return;
         }
 
@@ -419,18 +453,23 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override void OnPointerReleased(ref PointerEvent e)
     {
-        var index = _touched;
-        _touched = -1;
-        if (index >= 0 && e.Button == PointerButton.Left && e.IsInside && !e.IsDragging)
+        var row = _touched;
+        _touched = null;
+        if (row is null || e.Button != PointerButton.Left || !e.IsInside || e.IsDragging)
         {
-            Sync();
+            return;
+        }
+
+        Sync();
+        if (row.Bind.Index.Peek() is >= 0 and var index)
+        {
             e.IsHandled = true;
             Press(index, e.Modifiers, e.ClickCount);
         }
     }
 
     /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => _touched = -1;
+    protected internal override void OnPointerCanceled() => _touched = null;
 
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
@@ -440,6 +479,14 @@ public abstract partial class ItemsView : Control, IItemList
         if ((modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0 && FindWithKey(current, e.Key) is >= 0 and var next)
         {
             e.IsHandled = true;
+            if (!IsFocused)
+            {
+                // The key comes from a control in a row. An edit ends there, and the app can change the items because of it.
+                Focus();
+                Sync();
+                next = FindWithKey(Bind.CurrentIndex.Peek(), e.Key);
+            }
+
             Go(next, modifiers);
             return;
         }
@@ -458,9 +505,9 @@ public abstract partial class ItemsView : Control, IItemList
                 break;
             case Key.Enter when modifiers == KeyModifiers.None && current >= 0 && HasActivation:
                 e.IsHandled = true;
-                if (!e.IsRepeat)
+                if (!e.IsRepeat && CreateActivation(current) is { } activation)
                 {
-                    Activate(current);
+                    Activate(activation);
                 }
 
                 break;
@@ -549,21 +596,15 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
-        if (!IsFocused)
-        {
-            // The key comes from a control in a row, and the row is another one now.
-            Focus();
-        }
-
         SetCurrent(index, Motion.Eighth);
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
-            _rangeStart = from >= 0 ? from : index;
+            RangeStart = from >= 0 ? from : index;
             SelectRange(_rangeStart, index, keepsOthers: (modifiers & PrimaryKey) != 0);
         }
         else if (SelectionMode != SelectionMode.None && (modifiers & PrimaryKey) == 0)
         {
-            _rangeStart = index;
+            RangeStart = index;
             SelectOnly(index);
         }
     }
@@ -571,43 +612,32 @@ public abstract partial class ItemsView : Control, IItemList
     private void Press(int index, KeyModifiers modifiers, int clicks)
     {
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
+
+        // The app can change the items when it hears of the selection, and the user means the one that was pressed.
+        var activation = clicks == 2 && modifiers == KeyModifiers.None ? CreateActivation(index) : null;
         SetCurrent(index, Motion.Eighth);
         var isPrimary = (modifiers & PrimaryKey) != 0;
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
-            _rangeStart = from >= 0 ? from : index;
+            RangeStart = from >= 0 ? from : index;
             SelectRange(_rangeStart, index, isPrimary);
         }
         else if (SelectionMode != SelectionMode.None)
         {
-            _rangeStart = index;
-            if (isPrimary && (SelectionMode == SelectionMode.Several || IsSelectedNow(index)))
-            {
-                Toggle(index);
-            }
-            else
-            {
-                SelectOnly(index);
-            }
+            Choose(index, isPrimary);
         }
 
-        if (clicks == 2 && modifiers == KeyModifiers.None)
+        if (activation is not null)
         {
-            Activate(index);
+            Activate(activation);
         }
     }
 
-    private void PressSpace(int index, KeyModifiers modifiers)
+    /// <summary>Selects an item alone, or adds it to the others and takes it out again.</summary>
+    private void Choose(int index, bool toggles)
     {
-        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
-        {
-            _rangeStart = _rangeStart >= 0 ? _rangeStart : index;
-            SelectRange(_rangeStart, index, keepsOthers: true);
-            return;
-        }
-
-        _rangeStart = index;
-        if (SelectionMode == SelectionMode.Several || modifiers != KeyModifiers.None)
+        RangeStart = index;
+        if (toggles && (SelectionMode == SelectionMode.Several || IsSelectedNow(index)))
         {
             Toggle(index);
         }
@@ -615,6 +645,18 @@ public abstract partial class ItemsView : Control, IItemList
         {
             SelectOnly(index);
         }
+    }
+
+    private void PressSpace(int index, KeyModifiers modifiers)
+    {
+        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        {
+            RangeStart = _rangeStart >= 0 ? _rangeStart : index;
+            SelectRange(_rangeStart, index, keepsOthers: true);
+            return;
+        }
+
+        Choose(index, toggles: SelectionMode == SelectionMode.Several || (modifiers & PrimaryKey) != 0);
     }
 
     /// <summary>Makes an item the current one.</summary>

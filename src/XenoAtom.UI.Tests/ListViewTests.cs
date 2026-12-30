@@ -339,7 +339,7 @@ public sealed class ListViewTests
         Assert.AreSequenceEqual((bool[])[true, false, true, false], list.Rows.Rows.ToArray().Select(static row => row.IsSelected));
         app.Run(() => Sort(items));
         app.Turn();
-        Assert.AreEqual(0, list.CurrentIndex, "Nobody knows which one it was, so it is the first one.");
+        Assert.AreEqual("A", items[list.CurrentIndex], "Nobody knows which one it was.");
         Assert.AreSequenceEqual((bool[])[true, true, false, false], list.Rows.Rows.ToArray().Select(static row => row.IsSelected));
         items.AddRange(Enumerable.Repeat("A", 40));
         items.Insert(0, "A");

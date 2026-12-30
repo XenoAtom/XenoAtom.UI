@@ -74,6 +74,7 @@ public sealed class ItemSelection<TKey>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public bool Contains(TKey key)
     {
+        ArgumentNullException.ThrowIfNull(key);
         _ = _version.Value;
         return _keys.Contains(key) != _hasAll;
     }
@@ -82,7 +83,7 @@ public sealed class ItemSelection<TKey>
     /// <param name="key">The key of the item.</param>
     /// <returns>Whether it was not selected before.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
-    public bool Add(TKey key) => Change(_hasAll ? _keys.Remove(key) : _keys.Add(key));
+    public bool Add(TKey key) => Change(Put(key, isSelected: true));
 
     /// <summary>Selects some items more.</summary>
     /// <param name="keys">The keys of the items.</param>
@@ -91,19 +92,53 @@ public sealed class ItemSelection<TKey>
     {
         ArgumentNullException.ThrowIfNull(keys);
         var hasChanged = false;
-        foreach (var key in keys)
+        try
         {
-            hasChanged |= _hasAll ? _keys.Remove(key) : _keys.Add(key);
+            foreach (var key in keys)
+            {
+                hasChanged |= Put(key, isSelected: true);
+            }
+        }
+        finally
+        {
+            // Also when the keys come from code that fails.
+            Change(hasChanged);
+        }
+    }
+
+    /// <summary>Selects some items and no other one. Nobody hears of it when they are selected already.</summary>
+    /// <param name="keys">The keys, which can be read twice.</param>
+    internal void Replace(IEnumerable<TKey> keys)
+    {
+        if (!_hasAll)
+        {
+            var count = 0;
+            foreach (var key in keys)
+            {
+                if (!_keys.Contains(key))
+                {
+                    count = -1;
+                    break;
+                }
+
+                count++;
+            }
+
+            if (count == _keys.Count)
+            {
+                return;
+            }
         }
 
-        Change(hasChanged);
+        Clear();
+        Add(keys);
     }
 
     /// <summary>Does not select an item any more.</summary>
     /// <param name="key">The key of the item.</param>
     /// <returns>Whether it was selected.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
-    public bool Remove(TKey key) => Change(_hasAll ? _keys.Add(key) : _keys.Remove(key));
+    public bool Remove(TKey key) => Change(Put(key, isSelected: false));
 
     /// <summary>Selects one item and no other one.</summary>
     /// <param name="key">The key of the item.</param>
@@ -149,6 +184,12 @@ public sealed class ItemSelection<TKey>
         _keys.UnionWith(other._keys);
         _hasAll = other._hasAll;
         Change(true);
+    }
+
+    private bool Put(TKey key, bool isSelected)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return isSelected != _hasAll ? _keys.Add(key) : _keys.Remove(key);
     }
 
     private bool Change(bool hasChanged)

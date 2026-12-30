@@ -3,8 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -14,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <typeparam name="TKey">The type of the keys.</typeparam>
 /// <remarks>
 /// A key belongs to one item, and says which one is selected and which one is the current one. The list does not look for a key that is there twice, because this would cost much for
-/// very many items. Both rows are shown then, and are selected together.
+/// very many items. Both rows are shown then, and are selected together. When one of the two items is written over the other one, what somebody has begun in its row stays there.
 /// </remarks>
 public abstract partial class ItemsView<T, TKey> : ItemsView
     where TKey : notnull
@@ -25,6 +23,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     // Where the rows are in the history of the list.
     private long _position;
     private TKey? _currentKey;
+    private TKey? _rangeKey;
+
+    // The keys that are looked for after a change, and where they are. It is used again and again.
+    private Dictionary<TKey, int>? _wanted;
 
     // Somebody has selected something, so the selection outlives a hot reload.
     private bool _isUsed;
@@ -126,43 +128,116 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
         // Keys and texts are code of the app, and what they read must not find the rows again.
         using var untracked = Run.Untracked();
+        var (old, range, top) = (Bind.CurrentIndex.Peek(), RangeStart, GetSeenTop());
+        var (first, end) = (0, _items.Count);
         if (isKnown)
         {
-            var isReplaced = false;
+            (first, end) = (0, 0);
             foreach (var change in changes)
             {
                 ApplyChange(change);
-                isReplaced |= change.Kind == ListChangeKind.Replace;
-            }
-
-            if (isReplaced && Bind.CurrentIndex.Peek() is >= 0 and var current && !IsSameKey(GetKey(current), _currentKey))
-            {
-                // Somebody has sorted the list by writing each item to its new place.
-                FindAgain();
+                (first, end) = AddTouched(first, end, change);
             }
         }
-        else
+
+        FindAgain(first, end, isReset: !isKnown, old, range, top);
+    }
+
+    /// <summary>Widens a range, so that it has each item that a change has written, brought or moved, and still those from before.</summary>
+    private static (int First, int End) AddTouched(int first, int end, in ListChange change)
+    {
+        var (index, after) = (change.Index, change.Index + change.Count);
+        switch (change.Kind)
         {
-            FindAgain();
+            case ListChangeKind.Insert:
+                (first, end) = (first >= index ? first + change.Count : first, end > index ? end + change.Count : end);
+                break;
+            case ListChangeKind.Remove:
+                (first, end) = (Move(first), Move(end));
+                return first < end ? (first, end) : (0, 0);
+            case ListChangeKind.Move:
+                (index, after) = (Math.Min(index, change.OldIndex), Math.Max(after, change.OldIndex + change.Count));
+                break;
         }
 
-        // Only now the indices are those of the items in the list.
-        OnCurrentChanged();
-        for (var i = Rows.Rows.Length - 1; i >= 0; i--)
+        return first < end ? (Math.Min(first, index), Math.Max(end, after)) : (index, after);
+
+        int Move(int place) => place <= index ? place : Math.Max(index, place - (after - index));
+    }
+
+    /// <summary>
+    /// Gives the rows their items, after changes. An item can have another place without a change that says so: the app has sorted the list by writing each item to its new place, or has
+    /// taken all out and in again. Such an item is found by its key, among those that the changes have touched.
+    /// </summary>
+    private void FindAgain(int first, int end, bool isReset, int old, int range, double top)
+    {
+        var hasLostCurrent = old >= 0 && (isReset || !Has(Bind.CurrentIndex.Peek(), _currentKey));
+        var hasLostRange = range >= 0 && (isReset || !Has(RangeStart, _rangeKey));
+        var comparer = Bind.Selection.Peek().Comparer;
+        var wanted = _wanted is { } last && ReferenceEquals(last.Comparer, comparer) ? last : _wanted = new Dictionary<TKey, int>(comparer);
+        try
         {
-            var row = Rows.Rows[i];
-            var slot = (Slot)row.Slot!;
-            var item = _items[row.Index];
-            if (IsSameKey(GetKey(item), slot.Key))
+            if (hasLostCurrent)
             {
-                slot.Item.Value = item;
+                wanted[_currentKey!] = -1;
             }
-            else
+
+            if (hasLostRange)
             {
-                Rows.Release(row);
+                wanted[_rangeKey!] = -1;
             }
+
+            foreach (var row in Rows.Rows)
+            {
+                var (slot, index) = ((Slot)row.Slot!, row.Bind.Index.Peek());
+                if (!isReset && Has(index, slot.Key))
+                {
+                    slot.Item.Value = _items[index];
+                }
+                else
+                {
+                    row.Index = -1;
+                    wanted[slot.Key] = -1;
+                }
+            }
+
+            for (var (i, missing) = (first, wanted.Count); i < end && missing > 0; i++)
+            {
+                var key = GetKey(i);
+                if (wanted.TryGetValue(key, out var place) && place < 0)
+                {
+                    wanted[key] = i;
+                    missing--;
+                }
+            }
+
+            var found = hasLostCurrent ? wanted[_currentKey!] : -1;
+            if (hasLostRange)
+            {
+                RangeStart = wanted[_rangeKey!];
+            }
+
+            foreach (var row in Rows.Rows)
+            {
+                var slot = (Slot)row.Slot!;
+                if (row.Bind.Index.Peek() < 0 && wanted[slot.Key] is >= 0 and var index)
+                {
+                    // The first of two rows with the same key gets the item.
+                    wanted[slot.Key] = -1;
+                    row.Index = index;
+                    slot.Item.Value = _items[index];
+                }
+            }
+
+            FinishChanges(isReset ? _items.Count : -1, old, found, hasLostCurrent && found < 0, top);
+        }
+        finally
+        {
+            wanted.Clear();
         }
     }
+
+    private bool Has(int index, TKey? key) => (uint)index < (uint)_items.Count && IsSameKey(GetKey(index), key);
 
     /// <inheritdoc/>
     internal sealed override ItemRow CreateRow(int index)
@@ -209,12 +284,15 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private protected sealed override void SelectRange(int from, int to, bool keepsOthers)
         => Select((List: this, From: Math.Min(from, to), To: Math.Max(from, to), Keeps: keepsOthers), static (selection, range) =>
         {
-            if (!range.Keeps)
+            var keys = range.List.GetKeys(range.From, range.To);
+            if (range.Keeps)
             {
-                selection.Clear();
+                selection.Add(keys);
             }
-
-            selection.Add(range.List.GetKeys(range.From, range.To));
+            else
+            {
+                selection.Replace(keys);
+            }
         });
 
     /// <inheritdoc/>
@@ -234,16 +312,16 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     }
 
     /// <inheritdoc/>
-    private protected sealed override void Activate(int index)
-    {
-        if (HasListener(ActivatedEvent))
-        {
-            Raise(ActivatedEvent, new ChosenEventArgs<T>(_items[index]));
-        }
-    }
+    private protected sealed override RoutedEventArgs? CreateActivation(int index) => HasListener(ActivatedEvent) ? new ChosenEventArgs<T>(_items[index]) : null;
+
+    /// <inheritdoc/>
+    private protected sealed override void Activate(RoutedEventArgs activation) => Raise(ActivatedEvent, (ChosenEventArgs<T>)activation);
 
     /// <inheritdoc/>
     private protected sealed override void OnCurrentChanged() => _currentKey = Bind.CurrentIndex.Peek() is >= 0 and var index && index < _items.Count ? GetKey(index) : default;
+
+    /// <inheritdoc/>
+    private protected sealed override void OnRangeStarted() => _rangeKey = RangeStart is >= 0 and var index && index < _items.Count ? GetKey(index) : default;
 
     private IEnumerable<TKey> GetKeys(int first, int last)
     {
@@ -254,43 +332,6 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 yield return GetKey(i);
             }
         }
-    }
-
-    /// <summary>Nobody knows what has changed, so the items that the list shows are found by their keys.</summary>
-    private void FindAgain()
-    {
-        var (current, start) = (Bind.CurrentIndex.Peek(), RangeStart);
-        var wanted = new Dictionary<TKey, int>(Bind.Selection.Peek().Comparer);
-        if (current >= 0)
-        {
-            wanted[_currentKey!] = -1;
-        }
-
-        foreach (var row in Rows.Rows)
-        {
-            wanted[((Slot)row.Slot!).Key] = -1;
-        }
-
-        var missing = wanted.Count;
-        for (var i = 0; i < _items.Count && missing > 0; i++)
-        {
-            ref var place = ref CollectionsMarshal.GetValueRefOrNullRef(wanted, GetKey(i));
-            if (!Unsafe.IsNullRef(ref place) && place < 0)
-            {
-                place = i;
-                missing--;
-            }
-        }
-
-        var next = current >= 0 ? wanted[_currentKey!] : -1;
-        foreach (var row in Rows.Rows)
-        {
-            // The first of two rows with the same key gets the item.
-            ref var place = ref CollectionsMarshal.GetValueRefOrNullRef(wanted, ((Slot)row.Slot!).Key);
-            (row.Index, place) = (place, -1);
-        }
-
-        ResetItems(_items.Count, next, start == current ? next : -1);
     }
 
     /// <summary>What a row keeps of its item.</summary>

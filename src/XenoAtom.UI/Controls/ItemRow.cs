@@ -81,6 +81,16 @@ public abstract partial class ItemRow : Control
         return Window.Motions.Get(this, null);
     }
 
+    /// <summary>The row gets another item, which is at its place at once. So it needs nothing any more that lets it glide.</summary>
+    internal void EndGlide()
+    {
+        if (_hasGlided)
+        {
+            _hasGlided = false;
+            PlaceParent?.Group?.Invalidate();
+        }
+    }
+
     /// <summary>Shows something in the row.</summary>
     internal void SetContent(Visual content) => SetOnlyChild(content);
 
@@ -104,8 +114,8 @@ public abstract partial class ItemRow : Control
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request) => request.Action switch
     {
-        SemanticActions.Select => Owner.SelectByTool(Index),
-        SemanticActions.Press => Owner.ActivateByTool(Index),
+        SemanticActions.Select => Owner.SelectByTool(this),
+        SemanticActions.Press => Owner.ActivateByTool(this),
         _ => base.OnAction(request),
     };
 
