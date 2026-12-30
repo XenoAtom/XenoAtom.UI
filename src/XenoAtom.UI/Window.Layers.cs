@@ -57,7 +57,7 @@ public partial class Window
 
                 // Where nothing in the popup takes the pointer, the layer does, as in the window.
                 var target = message.Input.Target == 0 ? GetNumber(layer) : message.Input.Target;
-                Dispatch(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
+                HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
                 break;
             case UIMessageKind.TextInput:
                 Dispatch(message.Text);

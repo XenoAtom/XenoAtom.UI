@@ -23,6 +23,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
+    private int _count;
     private ThemeColor _ink = ThemeColor.Ink;
 
     public Visual Root => root;
@@ -99,6 +100,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             return;
         }
 
+        _count++;
         var size = visual.Size;
         var isClipped = visual.ClipToBounds;
         if (isClipped)
@@ -252,8 +254,10 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             Background = window.Scope!.Theme[window.Background];
         }
 
+        _count = 0;
         Record(root, default, _ink);
         _open = null;
+        window.Application?.Changes?.Recorded(this, _count);
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);

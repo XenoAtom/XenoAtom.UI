@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
@@ -22,6 +24,10 @@ public sealed class AppInspector
 
     // The key that the overlay has used, until it goes up.
     private Key _pressedKey;
+
+    // They go with the visuals.
+    private readonly ConditionalWeakTable<Visual, Dictionary<string, PropertyOverride>> _overrides = [];
+    private readonly SecretValues _secrets = new();
 
     private AppInspector(Application application)
         => (_application, Frames) = (application, new FrameLog(application));
@@ -48,6 +54,9 @@ public sealed class AppInspector
 
     /// <summary>Gets what the scenes and frames of each window cost. It writes down nothing until somebody calls <see cref="FrameLog.Listen"/>.</summary>
     public FrameLog Frames { get; }
+
+    /// <summary>Gets why something was measured or drawn. It writes down nothing until somebody calls <see cref="ChangeLog.Listen"/>.</summary>
+    public ChangeLog Changes => field ??= new ChangeLog(_application);
 
     /// <summary>
     /// Gets or sets the key for the overlay of the window with the keyboard, usually <see cref="Key.F12"/>: first it shows the statistics, then the visual under
@@ -168,14 +177,35 @@ public sealed class AppInspector
             throw new ArgumentException($"{visual.GetType().Name} does not have the action {action}.", nameof(action));
         }
 
-        return (semantics.States & SemanticStates.Disabled) == 0 && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible && !visual.Window!.IsBehindModalLayer(visual)
-            && visual.OnAction(new SemanticRequest(action, value, origin));
+        if ((semantics.States & SemanticStates.Disabled) != 0 || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || visual.Window!.IsBehindModalLayer(visual))
+        {
+            return false;
+        }
+
+        _application.Changes?.BeginTool(action.ToString(), visual);
+        try
+        {
+            return visual.OnAction(new SemanticRequest(action, value, origin));
+        }
+        finally
+        {
+            _application.Changes?.EndInput();
+        }
     }
     /// <summary>Tells what a developer asks about one visual.</summary>
     /// <param name="target">The visual.</param>
     /// <returns>The details, or <see langword="null"/> when the visual has left its window.</returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public VisualDetails? GetDetails(NodeRef target) => GetVisual(target) is { } visual ? DetailsReader.Read(visual) : null;
+    public VisualDetails? GetDetails(NodeRef target)
+    {
+        if (GetVisual(target) is not { } visual)
+        {
+            return null;
+        }
+
+        _secrets.Find(_application);
+        return DetailsReader.Read(visual, _secrets);
+    }
 
     /// <summary>
     /// Sets a property, as code does. A property that follows a source that can be written, such as a <c>State</c>, writes to this source, and goes on
@@ -195,6 +225,48 @@ public sealed class AppInspector
     public bool SetProperty(NodeRef target, string property, string? value)
     {
         ArgumentNullException.ThrowIfNull(property);
+        return Edit(target, nameof(SetProperty), property, (visual, _) => PropertySetter.Set(visual, property, value));
+    }
+
+    /// <summary>
+    /// Gives a property another value for a while, whatever it follows, also a function. The app and the user can write it meanwhile, and the source does not
+    /// hear of it. <see cref="ResetProperty"/> gives the source back.
+    /// </summary>
+    /// <param name="target">The visual.</param>
+    /// <param name="property">The name of the property.</param>
+    /// <param name="value">The value as text, see <see cref="SetProperty"/>.</param>
+    /// <returns>Whether it has the value. It has not when the visual has left its window.</returns>
+    /// <remarks>
+    /// The override ends when the app binds the property again. A second one replaces the first, and the reset gives back what was there before both.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="property"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The visual has no such property.</exception>
+    /// <exception cref="FormatException">The text is no value of the type of the property.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The property has no public setter, or a type that no text can say. Or the visual is a secret, or the calling thread is not the UI thread.
+    /// </exception>
+    public bool OverrideProperty(NodeRef target, string property, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return Edit(target, nameof(OverrideProperty), property, (visual, overrides) => overrides[property] = PropertySetter.Override(visual, property, value));
+    }
+
+    /// <summary>Ends an override: the property follows its source again, or has the value of its own again.</summary>
+    /// <param name="target">The visual.</param>
+    /// <param name="property">The name of the property.</param>
+    /// <returns>Whether there was an override. There is none any more when the app has bound the property since.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="property"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The visual is a secret, or the calling thread is not the UI thread.</exception>
+    public bool ResetProperty(NodeRef target, string property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var isDone = false;
+        Edit(target, nameof(ResetProperty), property, (_, overrides) => isDone = overrides.Remove(property, out var change) && change.Restore());
+        return isDone;
+    }
+
+    private bool Edit(NodeRef target, string tool, string property, Action<Visual, Dictionary<string, PropertyOverride>> edit)
+    {
         if (GetVisual(target) is not { } visual)
         {
             return false;
@@ -205,8 +277,16 @@ public sealed class AppInspector
             throw new InvalidOperationException($"{visual.GetType().Name} is a secret, so its properties are neither read nor set by name.");
         }
 
-        PropertySetter.Set(visual, property, value);
-        return true;
+        _application.Changes?.BeginTool($"{tool} {property}", visual);
+        try
+        {
+            edit(visual, _overrides.GetOrCreateValue(visual));
+            return true;
+        }
+        finally
+        {
+            _application.Changes?.EndInput();
+        }
     }
 
     /// <summary>

@@ -44,4 +44,12 @@ public sealed record VisualDetails
 
     /// <summary>Gets its public properties. A secret has none.</summary>
     public required ImmutableArray<PropertyDetails> Properties { get; init; }
+
+    /// <summary>Gets the root of the group with which it is recorded: when one visual of a group changes, all of them are recorded again.</summary>
+    public required NodeRef Group { get; init; }
+
+    /// <summary>
+    /// Gets what its layout has read, and what its group has read while it was recorded. A change of one of these values wakes the run. A secret has none.
+    /// </summary>
+    public required ImmutableArray<RunReads> Reads { get; init; }
 }

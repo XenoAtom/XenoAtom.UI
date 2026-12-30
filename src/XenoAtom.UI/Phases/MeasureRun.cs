@@ -40,6 +40,8 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
 
     public SizeHints Result { get; private set; }
 
+    public Visual Visual => visual;
+
     public override int Order => Phase.Measure.GetOrder(visual.Depth);
 
     public override string ToString() => $"Measure {visual}";
@@ -101,6 +103,7 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
             result = default;
         }
 
+        visual.Window?.Application?.Changes?.Measured(this, visual, HasResult ? Result.Natural : null, result.Natural);
         var isChanged = !HasResult || result != Result;
         (Result, HasResult) = (result, true);
         visual.InvalidateArrange();

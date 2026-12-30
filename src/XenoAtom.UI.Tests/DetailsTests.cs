@@ -73,7 +73,7 @@ public sealed class DetailsTests
         var button = new Button("Save");
         using var app = new TestApplication(() => new Window("Test") { Content = button });
         var target = app.Inspector.GetNode(button);
-        Assert.AreEqual(new PropertyDetails("Kind", "ButtonKind", "Normal", CanSet: true, IsBound: false), Get("Kind"));
+        Assert.AreEqual(new PropertyDetails("Kind", "ButtonKind", "Normal", CanSet: true, IsBound: false) { CanOverride = true }, Get("Kind"));
         Assert.AreEqual("NaN", Get("Width").Value);
         Assert.IsNull(Get("Name").Value);
         Assert.IsFalse(Get("IsPressed").CanSet);

@@ -20,6 +20,8 @@ internal sealed class GroupRun(Window window) : Run
     private const int MaxSize = 128;
     private const int MinPartSize = 4;
 
+    public Window Window => window;
+
     public override int Order => Phase.Group.GetOrder(0);
 
     public override string ToString() => $"Group {window}";
