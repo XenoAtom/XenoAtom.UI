@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
@@ -95,5 +96,42 @@ public sealed class SegmentedRowsTests
         app.Resize(new SizeF64(240, 200));
         Assert.IsTrue(control.Position.X + control.Size.Width <= 240);
         Assert.IsGreaterThan(control.Segments[0].Position.Y, control.Segments[2].Position.Y);
+    }
+
+    /// <summary>A control that is higher than its scroll viewer shows the row that a key has chosen.</summary>
+    [TestMethod]
+    public void AKey_ScrollsToTheChosenRow()
+    {
+        var control = new SegmentedControl<string>("Compact", "Compact", "Regular", "Touch", "As the system") { MaxWidth = 90 };
+        using var app = TestApplication.Show(new ScrollViewer(control) { Width = 120, Height = 50 });
+        control.Focus();
+        app.PressKey(Key.End);
+        app.FinishMotion();
+        Assert.AreEqual(control.Segments[3].Size.Height, SnapshotBuilder.GetVisibleBounds(control.Segments[3]).Height, 1);
+        app.PressKey(Key.Home);
+        app.FinishMotion();
+        Assert.AreEqual(control.Segments[0].Size.Height, SnapshotBuilder.GetVisibleBounds(control.Segments[0]).Height, 1);
+    }
+
+    /// <summary>The key glides to another choice. When only the rows change, it is at its new place at once: the old one can be outside the control.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheMark_GlidesOnlyToAnotherChoice(bool isDraft)
+    {
+        var control = new SegmentedControl<string>("Touch", "Compact", "Regular", "Touch") { Width = 90 };
+        using var app = TestApplication.Show(new VStack(control).Use(isDraft ? new DraftSkin() : Skin.Default));
+        app.FinishMotion();
+        app.Run(() => control.Width = 300);
+        app.Turn();
+        var first = app.Capture();
+        app.FinishMotion();
+        Assert.IsTrue(BitmapComparison.Compare(first, app.Capture()).IsEqual, "It is there at once.");
+
+        app.Run(() => control.Value = "Compact");
+        app.Advance(TimeSpan.FromMilliseconds(30));
+        first = app.Capture();
+        app.FinishMotion();
+        Assert.IsFalse(BitmapComparison.Compare(first, app.Capture()).IsEqual, "It is on its way.");
     }
 }
