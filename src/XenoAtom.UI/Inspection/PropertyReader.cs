@@ -64,6 +64,7 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
             CanOverride = hasSetter,
             IsOverridden = kind == ValueOriginKind.Override,
             IsSecret = isSecret,
+            Choices = isSecret || !hasSetter ? null : text.Names,
             Origin = origin,
             Error = isSecret ? null : error,
             Default = isSecret ? null : defaultText,

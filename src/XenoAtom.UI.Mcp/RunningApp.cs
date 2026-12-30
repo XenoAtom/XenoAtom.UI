@@ -120,7 +120,8 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
         }
     }
 
-    internal string Write(string folder)
+    /// <summary>Creates the folder for the files, which only this user can read.</summary>
+    internal static void CreateFolder(string folder)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -130,6 +131,11 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
         {
             Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
+    }
+
+    internal string Write(string folder)
+    {
+        CreateFolder(folder);
 
         // A reader finds the whole file or none.
         var path = Path.Combine(folder, Instance + ".json");

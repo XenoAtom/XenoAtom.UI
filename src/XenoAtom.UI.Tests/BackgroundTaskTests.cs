@@ -289,13 +289,14 @@ public sealed class BackgroundTaskTests
             task.Report(i / 1e6, "a.txt");
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 100; i < 1100; i++)
+        var next = 100;
+        Assert.AreEqual(0, SteadyAllocations.Measure(() =>
         {
-            task.Report(i / 1e6, "a.txt");
-        }
-
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 1000; i++)
+            {
+                task.Report(next++ / 1e6, "a.txt");
+            }
+        }));
         work.Finish(app);
     }
 

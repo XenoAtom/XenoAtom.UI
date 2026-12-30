@@ -9,6 +9,7 @@ namespace XenoAtom.UI.Sdl;
 internal sealed class WindowThreadRequests(Action wake)
 {
     private readonly Queue<IRequest> _requests = new();
+    private readonly CancellationTokenSource _closing = new();
     private bool _isClosed;
 
     private interface IRequest
@@ -17,6 +18,9 @@ internal sealed class WindowThreadRequests(Action wake)
 
         void Cancel();
     }
+
+    /// <summary>Gets what ends with <see cref="Close"/>, for something that goes on after the window thread has begun with it, such as a question to a person.</summary>
+    public CancellationToken Closing => _closing.Token;
 
     /// <summary>Asks for something. Any thread can call it.</summary>
     /// <param name="work">What the window thread does. Its exception goes to the one who waits.</param>
@@ -78,6 +82,9 @@ internal sealed class WindowThreadRequests(Action wake)
                 request.Cancel();
             }
         }
+
+        // Nothing of the one who waits runs on the window thread.
+        _ = _closing.CancelAsync();
     }
 
     private sealed class Request<T> : TaskCompletionSource<T>, IRequest

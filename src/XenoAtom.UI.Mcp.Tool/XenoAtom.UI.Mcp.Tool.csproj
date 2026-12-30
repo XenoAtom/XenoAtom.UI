@@ -20,4 +20,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Tests" />
   </ItemGroup>
+
+  <Import Project="..\Tool.targets" />
 </Project>

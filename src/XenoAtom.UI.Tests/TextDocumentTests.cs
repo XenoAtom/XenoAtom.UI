@@ -2,214 +2,437 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The text of an editor and its undo.</summary>
+/// <summary>The large text: its tree, its lines, its snapshots and its undo.</summary>
 [TestClass]
 public sealed class TextDocumentTests
 {
-    private static readonly TimeSpan s_second = TimeSpan.FromSeconds(1);
+    private static readonly string[] s_words = ["a", "of", "\n", "\r", "\r\n", "\n\r", "word", "line\r\nline", "é", "日本", "👩‍💻", "\t", "{ }", "\r\r\n\n"];
 
-    // The model is a string for each change. Undo goes to an earlier one, and redo to a later one.
+    // The model is a string for each step.
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    public void RandomEdits_AreThoseOfAString(int seed)
+    [DataRow(1, 20_000, 400)]
+    [DataRow(2, 20_000, 400)]
+    [DataRow(3, 4_000, 20_000)]
+    public void RandomEdits_AreThoseOfAString(int seed, int actions, int usualLength)
     {
-        const int actions = 50_000;
         var random = new Random(seed);
-        var document = new TextDocument("The start.");
-        var states = new List<string> { "The start." };
+        var document = new TextDocument("The start\r\nof it.");
+        var states = new List<string> { document.ToString() };
         var last = 0;
-        var time = TimeSpan.Zero;
-        var caret = 0;
+        var snapshots = new List<(TextSnapshot Snapshot, string Text)>();
+        var seen = (Version: document.Version, Text: states[0]);
         for (var i = 0; i < actions; i++)
         {
-            time += TimeSpan.FromMilliseconds(random.Next(1, 700));
             var text = states[last];
-            var action = random.Next(100);
-            if (action < 6 && document.CanUndo)
+            switch (random.Next(100))
             {
-                caret = document.Undo().Caret.Index;
-                var now = document.ToString();
-                do
+                case < 10:
+                    Assert.AreEqual(last > 0, document.CanUndo);
+                    Assert.AreEqual(last > 0, document.Undo());
+                    last = Math.Max(0, last - 1);
+                    break;
+                case < 18:
+                    Assert.AreEqual(last < states.Count - 1, document.CanRedo);
+                    Assert.AreEqual(last < states.Count - 1, document.Redo());
+                    last = Math.Min(states.Count - 1, last + 1);
+                    break;
+                case < 25:
+                    snapshots.Add((document.CurrentSnapshot, text));
+                    if (snapshots.Count > 20)
+                    {
+                        snapshots.RemoveAt(random.Next(snapshots.Count));
+                    }
+
+                    break;
+                case < 32:
+                    using (document.BeginStep())
+                    {
+                        for (var count = random.Next(5); count > 0; count--)
+                        {
+                            text = Edit(document, text, random, usualLength);
+                        }
+                    }
+
+                    Add(text);
+                    break;
+                default:
+                    Add(Edit(document, text, random, usualLength));
+                    break;
+            }
+
+            Verify(document, states[last], random);
+            if (random.Next(10) == 0)
+            {
+                VerifyChanges(document, ref seen, states[last]);
+                foreach (var (snapshot, old) in snapshots)
                 {
-                    Assert.IsGreaterThan(0, last--, "Undo has made a text that never was.");
+                    Assert.AreEqual(old, snapshot.ToString());
                 }
-                while (states[last] != now);
-
-                continue;
             }
 
-            if (action < 10 && document.CanRedo)
+            // The strings of all steps would take too much.
+            if (states.Count > 300)
             {
-                caret = document.Redo().Caret.Index;
-                var now = document.ToString();
-                do
-                {
-                    Assert.IsLessThan(states.Count, ++last, "Redo has made a text that never was.");
-                }
-                while (states[last] != now);
-
-                continue;
+                document.Load(new TextContent(new TextSnapshot(states[last]), document.Format));
+                states = [states[last]];
+                last = 0;
+                seen = (document.Version, states[0]);
             }
-
-            var (start, length, added, kind) = action switch
-            {
-                < 45 => (caret, 0, $"{(char)random.Next('a', 'z')}", EditKind.Typing),
-                < 60 when caret > 0 => (caret - 1, 1, "", EditKind.Backspace),
-                < 70 when caret < text.Length => (caret, 1, "", EditKind.Delete),
-                < 74 => (random.Next(text.Length + 1), 0, $"{(char)random.Next('A', 'Z')}", EditKind.Typing),
-                _ => (random.Next(text.Length + 1), 0, new string((char)random.Next('0', '9'), random.Next(12)), EditKind.Other),
-            };
-            if (kind == EditKind.Other)
-            {
-                length = Math.Min(random.Next(text.Length > 400 ? 200 : 14), text.Length - start);
-            }
-
-            if (random.Next(20) == 0)
-            {
-                document.EndStep();
-            }
-
-            caret = start + added.Length;
-            if (length == 0 && added.Length == 0)
-            {
-                continue;
-            }
-
-            document.Replace(start, length, added, kind, new EditorSelection(start), new EditorSelection(caret), time);
-            text = string.Concat(text.AsSpan(0, start), added, text.AsSpan(start + length));
-            Assert.AreEqual(text, document.ToString());
-            Assert.AreEqual(text.Length, document.Length);
-            Assert.IsFalse(document.CanRedo);
-            states.RemoveRange(last + 1, states.Count - last - 1);
-            states.Add(text);
-            last++;
         }
 
-        var end = document.ToString();
-        Assert.AreEqual(states[last], end);
-        var redo = document.CanRedo;
-        while (document.CanUndo)
+        void Add(string text)
         {
-            document.Undo();
+            if (document.UndoCount > last)
+            {
+                states.RemoveRange(last + 1, states.Count - last - 1);
+                states.Add(text);
+                last++;
+            }
+            else
+            {
+                Assert.AreEqual(states[last], text);
+            }
         }
+    }
 
-        Assert.AreEqual(states[0], document.ToString());
-        while (document.CanRedo)
+    // What a view does: it moves the lines that it knows along the changes, and reads only those that are told.
+    private static void VerifyChanges(TextDocument document, ref (int Version, string Text) seen, string text)
+    {
+        var lines = GetLines(seen.Text);
+        var length = seen.Text.Length;
+        Assert.IsTrue(document.TryGetChanges(seen.Version, out var changes));
+        foreach (var change in changes)
         {
-            document.Redo();
+            Assert.IsTrue(change.Start >= 0 && change.Start + change.OldLength <= length, "The change is not in the text.");
+            length += change.LengthDelta;
+            lines.RemoveRange(change.FirstLine, change.OldLineCount);
+            lines.InsertRange(change.FirstLine, new string?[change.NewLineCount]);
         }
 
-        Assert.AreEqual(redo ? states[^1] : end, document.ToString());
+        Assert.AreEqual(text.Length, length);
+        var now = GetLines(text);
+        Assert.HasCount(now.Count, lines);
+        for (var i = 0; i < now.Count; i++)
+        {
+            if (lines[i] is { } kept)
+            {
+                Assert.AreEqual(now[i], kept, $"Line {i} has changed, and nobody was told.");
+            }
+        }
+
+        seen = (document.Version, text);
+    }
+
+    // The lines with their line breaks.
+    private static List<string?> GetLines(string text)
+    {
+        var lines = new List<string?>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n' || (text[i] == '\r' && (i + 1 == text.Length || text[i + 1] != '\n')))
+            {
+                lines.Add(text[start..(i + 1)]);
+                start = i + 1;
+            }
+        }
+
+        lines.Add(text[start..]);
+        return lines;
+    }
+
+    private static string Edit(TextDocument document, string text, Random random, int usualLength)
+    {
+        var start = random.Next(text.Length + 1);
+        var length = random.Next(4) switch
+        {
+            0 => 0,
+            1 => Math.Min(random.Next(4), text.Length - start),
+            _ => text.Length > usualLength ? random.Next(Math.Min(text.Length - start + 1, usualLength / 2)) : 0,
+        };
+        var added = random.Next(200) == 0 ? CreateText(random, usualLength * 2) : random.Next(5) == 0 ? "" : s_words[random.Next(s_words.Length)];
+        document.Replace(start, length, added);
+        return string.Concat(text.AsSpan(0, start), added, text.AsSpan(start + length));
+    }
+
+    private static string CreateText(Random random, int length)
+    {
+        var text = new System.Text.StringBuilder();
+        while (text.Length < length)
+        {
+            text.Append(s_words[random.Next(s_words.Length)]);
+        }
+
+        return text.ToString();
+    }
+
+    private static void Verify(TextDocument document, string text, Random random)
+    {
+        document.Root?.Verify();
+        Assert.AreEqual(text, document.ToString());
+        var lines = GetLines(text);
+        Assert.AreEqual(lines.Count, document.LineCount);
+
+        var place = random.Next(text.Length + 1);
+        var (index, start) = (0, 0);
+        while (index < lines.Count - 1 && start + lines[index]!.Length <= place)
+        {
+            start += lines[index++]!.Length;
+        }
+
+        Assert.AreEqual(index, document.GetLineIndex(place));
+        var line = document.GetLine(index);
+        Assert.AreEqual(start, line.Start);
+        Assert.AreEqual(lines[index]!.Length, line.Length + line.BreakLength);
+        Assert.AreEqual(lines[index]!.TrimEnd('\r', '\n'), document.GetText(line));
+        if (place < text.Length)
+        {
+            Assert.AreEqual(text[place], document[place]);
+        }
+
+        using var reader = document.ReadLines(index);
+        for (var i = index; i < Math.Min(lines.Count, index + 5); i++)
+        {
+            Assert.IsTrue(reader.MoveNext());
+            Assert.AreEqual(document.GetLine(i), reader.Line);
+            Assert.AreEqual(document.GetText(reader.Line), reader.Text.ToString());
+        }
     }
 
     [TestMethod]
-    public void Letters_AreOneStep_UntilAPauseOrAMove()
+    public void ReadLines_ReadsEachLineOfAnyLength()
+    {
+        // Lines longer than the memory of the reader, and line breaks at the ends of chunks.
+        var random = new Random(5);
+        var text = new System.Text.StringBuilder();
+        while (text.Length < 400_000)
+        {
+            text.Append('x', random.Next(8) == 0 ? random.Next(40_000) : random.Next(80)).Append(random.Next(3) switch { 0 => "\n", 1 => "\r\n", _ => "\r" });
+        }
+
+        var expected = GetLines(text.ToString());
+        var snapshot = new TextSnapshot(text.ToString());
+        Assert.AreEqual(expected.Count, snapshot.LineCount);
+        using var reader = snapshot.ReadLines(0);
+        foreach (var line in expected)
+        {
+            Assert.IsTrue(reader.MoveNext());
+            Assert.AreEqual(line!.Length, reader.Line.Length + reader.Line.BreakLength);
+            Assert.AreEqual(line.TrimEnd('\r', '\n'), reader.Text.ToString());
+            Assert.AreEqual(reader.Line, snapshot.GetLine(reader.Line.Index));
+        }
+
+        Assert.IsFalse(reader.MoveNext());
+    }
+
+    [TestMethod]
+    public void AnEmptyText_HasOneLine()
     {
         var document = new TextDocument();
-        var time = Type(document, "ab", s_second);
-        time = Type(document, "cd", time + TextDocument.LongestPause + TimeSpan.FromMilliseconds(1));
-        document.EndStep();
-        Type(document, "ef", time);
-        Assert.AreEqual(3, document.UndoCount);
-        Assert.AreEqual(new EditorSelection(4), document.Undo());
-        Assert.AreEqual("abcd", document.ToString());
-        document.Undo();
-        Assert.AreEqual("ab", document.ToString());
-        document.Undo();
-        Assert.AreEqual("", document.ToString());
-        Assert.AreEqual(new EditorSelection(2), document.Redo());
-
-        // What was taken back cannot come again after another change.
-        Type(document, "x", time);
-        Assert.IsFalse(document.CanRedo);
-        Assert.AreEqual("abx", document.ToString());
+        Assert.AreEqual(0, document.Length);
+        Assert.AreEqual(1, document.LineCount);
+        Assert.AreEqual(default, document.GetLine(0));
+        Assert.AreEqual(0, document.GetLineIndex(0));
+        using var reader = document.ReadLines(0);
+        Assert.IsTrue(reader.MoveNext());
+        Assert.IsTrue(reader.Text.IsEmpty);
+        Assert.IsFalse(reader.MoveNext());
+        Assert.IsFalse(document.Undo());
+        Assert.IsFalse(document.IsModified);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => document.GetLine(1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => document.Replace(0, 1, ""));
     }
 
     [TestMethod]
-    public void DeletedCharacters_AreOneStepForEachKey()
+    public void IsModified_KnowsTheSavedText()
     {
-        var document = new TextDocument("abcdef");
-        for (var i = 4; i > 2; i--)
-        {
-            document.Replace(i - 1, 1, "", EditKind.Backspace, new EditorSelection(i), new EditorSelection(i - 1), s_second);
-        }
+        var document = new TextDocument("one");
+        document.Insert(3, " two");
+        Assert.IsTrue(document.IsModified);
+        document.Undo();
+        Assert.IsFalse(document.IsModified);
+        document.Redo();
+        document.MarkSaved();
+        Assert.IsFalse(document.IsModified);
+        document.Undo();
+        Assert.IsTrue(document.IsModified);
+        document.Redo();
+        Assert.IsFalse(document.IsModified);
 
-        document.Replace(2, 1, "", EditKind.Delete, new EditorSelection(2), new EditorSelection(2), s_second);
-        document.Replace(2, 1, "", EditKind.Delete, new EditorSelection(2), new EditorSelection(2), s_second);
-        Assert.AreEqual("ab", document.ToString());
+        // What was changed while the text was written is still to be saved.
+        var snapshot = document.CurrentSnapshot;
+        document.Insert(0, "x");
+        document.MarkSaved(snapshot);
+        Assert.IsTrue(document.IsModified);
+        document.Undo();
+        Assert.IsFalse(document.IsModified);
+    }
+
+    [TestMethod]
+    public void Typing_IsOneStep_UntilSomethingElseComes()
+    {
+        var document = new TextDocument("ab");
+        Type(document, 0, "x", 0, [1]);
+        Type(document, 0.1, "y", 0, [2]);
+        Type(document, 0.2, "z", 0, [3]);
+        Assert.AreEqual("axyzb", document.ToString());
+        Assert.AreEqual(1, document.UndoCount);
+
+        // After a pause it is another one.
+        Type(document, 2, "!", 0, [4]);
         Assert.AreEqual(2, document.UndoCount);
+
+        // So it is after the text was saved: undo comes back to the saved text.
+        document.MarkSaved();
+        Type(document, 2.1, "?", 0, [5]);
+        Assert.AreEqual(3, document.UndoCount);
         document.Undo();
-        Assert.AreEqual("abef", document.ToString());
-        Assert.AreEqual(new EditorSelection(4), document.Undo());
-        Assert.AreEqual("abcdef", document.ToString());
+        Assert.IsFalse(document.IsModified);
+
+        document.Undo();
+        document.Undo();
+        Assert.AreEqual("ab", document.ToString());
+        document.Redo();
+        Assert.AreEqual("axyzb", document.ToString());
+
+        // A letter after a redo is no part of it.
+        Type(document, 2.2, "w", 0, [4]);
+        Assert.AreEqual(2, document.UndoCount);
     }
 
     [TestMethod]
-    public void ReplacedWord_IsAStepOfItsOwn_WithItsSelection()
+    public void TypingAtSeveralPlaces_IsOneStep_WithTheRightChanges()
     {
-        var document = new TextDocument();
-        Type(document, "one two", s_second);
-        var selection = new EditorSelection(4, new TextPosition(7));
-        document.Replace(4, 3, "2", EditKind.Other, selection, new EditorSelection(5), s_second);
-        Type(document, "!", s_second, 5);
-        Assert.AreEqual("one 2!", document.ToString());
+        const string text = "one\ntwo\nthree\n";
+        var document = new TextDocument(text);
+        Type(document, 0, "a", 0, [0, 4, 8]);
+        Type(document, 0.1, "\n", 0, [1, 6, 11]);
+        Type(document, 0.2, "bc", 0, [2, 8, 14]);
+        Assert.AreEqual("a\nbcone\na\nbctwo\na\nbcthree\n", document.ToString());
+        Assert.AreEqual(1, document.UndoCount);
+
+        var seen = (document.Version, document.ToString());
         document.Undo();
-        Assert.AreEqual(selection, document.Undo());
-        Assert.AreEqual("one two", document.ToString());
+        Assert.AreEqual(text, document.ToString());
+        Assert.IsTrue(document.TryGetChanges(seen.Version, out var changes));
+        Assert.AreEqual(3, changes.Length, "Each place is one change, whatever was typed there.");
+        VerifyChanges(document, ref seen, text);
+        document.Redo();
+        VerifyChanges(document, ref seen, "a\nbcone\na\nbctwo\na\nbcthree\n");
     }
 
     [TestMethod]
-    public void Load_ForgetsTheSteps()
+    public void BackspaceAndDelete_AreOneStep()
     {
-        var document = new TextDocument();
-        Type(document, "abc", s_second);
+        var document = new TextDocument("0123456789");
+        Type(document, 0, "", 1, [4], EditKind.Backspace);
+        Type(document, 0.1, "", 1, [3], EditKind.Backspace);
+        Assert.AreEqual("01256789", document.ToString());
+        Type(document, 0.2, "", 1, [3], EditKind.Delete);
+        Type(document, 0.3, "", 2, [3], EditKind.Delete);
+        Assert.AreEqual("01289", document.ToString());
+        Assert.AreEqual(2, document.UndoCount);
+
+        var seen = (document.Version, document.ToString());
         document.Undo();
-        document.Load("new");
-        Assert.IsFalse(document.CanUndo);
-        Assert.IsFalse(document.CanRedo);
-        Assert.AreEqual("new", document.ToString());
-        Assert.Throws<InvalidOperationException>(() => document.Undo());
-        Assert.Throws<InvalidOperationException>(() => document.Redo());
-        Assert.Throws<ArgumentOutOfRangeException>(() => document.Replace(2, 2, "", EditKind.Other, default, default, default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => document.CopyTo(3, new char[1]));
+        VerifyChanges(document, ref seen, "01256789");
+        document.Undo();
+        VerifyChanges(document, ref seen, "0123456789");
+        document.Redo();
+        VerifyChanges(document, ref seen, "01256789");
     }
 
-    [TestMethod]
-    public void SecretText_IsWiped_WhereItWas()
+    private static void Type(TextDocument document, double seconds, string text, int length, int[] places, EditKind kind = EditKind.Typing)
     {
-        var secret = new SecretText();
-        secret.Load("melody");
-        Assert.IsFalse(secret.CanUndo);
-        var characters = secret.Characters;
-        ref var first = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(characters);
-        var memory = System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref first, 64);
-        secret.Replace(2, 2, "", EditKind.Other, default, default, default);
-        Assert.AreEqual("medy", secret.Characters.ToString());
-        Assert.AreEqual("medy" + new string('\0', 60), memory.ToString());
-
-        // More than there is room for. The first memory has nothing any more.
-        secret.Load(new string('7', 100));
-        Assert.AreEqual(new string('\0', 64), memory.ToString());
-        Assert.AreEqual(100, secret.Length);
-        Assert.IsFalse(secret.ToString().Contains('7'));
-    }
-
-    /// <summary>Writes letters, one after the other.</summary>
-    private static TimeSpan Type(TextDocument document, string text, TimeSpan time, int at = -1)
-    {
-        foreach (var c in text)
+        var ranges = Array.ConvertAll(places, place => new TextRange(place, place + length));
+        document.BeginStep(kind, TimeSpan.FromSeconds(seconds), default, ranges, text.Length);
+        var moved = 0;
+        foreach (var range in ranges)
         {
-            var start = at < 0 ? document.Length : at++;
-            time += TimeSpan.FromMilliseconds(100);
-            document.Replace(start, 0, [c], EditKind.Typing, new EditorSelection(start), new EditorSelection(start + 1), time);
+            document.Replace(range.Start + moved, length, text);
+            moved += text.Length - length;
         }
 
-        return time;
+        document.EndStep(default);
+    }
+
+    [TestMethod]
+    public void Changes_AreForgotten_WhenThereAreTooMany()
+    {
+        var document = new TextDocument("text");
+        var version = document.Version;
+        for (var i = 0; i < 10_000; i++)
+        {
+            document.Insert(0, "a");
+        }
+
+        Assert.IsFalse(document.TryGetChanges(version, out _));
+        Assert.IsTrue(document.TryGetChanges(document.Version - 100, out var changes));
+        Assert.AreEqual(100, changes.Length);
+        Assert.IsTrue(document.TryGetChanges(document.Version, out changes));
+        Assert.IsTrue(changes.IsEmpty);
+        Assert.IsFalse(document.TryGetChanges(document.Version + 1, out _));
+    }
+
+    [TestMethod]
+    public void ARun_RunsAgain_AfterAChange()
+    {
+        var document = new TextDocument("one");
+        var lines = new Computed<string>(() => $"{document.LineCount} {document.IsModified} {document.CanUndo}");
+        Assert.AreEqual("1 False False", lines.Value);
+        document.Insert(3, "\n");
+        Assert.AreEqual("2 True True", lines.Value);
+        document.MarkSaved();
+        Assert.AreEqual("2 False True", lines.Value);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ALetter_AllocatesNothing_WhileNobodyHasASnapshot()
+    {
+        var document = new TextDocument(string.Concat(Enumerable.Repeat("a line of a large text\n", 200_000)));
+        var place = document.Length / 2;
+        var time = 0.0;
+        TextRange[] ranges = [default];
+        TypeLetters(5000);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        TypeLetters(1000);
+        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.AreEqual(1, document.UndoCount);
+
+        void TypeLetters(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                ranges[0] = new TextRange(place, place);
+                document.BeginStep(EditKind.Typing, TimeSpan.FromSeconds(time += 0.01), default, ranges, 1);
+                document.Insert(place++, "x");
+                document.EndStep(default);
+                _ = document.GetLine(document.GetLineIndex(place));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void AnotherThread_ReadsSnapshots_WhileTheTextChanges()
+    {
+        var document = new TextDocument(string.Concat(Enumerable.Range(0, 20_000).Select(static i => $"line {i}\n")));
+        var random = new Random(9);
+        var readers = new List<Task>();
+        for (var i = 0; i < 200; i++)
+        {
+            var (snapshot, text) = (document.CurrentSnapshot, document.ToString());
+            readers.Add(Task.Run(() => Assert.AreEqual(text, snapshot.ToString())));
+            for (var edit = 0; edit < 50; edit++)
+            {
+                document.Replace(random.Next(document.Length - 20), random.Next(20), "abc\r\n");
+            }
+        }
+
+        Task.WaitAll([.. readers]);
     }
 }

@@ -127,7 +127,8 @@ internal sealed class ColorRows : Visual
         };
         number.Name(() => ColorFader.GetName(kind, UIStrings.Of(number)));
         number.Value(new Binding<double>(this, NumberAccessor.All[part]));
-        number.OnCommitted(_ => _panel.CommitText());
+        number.IsReadOnly(() => !_panel.CanChange);
+        number.OnCommitted(_ => _panel.CommitMove());
         return number;
     }
 
@@ -151,7 +152,7 @@ internal sealed class ColorRows : Visual
             var point = rows._panel.GetPoint(rows._model);
             if (point.Get(part) != value)
             {
-                rows._panel.Set(point.With(part, value), isWritten: true);
+                rows._panel.Set(point.With(part, value));
             }
         }
     }

@@ -136,7 +136,7 @@ public sealed class LateTextTests
     [TestMethod]
     public void Pastes_KeepTheirOrder_WhenTheLastOneComesFirst()
     {
-        var editor = new TextEditor(new TextDocument());
+        var editor = new TextEditor(new FieldDocument());
         var first = editor.Mark();
         var second = editor.Mark();
         editor.Insert(second, "B", default);

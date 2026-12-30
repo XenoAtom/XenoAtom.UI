@@ -14,7 +14,10 @@ internal static class ColorText
     public const int HexLength = 9;
 
     /// <summary>The length of the longest text that <see cref="Write"/> makes.</summary>
-    public const int MaxLength = 48;
+    public const int MaxLength = 64;
+
+    // How many digits more than the usual ones a text can need. With them it says each color that somebody writes with as many.
+    private const int MostDigits = 7;
 
     // What 100 % of the chroma is in CSS.
     private const double WholeChroma = .4;
@@ -100,7 +103,7 @@ internal static class ColorText
             }
 
             destination[length++] = ')';
-            if (more == 3 || point.Model == ColorModel.Rgb || (TryRead(destination[..length], out var read) && read.Rgba == rgba))
+            if (more == MostDigits || point.Model == ColorModel.Rgb || (TryRead(destination[..length], out var read) && read.Rgba == rgba))
             {
                 return length;
             }
@@ -116,7 +119,7 @@ internal static class ColorText
         for (var digits = 1; digits < 3; digits++)
         {
             var cut = Math.Round(value, digits, MidpointRounding.AwayFromZero);
-            if (Math.Round(cut * byte.MaxValue, MidpointRounding.AwayFromZero) == alpha)
+            if (ColorPoint.At(ColorModel.Rgb, 0, 0, 0, cut * 100).Rgba.A == alpha)
             {
                 return cut;
             }

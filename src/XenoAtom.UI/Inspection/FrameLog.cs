@@ -93,6 +93,9 @@ public sealed partial class FrameLog
         return _recorder is { } recorder ? recorder.GetWakes(span) : throw new InvalidOperationException($"Nobody listens. Call {nameof(Listen)} first.");
     }
 
+    /// <summary>Called on the window thread after each frame of the app, and not after those that are only for the overlay. Who listens must not throw.</summary>
+    internal event Action? FrameDrawn;
+
     /// <summary>Called on the UI thread when code has woken the app, and no tool.</summary>
     internal event Action? CodeRan;
 
@@ -159,7 +162,7 @@ public sealed partial class FrameLog
     }
 
     /// <summary>What the UI thread did for a scene. Times are those of the clock.</summary>
-    private readonly record struct SceneEntry(
+    internal readonly record struct SceneEntry(
         long Scene, long End, TimeSpan Time, TimeSpan MeasureTime, TimeSpan ArrangeTime, TimeSpan RecordTime, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes)
     {
         public RecordedGroup SlowestGroup { get; init; }
@@ -222,7 +225,43 @@ public sealed partial class FrameLog
             }
         }
 
-        public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this, window.View!);
+        // The windows by their number, for a reader on another thread. One that has closed goes with its log.
+        private volatile (NodeRef Window, WeakReference<WindowRecorder> Recorder)[] _windows = [];
+
+        public override WindowFrameRecorder Open(Window window)
+        {
+            var recorder = new WindowRecorder(this, window.View!);
+            _windows = [.. _windows.Where(static known => known.Recorder.TryGetTarget(out _)), (window.GetNodeRef(), new WeakReference<WindowRecorder>(recorder))];
+            return recorder;
+        }
+
+        public WindowRecorder? Find(NodeRef window)
+        {
+            // The newest one: a window that is opened again keeps its number.
+            var windows = _windows;
+            for (var i = windows.Length - 1; i >= 0; i--)
+            {
+                if (windows[i].Window == window)
+                {
+                    return windows[i].Recorder.TryGetTarget(out var recorder) ? recorder : null;
+                }
+            }
+
+            return null;
+        }
+
+        public long CountFrames()
+        {
+            var count = 0L;
+            foreach (var (_, reference) in _windows)
+            {
+                count += reference.TryGetTarget(out var recorder) ? recorder.FrameCount : 0;
+            }
+
+            return count;
+        }
+
+        public void TellFrame() => log.FrameDrawn?.Invoke();
 
         public override void EndTurn(WakeReasons reasons)
         {

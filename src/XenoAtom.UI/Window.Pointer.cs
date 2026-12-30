@@ -12,6 +12,9 @@ public partial class Window
     private Visual? _hovered;
     private WindowView? _pointerView;
 
+    /// <summary>Gets the innermost visual under the pointer, or <see langword="null"/>. While one has the pointer, no other one is under it.</summary>
+    internal Visual? HoveredVisual => _hovered;
+
     // The button that is down, and who gets all events until it goes up. A window has one press at a time, also with several fingers.
     private PointerPress _press;
     private Visual? _captured;

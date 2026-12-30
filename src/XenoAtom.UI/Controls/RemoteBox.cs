@@ -12,15 +12,16 @@ namespace XenoAtom.UI.Controls;
 internal sealed partial class RemoteBox : ValueField<string?>
 {
     private readonly Func<string?, Task<string?>> _write;
+    private readonly Func<Task<string?>> _reset;
     private int _writes;
 
     // The text that was sent last, until the field shows a value again. The other side can still be thinking about it.
     private string? _sent;
     private bool _isWaiting;
 
-    public RemoteBox(Func<string?> read, Func<string?, Task<string?>> write)
+    public RemoteBox(Func<string?> read, Func<string?, Task<string?>> write, Func<Task<string?>> reset)
     {
-        _write = write;
+        (_write, _reset) = (write, reset);
         this.Value(read);
         this.Placeholder(() => Value is null ? UIStrings.Of(this).NotSet : null);
     }
@@ -99,15 +100,20 @@ internal sealed partial class RemoteBox : ValueField<string?>
         }
     }
 
+    /// <summary>Brings the default back. When the other side refuses, the field says why, as for a text.</summary>
+    internal void Reset() => Send(Editor.Text.ToString()!, _reset());
+
+    private void Send(string text) => Send(text, _write(text));
+
     // An error of the app is one of its handler, as with each press of a button.
-    private async void Send(string text)
+    private async void Send(string text, Task<string?> answer)
     {
         var write = ++_writes;
         (_sent, _isWaiting) = (text, true);
         string? refused = null;
         try
         {
-            refused = await _write(text);
+            refused = await answer;
         }
         finally
         {

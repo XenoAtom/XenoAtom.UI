@@ -17,6 +17,7 @@
 | [Charts](charts.md) | How values have changed: lines over time, with zoom, a legend and a table |
 | [Live values](live-values.md) | What changes all the time: levels and curves of memory, disks and processors |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
+| [Large texts](documents.md) | `TextDocument`: a text of any size with undo, its file, and snapshots for other threads |
 | [Files](files.md) | Files from the user: the dialogs of the system, other apps, the trash, icons for kinds of files |
 | [Drag and drop](drag-and-drop.md) | What the user drags in the app, between its windows, and from other apps |
 | [Long work](long-work.md) | Work that takes long: its progress, cancel, errors, and a window that closes meanwhile |
@@ -31,6 +32,7 @@
 | [Screen readers](screen-readers.md) | An app for people who do not see it: names, announcements, and what works on which system |
 | [Ten tasks with a screen reader](screen-reader-tasks.md) | For a person who tries the gallery without looking at it |
 | [Diagnostics](diagnostics.md) | Why something changed, what each frame costs, and F12 |
+| [Inspector](inspector.md) | A window with the tree, the properties and the reasons of a running app |
 | [Agents](agents.md) | An agent sees and drives a running app through MCP |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
 | [Ship your app](shipping.md) | One native program for Windows, macOS and Linux, its driver, its icon, and how large it gets |

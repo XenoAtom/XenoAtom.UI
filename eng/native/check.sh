@@ -274,6 +274,13 @@ unused_by_counter=(
   ContentDragOut
   MacDragOut
   WindowsDragOut
+  TextSnapshot
+  TextNode
+  TextChunk
+  XenoAtom_UI_Text_TextContent
+  TextFile
+  FileReplacement
+  FieldDocument
   ChartData
   ChartAxis
   NumberAxis

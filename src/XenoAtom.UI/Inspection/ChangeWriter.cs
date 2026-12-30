@@ -67,6 +67,20 @@ internal static class ChangeWriter
         return selected.DrainToImmutable();
     }
 
+    /// <summary>Selects one scene of a window with what has led to it, or nothing when it is not in the entries.</summary>
+    public static ImmutableArray<ChangeEntry> SelectScene(IReadOnlyList<ChangeEntry> entries, int window, long scene)
+    {
+        var selected = Select(entries, window);
+        var end = selected.IndexOf(selected.LastOrDefault(entry => entry.Kind == ChangeKind.Scene && entry.Scene == scene));
+        var start = end;
+        while (start > 0 && selected[start - 1].Kind != ChangeKind.Scene)
+        {
+            start--;
+        }
+
+        return end < 0 ? [] : selected[start..(end + 1)];
+    }
+
     /// <summary>Takes what has led to a scene of a window. What another window does stays, with its causes, until this one has a scene too.</summary>
     private static List<ChangeEntry> TakeFor(int window, List<ChangeEntry> waiting)
     {

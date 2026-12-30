@@ -217,16 +217,9 @@ public sealed partial class FrameLogTests
         var statistics = log.GetStatistics(app.Window, s_ever);
         Assert.AreEqual(app.FrameCount - frames, statistics.Frames);
         Assert.AreEqual((runs * 3, 0L), (statistics.Frames, statistics.LastUpdate!.Value.AllocatedBytes));
-        var allocated = long.MaxValue;
-        for (var i = 0; i < 5; i++)
-        {
-            // When the computer is short of memory, the pool lets its arrays go, and the next read gets a new one.
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            statistics = log.GetStatistics(app.Window, s_ever);
-            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
 
-        Assert.AreEqual(0, allocated);
+        // When the computer is short of memory, the pool lets its arrays go, and the next read gets a new one.
+        Assert.AreEqual(0, SteadyAllocations.Measure(() => statistics = log.GetStatistics(app.Window, s_ever)));
         Assert.AreEqual(runs * 3, statistics.Frames);
     }
 
