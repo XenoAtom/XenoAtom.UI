@@ -52,6 +52,7 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
 
         // It is quicker with one check at the end. But a new layout in between can be a part of the failure.
         var stepsPerCheck = int.MaxValue;
+        var isShort = true;
         var isRepeated = Fails(actions, options);
         if (!isRepeated)
         {
@@ -62,6 +63,7 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         if (isRepeated)
         {
             actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && Fails(fewer, options));
+            isShort = Stopwatch.GetElapsedTime(start) < s_patience;
             if (options.RecordFolder is not null)
             {
                 // The last time with all that a record can have.
@@ -74,6 +76,11 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         if (!isRepeated)
         {
             text.Append("\nA new application does not fail after the same actions, so the list is not made shorter. Does the function that creates the window use something from the run before, or another thread?");
+        }
+
+        if (!isShort)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"\nAfter {s_patience.TotalSeconds} seconds the list was not made shorter any more, so some of the actions may not be necessary.");
         }
 
         for (var i = 0; i < failure.Steps.Count; i++)
