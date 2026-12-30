@@ -363,7 +363,7 @@ public abstract partial class TextField : Control
         }
 
         var style = Window!.Application!.KeyboardStyle;
-        if (PressSecondKeys(e, style))
+        if (GetEditCommands().PressSecondKeys(this, e, style))
         {
             e.IsHandled = true;
             return;
