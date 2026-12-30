@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
@@ -15,18 +16,21 @@ namespace XenoAtom.UI.Mcp;
 /// <summary>Answers one reader. Only what needs the UI thread runs there: waiting, comparing and making a PNG do not.</summary>
 internal sealed class InspectedApp(Application application, McpEndpointOptions options, string instance) : IInspectedApp
 {
-    // A message has at most 64 KiB. A character can need 6 bytes in JSON.
+    // A message has at most 64 KiB.
     private const int MaxPageBytes = 52 * 1024;
-    private const int BytesOfCharacter = 6;
     private const int MaxTextLength = 400;
     private const int MaxLineLength = 1500;
     private const int MaxValueLength = 1500;
+    private const int MaxOriginLength = 4000;
     private const int PartLength = 32 * 1024;
 
-    // A reader asks for pages one after the other, so a few snapshots are enough.
-    private const int MaxSnapshots = 4;
+    // One goes with its last page. This limit is for a reader that never asks for it, and for many calls at once.
+    private const int MaxSnapshots = 16;
     private const int MaxChanges = 40;
     private const int MaxStyles = 20;
+    private const int MaxCommands = 100;
+    private const int MaxCommandBytes = 16 * 1024;
+    private const int DefaultExplainedLines = 60;
     private const int AllNodes = 1_000_000;
     private const int WholeText = 1_000_000;
 
@@ -40,7 +44,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     // Pictures need the most memory. The same reader gets one after the other.
     private readonly SemaphoreSlim _drawing = new(1);
     private readonly Lock _lock = new();
-    private readonly Queue<(long Id, object Content)> _snapshots = new();
+    private readonly List<(long Id, object Content)> _snapshots = [];
     private long _lastSnapshot;
 
     public Task<AppInfo> GetInfoAsync(CancellationToken cancellationToken = default)
@@ -50,21 +54,14 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     {
         ArgumentOutOfRangeException.ThrowIfNegative(query.Skip);
         ArgumentOutOfRangeException.ThrowIfNegative(query.MaxNodes);
-        var (id, snapshot) = query.Snapshot != 0
-            ? (query.Snapshot, Find<UISnapshot>(query.Snapshot))
-            : Keep(await CallAsync(inspector => inspector.Capture(new SnapshotOptions
-            {
-                Tree = query.IsVisual ? SnapshotTree.Visual : SnapshotTree.Semantic,
-                Target = query.Root is null ? default : Resolve(inspector, query.Root),
-                MaxNodes = query.MaxNodes,
-                MaxTextLength = MaxTextLength,
-            }), cancellationToken).ConfigureAwait(false));
-
+        var tree = query.Snapshot != 0
+            ? Find<Tree>(query.Snapshot)
+            : await CallAsync(inspector => ReadTree(inspector, query), cancellationToken).ConfigureAwait(false);
         var nodes = new List<NodeInfo>();
         var size = 0;
-        for (var i = query.Skip; i < snapshot.Nodes.Length; i++)
+        for (var i = query.Skip; i < tree.Nodes.Length; i++)
         {
-            var node = CreateInfo(snapshot.Nodes[i]);
+            var node = CreateInfo(tree.Nodes[i]);
             size += GetSize(node);
             if (nodes.Count > 0 && size > MaxPageBytes)
             {
@@ -74,27 +71,97 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             nodes.Add(node);
         }
 
-        return new NodePage(id, GetScene(snapshot), nodes, snapshot.Nodes.Length, snapshot.OmittedVisuals);
+        return new NodePage(Keep(query.Snapshot, tree, isLast: query.Skip + nodes.Count >= tree.Nodes.Length), tree.Scene, nodes, tree.Nodes.Length, tree.Omitted);
+    }
+
+    private static Tree ReadTree(AppInspector inspector, TreeQuery query)
+    {
+        var filter = query.Filter is { IsEmpty: false } ? query.Filter : null;
+        var snapshot = inspector.Capture(new SnapshotOptions
+        {
+            Tree = query.IsVisual || filter is { NeedsVisualTree: true } ? SnapshotTree.Visual : SnapshotTree.Semantic,
+            Target = query.Root is null ? default : Resolve(inspector, query.Root),
+            MaxNodes = query.MaxNodes,
+            MaxTextLength = filter is null ? MaxTextLength : WholeText,
+        });
+        return new Tree(filter is null ? snapshot.Nodes : [.. snapshot.Nodes.Where(node => Matches(filter, node))], GetScene(snapshot), snapshot.OmittedVisuals);
+    }
+
+    public Task<PickResult> PickAsync(PickRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.Places is not { Count: <= PickRequest.MaxPlaces })
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"There can be at most {PickRequest.MaxPlaces} places.");
+        }
+
+        return CallAsync(
+            inspector =>
+            {
+                var window = FindWindow(inspector, request.Window);
+                var snapshot = inspector.Capture(new SnapshotOptions
+                {
+                    Tree = request.IsVisual ? SnapshotTree.Visual : SnapshotTree.Semantic,
+                    Target = inspector.GetNode(window),
+                    MaxNodes = AllNodes,
+                    MaxTextLength = MaxTextLength,
+                });
+                var nodes = snapshot.Nodes.ToDictionary(static node => node.Target);
+                return new PickResult([.. request.Places.Select(place =>
+                {
+                    // A panel and the label of a button are not in the semantic tree, but what is around them is.
+                    for (var visual = SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y)); visual is not null; visual = visual.Parent)
+                    {
+                        if (nodes.TryGetValue(inspector.GetNode(visual), out var node))
+                        {
+                            return CreateInfo(node);
+                        }
+                    }
+
+                    return null;
+                })]);
+            },
+            cancellationToken);
     }
 
     public async Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(query.Skip);
-        var (id, content) = query.Snapshot != 0
-            ? (query.Snapshot, Find<Details>(query.Snapshot))
-            : Keep(await CallAsync(inspector => ReadDetails(inspector, query.Node), cancellationToken).ConfigureAwait(false));
+        var content = query.Snapshot != 0
+            ? Find<Details>(query.Snapshot)
+            : await CallAsync(inspector => ReadDetails(inspector, query.Node), cancellationToken).ConfigureAwait(false);
 
         var details = content.Visual;
         var node = CreateInfo(content.Node);
-        var styles = details.Styles.Take(MaxStyles).Select(static style => $"{Cut(style.Name, 100)} from [{style.SetBy}]").ToArray();
-        var size = GetSize(node) + styles.Sum(static style => style.Length * BytesOfCharacter);
+        var isFirst = query.Snapshot == 0;
+        string[] styles = isFirst ? [.. details.Styles.Take(MaxStyles).Select(static style => $"{Cut(style.Name, 100)} from {(style.SetBy.IsNone ? "the app" : $"[{style.SetBy}]")}")] : [];
+        var commands = isFirst ? WriteCommands(content.Commands) : null;
+        List<string>? reads = null;
+        if (isFirst)
+        {
+            // What its group reads while it is drawn is an answer of its own, because it belongs to all visuals of the group.
+            ExplanationWriter.WriteReads(reads = [], details.Reads.Where(static run => run.Run != RunKind.Record).SelectMany(static run => run.Reads), indentation: "");
+        }
+
+        var size = GetSize(node) + styles.Sum(GetSize) + (commands?.Sum(GetSize) ?? 0) + (reads?.Sum(GetSize) ?? 0);
         var properties = new List<PropertyInfo>();
         for (var i = query.Skip; i < details.Properties.Length; i++)
         {
             var property = details.Properties[i];
-            var info = new PropertyInfo(Cut(property.Name, MaxTextLength)!, Cut(property.Type, MaxTextLength)!, property.CanSet, property.IsBound, Cut(property.Value, MaxValueLength));
-            size += 100 + ((info.Name.Length + info.Type.Length + (info.Value?.Length ?? 0)) * BytesOfCharacter);
-            if (properties.Count > 0 && size > MaxPageBytes)
+            var info = new PropertyInfo(
+                Cut(property.Name, MaxTextLength)!,
+                Cut(property.Type, MaxTextLength)!,
+                property.CanSet,
+                property.CanOverride,
+                property.IsBound,
+                property.IsOverridden,
+                property.IsSecret,
+                Cut(property.Value, MaxValueLength),
+                Cut(property.Error, MaxTextLength),
+                WriteOrigin(property.Origin));
+            size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin);
+
+            // The first page can be full before the first property. Each other one has at least one.
+            if (size > MaxPageBytes && (isFirst || properties.Count > 0))
             {
                 break;
             }
@@ -103,7 +170,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         return new DetailPage(
-            id,
+            Keep(query.Snapshot, content, isLast: query.Skip + properties.Count >= details.Properties.Length),
             node,
             details.FullType,
             GetNumber(details.Hints.Natural.Width),
@@ -113,18 +180,60 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             styles,
             properties,
             details.Properties.Length,
-            details.DisabledBy.IsNone ? null : details.DisabledBy.ToString(),
-            details.Renderer);
+            GetText(details.DisabledBy),
+            details.Renderer,
+            GetText(details.CoveredBy),
+            reads,
+            commands);
+    }
+
+    /// <summary>The first line of a source is the property itself, which the reader knows already.</summary>
+    private static string? WriteOrigin(ValueSource? origin)
+    {
+        if (origin?.ToString() is not { } text || text.IndexOf('\n') is var end && end < 0)
+        {
+            return null;
+        }
+
+        return Cut(string.Join('\n', text[(end + 1)..].Split('\n').Select(static line => line[2..])), MaxOriginLength);
+    }
+
+    private static List<string>? WriteCommands(IReadOnlyList<CommandInfo>? commands)
+    {
+        if (commands is null)
+        {
+            return null;
+        }
+
+        var lines = new List<string>();
+        var size = 0;
+        foreach (var command in commands)
+        {
+            var line = $"\"{Cut(command.Text, 200)}\"{(command.Gesture is null ? "" : $" {command.Gesture}")}"
+                + $"{(command.IsRunning ? " (Running)" : command.IsEnabled ? "" : " (Disabled)")}{command.IsChecked switch { true => " = on", false => " = off", null => "" }}"
+                + $"{(command.Owner.IsNone ? ", of the app" : $", of [{command.Owner}]")}{(command.Description is null ? "" : $": {Cut(command.Description, 200)}")}";
+            size += GetSize(line);
+            if (lines.Count == MaxCommands || size > MaxCommandBytes)
+            {
+                lines.Add(string.Create(CultureInfo.InvariantCulture, $"… {commands.Count - lines.Count} more"));
+                break;
+            }
+
+            lines.Add(line);
+        }
+
+        return lines;
     }
 
     public async IAsyncEnumerable<CapturePart> CaptureAsync(CaptureRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         PictureResult picture;
         byte[] data;
+        string window;
         await _drawing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            (picture, data) = await DrawAsync(request, cancellationToken).ConfigureAwait(false);
+            (picture, data, window) = await DrawAsync(request, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -132,7 +241,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         var bitmap = picture.Bitmap!;
-        yield return new CapturePart(default, new CaptureInfo(picture.Scene, bitmap.Width, bitmap.Height, picture.Origin.X, picture.Origin.Y, picture.Scale, picture.IsCut, data.Length));
+        yield return new CapturePart(default, new CaptureInfo(picture.Scene, bitmap.Width, bitmap.Height, picture.Origin.X, picture.Origin.Y, picture.Scale, picture.IsCut, data.Length, window, GetText(picture.CoveredBy)));
         for (var start = 0; start < data.Length; start += PartLength)
         {
             yield return new CapturePart(data.AsMemory(start, Math.Min(PartLength, data.Length - start)));
@@ -315,8 +424,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var snapshot = inspector.Capture(new SnapshotOptions { Tree = filter.NeedsVisualTree ? SnapshotTree.Visual : SnapshotTree.Semantic, MaxNodes = AllNodes, MaxTextLength = WholeText });
             foreach (var node in snapshot.Nodes)
             {
-                // The whole texts count here, and only the answer is cut.
-                if (filter.Matches(node.Role.ToString(), node.Name, node.Id, node.Type, node.Value))
+                if (Matches(filter, node))
                 {
                     return new WaitResult(!query.IsGone, GetScene(snapshot), CreateInfo(node));
                 }
@@ -326,35 +434,66 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
-    public Task<FrameSummary> GetFramesAsync(FrameQuery query, CancellationToken cancellationToken = default)
+    public Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
     {
         if (query.Seconds is not (> 0 and <= 3600))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, "The time to look back is more than 0 and at most 3600 seconds.");
         }
 
+        if (query.MaxLines is < 0 or > ExplainQuery.LargestMaxLines)
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"There can be at most {ExplainQuery.LargestMaxLines} lines.");
+        }
+
         return CallAsync(
             inspector =>
             {
-                var statistics = inspector.Frames.GetStatistics(FindWindow(inspector, query.Window), TimeSpan.FromSeconds(query.Seconds));
-                return new FrameSummary(
-                    statistics.Frames,
-                    statistics.HiddenFrames,
-                    CreateTimes(statistics.FrameTime),
-                    statistics.Scenes,
-                    statistics.ReplacedScenes,
-                    CreateTimes(statistics.UpdateTime),
-                    statistics.AllocatedByUpdates,
-                    statistics.AllocatedByFrames,
-                    statistics.LastUpdate is { } update
-                        ? new UpdateInfo(update.Scene, update.Time.TotalMilliseconds, update.Rounds, update.Measured, update.Arranged, update.RecordedGroups, update.ReusedGroups)
-                        : null);
+                var window = FindWindow(inspector, query.Node);
+                var visual = query.Node is null ? window : inspector.GetVisual(Resolve(inspector, query.Node))!;
+                var maxLines = query.MaxLines == 0 ? DefaultExplainedLines : query.MaxLines;
+                return Limit(inspector.Read(_ => ReferenceEquals(visual, window)
+                    ? ExplanationWriter.WriteWindow(inspector, window, TimeSpan.FromSeconds(query.Seconds), maxLines)
+                    : ExplanationWriter.WriteNode(inspector, visual, inspector.GetDetails(inspector.GetNode(visual))!, maxLines)));
             },
             cancellationToken);
+
+        static Explanation Limit(List<string> lines)
+        {
+            var size = 0;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                lines[i] = Cut(lines[i], MaxLineLength)!;
+                size += GetSize(lines[i]);
+                if (size > MaxPageBytes)
+                {
+                    var left = lines.Count - i;
+                    lines.RemoveRange(i, left);
+                    lines.Add(string.Create(CultureInfo.InvariantCulture, $"… {left} more lines. Ask for fewer lines, or for one node."));
+                    break;
+                }
+            }
+
+            return new Explanation(lines);
+        }
     }
 
     public Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default)
-        => ChangeAsync(inspector => inspector.SetProperty(Resolve(inspector, request.Node), request.Property, request.Value), afterChange: null, cancellationToken);
+    {
+        return ChangeAsync(Change, afterChange: null, cancellationToken);
+
+        bool Change(AppInspector inspector)
+        {
+            var target = Resolve(inspector, request.Node);
+            return request.Change switch
+            {
+                PropertyChange.Set => inspector.SetProperty(target, request.Property, request.Value),
+                PropertyChange.Override => inspector.OverrideProperty(target, request.Property, request.Value),
+                PropertyChange.Reset => inspector.ResetProperty(target, request.Property),
+                _ => throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no change {request.Change}."),
+            };
+        }
+    }
 
     /// <summary>Does an action. What is wrong with the request is said before, so an exception after that comes from the code of the application.</summary>
     private static bool Perform(AppInspector inspector, NodeRef target, SemanticActions action, string? value)
@@ -517,11 +656,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
-    private static Times CreateTimes(TimeDistribution time) => new(time.P50.TotalMilliseconds, time.P99.TotalMilliseconds, time.Worst.TotalMilliseconds);
-
-    private async Task<(PictureResult Picture, byte[] Data)> DrawAsync(CaptureRequest request, CancellationToken cancellationToken)
+    private async Task<(PictureResult Picture, byte[] Data, string Window)> DrawAsync(CaptureRequest request, CancellationToken cancellationToken)
     {
-        var (inspector, picture) = await CallAsync(inspector => (inspector, CreatePictureRequest(inspector, request)), cancellationToken).ConfigureAwait(false);
+        var (inspector, picture, window) = await CallAsync(
+            inspector =>
+            {
+                var picture = CreatePictureRequest(inspector, request);
+                return (inspector, picture, inspector.GetNode(inspector.GetVisual(picture.Target)!.Window!).ToString());
+            },
+            cancellationToken).ConfigureAwait(false);
         PictureResult result;
         try
         {
@@ -542,7 +685,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         return result.Status switch
         {
-            PictureStatus.Ready => (result, result.Bitmap!.Encode(new PngEncodeOptions())),
+            PictureStatus.Ready => (result, result.Bitmap!.Encode(new PngEncodeOptions()), window),
             PictureStatus.NotVisible => throw new JsonRpcException(InspectedAppErrors.Refused, "Nothing of it can be seen: it is hidden, outside of the window, or cut off by something around it. Take a picture of the window, or look at its bounds."),
             PictureStatus.Gone => throw CreateGone(request.Node ?? "the window"),
             _ => throw new JsonRpcException(InspectedAppErrors.NotReady, "The window has not drawn anything yet. Ask again."),
@@ -607,7 +750,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         var turns = new TurnCounter();
         var isDone = false;
-        var scene = 0L;
+        var scene = "";
         try
         {
             (isDone, var before) = await CallAsync(
@@ -630,7 +773,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             var count = 0;
             for (var size = 0; count < Math.Min(changes.Count, MaxChanges); count++)
             {
-                size += changes[count].Length * BytesOfCharacter;
+                size += GetSize(changes[count]);
                 if (size > MaxPageBytes)
                 {
                     break;
@@ -642,9 +785,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         catch (JsonRpcException exception) when (isDone)
         {
             // Nothing may say now that it was not done.
-            return exception.Code == JsonRpcErrorCodes.Unavailable
-                ? new ActResult(isDone, IsQuiet: true, scene, ["The app has ended."], 0)
-                : throw new JsonRpcException(InspectedAppErrors.Unknown, "It was done, but then the UI thread of the app did not answer any more: a handler works or hangs.");
+            return exception.Code switch
+            {
+                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, ["The app has ended."], 0),
+                InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown
+                    => throw new JsonRpcException(InspectedAppErrors.Unknown, "It was done, but then the UI thread of the app did not answer any more: a handler works or hangs."),
+                _ => new ActResult(isDone, IsQuiet: true, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
+            };
         }
         catch (TimeoutException)
         {
@@ -661,7 +808,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     /// <summary>
     /// Waits until no turn has run for a moment. This is real time: the clock of a test stands still. At the end it asks the UI thread, which answers after
-    /// what it is doing, so a long turn is not taken for rest.
+    /// what it is doing, so a long turn is not taken for rest. Then it asks the window thread, which moves some things without the UI thread.
     /// </summary>
     private async Task<bool> WaitForRestAsync(TurnCounter turns, TimeSpan time, CancellationToken cancellationToken)
     {
@@ -670,13 +817,28 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             var before = turns.Count;
             await Task.Delay(s_quietTime, cancellationToken).ConfigureAwait(false);
-            if (before == turns.Count && before == await CallAsync(_ => turns.Ask(), cancellationToken).ConfigureAwait(false))
+            if (before == turns.Count
+                && before == await CallAsync(_ => turns.Ask(), cancellationToken).ConfigureAwait(false)
+                && !await IsMovingAsync(cancellationToken).ConfigureAwait(false))
             {
                 return true;
             }
         }
         while (Environment.TickCount64 < end);
         return false;
+    }
+
+    /// <summary>Gets whether something moves by itself. A window thread that does not answer moves nothing.</summary>
+    private async Task<bool> IsMovingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await application.IsMovingAsync().WaitAsync(s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -754,9 +916,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private static Details ReadDetails(AppInspector inspector, string node)
     {
         var target = Resolve(inspector, node);
-        var details = inspector.GetDetails(target) ?? throw CreateGone(node);
-        var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
-        return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node);
+
+        // A function that runs for one part can make a secret of another one.
+        return inspector.Read(_ =>
+        {
+            var details = inspector.GetDetails(target) ?? throw CreateGone(node);
+            var semantic = inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes;
+            var commands = inspector.GetVisual(target) is Window ? inspector.GetCommands(target) : null;
+            return new Details(details, semantic.Length > 0 && semantic[0].Target == target ? semantic[0] : details.Node, commands);
+        });
     }
 
     private static NodeRef Resolve(AppInspector inspector, string node)
@@ -817,17 +985,26 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         return changes;
     }
 
-    private (long Id, T Content) Keep<T>(T content) where T : class
+    /// <summary>Keeps what is read in pages until the last page, and returns its number, or 0 when the first page is the last one.</summary>
+    private long Keep(long id, object content, bool isLast)
     {
         lock (_lock)
         {
-            if (_snapshots.Count == MaxSnapshots)
+            if (isLast)
             {
-                _snapshots.Dequeue();
+                _snapshots.RemoveAll(snapshot => snapshot.Id == id);
+            }
+            else if (id == 0)
+            {
+                if (_snapshots.Count == MaxSnapshots)
+                {
+                    _snapshots.RemoveAt(0);
+                }
+
+                _snapshots.Add((id = ++_lastSnapshot, content));
             }
 
-            _snapshots.Enqueue((++_lastSnapshot, content));
-            return (_lastSnapshot, content);
+            return id;
         }
     }
 
@@ -863,16 +1040,35 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private static string CreateLine(UINode node) => Cut(node.ToString(), MaxLineLength)!;
 
     private static int GetSize(NodeInfo node)
-        => 300 + ((node.Type.Length + node.Line.Length + node.Actions.Length + (node.Id?.Length ?? 0) + (node.Name?.Length ?? 0) + (node.Value?.Length ?? 0)) * BytesOfCharacter);
+        => 300 + GetSize(node.Type) + GetSize(node.Line) + GetSize(node.Actions) + GetSize(node.Id) + GetSize(node.Name) + GetSize(node.Value);
 
-    private static long GetScene(UISnapshot snapshot) => snapshot.Windows.IsEmpty ? 0 : snapshot.Windows.Max(static window => window.Scene);
+    /// <summary>Gets the bytes of a text in JSON, or a few more: a character that is escaped needs six.</summary>
+    private static int GetSize(string? text)
+    {
+        var size = 3;
+        foreach (var character in text ?? "")
+        {
+            size += character is >= ' ' and < '\x7f' and not ('"' or '\\' or '<' or '>' or '&' or '\'' or '+' or '`') ? 1 : 6;
+        }
+
+        return size;
+    }
+
+    private static string? GetText(NodeRef node) => node.IsNone ? null : node.ToString();
+
+    /// <summary>Each window counts its own scenes, so with several windows one number does not tell whether something has changed.</summary>
+    private static string GetScene(UISnapshot snapshot) => snapshot.Windows is [var only]
+        ? only.Scene.ToString(CultureInfo.InvariantCulture)
+        : string.Join(", ", snapshot.Windows.Select(static window => string.Create(CultureInfo.InvariantCulture, $"{window.Scene} of [{window.Target}]")));
+
+    private static bool Matches(NodeFilter filter, UINode node) => filter.Matches(node.Role.ToString(), node.Name, node.Id, node.Type, node.Value);
 
     private static Box CreateBox(RectF64 bounds) => new(GetNumber(bounds.Left), GetNumber(bounds.Top), GetNumber(bounds.Width), GetNumber(bounds.Height));
 
     // JSON has no infinity.
     private static double GetNumber(double value) => double.IsFinite(value) ? value : 0;
 
-    private static string? Cut(string? text, int length)
+    internal static string? Cut(string? text, int length)
     {
         if (text is null || text.Length <= length)
         {
@@ -895,7 +1091,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private static JsonRpcException CreateEnded() => new(JsonRpcErrorCodes.Unavailable, "The app has ended.");
 
-    private sealed record Details(VisualDetails Visual, UINode Node);
+    private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted);
+
+    private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands);
 
     /// <summary>Counts the turns of the UI thread, but not those that only ask for the number.</summary>
     private sealed class TurnCounter

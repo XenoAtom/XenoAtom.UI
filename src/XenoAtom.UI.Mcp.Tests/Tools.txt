@@ -113,7 +113,7 @@ Finds nodes. All arguments that you give must match. Use it when the tree is lar
 }
 
 # ui_get (reads)
-Tells all about one node: its place, the size that it wants, what draws it, what turns it off, its actions, and its properties with their values. Use it to learn why a node looks or behaves as it does.
+Tells all about one node: its place, the size that it wants, what draws it, what turns it off or lies over it, its actions, and its properties with their values and where each value comes from. For a window it also lists the commands. Use it to learn why a node looks or behaves as it does.
 {
   "type": "object",
   "properties": {
@@ -213,7 +213,7 @@ Does something with a node, as a screen reader does, and tells what has changed 
 }
 
 # ui_set (changes)
-Sets a property of a node while the app runs, to try something out before you change the code, and tells what has changed in the tree. When the property follows a state, the state is written too.
+Changes a property of a node while the app runs, to try something out before you change the code, and tells what has changed in the tree. By default it sets the property as code does: when this follows a state, the state is written too. With the mode override it has the value for a while whatever it follows, also a function, and reset ends this.
 {
   "type": "object",
   "properties": {
@@ -231,6 +231,14 @@ Sets a property of a node while the app runs, to try something out before you ch
     "value": {
       "type": "string",
       "description": "As ui_get shows it. Leave it out for null."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "set",
+        "override",
+        "reset"
+      ]
     }
   },
   "required": [
@@ -351,7 +359,7 @@ Waits until a node is there, or gone, for example after work that takes time. Wi
 }
 
 # ui_explain (reads)
-Tells what the last frames have cost: how many there were, their times, the newest update, and how much was measured and drawn again. Use it when an app is slow or never at rest. An app at rest draws no frames, and that is right. It counts from the first call of a tool on.
+Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. It knows only what has happened since the first call of a tool.
 {
   "type": "object",
   "properties": {
@@ -359,13 +367,17 @@ Tells what the last frames have cost: how many there were, their times, the newe
       "type": "string",
       "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
     },
-    "window": {
+    "node": {
       "type": "string",
-      "description": "The number of the window, when several are open."
+      "description": "The number of the node in brackets, such as 12, or its id, such as #save."
     },
     "seconds": {
       "type": "number",
-      "description": "How far to look back. The default is 10."
+      "description": "How far to look back for the cost of frames. The default is 10."
+    },
+    "lines": {
+      "type": "integer",
+      "description": "The largest number of lines of what has led to the frames. The default is 60."
     }
   },
   "required": [],

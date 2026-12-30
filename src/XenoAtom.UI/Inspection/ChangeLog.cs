@@ -81,14 +81,45 @@ public sealed class ChangeLog
     /// <param name="target">The visual. For what was drawn it is also the root of its group, see <see cref="VisualDetails.Group"/>.</param>
     /// <returns>The entries, the oldest one first.</returns>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public ImmutableArray<ChangeEntry> Explain(NodeRef target)
+    public ImmutableArray<ChangeEntry> Explain(NodeRef target) => FindRuns(GetEntries(), target, group: default);
+
+    /// <summary>Gets why a visual and the group with which it is recorded have run again, with the scenes that came of it.</summary>
+    /// <param name="target">The visual.</param>
+    /// <param name="group">The root of its group.</param>
+    /// <param name="window">Its window.</param>
+    /// <returns>The entries, the oldest one first.</returns>
+    internal ImmutableArray<ChangeEntry> Explain(NodeRef target, NodeRef group, NodeRef window)
     {
         var entries = GetEntries();
+        var runs = FindRuns(entries, target, group);
+        var found = ImmutableArray.CreateBuilder<ChangeEntry>();
+        var next = 0;
+        foreach (var scene in entries.Where(entry => entry.Kind == ChangeKind.Scene && entry.Target == window))
+        {
+            var start = next;
+            while (next < runs.Length && runs[next].Number < scene.Number)
+            {
+                found.Add(runs[next++]);
+            }
+
+            if (next > start)
+            {
+                found.Add(scene);
+            }
+        }
+
+        found.AddRange(runs.AsSpan()[next..]);
+        return found.DrainToImmutable();
+    }
+
+    private static ImmutableArray<ChangeEntry> FindRuns(ImmutableArray<ChangeEntry> entries, NodeRef target, NodeRef group)
+    {
         var wanted = new HashSet<long>();
         for (var i = entries.Length - 1; i >= 0; i--)
         {
             var entry = entries[i];
-            if (wanted.Contains(entry.Number) || (entry.Kind == ChangeKind.Run && entry.Target == target))
+            var isRun = entry.Kind == ChangeKind.Run && (entry.Target == target || (entry.Run == RunKind.Record && !group.IsNone && entry.Target == group));
+            if (isRun || wanted.Contains(entry.Number))
             {
                 wanted.Add(entry.Number);
                 wanted.Add(entry.Cause);
