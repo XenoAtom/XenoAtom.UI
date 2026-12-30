@@ -56,6 +56,9 @@ internal sealed class AgentPointer(Agent agent)
 
     public bool IsShown { get; set; }
 
+    /// <summary>Gets or sets whether it fades, and its ring grows. A user can want less motion.</summary>
+    public bool HasMotion { get; set; } = true;
+
     /// <summary>Gets or sets the name.</summary>
     public AgentPicture? Label { get; set; }
 

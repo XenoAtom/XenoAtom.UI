@@ -18,8 +18,15 @@ internal static class AgentChecks
 
     private static void DoesTheSameAsWithoutAWindow(CheckOptions options) => Run(options, async (run, window, app) =>
     {
-        var text = (await AgentRound.PlayAsync(app, InputPace.Person)).ReplaceLineEndings("\n");
-        CheckRun.AreEqual((await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Round.txt"))).ReplaceLineEndings("\n"), text);
+        var actual = (await AgentRound.PlayAsync(app, InputPace.Person)).ReplaceLineEndings("\n").Split('\n');
+        var expected = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Round.txt"))).ReplaceLineEndings("\n").Split('\n');
+        var same = actual.AsSpan().CommonPrefixLength(expected);
+        if (same < actual.Length || same < expected.Length)
+        {
+            var gesture = actual.Take(same + 1).Last(static line => !line.StartsWith(' '));
+            throw new CheckFailedException($"After \"{gesture}\", line {same + 1} is {actual.ElementAtOrDefault(same)}, and without a window {expected.ElementAtOrDefault(same)}.");
+        }
+
         await run.ShowsItsScene(window);
         var picture = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap!;
         if (window.Scale == 1)

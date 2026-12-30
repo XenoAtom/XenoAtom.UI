@@ -251,6 +251,9 @@ partial class InspectedApp
                         catch (Exception exception) when (i > 0 && exception is AgentBrokenException or JsonRpcException { Code: InspectedAppErrors.Refused or InspectedAppErrors.NotFound or InspectedAppErrors.NotVisible })
                         {
                             note = $"Step {i + 1} of {steps.Count} was not done, and what was down was let go. {exception.Message}";
+
+                            // Now, so that the answer has what this changes.
+                            await LetGoAsync(turn).ConfigureAwait(false);
                             return true;
                         }
                     }
@@ -305,19 +308,25 @@ partial class InspectedApp
             return;
         }
 
-        if (turn.IsHolding)
+        await LetGoAsync(turn).ConfigureAwait(false);
+        turn.End();
+    }
+
+    private static async Task LetGoAsync(AgentTurn turn)
+    {
+        if (!turn.IsHolding)
         {
-            try
-            {
-                await turn.RunAsync(_ => turn.LetGo(), CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is AgentBrokenException or TimeoutException)
-            {
-                // It is let go already, or the window thread does it when it can.
-            }
+            return;
         }
 
-        turn.End();
+        try
+        {
+            await turn.RunAsync(_ => turn.LetGo(), CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is AgentBrokenException or TimeoutException)
+        {
+            // It is let go already, or the window thread does it when it can.
+        }
     }
 
     /// <summary>Runs the steps, and then waits for the turn that handles the last input.</summary>
@@ -339,7 +348,8 @@ partial class InspectedApp
         // The clock of a test stands still while nobody moves it.
         var hasTime = ReferenceEquals(application.TimeProvider, TimeProvider.System) || application.TimeProvider is IPlayedClock;
         var isWindowSeen = (window.State & (WindowState.Hidden | WindowState.Covered)) == 0;
-        turn.Pace = !isWindowSeen || application.HasReducedMotion ? AgentPace.Now
+        turn.HasMotion = !application.HasReducedMotion;
+        turn.Pace = !isWindowSeen || !turn.HasMotion ? AgentPace.Now
             : pace is not null ? Parse(pace, AgentPace.Now)
             : turn.IsSeen && hasTime ? AgentPace.Person : AgentPace.Now;
     }

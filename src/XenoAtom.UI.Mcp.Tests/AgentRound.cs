@@ -56,6 +56,9 @@ internal static class AgentRound
         {
             Width = 760,
             Height = 520,
+
+            // The frame of the system is not in the tree.
+            FrameKind = Hosting.WindowFrameKind.System,
             Content = new DockLayout()
                 .Top(new MenuBar(new MenuBarItem("File", new MenuItem("Save", () => chosen.Value = "Save"), new MenuItem("Export", new MenuItem("As text", () => chosen.Value = "As text").Id("plain"), new MenuItem("As PDF", () => chosen.Value = "As PDF").Id("pdf")).Id("export")).Id("file"))
                 {
@@ -101,11 +104,14 @@ internal static class AgentRound
         return text.AppendLine("Move a seam: done").Append(await DescribeAsync(app)).ToString();
     }
 
-    /// <summary>Tells each node with its value and its place. A place in units is a whole one, because the pixels of a display round it.</summary>
+    /// <summary>
+    /// Tells each node that can be seen, with its value and its place. A place in units is a whole one, because the pixels of a display round it. A list also has rows beside those that are seen,
+    /// and which ones depends on the frames before.
+    /// </summary>
     private static async Task<string> DescribeAsync(IInspectedApp app)
     {
         var text = new StringBuilder();
-        foreach (var node in (await app.GetTreeAsync(new TreeQuery(HasSemantics: true))).Nodes)
+        foreach (var node in (await app.GetTreeAsync(new TreeQuery(HasSemantics: true))).Nodes.Where(static node => node.Semantics?.IsVisible == true))
         {
             text.Append(CultureInfo.InvariantCulture, $"  {node.Role} \"{node.Name}\"{(node.Value is { Length: > 0 } value ? $" = \"{value}\"" : "")}");
             text.Append(CultureInfo.InvariantCulture, $" {node.Semantics?.States} at {node.Bounds.X:0},{node.Bounds.Y:0} {node.Bounds.Width:0}x{node.Bounds.Height:0}").AppendLine();

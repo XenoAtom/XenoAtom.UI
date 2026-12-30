@@ -47,6 +47,9 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <summary>Gets or sets whether the user sees a pointer of it.</summary>
     public bool IsSeen { get; set; }
 
+    /// <summary>Gets or sets whether the user wants what moves. The window thread cannot ask the application.</summary>
+    public bool HasMotion { get; set; } = true;
+
     /// <summary>Gets or sets how long the window thread can take.</summary>
     public TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -204,7 +207,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         desk.Post(_ =>
         {
             var pointer = desk.GetPointer(agent);
-            (pointer.Label, pointer.Keys) = (label, keys);
+            (pointer.Label, pointer.Keys, pointer.HasMotion) = (label, keys, HasMotion);
             (pointer.IsActing, pointer.ActedAt) = (true, desk.Now);
             desk.Update(pointer);
         });

@@ -10,9 +10,6 @@ Write a name: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines"  at 12,212 200x28
@@ -38,7 +35,6 @@ Write a name: done
   ListItem "Cage"  at 398,204 334x28
   ListItem "Dufay"  at 398,232 334x28
   ListItem "Elgar"  at 398,260 334x28
-  ListItem "Franck"  at 398,288 334x28
   ScrollBar ""  at 736,144 12x130
   List "Chosen"  at 394,284 354x130
   ScrollArea ""  at 394,284 354x130
@@ -56,9 +52,6 @@ Select lines of a log with the mouse, copy and paste them: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2" Focused at 12,212 200x28
@@ -84,7 +77,6 @@ Select lines of a log with the mouse, copy and paste them: done
   ListItem "Cage"  at 398,204 334x28
   ListItem "Dufay"  at 398,232 334x28
   ListItem "Elgar"  at 398,260 334x28
-  ListItem "Franck"  at 398,288 334x28
   ScrollBar ""  at 736,144 12x130
   List "Chosen"  at 394,284 354x130
   ScrollArea ""  at 394,284 354x130
@@ -102,9 +94,6 @@ Select text over two paragraphs, copy and paste it: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -130,7 +119,6 @@ Select text over two paragraphs, copy and paste it: done
   ListItem "Cage"  at 398,204 334x28
   ListItem "Dufay"  at 398,232 334x28
   ListItem "Elgar"  at 398,260 334x28
-  ListItem "Franck"  at 398,288 334x28
   ScrollBar ""  at 736,144 12x130
   List "Chosen"  at 394,284 354x130
   ScrollArea ""  at 394,284 354x130
@@ -148,9 +136,6 @@ Choose from a menu in a menu: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -176,7 +161,6 @@ Choose from a menu in a menu: done
   ListItem "Cage"  at 398,204 334x28
   ListItem "Dufay"  at 398,232 334x28
   ListItem "Elgar"  at 398,260 334x28
-  ListItem "Franck"  at 398,288 334x28
   ScrollBar ""  at 736,144 12x130
   List "Chosen"  at 394,284 354x130
   ScrollArea ""  at 394,284 354x130
@@ -194,9 +178,6 @@ Select rows with Shift: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -222,7 +203,6 @@ Select rows with Shift: done
   ListItem "Cage" Selected at 398,204 334x28
   ListItem "Dufay" Selected at 398,232 334x28
   ListItem "Elgar"  at 398,260 334x28
-  ListItem "Franck"  at 398,288 334x28
   ScrollBar ""  at 736,144 12x130
   List "Chosen"  at 394,284 354x130
   ScrollArea ""  at 394,284 354x130
@@ -240,9 +220,6 @@ Drag these rows to the other list: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -285,9 +262,6 @@ Begin a drag, and cancel it: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -330,9 +304,6 @@ Move a tab to the end: done
   ListItem "Line 1"  at 12,110 343x20
   ListItem "Line 2"  at 12,130 343x20
   ListItem "Line 3"  at 12,150 343x20
-  ListItem "Line 4"  at 12,170 343x20
-  ListItem "Line 5"  at 12,190 343x20
-  ListItem "Line 6"  at 12,210 343x20
   ScrollBar ""  at 355,82 12x88
   Button "36 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -371,17 +342,12 @@ Scroll: done
   TextBox "Name" = "Ada"  at 12,44 200x28
   Log "Log"  at 12,82 355x120
   ScrollArea ""  at 12,82 355x88
-  ListItem "Line 0"  at 12,-72 343x20
-  ListItem "Line 5"  at 12,28 343x20
-  ListItem "Line 6"  at 12,48 343x20
   ListItem "Line 7"  at 12,68 343x20
   ListItem "Line 8"  at 12,88 343x20
   ListItem "Line 9"  at 12,108 343x20
   ListItem "Line 10"  at 12,128 343x20
   ListItem "Line 11"  at 12,148 343x20
   ListItem "Line 12"  at 12,168 343x20
-  ListItem "Line 13"  at 12,188 343x20
-  ListItem "Line 14"  at 12,208 343x20
   ScrollBar ""  at 355,82 12x88
   Button "28 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -420,17 +386,12 @@ Click twice: done
   TextBox "Name" = "Ada"  at 12,44 200x28
   Log "Log"  at 12,82 355x120
   ScrollArea ""  at 12,82 355x88
-  ListItem "Line 0"  at 12,-72 343x20
-  ListItem "Line 5"  at 12,28 343x20
-  ListItem "Line 6"  at 12,48 343x20
   ListItem "Line 7"  at 12,68 343x20
   ListItem "Line 8"  at 12,88 343x20
   ListItem "Line 9"  at 12,108 343x20
   ListItem "Line 10"  at 12,128 343x20
   ListItem "Line 11"  at 12,148 343x20
   ListItem "Line 12"  at 12,168 343x20
-  ListItem "Line 13"  at 12,188 343x20
-  ListItem "Line 14"  at 12,208 343x20
   ScrollBar ""  at 355,82 12x88
   Button "28 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -469,17 +430,12 @@ Go away: done
   TextBox "Name" = "Ada"  at 12,44 200x28
   Log "Log"  at 12,82 355x120
   ScrollArea ""  at 12,82 355x88
-  ListItem "Line 0"  at 12,-72 343x20
-  ListItem "Line 5"  at 12,28 343x20
-  ListItem "Line 6"  at 12,48 343x20
   ListItem "Line 7"  at 12,68 343x20
   ListItem "Line 8"  at 12,88 343x20
   ListItem "Line 9"  at 12,108 343x20
   ListItem "Line 10"  at 12,128 343x20
   ListItem "Line 11"  at 12,148 343x20
   ListItem "Line 12"  at 12,168 343x20
-  ListItem "Line 13"  at 12,188 343x20
-  ListItem "Line 14"  at 12,208 343x20
   ScrollBar ""  at 355,82 12x88
   Button "28 new lines"  at 12,170 355x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28
@@ -518,17 +474,12 @@ Move a seam: done
   TextBox "Name" = "Ada"  at 12,44 200x28
   Log "Log"  at 12,82 435x120
   ScrollArea ""  at 12,82 435x88
-  ListItem "Line 0"  at 12,-72 423x20
-  ListItem "Line 5"  at 12,28 423x20
-  ListItem "Line 6"  at 12,48 423x20
   ListItem "Line 7"  at 12,68 423x20
   ListItem "Line 8"  at 12,88 423x20
   ListItem "Line 9"  at 12,108 423x20
   ListItem "Line 10"  at 12,128 423x20
   ListItem "Line 11"  at 12,148 423x20
   ListItem "Line 12"  at 12,168 423x20
-  ListItem "Line 13"  at 12,188 423x20
-  ListItem "Line 14"  at 12,208 423x20
   ScrollBar ""  at 435,82 12x88
   Button "28 new lines"  at 12,170 435x32
   TextBox "Lines" = "Line 1 Line 2"  at 12,212 200x28

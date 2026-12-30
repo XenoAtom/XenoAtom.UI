@@ -111,21 +111,9 @@ public sealed class PlaceTests
         scope.App.FinishMotion();
         var query = new WaitQuery(Seconds: 1);
 
-        // The first turn begins to listen, and in the second one the UI thread says that it has nothing to do. Then the question to the window thread
-        // comes, which is this thread here, and it sleeps for longer than the call waits.
-        var turns = 0;
-        void Stall()
-        {
-            if (++turns == 2)
-            {
-                Thread.Sleep(1500);
-            }
-        }
-
-        var inspector = AppInspector.Get(scope.App.Application);
-        inspector.TurnEnded += Stall;
+        // It sleeps for longer than the call waits.
+        scope.App.Platform.Do(static () => Thread.Sleep(1500));
         Assert.IsFalse(scope.Wait(scope.Client.WaitAsync(query)).IsMet);
-        inspector.TurnEnded -= Stall;
         Assert.IsTrue(scope.Wait(scope.Client.WaitAsync(query)).IsMet);
     }
 

@@ -422,7 +422,7 @@ internal sealed class AgentDesk : WindowTool
             if (pointer.IsShown && ReferenceEquals(pointer.Window, view.Window))
             {
                 var (root, place) = view.GetPlace();
-                isMoving |= pointer.Draw(frame, root.Scenes.Front.Metrics.Size, Matrix3x2F64.CreateTranslation(-place.X, -place.Y), time, !_application.HasReducedMotion);
+                isMoving |= pointer.Draw(frame, root.Scenes.Front.Metrics.Size, Matrix3x2F64.CreateTranslation(-place.X, -place.Y), time, pointer.HasMotion);
             }
         }
 
