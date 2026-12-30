@@ -81,6 +81,7 @@ A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste
 - **Cut and Copy** take what `Drag` gives, and for the rows of a list the current row, or all selected ones when it is one of them. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
 - **Paste** asks the targets as a drop does, and `IsPaste` of the event says so. The effect is `Move` for what was cut and `Copy` for a copy, and nothing else: a copy never moves anything, and a copy of what may only move goes only to other apps. Between rows it goes after the current row, or at the end. From another app it is files, or a text, and files that were cut there move.
 - **`Ended`** hears of the paste of what was cut, once. A copy can be pasted again and again, and `Ended` hears nothing of it. What was cut and is not pasted ends with `None` when something else comes into the clipboard.
+- **From a menu:** `list.CutToClipboard()`, `CopyToClipboard()` and `PasteFromClipboard()` do what the keys do.
 - **The app keeps its data:** what was cut or copied stays in the app, and the clipboard has a mark of it. A paste after another app has put something there takes what that app has put.
 
 ## Other windows and other apps
