@@ -386,7 +386,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
             catch (Exception exception)
             {
-                found.TrySetException(CreateFailed(exception));
+                found.TrySetException(CreateFailed(AppInspector.Get(application), exception));
             }
         }
 
@@ -483,6 +483,21 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
+    public Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default) => CallAsync(
+        inspector =>
+        {
+            var lines = MessageLog.Get(application).Write(inspector);
+
+            // The newest ones say what is wrong now.
+            var first = lines.Count;
+            for (var size = 0; first > 0 && (size += GetSize(lines[first - 1])) <= MaxPageBytes; first--)
+            {
+            }
+
+            return new Explanation(first == 0 ? lines : [string.Create(CultureInfo.InvariantCulture, $"… {first} older ones"), .. lines.Skip(first)]);
+        },
+        cancellationToken);
+
     public Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default)
     {
         return ChangeAsync(Change, afterChange: null, cancellationToken);
@@ -521,10 +536,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (Exception exception)
         {
-            // The message can have the text of a secret.
-            throw SnapshotBuilder.IsSecret(visual)
-                ? new JsonRpcException(InspectedAppErrors.Failed, $"The code of the app has thrown {exception.GetType().Name}. The message is not told, because the node is a secret. A part can be done, so look before you do it again.")
-                : CreateFailed(exception);
+            throw SnapshotBuilder.IsSecret(visual) ? CreateFailed(exception, message: null) : CreateFailed(inspector, exception);
         }
     }
 
@@ -929,7 +941,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             }
 
-            call = application.Dispatcher.InvokeAsync(() => Interlocked.CompareExchange(ref state, Begun, Waiting) == Waiting ? function(AppInspector.Get(application)) : default!);
+            call = application.Dispatcher.InvokeAsync(() => Interlocked.CompareExchange(ref state, Begun, Waiting) == Waiting ? Call() : default!);
         }
         catch (InvalidOperationException)
         {
@@ -976,7 +988,20 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (Exception exception) when (exception is not JsonRpcException)
         {
-            throw CreateFailed(exception);
+            throw CreateFailed(exception, exception.Message);
+        }
+
+        T Call()
+        {
+            var inspector = AppInspector.Get(application);
+            try
+            {
+                return function(inspector);
+            }
+            catch (Exception exception) when (exception is not JsonRpcException && inspector.QuotesSecret(exception.Message))
+            {
+                throw CreateFailed(exception, message: null);
+            }
         }
     }
 
@@ -1152,8 +1177,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         InspectedAppErrors.NotFound,
         windows.Count == 0 ? "No window is open." : $"Several windows are open: {string.Join(", ", windows.Select(static window => $"[{window.Target}]"))}. Name one of them as the node.");
 
-    private static JsonRpcException CreateFailed(Exception exception)
-        => new(InspectedAppErrors.Failed, $"The code of the app has thrown {exception.GetType().Name}: {Cut(exception.Message, MaxValueLength)} A part can be done, so look before you do it again.");
+    /// <summary>Any handler can quote a secret, such as that of a button beside a password box.</summary>
+    private static JsonRpcException CreateFailed(AppInspector inspector, Exception exception) => CreateFailed(exception, inspector.QuotesSecret(exception.Message) ? null : exception.Message);
+
+    private static JsonRpcException CreateFailed(Exception exception, string? message)
+        => new(
+            InspectedAppErrors.Failed,
+            $"The code of the app has thrown {exception.GetType().Name}{(message is null ? ". The message is not told, because it can have the text of a secret." : $": {Cut(message, MaxValueLength)}")} A part can be done, so look before you do it again.");
 
     private static JsonRpcException CreateGone(string node) => new(InspectedAppErrors.NotFound, $"{node} is not there any more. Look at the tree again.");
 

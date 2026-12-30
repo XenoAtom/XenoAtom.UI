@@ -80,5 +80,6 @@ void Crash(McpEndpoint endpoint)
         Thread.Sleep(700);
     }
 
+    Console.Error.WriteLine("This app has crashed.");
     Environment.Exit(4);
 }

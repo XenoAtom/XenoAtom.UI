@@ -1,5 +1,5 @@
 # app_list (reads)
-Lists the running apps that can be seen. Begin here.
+Lists the running apps that can be seen with their windows, and the projects here that can be started. Begin here.
 {
   "type": "object",
   "properties": {},
@@ -383,6 +383,20 @@ Tells what an app did and why. Without a node, or with a window: what the last f
     "lines": {
       "type": "integer",
       "description": "The largest number of lines of what has led to the frames. The default is 60."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}
+
+# ui_messages (reads)
+Tells what went wrong in an app: its last exceptions with the place in the code, the warnings of the framework, and for an app that app_start has started also the last lines that it has written, even after it has ended. Use it when an app does nothing, looks broken or is gone.
+{
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "string",
+      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
     }
   },
   "required": [],

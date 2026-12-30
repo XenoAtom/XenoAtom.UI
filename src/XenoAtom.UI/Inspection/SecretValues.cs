@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
@@ -22,7 +23,7 @@ namespace XenoAtom.UI.Inspection;
 internal sealed class SecretValues
 {
     // The names of the properties that are secrets. Another one of the same object is none.
-    private readonly ConditionalWeakTable<object, HashSet<string>> _owners = [];
+    private readonly ConditionalWeakTable<object, Dictionary<string, BindingAccessor>> _owners = [];
 
     // The secret visuals that were seen. What they follow can change without a run of them.
     private readonly ConditionalWeakTable<Visual, object> _visuals = [];
@@ -36,7 +37,7 @@ internal sealed class SecretValues
 
     /// <summary>Gets whether a property of an object is one. All properties of a secret visual are.</summary>
     public bool Contains(object owner, string property)
-        => (_owners.TryGetValue(owner, out var properties) && properties.Contains(property)) || (owner is Visual visual && SnapshotBuilder.IsSecret(visual));
+        => (_owners.TryGetValue(owner, out var properties) && properties.ContainsKey(property)) || (owner is Visual visual && SnapshotBuilder.IsSecret(visual));
 
     /// <summary>Gets whether a value is one, or can have one in it because it follows one or is made from it.</summary>
     public bool IsMadeFromOne(Binding value) => Contains(value) || GetBehind(value).Exists(Contains);
@@ -131,6 +132,39 @@ internal sealed class SecretValues
         return isNew;
     }
 
+    /// <summary>
+    /// Gets whether a text, such as the message of an exception, has the text of a secret in it as it is now. No function of the application runs for this. What a
+    /// secret is called counts for nothing, so "The password is wrong" quotes no field with the name "Password".
+    /// </summary>
+    public bool IsQuotedIn(string text)
+    {
+        foreach (var (visual, _) in _visuals)
+        {
+            if (visual.IsQuotedIn(text) || (visual.Window is not null && Quotes(Secrets.IsSecret(visual) ? SnapshotBuilder.Describe(visual).Value : null)))
+            {
+                return true;
+            }
+        }
+
+        foreach (var (owner, properties) in _owners)
+        {
+            foreach (var (name, accessor) in properties)
+            {
+                if (!(owner is Visual && name is "Id" or "Name" or "Placeholder" or "Help") && ReactiveInspector.TryGetValue(new Binding(owner, accessor), out var value) && Quotes(GetText(value)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        // A short number, such as a length, is in many texts and tells nothing.
+        static string? GetText(object? value) => value as string ?? (value is IFormattable number and not Enum && number.ToString(null, CultureInfo.InvariantCulture) is { Length: >= 4 } digits ? digits : null);
+
+        bool Quotes(string? secret) => !string.IsNullOrEmpty(secret) && text.Contains(secret, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Looks at the secret visuals of a group that was recorded now.</summary>
     /// <param name="root">The root of the group.</param>
     /// <returns>Whether there was something new.</returns>
@@ -214,7 +248,7 @@ internal sealed class SecretValues
             return false;
         }
 
-        var isNew = CanTell(value) && _owners.GetValue(value.Owner, static _ => []).Add(value.Accessor.Name);
+        var isNew = CanTell(value) && _owners.GetValue(value.Owner, static _ => []).TryAdd(value.Accessor.Name, value.Accessor);
         foreach (var source in GetSources(value))
         {
             isNew |= Add(source);

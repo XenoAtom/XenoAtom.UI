@@ -26,6 +26,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const int MaxPictureBytes = 32 * 1024 * 1024;
     private const int MaxKept = 20;
 
+    private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
+
     private const string App = """ "app": { "type": "string", "description": "The app, by its name or its key from app_list. Leave it out when only one runs." } """;
     private const string Node = """ "node": { "type": "string", "description": "The number of the node in brackets, such as 12, or its id, such as #save." } """;
 
@@ -39,7 +41,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     /// <summary>Gets the tools, always in the same order.</summary>
     public static IReadOnlyList<Tool> Tools { get; } =
     [
-        Create("app_list", "Lists the running apps that can be seen. Begin here.", isReadOnly: true, "{}"),
+        Create("app_list", "Lists the running apps that can be seen with their windows, and the projects here that can be started. Begin here.", isReadOnly: true, "{}"),
         Create(
             "ui_tree",
             "Shows what is in an app as a tree of text: roles, names, values and states, with the number of each node in brackets. Use it first to learn what is there, before a picture. A number holds as long as the node is there.",
@@ -91,6 +93,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "Tells what an app did and why. Without a node, or with a window: what the last frames have cost, the late ones, the slowest group, the way of the last input to its picture, and what has led to the newest frames: the input, the values that were written, and what was measured and drawn because of it. With another node: why this one was measured or drawn, and which values it reads. Use it when an app is slow or never at rest, or when something changes that should not, or does not change. An app at rest draws no frames, and that is right. It knows only what has happened since the first call of a tool.",
             isReadOnly: true,
             $$"""{ {{App}}, {{Node}}, "seconds": { "type": "number", "description": "How far to look back for the cost of frames. The default is 10." }, "lines": { "type": "integer", "description": "The largest number of lines of what has led to the frames. The default is 60." } }"""),
+        Create(
+            "ui_messages",
+            "Tells what went wrong in an app: its last exceptions with the place in the code, the warnings of the framework, and for an app that app_start has started also the last lines that it has written, even after it has ended. Use it when an app does nothing, looks broken or is gone.",
+            isReadOnly: true,
+            $$"""{ {{App}} }"""),
     ];
 
     /// <summary>Creates a tool. A server uses this for its own tools beside <see cref="Tools"/>.</summary>
@@ -145,6 +152,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 "ui_input" => CreateAnswer(await InputAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_wait" => CreateAnswer(await WaitAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_explain" => CreateAnswer(await ExplainAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_messages" => CreateAnswer(await GetMessagesAsync(values, cancellationToken).ConfigureAwait(false)),
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
             };
         }
@@ -171,10 +179,76 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private async Task<string> ListAsync(CancellationToken cancellationToken)
     {
         var entries = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
-        return entries.Count == 0
+        var text = new StringBuilder(entries.Count == 0
             ? "No app runs that can be seen. Start one, and see that it calls McpEndpoint.Start."
-            : string.Join('\n', entries.Select(static entry => $"{entry.Name}, app: \"{entry.Key}\"{(entry.Description is null ? "" : $", {entry.Description}")}"));
+            : string.Join('\n', await Task.WhenAll(entries.Select(entry => DescribeAsync(entry, cancellationToken))).ConfigureAwait(false)));
+        foreach (var output in apps.GetOutputs())
+        {
+            if (output.ExitCode is { } code)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", has ended with the code {code}. ui_messages tells its last lines.");
+            }
+        }
+
+        var projects = apps.FindProjects(cancellationToken);
+        if (projects.Count > 0)
+        {
+            text.Append("\nProjects that app_start can start:");
+            foreach (var project in projects)
+            {
+                text.Append("\n  ").Append(project.Path).Append(project.HasEndpoint ? "" : " (without XenoAtom.UI.Mcp, so nobody could see it)");
+            }
+        }
+
+        return text.ToString();
     }
+
+    /// <summary>Tells what an app is, with its windows. One that hangs is there too, and the others do not wait for it.</summary>
+    private async Task<string> DescribeAsync(InspectedAppEntry entry, CancellationToken cancellationToken)
+    {
+        var text = $"{entry.Name}, app: \"{entry.Key}\"{(entry.Description is null ? "" : $", {entry.Description}")}";
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        end.CancelAfter(s_timeToList);
+        try
+        {
+            var app = await apps.ConnectAsync(entry.Key, end.Token).ConfigureAwait(false);
+            var windows = await app.GetTreeAsync(new TreeQuery(Filter: new NodeFilter(nameof(Role.Window)), MaxNodes: MaxSearchedNodes), end.Token).ConfigureAwait(false);
+            return string.Concat([text, .. windows.Nodes.Select(static window => $"\n  {window.Line}, {Write(window.Bounds)}")]);
+        }
+        catch (Exception exception) when (exception is JsonRpcException or UIToolException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return $"{text}\n  It does not answer now. ui_messages can tell why.";
+        }
+    }
+
+    private async Task<string> GetMessagesAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var name = arguments.GetText("app");
+        var ended = apps.GetOutputs().Where(output => output.ExitCode is not null && (name is null || output.Key == name || output.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).ToArray();
+        var running = await FindAsync(name, cancellationToken).ConfigureAwait(false);
+        if (running.Count == 0 && ended is [.., var last])
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{last.Name} (\"{last.Key}\") has ended with the code {last.ExitCode}. {WriteOutput(last)}");
+        }
+
+        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var output = apps.GetOutputs().FirstOrDefault(output => output.Key == running[0].Key);
+        string messages;
+        try
+        {
+            var lines = (await app.GetMessagesAsync(cancellationToken).ConfigureAwait(false)).Lines;
+            messages = lines.Count == 0 ? "No exception and no warning since the app has started its endpoint." : string.Join('\n', lines);
+        }
+        catch (JsonRpcException exception) when (output is not null)
+        {
+            // What it has written can say why it does not answer.
+            messages = exception.Message;
+        }
+
+        return output is null ? messages : $"{messages}\n{WriteOutput(output)}";
+    }
+
+    private static string WriteOutput(InspectedAppOutput output) => output.Text.Length == 0 ? "It has written nothing." : $"The last lines that it has written:\n{output.Text}";
 
     private async Task<string> GetTreeAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
@@ -601,18 +675,25 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private async Task<IInspectedApp> ConnectAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var name = arguments.GetText("app");
-        var entries = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
-        var found = name is null ? entries : entries.Where(entry => entry.Key == name).ToArray();
-        if (found.Count == 0 && name is not null)
-        {
-            found = entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-        }
-
+        var found = await FindAsync(name, cancellationToken).ConfigureAwait(false);
         return found.Count == 1
             ? await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false)
             : throw new UIToolException(found.Count == 0
                 ? $"{(name is null ? "" : $"No app \"{name}\" runs. ")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
                 : $"Several apps fit. Say which one with \"app\": {string.Join(", ", found.Select(static entry => $"\"{entry.Key}\" ({entry.Name})"))}.");
+    }
+
+    /// <summary>Finds the running apps that a call can mean. A key counts before a name.</summary>
+    private async Task<IReadOnlyList<InspectedAppEntry>> FindAsync(string? name, CancellationToken cancellationToken)
+    {
+        var entries = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
+        if (name is null)
+        {
+            return entries;
+        }
+
+        var found = entries.Where(entry => entry.Key == name).ToArray();
+        return found.Length > 0 ? found : entries.Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
 
     private static string Write(ActResult result, string done, string refused)

@@ -18,6 +18,15 @@ public interface IInspectedApps
     /// <returns>The application.</returns>
     /// <exception cref="UIToolException">It is not there, or does not answer.</exception>
     Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Gets what the applications have written that this source has started, also of those that have ended. By default there is none.</summary>
+    /// <returns>The outputs.</returns>
+    IReadOnlyList<InspectedAppOutput> GetOutputs() => [];
+
+    /// <summary>Finds what can be started here. By default this is nothing.</summary>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The projects.</returns>
+    IReadOnlyList<StartableProject> FindProjects(CancellationToken cancellationToken) => [];
 }
 
 /// <summary>A running application.</summary>
@@ -25,6 +34,18 @@ public interface IInspectedApps
 /// <param name="Name">Its name.</param>
 /// <param name="Description">What helps to know it, such as its program.</param>
 public sealed record InspectedAppEntry(string Key, string Name, string? Description = null);
+
+/// <summary>What an application has written to its standard output and its standard error.</summary>
+/// <param name="Key">The <see cref="InspectedAppEntry.Key"/> of the application.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Text">The last lines, or an empty text.</param>
+/// <param name="ExitCode">The code with which it has ended, or <see langword="null"/> while it runs.</param>
+public sealed record InspectedAppOutput(string Key, string Name, string Text, int? ExitCode);
+
+/// <summary>A project of an application that can be started.</summary>
+/// <param name="Path">The path of the project.</param>
+/// <param name="HasEndpoint">Whether it uses the package with the endpoint. Without it nobody can see the application.</param>
+public sealed record StartableProject(string Path, bool HasEndpoint);
 
 /// <summary>A tool cannot do what an agent has asked for. The message is for the agent, and says what to do next.</summary>
 /// <param name="message">The message.</param>

@@ -77,6 +77,12 @@ public interface IInspectedApp
     /// <param name="cancellationToken">Ends the call.</param>
     [Idempotent]
     Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets the last exceptions of the application and the warnings of the framework, the newest one last. They are kept from the start of the endpoint.</summary>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>Each message with its time. One that quotes a secret is without its text.</returns>
+    [Idempotent]
+    Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>The codes of the errors of <see cref="IInspectedApp"/>, beside those of <see cref="JsonRpcErrorCodes"/>.</summary>

@@ -46,7 +46,7 @@ There is no release yet, so use a build of this repository:
 
 | Tool | Does |
 | :--- | :--- |
-| `app_list` | Lists the running apps |
+| `app_list` | The running apps with their windows, and the projects below the current folder that can be started |
 | `app_start`, `app_stop` | Starts a project or a program and waits for its first picture. Stops only what it has started |
 | `ui_tree` | What is there, as text |
 | `ui_find` | Nodes by role, name, id, type or text |
@@ -57,6 +57,7 @@ There is no release yet, so use a build of this repository:
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
 | `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads |
+| `ui_messages` | What went wrong: exceptions with their place in the code, warnings of the framework, and the last output of an app that `app_start` has started, also after it has ended |
 
 ```text
 ui_tree { }
@@ -78,7 +79,7 @@ ui_act { node: 4, action: "press" }
 - **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
-- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys.
+- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
 
 ## Another MCP server

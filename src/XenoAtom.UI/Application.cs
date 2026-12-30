@@ -132,6 +132,12 @@ public sealed class Application
     /// <summary>Called with each new scene, before the window thread gets it. Who listens must not throw.</summary>
     internal event Action<Window, Scene>? SceneIsMade;
 
+    /// <summary>
+    /// Called on the UI thread with each exception that is reported, with the part that has failed when it is known, and with each warning of the framework.
+    /// Unlike <see cref="Failed"/> it does not decide whether the application goes on. Who listens must not throw.
+    /// </summary>
+    internal event Action<string?, Exception?>? Noticed;
+
     /// <summary>Gets or sets who gets each key before the visuals of a window. It returns whether the key is used up.</summary>
     internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
 
@@ -501,7 +507,7 @@ public sealed class Application
     internal RunQueue CreateQueue()
     {
         var queue = new RunQueue(Loop.RequestFrame);
-        queue.LoopDetected += static found => Trace.TraceWarning($"XenoAtom.UI: values change each other without an end. {found}");
+        queue.LoopDetected += found => Warn($"values change each other without an end. {found}");
         return queue;
     }
 
@@ -575,8 +581,11 @@ public sealed class Application
 
     /// <summary>Tells the application about an exception.</summary>
     /// <returns>Whether the application goes on.</returns>
-    internal bool Report(Exception exception)
+    internal bool Report(Exception exception) => Report(exception, part: null);
+
+    private bool Report(Exception exception, string? part)
     {
+        Noticed?.Invoke(part, exception);
         if (Failed is not { } failed)
         {
             return false;
@@ -590,7 +599,14 @@ public sealed class Application
     internal void ReportPart(Exception exception, string part)
     {
         Trace.TraceError($"XenoAtom.UI: {part} has failed. {exception}");
-        Dispatcher.Post(() => Report(exception));
+        Dispatcher.Post(() => Report(exception, part));
+    }
+
+    /// <summary>Tells a developer that the application does something that it should not.</summary>
+    internal void Warn(string message)
+    {
+        Trace.TraceWarning($"XenoAtom.UI: {message}");
+        Noticed?.Invoke(message, null);
     }
 
     /// <summary>The end on the UI thread, also after an exception.</summary>

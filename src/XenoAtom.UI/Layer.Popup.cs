@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
@@ -135,7 +134,7 @@ internal sealed partial class Layer
             return;
         }
 
-        Trace.TraceWarning($"XenoAtom.UI: the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
+        Window!.Application!.Warn($"the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         _hasFailed = true;
         CloseWindow();
         Window!.InvalidateGroups();

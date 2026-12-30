@@ -102,6 +102,7 @@ public sealed class McpEndpoint : IDisposable
         }
 
         endpoint = new McpEndpoint(application, options);
+        _ = MessageLog.Get(application);
         s_endpoints.AddOrUpdate(application, endpoint);
         return endpoint;
     }
@@ -127,6 +128,7 @@ public sealed class McpEndpoint : IDisposable
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(options);
         application.Dispatcher.VerifyAccess();
+        _ = MessageLog.Get(application);
         var connection = Connect(application, transport, options, Guid.NewGuid().ToString("N"));
 
         // The UI thread runs both, so the application cannot end in between.
