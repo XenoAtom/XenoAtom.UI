@@ -19,6 +19,7 @@ var services = new Plate(new VStack(
 | `Lamp` | A state, as a light and a word |
 | `ProgressBar` | How far something is, or that nobody knows |
 | `Spinner` | That something goes on |
+| `Link` | A text that leads somewhere |
 
 ## Plate and group
 
@@ -58,3 +59,17 @@ var packages = new If(() => isLoading.Value, () => new HStack(new Spinner(), "Re
 ```
 
 Both move in steps and on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.
+
+## Link
+
+```csharp
+var links = new VStack(
+    new Link("Read the guide", new Uri("https://xenoatom.github.io")),
+    new Link("Show the log").Click(() => isLogShown.Value = true)) { Spacing = 4 };
+```
+
+- **What it opens:** `http`, `https` and `mailto`, with the app that the user has chosen for it. It never opens another address, such as a file, so an address from outside of your app cannot start a program.
+- **When nothing opens it,** the link shows its address, with a button that copies it.
+- **What your app does instead:** `Click`, or a handler of `Clicked` that sets `IsHandled`.
+- **Hint:** the address is the hint of the link, so a user sees where it goes before they press it.
+- **For something else,** `Application.Launcher` opens each link and each file that the system knows. Give it only what your app has made itself.

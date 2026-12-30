@@ -22,6 +22,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Lamp> GetLamp(Lamp lamp) => DraftLamp.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Link> GetLink(Link link) => DraftLink.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>

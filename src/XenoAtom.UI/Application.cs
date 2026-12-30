@@ -93,6 +93,10 @@ public sealed class Application
     /// <remarks>What a person has copied can be a secret. Read it only when somebody asks for it.</remarks>
     public IPlatformClipboard? Clipboard => _windowLoop.Platform.Clipboard;
 
+    /// <summary>Gets what opens a link or a file with another application, or <see langword="null"/> when nothing does.</summary>
+    /// <remarks>It opens everything that the system knows, also a program. Give it no address that comes from outside of the application.</remarks>
+    public IPlatformLauncher? Launcher => _windowLoop.Platform.Launcher;
+
     /// <summary>Gets the only clock of the application.</summary>
     public TimeProvider TimeProvider => _windowLoop.TimeProvider;
 

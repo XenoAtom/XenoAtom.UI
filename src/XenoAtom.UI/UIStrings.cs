@@ -48,6 +48,9 @@ public class UIStrings
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
 
+    /// <summary>Gets what a <see cref="Controls.Link"/> says when no application opens its address. The address stands below.</summary>
+    public virtual string NothingOpensLink => "No app opens this address.";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 

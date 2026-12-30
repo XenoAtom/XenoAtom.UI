@@ -77,6 +77,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Lamp> GetLamp(Lamp lamp) => TimbreLamp.Default;
 
+    /// <summary>Gets what draws a link.</summary>
+    /// <param name="link">The link.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Link> GetLink(Link link) => TimbreLink.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>

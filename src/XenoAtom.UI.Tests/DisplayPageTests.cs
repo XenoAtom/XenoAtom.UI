@@ -70,6 +70,22 @@ public sealed class DisplayPageTests
     }
 
     [TestMethod]
+    public void Links()
+    {
+        var isLogShown = new State<bool>(false);
+
+        var links = new VStack(
+            new Link("Read the guide", new Uri("https://xenoatom.github.io")),
+            new Link("Show the log").Click(() => isLogShown.Value = true)) { Spacing = 4 };
+
+        using var app = TestApplication.Show(links);
+        app.Find(Role.Link, "Read the guide").Click();
+        app.Find(Role.Link, "Show the log").Click();
+        Assert.HasCount(1, app.System.Launcher.Links);
+        Assert.IsTrue(isLogShown.Value);
+    }
+
+    [TestMethod]
     public void Packages()
     {
         var isLoading = new State<bool>(true);
