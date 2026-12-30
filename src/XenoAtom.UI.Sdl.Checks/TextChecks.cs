@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -60,8 +61,10 @@ internal static class TextChecks
                 await Task.Delay(250);
             }
 
+            // Escape gives the text up. An older IBus does not say so, and the next key shows it.
             run.User.Type(Key.Escape);
-            await run.Until(() => !first.Editor.IsComposing);
+            run.User.Type(Key.Home);
+            await run.Until(() => !first.Editor.IsComposing && first.Editor.Selection == new EditorSelection(0));
             CheckRun.IsTrue(first.IsFocused);
             first.Text = "";
 

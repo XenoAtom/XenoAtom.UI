@@ -58,7 +58,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     /// <summary>Writes the last events of all windows, to find out why a check has failed.</summary>
     public void WriteEvents()
     {
-        foreach (var text in _events.TakeLast(30))
+        foreach (var text in _events.TakeLast(100))
         {
             Console.WriteLine($"         {text}");
         }
