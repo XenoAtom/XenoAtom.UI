@@ -167,7 +167,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
             return false;
         }
 
-        var visual = view.Scenes.Shown.HitTest(input.Position, out var hit);
+        var visual = view.Scenes.Shown.HitTest(input.Position, isFinger: false, out var hit);
         foreach (ref readonly var scroll in view.Scenes.Front.Scrolls)
         {
             if (visual != 0 && (visual == scroll.Vertical.Number || visual == scroll.Horizontal.Number))

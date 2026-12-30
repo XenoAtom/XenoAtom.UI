@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Scenes;
@@ -75,13 +76,15 @@ public partial class Window
     {
         foreach (var layer in _layers)
         {
-            if (layer.WindowPlace is not null)
+            if (layer.WindowPlace is { } place)
             {
                 // What moves in it has its place in the other window.
                 Motions.LookAt(layer);
-                scene.BeginGroup(new SceneGroup { Number = layer.Number, Part = AroundPart, Opacity = 1, Offset = layer.Frame.GetPositionInWindow() });
+                scene.PushClip(place);
+                scene.BeginGroup(new SceneGroup { Number = layer.Number, Part = AroundPart, Opacity = 1, Offset = layer.Frame.GetPositionInWindow(), IsWindow = true });
                 AddPopupTo(scene, layer, cover);
                 scene.EndGroup();
+                scene.PopClip();
             }
         }
     }
@@ -210,7 +213,7 @@ public partial class Window
                 HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
                 break;
             case UIMessageKind.TextInput:
-                Dispatch(message.Text);
+                HandleText(message.Text);
                 break;
             case UIMessageKind.Scrolled:
                 message.View.Motions.Hear(this);
@@ -283,13 +286,24 @@ public partial class Window
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
     private void CloseLayersOf(Visual visual)
     {
+        ExceptionDispatchInfo? error = null;
         for (var i = _layers.Count - 1; i >= 0; i--)
         {
             if (i < _layers.Count && (ReferenceEquals(_layers[i].Parent, visual) || ReferenceEquals(_layers[i].Anchor, visual)))
             {
-                _layers[i].Close(CloseReason.Dismissed);
+                try
+                {
+                    _layers[i].Close(CloseReason.Dismissed);
+                }
+                catch (Exception exception)
+                {
+                    // Its visual goes in each case, so the others have to go too.
+                    error ??= ExceptionDispatchInfo.Capture(exception);
+                }
             }
         }
+
+        error?.Throw();
     }
 
     /// <summary>Closes the layers over which the user has pressed, down to one that is below the pointer.</summary>

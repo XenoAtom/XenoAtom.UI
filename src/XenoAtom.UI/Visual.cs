@@ -309,14 +309,19 @@ public abstract partial class Visual : DispatcherObject
     /// <returns>Whether it was done.</returns>
     protected internal virtual bool OnAction(in SemanticRequest request)
     {
-        if (request.Action == SemanticActions.ScrollIntoView)
+        switch (request.Action)
         {
-            // Whoever asks for it goes on at once, and needs no way.
-            ScrollIntoView(Motion.None);
-            return true;
+            case SemanticActions.Focus:
+                return Focus();
+            case SemanticActions.ShowMenu:
+                return RequestContext(position: null);
+            case SemanticActions.ScrollIntoView:
+                // Whoever asks for it goes on at once, and needs no way.
+                ScrollIntoView(Motion.None);
+                return true;
+            default:
+                return false;
         }
-
-        return request.Action == SemanticActions.Focus && Focus();
     }
 
     /// <summary>Gets whether this visual, or one around it, is on its way out of the window.</summary>

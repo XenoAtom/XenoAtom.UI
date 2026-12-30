@@ -7,7 +7,7 @@ namespace XenoAtom.UI.Input;
 /// <summary>Something that the pointer does. It goes from the visual under the pointer up to the window, until one has handled it.</summary>
 public struct PointerEvent
 {
-    internal PointerEvent(Visual source, in InputEvent input, bool isInside)
+    internal PointerEvent(Visual source, in InputEvent input, bool isInside, in PointerPress press)
     {
         Source = source;
         Position = input.Position;
@@ -21,6 +21,9 @@ public struct PointerEvent
         Pressure = input.Pressure;
         HeldButtons = input.HeldButtons;
         Scroll = input.Scroll;
+        ClickCount = press.ClickCount;
+        IsDragging = press.IsDragging;
+        PressPosition = press.IsDown ? press.Position : input.Position;
     }
 
     /// <summary>Gets the visual under the pointer, or the one that holds the pointer.</summary>
@@ -63,6 +66,20 @@ public struct PointerEvent
 
     /// <summary>Gets or sets whether a visual has used this. Then the visuals above it do not get it.</summary>
     public bool IsHandled { get; set; }
+
+    /// <summary>
+    /// Gets how often the button was pressed at this place in a short time, with this press: 2 for a double click. It is 0 while no button is down.
+    /// </summary>
+    public int ClickCount { get; }
+
+    /// <summary>
+    /// Gets whether the pointer has moved so far since the press that the user means to drag something. It stays <see langword="true"/> until the button goes up. A hand that
+    /// is not steady does not drag, and a finger needs a longer way than the mouse.
+    /// </summary>
+    public bool IsDragging { get; }
+
+    /// <summary>Gets the place in the window where the button went down, or <see cref="Position"/> while none is down.</summary>
+    public PointF64 PressPosition { get; }
 
     /// <summary>Gets the place in a visual.</summary>
     /// <param name="visual">The visual.</param>

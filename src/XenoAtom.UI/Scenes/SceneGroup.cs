@@ -31,6 +31,9 @@ internal struct SceneGroup
     /// <summary>What is seen of it, in the space of the group around it, or <see langword="null"/> for everything.</summary>
     public RectF64? Clip;
 
+    /// <summary>Whether it has a window of its own, beside or over the one of the scene: only <see cref="Clip"/> cuts it off. This is for a picture of both.</summary>
+    public bool IsWindow;
+
     /// <summary>Where it goes, in the group around it.</summary>
     public PointF64 Offset;
 

@@ -41,7 +41,7 @@ public sealed partial class Steps : Visual
 - **Updates:** there is nothing to declare. `OnRender` reads `Value`, so a new value draws again. `OnMeasure` reads `Count`, so a new count also measures again.
 - **Writes:** set properties in handlers. The methods for the phases only read.
 - **Memory:** the phases run often. Do not create objects in them. The contexts are structs that live only during the call.
-- **Input:** an event goes to the visual below the pointer, then to its parents until one sets `IsHandled`. `CapturePointer` sends all events to this visual until the button is released. Keys go to the visual with the focus, which needs `IsFocusable`.
+- **Input:** an event goes to the visual below the pointer, then to its parents until one sets `IsHandled`. Who handles a press gets all events until the button is released. Keys go to the visual with the focus, which needs `IsFocusable`. [Input](input.md) has the rest, and events of your own.
 - **Inspection:** tools find the public properties by name. The generator writes `VisitProperties` for them, with a text for numbers, `bool`, enums, `string`, colors, sizes, and each type with `IParsable<T>`. Another type is shown and cannot be set. A class that writes `VisitProperties` itself keeps its own.
 - **Accessibility:** `Describe` says what the visual is, for screen readers and for [tests](testing.md). `OnAction` does what they ask for, and returns whether it did. [Inspection](inspection.md) shows both from outside.
 

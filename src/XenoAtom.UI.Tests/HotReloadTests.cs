@@ -225,6 +225,19 @@ public sealed class HotReloadTests
     }
 
     [TestMethod]
+    public void ThePointer_CanLeaveTheNewWindowAtOnce()
+    {
+        using var app = new Reloaded(static () => new Window("Test") { Content = new Button("Go") });
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(10, 10) });
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        Assert.AreEqual(new PointF64(10, 10), app.Window.PointerPosition);
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerLeft });
+        app.Turn();
+        Assert.IsNull(app.Window.PointerPosition);
+    }
+
+    [TestMethod]
     public void APopupWithAWindow_ClosesWithTheOldVisuals()
     {
         using var app = new Reloaded(static () => new Window("Test") { Width = 100, Height = 100, Content = new Button("Menu") }, features: PlatformFeatures.Popups);
@@ -294,13 +307,14 @@ public sealed class HotReloadTests
         Assert.IsFalse(app.Reload());
     }
 
-    private sealed class Reloaded : IDisposable
+    /// <summary>An app whose first window can be created again.</summary>
+    internal sealed class Reloaded : IDisposable
     {
         private readonly ApplicationRunner _runner;
 
-        public Reloaded(Func<Window> create, TimeProvider? clock = null, PlatformFeatures features = PlatformFeatures.SeveralWindows)
+        public Reloaded(Func<Window> create, TimeProvider? clock = null, PlatformFeatures features = PlatformFeatures.SeveralWindows, ScriptedPlatform? platform = null)
         {
-            Platform = new ScriptedPlatform { Features = features };
+            Platform = platform ?? new ScriptedPlatform { Features = features };
             Create = create;
             _runner = new ApplicationRunner(Platform, new ApplicationInfo { TimeProvider = clock ?? new TestClock() }, () => Create());
             Turn();

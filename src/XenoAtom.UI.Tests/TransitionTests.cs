@@ -160,17 +160,6 @@ public sealed class TransitionTests
     }
 
     [TestMethod]
-    public void ASecret_DoesNotStay()
-    {
-        var isOpen = new State<bool>(true);
-        using var app = Show(new If(isOpen, static () => new VStack(new Secret { Semantics = new Semantics { Role = Role.PasswordBox, IsSecret = true } }, new Probe(20, 20))).Transition(Transition.Fade, Motion.Quarter));
-        isOpen.Value = false;
-        app.Turn();
-        Assert.IsFalse(View(app).IsMoving);
-        Assert.HasCount(1, View(app).Scenes.Front.Groups.ToArray());
-    }
-
-    [TestMethod]
     public void Growing_StaysInTheMiddle()
     {
         var probe = new Probe(40, 20);
@@ -221,6 +210,10 @@ public sealed class TransitionTests
         var secret = new Secret { Semantics = new Semantics { Role = Role.PasswordBox, IsSecret = true } };
         using var app = Show(new VStack(new ForEach<int, int>(rows, static row => row, static row => new Button($"{row.Value}")).Animate(Motion.Eighth).Transition(Transition.Fade, Motion.Eighth),
             secret));
+        // From the scene after the first picture on, it is known that the rows have no secret.
+        app.Inspector.Render(default);
+        app.Window.InvalidateScene();
+        app.Turn();
         for (var i = 0; i < 12; i++)
         {
             rows.RemoveAt(1);

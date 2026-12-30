@@ -38,6 +38,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private bool _isInLook;
     private ThemeColor _ink = ThemeColor.Ink;
 
+    // Whether the pointer finds nothing in the visual that is recorded now.
+    private bool _isPointerOff;
+
     // The looks of the controls that have a state now or that fade, and those from the last time.
     private UnsafeList<Look> _looks = new();
     private UnsafeList<Look> _oldLooks = new();
@@ -67,6 +70,11 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (!(ReferenceEquals(visual, root) ? IsShown() : visual.IsVisible))
         {
             return;
+        }
+
+        if (ReferenceEquals(visual, root))
+        {
+            _isPointerOff = IsPointerOffAround();
         }
 
         if (!ReferenceEquals(visual, root) && visual.HasMover(out var owner))
@@ -133,6 +141,14 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             Close();
         }
 
+        var wasPointerOff = _isPointerOff;
+        if (visual.Input is { } input)
+        {
+            // The window asks for the cursor after a frame, and this run hears of another one.
+            _ = input.Cursor;
+            _isPointerOff |= !input.IsHitTestVisible;
+        }
+
         var size = visual.Size;
         var isClipped = visual.ClipToBounds;
         if (isClipped)
@@ -154,9 +170,10 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         var first = _items.Count;
-        if (visual.IsPointerTarget && _isCovered is null)
+        if (!_isPointerOff && visual.IsPointerTarget && _isCovered is null)
         {
-            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), visual.WindowPart, TakesScroll(visual)));
+            var bounds = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height);
+            GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), visual.WindowPart, TakesScroll(visual)) { Radius = visual.PointerRadius, IsControl = visual.IsFocusable });
         }
 
         var context = new DrawContext(this, visual, offset, ink);
@@ -169,7 +186,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
         finally
         {
-            _isInLook = isInLook;
+            (_isInLook, _isPointerOff) = (isInLook, wasPointerOff);
 
             // Also after an exception: an open clip would cut off all that comes later.
             if (isClipped)
@@ -314,6 +331,19 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         var fade = window.Motions.RentFade();
         fade.Start(picture, old.Offset);
         return fade;
+    }
+
+    private bool IsPointerOffAround()
+    {
+        for (var visual = root.PlaceParent; visual is not null; visual = visual.PlaceParent)
+        {
+            if (visual.Input is { IsHitTestVisible: false })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Begins a part of a visual that moves without another recording.</summary>
