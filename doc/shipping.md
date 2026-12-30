@@ -28,7 +28,8 @@ macOS has no Vulkan, so the driver goes into the app. [`eng/ship/macos.sh`](../e
 ```sh
 dotnet publish samples/Gallery -c Release -r osx-arm64
 eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
-  --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 --icon img/XenoAtom.UI.png
+  --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 --icon img/XenoAtom.UI.png \
+  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
 ```
 
 - **The driver** is MoltenVK, from its official release. The script checks its hash and puts its license into the app. `--driver` takes another one.
@@ -77,7 +78,8 @@ The [manifest of the gallery](../samples/Gallery/app.manifest) tells Windows to 
 dotnet publish samples/Gallery -c Release -r linux-x64
 eng/ship/linux.sh samples/Gallery/bin/Release/net11.0/linux-x64/publish out \
   --program gallery --name Gallery --id io.xenoatom.ui.samples.gallery --version 0.1.0 \
-  --icon img/XenoAtom.UI.svg --icon img/XenoAtom.UI.png --categories Development --license license.txt
+  --icon img/XenoAtom.UI.svg --icon img/XenoAtom.UI.png --categories Development \
+  --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
 ```
 
 A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command. Both need the folder `bin` in the `PATH`: many systems add `~/.local/bin` only at the next login, and some never do.
