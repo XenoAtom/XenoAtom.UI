@@ -8,8 +8,9 @@ unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
 # See check-wayland.sh.
 export SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0
 
-# With Wayland nobody knows where a window is, so each one opens at this place. The only display has 1280 × 720 pixels, and the largest window 960 × 640.
-export CHECK_PLACE=100,60
+# With Wayland nobody knows where a window is, so each one opens at this place. The only display has 1280 × 720 pixels. Below the place the
+# largest window needs 640, and above it the list of a Select needs about 70. At an edge the compositor would cut the one and move the other.
+export CHECK_PLACE=100,75
 x=${CHECK_PLACE%,*} y=${CHECK_PLACE#*,}
 compositor=${CHECK_COMPOSITOR:-labwc}
 mkdir "$XDG_RUNTIME_DIR/labwc"
