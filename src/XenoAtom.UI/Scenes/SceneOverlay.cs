@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Scenes;
 /// </summary>
 internal abstract class SceneOverlay : IDisposable
 {
-    /// <summary>Gets how many pictures there were until now.</summary>
+    /// <summary>Gets the number of the picture. Each one in a window has another number, also those of an overlay that came before.</summary>
     public long Version { get; protected set; }
 
     /// <summary>Adds the picture to a scene that has everything else.</summary>

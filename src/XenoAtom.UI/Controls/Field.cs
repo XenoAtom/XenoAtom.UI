@@ -186,6 +186,10 @@ public sealed partial class Field : Control
         return skin.GetField(this);
     }
 
+    /// <summary>The note can quote a password, such as an error that says what is wrong with it.</summary>
+    internal override bool IsSecretPart(Visual part)
+        => ReferenceEquals(part, _note) && IsQuotingSecret(ShownError ?? Help);
+
     /// <inheritdoc/>
     protected internal override void OnPointerClicked(ref PointerEvent e)
     {

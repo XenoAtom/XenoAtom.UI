@@ -112,8 +112,7 @@ internal static class TextChecks
 
             // The menu of the right button is a window of its own.
             run.User.Move(window, RealUser.GetCenter(second));
-            run.User.Press(PointerButton.Right);
-            run.User.Release(PointerButton.Right);
+            run.User.Click(PointerButton.Right);
             await run.Until(() => window.FocusedVisual is Menu or MenuItem);
             await run.Settle();
             run.User.Type(Key.Escape);

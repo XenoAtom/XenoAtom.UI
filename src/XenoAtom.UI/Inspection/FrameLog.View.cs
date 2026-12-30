@@ -48,10 +48,9 @@ partial class FrameLog
         private Action? _frameCame;
         private long _popups;
 
-        // All since the start, and what the renderer has now. The window thread writes it, and each thread reads it.
+        // All since the start. The window thread writes it, and each thread reads it.
         private readonly Lock _drawingLock = new();
         private DrawStatistics _allDrawings;
-        private RendererMemory? _memory;
 
         public override Action? FrameCame
         {
@@ -62,20 +61,21 @@ partial class FrameLog
 
         public override ViewFrameRecorder OpenView(WindowView view) => new ViewRecorder(this, ReferenceEquals(view, View) ? 0 : ++_popups);
 
-        private void AddDrawing(in DrawStatistics drawing, in RendererMemory memory)
+        private void AddDrawing(in DrawStatistics drawing)
         {
             lock (_drawingLock)
             {
                 _allDrawings += drawing;
-                _memory = memory;
             }
         }
 
-        private (DrawStatistics All, RendererMemory? Memory) GetDrawings()
+        private void SetMemory(in RendererMemory memory) => owner.Memory = memory;
+
+        private DrawStatistics GetAllDrawings()
         {
             lock (_drawingLock)
             {
-                return (_allDrawings, _memory);
+                return _allDrawings;
             }
         }
 
@@ -152,6 +152,7 @@ partial class FrameLog
         {
             private readonly Lock _changesLock = new();
             private PixelArea? _lastChanges;
+            private long _sceneOfChanges;
             private Size32 _lastSize;
 
             // The GPU is done after two or three frames. When it says nothing for longer, there is no time to wait for.
@@ -163,6 +164,9 @@ partial class FrameLog
             private int _tries;
 
             private long _frame;
+
+            // For each of the last 64 frames, the newest one in the lowest bit, whether it was only for the overlay. The times of these do not count.
+            private ulong _framesOfOverlay;
             private TimeSpan _time;
             private bool _isMoving;
 
@@ -198,6 +202,8 @@ partial class FrameLog
 
             public override void BeginPresent(long frame, TimeSpan time, bool isMoving)
             {
+                var passed = frame - _frame;
+                _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
                 (_frame, _time, _isMoving) = (frame, time, isMoving);
                 _presentStart = _clock.GetTimestamp();
             }
@@ -227,6 +233,12 @@ partial class FrameLog
                     }
                 }
 
+                if (_overlay == OverlayPart.All)
+                {
+                    // Nobody wants its time. The call for a frame of the app before it still comes.
+                    return false;
+                }
+
                 _tries = 0;
                 return _meter is { AwaitsGpuTimes: true };
             }
@@ -244,7 +256,7 @@ partial class FrameLog
 
             public override void Pause() => _isAfterPause = true;
 
-            public override void Shown(long frame, TimeSpan time) => owner._shown.Add(new TimeEntry(GetKey(frame), time));
+            public override void Shown(long frame, TimeSpan time) => AddTime(owner._shown, frame, time);
 
             public override void End()
             {
@@ -258,6 +270,14 @@ partial class FrameLog
                 {
                     size = _lastSize;
                     return _lastChanges;
+                }
+            }
+
+            private void AddTime(FrameRing<TimeEntry> ring, long frame, TimeSpan time)
+            {
+                if (_frame - frame is not (>= 0 and < 64 and var age) || (_framesOfOverlay >> (int)age & 1) == 0)
+                {
+                    ring.Add(new TimeEntry(GetKey(frame), time));
                 }
             }
 
@@ -277,7 +297,7 @@ partial class FrameLog
                     count = meter.ReadGpuTimes(times);
                     foreach (var time in times[..count])
                     {
-                        owner._gpuTimes.Add(new TimeEntry(GetKey(time.FrameId), time.Time));
+                        AddTime(owner._gpuTimes, time.FrameId, time.Time);
                     }
                 }
                 while (count == times.Length);
@@ -287,6 +307,12 @@ partial class FrameLog
             {
                 if (_meter is not { LastFrame: { DrawnPixels: > 0 } frame } meter)
                 {
+                    if (_scene != _sceneOfChanges)
+                    {
+                        // The app has changed something in another window.
+                        SetChanges(null, default);
+                    }
+
                     return default;
                 }
 
@@ -303,14 +329,22 @@ partial class FrameLog
                 };
                 if (_overlay == OverlayPart.None)
                 {
-                    lock (_changesLock)
-                    {
-                        (_lastChanges, _lastSize) = (meter.LastChanges, frame.TargetSize);
-                    }
+                    SetChanges(meter.LastChanges, frame.TargetSize);
                 }
 
-                owner.AddDrawing(drawing, new RendererMemory(frame.ImageCache, frame.ShapeCache, frame.LayerCache));
+                owner.AddDrawing(drawing);
+                owner.SetMemory(new RendererMemory(frame.ImageCache, frame.ShapeCache, frame.LayerCache));
                 return drawing;
+            }
+
+            private void SetChanges(PixelArea? changes, Size32 size)
+            {
+                lock (_changesLock)
+                {
+                    (_lastChanges, _lastSize) = (changes, size);
+                }
+
+                _sceneOfChanges = _scene;
             }
         }
     }

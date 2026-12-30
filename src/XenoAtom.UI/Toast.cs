@@ -144,19 +144,28 @@ public sealed class Toast
         }
 
         var stack = (VStack)_layer.Content;
+        var window = _panel.Window!;
+        if (stack.Children.Length > 1 && _panel.IsSelfOrAround(window.FocusedVisual))
+        {
+            // It goes to where the user was. When this has gone too, nobody has it, and not the next message.
+            if (!_layer.GiveKeyboardBack())
+            {
+                window.SetFocus(null);
+            }
+
+            // Who hears of it can close messages too, also this one.
+            if (!IsOpen)
+            {
+                return;
+            }
+        }
+
         if (stack.Children.Length == 1)
         {
             _layer.Close();
         }
         else
         {
-            var window = _panel.Window!;
-            if (_panel.IsSelfOrAround(window.FocusedVisual) && !_layer.GiveKeyboardBack())
-            {
-                // It goes to where the user was. When this has gone too, nobody has it, and not the next message.
-                window.SetFocus(null);
-            }
-
             stack.Remove(_panel);
         }
     }

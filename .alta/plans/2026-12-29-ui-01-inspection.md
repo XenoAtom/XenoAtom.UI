@@ -250,6 +250,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] It colors the pixels that the last frame of the app has changed, with the redraws. Not all that was drawn: a window has several images, an older one gets the changes of the frames between again, and these can be the pixels of the overlay itself.
 - [x] F12 twice, Shift+F12 and a click in `samples/Counter` with Vulkan on macOS, driven through the MCP tool: no key reaches the app, the numbers do not count the overlay, and the app comes to rest.
 - [x] The visual under the pointer and the redraws in a real window: seen on 2026-12-30 on Linux with Lavapipe at scale 1 and 2, in Xvfb with `eng/windows/check-x11.sh`. The text is sharp and in its place, the marks are around the right visuals, and F12 takes all away. In these pictures the mark did not go to another visual, because the window stood still in `Present` for seconds (task `6tkj`).
+- [x] The new lines, the colored pixels, and the marks in the window of a popup: seen on 2026-12-30 on Linux with Lavapipe, in the dark and the light look, at scale 1 and 2. The first frame of a popup takes seconds there, because Mesa compiles its shaders on the CPU, and the overlay says so. Found in these pictures: `Pixels` told as drawn what the panel had changed itself, and `Reads` told values of the whole group as those of one visual. On Ubuntu 24.04 for arm64, with Mesa 25.2.8, an app ends in Lavapipe at its first frame, also without this plan. With Mesa 26.2.4 it runs.
 - [ ] A person looks at the same on macOS, and with a GPU. The user has seen the first part there. macOS gives no picture of a window while the screen is locked.
 - [x] Marks and outlines are also in a popup with a window of its own. The panel stays in the window of the owner.
 
@@ -284,9 +285,18 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
   - `GetDetails` tells the name of a label that shows a secret openly, although its property `Text` is hidden. The tree and the picture show this text too, because the window shows it to everybody. An app that does not want this makes the label a secret.
   - A property of a custom control that a secret in the same group reads only while it is drawn. Nobody knows which of the two has read it, and to hide it would hide the user name beside each password. The docs say so.
   - A popup beside its owner that is cut off in a picture: `main` had the fix already.
+- [x] A third review on 2026-12-30, of the numbers of the renderer and the GPU, the defaults and the signals. By two models, 16 and 14 findings, 8 of them the same. What is right is fixed with a test: a default that came from code of the app could tell a password, a new picture of the overlay made a secret visible that was fading in a picture of a test, a signal did not end an app that hangs, and numbers of frames with popups, overlays and reloads. Not taken, with the reason:
+  - An override with a `[DefaultValue]` of its own tells the default of the base class, because the base class visits the property. Nothing in this repository does it.
+  - `CountWork` without a listener before it does not know how an image looked that the action has changed in place. The docs say so.
+  - A frame of the app that also has a new panel of the overlay counts with the pixels of both. Nobody can tell them apart, so `LastDrawing` leaves it out, and the docs of `Drawings` say so.
+  - A popup that was shown before its owner, which had to wait: the time until the last of the two is right, and the drawing of the popup is in `Wait`.
+  - A second signal while `Closing` still asks whether to save does not end the app. The one who asks waits for a person, and the work would be lost. SIGKILL ends it.
+  - Some controls set `HorizontalAlignment` in their constructor, so it is told as changed: `Stretch, default Auto`. That is the default of `Visual`, and only a new attribute for each such control could say more.
+- [x] The cost of the numbers, on a busy Apple M4 Pro. A frame of 200 buttons without a renderer, in instructions: 3.541 million without a listener, 3.544 with one, 3.558 with the overlay, and the same before this part, within 0.1 %. With Vulkan, the window thread needs 27 µs of CPU time for a small frame, and 36 µs while somebody listens. An app that nobody watches pays nothing of it.
 
 ## Ends when
 
 An opt-in `Counter` build prints its two trees, the properties of its button, and the reason and the cost of a hover. The normal native `Counter` is not larger than before by more than 16 KB.
 
 - [x] Done on 2026-12-30 on macOS, in a native program of 6.4 MB. The hover: `PointerMoved` on the button, `IsHovered` from `False` to `True`, one group recorded, nothing measured or arranged, 12 µs. The native `Counter` has 12,181,832 bytes with this plan and on `main` before the merge, so its last parts add nothing. The fixes of the second review add 384 bytes of code, and the file is one page larger for it: 12,381,192 bytes, and 12,364,680 on `main`.
+- [x] The numbers of the renderer, the defaults and the signals, on 2026-12-30: 12,447,512 bytes, and 12,430,936 before. The map file has 14,180 bytes more. About 13 KB of them are `PosixSignalRegistration` of .NET, with which an app at rest ends on SIGTERM, and about 600 bytes are the statistics.

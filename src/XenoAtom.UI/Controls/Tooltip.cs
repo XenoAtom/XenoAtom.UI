@@ -48,8 +48,9 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
 
     private void Open()
     {
-        if (_owner is not { Window: { } window, IsEffectivelyVisible: true } owner || Text is null)
+        if (_owner is not { Window: { } window, IsEffectivelyVisible: true } owner || Text is null || !ReferenceEquals(owner, _owner))
         {
+            // The function of the text can also have done something for which the hint goes.
             return;
         }
 
@@ -64,11 +65,19 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
         }
 
         var plate = new FloatPlate(new Content(new TextBlock().Text(() => Text), keyText)) { IsSmall = true, IsHitTestVisible = false };
-        Layer.OpenFloat(FloatKind.Tooltip, plate, owner, place, isDismissedOutside: false, layer =>
+        try
         {
-            _layer = layer;
-            layer.Closed += _ => _layer = null;
-        });
+            Layer.OpenFloat(FloatKind.Tooltip, plate, owner, place, isDismissedOutside: false, layer =>
+            {
+                _layer = layer;
+                layer.Closed += _ => _layer = null;
+            });
+        }
+        catch when (_layer?.IsOpen != true)
+        {
+            _layer = null;
+            throw;
+        }
     }
 
     /// <summary>A text, and the keys at its end.</summary>
