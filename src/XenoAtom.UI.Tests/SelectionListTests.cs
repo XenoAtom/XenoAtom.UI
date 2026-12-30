@@ -141,6 +141,18 @@ public sealed class SelectionListTests
         Assert.AreSame(list, app.Window.FocusedVisual);
     }
 
+    [TestMethod]
+    public void WithLargeTexts_TheRowsKeepTheirRoom()
+    {
+        // The header would have three lines here, and there would be no room for a row with the mark of the keyboard.
+        var list = Create().With(static list => (list.Width, list.Height) = (170, 110));
+        using var app = Show(list);
+        app.Run(() => app.Window.Use(Theme.Nocturne with { TextScale = 2 }));
+        app.PressKey(Key.Tab);
+        var row = app.Find(Role.ListItem, "Documents").Bounds;
+        Assert.IsTrue(row.Height > 20 && row.Bottom <= list.Bounds.Bottom + .5, $"{row} in {list.Bounds}");
+    }
+
     private static SelectionList<string, string> Create(BindableList<string>? items = null)
         => new(items ?? ["Documents", "Mail", "Music"], static name => name) { Name = "Folders", ShowsAll = true };
 

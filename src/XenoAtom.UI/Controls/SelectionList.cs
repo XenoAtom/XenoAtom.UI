@@ -49,11 +49,12 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
     {
         _create = create;
         SelectionMode = SelectionMode.None;
-        var all = new CheckBox(new TextBlock(() => UIStrings.Of(this).SelectAll))
+        // One line each: with large texts in a narrow list, the rows need the height.
+        var all = new CheckBox(new TextBlock(() => UIStrings.Of(this).SelectAll) { MaxLines = 1, Trimming = TextTrimming.End })
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
         }.Grow(1).IsOn(() => All == SemanticToggle.On).IsMixed(() => All == SemanticToggle.Mixed).IsEnabled(() => ItemCount > 0).OnToggled(_ => TurnAll());
-        var count = new TextBlock(() => UIStrings.Of(this).GetResultCount(CheckedCount.ToString("N0", CultureInfo.CurrentCulture), ItemCount.ToString("N0", CultureInfo.CurrentCulture))) { Color = ThemeColor.InkFaint, Kind = TextKind.BodySmall };
+        var count = new TextBlock(() => UIStrings.Of(this).GetResultCount(CheckedCount.ToString("N0", CultureInfo.CurrentCulture), ItemCount.ToString("N0", CultureInfo.CurrentCulture))) { Color = ThemeColor.InkFaint, Kind = TextKind.BodySmall, MaxLines = 1, Trimming = TextTrimming.End };
         HeaderPart = new VStack(new HStack(all, count) { Spacing = 8, Padding = new InsetsF64(12, 6) }, new Rule()).IsVisible(() => ShowsAll);
         AddChild(HeaderPart);
     }
