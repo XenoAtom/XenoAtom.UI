@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -16,6 +17,8 @@ internal static partial class FileChecks
     [
         ("file-dialog", AsksForAFile),
         ("file-dialog-close", ClosesWithADialog),
+        ("file-dialog-portal", AsksThePortal),
+        ("file-dialog-none", TellsThatThereIsNone),
     ];
 
     private static void AsksForAFile(CheckOptions options)
@@ -75,6 +78,85 @@ internal static partial class FileChecks
             var frames = run.Platform.GetFrames(window);
             window.Content = new TextBlock("After it");
             await run.Until(() => run.Platform.GetFrames(window) > frames);
+        });
+    }
+
+    /// <summary>The dialog of a desktop with Linux, which another program shows.</summary>
+    private static void AsksThePortal(CheckOptions options)
+    {
+        CheckRun.Start(options, static () => Create("Files"), async (run, window) =>
+        {
+            if (run.Platform.Driver != "x11" || Environment.GetEnvironmentVariable("CHECK_PORTAL") is null)
+            {
+                throw new CheckSkippedException("It needs check-x11.sh and with-portal.sh.");
+            }
+
+            var folder = Directory.CreateTempSubdirectory("xaui-dialog-");
+            try
+            {
+                var there = Path.Combine(folder.FullName, "a é.png");
+                File.WriteAllText(there, "x");
+                const string title = "Choose one";
+                var canceled = new FileDialog(FileDialogKind.Open) { Title = title }.ShowAsync(window).AsTask();
+                await run.UntilFirstDrawn(() => X11User.HasWindow(title));
+                await run.Settle();
+
+                // The window draws while the dialog is open.
+                var frames = run.Platform.GetFrames(window);
+                window.Content = new TextBlock("Beside a dialog");
+                await run.Until(() => run.Platform.GetFrames(window) > frames);
+                CheckRun.IsTrue(!canceled.IsCompleted);
+                await Answer(run, title, () => run.User.Type(Key.Escape));
+                await run.Until(() => canceled.IsCompleted);
+                CheckRun.AreEqual(0, (await canceled).Count);
+
+                var opened = new FileDialog(FileDialogKind.Open) { Title = title, Filters = [new FileDialogFilter("Pictures", ["png"])] }.ShowAsync(window).AsTask();
+                await run.UntilFirstDrawn(() => X11User.HasWindow(title));
+                await run.Settle();
+                await Answer(run, title, () =>
+                {
+                    X11User.Write(folder.FullName + "/a");
+                    Thread.Sleep(500);
+                    run.User.Type(Key.Tab);
+                    run.User.Type(Key.Enter);
+                });
+                await run.Until(() => opened.IsCompleted);
+                CheckRun.AreEqual(there, (await opened).Single().Path);
+
+                var saved = new FileDialog(FileDialogKind.Save) { Title = title, StartFolder = new FileGrant(folder.FullName), SuggestedName = "b.txt" }.ShowAsync(window).AsTask();
+                await run.UntilFirstDrawn(() => X11User.HasWindow(title));
+                await run.Settle();
+                await Answer(run, title, () => run.User.Type(Key.Enter));
+                await run.Until(() => saved.IsCompleted);
+                CheckRun.AreEqual(Path.Combine(folder.FullName, "b.txt"), (await saved).Single().Path);
+                CheckRun.IsTrue(!File.Exists(Path.Combine(folder.FullName, "b.txt")));
+            }
+            finally
+            {
+                folder.Delete(recursive: true);
+            }
+        });
+
+        static async Task Answer(CheckRun run, string title, Action act)
+        {
+            act();
+            await run.Until(() => !X11User.HasWindow(title));
+        }
+    }
+
+    /// <summary>A computer without a portal and without zenity.</summary>
+    private static void TellsThatThereIsNone(CheckOptions options)
+    {
+        CheckRun.Start(options, static () => Create("Files"), async (run, window) =>
+        {
+            if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("CHECK_PORTAL") is not null || File.Exists("/usr/bin/zenity"))
+            {
+                throw new CheckSkippedException("This system can show a dialog.");
+            }
+
+            var asked = FileDialog.OpenAsync(window).AsTask();
+            await run.Until(() => asked.IsCompleted);
+            CheckRun.IsTrue(asked.Exception?.InnerException is IOException { Message.Length: > 0 }, $"{asked.Status} {asked.Exception}");
         });
     }
 
