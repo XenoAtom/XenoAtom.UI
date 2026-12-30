@@ -111,6 +111,8 @@ dotnet run
 
 Without a driver, `Application.Run` throws a `PlatformNotSupportedException`. `Desktop.Software` needs none.
 
+A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader when it is drawn for the first time. This can take some seconds for one frame, and the window takes no input meanwhile. Mesa keeps the result for the next run. On a computer without a GPU, `Desktop.Software` is the better choice.
+
 The GPU starts on another thread while the app makes its first window, and compiles there what the first frame needs. With an [`AppId`](#about-the-app), the file `pipelines.vulkan` in the folder for caches keeps this for the next run. It can be deleted at any time.
 
 When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, the app gets the error.
