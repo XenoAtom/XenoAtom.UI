@@ -16,6 +16,10 @@
     <Using Include="XenoAtom.Drawing" />
     <!-- A page shows the text of its sample. -->
     <EmbeddedResource Include="Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <!-- The page with SVG files, and the font for their texts, so that they look the same on each computer. -->
+    <EmbeddedResource Include="Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\src\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
     <ProjectReference Include="..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
   </ItemGroup>

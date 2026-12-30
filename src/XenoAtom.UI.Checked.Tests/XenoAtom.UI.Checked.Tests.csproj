@@ -49,6 +49,9 @@
     <Compile Include="..\..\samples\Gallery\*\*.cs" Exclude="..\..\samples\Gallery\bin\**;..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\samples\Settings\Settings.Views\Sources\Schemas\gallery.json" LogicalName="Settings.gallery.json" />
     <EmbeddedResource Include="..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\Gallery\Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
   </ItemGroup>
 
   <ItemGroup>
