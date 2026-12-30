@@ -67,6 +67,7 @@ foreach (var property in details.Properties)
 inspector.SetProperty(target, "Kind", "Primary");
 ```
 
+- **`GetCommands`** tells what can be done in a window now: the text, the keys and the state of each [command](input.md#commands). Those of a secret are left out.
 - **`GetDetails`** tells the size that a visual wants, which visual turns it off, which popup or dialog lies over it, what draws it, which styles count and who has set them, and its properties.
 - **`Origin`** tells where a value comes from, through each function up to the values that somebody has written:
 

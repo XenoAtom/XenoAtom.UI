@@ -28,6 +28,20 @@ public sealed partial class Button : Control
     /// <param name="content">What is on it, such as a text.</param>
     public Button(Visual content) => Content = content;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Button"/> class for a command. It has its text, and is off while the command is.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
+    public Button(Command command)
+    {
+        // Nothing else of a button knows of commands, so a native application without them has none of their code.
+        ArgumentNullException.ThrowIfNull(command);
+        Content = new TextBlock().Text(() => command.Text);
+        this.IsEnabled(() => command.IsEnabled);
+        Clicked += (_, e) => command.Execute(e);
+    }
+
     /// <summary>Called when the button was pressed: with the pointer, with a key, or by a screen reader.</summary>
     [RoutedEvent]
     public partial event EventHandler<RoutedEventArgs>? Clicked;

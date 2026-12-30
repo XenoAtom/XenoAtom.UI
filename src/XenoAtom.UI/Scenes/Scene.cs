@@ -5,6 +5,7 @@
 using System.Numerics;
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Scenes;
 
@@ -402,7 +403,7 @@ internal sealed class Scene
                 }
             }
 
-            SceneHit GetHit(in PointerArea area) => new(group, new PointF64(local.X - area.Bounds.Left, local.Y - area.Bounds.Top), scale, area.TakesScroll);
+            SceneHit GetHit(in PointerArea area) => new(group, new PointF64(local.X - area.Bounds.Left, local.Y - area.Bounds.Top), scale, area.TakesScroll, area.Drags);
 
             RectF64 GetBounds(in PointerArea area)
             {
@@ -690,7 +691,8 @@ internal sealed class Scene
 /// <param name="Position">The place in the visual.</param>
 /// <param name="Scale">How much larger the visual is seen than it is.</param>
 /// <param name="TakesScroll">Whether it wants the wheel itself.</param>
-internal readonly record struct SceneHit(int Group, PointF64 Position, double Scale, bool TakesScroll);
+/// <param name="Drags">The directions in which a finger moves it.</param>
+internal readonly record struct SceneHit(int Group, PointF64 Position, double Scale, bool TakesScroll, DragDirections Drags);
 
 /// <summary>A picture and its place.</summary>
 /// <param name="Segment">The picture.</param>

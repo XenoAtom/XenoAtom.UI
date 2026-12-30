@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Buffers;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Hosting;
 
@@ -60,6 +61,9 @@ public sealed record ApplicationInfo
             field = value;
         }
     } = TimeProvider.System;
+
+    /// <summary>Gets the main modifier key for shortcuts, and how keys are written. By default those of the system.</summary>
+    public KeyboardStyle KeyboardStyle { get; init; } = OperatingSystem.IsMacOS() ? KeyboardStyle.Mac : OperatingSystem.IsLinux() ? KeyboardStyle.Linux : KeyboardStyle.Windows;
 
     /// <summary>Gets the time of a clock since a start that never changes while the program runs.</summary>
     /// <param name="provider">The clock.</param>

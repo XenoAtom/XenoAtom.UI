@@ -142,6 +142,7 @@ internal sealed partial class Layer : Visual
         }
 
         _closesWith = null;
+        var owner = Parent;
         var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
         window.OnLayerClosing(this);
         var view = TakeWindow();
@@ -156,9 +157,10 @@ internal sealed partial class Layer : Visual
         }
 
         _hasFailed = false;
-        if (hadFocus && _lastFocused is { } last && ReferenceEquals(last.Window, window))
+        if (hadFocus && _lastFocused is { } last && !(ReferenceEquals(last.Window, window) && window.SetFocus(last)) && owner is not null)
         {
-            window.SetFocus(last);
+            // It has gone meanwhile.
+            window.FocusNear(owner);
         }
 
         _lastFocused = null;

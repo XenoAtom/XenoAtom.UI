@@ -39,6 +39,9 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
     // The finger that can scroll, and the scroll viewer when it does.
     private long _finger;
+
+    // The directions in which it moves what it has pressed.
+    private DragDirections _drags;
     private bool _isDown;
     private int _panned;
     private PointF64 _lastPlace;
@@ -182,6 +185,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         if (input.PointerKind == PointerKind.Touch && !_isDown)
         {
             (_isDown, _finger, _panned, _lastPlace, _lastTime, _speed) = (true, input.PointerId, 0, input.Position, now, default);
+            _drags = view.Scenes.Shown.HitTest(input.Position, isFinger: true, out hit) != 0 ? hit.Drags : DragDirections.None;
             Span<int> found = stackalloc int[MaxDepth];
             foreach (var number in found[..view.Scenes.Shown.FindScrolls(input.Position, found)])
             {
@@ -258,7 +262,8 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
             Span<int> found = stackalloc int[MaxDepth];
             found = found[..view.Scenes.Shown.FindScrolls(_lastPlace, found)];
-            if (!Choose(found, x, y, isTouching: true, out _panned))
+            var direction = Math.Abs(y) >= Math.Abs(x) ? DragDirections.Vertical : DragDirections.Horizontal;
+            if ((_drags & direction) != 0 || !Choose(found, x, y, isTouching: true, out _panned))
             {
                 // This finger does something else.
                 _isDown = false;
