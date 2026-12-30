@@ -99,6 +99,25 @@ public sealed class ProcessEndTests
         Assert.AreEqual(other, (await list).Single().Key);
     }
 
+    /// <summary>The process is still there when the tool looks for the apps, and gone when the tool wants to wait for its end.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task AnAppThatEndsWhileTheToolLooksIsNotInTheList()
+    {
+        await using var apps = new LocalApps(_folder)
+        {
+            WaitForEndAsync = static (id, _) =>
+            {
+                using var process = Process.GetProcessById(id);
+                process.Kill();
+                process.WaitForExit();
+                return Task.FromResult(true);
+            },
+        };
+        await PressCrashAsync(apps, await StartAsync(apps, "linger", "30000"));
+        Assert.IsEmpty(await apps.ListAsync(TestContext.CancellationToken));
+    }
+
     /// <summary>One app ends and another one starts between two questions of the tool.</summary>
     [TestMethod]
     public async Task TheMessagesAreOfOneApp()
