@@ -376,6 +376,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // A request ends when the window is hidden.
             (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
             _scrollInput?.Cancel();
+            _scrollCause = null;
         }
 
         // What blinks has rested while nobody could see it.
@@ -474,6 +475,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Input(in InputEvent input)
     {
+        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
+        {
+            // A driver can be wrong, and nothing can be at such a place.
+            return;
+        }
+
         if (input.IsPointer && !IsPointerFrom(hint: null, input.Kind))
         {
             return;
@@ -485,12 +492,6 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Handles an event, or keeps a move until the next frame.</summary>
     private void TakeInput(in InputEvent input)
     {
-        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
-        {
-            // A driver can be wrong, and nothing can be at such a place.
-            return;
-        }
-
         if (input.IsPointer && popup is { IsPassive: true })
         {
             // The pointer goes through a hint, also when this has a window. After that has gone, nobody knows where the event was.
@@ -715,6 +716,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 // From which window it comes was clear when it came.
                 HandleInput(message.Input);
             }
+            else if (message.Kind == UIMessageKind.CloseRequested)
+            {
+                ui.Post(message);
+            }
             else
             {
                 PostInput(message);
@@ -751,7 +756,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void CloseRequested(CloseReason reason)
     {
         windows.Holder?.ReleaseMove();
-        ui.Post(new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason });
+        var message = new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason };
+        if (_isDrawing)
+        {
+            _waiting.Add(message);
+        }
+        else
+        {
+            ui.Post(message);
+        }
     }
 
     public void Exposed()

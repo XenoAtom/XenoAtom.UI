@@ -149,13 +149,13 @@ public sealed class SdlPlacementTests
         Run(request, window =>
         {
             Assert.AreEqual(new SizeF64(300, 200), window.Size);
-            SDL.SetWindowPosition(window.NativeWindow, 120, 90);
-            SDL.SetWindowSize(window.NativeWindow, 340, 210);
+            SDL_SetWindowPosition(window.NativeWindow, 120, 90);
+            SDL_SetWindowSize(window.NativeWindow, 340, 210);
         });
         Run(request, window =>
         {
             Assert.AreEqual(new SizeF64(340, 210), window.Size);
-            SDL.GetWindowPosition(window.NativeWindow, out var x, out var y);
+            SDL_GetWindowPosition(window.NativeWindow, out var x, out var y);
             Assert.AreEqual((120, 90), (x, y));
         });
 
@@ -176,7 +176,7 @@ public sealed class SdlPlacementTests
         placements.Keep("main", new SdlPlacement(-5000, 300, new SizeF64(340, 210), false));
         Run(new WindowRequest("Test", new SizeF64(300, 200)) { Key = "main" }, static window =>
         {
-            SDL.GetWindowPosition(window.NativeWindow, out var x, out _);
+            SDL_GetWindowPosition(window.NativeWindow, out var x, out _);
             Assert.IsGreaterThanOrEqualTo(0, x);
             Assert.AreEqual(new SizeF64(340, 210), window.Size);
         });
@@ -198,7 +198,7 @@ public sealed class SdlPlacementTests
         {
             Run(new WindowRequest("Test", new SizeF64(300, 200)) { Key = key }, window =>
             {
-                SDL.GetWindowPosition(window.NativeWindow, out var x, out var y);
+                SDL_GetWindowPosition(window.NativeWindow, out var x, out var y);
                 places.Add((x, y));
             });
         }
@@ -214,7 +214,7 @@ public sealed class SdlPlacementTests
     [DataRow(920, 400, 2.0, true)]
     [DataRow(921, 400, 2.0, false)]
     public void Title_HasToBeOnTheDisplay(int x, double width, double scale, bool isOn)
-        => Assert.AreEqual(isOn, SdlWindow.IsTitleOn(new SdlPlacement(x, 40, new SizeF64(width, 200), false), new SDL.Rect { X = 0, Y = 30, W = 1000, H = 700 }, scale));
+        => Assert.AreEqual(isOn, SdlWindow.IsTitleOn(new SdlPlacement(x, 40, new SizeF64(width, 200), false), new SDL_Rect { x = 0, y = 30, w = 1000, h = 700 }, scale));
 
     [TestMethod]
     [Timeout(30_000)]
@@ -224,7 +224,7 @@ public sealed class SdlPlacementTests
         new SdlPlacements(_folder).Keep("main", new SdlPlacement(-800, 90, new SizeF64(960, 210), false));
         Run(new WindowRequest("Test", new SizeF64(100, 100)) { Key = "main", SizeToContent = true }, static window =>
         {
-            SDL.GetWindowPosition(window.NativeWindow, out var x, out _);
+            SDL_GetWindowPosition(window.NativeWindow, out var x, out _);
             Assert.IsGreaterThanOrEqualTo(0, x);
         });
     }

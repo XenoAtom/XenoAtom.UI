@@ -57,6 +57,39 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     public override void Resize(Window window, SizeF64 size)
         => Execute("xdotool", "windowsize", GetId(window), Text(Math.Round(size.Width * window.Scale)), Text(Math.Round(size.Height * window.Scale)));
 
+    public override Bitmap? TakeLarger(Window window, SizeF64? size, ColorRgba8 background)
+    {
+        var (id, before, scale) = (GetId(window), TakePicture(window)!.Size, window.Scale);
+
+        // The window thread waits for this, so no frame can come.
+        return Ask(() =>
+        {
+            if (size is { } wanted)
+            {
+                Execute("xdotool", "windowsize", id, Text(Math.Round(wanted.Width * scale)), Text(Math.Round(wanted.Height * scale)));
+            }
+            else
+            {
+                Execute("wmctrl", "-i", "-r", id, "-b", "add,maximized_vert,maximized_horz");
+            }
+
+            for (var i = 0; i < 100; i++)
+            {
+                var picture = Bitmap.Decode(Execute("import", "-silent", "-window", id, "png:-"));
+                if (picture.Size != before)
+                {
+                    return picture;
+                }
+
+                Thread.Sleep(20);
+            }
+
+            throw new CheckFailedException("The window does not become larger.");
+        });
+    }
+
+    public override void Restore(Window window) => Execute("wmctrl", "-i", "-r", GetId(window), "-b", "remove,maximized_vert,maximized_horz");
+
     // xsettingsd gives its file to all programs, as the settings of a desktop do. The unit is 1/1024 of a dot per inch.
     public override void SetScale(double scale)
     {
@@ -76,7 +109,7 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override Bitmap? TakeScreen() => Bitmap.Decode(Execute("import", "-silent", "-window", "root", "png:-"));
 
-    private string GetId(Window window) => Text(Ask(() => SDL.GetNumberProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowX11WindowNumber, 0)));
+    private string GetId(Window window) => Text(Ask(() => SDL_GetNumberProperty(SDL_GetWindowProperties(GetHandle(window)), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
 
     private static string GetButton(PointerButton button) => button switch
     {

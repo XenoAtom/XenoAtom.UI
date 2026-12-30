@@ -41,12 +41,12 @@ internal sealed partial class WindowsFrame : IDisposable
     {
         _window = window;
         _procedure = Handle;
-        _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window.NativeWindow), SDL.Props.WindowWin32HWNDPointer, 0);
+        _native = SdlWindow.FindPointer(window.NativeWindow, SDL_PROP_WINDOW_WIN32_HWND_POINTER);
         _next = SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
         AskForEdges(isFullScreen: false);
     }
 
-    private delegate nint Procedure(nint window, uint message, nint wide, nint @long);
+    internal delegate nint Procedure(nint window, uint message, nint wide, nint @long);
 
     /// <summary>What a message means for the button.</summary>
     [Flags]
@@ -157,11 +157,11 @@ internal sealed partial class WindowsFrame : IDisposable
     /// <param name="y">The same from above.</param>
     internal static void Push(uint window, Steps steps, bool isPressed, float x, float y)
     {
-        var e = default(SDL.Event);
+        var e = default(SDL_Event);
         if ((steps & Steps.Move) != 0)
         {
-            e.Motion = new SDL.MouseMotionEvent { Type = SDL.EventType.MouseMotion, WindowID = window, X = x, Y = y, State = isPressed ? SDL.MouseButtonFlags.Left : 0 };
-            SDL.PushEvent(ref e);
+            e.motion = new SDL_MouseMotionEvent { type = SDL_EventType.SDL_EVENT_MOUSE_MOTION, windowID = window, x = x, y = y, state = isPressed ? SDL_MouseButtonFlags.SDL_BUTTON_LMASK : 0 };
+            SDL_PushEvent(ref e);
         }
 
         if ((steps & (Steps.Press | Steps.Release | Steps.ReleaseOutside)) != 0)
@@ -169,15 +169,15 @@ internal sealed partial class WindowsFrame : IDisposable
             var isDown = (steps & Steps.Press) != 0;
             (x, y) = (steps & Steps.ReleaseOutside) != 0 ? (-1, -1) : (x, y);
             e = default;
-            e.Button = new SDL.MouseButtonEvent { Type = isDown ? SDL.EventType.MouseButtonDown : SDL.EventType.MouseButtonUp, WindowID = window, X = x, Y = y, Button = 1, Down = isDown };
-            SDL.PushEvent(ref e);
+            e.button = new SDL_MouseButtonEvent { type = isDown ? SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP, windowID = window, x = x, y = y, button = 1, down = isDown };
+            SDL_PushEvent(ref e);
         }
 
         if ((steps & Steps.Leave) != 0)
         {
             e = default;
-            e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowMouseLeave, WindowID = window };
-            SDL.PushEvent(ref e);
+            e.window = new SDL_WindowEvent { type = SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE, windowID = window };
+            SDL_PushEvent(ref e);
         }
     }
 
@@ -197,7 +197,7 @@ internal sealed partial class WindowsFrame : IDisposable
                 return MaximizeButton;
             }
         }
-        else if (message == NcCalcSize && wide != 0 && IsZoomed(window) != 0 && IsIconic(window) == 0 && (SDL.GetWindowFlags(_window.NativeWindow) & SDL.WindowFlags.Fullscreen) == 0)
+        else if (message == NcCalcSize && wide != 0 && IsZoomed(window) != 0 && IsIconic(window) == 0 && (SDL_GetWindowFlags(_window.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0)
         {
             // The window is still on its last display when it goes to another one, and the message has the new place.
             var display = FindDisplay(@long);
@@ -334,7 +334,7 @@ internal sealed partial class WindowsFrame : IDisposable
 
     /// <summary>Changes the procedure of a window. The function for pointers is a macro in C, and Windows has it only in a process with 64 bits.</summary>
     /// <returns>The last one.</returns>
-    private static nint SetProcedure(nint window, nint procedure)
+    internal static nint SetProcedure(nint window, nint procedure)
         => Environment.Is64BitProcess ? SetWindowLongPtrW(window, WindowProcedure, procedure) : SetWindowLongW(window, WindowProcedure, (int)procedure);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -423,7 +423,7 @@ internal sealed partial class WindowsFrame : IDisposable
     private static partial int SetWindowLongW(nint window, int index, int value);
 
     [LibraryImport("user32.dll")]
-    private static partial nint CallWindowProcW(nint procedure, nint window, uint message, nint wide, nint @long);
+    internal static partial nint CallWindowProcW(nint procedure, nint window, uint message, nint wide, nint @long);
 
     [LibraryImport("user32.dll")]
     private static partial int ScreenToClient(nint window, ref Point point);

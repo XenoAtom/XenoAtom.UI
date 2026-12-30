@@ -33,10 +33,10 @@ public sealed class SdlPaceTests
     {
         using var test = new Setup();
         test.Present(PresentResult.Later);
-        test.Push(SDL.EventType.WindowMinimized);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED);
         test.Platform.Wait(false);
         test.Time.Advance(TimeSpan.FromSeconds(10));
-        test.Push(SDL.EventType.WindowRestored);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_RESTORED);
         test.Platform.Wait(false);
         test.Present(PresentResult.Later);
         Assert.IsGreaterThan(0, test.CountFrames(TimeSpan.FromMilliseconds(3)), "Nothing has waited for ten seconds.");
@@ -50,7 +50,7 @@ public sealed class SdlPaceTests
 
         public Setup()
         {
-            SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+            SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
             Platform = new SdlPlatform(new PlayedSurfaces(_surface), static _ => null);
             Platform.Start(this);
             _window = Platform.Create(new WindowRequest("Test", new SizeF64(100, 100)), this);
@@ -89,17 +89,17 @@ public sealed class SdlPaceTests
             return _frames;
         }
 
-        public void Push(SDL.EventType type)
+        public void Push(SDL_EventType type)
         {
-            var e = default(SDL.Event);
-            (e.Window.Type, e.Window.WindowID) = (type, ((SdlWindow)_window).Id);
+            var e = default(SDL_Event);
+            (e.window.type, e.window.windowID) = (type, ((SdlWindow)_window).Id);
             PlayedPlatform.Push(e);
         }
 
         public void Dispose()
         {
             Platform.Dispose();
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
 
         public void FrameDue(in FrameTiming timing) => _frames++;
@@ -147,9 +147,9 @@ public sealed class SdlPaceTests
 
     private sealed class PlayedSurfaces(PlayedSurface surface) : WindowSurfaces
     {
-        public override SDL.WindowFlags WindowFlags => 0;
+        public override SDL_WindowFlags WindowFlags => 0;
 
-        public override WindowSurface Create(nint window, bool isTransparent) => surface;
+        public override WindowSurface Create(SDL_Window window, bool isTransparent) => surface;
 
         public override void Dispose()
         {

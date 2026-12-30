@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A window that draws its own title.</summary>
 internal static class TitleChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork), ("title-default", ComesByItself)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork), ("title-default", ComesByItself), ("title-presses", TellsAClickFromADrag), ("title-pointers", HearsPointersThatComeAndGo)];
 
     private static void MovesWithItsTitle(CheckOptions options)
     {
@@ -27,7 +27,7 @@ internal static class TitleChecks
             CheckRun.AreEqual(isMac, window.SystemButtons.Width > 0, $"SystemButtons {window.SystemButtons}");
             var borders = await run.Platform.Do(() =>
             {
-                SDL.GetWindowBordersSize(handle, out var top, out var left, out var bottom, out var right);
+                SDL_GetWindowBordersSize(handle, out var top, out var left, out var bottom, out var right);
                 return (top, left, bottom, right);
             });
             CheckRun.AreEqual((0, 0, 0, 0), borders);
@@ -59,7 +59,7 @@ internal static class TitleChecks
 
             Task<(int X, int Y)> GetPlace() => run.Platform.Do(() =>
             {
-                SDL.GetWindowPosition(handle, out var x, out var y);
+                SDL_GetWindowPosition(handle, out var x, out var y);
                 return (x, y);
             });
 
@@ -145,11 +145,16 @@ internal static class TitleChecks
             var native = run.Platform.Get(window).Inner;
             CheckRun.AreEqual(0L, await run.Platform.Do(() =>
             {
+                // The first call of each binds the functions of SDL.
                 native.GetMetrics();
+                native.TellPress(surface: 1, time: 0, seat: 0, isDown: true);
                 var start = GC.GetAllocatedBytesForCurrentThread();
                 for (var i = 0; i < 100; i++)
                 {
                     native.GetMetrics();
+
+                    // As Wayland tells each press, here one of another window.
+                    native.TellPress(surface: 1, time: 0, seat: 0, isDown: true);
                 }
 
                 return GC.GetAllocatedBytesForCurrentThread() - start;
@@ -174,20 +179,14 @@ internal static class TitleChecks
                 return;
             }
 
-            var size = window.Size;
+            var (size, state) = (window.Size, window.State);
             var title = new PointF64(150, 15);
             run.User.Click(window, title);
             await run.Settle();
             await Task.Delay(600);
             CheckRun.AreEqual(size, window.Size);
-            CheckRun.AreEqual(WindowState.Active, window.State);
-            await ClickTwice();
-            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
-            await run.ShowsItsScene(window);
-            await Task.Delay(600);
-            await ClickTwice();
-            await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
-            await run.ShowsItsScene(window);
+            CheckRun.AreEqual(state, window.State);
+
             // The system takes a press on the title, and what closes with a press beside it closes.
             var popup = new Popup(new TextBlock("Closes"));
             popup.Open(window.Content!);
@@ -196,19 +195,31 @@ internal static class TitleChecks
             run.User.Click(window, title);
             await run.Until(() => !popup.IsOpen);
             CheckRun.AreEqual(size, window.Size);
-            await Task.Delay(600);
-            if (OperatingSystem.IsMacOS())
+            if (!OperatingSystem.IsMacOS())
             {
-                return;
+                // The right button is for the menu of the system, and the application does not hear of it. The menu opens to the right, and a click beside it closes it.
+                var watched = run.Platform.Get(window);
+                run.User.Move(window, title);
+                run.User.Click(PointerButton.Right);
+                await run.Settle();
+                CheckRun.IsTrue(!watched.Inputs.Any(static input => input.Button == PointerButton.Right));
+                CheckRun.AreEqual(size, window.Size);
+                run.User.Click(window, new PointF64(60, 130));
+                await run.Settle();
             }
 
-            // The right button is for the menu of the system, and the application does not hear of it.
-            var watched = run.Platform.Get(window);
-            run.User.Move(window, title);
-            run.User.Click(PointerButton.Right);
-            await run.Settle();
-            CheckRun.IsTrue(!watched.Inputs.Any(static input => input.Button == PointerButton.Right));
-            CheckRun.AreEqual(size, window.Size);
+            await Task.Delay(600);
+            await ClickTwice();
+            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
+            await run.ShowsItsScene(window);
+            await Task.Delay(600);
+            await ClickTwice();
+            await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
+            if (run.Platform.Driver != "wayland")
+            {
+                // labwc 0.7 brings it back already at the first press, and puts it below the pointer. So nobody knows its place now.
+                await run.ShowsItsScene(window);
+            }
 
             async Task ClickTwice()
             {
@@ -216,6 +227,107 @@ internal static class TitleChecks
                 await Task.Delay(100);
                 run.User.Click(PointerButton.Left);
             }
+        });
+    }
+
+    /// <summary>A double click while the window thread is busy, and a click with a drag after it, which is none.</summary>
+    private static void TellsAClickFromADrag(CheckOptions options)
+    {
+        CheckRun.Start(options, () => new Window("Presses") { Width = 320, Height = 160, Content = new Button("Go") }, async (run, window) =>
+        {
+            if (!run.User.CanActivate || OperatingSystem.IsMacOS())
+            {
+                throw new CheckSkippedException($"No program can play the user with {run.Platform.Driver}.");
+            }
+
+            var title = new PointF64(150, 15);
+            var isWayland = run.Platform.Driver == "wayland";
+            if (isWayland)
+            {
+                // SDL reads the end of the first press and the second one together. An X server tells only whether the button is down now, so it is left out there.
+                run.User.Move(window, title);
+                run.User.Press(PointerButton.Left);
+                await Task.Delay(50);
+                var isBusy = run.Platform.Do(static () =>
+                {
+                    Thread.Sleep(200);
+                    return true;
+                });
+                await Task.Delay(50);
+                run.User.Release(PointerButton.Left);
+                await Task.Delay(50);
+                run.User.Press(PointerButton.Left);
+                await isBusy;
+                run.User.Release(PointerButton.Left);
+                await run.Until(() => (window.State & WindowState.Maximized) != 0);
+                window.State = WindowState.None;
+                await run.Until(() => (window.State & WindowState.Maximized) == 0);
+                await run.Settle();
+            }
+
+            // The window goes with the pointer, which so comes back at the same place in it.
+            var handle = run.Platform.Get(window).Inner.NativeWindow;
+            var (x, y) = OperatingSystem.IsLinux() && run.User is WaylandUser user ? ((int)user.Place.X, (int)user.Place.Y) : await run.Platform.Do(() =>
+            {
+                SDL_GetWindowPosition(handle, out var left, out var top);
+                return (left, top);
+            });
+            await Task.Delay(600);
+            run.User.Click(window, title);
+            await Task.Delay(100);
+            run.User.Press(PointerButton.Left);
+            for (var i = 1; i <= 20; i++)
+            {
+                run.User.MoveOnScreen(x + (int)title.X + (i * 4), y + (int)title.Y + (i * 3));
+                await Task.Delay(20);
+            }
+
+            run.User.Release(PointerButton.Left);
+            await run.Settle();
+            CheckRun.IsTrue((window.State & WindowState.Maximized) == 0);
+        });
+    }
+
+    /// <summary>Somebody takes the mouse away and connects it again, while the application runs.</summary>
+    private static void HearsPointersThatComeAndGo(CheckOptions options)
+    {
+        CheckRun.Start(options, () => new Window("Pointers") { Width = 320, Height = 160, Content = new Button("Go") }, async (run, window) =>
+        {
+            if (!OperatingSystem.IsLinux() || run.User is not WaylandUser user)
+            {
+                throw new CheckSkippedException("Only a compositor of wlroots has a pointer that can go.");
+            }
+
+            CheckRun.IsTrue((window.Application!.Features & PlatformFeatures.SilentTitle) == 0);
+            var watched = run.Platform.Get(window);
+            for (var i = 1; i <= 5; i++)
+            {
+                CheckRun.IsTrue(run.Platform.Inner.HearsPointer);
+                user.HasPointer = false;
+                await run.Settle();
+                if (run.Platform.Inner.HearsPointer)
+                {
+                    throw new CheckSkippedException("This compositor says that it has a pointer also without a mouse. sway does not.");
+                }
+
+                user.HasPointer = true;
+                await run.Settle();
+                user.Click(window, new PointF64(150, 15));
+                await run.Until(() => watched.Inputs.Count(static input => input.Kind == InputEventKind.PointerPressed) == i);
+
+                // Too late for a second click.
+                await Task.Delay(600);
+                CheckRun.IsTrue((window.State & WindowState.Maximized) == 0);
+            }
+
+            // One that goes while its button is down.
+            user.Press(PointerButton.Left);
+            user.HasPointer = false;
+            await run.Settle();
+            user.HasPointer = true;
+            await run.Settle();
+            user.Click(window.Content!);
+            await run.Settle();
         });
     }
 }

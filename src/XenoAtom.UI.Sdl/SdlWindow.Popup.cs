@@ -24,47 +24,47 @@ internal sealed partial class SdlWindow
     /// <summary>Gets the window that has the keyboard for a popup, also over other popups.</summary>
     public SdlWindow Root => _owner is null ? this : _owner.Root;
 
-    private nint CreatePopup(in WindowRequest request)
+    private unsafe SDL_Window CreatePopup(in WindowRequest request)
     {
         _owner = request.Owner as SdlWindow ?? throw new ArgumentException("A popup has an owner.", nameof(request));
         _request = request;
         var visual = _platform.IsX11 ? X11Transparency.FindVisual(_owner._handle) : null;
         _isTransparent = !_platform.IsX11 || visual is not null;
         var place = FindPlace();
-        var properties = SDL.CreateProperties();
+        var properties = SDL_CreateProperties();
         SdlException.Check(properties != 0);
         try
         {
-            SDL.SetPointerProperty(properties, SDL.Props.WindowCreateParentPointer, _owner._handle);
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateMenuBoolean, true);
-            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateXNumber, place.X);
-            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateYNumber, place.Y);
-            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateWidthNumber, place.W);
-            SDL.SetNumberProperty(properties, SDL.Props.WindowCreateHeightNumber, place.H);
+            SDL_SetPointerProperty(properties, SDL_PROP_WINDOW_CREATE_PARENT_POINTER, (void*)_owner._handle.Handle);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_MENU_BOOLEAN, true);
+            SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER, place.x);
+            SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_Y_NUMBER, place.y);
+            SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, place.w);
+            SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, place.h);
 
             // The owner keeps the keyboard, and stays the active window.
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateFocusableBoolean, false);
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateHiddenBoolean, true);
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateHighPixelDensityBoolean, true);
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateBorderlessBoolean, true);
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateTransparentBoolean, _isTransparent);
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateMetalBoolean, (_platform.Surfaces.WindowFlags & SDL.WindowFlags.Metal) != 0);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, false);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, true);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_TRANSPARENT_BOOLEAN, _isTransparent);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_METAL_BOOLEAN, (_platform.Surfaces.WindowFlags & SDL_WindowFlags.SDL_WINDOW_METAL) != 0);
 
             // SDL would move the content away from its anchor to have the shadow on the display too.
-            SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateConstrainPopupBoolean, _platform.IsWayland);
+            SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_CONSTRAIN_POPUP_BOOLEAN, _platform.IsWayland);
             if (visual is not null)
             {
-                SDL.SetHint(SDL.Hints.VideoX11WindowVisualID, visual);
+                SDL_SetHint(SDL_HINT_VIDEO_X11_WINDOW_VISUALID, visual);
             }
 
-            var window = SdlException.Check(SDL.CreateWindowWithProperties(properties));
+            var window = SdlException.Check(SDL_CreateWindowWithProperties(properties));
             if (visual is not null && !X11Transparency.HasAlpha(window))
             {
                 // It has got another one. The place is found again without the room for a shadow.
                 _isTransparent = false;
                 place = FindPlace();
-                SDL.SetWindowSize(window, place.W, place.H);
-                SDL.SetWindowPosition(window, place.X, place.Y);
+                SDL_SetWindowSize(window, place.w, place.h);
+                SDL_SetWindowPosition(window, place.x, place.y);
             }
 
             return window;
@@ -73,10 +73,10 @@ internal sealed partial class SdlWindow
         {
             if (visual is not null)
             {
-                SDL.ResetHint(SDL.Hints.VideoX11WindowVisualID);
+                SDL_ResetHint(SDL_HINT_VIDEO_X11_WINDOW_VISUALID);
             }
 
-            SDL.DestroyProperties(properties);
+            SDL_DestroyProperties(properties);
         }
     }
 
@@ -89,8 +89,8 @@ internal sealed partial class SdlWindow
         _request = request;
         var place = FindPlace();
         _returns = 0;
-        SDL.SetWindowSize(_handle, place.W, place.H);
-        SDL.SetWindowPosition(_handle, place.X, place.Y);
+        SDL_SetWindowSize(_handle, place.w, place.h);
+        SDL_SetWindowPosition(_handle, place.x, place.y);
         UpdateMetrics();
     }
 
@@ -100,7 +100,7 @@ internal sealed partial class SdlWindow
         if (IsPopup)
         {
             var (x, y) = GetPoints();
-            SDL.SetWindowPosition(_handle, x, y);
+            SDL_SetWindowPosition(_handle, x, y);
         }
     }
 
@@ -117,6 +117,7 @@ internal sealed partial class SdlWindow
         if (_isTransparent && _surface.IsTransparent == false)
         {
             _isTransparent = false;
+            _background = WindowBackground.Create(_handle);
             Place(_request);
         }
 
@@ -125,7 +126,7 @@ internal sealed partial class SdlWindow
 
     private void OnPopupMoved()
     {
-        if (!SDL.GetWindowPosition(_handle, out var x, out var y))
+        if (!SDL_GetWindowPosition(_handle, out var x, out var y))
         {
             return;
         }
@@ -142,7 +143,7 @@ internal sealed partial class SdlWindow
             // When the owner moves, SDL moves its popups to the last place that the X server has told. While a new one is on its way, this is the old one,
             // and the popup would stay there.
             _returns++;
-            SDL.SetWindowPosition(_handle, place.X, place.Y);
+            SDL_SetWindowPosition(_handle, place.X, place.Y);
         }
     }
 
@@ -150,7 +151,7 @@ internal sealed partial class SdlWindow
     /// Finds the place in the coordinates of SDL, from the upper left corner of the owner. The units are those of the window of the application: the popup around
     /// this one can still have the scale of another display.
     /// </summary>
-    private SDL.Rect FindPlace()
+    private SDL_Rect FindPlace()
     {
         var units = Root.UnitsPerPoint;
         var insets = _isTransparent ? _request.Insets : default;
@@ -160,7 +161,7 @@ internal sealed partial class SdlWindow
         _placeInOwner = new PointF64(left * units, top * units);
 
         // One step too few, and a text would wrap.
-        return new SDL.Rect { X = left, Y = top, W = Math.Max(1, (int)Math.Ceiling((place.Width / units) - .001)), H = Math.Max(1, (int)Math.Ceiling((place.Height / units) - .001)) };
+        return new SDL_Rect { x = left, y = top, w = Math.Max(1, (int)Math.Ceiling((place.Width / units) - .001)), h = Math.Max(1, (int)Math.Ceiling((place.Height / units) - .001)) };
     }
 
     /// <summary>Gets the part of the display in which a popup can be, in units from the upper left corner of this window.</summary>
@@ -168,13 +169,13 @@ internal sealed partial class SdlWindow
     {
         var units = UnitsPerPoint;
         var (x, y) = GetOrigin();
-        var center = new SDL.Point { X = x + (int)Math.Round(anchor.Center.X / units), Y = y + (int)Math.Round(anchor.Center.Y / units) };
-        if (_platform.IsWayland || SDL.GetDisplayForPoint(in center) is not (not 0 and var display) || !SDL.GetDisplayUsableBounds(display, out var bounds))
+        var center = new SDL_Point { x = x + (int)Math.Round(anchor.Center.X / units), y = y + (int)Math.Round(anchor.Center.Y / units) };
+        if (_platform.IsWayland || SDL_GetDisplayForPoint(in center).Value is not (not 0 and var display) || !SDL_GetDisplayUsableBounds(display, out var bounds))
         {
             return new RectF64(double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity);
         }
 
-        return RectF64.FromSize((bounds.X - x) * units, (bounds.Y - y) * units, bounds.W * units, bounds.H * units);
+        return RectF64.FromSize((bounds.x - x) * units, (bounds.y - y) * units, bounds.w * units, bounds.h * units);
     }
 
     /// <summary>Gets the place of the content on the desktop, in the coordinates of SDL.</summary>
@@ -182,7 +183,7 @@ internal sealed partial class SdlWindow
     {
         if (_owner is null)
         {
-            SDL.GetWindowPosition(_handle, out var left, out var top);
+            SDL_GetWindowPosition(_handle, out var left, out var top);
             return (left, top);
         }
 

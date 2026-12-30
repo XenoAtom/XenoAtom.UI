@@ -207,7 +207,7 @@ public partial class Window
     /// <param name="number">The press. There can be another one meanwhile.</param>
     private void Hold(int number)
     {
-        if (number != _pressNumber || Application is not { } application || _press is not { IsDown: true, IsDragging: false, Source: { } source } || !CanHavePointer(source) || GetModalWindow() is not null)
+        if (number != _pressNumber || _isHidden || Application is not { } application || _press is not { IsDown: true, IsDragging: false, Source: { } source } || !CanHavePointer(source) || GetModalWindow() is not null)
         {
             return;
         }

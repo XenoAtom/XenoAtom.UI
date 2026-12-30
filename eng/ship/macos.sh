@@ -78,9 +78,6 @@ mkdir -p "$bin" "$resources/Licenses"
 # What only a developer needs stays outside. The rest is where the program looks for it: beside itself.
 rsync -a --exclude '*.pdb' --exclude '*.dSYM' --exclude 'XenoAtom.*.xml' "$publish/" "$bin/"
 
-# The package of SDL has the same library under two names.
-if cmp -s "$bin/libSDL3.dylib" "$bin/libSDL3.0.dylib"; then rm "$bin/libSDL3.0.dylib"; fi
-
 # The name of the loader of Vulkan, which the app looks for beside itself first. MoltenVK has the same functions, and an app with one driver needs no loader.
 cp "$driver" "$bin/libvulkan.1.dylib"
 chmod -R u+w,go-w "$app"

@@ -63,9 +63,9 @@ public sealed class SdlTests
             platform.Press(10, 10, button: 4);
             platform.Press(10, 10, button: 6);
             platform.Press(10, 10, button: 3);
-            platform.Type(SDL.Keycode.Return);
+            platform.Type(SDL_Keycode.SDLK_RETURN);
             yield return Until(platform, () => clicks == 2);
-            platform.Type(SDL.Keycode.Space);
+            platform.Type(SDL_Keycode.SDLK_SPACE);
             yield return Until(platform, () => clicks == 3);
         }
     }
@@ -79,10 +79,10 @@ public sealed class SdlTests
 
         IEnumerable<Func<bool>> Play(PlayedPlatform platform)
         {
-            Assert.IsTrue(SDL.GetWindowSize(platform.Window, out var width, out var height));
+            Assert.IsTrue(SDL_GetWindowSize(platform.Window, out var width, out var height));
             Assert.AreEqual((200, 100), (width, height));
             var plate = platform.GetPixels()[((50 * 200 + 100) * 4)..][..3];
-            Assert.IsTrue(SDL.SetWindowSize(platform.Window, 300, 150));
+            Assert.IsTrue(SDL_SetWindowSize(platform.Window, 300, 150));
 
             // The plate goes to the new edge.
             yield return () => platform.GetPixels() is { Length: 300 * 150 * 4 } pixels && pixels.AsSpan((75 * 300 + 290) * 4, 3).SequenceEqual(plate);
@@ -99,8 +99,8 @@ public sealed class SdlTests
         {
             // SDL sends this event while the system does not come back.
             var frames = platform.FrameCount;
-            Assert.IsTrue(SDL.SetWindowSize(platform.Window, 400, 300));
-            platform.PushWindowEvent(SDL.EventType.WindowExposed, data: 1);
+            Assert.IsTrue(SDL_SetWindowSize(platform.Window, 400, 300));
+            platform.PushWindowEvent(SDL_EventType.SDL_EVENT_WINDOW_EXPOSED, data: 1);
             Assert.IsGreaterThan(frames, platform.FrameCount);
             Assert.HasCount(400 * 300 * 4, platform.GetPixels());
             yield break;
@@ -176,12 +176,12 @@ public sealed class SdlTests
 
         static IEnumerable<Func<bool>> Play(PlayedPlatform platform)
         {
-            Assert.AreEqual("First", SDL.GetWindowTitle(platform.Window));
+            Assert.AreEqual("First", SDL_GetWindowTitle(platform.Window));
             platform.Press(10, 10);
-            yield return () => platform.Windows.Length == 2 && platform.Windows.Any(static window => SDL.GetWindowTitle(window) == "Ünïcode");
+            yield return () => platform.Windows.Length == 2 && platform.Windows.Any(static window => SDL_GetWindowTitle(window) == "Ünïcode");
 
             // The command that ends an application closes both. The end of the script closes only the first one.
-            PlayedPlatform.Push(new SDL.Event { Type = (uint)SDL.EventType.Quit });
+            PlayedPlatform.Push(new SDL_Event { type = SDL_EventType.SDL_EVENT_QUIT });
         }
     }
 

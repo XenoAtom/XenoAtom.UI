@@ -17,14 +17,14 @@ public sealed class SdlPlatformTests
     [DynamicData(nameof(Names))]
     public void Sdl_DoesWhatItMust(string name)
     {
-        SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         try
         {
             PlatformTests.Run(name, () => Desktop.Software);
         }
         finally
         {
-            SDL.ResetHint(SDL.Hints.VideoDriver);
+            SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
         }
     }
 }
