@@ -38,10 +38,17 @@ public sealed class DragData
     /// <summary>
     /// Gets what is called once at the end, after the drop: with what the target has done, or with <see cref="DropEffect.None"/> when the user has canceled or nobody has taken it.
     /// </summary>
+    /// <remarks>
+    /// After Cut it is called when the paste has taken it, or with <see cref="DropEffect.None"/> when something else comes into the clipboard first. Nothing calls it for a copy, which can be
+    /// pasted again and again.
+    /// </remarks>
     public Action<DropEffect>? Ended { get; init; }
 
     /// <summary>Gets or sets which rows of a list these are, or <see langword="null"/> for something else.</summary>
     internal object? Rows { get; set; }
+
+    /// <summary>Gets or sets the texts of the rows, one on each line, for the clipboard when no content is a text.</summary>
+    internal string? RowsText { get; set; }
 
     /// <summary>Gets or sets the text beside the pointer when neither the app nor the contents have one.</summary>
     internal string? DefaultText { get; set; }

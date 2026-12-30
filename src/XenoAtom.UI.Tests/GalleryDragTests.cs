@@ -4,6 +4,7 @@
 
 using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -27,6 +28,18 @@ public sealed class GalleryDragTests
         app.System.Drag.MoveTo(app.Find(Role.Text, "Nothing has come yet"));
         app.System.Drag.Drop("/tmp/a.wav", "/tmp/b.wav");
         app.Find(Role.Text, "a.wav, b.wav");
+    }
+
+    [TestMethod]
+    public void ARow_GoesToTheOtherList_WithCutAndPaste()
+    {
+        using var app = new TestApplication(static () => MainWindow.Create(new GalleryOptions { Page = "Drag and drop" }));
+        app.Find(Role.ListItem, "Write the lyrics").Click();
+        app.PressKey(Key.X, KeyModifiers.Control);
+        app.Find(Role.ListItem, "Book the studio").Click();
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("Book the studio|Write the lyrics|Buy strings", Names(app, "Done"));
+        Assert.AreEqual("Tune the drums|Record the bass|Mix the chorus", Names(app, "To do"));
     }
 
     private static string Names(TestApplication app, string list)

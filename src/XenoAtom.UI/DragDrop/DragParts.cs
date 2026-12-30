@@ -11,12 +11,20 @@ internal abstract class DragPart
 {
     /// <summary>The visual has come into a window.</summary>
     public abstract void Attach(Window window);
+
+    /// <summary>A key goes to the visual that nobody around the focus has used: Cut, Copy and Paste do with the keyboard what a drag does.</summary>
+    /// <param name="visual">The visual with this part.</param>
+    /// <param name="e">The key.</param>
+    public abstract void OnKeyDown(Visual visual, ref KeyEvent e);
 }
 
 /// <inheritdoc/>
 internal sealed class DragParts : DragPart
 {
     public Func<DragData?>? Source { get; private set; }
+
+    /// <summary>Gets what creates the data for Cut and Copy: for rows the selected ones, and not those that were pressed.</summary>
+    public Func<DragData?>? KeySource { get; private set; }
 
     public List<DropTarget> Targets { get; } = [];
 
@@ -32,14 +40,16 @@ internal sealed class DragParts : DragPart
         return parts;
     }
 
-    public void SetSource(Func<DragData?> create, Visual visual)
+    public void SetSource(Func<DragData?> create, Visual visual) => SetSource(create, create, visual);
+
+    public void SetSource(Func<DragData?> create, Func<DragData?> createByKeys, Visual visual)
     {
         if (Source is not null)
         {
             throw new InvalidOperationException($"{visual} can be dragged already.");
         }
 
-        Source = create;
+        (Source, KeySource) = (create, createByKeys);
         AttachNow(visual);
     }
 
@@ -62,6 +72,31 @@ internal sealed class DragParts : DragPart
         if (Targets.Count > 0)
         {
             window.TakesDrops = true;
+        }
+    }
+
+    public override void OnKeyDown(Visual visual, ref KeyEvent e)
+    {
+        if (visual.Window is not { Application.Drags: DragSession session } window || !visual.IsEffectivelyEnabled)
+        {
+            return;
+        }
+
+        var command = KeyDrop.Find(e, window.Application!.KeyboardStyle);
+        switch (command)
+        {
+            case KeyDrop.Command.Cut or KeyDrop.Command.Copy when KeySource is { } create:
+                // A key that stays down does it once.
+                e.IsHandled = e.IsRepeat || session.Keys.Copy(window, create, isCut: command == KeyDrop.Command.Cut);
+                break;
+            case KeyDrop.Command.Paste when Targets.Count > 0:
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    session.Keys.Paste(window, visual);
+                }
+
+                break;
         }
     }
 

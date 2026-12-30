@@ -82,7 +82,7 @@ internal static class ActPages
                         .Drop((DropEvent _, string text) => said.Value = text);
                 }),
             ],
-            Keys = [("Alt+Up, Alt+Down", "Moves the current row, or the selected ones"), ("Esc", "Ends the drag without a drop")],
+            Keys = [("Alt+Up, Alt+Down", "Moves the current row, or the selected ones"), ("Ctrl+X, Ctrl+V or ⌘X, ⌘V", "Moves them after the current row of the other list"), ("Esc", "Ends the drag without a drop")],
             Sample = ("DragDropSample.cs", DragDropSample.Create),
             Doc = "doc/drag-and-drop.md",
         },

@@ -77,7 +77,7 @@ public sealed class DropEvent
     /// <param name="style">Which keys choose the effect.</param>
     internal void Begin(Visual target, PointF64 position, KeyModifiers modifiers, DropEffect allowed, bool isFromOutside, KeyboardStyle style)
     {
-        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark) = (target, position, modifiers, allowed, isFromOutside, null);
+        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsByKeys) = (target, position, modifiers, allowed, isFromOutside, null, false);
         var (copies, moves) = style == KeyboardStyle.Mac
             ? ((modifiers & KeyModifiers.Alt) != 0, (modifiers & KeyModifiers.System) != 0)
             : ((modifiers & KeyModifiers.Control) != 0, (modifiers & KeyModifiers.Shift) != 0);
@@ -95,6 +95,23 @@ public sealed class DropEvent
             : (allowed & DropEffect.Move) != 0 ? DropEffect.Move
             : allowed & DropEffect.Link;
     }
+
+    /// <summary>Begins a paste: what was cut or copied goes to a target without the pointer.</summary>
+    /// <param name="target">The visual with the handler.</param>
+    /// <param name="effect">A move for what was cut, and a copy otherwise. It is <see cref="DropEffect.None"/> when the source does not allow it.</param>
+    /// <param name="allowed">What the source allows.</param>
+    /// <param name="isFromOutside">Whether it comes from another application.</param>
+    internal void BeginPaste(Visual target, DropEffect effect, DropEffect allowed, bool isFromOutside)
+    {
+        // The place is the middle of the target, for a handler that asks for one.
+        var origin = target.GetPositionInWindow();
+        var size = target.Bind.Size.Peek();
+        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsByKeys) = (target, new PointF64(origin.X + size.Width / 2, origin.Y + size.Height / 2), KeyModifiers.None, allowed, isFromOutside, null, true);
+        Effect = effect;
+    }
+
+    /// <summary>Gets whether it is a paste, so that a list puts it after its current row and not at the place of the pointer.</summary>
+    internal bool IsByKeys { get; private set; }
 
     /// <summary>The rows of a list go to another place in it. This is a move also when the source allows none to others.</summary>
     internal void SetMove() => _effect = DropEffect.Move;

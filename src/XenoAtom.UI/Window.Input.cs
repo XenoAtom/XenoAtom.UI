@@ -369,6 +369,12 @@ public partial class Window
             {
                 (visual.Input?.Find(Visual.KeyDownEvent) as KeyEventHandler)?.Invoke(visual, ref e);
             }
+
+            if (!e.IsHandled && i < route.OwnCount && visual.Input?.Drag is { } drag)
+            {
+                // Cut, Copy and Paste of what is dragged, after the keys of the app.
+                drag.OnKeyDown(visual, ref e);
+            }
         }
 
         if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route) && !IsBlocked(this))

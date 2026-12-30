@@ -351,7 +351,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             case Key.Left or Key.Right when modifiers == KeyModifiers.None:
                 e.IsHandled = _columns.GoOn((e.Key == Key.Right) != IsRightToLeft ? 1 : -1);
                 break;
-            case Key.C when modifiers == PrimaryKey:
+            case Key.C when modifiers == PrimaryKey && RowDrag is not { HasData: true }:
+                // With the data of the app Copy is for what is dragged, as Cut and Paste.
                 e.IsHandled = true;
                 Copy();
                 break;

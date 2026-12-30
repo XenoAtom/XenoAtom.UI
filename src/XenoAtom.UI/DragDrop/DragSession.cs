@@ -45,6 +45,7 @@ internal sealed class DragSession : DragController
     private object? _content;
     private Layer? _layer;
     private DragOverlay? _overlay;
+    private KeyDrop? _keys;
 
     public DragSession(Application application)
     {
@@ -52,6 +53,9 @@ internal sealed class DragSession : DragController
         _opening = new UITimer(s_openTime, OpenFound);
         _scrolling = new UITimer(s_scrollTime, Scroll) { IsRepeating = true };
     }
+
+    /// <summary>Gets what Cut, Copy and Paste do.</summary>
+    public KeyDrop Keys => _keys ??= new KeyDrop(_application);
 
     public override bool TryStart(Window window, Visual pressed, in InputEvent input)
     {

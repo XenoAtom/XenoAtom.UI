@@ -17,6 +17,9 @@ internal abstract class RowDrag
     /// <param name="index">The index of the row, or -1 when the press is for something else.</param>
     public abstract void Press(int index);
 
+    /// <summary>Gets whether the app gives what is dragged, so that Copy is for it.</summary>
+    public abstract bool HasData { get; }
+
     /// <summary>Moves the current row, or the selected ones when it is one of them, by one place.</summary>
     /// <param name="step">1 or -1.</param>
     /// <returns>Whether the user can move rows here.</returns>
@@ -37,6 +40,9 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
     /// <inheritdoc/>
     public override bool CanDrag => _create is not null || CanMove;
+
+    /// <inheritdoc/>
+    public override bool HasData => _create is not null;
 
     private bool CanMove => _canMove?.Invoke() == true && list.MovableItems is not null;
 
@@ -107,7 +113,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     {
         if (!_isSource)
         {
-            DragParts.Get(list).SetSource(Create, list);
+            DragParts.Get(list).SetSource(Create, CreateByKeys, list);
             _isSource = true;
         }
     }
@@ -120,11 +126,35 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         }
 
         index = list.FindRow(index, key);
-        if (index < 0 || list.GetDraggedRows(index) is not { } rows)
+        return index >= 0 && list.GetDraggedRows(index) is { } rows ? Create(rows, index) : null;
+    }
+
+    /// <summary>Creates what Cut and Copy put into the clipboard: the current row, or the selected ones when it is one of them.</summary>
+    private DragData? CreateByKeys()
+    {
+        var current = list.CurrentIndex;
+        if (!CanDrag || !list.GetKeyAt(current).IsHere || list.GetDraggedRows(current) is not { } rows)
         {
             return null;
         }
 
+        var data = Create(rows, current);
+        if (data is not null && data.Find<string>() is null)
+        {
+            var text = new System.Text.StringBuilder();
+            for (var i = 0; i < rows.Count; i++)
+            {
+                text.Append(i > 0 ? "\n" : "").Append(list.GetText(rows[i]));
+            }
+
+            data.RowsText = text.ToString();
+        }
+
+        return data;
+    }
+
+    private DragData? Create(List<int> rows, int index)
+    {
         var items = new T[rows.Count];
         for (var i = 0; i < items.Length; i++)
         {
@@ -170,6 +200,15 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     {
         depth = 0;
         list.UpdateNow();
+        if (e.IsByKeys)
+        {
+            // A paste goes after the current row, or at the end.
+            var current = list.CurrentIndex;
+            var isHere = current >= 0 && list.GetKeyAt(current).IsHere;
+            depth = isHere ? 1 : 0;
+            return isHere ? current : list.RowCount;
+        }
+
         var viewer = list.ScrollPart;
         var (seen, y) = (e.GetPosition(viewer), e.GetPosition(list.Rows).Y);
         var viewport = viewer.Bind.Viewport.Peek();
