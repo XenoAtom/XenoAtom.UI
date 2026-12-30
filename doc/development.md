@@ -79,6 +79,13 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame.
 
+**A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
+
+```sh
+dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
+<folder>/XenoAtom.UI.Benchmarks form
+```
+
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 5.2 KB for a button with a text.
 
 ## Real windows
