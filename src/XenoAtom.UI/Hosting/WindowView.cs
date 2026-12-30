@@ -1010,7 +1010,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
         {
             WaitForAnswer();
+            if (!ReferenceEquals(platformWindow, _platformWindow))
+            {
+                return;
+            }
+
+            // Windows can handle a message of the window while its thread waits, and the frame for that one has been drawn already.
             TakeScene();
+            if (!NeedsFrame)
+            {
+                return;
+            }
         }
 
         _awaitsAnswer = false;
