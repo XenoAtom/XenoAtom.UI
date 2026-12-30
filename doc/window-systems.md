@@ -42,7 +42,7 @@ allow.Click(() =>
 - **How long:** the time starts when the display has shown the question and nothing in the window moves any more. It counts while the window is active and not covered. Another text, control, place or value starts it again, also one that the user has not seen yet when the answer comes.
 - **Popups:** a popup with a [window of its own](#popups) must have been shown too.
 - **What nobody can see:** when a text or a control is cut off completely, lies outside of the window or has no opacity, no answer counts. What is scrolled away is no obstacle, because the user can scroll. So do not put the important part of a question where it has to be scrolled.
-- **What it does not notice:** a picture without a name, something that the app draws over the question, a color that nobody can read, and a text of which a part is cut off.
+- **What it does not notice:** a picture without a name, something that the app draws over the question, a color that nobody can read, and a text of which a part is cut off. It compares the content before each answer, so do not change the question in a handler of the same key or click that answers it.
 - **What the system cannot tell:** `MissingFeatures` says it. SDL never tells when a frame was on the display, so there the time starts when the system has got the frame. On Windows and X11 it also does not tell that another window lies over the question. An app that has to be sure asks in another way then.
 
 ## A title bar of your own

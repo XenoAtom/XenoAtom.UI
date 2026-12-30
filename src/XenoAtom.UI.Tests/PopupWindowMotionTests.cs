@@ -198,6 +198,21 @@ public sealed class PopupWindowMotionTests
         }
     }
 
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(130)]
+    public void PopupWhoseFirstFrameIsSlow_StillComesOnItsWay(int milliseconds)
+    {
+        var content = new Probe(80, 300);
+        using var app = new Shown(content);
+        app.Layer.SetTransition(Transition.Slide(0, -100), Motion.Eighth, Motion.Eighth);
+        app.Slow = milliseconds;
+        app.Open();
+        app.Tick();
+        var way = app.GetPlace(app.Layer).Top;
+        Assert.IsLessThan(-80, way, $"{way}");
+    }
+
     private sealed class Shown : IDisposable
     {
         private readonly TestClock _clock = new();
@@ -209,11 +224,24 @@ public sealed class PopupWindowMotionTests
             Layer = new Layer { Content = content, Anchor = _button };
             var platform = new ScriptedPlatform { Features = PlatformFeatures.Popups };
             platform.GetMetrics = getMetrics ?? platform.GetMetrics;
+            platform = new ScriptedPlatform
+            {
+                Features = PlatformFeatures.Popups, GetMetrics = platform.GetMetrics,
+                Created = window => window.Presenting = () =>
+                {
+                    if (window.Request.Kind == WindowKind.Popup && window.Frames.Count == 0)
+                    {
+                        _clock.MoveTo(_clock.Now + TimeSpan.FromMilliseconds(Slow));
+                    }
+                },
+            };
             var row = beside is null ? new HStack(Room) : new HStack(Room, beside);
             Window = new Window("Test") { Width = 300, Height = 100, Content = new VStack(_button, row) };
             Run = new ScriptedRun(platform, Window, _clock);
             Run.Turn();
         }
+
+        public int Slow { get; set; }
 
         public Probe Room { get; } = new(10, 10);
 

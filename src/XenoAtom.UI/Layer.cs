@@ -229,8 +229,8 @@ internal sealed partial class Layer : Visual
                 size = Measure(context, room.Size);
                 place = placement.Find(size, room);
 
-                // What the edge of the window holds does not go with its anchor.
-                var free = (placement with { Changes = PopupChanges.None }).Find(size, room);
+                // What the edge of the window holds does not go with its anchor. On the other side of the anchor, it does.
+                var free = (placement with { Changes = placement.Changes & PopupChanges.Flip }).Find(size, room);
                 SetFollowing(new SizeF64(
                     place.Left != free.Left && (place.Left == room.Left || place.Right == room.Right) ? 0 : 1,
                     place.Top != free.Top && (place.Top == room.Top || place.Bottom == room.Bottom) ? 0 : 1));
@@ -334,17 +334,20 @@ internal sealed partial class Layer : Visual
         var factor = default(SizeF64);
         while (NextScroller(ref visual, ref factor) is { } scroller)
         {
-            var (seen, target) = (scroller.GetSeenShift(clock, isElastic: false), scroller.PeekShift());
+            var (seen, target) = (scroller.GetSeenShift(clock, isElastic: false), scroller.ShiftInScene);
             shift = new SizeF64(shift.Width + ((seen.Width - target.Width) * factor.Width), shift.Height + ((seen.Height - target.Height) * factor.Height));
         }
 
         return shift;
     }
 
+    /// <summary>Gets or sets the number of the layer in the order in which they were opened. It keeps it when it closes.</summary>
+    internal long Order { get; set; }
+
     /// <summary>Gets the content of the <see cref="Anchor"/> when it is not in a layer above this one. So layers that stand at each other are no circle.</summary>
     private Visual? GetAnchorBelow()
     {
-        if (Anchor is not { Window: { } window } anchor)
+        if (Anchor is not { Window: not null } anchor)
         {
             return null;
         }
@@ -355,7 +358,7 @@ internal sealed partial class Layer : Visual
             around = parent;
         }
 
-        return around is Layer layer && window.IndexOf(layer) >= window.IndexOf(this) ? null : GetContent(anchor);
+        return around is Layer layer && layer.Order >= Order ? null : GetContent(anchor);
     }
 
     /// <summary>Gets the visual at which a layer stands: for a structure what is in it.</summary>

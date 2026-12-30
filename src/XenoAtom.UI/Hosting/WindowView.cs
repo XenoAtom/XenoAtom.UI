@@ -69,6 +69,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isDestroyed;
     private Action? _changePulse;
 
+    // What the user has done while a frame was shown. It comes after it.
+    private UnsafeList<UIMessage> _waiting = new();
+
     // The user has scrolled since the last frame.
     private bool _isScrolled;
 
@@ -98,6 +101,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         get => _window;
         set => _window = value;
     }
+
+    /// <summary>Gets the window to which this one belongs, or <see langword="null"/>.</summary>
+    public WindowView? Owner => owner;
 
     /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
     public Layer? Popup => popup;
@@ -338,6 +344,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (_isDrawing)
+        {
+            _waiting.Add(new UIMessage(this, UIMessageKind.Input) { Input = input });
+            return;
+        }
+
         if (!input.IsPointer)
         {
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = input });
@@ -376,7 +388,37 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
-    public void TextInput(in TextInputEvent input) => ui.Post(new UIMessage(this, UIMessageKind.TextInput) { Text = input });
+    public void TextInput(in TextInputEvent input)
+    {
+        var message = new UIMessage(this, UIMessageKind.TextInput) { Text = input };
+        if (_isDrawing)
+        {
+            _waiting.Add(message);
+        }
+        else
+        {
+            ui.Post(message);
+        }
+    }
+
+    /// <summary>The frame that is shown belongs to the places from before an event that came with it.</summary>
+    private void HandleWaiting()
+    {
+        for (var i = 0; i < _waiting.Count; i++)
+        {
+            var message = _waiting[i];
+            if (message.Kind == UIMessageKind.Input)
+            {
+                Input(message.Input);
+            }
+            else
+            {
+                ui.Post(message);
+            }
+        }
+
+        _waiting.Clear();
+    }
 
     public void CloseRequested(CloseReason reason) => ui.Post(new UIMessage(this, UIMessageKind.CloseRequested) { CloseReason = reason });
 
@@ -483,7 +525,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
-                _clock.Scrolls.MarkShown();
+
+                // An image that has to wait for the display comes up to one frame later.
+                var late = ApplicationInfo.GetTime(windows.TimeProvider) - time - FrameInterval;
+                _clock.MarkShown(late > TimeSpan.Zero ? late : TimeSpan.Zero);
                 if (isAwaited && !canTellShown)
                 {
                     TellSeen(watched, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
@@ -493,17 +538,24 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
             else
             {
+                if (_watchedFrame.FrameId == _frameId)
+                {
+                    // A later frame tells nothing about this one.
+                    _watchedFrame = default;
+                }
+
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
                 _isScrolled = hasMoved || isMoving;
                 Motions.Restore(_clock);
             }
 
-            WaitForPulse(result == PresentResult.Hidden ? TimeSpan.MaxValue : scene.NextPulse);
+            WaitForPulse(result == PresentResult.Hidden || _isHidden ? TimeSpan.MaxValue : scene.NextPulse);
             Handle(result, hasMoved || isMoving);
         }
         finally
         {
             _isDrawing = false;
+            HandleWaiting();
         }
     }
 
@@ -673,12 +725,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _clock.Scrolls.Take(Scenes.Front, _clock.Time, ApplicationInfo.GetTime(windows.TimeProvider) - FrameInterval);
     }
 
-    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now.</summary>
+    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now. No person has moved it.</summary>
     private void OnShown(bool hasMoved)
     {
         if ((Scenes.SetShown() | hasMoved) && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
-            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target };
+            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target, IsFromProgram = true };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
         }
     }

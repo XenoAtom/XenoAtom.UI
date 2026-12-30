@@ -254,7 +254,15 @@ public partial class Window
     internal bool IsBlocked => _isBlocked;
 
     /// <summary>A window has come or gone.</summary>
-    internal void UpdateBlocked() => _isBlocked = GetModalWindow() is not null;
+    internal void UpdateBlocked()
+    {
+        var isBlocked = GetModalWindow() is not null;
+        if (_isBlocked != isBlocked)
+        {
+            _isBlocked = isBlocked;
+            InvalidateScene();
+        }
+    }
 
     /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
     private Window? GetModalWindow()
@@ -367,6 +375,12 @@ public partial class Window
         }
 
         var size = Bind.Size.Peek();
+        if (_contentSize == _request.Size && !_awaitsSize && Math.Abs(size.Width - _contentSize.Width) <= 1 && Math.Abs(size.Height - _contentSize.Height) <= 1)
+        {
+            // It fits, up to a pixel of the display. What the content wants later is a change of its own.
+            _sizeRounds = 0;
+        }
+
         if (_contentSize != _request.Size && (size != _askedAt || _contentSize != _refusedSize))
         {
             // With the same size of the window, the content itself has changed.
@@ -409,6 +423,12 @@ public partial class Window
         var request = GetNewRequest();
         if (request != _request)
         {
+            if (_watches is not null && request.Title != _request.Title)
+            {
+                // The system shows it, so no picture has changed.
+                InvalidateScene();
+            }
+
             _request = request;
             View?.Update(request);
         }
@@ -421,7 +441,7 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
-        (_contentSize, _askedAt, _refusedSize) = (default, default, default);
+        (_contentSize, _askedAt, _refusedSize, _sizeRounds) = (default, default, default, 0);
         (_awaitsSize, _hasPublished) = (false, false);
         Motions.Leave();
         LeaveWatches();

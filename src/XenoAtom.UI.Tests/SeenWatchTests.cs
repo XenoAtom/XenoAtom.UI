@@ -7,6 +7,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -434,6 +435,411 @@ public sealed class SeenWatchTests
         Assert.IsLessThan(TimeSpan.FromMilliseconds(20), app.Seen.SeenTime);
         app.Wait(TimeSpan.FromSeconds(1));
         Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1), app.Seen.SeenTime);
+    }
+
+    [TestMethod]
+    public void QuestionCutOffInAScrollViewer_IsNotSeen()
+    {
+        using var app = new Asked();
+        var question = new TextBlock("Delete?") { Height = 20, Width = 100, Margin = new InsetsF64(0, 50, 0, 0) };
+        var clip = new VStack(question) { Height = 30, ClipToBounds = true };
+        var viewer = new ScrollViewer(new VStack(clip)) { Height = 120 };
+        var button = new Button("Allow");
+        bool? answer = null;
+        app.Window.Content = new VStack(viewer, button.Click(() => answer = app.Seen.IsAnsweredByPerson(s_half)));
+        app.Activate();
+        button.Focus();
+        app.Run.Turn();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(0, viewer.MaxOffset.Y);
+        Assert.IsTrue(question.GetPositionInWindow().Y >= clip.GetPositionInWindow().Y + clip.Size.Height);
+        app.PressEnter();
+        Assert.AreEqual(false, answer);
+    }
+
+    [TestMethod]
+    public void QuestionThatIsNoLongerCutOff_StartsAgain()
+    {
+        using var app = new Asked();
+        var question = new TextBlock("Delete?") { Height = 20, Width = 100, Margin = new InsetsF64(0, 50, 0, 0) };
+        var clip = new VStack(question) { Height = 30, ClipToBounds = true };
+        var viewer = new ScrollViewer(new VStack(clip)) { Height = 120 };
+        app.Window.Content = new VStack(viewer);
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        clip.ClipToBounds = false;
+        app.Run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+    }
+
+    [TestMethod]
+    public void FrameThatFails_LeavesNoTimeOfTheOldQuestion()
+    {
+        using var app = new Asked();
+        var reply = new Reply { Width = 100, Height = 50 };
+        app.Window.Content = new VStack(new TextBlock(() => app.Question.Value), new Button("Answer").Click(() => reply.Answer = app.Seen.IsAnsweredByPerson(s_half)), reply);
+        app.Activate();
+        app.Window.Content!.Children[1].Focus();
+        app.Run.Turn();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        var errors = 0;
+        Application.Current.Failed += _ => errors++;
+        reply.Fail = true;
+        app.Question.Value = "Delete?";
+        app.Run.Turn();
+        reply.Fail = false;
+        Assert.AreEqual(1, errors);
+        app.PressEnter();
+        Assert.AreEqual(false, reply.Answer);
+    }
+
+    [TestMethod]
+    public void FrameThatFailsBeforeAnAnswer_LeavesNoTimeOfTheOldQuestion()
+    {
+        using var app = new Asked();
+        var reply = new Reply { Width = 100, Height = 50 };
+        app.Window.Content = new VStack(new TextBlock(() => app.Question.Value), new Button("Answer").Click(() => reply.Answer = app.Seen.IsAnsweredByPerson(s_half)), reply);
+        app.Activate();
+        app.Window.Content!.Children[1].Focus();
+        app.Run.Turn();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        var errors = 0;
+        Application.Current.Failed += _ => (errors, reply.Fail) = (errors + 1, false);
+        Application.Current.Dispatcher.Post(() => { reply.Fail = true; app.Question.Value = "Delete?"; });
+        app.PressEnter();
+        Assert.AreEqual(1, errors);
+        Assert.AreEqual(false, reply.Answer);
+    }
+
+    [TestMethod]
+    public void WindowThatClosesBeforeAnAnswer_DoesNotHideAnotherQuestion()
+    {
+        var clock = new TestClock();
+        var first = new Window("First");
+        using var run = new ScriptedRun(new ScriptedPlatform(), first, clock);
+        run.Turn();
+        var close = new State<bool>(false);
+        var second = new Window("Second") { Content = new TextBlock(() =>
+        {
+            if (close.Value)
+            {
+                first.Close();
+            }
+
+            return "Status";
+        }) };
+        Application.Current.Show(second);
+        var question = new State<string>("Read?");
+        bool? answer = null;
+        var third = new Window("Question");
+        var seen = third.WatchSeen();
+        var button = new Button("Allow").Click(() => answer = seen.IsAnsweredByPerson(s_half));
+        third.Content = new VStack(new TextBlock(() => question.Value), button);
+        Application.Current.Show(third);
+        run.Turn();
+        var sink = run.Platform.Windows[2].Sink;
+        sink.StateChanged(WindowState.Active);
+        button.Focus();
+        run.Turn();
+        clock.MoveTo(TimeSpan.FromSeconds(5));
+        Application.Current.Dispatcher.Post(() => { close.Value = true; question.Value = "Delete?"; });
+        sink.Input(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Enter, Time = clock.Now });
+        run.Turn();
+        Assert.IsNull(first.Application);
+        Assert.AreEqual(false, answer);
+    }
+
+    [TestMethod]
+    public void TextThatAnswersAnotherQuestion_DoesNotCount()
+    {
+        using var app = new Asked();
+        var reply = new Reply { Width = 100, Height = 50, Watch = app.Seen };
+        app.Window.Content = new VStack(new TextBlock(() => app.Question.Value), reply);
+        app.Activate();
+        reply.Focus();
+        app.Run.Turn();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        Application.Current.Dispatcher.Post(() => app.Question.Value = "Delete?");
+        app.Screen.Sink.TextInput(new TextInputEvent { Text = "y", Time = app.Now });
+        app.Run.Turn();
+        Assert.AreEqual(false, reply.Answer);
+    }
+
+    [TestMethod]
+    public void ButtonWithAnotherNameForScreenReaders_StartsAgain()
+    {
+        using var app = new Asked();
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        app.Allow.Name = "Delete all files";
+        app.Run.Turn();
+        Assert.IsTrue(AppInspector.Get(Application.Current).Perform(app.Allow.GetNodeRef(), SemanticActions.Press, ActionOrigin.VouchedScreenReader(1)));
+        Assert.IsFalse(app.Answer);
+    }
+
+    [TestMethod]
+    public void PointerThatRests_IsNoPersonThatActs()
+    {
+        using var app = new Asked();
+        var space = new Probe(100, 40);
+        bool? answer = null;
+        var hover = new Hover(() => answer = app.Seen.IsAnsweredByPerson(s_half));
+        app.Window.Content = new VStack(new HStack(space, hover) { Spacing = 0 }, new TextBlock("Allow?"));
+        app.Activate();
+        app.TellShown();
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(10, 10), Time = app.Now });
+        app.Run.Turn();
+        Assert.IsNull(answer);
+        app.Wait(TimeSpan.FromSeconds(5));
+        space.Wanted = new SizeF64(0, 40);
+        app.Run.Turn();
+        Assert.AreEqual(false, answer);
+    }
+
+    [TestMethod]
+    public void FrameThatMoves_DoesNotTellOfTheRefusedOneBefore()
+    {
+        using var app = new Asked();
+        using var listen = AppInspector.Get(Application.Current).Frames.Listen();
+        app.Activate();
+        var room = new Probe(0, 10);
+        var moving = new Probe(20, 10);
+        app.Window.Content = new VStack(new TextBlock(() => app.Question.Value), new HStack(room, moving.Animate(Motion.Quarter)));
+        app.Run.Turn();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        app.Screen.Answers.Enqueue(PresentResult.Later);
+        app.Question.Value = "Delete?";
+        app.Run.Turn();
+        Assert.IsTrue(app.Screen.Frames[^1].WantsShown);
+        Assert.IsFalse(app.Window.View!.IsMoving);
+        var refused = app.Screen.Frames[^1].Id;
+        room.Wanted = new SizeF64(200, 10);
+        app.Run.Turn();
+        app.Wait(TimeSpan.FromMilliseconds(8));
+        app.Screen.TellFrame(app.Now.TotalMilliseconds);
+        app.Run.Turn();
+        Assert.IsTrue(app.Screen.Frames[^1].Id > refused);
+        Assert.IsTrue(app.Window.View!.IsMoving);
+        app.TellShown();
+        app.Wait(TimeSpan.FromMilliseconds(100));
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+    }
+
+    private sealed class Reply : Visual
+    {
+        public bool? Answer { get; set; }
+
+        public SeenWatch? Watch { get; set; }
+
+        public bool Fail { get; set; }
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void OnTextInput(in TextInputEvent e) => Answer = Watch!.IsAnsweredByPerson(s_half);
+
+        protected internal override void Describe(ref Semantics semantics)
+        {
+            if (Fail)
+            {
+                throw new InvalidOperationException("test");
+            }
+        }
+    }
+
+    private sealed class Hover(Action moved) : Visual
+    {
+        protected internal override bool IsPointerTarget => true;
+
+        protected internal override void OnPointerMoved(ref PointerEvent e) => moved();
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 40));
+    }
+
+    [TestMethod]
+    public void QuestionThatALaterWindowChanges_WasNotSeen()
+    {
+        var trigger = new State<bool>(false);
+        var question = new State<string>("May it read your files?");
+        var answer = false;
+        SeenWatch seen = null!;
+        var allow = new Button("Allow").Click(() => answer = seen.IsAnsweredByPerson(s_half));
+        var first = new Window("First") { Content = new VStack(new TextBlock(() => question.Value), allow) };
+        seen = first.WatchSeen();
+
+        var second = new Window("Second")
+        {
+            Content = new ClosingProbe(() =>
+            {
+                if (trigger.Value)
+                {
+                    question.Value = "Delete all your files?";
+                }
+            }),
+        };
+
+        var clock = new TestClock();
+        var platform = new ScriptedPlatform { Features = All };
+        using var run = new ScriptedRun(platform, first, clock);
+        run.Turn();
+        Application.Current.Show(second);
+        run.Turn();
+
+        var firstScreen = platform.Windows[0];
+        allow.Focus();
+        run.Turn();
+        firstScreen.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+        firstScreen.Sink.FrameShown(firstScreen.Frames[^1].Id, new FrameTiming(clock.Now, default));
+        run.Turn();
+        clock.MoveTo(clock.Now + TimeSpan.FromSeconds(5));
+
+        Application.Current.Dispatcher.Post(() => trigger.Value = true);
+        firstScreen.Sink.Input(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Enter, Time = clock.Now });
+        firstScreen.Sink.Input(new InputEvent { Kind = InputEventKind.KeyUp, Key = Key.Enter, Time = clock.Now });
+        run.Turn();
+
+        Assert.IsFalse(answer, "Second window updated the question during Frame(), so the answer must not count.");
+    }
+
+    [TestMethod]
+    public void FrameThatFailsBeforeAnEvent_DoesNotLoseTheEvent()
+    {
+        var shouldThrow = new State<bool>(false);
+        var button = new Button("Ok") { Width = 100, Height = 40 };
+        var window = new Window("Test")
+        {
+            Content = new VStack(button, new ClosingProbe(() =>
+            {
+                if (shouldThrow.Value)
+                {
+                    throw new InvalidOperationException("Boom");
+                }
+            })),
+        };
+        var seen = window.WatchSeen();
+
+        var clock = new TestClock();
+        var platform = new ScriptedPlatform { Features = All };
+        using var run = new ScriptedRun(platform, window, clock);
+        Application.Current.Failed += _ => { };
+        run.Turn();
+        run.Window.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+
+        var pos = new PointF64(20, 20);
+        run.Window.Sink.Input(new InputEvent { Kind = InputEventKind.PointerPressed, Position = pos, Button = PointerButton.Left, Time = clock.Now });
+        run.Turn();
+        Assert.IsTrue(button.IsPressed);
+
+        // Before PointerReleased, a dirty run throws inside UpdateWatches().
+        Application.Current.Dispatcher.Post(() => shouldThrow.Value = true);
+        run.Window.Sink.Input(new InputEvent { Kind = InputEventKind.PointerReleased, Position = pos, Button = PointerButton.Left, Time = clock.Now });
+        run.Turn();
+
+        Assert.IsFalse(button.IsPressed, "PointerReleased must not be dropped when UpdateWatches' frame throws.");
+        seen.Dispose();
+    }
+
+    [TestMethod]
+    public void WindowThatTheAppBringsBack_IsNotSeenBeforeTheSystemHasDoneIt()
+    {
+        var window = new Window("Question") { Content = new VStack(new TextBlock("Delete?"), new Button("Allow")) };
+        var seen = window.WatchSeen();
+
+        var clock = new TestClock();
+        var platform = new ScriptedPlatform { Features = All };
+        using var run = new ScriptedRun(platform, window, clock);
+        run.Turn();
+        run.Window.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+        run.Window.Sink.FrameShown(run.Window.Frames[^1].Id, new FrameTiming(clock.Now, default));
+        run.Turn();
+        clock.MoveTo(clock.Now + TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.FromSeconds(1), seen.SeenTime);
+
+        // OS minimizes window.
+        run.Window.Sink.StateChanged(WindowState.Active | WindowState.Hidden);
+        run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, seen.SeenTime);
+
+        // App asks to restore, but OS has NOT restored it yet (or refuses).
+        window.State = WindowState.None;
+        clock.MoveTo(clock.Now + TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.Zero, seen.SeenTime, "Window is still hidden according to the OS.");
+    }
+
+    [TestMethod]
+    public void PopupThatWasCoveredAndCloses_HidesTheQuestionNoLonger()
+    {
+        var allow = new Button("Allow");
+        var window = new Window("Question") { Width = 200, Height = 100, Content = new VStack(new TextBlock("Delete?"), allow) };
+        var seen = window.WatchSeen();
+
+        var clock = new TestClock();
+        var platform = new ScriptedPlatform { Features = All | PlatformFeatures.Popups };
+        using var run = new ScriptedRun(platform, window, clock);
+        run.Turn();
+        run.Window.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+        run.Window.Sink.FrameShown(run.Window.Frames[^1].Id, new FrameTiming(clock.Now, default));
+        run.Turn();
+
+        var layer = new Layer { Anchor = allow, Content = new Probe(100, 300) };
+        layer.Open(allow);
+        run.Turn();
+        Assert.IsTrue(layer.HasWindow);
+        var popup = platform.Windows[1];
+        popup.Sink.StateChanged(WindowState.Covered);
+        run.Turn();
+
+        layer.IsVisible = false;
+        run.Turn();
+        run.Window.Sink.FrameShown(run.Window.Frames[^1].Id, new FrameTiming(clock.Now, default));
+        run.Turn();
+
+        // Closing the covered, invisible popup must restore attention.
+        layer.Close();
+        run.Turn();
+        clock.MoveTo(clock.Now + TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.FromSeconds(1), seen.SeenTime, "After the covered popup closed, the active window must be attentive again.");
+    }
+
+    [TestMethod]
+    public void AnotherTitle_IsAnotherQuestion()
+    {
+        var window = new Window("Read files?") { Content = new VStack(new Button("Allow")) };
+        var seen = window.WatchSeen();
+
+        var clock = new TestClock();
+        var platform = new ScriptedPlatform { Features = All };
+        using var run = new ScriptedRun(platform, window, clock);
+        run.Turn();
+        run.Window.Sink.StateChanged(WindowState.Active);
+        run.Turn();
+        run.Window.Sink.FrameShown(run.Window.Frames[^1].Id, new FrameTiming(clock.Now, default));
+        run.Turn();
+        clock.MoveTo(clock.Now + TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.FromSeconds(1), seen.SeenTime);
+
+        window.Title = "Delete all your files?";
+        run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, seen.SeenTime, "Changing Window.Title (in SeenPart.Name) must restart SeenWatch.");
+    }
+
+    private sealed class ClosingProbe(Action onMeasure) : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context)
+        {
+            onMeasure();
+            return new SizeHints(new SizeF64(10, 10));
+        }
     }
 
     private sealed class Asked : IDisposable

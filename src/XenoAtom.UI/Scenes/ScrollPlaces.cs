@@ -18,6 +18,9 @@ internal sealed class ScrollPlaces
     // So far beyond the end nothing changes any more, and each number below it can be added.
     private const double MaxPull = 1e9;
 
+    // After such a pause without a frame, nobody sees that a motion goes on. A new way begins as from rest.
+    private static readonly TimeSpan s_hitch = TimeSpan.FromMilliseconds(100);
+
     private UnsafeList<ScrollPlace> _places = new();
 
     public void CopyFrom(ScrollPlaces other)
@@ -33,7 +36,7 @@ internal sealed class ScrollPlaces
     {
         foreach (ref readonly var place in other._places.AsSpan())
         {
-            _places.Add(place with { X = place.X.Delay(delay), Y = place.Y.Delay(delay) });
+            _places.Add(place with { X = place.X with { Curve = place.X.Curve.Delay(delay) }, Y = place.Y with { Curve = place.Y.Curve.Delay(delay) } });
         }
     }
 
@@ -69,8 +72,8 @@ internal sealed class ScrollPlaces
 
         ref readonly var place = ref this[index];
         isMoving = place.IsMoving(time);
-        var (x, y) = (place.X.GetPoint(time).Position, place.Y.GetPoint(time).Position);
-        return place.IsElastic ? new PointF64(x, y) : Clamp(new PointF64(x, y), scroll.Max);
+        var offset = place.GetOffset(time);
+        return place.IsElastic ? offset : Clamp(offset, scroll.Max);
     }
 
     /// <summary>Gets how far the content is scrolled in the last frame that the user has seen, also when there is a newer scene.</summary>
@@ -80,7 +83,7 @@ internal sealed class ScrollPlaces
     public PointF64 GetSeenOffset(int index, TimeSpan time, bool isElastic)
     {
         ref readonly var place = ref this[index];
-        var offset = new PointF64(place.X.GetPoint(time).Position, place.Y.GetPoint(time).Position);
+        var offset = place.GetOffset(time);
         return place.IsElastic && isElastic ? offset : Clamp(offset, place.Max);
     }
 
@@ -115,64 +118,65 @@ internal sealed class ScrollPlaces
                 continue;
             }
 
-            ref var place = ref this[index];
-            place.Max = scroll.Max;
-            if (place.Version != scroll.Version)
-            {
-                // A finger that is still there goes on from the new place.
-                var isHeld = place.IsHeld;
-                place.Version = scroll.Version;
-                Go(ref place, scroll, scroll.Target, scroll.Duration, last, earliest);
-                place.IsHeld = isHeld;
-            }
-            else if (place.IsHeld && !scroll.IsEnabled)
-            {
-                Throw(ref place, scroll, default, 0, last, earliest);
-            }
-            else if (place.IsHeld)
-            {
-                if (place.X.Target > scroll.Max.X || place.Y.Target > scroll.Max.Y)
-                {
-                    Move(ref place, scroll, default, isElastic: true);
-                }
-            }
-            else if (place.IsMoving(last) is var isMoving && (GetRest(place, scroll) != place.Target || (isMoving && scroll.StepDuration == TimeSpan.Zero)))
-            {
-                // The content has become smaller, the pixels have another size, or the user wants less motion.
-                place.IsElastic = false;
-                Go(ref place, scroll, place.Target, isMoving ? scroll.StepDuration : TimeSpan.Zero, last, earliest);
-            }
+            Take(ref this[index], scroll, last, earliest);
         }
     }
 
-    /// <summary>Begins a frame. A way whose first frames nobody has seen begins with this one.</summary>
+    private static void Take(ref ScrollPlace place, in SceneScroll scroll, TimeSpan last, TimeSpan earliest)
+    {
+        // Nothing can be seen beyond an end that has come nearer. What the hand pulls gives again from there.
+        place.IsElastic &= scroll.Max.X >= place.Max.X && scroll.Max.Y >= place.Max.Y;
+        place.Max = scroll.Max;
+        var (isHeld, isMoving, rest) = (place.IsHeld && scroll.IsEnabled, place.IsMoving(last), GetRest(place, scroll));
+        var (target, duration) = (rest, isMoving || isHeld != place.IsHeld ? scroll.StepDuration : TimeSpan.Zero);
+        var isWritten = place.Version != scroll.Version;
+        if (isWritten)
+        {
+            // The UI thread ignores what it has not heard before this write.
+            (place.Version, place.Told, target, duration) = (scroll.Version, scroll.Heard, scroll.Target, scroll.Duration);
+        }
+        else if (scroll.Heard >= place.Told)
+        {
+            // The UI thread knows of each scroll. When it still says something else, it is right, also when a scene that would tell why was never drawn.
+            target = scroll.Target;
+        }
+
+        if (isHeld && !isWritten && !isMoving && target == rest)
+        {
+            // The hand holds it where it is, with the new ends.
+            Move(ref place, scroll, default, isElastic: true);
+        }
+        else if (isWritten || target != place.Target || (isMoving && scroll.StepDuration == TimeSpan.Zero))
+        {
+            // A finger that is still there goes on from the new place.
+            Go(ref place, scroll, target, duration, last, earliest);
+            place.IsHeld = isHeld;
+        }
+        else
+        {
+            place.IsHeld = isHeld;
+        }
+    }
+
+    /// <summary>Begins a frame. A way that nobody has seen begins with this one.</summary>
     /// <param name="latest">The latest start, about one frame before this one, so that it shows the first step already.</param>
     public void BeginFrame(TimeSpan latest)
     {
         foreach (ref var place in _places.AsSpan())
         {
-            if (!place.IsNew)
-            {
-                continue;
-            }
-
-            var start = place.X.Start > place.Y.Start ? place.X.Start : place.Y.Start;
-            if (place.IsRejected && latest > start)
-            {
-                (place.X, place.Y) = (place.X.Delay(latest - start), place.Y.Delay(latest - start));
-            }
-
-            // Until somebody sees this one.
-            place.IsRejected = true;
+            place.X.BeginFrame(latest);
+            place.Y.BeginFrame(latest);
         }
     }
 
     /// <summary>The user sees the last frame.</summary>
-    public void MarkShown()
+    /// <param name="late">How much later than expected.</param>
+    public void MarkShown(TimeSpan late)
     {
         foreach (ref var place in _places.AsSpan())
         {
-            (place.IsNew, place.IsRejected) = (false, false);
+            place.X.MarkShown(late);
+            place.Y.MarkShown(late);
         }
     }
 
@@ -185,30 +189,25 @@ internal sealed class ScrollPlaces
         // What comes back from beyond the end still does so.
         place.IsElastic &= duration > TimeSpan.Zero && (place.IsHeld || place.IsMoving(last));
         place.IsHeld = false;
-        var isNew = false;
-        place.RawX = Math.Clamp(target.X, 0, scroll.Max.X);
-        place.RawY = Math.Clamp(target.Y, 0, scroll.Max.Y);
-        Go(ref place.X, Round(place.RawX, scroll, scroll.Max.X), scroll);
-        Go(ref place.Y, Round(place.RawY, scroll, scroll.Max.Y), scroll);
-        if (isNew)
-        {
-            (place.IsNew, place.IsRejected) = (true, false);
-        }
-
+        Go(ref place.X, target.X, scroll.Max.X, scroll);
+        Go(ref place.Y, target.Y, scroll.Max.Y, scroll);
         return place.Target != old;
 
-        void Go(ref MotionCurve curve, double to, in SceneScroll scroll)
+        void Go(ref ScrollAxis axis, double raw, double max, in SceneScroll scroll)
         {
+            axis.Raw = Math.Clamp(raw, 0, max);
+            var to = Round(axis.Raw, scroll, max);
             if (duration == TimeSpan.Zero)
             {
-                curve = MotionCurve.Rest(to);
+                axis.Curve = MotionCurve.Rest(to);
             }
-            else if (curve.Target != to)
+            else if (axis.Curve.Target != to)
             {
-                var now = curve.GetPoint(last);
+                // What is on its way goes on from there, and what rests begins with a frame that somebody sees.
+                var now = axis.Curve.GetPoint(last);
                 var start = now.Speed != 0 || last > earliest ? last : earliest;
-                curve = MotionCurve.Spring(now.Position, to, now.Speed, start, duration, 0, Tolerance / scroll.Scale);
-                isNew = true;
+                axis.Curve = MotionCurve.Spring(now.Position, to, now.Speed, start, duration, 0, Tolerance / scroll.Scale);
+                axis.IsNew |= now.Speed == 0 || earliest - last > s_hitch;
             }
         }
     }
@@ -225,17 +224,18 @@ internal sealed class ScrollPlaces
         var wasHeld = place.IsHeld;
         place.IsHeld = isElastic;
         place.IsElastic |= isElastic;
-        Move(ref place.X, ref place.RawX, delta.X, scroll.Max.X, scroll.Viewport.Width, scroll);
-        Move(ref place.Y, ref place.RawY, delta.Y, scroll.Max.Y, scroll.Viewport.Height, scroll);
+        Move(ref place.X, delta.X, scroll.Max.X, scroll.Viewport.Width, scroll);
+        Move(ref place.Y, delta.Y, scroll.Max.Y, scroll.Viewport.Height, scroll);
         return place.Target != old;
 
-        void Move(ref MotionCurve curve, ref double raw, double by, double max, double viewport, in SceneScroll scroll)
+        void Move(ref ScrollAxis axis, double by, double max, double viewport, in SceneScroll scroll)
         {
             // Nothing gives in a direction in which nothing scrolls.
             var gives = isElastic && max > 0;
-            raw = gives ? Math.Clamp(raw + by, -MaxPull, max + MaxPull) : Math.Clamp(raw + by, 0, max);
+            var raw = gives ? Math.Clamp(axis.Raw + by, -MaxPull, max + MaxPull) : Math.Clamp(axis.Raw + by, 0, max);
+            axis.Raw = raw;
             var to = raw < 0 ? -Give(-raw, viewport) : raw > max ? max + Give(raw - max, viewport) : Round(raw, scroll, max);
-            curve = wasHeld || gives || curve.Start == curve.End ? MotionCurve.Rest(to) : curve.MoveTo(to);
+            axis.Curve = wasHeld || gives || axis.Curve.Start == axis.Curve.End ? MotionCurve.Rest(to) : axis.Curve.MoveTo(to);
         }
     }
 
@@ -251,24 +251,25 @@ internal sealed class ScrollPlaces
     {
         var old = place.Target;
         (place.IsElastic, place.IsHeld) = (true, false);
-        (place.IsNew, place.IsRejected) = (true, false);
-        Throw(ref place.X, ref place.RawX, speed.X, scroll.Max.X, scroll);
-        Throw(ref place.Y, ref place.RawY, speed.Y, scroll.Max.Y, scroll);
+        Throw(ref place.X, speed.X, scroll.Max.X, scroll);
+        Throw(ref place.Y, speed.Y, scroll.Max.Y, scroll);
         return place.Target != old;
 
-        void Throw(ref MotionCurve curve, ref double raw, double velocity, double max, in SceneScroll scroll)
+        void Throw(ref ScrollAxis axis, double velocity, double max, in SceneScroll scroll)
         {
-            var from = curve.GetPoint(last).Position;
+            var from = axis.Curve.GetPoint(last).Position;
             var start = last > earliest ? last : earliest;
 
             // A spring without a bounce that begins with this speed at this distance becomes slower all the time, and has no other phase.
             velocity = max > 0 ? velocity : 0;
-            raw = from + (velocity * glideTime);
+            var raw = from + (velocity * glideTime);
             var isAtEnd = raw < 0 || raw > max;
             raw = Math.Clamp(raw, 0, max);
+            axis.Raw = raw;
             var to = Round(raw, scroll, max);
             var duration = isAtEnd || velocity == 0 ? scroll.StepDuration * 2 : TimeSpan.FromSeconds(Math.Tau * glideTime);
-            curve = from == to && velocity == 0 ? MotionCurve.Rest(to) : MotionCurve.Spring(from, to, velocity, start, duration, 0, (isAtEnd ? Tolerance : .5) / scroll.Scale);
+            axis.IsNew = true;
+            axis.Curve = from == to && velocity == 0 ? MotionCurve.Rest(to) : MotionCurve.Spring(from, to, velocity, start, duration, 0, (isAtEnd ? Tolerance : .5) / scroll.Scale);
         }
     }
 
@@ -293,12 +294,11 @@ internal struct ScrollPlace(in SceneScroll scroll)
     /// <summary>The last write of the app that is in it.</summary>
     public long Version = scroll.Version;
 
-    public MotionCurve X = MotionCurve.Rest(scroll.Target.X);
-    public MotionCurve Y = MotionCurve.Rest(scroll.Target.Y);
+    /// <summary>The number of the last scroll of the user that the UI thread was told of.</summary>
+    public long Told = scroll.Heard;
 
-    /// <summary>Where the hand has moved it, also between two pixels and beyond the end.</summary>
-    public double RawX = scroll.Target.X;
-    public double RawY = scroll.Target.Y;
+    public ScrollAxis X = new(scroll.Target.X);
+    public ScrollAxis Y = new(scroll.Target.Y);
 
     /// <summary>Whether it can be beyond its end.</summary>
     public bool IsElastic;
@@ -306,18 +306,50 @@ internal struct ScrollPlace(in SceneScroll scroll)
     /// <summary>Whether fingers hold it, and it stays where they pull it.</summary>
     public bool IsHeld;
 
-    /// <summary>Whether nobody has seen a frame of its way.</summary>
-    public bool IsNew;
-
-    /// <summary>Whether such a way was in a frame that was not shown.</summary>
-    public bool IsRejected;
-
     /// <summary>The end of the content in the last scene.</summary>
     public PointF64 Max = scroll.Max;
 
     /// <summary>Gets where it goes.</summary>
-    public readonly PointF64 Target => new(X.Target, Y.Target);
+    public readonly PointF64 Target => new(X.Curve.Target, Y.Curve.Target);
+
+    /// <summary>Gets where it is.</summary>
+    public readonly PointF64 GetOffset(TimeSpan time) => new(X.Curve.GetPoint(time).Position, Y.Curve.GetPoint(time).Position);
 
     /// <summary>Gets whether it is on its way.</summary>
-    public readonly bool IsMoving(TimeSpan time) => time < X.End || time < Y.End;
+    public readonly bool IsMoving(TimeSpan time) => time < X.Curve.End || time < Y.Curve.End;
+}
+
+/// <summary>One direction of a <see cref="ScrollPlace"/>.</summary>
+internal struct ScrollAxis(double offset)
+{
+    public MotionCurve Curve = MotionCurve.Rest(offset);
+
+    /// <summary>Where the hand has moved it, also between two pixels and beyond the end.</summary>
+    public double Raw = offset;
+
+    /// <summary>Whether it was at rest, and nobody has seen a frame of its way.</summary>
+    public bool IsNew;
+
+    // How much later than expected the user has seen the first frame of its way.
+    private TimeSpan _late;
+
+    public void BeginFrame(TimeSpan latest)
+    {
+        if (_late > TimeSpan.Zero)
+        {
+            Curve = Curve.Delay(_late);
+            _late = TimeSpan.Zero;
+        }
+
+        if (IsNew && latest > Curve.Start)
+        {
+            Curve = Curve.Delay(latest - Curve.Start);
+        }
+    }
+
+    public void MarkShown(TimeSpan late)
+    {
+        _late = IsNew ? late : TimeSpan.Zero;
+        IsNew = false;
+    }
 }

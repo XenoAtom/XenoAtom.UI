@@ -19,9 +19,12 @@ internal sealed class Scroller : Run
     private readonly ScrollViewer _viewer;
     private SceneScroll _scroll;
 
-    // The last place that both threads know, and the value of the property then. A calculated one can be beyond the end or between two pixels.
+    // The last place, and the value of the property then. A calculated one can be beyond the end or between two pixels.
     private PointF64 _known;
     private PointF64 _read;
+
+    // Where the window thread sends the content, as far as this thread knows.
+    private PointF64 _told;
 
     // The window thread has scrolled, and the app wants it back.
     private bool _isRefused;
@@ -50,30 +53,36 @@ internal sealed class Scroller : Run
     /// <summary>Gets how far the content is moved when it is at an offset.</summary>
     public SizeF64 GetShift(PointF64 offset) => new(_viewer.Bind.IsRightToLeft.Peek() ? offset.X : -offset.X, -offset.Y);
 
-    /// <summary>Gets how far the content is moved in the layout. A run that calls this runs again when it changes.</summary>
-    public SizeF64 GetShift() => GetShift(_viewer.Offset);
+    /// <summary>Gets how far the content is moved in the layout, also when the offset of the app is beyond the end. A run that calls this runs again when it changes.</summary>
+    public SizeF64 GetShift() => GetShift(GetOffset(_viewer.Offset, _viewer.MaxOffset, _window.Scale));
 
     /// <summary>Gets the same without a dependency of the current run.</summary>
-    public SizeF64 PeekShift() => GetShift(_viewer.Bind.Offset.Peek());
+    public SizeF64 PeekShift()
+    {
+        using var untracked = Untracked();
+        return GetShift();
+    }
+
+    /// <summary>Gets how far the content is moved in the last scene when it has arrived. The app can have written another offset since then.</summary>
+    public SizeF64 ShiftInScene => _scroll.Number == 0 ? PeekShift() : GetShift(_scroll.Target);
 
     /// <summary>Gets how far the content is moved in the last frame that the user has seen.</summary>
     /// <param name="clock">The time of that frame.</param>
     /// <param name="isElastic">Whether it can be beyond its end. What stands at something in the content does not go there.</param>
     public SizeF64 GetSeenShift(MotionClock clock, bool isElastic)
-        => GetShift(clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic) : _viewer.Bind.Offset.Peek());
+        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic)) : ShiftInScene;
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
-    /// <param name="version">The last write of the app that it knew.</param>
-    /// <param name="offset">Where the content goes.</param>
-    public void OnScrolled(long version, PointF64 offset)
+    public void OnScrolled(in ToldScroll scroll)
     {
         var binding = _viewer.Bind.Offset;
-        if (version != _viewer.ScrollVersion)
+        if (scroll.Version != _viewer.ScrollVersion)
         {
             // The window thread hears of something newer.
             return;
         }
 
+        _scroll = _scroll with { Heard = scroll.Serial };
         if (binding.Peek() != _read || !_viewer.CanWriteOffset)
         {
             // The app has written something newer, or calculates it. So the content goes to there.
@@ -83,7 +92,8 @@ internal sealed class Scroller : Run
         }
 
         // The content can have become smaller meanwhile.
-        _known = _read = ScrollPlaces.Clamp(offset, _viewer.PeekMaxOffset());
+        _told = scroll.Offset;
+        _known = _read = ScrollPlaces.Clamp(scroll.Offset, _viewer.PeekMaxOffset());
         _viewer.Offset = _known;
         _window.OnScrolled();
     }
@@ -122,24 +132,28 @@ internal sealed class Scroller : Run
         // What nobody sees does not have to be up to date.
         if (!_viewer.IsEffectivelyVisible)
         {
+            // The window thread forgets it, and gets it anew. What it still tells of the old one is ignored then.
+            _scroll = default;
             return;
         }
 
         var (extent, viewport, scale) = (_viewer.Extent, _viewer.Viewport.Size, _window.Scale);
         var max = _viewer.MaxOffset;
         var offset = _viewer.Offset;
-        var wanted = new PointF64(GetOffset(offset.X, _known.X, max.X, scale), GetOffset(offset.Y, _known.Y, max.Y, scale));
+        var wanted = GetOffset(offset, max, scale);
         var theme = _viewer.Scope!.Theme;
         var isReduced = _window.Application!.SystemSettings.HasReducedMotion == true;
         var duration = _scroll.Duration;
-        if (_isRefused || _scroll.Number == 0 || wanted != new PointF64(GetOffset(_known.X, 0, max.X, scale), GetOffset(_known.Y, 0, max.Y, scale)))
+
+        // It is for this write only, also when that changes nothing.
+        var motion = _viewer.TakeMotion(offset);
+        if (_isRefused || _scroll.Number == 0 || wanted != GetOffset(_known, max, scale))
         {
             _viewer.ScrollVersion++;
             _window.OnScrolled();
-            var motion = _viewer.TakeMotion(offset);
 
             // Nobody can see the way in a window that is hidden.
-            duration = isReduced || _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(theme.Tempo);
+            duration = _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(theme.Tempo);
         }
 
         (_known, _read, _isRefused) = (wanted, offset, false);
@@ -153,8 +167,9 @@ internal sealed class Scroller : Run
             Number = _window.GetNumber(_viewer),
             IsEnabled = _viewer.IsEffectivelyEnabled,
             Version = _viewer.ScrollVersion,
+            Heard = _scroll.Heard,
             Target = wanted,
-            Duration = duration,
+            Duration = isReduced ? TimeSpan.Zero : duration,
             Viewport = viewport,
             Max = max,
             IsRightToLeft = _viewer.IsRightToLeft,
@@ -166,17 +181,19 @@ internal sealed class Scroller : Run
         };
 
         // The window thread knows the target when it was the one that has told it.
-        if (scroll with { Target = default } != _scroll with { Target = default })
+        if (wanted != _told || scroll with { Target = default } != _scroll with { Target = default })
         {
             _window.InvalidateScene();
         }
 
-        _scroll = scroll;
+        (_scroll, _told) = (scroll, wanted);
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => _window.Queue.Enqueue(this, invalidation);
 
-    /// <summary>Gets an offset between the ends and at a whole pixel.</summary>
+    /// <summary>Gets an offset of the app between the ends and at a whole pixel. What is no number stays where it was.</summary>
+    private PointF64 GetOffset(PointF64 value, PointF64 max, double scale) => new(GetOffset(value.X, _known.X, max.X, scale), GetOffset(value.Y, _known.Y, max.Y, scale));
+
     private static double GetOffset(double value, double known, double max, double scale)
         => double.IsNaN(value) ? Math.Min(known, max) : Math.Min(Visual.Round(Math.Clamp(value, 0, max), scale), max);
 }

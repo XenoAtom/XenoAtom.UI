@@ -107,8 +107,19 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
                 break;
             }
 
-            // The user can bring it into the viewer, as long as this one is seen.
-            (bounds, around) = (around.ScrolledBy is null ? bounds : GetBounds(parent), parent);
+            if (around.ScrolledBy is not null)
+            {
+                if (bounds is not { Width: > 0, Height: > 0 })
+                {
+                    // It is cut off in what scrolls, so scrolling does not help.
+                    return false;
+                }
+
+                // The user can bring it into the viewer, as long as this one is seen.
+                bounds = GetBounds(parent);
+            }
+
+            around = parent;
         }
 
         // A window of its own has no place until the system has told it.

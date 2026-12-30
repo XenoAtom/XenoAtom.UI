@@ -442,6 +442,25 @@ public sealed class HotReloadEdgeTests
         Assert.AreEqual((TimeSpan.Zero, TimeSpan.Zero), (update.Time, update.RecordTime));
     }
 
+    [TestMethod]
+    public void AWindowThatFailsWhileItOpens_LeavesTheOldCommands()
+    {
+        using var app = new HotReloadTests.Reloaded(() =>
+        {
+            Application.Current.Commands.Add(new Command("Original", static () => { }));
+            return new Window("Original");
+        });
+        HotReload.Watch(app.Application);
+        app.Create = () =>
+        {
+            Application.Current.Commands.Add(new Command("Replacement", static () => { }));
+            return new Window("Replacement") { Content = new Hooked { Attached = static _ => throw new InvalidOperationException("Failed") } };
+        };
+        Assert.IsFalse(app.Reload());
+        Assert.AreEqual("Original", app.Window.Title);
+        Assert.AreEqual("Original", string.Join(", ", app.Application.Commands));
+    }
+
     private sealed class Hooked : Visual
     {
         public Action? Detached { get; init; }
