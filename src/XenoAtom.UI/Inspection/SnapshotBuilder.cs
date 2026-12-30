@@ -114,6 +114,11 @@ internal sealed class SnapshotBuilder
             semantics.Actions |= SemanticActions.Focus;
         }
 
+        if (semantics.Role != Role.None && visual.Input?.Find(Visual.ContextRequestedEvent) is not null)
+        {
+            semantics.Actions |= SemanticActions.ShowMenu;
+        }
+
         if (semantics.Role != Role.None && IsScrolled(visual))
         {
             semantics.Actions |= SemanticActions.ScrollIntoView;

@@ -561,6 +561,29 @@ public sealed partial class EventTests
     }
 
     [TestMethod]
+    [DataRow(true, false, true, DisplayName = "A person presses another key meanwhile")]
+    [DataRow(true, true, true, DisplayName = "A person presses the same key meanwhile")]
+    [DataRow(false, false, false, DisplayName = "A program presses another key meanwhile")]
+    public void KeyThatAProgramHasPressed_IsNoActOfAPerson(bool isFromProgram, bool isSameKey, bool expected)
+    {
+        var origins = new List<bool>();
+        var button = new Button("Allow");
+        button.Clicked += (_, e) => origins.Add(e.IsFromProgram);
+        using var app = TestApplication.Show(button);
+        button.Focus();
+        Send(InputEventKind.KeyDown, Key.Space, isFromProgram);
+        Send(InputEventKind.KeyDown, isSameKey ? Key.Space : Key.A, !isFromProgram);
+        Send(InputEventKind.KeyUp, Key.Space, isFromProgram: false);
+        Assert.AreEqual(expected, origins.Single());
+
+        // It is over then.
+        app.PressKey(Key.Space);
+        Assert.IsFalse(origins[^1]);
+
+        void Send(InputEventKind kind, Key key, bool isFromProgram) => app.Send(new InputEvent { Kind = kind, Key = key, IsFromProgram = isFromProgram });
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void EventsOfTheInputWithListeners_AllocateNothing()
     {

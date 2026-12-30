@@ -44,21 +44,6 @@ internal static class HotReload
         };
     }
 
-    /// <summary>Runs the function that creates the first window. What it has added to the commands of the application the time before goes first.</summary>
-    private static Window Create(Application application, HashSet<Command> added)
-    {
-        foreach (var command in added)
-        {
-            application.Commands.Remove(command);
-        }
-
-        var kept = GetCommands(application);
-        var window = application.Loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
-        added.Clear();
-        added.UnionWith(GetCommands(application).Except(kept));
-        return window;
-    }
-
     private static Command[] GetCommands(Application application) => application.OwnCommands is CommandCollection commands ? [.. commands] : [];
 
     private static void Restore(Application application, Command[] before)
@@ -97,24 +82,32 @@ internal static class HotReload
             return false;
         }
 
+        // The function adds its commands again. Those of others, such as a plugin, stay.
         var added = s_commands.GetOrCreateValue(application);
-        var (commands, addedBefore) = (GetCommands(application), added.ToArray());
+        var before = GetCommands(application);
+        foreach (var command in added)
+        {
+            application.Commands.Remove(command);
+        }
+
+        var kept = GetCommands(application);
         try
         {
-            var window = Create(application, added);
+            var window = loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
             if (ReferenceEquals(window, old))
             {
+                Restore(application, before);
                 return false;
             }
 
             application.Replace(old, window);
             loop.FirstWindow = window;
+            added.Clear();
+            added.UnionWith(GetCommands(application).Except(kept));
         }
         catch (Exception exception)
         {
-            Restore(application, commands);
-            added.Clear();
-            added.UnionWith(addedBefore);
+            Restore(application, before);
             Report("The window stays as it was, because the new one has failed.", exception);
             return false;
         }

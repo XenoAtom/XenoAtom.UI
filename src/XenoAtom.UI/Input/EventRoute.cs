@@ -44,6 +44,6 @@ internal readonly ref struct EventRoute
         ArrayPool<Visual>.Shared.Return(_visuals);
     }
 
-    // What is behind a dialog hears of no key.
-    private static Visual? GetNext(Visual visual, bool isKey) => !isKey ? visual.PlaceParent : visual is Layer { IsModal: true } ? null : visual.Parent;
+    // What is behind a dialog or a menu hears of no key.
+    private static Visual? GetNext(Visual visual, bool isKey) => !isKey ? visual.PlaceParent : visual is Layer { IsModal: true } or Layer { KeepsKeys: true } ? null : visual.Parent;
 }

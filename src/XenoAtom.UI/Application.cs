@@ -41,6 +41,7 @@ public sealed class Application
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
     private int _lastNumber;
+    private TimerQueue? _timers;
 
     internal Application(UILoop loop, WindowLoop windowLoop)
     {
@@ -96,6 +97,9 @@ public sealed class Application
             return (CommandCollection)(OwnCommands ??= new CommandCollection());
         }
     }
+
+    /// <summary>Gets the timers that run.</summary>
+    internal TimerQueue Timers => _timers ??= new TimerQueue(this);
 
     /// <summary>Gets the commands when somebody has asked for them.</summary>
     internal IKeyTable? OwnCommands { get; private set; }
@@ -556,6 +560,7 @@ public sealed class Application
         }
 
         _windows.Clear();
+        _timers?.Dispose();
         Ended?.Invoke();
         Texts.Dispose();
         t_current = null;

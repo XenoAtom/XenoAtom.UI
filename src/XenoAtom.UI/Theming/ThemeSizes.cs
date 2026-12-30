@@ -9,9 +9,9 @@ namespace XenoAtom.UI;
 /// </summary>
 public sealed record ThemeSizes
 {
-    private static readonly ThemeSizes s_compact = new() { Control = 24, Row = 24, TextScale = 12 / 13d };
-    private static readonly ThemeSizes s_regular = new() { Control = 28, Row = 28, TextScale = 1 };
-    private static readonly ThemeSizes s_touch = new() { Control = 40, Row = 44, TextScale = 15 / 13d };
+    private static readonly ThemeSizes s_compact = new() { Control = 24, Row = 24, MenuRow = 22, TextScale = 12 / 13d };
+    private static readonly ThemeSizes s_regular = new() { Control = 28, Row = 28, MenuRow = 26, TextScale = 1 };
+    private static readonly ThemeSizes s_touch = new() { Control = 40, Row = 44, MenuRow = 40, TextScale = 15 / 13d };
 
     private ThemeSizes()
     {
@@ -22,6 +22,9 @@ public sealed record ThemeSizes
 
     /// <summary>Gets the height of a row in a list.</summary>
     public required double Row { get; init; }
+
+    /// <summary>Gets the height of a row in a menu.</summary>
+    public required double MenuRow { get; init; }
 
     /// <summary>Gets the factor for the size of each text.</summary>
     public required double TextScale { get; init; }

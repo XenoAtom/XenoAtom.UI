@@ -20,6 +20,9 @@ public partial class Window
     // Nothing in the modal layer could have the keyboard when it opened. A structure in it gets its content only with the next frame.
     private bool _focusesModal;
 
+    // The same for a popup that takes the keyboard.
+    private Layer? _focusesFloat;
+
     // Something was scrolled since the last frame.
     private bool _hasScrolled;
 
@@ -280,9 +283,21 @@ public partial class Window
         _focusesModal = _focused is null;
     }
 
-    /// <summary>Gives the keyboard to a dialog whose content was not there when it opened.</summary>
+    /// <summary>Gives the keyboard to the first control in a popup that has just opened. A structure in it gets its content only with the next frame.</summary>
+    internal void FocusIn(Layer layer) => _focusesFloat = FindIn(layer) is { } first && SetFocus(first) ? null : layer;
+
+    /// <summary>Gives the keyboard to a dialog or a popup whose content was not there when it opened.</summary>
     private void FocusModal()
     {
+        if (_focusesFloat is { } layer)
+        {
+            _focusesFloat = null;
+            if (ReferenceEquals(layer.Window, this) && !layer.IsSelfOrAround(_focused) && FindIn(layer) is { } first)
+            {
+                SetFocus(first);
+            }
+        }
+
         if (_focusesModal)
         {
             _focusesModal = false;
@@ -341,7 +356,8 @@ public partial class Window
         }
 
         var index = root is Layer layer ? IndexOf(layer) : -1;
-        if (target is not Layer { IsDismissedOutside: true } && (FindDismissed() is not { } above || IndexOf(above) <= index))
+        var above = FindDismissed();
+        if (target is not Layer { IsDismissedOutside: true } && (above is null || IndexOf(above) <= index || (root is Layer { KeepsInnerLayers: true } && root.IsSelfOrAround(above))))
         {
             return false;
         }
