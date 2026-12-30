@@ -288,6 +288,8 @@ public sealed class DefaultSurfacesTests
 
         public void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin) => throw new NotSupportedException();
 
+        public void SetNumber(NodeRef target, double value, ActionOrigin origin) => throw new NotSupportedException();
+
         public void SelectText(NodeRef target, SemanticSelection selection) => throw new NotSupportedException();
     }
 
