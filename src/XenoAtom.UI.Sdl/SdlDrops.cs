@@ -22,6 +22,12 @@ internal sealed class SdlDrops(SdlPlatform platform)
     private SdlWindow? _window;
     private InputEvent _last;
 
+    /// <summary>
+    /// Gets or sets whether the user has let go of a drag of the application itself. The system tells its end over a window of the application as if it had left, when the drag allows no copy, because SDL
+    /// takes nothing else. It is a drop, and the application knows what it drags.
+    /// </summary>
+    public bool IsReleased { get; set; }
+
     /// <summary>Lets the system offer the windows of the application for a drop, or not. SDL knows only all windows or none.</summary>
     public static void SetEnabled(bool isEnabled)
     {
@@ -98,7 +104,7 @@ internal sealed class SdlDrops(SdlPlatform platform)
         }
         else if (hasEntered)
         {
-            window.Sink.Drag(Create(InputEventKind.DragLeft, window, e), null);
+            window.Sink.Drag(Create(IsReleased ? InputEventKind.Dropped : InputEventKind.DragLeft, window, e), null);
         }
     }
 

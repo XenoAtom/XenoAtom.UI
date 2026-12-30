@@ -199,6 +199,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         /// <summary>Gets what has come from the drag of another program, in its order.</summary>
         public ConcurrentQueue<InputEvent> Drags { get; } = new();
 
+        /// <summary>Gets whether the system has taken a drag of this window.</summary>
+        public bool HasDraggedOut { get; private set => Volatile.Write(ref field, value); }
+
         /// <summary>Gets what the window system knows about the text, after it has answered.</summary>
         public StrongBox<TextInputRequest>? TextRequest => Volatile.Read(ref _textRequest);
 
@@ -229,7 +232,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         public bool DragOut(DropContent content)
         {
             Count(details: $"{content.Files} {content.Text}");
-            return Inner.DragOut(content);
+            return HasDraggedOut = Inner.DragOut(content);
         }
 
         public PresentResult Present(in WindowFrame frame)

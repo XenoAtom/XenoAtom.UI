@@ -38,7 +38,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private WaylandPresses? _presses;
     private MacLoop? _macLoop;
 
-    // Whether SDL looks for events now. Then nothing here is in the middle of its work.
+    // A drag of the system on Windows that begins at the end of this turn, because it has a loop of its own.
+    private Action<Func<bool>>? _drag;
+
+    // Whether SDL or the system looks for events now. Then nothing here is in the middle of its work.
     private bool _isPumping;
     private EarlyKeys _earlyKeys;
     private TimeSpan _clockOffset = TimeSpan.MinValue;
@@ -134,13 +137,6 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public IPlatformDialogs Dialogs => field ??= new SdlDialogs(Requests, Wake);
 
     public IPlatformTrash? Trash => field ??= SystemTrash.Create();
-
-    /// <summary>Runs something on the window thread in its next turn, after the events that SDL has now.</summary>
-    internal void RunLater(Action action) => _ = Requests.Ask(() =>
-    {
-        action();
-        return true;
-    }, CancellationToken.None);
 
     /// <summary>Gets what waits for the window thread. It is made for the first one who asks.</summary>
     private WindowThreadRequests Requests
@@ -301,6 +297,21 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         TellFrames();
+        if (_drag is { } drag)
+        {
+            _drag = null;
+            _isPumping = true;
+            try
+            {
+                drag(TurnInDrag);
+            }
+            finally
+            {
+                _isPumping = false;
+                _drops?.IsReleased = false;
+            }
+        }
+
         if (_nativeFailure is { } failure)
         {
             _nativeFailure = null;
@@ -344,10 +355,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         SDL_PeepEvents(new Span<SDL_Event>(ref wake), SDL_EventAction.SDL_ADDEVENT, SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST);
     }
 
-    /// <summary>
-    /// Does what <see cref="Wait"/> and the window thread do after it, but looks for no event: the system has a loop of its own now, inside of one event, and all others are
-    /// for that loop.
-    /// </summary>
+    /// <summary>A turn while macOS has a loop of its own for a menu.</summary>
     /// <returns>How long the thread can wait then, or <see langword="null"/> when nothing is planned.</returns>
     private TimeSpan? TurnInMenu()
     {
@@ -356,6 +364,61 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             return null;
         }
 
+        if (!TryTurnInside(out var rest))
+        {
+            // Wait has to come back.
+            _macLoop!.Close();
+        }
+
+        return rest;
+    }
+
+    /// <summary>Lets the drag of the system run at the end of this turn, with a function for its turns that says whether it can go on.</summary>
+    public void DragLater(Action<Func<bool>> drag) => _drag = drag;
+
+    /// <summary>The user lets go of what the system drags for the application. What comes over its windows after this is the end.</summary>
+    public void ReleaseDrag() => _drops?.IsReleased = true;
+
+    /// <summary>A turn while Windows has a loop of its own for a drag. SDL has put into its queue what is over the windows of the application, or was dropped there.</summary>
+    /// <returns>Whether the drag can go on.</returns>
+    private bool TurnInDrag()
+    {
+        if (!_isPumping)
+        {
+            // This turn waits for something, and Windows handles a message meanwhile.
+            return true;
+        }
+
+        _isPumping = false;
+        try
+        {
+            SDL_Event e = default;
+            while (SDL_PeepEvents(new Span<SDL_Event>(ref e), SDL_EventAction.SDL_GETEVENT, SDL_EventType.SDL_EVENT_DROP_FILE, SDL_EventType.SDL_EVENT_DROP_POSITION) > 0)
+            {
+                Handle(e);
+            }
+        }
+        catch (Exception exception)
+        {
+            FailLater(exception);
+        }
+        finally
+        {
+            _isPumping = true;
+        }
+
+        return TryTurnInside(out _);
+    }
+
+    /// <summary>
+    /// Does what <see cref="Wait"/> and the window thread do after it, but looks for no event: the system has a loop of its own now, inside of one event, and all others are
+    /// for that loop.
+    /// </summary>
+    /// <param name="rest">How long the thread can wait then, or <see langword="null"/> when nothing is planned.</param>
+    /// <returns><see langword="false"/> when <see cref="Wait"/> has to come back.</returns>
+    private bool TryTurnInside(out TimeSpan? rest)
+    {
+        rest = null;
         _isPumping = false;
         try
         {
@@ -371,7 +434,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 var hasWork = _sink!.Turn();
                 if (_windows.Count > 0 && Volatile.Read(ref _isAskedToEnd) == 0)
                 {
-                    return hasWork ? TimeSpan.Zero : GetFrameDue() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
+                    rest = hasWork ? TimeSpan.Zero : GetFrameDue() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
+                    return true;
                 }
             }
         }
@@ -384,9 +448,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _isPumping = true;
         }
 
-        // Wait has to come back.
-        _macLoop!.Close();
-        return null;
+        return false;
     }
 
     public void Dispose()

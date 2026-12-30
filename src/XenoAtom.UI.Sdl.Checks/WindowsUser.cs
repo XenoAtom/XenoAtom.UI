@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
 {
     private const uint NoMove = 0x0002, NoOrder = 0x0004, NoActivate = 0x0010;
-    private const uint Moved = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, Absolute = 0x8000;
+    private const uint Moved = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, RightDown = 0x0008, RightUp = 0x0010, Absolute = 0x8000;
     private const int Maximize = 3, Normal = 9;
 
     public override void Move(Window window, PointF64 position)
@@ -34,9 +34,9 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
         SendMouse(Moved | Absolute, (int)(((x * 65536L) + 32768) / GetSystemMetrics(0)), (int)(((y * 65536L) + 32768) / GetSystemMetrics(1)));
     }
 
-    public override void Press(PointerButton button) => PressLeft(button, LeftDown);
+    public override void Press(PointerButton button) => Send(button, LeftDown, RightDown);
 
-    public override void Release(PointerButton button) => PressLeft(button, LeftUp);
+    public override void Release(PointerButton button) => Send(button, LeftUp, RightUp);
 
     public override void Resize(Window window, SizeF64 size)
     {
@@ -70,15 +70,15 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
 
     private nint GetNative(Window window) => Ask(() => SdlWindow.FindPointer(GetHandle(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER));
 
-    private static void PressLeft(PointerButton button, uint what)
+    private static void Send(PointerButton button, uint left, uint right)
     {
         VerifyMouse();
-        if (button != PointerButton.Left)
+        SendMouse(button switch
         {
-            throw new CheckSkippedException("Only the left button is written for Windows.");
-        }
-
-        SendMouse(what, 0, 0);
+            PointerButton.Left => left,
+            PointerButton.Right => right,
+            _ => throw new CheckSkippedException("Only the left and the right button are written for Windows."),
+        }, 0, 0);
     }
 
     private static void VerifyMouse()

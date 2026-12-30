@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.Versioning;
@@ -11,7 +12,7 @@ namespace XenoAtom.UI.Sdl;
 
 /// <summary>
 /// The drag of the system on Windows, for what the user drags out of the windows of the application. SDL cannot start one. The data is an object of our own with the formats that all
-/// programs read, the paths of the files or the text, and the drag runs inside of the call, until the drop.
+/// programs read, the paths of the files or the text. The drag has a loop of its own until the drop, in which the windows of the application go on.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static unsafe partial class WindowsDragOut
@@ -20,13 +21,18 @@ internal static unsafe partial class WindowsDragOut
     private const ushort Files = 15;
     private const uint Movable = 0x0002;
     private const uint ZeroInit = 0x0040;
+
+    // TYMED.
     private const uint HGlobal = 1;
+    private const uint Stream = 4;
+    private const uint Storage = 8;
     private const uint ContentAspect = 1;
     private const int DragDropDrop = 0x00040100;
     private const int DragDropCancel = 0x00040101;
     private const int UseDefaultCursors = 0x00040102;
     private const uint LeftButton = 1;
     private const uint RightButton = 2;
+    private const uint MiddleButton = 16;
 
     // DROPEFFECT.
     private const uint Copy = 1;
@@ -38,58 +44,77 @@ internal static unsafe partial class WindowsDragOut
 
     private static readonly StrategyBasedComWrappers s_wrappers = new();
 
-    private static bool s_isRunning;
+    // Windows does not call a timer more often.
+    private const uint TurnTime = 10;
 
-    /// <summary>Drags until the drop, during the event of the pointer that has left the windows.</summary>
+    // One drag runs at a time. The timer is a function without an object.
+    private static bool s_isRunning;
+    private static Func<bool>? s_turn;
+
+    /// <summary>Makes all that a drag needs, so that it can begin.</summary>
     /// <param name="window">The <c>HWND</c> of the press.</param>
     /// <param name="content">What goes out.</param>
-    /// <param name="ended">Gets what the other application has done, after the drag.</param>
-    /// <returns>Whether it has begun.</returns>
-    public static bool Start(nint window, DropContent content, Action<DropEffect> ended)
+    /// <param name="sink">What hears of the end.</param>
+    /// <param name="released">Hears that the button goes up, before the system tells the target.</param>
+    /// <returns>
+    /// What drags until the drop. It gets a function that lets the windows of the application live meanwhile, and handles what comes over them. It is <see langword="null"/> when the system
+    /// cannot drag this, and then the drag stays in the application.
+    /// </returns>
+    public static Action<Func<bool>>? Prepare(nint window, DropContent content, IWindowSink sink, Action released)
     {
-        if (s_isRunning || window == 0)
+        // OLE needs the single apartment of WindowsApartment.
+        if (s_isRunning || window == 0 || CreateContent(content) is not { } data || OleInitialize(0) < 0)
         {
-            return false;
+            return null;
         }
 
-        // It needs the single apartment of WindowsApartment.
-        if (OleInitialize(0) < 0)
-        {
-            return false;
-        }
-
-        nint data = 0, source = 0, sourceInterface = 0;
         s_isRunning = true;
+        return turn =>
+        {
+            DropEffect done;
+            try
+            {
+                done = Run(window, data, content.Allowed, turn, released);
+
+                // What was dropped on a window of the application comes before the end.
+                turn();
+            }
+            finally
+            {
+                s_isRunning = false;
+                OleUninitialize();
+            }
+
+            sink.DragOutEnded((done & content.Allowed) != 0 ? done : DropEffect.None);
+        };
+    }
+
+    /// <summary>Drags until the drop.</summary>
+    /// <returns>What the other application has done.</returns>
+    private static DropEffect Run(nint window, Data data, DropEffect allowed, Func<bool> turn, Action released)
+    {
+        nint dataInterface = 0, sourceInterface = 0, timer = 0;
+        s_turn = turn;
         try
         {
-            data = CreateData(content);
-            if (data == 0)
-            {
-                return false;
-            }
-
-            source = s_wrappers.GetOrCreateComInterfaceForObject(new DropSource(), CreateComInterfaceFlags.None);
-            var id = s_dropSource;
-            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(source, in id, out sourceInterface));
+            dataInterface = GetInterface(data, s_dataObject);
+            sourceInterface = GetInterface(new DropSource(turn, released), s_dropSource);
+            timer = SetTimer(0, 0, TurnTime, &OnTimer);
             uint effect = 0;
-            var result = SHDoDragDrop(window, data, sourceInterface, ToEffects(content.Allowed), &effect);
-            if (result < 0)
-            {
-                // The drag stays in the application.
-                return false;
-            }
-
-            var done = result == DragDropDrop ? ToEffect(effect, ReadPerformed(data)) : DropEffect.None;
-            ended((done & content.Allowed) != 0 ? done : DropEffect.None);
-            return true;
+            var result = SHDoDragDrop(window, dataInterface, sourceInterface, ToEffects(allowed), &effect);
+            return result == DragDropDrop ? ToEffect(effect, data.ReadNumber(Register("Performed DropEffect")), data.ReadNumber(Register("Logical Performed DropEffect"))) : DropEffect.None;
         }
         finally
         {
-            s_isRunning = false;
+            s_turn = null;
+            if (timer != 0)
+            {
+                KillTimer(0, timer);
+            }
+
+            data.ReleaseMedia();
             Release(sourceInterface);
-            Release(source);
-            Release(data);
-            OleUninitialize();
+            Release(dataInterface);
         }
 
         static void Release(nint instance)
@@ -101,9 +126,17 @@ internal static unsafe partial class WindowsDragOut
         }
     }
 
-    /// <summary>Creates the data: the files as a list of paths, which the Explorer and all programs that take files read, or the text when there is no file.</summary>
+    /// <summary>The loop of the drag calls it, also while the pointer rests: then a list still scrolls near its edge.</summary>
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static void OnTimer(nint window, uint message, nint id, uint time) => s_turn?.Invoke();
+
+    /// <summary>Creates the data as the system gets it, for a check.</summary>
     /// <returns>The <c>IDataObject</c>, or 0 when there is nothing.</returns>
-    internal static nint CreateData(DropContent content)
+    internal static nint CreateData(DropContent content) => CreateContent(content) is { } data ? GetInterface(data, s_dataObject) : 0;
+
+    /// <summary>Creates the data: the files as a list of paths, which the Explorer and all programs that take files read, or the text when there is no file.</summary>
+    /// <returns>The data, or <see langword="null"/> when there is nothing.</returns>
+    private static Data? CreateContent(DropContent content)
     {
         var data = new Data();
         if (content.Files is { } files)
@@ -122,17 +155,16 @@ internal static unsafe partial class WindowsDragOut
             data.Put(UnicodeText, MakeText(text));
         }
 
-        if (!data.HasAny)
-        {
-            return 0;
-        }
+        return data.HasAny ? data : null;
+    }
 
-        var unknown = s_wrappers.GetOrCreateComInterfaceForObject(data, CreateComInterfaceFlags.None);
+    private static nint GetInterface(object instance, Guid id)
+    {
+        var unknown = s_wrappers.GetOrCreateComInterfaceForObject(instance, CreateComInterfaceFlags.None);
         try
         {
-            var id = s_dataObject;
-            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unknown, in id, out var dataObject));
-            return dataObject;
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unknown, in id, out var result));
+            return result;
         }
         finally
         {
@@ -145,11 +177,14 @@ internal static unsafe partial class WindowsDragOut
         => ((allowed & DropEffect.Copy) != 0 ? Copy : 0) | ((allowed & DropEffect.Move) != 0 ? Move : 0) | ((allowed & DropEffect.Link) != 0 ? Link : 0);
 
     /// <summary>
-    /// Gets what the other application has done. With an optimized move, as the Explorer does on one disk, the target has moved the files itself and says nothing in the effect, but in the
-    /// data. Then the files have gone from their place too, which is a move for the source.
+    /// Gets what the other application has done. With an optimized move, as the Explorer does on one disk, the target has moved the files itself. It says so only in the data, so that no source
+    /// deletes them once more, and the effect is a copy or nothing. For the source it is a move: the files have gone from their place.
     /// </summary>
-    internal static DropEffect ToEffect(uint effect, uint performed)
-        => (effect & Move) != 0 || (effect == 0 && (performed & Move) != 0) ? DropEffect.Move : (effect & Copy) != 0 ? DropEffect.Copy : (effect & Link) != 0 ? DropEffect.Link : DropEffect.None;
+    /// <param name="effect">What DoDragDrop gives back.</param>
+    /// <param name="performed">"Performed DropEffect" in the data.</param>
+    /// <param name="logical">"Logical Performed DropEffect" in the data: what it was for the user.</param>
+    internal static DropEffect ToEffect(uint effect, uint performed, uint logical)
+        => ((effect | logical) & Move) != 0 || (effect == 0 && (performed & Move) != 0) ? DropEffect.Move : (effect & Copy) != 0 ? DropEffect.Copy : (effect & Link) != 0 ? DropEffect.Link : DropEffect.None;
 
     /// <summary>Gets the text in the data, for a check.</summary>
     internal static string? ReadText(nint data)
@@ -209,6 +244,50 @@ internal static unsafe partial class WindowsDragOut
         }
     }
 
+    /// <summary>Sets and reads what the system keeps in the data for its picture, for a check: a block that the caller keeps, one that it gives away, and a stream.</summary>
+    /// <returns>What is wrong, or nothing.</returns>
+    internal static string CheckMedia()
+    {
+        var data = new Data();
+        var format = new FORMATETC { cfFormat = Register("XenoAtom.UI check"), dwAspect = ContentAspect, lindex = -1, tymed = HGlobal | Stream };
+        foreach (var isGiven in (ReadOnlySpan<bool>)[false, true])
+        {
+            var medium = new STGMEDIUM { tymed = HGlobal, unionmember = MakeText("ab") };
+            if (data.SetData(&format, &medium, isGiven ? 1 : 0) != 0 || data.ReadNumber(format.cfFormat) != ('a' | ('b' << 16)))
+            {
+                return $"A block is lost, given away: {isGiven}.";
+            }
+
+            if (!isGiven)
+            {
+                ReleaseStgMedium(&medium);
+            }
+        }
+
+        // A stream is the same object for each one who asks.
+        nint stream;
+        if (CreateStreamOnHGlobal(0, 1, &stream) != 0)
+        {
+            return "There is no stream.";
+        }
+
+        var given = new STGMEDIUM { tymed = Stream, unionmember = stream };
+        STGMEDIUM found;
+        if (data.SetData(&format, &given, 1) != 0 || data.GetData(&format, &found) != 0 || found.unionmember != stream)
+        {
+            return "A stream is lost.";
+        }
+
+        data.ReleaseMedia();
+        if (data.QueryGetData(&format) == 0)
+        {
+            return "The stream stays after the drag.";
+        }
+
+        // Only this reference is left.
+        return Marshal.Release(stream) == 0 ? "" : "Somebody still holds the stream.";
+    }
+
     /// <summary>Makes a <c>DROPFILES</c> with wide paths, each ended by a zero, and one zero more at the end.</summary>
     private static nint MakeFiles(string[] paths)
     {
@@ -253,44 +332,34 @@ internal static unsafe partial class WindowsDragOut
     }
 
     /// <summary>Copies a block of global memory, as a target gets it: the target frees its copy.</summary>
+    /// <returns>The copy, or 0 when there is no memory.</returns>
     private static nint CopyBlock(nint memory)
     {
-        var size = GlobalSize(memory);
-        var copy = GlobalAlloc(Movable, size);
-        if (copy == 0)
+        var from = GlobalLock(memory);
+        if (from == 0)
         {
             return 0;
         }
 
-        NativeMemory.Copy((void*)GlobalLock(memory), (void*)GlobalLock(copy), size);
-        GlobalUnlock(copy);
+        var size = GlobalSize(memory);
+        var copy = GlobalAlloc(Movable | ZeroInit, size);
+        var to = copy == 0 ? 0 : GlobalLock(copy);
+        if (to != 0)
+        {
+            NativeMemory.Copy((void*)from, (void*)to, size);
+            GlobalUnlock(copy);
+        }
+        else if (copy != 0)
+        {
+            GlobalFree(copy);
+            copy = 0;
+        }
+
         GlobalUnlock(memory);
         return copy;
     }
 
-    /// <summary>Reads what a target has done itself, with "Performed DropEffect".</summary>
-    private static uint ReadPerformed(nint data)
-    {
-        var format = new FORMATETC { cfFormat = (ushort)RegisterClipboardFormatW("Performed DropEffect"), dwAspect = ContentAspect, lindex = -1, tymed = HGlobal };
-        var dataObject = (IDataObject)s_wrappers.GetOrCreateObjectForComInstance(data, CreateObjectFlags.None);
-        STGMEDIUM medium;
-        if (format.cfFormat == 0 || dataObject.GetData(&format, &medium) < 0)
-        {
-            return 0;
-        }
-
-        try
-        {
-            var start = GlobalLock(medium.unionmember);
-            var effect = start == 0 ? 0 : *(uint*)start;
-            GlobalUnlock(medium.unionmember);
-            return effect;
-        }
-        finally
-        {
-            ReleaseStgMedium(&medium);
-        }
-    }
+    private static ushort Register(string name) => (ushort)RegisterClipboardFormatW(name);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct FORMATETC
@@ -354,19 +423,41 @@ internal static unsafe partial class WindowsDragOut
         int GiveFeedback(uint effect);
     }
 
-    /// <summary>Says when the drag ends: Escape cancels, and the button that goes up drops.</summary>
+    /// <summary>Says when the drag ends: Escape or another button cancels, as in the application, and the left button that goes up drops.</summary>
+    /// <param name="turn">Lets the windows of the application live, and says whether the drag can go on.</param>
+    /// <param name="released">Hears that the button goes up.</param>
     [GeneratedComClass]
-    internal sealed partial class DropSource : IDropSource
+    internal sealed partial class DropSource(Func<bool> turn, Action released) : IDropSource
     {
-        public int QueryContinueDrag(int escapePressed, uint keys)
-            => escapePressed != 0 ? DragDropCancel : (keys & (LeftButton | RightButton)) == 0 ? DragDropDrop : 0;
+        private bool _canGoOn = true;
 
-        public int GiveFeedback(uint effect) => UseDefaultCursors;
+        public int QueryContinueDrag(int escapePressed, uint keys)
+        {
+            if (escapePressed != 0 || !_canGoOn || (keys & (RightButton | MiddleButton)) != 0)
+            {
+                return DragDropCancel;
+            }
+
+            if ((keys & LeftButton) != 0)
+            {
+                return 0;
+            }
+
+            released();
+            return DragDropDrop;
+        }
+
+        public int GiveFeedback(uint effect)
+        {
+            // Windows calls it after each move, when the target has heard of the new place. So this place is in the next frame.
+            _canGoOn &= turn();
+            return UseDefaultCursors;
+        }
     }
 
     /// <summary>
-    /// The data that goes out: blocks of global memory by format. A target gets a copy of each and frees it. What the system or a target sets is kept too: the picture of the drag, and
-    /// "Performed DropEffect" after an optimized move.
+    /// The data that goes out, by format. A target gets a copy of each block of memory and frees it. What the system or a target sets is kept too: the picture of the drag, which is also in
+    /// streams, and what a target says after an optimized move.
     /// </summary>
     [GeneratedComClass]
     internal sealed partial class Data : IDataObject
@@ -375,59 +466,77 @@ internal static unsafe partial class WindowsDragOut
         private const int BadFormat = unchecked((int)0x80040064);
         private const int BadMedium = unchecked((int)0x80040069);
         private const int NoAdvise = unchecked((int)0x80040003);
+        private const int NoMemory = unchecked((int)0x8007000E);
         private const int SameFormat = 0x00040130;
 
-        private readonly List<(ushort Format, nint Memory)> _blocks = [];
+        // The system can ask on several threads.
+        private readonly Lock _lock = new();
+        private readonly List<(ushort Format, STGMEDIUM Medium)> _media = [];
 
         ~Data()
         {
-            foreach (var (_, memory) in _blocks)
+            foreach (var (_, medium) in _media)
             {
-                GlobalFree(memory);
+                Release(medium);
             }
         }
 
-        public bool HasAny => _blocks.Count > 0;
+        public bool HasAny => _media.Count > 0;
 
-        /// <summary>Keeps the block, and frees the one of the format before.</summary>
-        public void Put(ushort format, nint memory)
+        /// <summary>Takes a block of memory.</summary>
+        public void Put(ushort format, nint memory) => Put(format, new STGMEDIUM { tymed = HGlobal, unionmember = memory });
+
+        /// <summary>Lets go of all objects of others, at the end of the drag and on its thread. A target can still ask for the blocks of memory.</summary>
+        public void ReleaseMedia()
         {
-            lock (_blocks)
+            lock (_lock)
             {
-                var index = _blocks.FindIndex(block => block.Format == format);
-                if (index < 0)
+                for (var i = _media.Count - 1; i >= 0; i--)
                 {
-                    _blocks.Add((format, memory));
+                    if (_media[i].Medium is var medium && (medium.tymed != HGlobal || medium.pUnkForRelease != 0))
+                    {
+                        _media.RemoveAt(i);
+                        Release(medium);
+                    }
                 }
-                else
+            }
+        }
+
+        /// <summary>Reads a number that a target has set, or 0.</summary>
+        public uint ReadNumber(ushort format)
+        {
+            lock (_lock)
+            {
+                var index = _media.FindIndex(medium => medium.Format == format && medium.Medium.tymed == HGlobal);
+                if (index < 0 || _media[index].Medium.unionmember is var memory && (GlobalSize(memory) < sizeof(uint) || GlobalLock(memory) is not (var start and not 0)))
                 {
-                    GlobalFree(_blocks[index].Memory);
-                    _blocks[index] = (format, memory);
+                    return 0;
                 }
+
+                var number = *(uint*)start;
+                GlobalUnlock(memory);
+                return number;
             }
         }
 
         public int GetData(FORMATETC* format, STGMEDIUM* medium)
         {
-            var result = Find(format, out var memory);
-            if (result != 0)
+            lock (_lock)
             {
-                return result;
+                var result = Find(format, out var found);
+                return result != 0 ? result : Copy(found, medium);
             }
-
-            var copy = CopyBlock(memory);
-            if (copy == 0)
-            {
-                return unchecked((int)0x8007000E);
-            }
-
-            *medium = new STGMEDIUM { tymed = HGlobal, unionmember = copy };
-            return 0;
         }
 
         public int GetDataHere(FORMATETC* format, STGMEDIUM* medium) => NotImplemented;
 
-        public int QueryGetData(FORMATETC* format) => Find(format, out _);
+        public int QueryGetData(FORMATETC* format)
+        {
+            lock (_lock)
+            {
+                return Find(format, out _);
+            }
+        }
 
         public int GetCanonicalFormatEtc(FORMATETC* format, FORMATETC* result)
         {
@@ -438,23 +547,19 @@ internal static unsafe partial class WindowsDragOut
 
         public int SetData(FORMATETC* format, STGMEDIUM* medium, int release)
         {
-            if (format->tymed != HGlobal || medium->tymed != HGlobal || medium->unionmember == 0)
+            if ((format->tymed & medium->tymed) == 0 || medium->tymed is not (HGlobal or Stream or Storage) || medium->unionmember == 0)
             {
                 return BadMedium;
             }
 
-            var copy = CopyBlock(medium->unionmember);
-            if (copy == 0)
+            // Either it belongs to this object from now on, with all that hangs on it, or the caller keeps it.
+            var taken = *medium;
+            if (release == 0 && Copy(*medium, &taken) is var result and not 0)
             {
-                return unchecked((int)0x8007000E);
+                return result;
             }
 
-            Put(format->cfFormat, copy);
-            if (release != 0)
-            {
-                ReleaseStgMedium(medium);
-            }
-
+            Put(format->cfFormat, taken);
             return 0;
         }
 
@@ -465,13 +570,13 @@ internal static unsafe partial class WindowsDragOut
                 return NotImplemented;
             }
 
-            lock (_blocks)
+            lock (_lock)
             {
-                var count = _blocks.Count;
+                var count = _media.Count;
                 var formats = stackalloc FORMATETC[count];
                 for (var i = 0; i < count; i++)
                 {
-                    formats[i] = new FORMATETC { cfFormat = _blocks[i].Format, dwAspect = ContentAspect, lindex = -1, tymed = HGlobal };
+                    formats[i] = new FORMATETC { cfFormat = _media[i].Format, dwAspect = ContentAspect, lindex = -1, tymed = _media[i].Medium.tymed };
                 }
 
                 return SHCreateStdEnumFmtEtc((uint)count, formats, enumerator);
@@ -484,28 +589,60 @@ internal static unsafe partial class WindowsDragOut
 
         public int EnumDAdvise(nint* enumerator) => NoAdvise;
 
-        private int Find(FORMATETC* format, out nint memory)
+        /// <summary>Copies a block of memory, or gives another reference to an object.</summary>
+        private static int Copy(STGMEDIUM medium, STGMEDIUM* copy)
         {
-            memory = 0;
-            if ((format->tymed & HGlobal) == 0)
+            var member = medium.unionmember;
+            if (medium.tymed == HGlobal)
             {
-                return BadMedium;
+                member = CopyBlock(member);
+                if (member == 0)
+                {
+                    return NoMemory;
+                }
+            }
+            else
+            {
+                Marshal.AddRef(member);
             }
 
+            *copy = new STGMEDIUM { tymed = medium.tymed, unionmember = member };
+            return 0;
+        }
+
+        private static void Release(STGMEDIUM medium) => ReleaseStgMedium(&medium);
+
+        private void Put(ushort format, STGMEDIUM medium)
+        {
+            lock (_lock)
+            {
+                var index = _media.FindIndex(other => other.Format == format);
+                if (index < 0)
+                {
+                    _media.Add((format, medium));
+                }
+                else
+                {
+                    Release(_media[index].Medium);
+                    _media[index] = (format, medium);
+                }
+            }
+        }
+
+        private int Find(FORMATETC* format, out STGMEDIUM found)
+        {
+            found = default;
             if (format->dwAspect != ContentAspect)
             {
                 return BadFormat;
             }
 
-            lock (_blocks)
+            foreach (var (kind, medium) in _media)
             {
-                foreach (var (kind, block) in _blocks)
+                if (kind == format->cfFormat)
                 {
-                    if (kind == format->cfFormat)
-                    {
-                        memory = block;
-                        return 0;
-                    }
+                    found = medium;
+                    return (format->tymed & medium.tymed) == 0 ? BadMedium : 0;
                 }
             }
 
@@ -520,6 +657,9 @@ internal static unsafe partial class WindowsDragOut
     private static partial void OleUninitialize();
 
     [LibraryImport("ole32.dll")]
+    private static partial int CreateStreamOnHGlobal(nint memory, int isDeletedWithIt, nint* stream);
+
+    [LibraryImport("ole32.dll")]
     private static partial void ReleaseStgMedium(STGMEDIUM* medium);
 
     [LibraryImport("shell32.dll")]
@@ -530,6 +670,12 @@ internal static unsafe partial class WindowsDragOut
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint RegisterClipboardFormatW(string name);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint SetTimer(nint window, nint id, uint milliseconds, delegate* unmanaged[Stdcall]<nint, uint, nint, uint, void> function);
+
+    [LibraryImport("user32.dll")]
+    private static partial int KillTimer(nint window, nint id);
 
     [LibraryImport("shell32.dll")]
     private static partial uint DragQueryFileW(nint drop, uint index, char* name, uint length);

@@ -112,6 +112,49 @@ public sealed class SdlDropTests
         }
     }
 
+    /// <summary>On Windows a drag has a loop of its own until the drop, and the windows go on in it.</summary>
+    [TestMethod]
+    [Timeout(Timeout, CooperativeCancellation = false)]
+    public void WhileTheSystemDrags_ATargetHears_AndDraws()
+    {
+        var (heard, frames, dropped) = (0, 0, false);
+        PlayedPlatform.Run(Create, Play);
+        Assert.AreEqual(1, heard);
+        Assert.IsGreaterThan(0, frames);
+        Assert.IsTrue(dropped);
+
+        IEnumerable<Func<bool>> Play(PlayedPlatform platform)
+        {
+            yield return () => platform.FrameCount > 0;
+            var isDone = false;
+            platform.Platform.DragLater(turn =>
+            {
+                // Nothing here comes back to the loop of SDL.
+                var before = platform.FrameCount;
+                Push(platform, SDL_EventType.SDL_EVENT_DROP_BEGIN);
+                Push(platform, SDL_EventType.SDL_EVENT_DROP_POSITION, 50, 60);
+                while (_said.Count == 0 || platform.FrameCount == before)
+                {
+                    Assert.IsTrue(turn());
+                    Thread.Sleep(1);
+                }
+
+                (heard, frames) = (_said.Count, platform.FrameCount - before);
+                Push(platform, SDL_EventType.SDL_EVENT_DROP_FILE, 50, 60, s_file);
+                Push(platform, SDL_EventType.SDL_EVENT_DROP_COMPLETE, 50, 60);
+                while (!_said[^1].StartsWith("drop", StringComparison.Ordinal))
+                {
+                    Assert.IsTrue(turn());
+                    Thread.Sleep(1);
+                }
+
+                (dropped, isDone) = (true, true);
+            });
+            platform.Wake();
+            yield return () => isDone;
+        }
+    }
+
     [TestMethod]
     [Timeout(Timeout, CooperativeCancellation = false)]
     public void OnlyAWindowWithATarget_IsOffered()

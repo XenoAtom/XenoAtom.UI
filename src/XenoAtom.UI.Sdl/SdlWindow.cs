@@ -233,9 +233,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
     [SupportedOSPlatform("windows")]
     private bool DragOutOfWindows(DropContent content)
     {
-        // The drag runs inside of the call. The end comes after what it has dropped on a window of the application, which SDL tells in this turn.
-        var sink = Sink;
-        return WindowsDragOut.Start(GetPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER), content, effect => _platform.RunLater(() => sink.DragOutEnded(effect)));
+        if (WindowsDragOut.Prepare(GetPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER), content, Sink, _platform.ReleaseDrag) is not { } drag)
+        {
+            return false;
+        }
+
+        _platform.DragLater(drag);
+        return true;
     }
 
     public void SetSize(SizeF64 size)

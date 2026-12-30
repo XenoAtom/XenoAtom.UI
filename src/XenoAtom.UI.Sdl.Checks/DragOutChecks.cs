@@ -20,7 +20,7 @@ internal static class DragOutChecks
 
     private const int Top = 75, Left = 50, Beside = 600;
 
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("drag-out-data", MakesTheData), ("drag-out", DragsToAnotherProgram)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("drag-out-data", MakesTheData), ("drag-out", DragsToAnotherProgram), ("drag-out-back", static options => ComesBack(options, isCanceled: false)), ("drag-out-cancel", static options => ComesBack(options, isCanceled: true))];
 
     /// <summary>The other program: a window beside the first one that takes files and texts, and says what comes.</summary>
     public static void RunApp(bool isSoftware)
@@ -73,6 +73,14 @@ internal static class DragOutChecks
             CheckRun.AreEqual("only", WindowsDragOut.ReadText(data));
             System.Runtime.InteropServices.Marshal.Release(data);
             CheckRun.AreEqual((nint)0, WindowsDragOut.CreateData(new DropContent()));
+            CheckRun.AreEqual("", WindowsDragOut.CheckMedia());
+
+            // What the Explorer says after a move on one disk, and after other ones.
+            CheckRun.AreEqual(DropEffect.Move, WindowsDragOut.ToEffect(0, 0, 2));
+            CheckRun.AreEqual(DropEffect.Move, WindowsDragOut.ToEffect(1, 0, 2));
+            CheckRun.AreEqual(DropEffect.Move, WindowsDragOut.ToEffect(2, 2, 0));
+            CheckRun.AreEqual(DropEffect.Copy, WindowsDragOut.ToEffect(1, 1, 1));
+            CheckRun.AreEqual(DropEffect.None, WindowsDragOut.ToEffect(0, 0, 0));
         }
         finally
         {
@@ -141,6 +149,66 @@ internal static class DragOutChecks
             folder.Delete(recursive: true);
         }
     }
+
+    /// <summary>What has left the application comes back: a target there hears of it while the button is down, and gets the object of the application.</summary>
+    /// <param name="options">How the check runs.</param>
+    /// <param name="isCanceled">Whether the right button takes the drag back over the target. Then nothing drops.</param>
+    private static void ComesBack(CheckOptions options, bool isCanceled)
+    {
+        RequireWindows();
+        var said = new List<string>();
+        var source = new Plate(new TextBlock("Source")) { Width = 150, Height = 200 }
+            .Drag(() => new DragData(new Note("one"), "a text") { Allowed = DropEffect.Move, Ended = effect => said.Add($"ended {effect}") });
+        var target = new ZStack { Width = 150, Height = 200 }
+            .Drop((DropEvent e, Note? note) => said.Add($"over {note?.Name} {e.Effect}"), (DropEvent e, Note note) => said.Add($"drop {note.Name} {e.Effect}"));
+        CheckRun.Start(options, () => new Window("Source") { Width = 300, Height = 200, Content = new HStack(source, target) }, async (run, window) =>
+        {
+            await Place(run, window, Left);
+            await run.ShowsItsScene(window);
+            var watched = run.Platform.Get(window);
+            var from = RealUser.GetCenter(source);
+            run.User.Move(window, from);
+            run.User.Press(PointerButton.Left);
+            var (x, y) = (Left + (int)from.X, Top + (int)from.Y);
+
+            // Not over the target on the way out.
+            for (var i = 1; i <= 12; i++)
+            {
+                run.User.MoveOnScreen(x, y + (i * 25));
+                await Task.Delay(30);
+            }
+
+            CheckRun.IsTrue(await WaitFor(() => watched.HasDraggedOut, 20), "No drag of the system has begun.");
+            CheckRun.AreEqual("", string.Join('|', said));
+
+            // The system begins a little later, and the button stays down.
+            var isBack = false;
+            var frames = watched.Frames;
+            for (var watch = Stopwatch.StartNew(); !isBack && watch.Elapsed.TotalSeconds < 20; isBack = said.Contains("over one Move"))
+            {
+                run.User.MoveOnScreen(Left + 220 + (int)(watch.ElapsedMilliseconds / 50 % 8), Top + 100);
+                await Task.Delay(50);
+            }
+
+            CheckRun.IsTrue(isBack, $"The target has not seen the drag: \"{string.Join('|', said)}\".");
+            await run.Until(() => watched.Frames > frames);
+            CheckRun.IsTrue(!said.Exists(static text => text.StartsWith("ended", StringComparison.Ordinal)), "The drag has ended before the button went up.");
+            if (isCanceled)
+            {
+                run.User.Press(PointerButton.Right);
+                await run.Until(() => said.Exists(static text => text.StartsWith("ended", StringComparison.Ordinal)));
+                run.User.Release(PointerButton.Right);
+            }
+
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => said.Exists(static text => text.StartsWith("ended", StringComparison.Ordinal)));
+            await run.Settle();
+            CheckRun.AreEqual(isCanceled ? "ended None" : "drop one Move|ended Move", string.Join('|', said.Where(static text => !text.StartsWith("over", StringComparison.Ordinal))));
+            window.Close();
+        });
+    }
+
+    private sealed record Note(string Name);
 
     /// <summary>Waits for another process, which can take longer than the patience of a check.</summary>
     private static async Task<bool> WaitFor(Func<bool> condition, int seconds)
