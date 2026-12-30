@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Sdl;
 
 /// <summary>The part of SDL 3 that the windows need. The names are those of SDL, without its prefix.</summary>
 /// <remarks>
-/// SDL3-CS has all of SDL, but its first use makes a delegate for each of its functions. Nothing can leave them out: they were 1.4 MB of a native program.
+/// SDL3-CS has all of SDL, but its first use makes a delegate for each of its functions. Nothing can leave them out: they were 2 MB of a native program.
 /// A test compares the numbers and the structures here with those of SDL3-CS.
 /// </remarks>
 internal static unsafe partial class SDL

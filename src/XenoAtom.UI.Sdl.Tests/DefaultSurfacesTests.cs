@@ -127,6 +127,40 @@ public sealed class DefaultSurfacesTests
         Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
     }
 
+    /// <summary>Otherwise the window of the system stays open.</summary>
+    [TestMethod]
+    public void AWindowCloses_AlsoWhenTheDriverHasFailed()
+    {
+        var gpu = new PlayedGpu { DisposeError = new GraphicsException("It is gone.") };
+        using var test = new Setup(gpu);
+        var second = test.Open();
+        second.Dispose();
+        Assert.AreEqual(1, gpu.Open);
+        gpu.Errors.Enqueue(new GraphicsDeviceLostException());
+        Assert.AreEqual(PresentResult.Again, test.Present(test.First));
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+    }
+
+    /// <summary>The driver has said no with the first frame, and the popup has no room for a shadow since then.</summary>
+    [TestMethod]
+    public void APopupThatCannotBeTransparent_StaysSoWithTheCpu()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        var cpu = new PlayedGpu();
+        using var surfaces = new DefaultSurfaces(gpu) { CreateCpu = () => cpu };
+        using var surface = surfaces.Create(((SdlWindow)test.First).NativeWindow, isTransparent: true);
+        var picture = new PictureRecorder();
+        var frame = new WindowFrame { Picture = picture, Metrics = test.First.Metrics!.Value };
+        Assert.AreEqual(PresentResult.Shown, surface.Present(frame, frame.Metrics));
+        Assert.IsTrue(gpu.WantsTransparent);
+        Assert.AreEqual(false, surface.IsTransparent);
+        gpu.Errors.Enqueue(new GraphicsDeviceLostException());
+        Assert.AreEqual(PresentResult.Again, surface.Present(frame, frame.Metrics));
+        Assert.AreEqual(1, cpu.Created);
+        Assert.IsFalse(cpu.WantsTransparent);
+    }
+
     [TestMethod]
     public void AnErrorOfTheApp_IsNoReason()
     {
@@ -167,6 +201,8 @@ public sealed class DefaultSurfacesTests
 
         public int Created { get; private set; }
 
+        public bool WantsTransparent { get; private set; }
+
         public int Open { get; private set; }
 
         public int Frames { get; private set; }
@@ -178,6 +214,7 @@ public sealed class DefaultSurfacesTests
         public override WindowSurface Create(nint window, bool isTransparent)
         {
             Created++;
+            WantsTransparent = isTransparent;
             if (CreateError is not null)
             {
                 throw CreateError;

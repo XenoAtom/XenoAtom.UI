@@ -12,7 +12,10 @@ namespace XenoAtom.UI.Sdl;
 internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
 {
     private readonly List<Surface> _surfaces = [];
-    private SoftwareSurfaces? _cpu;
+    private WindowSurfaces? _cpu;
+
+    /// <summary>Gets what makes the renderer for the CPU. A test has another one.</summary>
+    internal Func<WindowSurfaces> CreateCpu { get; init; } = static () => new SoftwareSurfaces();
 
     private WindowSurfaces Current => _cpu ?? gpu;
 
@@ -74,8 +77,8 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
 
     private void FallBack(Exception exception)
     {
-        _cpu = new SoftwareSurfaces();
-        Graphics = _cpu.Graphics! with { FallbackReason = exception.Message };
+        _cpu = CreateCpu();
+        Graphics = (_cpu.Graphics ?? new GraphicsInfo("CPU", IsCpu: true)) with { FallbackReason = exception.Message };
         foreach (var surface in _surfaces)
         {
             surface.Replace();
@@ -93,7 +96,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         }
         catch (Exception exception) when (exception is GraphicsException or SdlException)
         {
-            // The driver has failed before, and this is why we are here.
+            // The driver has failed. The window still closes, or goes on with the CPU.
         }
     }
 
@@ -102,7 +105,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
     {
         private readonly DefaultSurfaces _surfaces;
         private readonly nint _window;
-        private readonly bool _isTransparent;
+        private bool _isTransparent;
         private WindowSurface _inner;
 
         // The last frame has failed.
@@ -140,6 +143,9 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
                 var result = _inner.Present(frame, metrics);
                 _hasFailed &= result != PresentResult.Shown;
                 _surfaces.TakeGraphics();
+
+                // After a no, the window has no room for a shadow any more, and the next renderer has to know it.
+                _isTransparent &= _inner.IsTransparent != false;
                 return result;
             }
             catch (GraphicsException exception) when (_surfaces._cpu is null)
@@ -170,7 +176,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         public override void Dispose()
         {
             _surfaces._surfaces.Remove(this);
-            _inner.Dispose();
+            Release(_inner);
         }
     }
 }
