@@ -96,6 +96,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         /// <summary>Gets the number of frames that the window has shown.</summary>
         public int Frames => Volatile.Read(ref _frames);
 
+        /// <summary>Gets the size of the first frame that the window has shown.</summary>
+        public SizeF64? FirstFrame { get; private set; }
+
         /// <summary>Gets all input in its order.</summary>
         public ConcurrentQueue<InputEvent> Inputs { get; } = new();
 
@@ -103,7 +106,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public WindowMetrics? Metrics => Inner.Metrics;
 
-        public void Update(in WindowRequest request) => Inner.Update(request);
+        public void Update(in WindowRequest request)
+        {
+            var start = Stopwatch.GetTimestamp();
+            Inner.Update(request);
+            Count(details: $"{request.Size}, now {Inner.Metrics?.Size} after {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms");
+        }
 
         public void SetState(WindowState state) => Inner.SetState(state);
 
@@ -118,6 +126,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             platform.IsPresenting = false;
             if (result == PresentResult.Shown)
             {
+                FirstFrame ??= frame.Metrics.Size;
                 Interlocked.Increment(ref _frames);
             }
 
