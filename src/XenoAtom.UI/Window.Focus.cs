@@ -201,7 +201,7 @@ public partial class Window
         // The keyboard stays where it is while the user presses on a popup that cannot have it.
         for (; visual is not null; visual = visual.PlaceParent)
         {
-            if (SetFocus(visual))
+            if (!visual.IsFocusedByPress || SetFocus(visual))
             {
                 return;
             }

@@ -123,6 +123,11 @@ public sealed partial class ScrollViewer : Control
     /// <summary>Gets how far a step goes.</summary>
     internal double Step => LinesInStep * Scope!.Sizes.GetText(TextKind.Body).LineHeight;
 
+    /// <summary>
+    /// Gets whether the keys are for the control around it, which moves a choice with them. The content follows the choice.
+    /// </summary>
+    internal bool LeavesKeys { get; init; }
+
     /// <summary>Gets whether the user can scroll, and not only the app.</summary>
     internal bool CanWriteOffset => !Bind.Offset.IsBound || ReactiveInspector.GetOrigin(Bind.Offset).Kind == ValueOriginKind.Writable;
 
@@ -287,7 +292,7 @@ public sealed partial class ScrollViewer : Control
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (e.Modifiers != KeyModifiers.None)
+        if (e.Modifiers != KeyModifiers.None || LeavesKeys)
         {
             return;
         }

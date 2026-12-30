@@ -83,6 +83,17 @@ internal static class PlacePages
             Sample = ("GridSample.cs", GridSample.Create),
             Doc = "doc/getting-started.md",
         },
+        new("Splitter", Group, Icons.Split, "Two parts and a seam between them. The user moves it with the pointer, with a finger or with the arrow keys.")
+        {
+            Stage = static () =>
+            {
+                var splitter = new Splitter(new Plate("Files") { MinWidth = 60, MinHeight = 40 }, new Plate("Text") { MinWidth = 60, MinHeight = 40 }) { Width = 320, Height = 160 };
+                return new Stage(splitter, Knob.Number("Share", splitter.Bind.Share, 0, 1), Knob.Switch("IsVertical", splitter.Bind.IsVertical), Knob.Switch("IsEnabled", splitter.Bind.IsEnabled));
+            },
+            Sample = ("SplitterSample.cs", SplitterSample.Create),
+            Keys = [("Left, Right", "Move the seam"), ("Up, Down", "Move it between parts one below the other"), ("Home, End", "As far as the parts allow")],
+            Doc = "doc/getting-started.md",
+        },
         new("Scroll area", Group, Icons.Swap, "Shows a part of something larger. It follows the wheel, the finger and the keys, and the bar says where you are.")
         {
             Examples =

@@ -52,6 +52,30 @@ public sealed class PlaceTests
         Assert.AreEqual("TextBlock", scope.Wait(scope.Client.PickAsync(new PickRequest([new Place(50, 60)], IsVisual: true))).Nodes[0]!.Type);
     }
 
+    /// <summary>The rows of a list go on below it, where something else is.</summary>
+    [TestMethod]
+    public void WhatIsScrolledAwayIsAtNoPlace()
+    {
+        using var scope = new ToolScope(() => new Window("Test")
+        {
+            Width = 200,
+            Height = 200,
+            Content = new DockLayout()
+                .Top(new Button("Above") { Height = 40 })
+                .Bottom(new TextBlock("Below") { Height = 40 })
+                .Center(new ScrollViewer(new VStack([.. Enumerable.Range(0, 20).Select(static i => new Button($"Row {i}") { Height = 40 })])) { Id = "list" }),
+        });
+        PickRequest request = new([new Place(20, 20), new Place(20, 50), new Place(20, 180)]);
+        Assert.AreEqual("Above, Row 0, Below", string.Join(", ", scope.Wait(scope.Client.PickAsync(request)).Nodes.Select(static node => node?.Name)));
+        scope.Call("ui_input", """{ "kind": "wheel", "node": "#list", "delta_y": 5 }""");
+        scope.App.FinishMotion();
+        var names = scope.Wait(scope.Client.PickAsync(request)).Nodes.Select(static node => node?.Name).ToArray();
+        Assert.AreEqual("Above", names[0]);
+        Assert.StartsWith("Row ", names[1]);
+        Assert.AreNotEqual("Row 0", names[1]);
+        Assert.AreEqual("Below", names[2]);
+    }
+
     [TestMethod]
     public void WhatIsOnTopIsAtAPlace()
     {

@@ -119,16 +119,6 @@ public sealed partial class MenuItem : Control
     }
 
     /// <inheritdoc/>
-    protected internal override void OnKeyDown(ref KeyEvent e)
-    {
-        // The scroll area between this item and its menu would scroll with the arrows, Home and End. It keeps only the pages.
-        if (e.Key is not (Key.PageUp or Key.PageDown))
-        {
-            Menu?.OnKeyDown(ref e);
-        }
-    }
-
-    /// <inheritdoc/>
     protected override void OnAttached()
     {
         for (var visual = PlaceParent; visual is not null && Menu is null; visual = visual.PlaceParent)

@@ -58,6 +58,10 @@ public sealed partial class ChangeLogTests
         Assert.AreEqual("    Record of 4 × Row, 4 visuals each: [10], [11], [12], [13]", Join(rows[..4]));
         Assert.HasCount(3, Join(rows[..3]).Split('\n'), "A few keep their lines.");
 
+        // A Computed can say that nothing is different for a row, and then it does not run.
+        Assert.AreEqual("    Record of 7 × Row, not drawn again: [10], [11], [12], [13], [14] … [16]", Join([.. rows.Select(static row => row with { Visuals = 0 })]));
+        Assert.AreEqual("    Record of Row [10], not drawn again", Join([rows[0] with { Visuals = 0 }]));
+
         // What is different has a line of its own, and so has a row that has caused something.
         rows[4] = rows[4] with { Id = "own" };
         Assert.HasCount(4, Join(rows).Split('\n'));

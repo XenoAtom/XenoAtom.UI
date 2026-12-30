@@ -52,6 +52,23 @@ var save = new Command("Save", Save) { CanExecute = () => host.Error is null && 
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
 
+### Forms
+
+```csharp
+var form = new Form(
+    new Field("Name", new TextBox().Text(name)) { Help = "Other machines see this name" },
+    new Field("Port", TextBox.For<int>().Value(port).Validate(IsPort)) { Help = "The server listens here" },
+    new Field("Network", new CheckBox("Share the library").IsOn(isShared)));
+```
+
+A `Field` has a label, any control, and a text below it. A `Form` stands for a `VStack`, and gives all labels in it one width, also those of fields in a `Group`.
+
+- **One thing for a screen reader and a test:** the control has the label as its name, and the help and the error too. So `app.Find(Role.TextBox, "Port")` finds it, and it needs no `Name`. A check box keeps its own text, and is in a group with the name of the label. So are several controls in one field.
+- **The error** of a text field is shown without any code, in the place of the help. Give a `Help` to a field that can be wrong, and the form does not move. `Error` is for a control that does not know its error itself.
+- **The control** fills the rest of the line, unless it has a `Width` or an alignment. A form as wide as a large window is hard to read: give it a `MaxWidth`.
+- **In a narrow form**, or with large text, the labels stand above their controls.
+- **A click on the label** goes to the control.
+
 ### Keys
 
 A field has the keys of the system. `TestOptions.KeyboardStyle` gives a test those of another one.

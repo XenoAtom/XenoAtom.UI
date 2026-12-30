@@ -105,6 +105,15 @@ eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.C
 
 On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.
 
+## The contract with the tools
+
+A tool and an app can come from different versions, so `IInspectedApp` in `XenoAtom.UI.Mcp` only grows. The build compares it with `contracts/xenoatom.ui.app.openrpc.json`, and its errors say what to do:
+
+- **`JRPC101`:** the change breaks older programs. Undo it.
+- **`JRPC102`:** something is new. Set the `Minor` that the message names, and before a release publish the file again with `dotnet build -p:UpdateContracts=true`.
+
+An app refuses a member that it does not know. So a member that a request gets later is nullable and has `[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`. The build does not check this.
+
 ## NativeAOT
 
 Each program contains only the controls that it uses, and their renderers. It has nothing of the [inspection](inspection.md) that it does not call. After a change in `Control`, `Skin`, a renderer or the inspection, publish two programs and look into their map files:

@@ -1,0 +1,339 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Testing;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>An image of a file, and one in memory.</summary>
+[TestClass]
+public sealed class ImageTests
+{
+    private static readonly string s_missing = Path.Combine(Path.GetTempPath(), "xaui-no-such-folder", "nothing.png");
+    private string _folder = null!;
+
+    [TestInitialize]
+    public void Start() => _folder = Directory.CreateTempSubdirectory("xaui-image-").FullName;
+
+    [TestCleanup]
+    public void End() => Directory.Delete(_folder, recursive: true);
+
+    [TestMethod]
+    public void Image_KeepsTheContract()
+    {
+        var (first, second) = (CreateBitmap(40, 30), CreateBitmap(30, 40));
+        ControlContract.Verify(() => new Image(first) { Name = "Alps" }, new ContractOptions { Change = image => ((Image)image).Source = ReferenceEquals(((Image)image).Source, first) ? second : first });
+        ControlContract.Verify(static () => new Image { Name = "Nothing", Width = 40, Height = 30 });
+    }
+
+    [TestMethod]
+    public void Image_LooksLikeTimbre()
+    {
+        var bitmap = CreateBitmap(60, 40);
+        StateSheet.Capture(
+            () => new WrapStack(
+                new Image(bitmap),
+                new Image(bitmap) { Width = 90, Height = 90 },
+                new Image(bitmap) { Width = 90, Height = 90, Fit = ImageFit.Cover },
+                new Image(bitmap) { Width = 90, Height = 90, Fit = ImageFit.Fill },
+                new Image(s_missing) { Width = 60, Height = 40 }) { Spacing = 8, LineSpacing = 8, Width = 220 },
+            new StateSheetOptions
+            {
+                Scale = 1,
+                Densities = [Density.Regular],
+                Themes = [Theme.Nocturne, Theme.Aubade, Theme.Marcato],
+                Skins = [Skin.Default, new DraftSkin()],
+                States =
+                [
+                    new("The file is missing", static (app, _) =>
+                    {
+                        var image = Images(app.Window).Last();
+                        app.WaitUntil(() => image.Error is not null);
+                    }),
+                ],
+            }).Verify();
+    }
+
+    [TestMethod]
+    public void AFile_IsLoadedForItsPlace()
+    {
+        var path = Save("large.png", 800, 400);
+        var image = new Image(path) { Name = "Alps", Width = 90, Height = 45 };
+        using var app = TestApplication.Show(image);
+        Assert.IsTrue(app.Find(Role.Image, "Alps").States.HasFlag(SemanticStates.Busy) || image.Shown is not null);
+        app.WaitUntil(() => image.Shown is not null);
+        Assert.AreEqual(new Size32(100, 50), image.Shown!.Size);
+        Assert.AreEqual(new SizeF64(800, 400), image.NaturalSize);
+        Assert.IsFalse(app.Find(Role.Image, "Alps").States.HasFlag(SemanticStates.Busy));
+
+        // A larger place needs more pixels, and has the old ones until then. A smaller one needs nothing.
+        (image.Width, image.Height) = (300, 150);
+        app.Turn();
+        Assert.IsNotNull(image.Shown);
+        app.WaitUntil(() => image.Shown.Size == new Size32(400, 200));
+        (image.Width, image.Height) = (20, 10);
+        app.Turn();
+        app.SetScale(2);
+        Assert.AreEqual(new Size32(400, 200), image.Shown.Size);
+        (image.Width, image.Height) = (300, 150);
+        app.WaitUntil(() => image.Shown.Size == new Size32(800, 400));
+    }
+
+    [TestMethod]
+    [DataRow(".jpg")]
+    [DataRow(".png")]
+    public void SmallerPixels_HaveTheSameColors(string extension)
+    {
+        var path = Save($"half{extension}", 640, 320);
+        var image = new Image(path) { Width = 80, Height = 40 };
+        using var app = TestApplication.Show(image);
+        app.WaitUntil(() => image.Shown is not null);
+        var pixels = MemoryMarshal.Cast<byte, uint>(((Bitmap)image.Shown!).Pixels);
+        Assert.AreEqual(80 * 40, pixels.Length);
+        AssertColor(0xFF2040E0, pixels[(20 * 80) + 10]);
+        AssertColor(0xFF40C040, pixels[(20 * 80) + 70]);
+
+        static void AssertColor(uint expected, uint actual)
+        {
+            for (var shift = 0; shift < 32; shift += 8)
+            {
+                Assert.AreEqual((double)((expected >> shift) & 0xFF), (actual >> shift) & 0xFF, 6, $"{actual:X8}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Transparent_StaysTransparent()
+    {
+        // Red beside nothing. The mean is half as much red, and not a dark one.
+        var bitmap = new Bitmap(new Size32(2, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight, [255, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0]);
+        var small = ImageCache.Shrink(bitmap, new Size32(1, 1));
+        CollectionAssert.AreEqual(new byte[] { 128, 0, 0, 128 }, small.Pixels.ToArray());
+        Assert.AreEqual(new Size32(2, 1), ImageCache.Shrink(CreateBitmap(5, 3), new Size32(1, 1)).Size);
+    }
+
+    [TestMethod]
+    public void WithoutASize_ItHasThatOfTheImage()
+    {
+        var path = Save("alps.png", 120, 60);
+        var (free, wide, high, narrow) = (new Image(path), new Image(path) { Width = 60 }, new Image(path) { Height = 90 }, new Image(path));
+        using var app = TestApplication.Show(new VStack(free, wide, high, new VStack(narrow) { Width = 40 }));
+        app.WaitUntil(() => Images(app.Window).All(static image => image.Shown is not null));
+        Assert.AreEqual(new SizeF64(120, 60), free.Size);
+        Assert.AreEqual(new SizeF64(60, 30), wide.Size);
+        Assert.AreEqual(new SizeF64(180, 90), high.Size);
+        Assert.AreEqual(new SizeF64(40, 20), narrow.Size);
+    }
+
+    [TestMethod]
+    public void WhatWasLoaded_IsThereInTheSameFrame()
+    {
+        var path = Save("alps.png", 64, 64);
+        var first = new Image(path);
+        var stack = new VStack(first);
+        using var app = TestApplication.Show(stack);
+        app.WaitUntil(() => first.Shown is not null);
+        var second = new Image(path);
+        stack.Add(second);
+        app.Turn();
+        Assert.AreSame(first.Shown, second.Shown);
+        Assert.AreEqual(first.Size, second.Size);
+    }
+
+    [TestMethod]
+    public void TheCache_HasALimit()
+    {
+        var images = Enumerable.Range(0, 12).Select(index => new Image(Save($"{index}.png", 1500, 1500)) { Width = 1500, Height = 1500 }).ToArray();
+        using var app = TestApplication.Show(new ZStack(images));
+        app.WaitUntil(() => images.All(static image => image.Shown is not null));
+        Assert.IsGreaterThan(40L << 20, app.Application.Images.ByteCount);
+        Assert.IsLessThanOrEqualTo(64L << 20, app.Application.Images.ByteCount);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow("missing.png")]
+    [DataRow("")]
+    [DataRow("a\0b.png")]
+    [DataRow(".")]
+    [DataRow("empty.png")]
+    [DataRow("text.png")]
+    [DataRow("short.png")]
+    [DataRow("liar.png")]
+    [DataRow("larger.png")]
+    [DataRow("photo.gif")]
+    public void AFileThatCannotBeShown_CostsNothing(string name)
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "empty.png"), []);
+        File.WriteAllText(Path.Combine(_folder, "text.png"), new string('x', 100_000));
+        File.WriteAllBytes(Path.Combine(_folder, "short.png"), File.ReadAllBytes(Save("whole.png", 300, 300))[..200]);
+        File.WriteAllBytes(Path.Combine(_folder, "liar.png"), CreatePng(7000, 7000));
+        File.WriteAllBytes(Path.Combine(_folder, "larger.png"), CreatePng(int.MaxValue, int.MaxValue));
+        File.WriteAllBytes(Path.Combine(_folder, "photo.gif"), [.. "GIF89a"u8, 0xFF, 0xFF, 0xFF, 0xFF, 0x80, 0, 0]);
+        var image = new Image(name is "" or "a\0b.png" ? name : Path.Combine(_folder, name)) { Name = "Alps", Width = 7000, Height = 7000 };
+        using var app = TestApplication.Show(image);
+        app.WaitUntil(() => image.Error is not null);
+        Assert.IsNull(image.Shown);
+        Assert.IsFalse(image.IsLoading);
+        Assert.AreEqual("This image cannot be shown.", app.Find(Role.Image, "Alps").Error);
+
+        // The second time nothing is warm any more that the test itself needs.
+        var watch = Stopwatch.StartNew();
+        var before = GC.GetTotalAllocatedBytes();
+        image.Reload();
+        app.Turn();
+        app.WaitUntil(() => image.Error is not null);
+        Assert.IsLessThan(16 << 20, GC.GetTotalAllocatedBytes() - before);
+        Assert.IsLessThan(5, watch.Elapsed.TotalSeconds);
+    }
+
+    [TestMethod]
+    public void AnImageThatLeaves_GetsNothingAnyMore()
+    {
+        var path = Save("alps.png", 900, 900);
+        var image = new Image(path);
+        var stack = new VStack(image);
+        using var app = TestApplication.Show(stack);
+        stack.Remove(image);
+        app.Turn();
+        Assert.IsNull(image.Shown);
+
+        // The one that comes later is loaded after it, or takes what it has found.
+        var next = new Image(path);
+        stack.Add(next);
+        app.WaitUntil(() => next.Shown is not null);
+        Assert.IsNull(image.Shown);
+        Assert.IsNull(image.Error);
+
+        stack.Add(image);
+        app.Turn();
+        Assert.AreSame(next.Shown, image.Shown);
+    }
+
+    [TestMethod]
+    public void ANewPath_WinsOverTheOldOne()
+    {
+        var (first, second) = (Save("first.png", 1200, 1200), Save("second.png", 10, 20));
+        var image = new Image(first);
+        using var app = TestApplication.Show(image);
+        for (var i = 0; i < 20; i++)
+        {
+            image.Path = i % 2 == 0 ? second : first;
+            app.Turn();
+        }
+
+        image.Path = second;
+        app.WaitUntil(() => image.Shown is not null);
+        Assert.AreEqual(new Size32(10, 20), image.Shown!.Size);
+        image.Path = null;
+        app.Turn();
+        Assert.IsNull(image.Shown);
+        Assert.IsFalse(image.IsLoading);
+        Assert.AreEqual(default, image.Size);
+    }
+
+    [TestMethod]
+    public void AFileThatChanges_IsSeenAfterReload_AndWhenItComesAgain()
+    {
+        var path = Path.Combine(_folder, "late.png");
+        var image = new Image(path);
+        var stack = new VStack(image);
+        using var app = TestApplication.Show(stack);
+        app.WaitUntil(() => image.Error is not null);
+        Save("late.png", 10, 10);
+        image.Reload();
+        app.WaitUntil(() => image.Shown is { Size.Width: 10 });
+        Save("late.png", 30, 10);
+        stack.Remove(image);
+        app.Turn();
+        stack.Add(image);
+        app.WaitUntil(() => image.Shown is { Size.Width: 30 });
+        File.Delete(path);
+        image.Reload();
+        app.WaitUntil(() => image.Error is FileNotFoundException);
+        Assert.IsNull(image.Shown);
+    }
+
+    [TestMethod]
+    public void AHiddenImage_ReadsNothing()
+    {
+        var image = new Image(s_missing) { IsVisible = false };
+        using var app = TestApplication.Show(new VStack(image));
+        app.Turn();
+        Assert.IsTrue(image.IsLoading);
+        image.IsVisible = true;
+        app.WaitUntil(() => image.Error is not null);
+    }
+
+    private static IEnumerable<Image> Images(Visual visual)
+    {
+        if (visual is Image image)
+        {
+            yield return image;
+        }
+
+        foreach (var child in visual.Children.ToArray())
+        {
+            foreach (var found in Images(child))
+            {
+                yield return found;
+            }
+        }
+    }
+
+    private string Save(string name, int width, int height)
+    {
+        var path = Path.Combine(_folder, name);
+        CreateBitmap(width, height).ConvertTo(BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque).Save(path);
+        return path;
+    }
+
+    // Red at the left, green at the right, with a thin diagonal.
+    private static Bitmap CreateBitmap(int width, int height)
+    {
+        var pixels = new byte[width * height * 4];
+        for (var i = 0; i < width * height; i++)
+        {
+            var (x, y) = (i % width, i / width);
+            var color = width <= 100 && x * height / width == y ? 0xFFFFFFFF : x < width / 2 ? 0xFF2040E0 : 0xFF40C040;
+            BinaryPrimitives.WriteUInt32LittleEndian(pixels.AsSpan(i * 4), color);
+        }
+
+        return new Bitmap(new Size32(width, height), BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight, pixels);
+    }
+
+    /// <summary>Creates a file that promises an image of a size, and has none.</summary>
+    private static byte[] CreatePng(int width, int height)
+    {
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        (header[8], header[9]) = (8, 6);
+        return [0x89, .. "PNG\r\n\x1A\n"u8, .. Chunk("IHDR"u8, header), .. Chunk("IDAT"u8, [0x78, 0x9C, 0x63, 0, 0, 0, 1, 0, 1]), .. Chunk("IEND"u8, [])];
+
+        static byte[] Chunk(ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+        {
+            byte[] chunk = [0, 0, 0, 0, .. type, .. data, 0, 0, 0, 0];
+            BinaryPrimitives.WriteInt32BigEndian(chunk, data.Length);
+            var crc = uint.MaxValue;
+            foreach (var value in chunk.AsSpan(4, 4 + data.Length))
+            {
+                crc ^= value;
+                for (var bit = 0; bit < 8; bit++)
+                {
+                    crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+                }
+            }
+
+            BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(chunk.Length - 4), ~crc);
+            return chunk;
+        }
+    }
+}

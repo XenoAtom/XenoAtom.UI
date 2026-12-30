@@ -273,6 +273,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         SdlException.Check(SDL.AddEventWatch(_watch, 0));
         _isStarted = true;
         (IsWayland, IsX11) = (SDL.GetCurrentVideoDriver() == "wayland", SDL.GetCurrentVideoDriver() == "x11");
+        if (OperatingSystem.IsLinux() && IsX11)
+        {
+            X11Errors.IgnoreEventsToDeadWindows();
+        }
+
         TellSettings();
     }
 

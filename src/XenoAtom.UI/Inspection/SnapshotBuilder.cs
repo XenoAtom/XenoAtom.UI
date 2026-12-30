@@ -4,6 +4,7 @@
 
 using System.Collections.Immutable;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
@@ -76,6 +77,13 @@ internal sealed class SnapshotBuilder
             return default;
         }
 
+        if (visual.Parent is Field label && (ReferenceEquals(visual, label.LabelPart) || ReferenceEquals(visual, label.NotePart)))
+        {
+            // The control says it. A tool must not see a text that quotes a password, also not in a picture.
+            return ReferenceEquals(visual, label.NotePart) && (label.ShownError ?? label.Help) is { } note && label.Control?.IsQuotedIn(note) == true ? new Semantics { Role = Role.Group, IsSecret = true } : default;
+        }
+
+        AddField(visual, ref semantics);
         if (visual.Name is { } name)
         {
             semantics.Name = name;
@@ -140,6 +148,30 @@ internal sealed class SnapshotBuilder
         return semantics;
     }
 
+    /// <summary>Adds what a field says about its control: to the control, or to the field when it has several controls, or one that is named by the text in it.</summary>
+    private static void AddField(Visual visual, ref Semantics semantics)
+    {
+        if (visual is Field own)
+        {
+            var control = default(Semantics);
+            own.Control?.Describe(ref control);
+            if (!IsOneWithLabel(control.Role) && (own.Label ?? own.Help ?? own.Error) is not null)
+            {
+                (semantics.Role, semantics.Name, semantics.Help, semantics.Error) = (Role.Group, own.Label, own.Help, own.Error);
+            }
+        }
+        else if (IsOneWithLabel(semantics.Role) && Field.FindAround(visual) is { } field)
+        {
+            semantics.Name ??= field.Label;
+            semantics.Help ??= Hide(field.Help);
+            semantics.Error ??= Hide(field.Error);
+        }
+
+        string? Hide(string? text) => text is not null && visual.IsQuotedIn(text) ? "•••" : text;
+
+        static bool IsOneWithLabel(Role role) => role == Role.ComboBox || (role != Role.None && !IsNamedByContent(role));
+    }
+
     private static bool IsScrolled(Visual visual)
     {
         for (var around = visual; around is not null; around = around.PlaceParent)
@@ -172,8 +204,7 @@ internal sealed class SnapshotBuilder
 
             if (!isInLayer && around.ScrolledBy is { } scroller)
             {
-                var viewer = GetBounds(around.Parent!);
-                bounds = RectF64.Intersect(bounds, scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top)));
+                bounds = RectF64.Intersect(bounds, GetViewport(around, scroller));
             }
 
             if (around is Layer { WindowPlace: { } place })
@@ -186,6 +217,13 @@ internal sealed class SnapshotBuilder
         }
 
         return bounds;
+    }
+
+    /// <summary>Gets the part of the window in which a visual that scrolls can be seen.</summary>
+    private static RectF64 GetViewport(Visual scrolled, Scroller scroller)
+    {
+        var viewer = GetBounds(scrolled.Parent!);
+        return scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top));
     }
 
     /// <summary>Finds what lies over a part of the window that shows a visual: a popup, or a dialog, which keeps everything behind it from being used.</summary>
@@ -489,7 +527,7 @@ internal sealed class SnapshotBuilder
         Visual? Find(Visual visual)
         {
             var isInside = GetBounds(visual).Contains(position);
-            if (!visual.IsVisible || (visual.ClipToBounds && !isInside))
+            if (!visual.IsVisible || (visual.ClipToBounds && !isInside) || (visual.ScrolledBy is { } scroller && !GetViewport(visual, scroller).Contains(position)))
             {
                 return null;
             }
