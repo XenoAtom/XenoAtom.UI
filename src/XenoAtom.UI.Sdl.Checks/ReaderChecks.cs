@@ -29,6 +29,7 @@ internal static class ReaderChecks
             new TextBlock("A line of text"))), async (run, window) =>
         {
             await using var reader = RealReader.Create(run);
+            await reader.SetListening(true);
             var elements = await ReadAll(reader, window, "Save");
             foreach (var element in elements)
             {
@@ -66,6 +67,25 @@ internal static class ReaderChecks
             await reader.SetValue(window, "Host", "three");
             await run.Until(() => host.Text == "three");
             await Until(async () => (await reader.Read(window)).Single(static element => element.Name == "Host").Value == "three");
+
+            if (reader.CanLeave)
+            {
+                var semantics = AppInspector.Get(window.Application!).Semantics;
+                await reader.GetEvents();
+                window.Announce("Everything is saved");
+                var events = new List<string>();
+                await Until(async () =>
+                {
+                    events.AddRange(await reader.GetEvents());
+                    return events.Exists(static text => text.Contains("object:announcement", StringComparison.Ordinal) && text.Contains("Everything is saved", StringComparison.Ordinal));
+                });
+
+                // The app makes no tree any more, and a new one when the reader comes back.
+                await reader.SetListening(false);
+                await run.Until(() => semantics.RunCount == 0);
+                await reader.SetListening(true);
+                await ReadAll(reader, window, "Saved");
+            }
         });
     }
 
@@ -78,6 +98,7 @@ internal static class ReaderChecks
         CheckRun.Start(options with { HasScreenReaders = true }, () => Create(new VStack(owner)), async (run, window) =>
         {
             await using var reader = RealReader.Create(run);
+            await reader.SetListening(true);
             await ReadAll(reader, window, "Menu");
             await reader.Press(window, "Menu");
             await ReadAll(reader, window, "Copy");
@@ -94,6 +115,7 @@ internal static class ReaderChecks
         CheckRun.Start(options with { HasScreenReaders = true }, () => Create(new Button("First")), async (run, window) =>
         {
             await using var reader = RealReader.Create(run);
+            await reader.SetListening(true);
             var semantics = AppInspector.Get(window.Application!).Semantics;
             await ReadAll(reader, window, "First");
             await run.Settle();
@@ -102,7 +124,7 @@ internal static class ReaderChecks
             var threads = 0;
             for (var i = 0; i < count; i++)
             {
-                var other = Create(new Button($"Second {i}"));
+                var other = Create(new Button($"Second {i}"), $"Window {i}");
                 window.Application!.Show(other);
                 await run.Until(() => run.Platform.GetFrames(other) > 0);
 
@@ -149,7 +171,7 @@ internal static class ReaderChecks
         });
     }
 
-    private static Window Create(Visual content) => new("Reader") { Width = 320, Height = 240, Content = content };
+    private static Window Create(Visual content, string title = "Reader") => new(title) { Width = 320, Height = 240, Content = content };
 
     /// <summary>Reads a window until something is in it. The first question starts to make the tree.</summary>
     private static async Task<IReadOnlyList<ReaderElement>> ReadAll(RealReader reader, Window window, string name)

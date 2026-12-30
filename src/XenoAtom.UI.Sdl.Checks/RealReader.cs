@@ -22,7 +22,7 @@ internal abstract class RealReader : IAsyncDisposable
     /// <exception cref="CheckSkippedException">Nobody can do it here.</exception>
     public static RealReader Create(CheckRun run) => !accesskit.TryLoad()
         ? throw new CheckSkippedException("There is no library of AccessKit for this system.")
-        : OperatingSystem.IsMacOS() ? new MacReader(run) : throw new CheckSkippedException("No screen reader is played on this system.");
+        : OperatingSystem.IsMacOS() ? new MacReader(run) : OperatingSystem.IsLinux() ? new LinuxReader() : throw new CheckSkippedException("No screen reader is played on this system.");
 
     /// <summary>Gets all that is in a window, in the order of a screen reader. It is empty while the app has not told it yet.</summary>
     public abstract Task<IReadOnlyList<ReaderElement>> Read(Window window);
@@ -41,6 +41,15 @@ internal abstract class RealReader : IAsyncDisposable
 
     /// <summary>Gets the name of what has the keyboard, as the system finds it.</summary>
     public abstract Task<string?> GetFocus(Window window);
+
+    /// <summary>Gets whether the system tells the app that the last reader has gone, and whether the events can be read.</summary>
+    public virtual bool CanLeave => false;
+
+    /// <summary>The reader comes or goes. On macOS, its first question says that it is there.</summary>
+    public virtual Task SetListening(bool isListening) => Task.CompletedTask;
+
+    /// <summary>Gets what the app has told by itself since the last time.</summary>
+    public virtual Task<IReadOnlyList<string>> GetEvents() => Task.FromResult<IReadOnlyList<string>>([]);
 
     public virtual ValueTask DisposeAsync() => default;
 }
