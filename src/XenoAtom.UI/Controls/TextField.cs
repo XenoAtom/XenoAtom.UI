@@ -456,7 +456,7 @@ public abstract partial class TextField : Control
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
-        if (!IsFocused && _menu is null)
+        if (!IsUsed)
         {
             Leave();
         }

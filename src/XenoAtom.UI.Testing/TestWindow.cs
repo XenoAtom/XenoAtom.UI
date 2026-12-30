@@ -83,7 +83,7 @@ public sealed class TestWindow : TestScope
     {
         // The frame that the window has got tests the whole way to it, but it has everything that the user sees.
         var target = GetTarget();
-        return _driver.HasSecret(target) ? Render(new CaptureOptions(), target) : _driver.Capture(target);
+        return _driver.Capture(target) ?? Render(new CaptureOptions(), target);
     }
 
     /// <summary>Draws a part of the window, without a GPU.</summary>

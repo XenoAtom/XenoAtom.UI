@@ -59,6 +59,9 @@ public sealed record ThemeSizes
     /// <summary>Gets the radius of a plate. Its corners have the same center as those of the window.</summary>
     public double PlateRadius => WindowRadius - Seam;
 
+    /// <summary>Gets the fonts of each text, or <see langword="null"/> for those of <see cref="ThemeFonts.Default"/>.</summary>
+    internal ThemeFonts? Fonts { get; init; }
+
     /// <summary>Gets the sizes of a density.</summary>
     /// <param name="density">The density.</param>
     /// <returns>The sizes.</returns>
@@ -122,6 +125,7 @@ public sealed record ThemeSizes
             TextKind.Inherited => new(13, 18, 400, false),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of text does not exist."),
         };
+        text = text with { Fonts = Fonts };
         return TextScale == 1
             ? text
             : text with { Size = text.Size * TextScale, LineHeight = Math.Round(text.LineHeight * TextScale), LetterSpacing = text.LetterSpacing * TextScale };

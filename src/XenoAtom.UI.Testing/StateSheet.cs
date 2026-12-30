@@ -85,9 +85,17 @@ public static class StateSheet
         var app = new TestApplication(
             () => new Window("Sheet") { Width = 1000, Height = 800, Content = new HStack(new VStack(control) { Id = ControlId }) { Padding = new InsetsF64(40) } },
             new TestOptions { Scale = scale, Threads = TestThreads.One, RecordFolder = null });
-        app.Application.Use(theme).Use(skin);
-        app.Turn();
-        return app;
+        try
+        {
+            app.Application.Use(theme).Use(skin);
+            app.Turn();
+            return app;
+        }
+        catch
+        {
+            app.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Puts pictures into columns and rows. The background of a row is the one of its text.</summary>

@@ -317,7 +317,8 @@ public readonly ref struct DrawContext
         }
     }
 
-    private PointF64 PlaceText(ReadOnlySpan<TextLine> lines, PointF64 position)
+    /// <summary>Gets where a text goes in the <see cref="Recorder"/>, with its first line on a whole pixel.</summary>
+    internal PointF64 PlaceText(ReadOnlySpan<TextLine> lines, PointF64 position)
     {
         var scale = _visual.Window!.Scale;
         var y = _offset.Y + position.Y;

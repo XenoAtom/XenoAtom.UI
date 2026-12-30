@@ -76,7 +76,7 @@ var side = new VStack(search, files).FocusScope(FocusScope.Pane);
 - **A control that goes** or is hidden gives the keyboard to its neighbor, before the next frame: to the one after it, else to the one before it, in the same group or pane. When nobody is left there, keys go to the group or pane, and Tab goes on from there.
 - **A disabled control** keeps the keyboard, but gets no keys. So a button that is off while it works has it again afterwards.
 - **The ring** around the control is there after a key such as Tab, not after a click, and not after a shortcut such as Ctrl+S.
-- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it. [Text input](text.md) has the rest.
+- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it. [Text](text.md) has the rest.
 
 ## Commands
 

@@ -54,6 +54,20 @@ Code names a color by its role, such as `ThemeColor.Accent`, and the theme gives
 
 `TextScale` makes each text larger, up to 200 %, for people who need it. Controls and icons grow with their text, and the space around them stays.
 
+## Fonts
+
+The framework brings [Recursive](https://www.recursive.design), a family with a voice for text and one for numbers and code. Characters that it does not have, such as Japanese or an emoji, come from the fonts of the system. A theme can have others:
+
+```csharp
+var fonts = new ThemeFonts { Text = "Inter", Collection = FontCollection.FromFolder("fonts") };
+app.Use(Theme.Nocturne with { Fonts = fonts });
+```
+
+- **`Text` and `Mono`** are the families of the two voices. A family that is not there is Recursive again, because each computer has other fonts.
+- **`Collection`** has the fonts that the app brings. They are searched before those of the system, for families and for missing characters.
+- **Digits** all have the same width, so a number that changes does not move. For this, a font of yours needs the feature `tnum`, as most have.
+- **The first character from the system** can take some tenths of a second on a computer with many fonts, because the names of all are read then. An app that always needs one can call `FontCollection.System.GetFamilyNames()` on another thread at its start.
+
 ## Renderers
 
 A renderer is one class with one method:

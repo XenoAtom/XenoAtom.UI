@@ -66,6 +66,12 @@ internal sealed class Scene
     /// </summary>
     public HashSet<int>? AroundSecrets { get; set; }
 
+    /// <summary>Gets or sets whether what blinks or breathes is as bright as it gets. Only a copy for a comparison of two pictures has it.</summary>
+    public bool RestsPulses { get; set; }
+
+    /// <summary>Gets or sets whether something of a secret can be seen in this scene. Only a test asks, and otherwise nobody sets it.</summary>
+    public bool HasSecret { get; set; }
+
     /// <summary>
     /// Gets when a pulse changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
     /// </summary>
@@ -96,7 +102,7 @@ internal sealed class Scene
         _places.Clear();
         _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
-        (Covered, AroundSecrets) = (null, null);
+        (Covered, AroundSecrets, HasSecret) = (null, null, false);
         _clips.Clear();
         _open.Clear();
         Background = background;
@@ -518,7 +524,7 @@ internal sealed class Scene
                 bottom = Get(group, MovingParts.Bottom, bottom, ref index, ref moves);
             }
 
-            if (group.Pulse != 0)
+            if (group.Pulse != 0 && !RestsPulses)
             {
                 var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
                 opacity *= pulse.GetValue(clock.Time, tempo).Opacity;

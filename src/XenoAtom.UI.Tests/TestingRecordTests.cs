@@ -72,6 +72,31 @@ public sealed class TestingRecordTests
     }
 
     [TestMethod]
+    public void AnAppInACatch_IsNoFailure()
+    {
+        try
+        {
+            throw new NotSupportedException();
+        }
+        catch (NotSupportedException)
+        {
+            using var app = Show(new Button("Go"));
+            app.Find(Role.Button).Click();
+        }
+
+        Assert.IsEmpty(Directory.GetFileSystemEntries(_folder));
+    }
+
+    [TestMethod]
+    public void AFailureOfTheWindowThread_ThatOnlyTheEndSees_LeavesARecord()
+    {
+        var app = Show(new Button("Go"), TestThreads.Two);
+        app.Platform.Do(static () => throw new NotSupportedException());
+        Assert.ThrowsExactly<NotSupportedException>(app.Dispose);
+        Assert.Contains("Button \"Go\"", Read(FindRecord(), "tree.txt"));
+    }
+
+    [TestMethod]
     public void ARecord_HasNoSecret()
     {
         const string secret = "hunter2";

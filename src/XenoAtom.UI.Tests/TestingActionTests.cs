@@ -268,6 +268,32 @@ public sealed class TestingActionTests
         };
     }
 
+    [TestMethod]
+    public void AKeyThatMovesTheKeyboard_LeavesItsCharacterOut()
+    {
+        // A field for one digit goes to the button after it.
+        var button = new Button("Next");
+        var field = new TextBox { Name = "Digit" };
+        field.OnPreviewKeyDown((_, ref _) => button.Focus());
+        using var app = TestApplication.Show(new VStack(field, button));
+        field.Focus();
+        app.Type("a");
+        Assert.AreSame(button, app.Window.FocusedVisual);
+        Assert.AreEqual("", field.Text);
+        Assert.Contains("Nobody can write now", Assert.ThrowsExactly<TestFailedException>(() => app.Type("b")).Message);
+    }
+
+    [TestMethod]
+    public void AKeyThatClosesTheWindow_EndsTheText()
+    {
+        var field = new TextBox { Name = "Digit" };
+        field.OnPreviewKeyDown(static (sender, ref _) => sender.Window!.Close());
+        using var app = TestApplication.Show(field);
+        field.Focus();
+        app.Type("a");
+        Assert.IsFalse(app.IsRunning);
+    }
+
     /// <summary>Takes the pointer and writes down what it did.</summary>
     private sealed class Pad : Visual
     {

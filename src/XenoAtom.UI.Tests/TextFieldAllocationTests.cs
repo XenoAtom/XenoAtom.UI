@@ -53,19 +53,19 @@ public sealed class TextFieldAllocationTests
     }
 
     [TestMethod]
-    public void APointerThatSelects_AllocatesOnlyWithTheNextLetter()
+    public void APointerThatSelects_AllocatesNothing()
     {
         var field = Create(isSecret: false);
         using var app = TextFieldTests.Start(field, s_options);
         TextFieldKeyTests.Press(app, new PointF64(20, 14));
         var x = 30;
 
-        // Each time the selection reaches the next letter, about 43 KB come for a text of 1,900 characters. It has to become 0, see plan 7.
-        Assert.IsLessThan(60_000L, app.Allocations(() =>
+        // The picture of a field with a state is large here. The memory of small ones would grow for it each time.
+        AssertNoAllocation(app, () =>
         {
             x += x < 90 ? 1 : -60;
             app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(x, 14), HeldButtons = PointerButtons.Left });
-        }));
+        });
         app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(90, 14), HeldButtons = PointerButtons.Left });
         Assert.IsGreaterThan(1, field.Editor.Selection.Length);
     }

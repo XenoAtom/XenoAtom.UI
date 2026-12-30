@@ -16,4 +16,7 @@ public readonly record struct ThemeText(double Size, double LineHeight, int Weig
 
     /// <summary>Gets whether the text is written in capitals.</summary>
     public bool IsCapitals { get; init; }
+
+    /// <summary>Gets the fonts, or <see langword="null"/> for those of <see cref="ThemeFonts.Default"/>.</summary>
+    public ThemeFonts? Fonts { get; init; }
 }

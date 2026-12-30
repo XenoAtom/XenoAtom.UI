@@ -23,7 +23,16 @@ public abstract partial class TextField
 
     private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
 
-    internal override void OnFocusGot() => GetEditCommands();
+    /// <summary>Gets whether somebody is at this field: it has the keyboard, or its menu has it for a while. It is not observed.</summary>
+    internal bool IsUsed => Bind.IsFocused.Peek() || _menu is not null;
+
+    internal override void OnFocusGot()
+    {
+        GetEditCommands();
+
+        // The caret of a long text can be far from its start, which was seen until now.
+        _view.InvalidateArrange();
+    }
 
     /// <summary>Shows the menu of the field, except when the app has a handler of its own here.</summary>
     private static void OpenMenu(object? sender, ContextRequestedEventArgs e)
@@ -68,7 +77,7 @@ public abstract partial class TextField
     private void OnMenuClosed()
     {
         _menu = null;
-        if (!IsFocused)
+        if (!IsUsed)
         {
             Leave();
         }
@@ -135,7 +144,8 @@ public abstract partial class TextField
         PrepareCommand();
         if (CanEdit && !Editor.IsSecret && !Editor.Selection.IsEmpty)
         {
-            PutIntoClipboard(Editor.GetSelectedText());
+            // Undo brings it back when the system does not take it.
+            ClipboardWriter.Write(Clipboard, Editor.GetSelectedText());
             Edit(Editor.Delete(CaretMove.Left, GetTime()));
         }
     }
@@ -145,7 +155,7 @@ public abstract partial class TextField
         PrepareCommand();
         if (!Editor.IsSecret && !Editor.Selection.IsEmpty)
         {
-            PutIntoClipboard(Editor.GetSelectedText());
+            ClipboardWriter.Write(Clipboard, Editor.GetSelectedText());
         }
     }
 
@@ -184,22 +194,6 @@ public abstract partial class TextField
         finally
         {
             Editor.Remove(mark);
-        }
-    }
-
-    // See Paste.
-    private async void PutIntoClipboard(string text)
-    {
-        if (Clipboard is { } clipboard)
-        {
-            try
-            {
-                await clipboard.SetTextAsync(text);
-            }
-            catch (InvalidOperationException)
-            {
-                // The system does not take it. Undo brings back what was cut.
-            }
         }
     }
 

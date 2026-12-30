@@ -78,7 +78,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 VerifySecret();
                 break;
             case ContractCheck.Random:
-                TestApplication.Explore(() => CreateWindow(new ActionProbe()), seed: 1, actions: 400, options.Application with { RecordFolder = null });
+                Explorer.Run(() => CreateWindow(new ActionProbe()), options.Application with { RecordFolder = null }, seed: 1, count: 400, options.Has(ContractCheck.FocusIsSeen));
                 break;
         }
     }
@@ -87,6 +87,14 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     {
         using var stage = Open();
         var node = stage.Node;
+        if (FindSilentUser(stage) is { } silent)
+        {
+            // All other checks ask what it can do, so this comes first.
+            throw new TestFailedException(silent == stage.Control || node.Role == Role.None
+                ? $"The pointer can use it, and it has no role or no action for a screen reader, and for these checks. Override Describe of {silent}."
+                : $"The pointer can use {silent} in it, and a screen reader cannot. Override its Describe.");
+        }
+
         if (node.Role == Role.None)
         {
             Expect(!stage.Control.IsFocusable, "It can have the keyboard, and has no role: a screen reader says nothing. Override Describe.");
@@ -100,7 +108,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Role.Button or Role.Link or Role.MenuItem => (SemanticActions.Press, false, false),
             Role.ToggleButton or Role.CheckBox or Role.Switch => (SemanticActions.Toggle, true, false),
             Role.RadioButton or Role.Tab => (SemanticActions.Select, false, false),
-            Role.TextBox or Role.PasswordBox or Role.SearchBox => (SemanticActions.SetValue, false, false),
+            Role.TextBox or Role.PasswordBox or Role.SearchBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.SetValue : SemanticActions.None, false, false),
             Role.Slider or Role.NumberBox => (SemanticActions.Increase | SemanticActions.Decrease, false, true),
             Role.Meter => (SemanticActions.None, false, true),
             _ => (SemanticActions.None, false, false),
@@ -108,6 +116,38 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         Expect((node.Actions & actions) == actions, $"The role {node.Role} needs the actions {actions}, and it has {node.Actions}.");
         Expect(!hasToggle || node.Toggle != SemanticToggle.None, $"The role {node.Role} has to say whether it is on.");
         Expect(!hasRange || node.Range is not null, $"The role {node.Role} has to say its number and its range.");
+        Expect(node.Role != Role.PasswordBox || node.IsSecret, "A PasswordBox has to say that it is a secret. Set IsSecret in Describe.");
+    }
+
+    /// <summary>Presses at the center, and finds a visual that uses this and tells nobody what it can do.</summary>
+    private static Visual? FindSilentUser(Stage stage)
+    {
+        if (!stage.CanSee)
+        {
+            return null;
+        }
+
+        var app = stage.App;
+        app.MovePointer(stage.Center);
+        var over = app.Inspector.GetVisual(((ITestDriver)app).GetPointerTarget(app.Inspector.GetNode(app.Window)));
+        var acted = stage.Probe.Count;
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = stage.Center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = stage.Center, Button = PointerButton.Left });
+        if (over is null || !stage.Holder.IsSelfOrAround(over) || (stage.HasHeardPress && stage.Probe.Count == acted))
+        {
+            return null;
+        }
+
+        for (var visual = over; visual is not null && visual != stage.Holder; visual = visual.Parent)
+        {
+            var semantics = SnapshotBuilder.Describe(visual);
+            if ((semantics.Actions & Uses) != 0 || (semantics.Role != Role.None && (semantics.States & (SemanticStates.ReadOnly | SemanticStates.Disabled)) != 0))
+            {
+                return null;
+            }
+        }
+
+        return over;
     }
 
     private void VerifyTab()
@@ -209,42 +249,48 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         if ((actions & SemanticActions.Toggle) != 0)
         {
-            ExpectOther("A click", () => stage.Subject.Click());
+            ExpectOther("a click", () => stage.Subject.Click());
             ExpectOther("Toggle of a screen reader", () => stage.Subject.Toggle());
             Expect(stage.FocusByTab(), "No key can turn it on or off, because it cannot have the keyboard.");
             ExpectOther("Space", () => app.PressKey(Key.Space));
-            ExpectOther("Space, held down,", () =>
-            {
-                Send(InputEventKind.KeyDown, Key.Space, isRepeat: false);
-                Send(InputEventKind.KeyDown, Key.Space, isRepeat: true);
-                Send(InputEventKind.KeyUp, Key.Space, isRepeat: false);
-            });
+
+            // It can have three states, so a second turn does not always come back to the first one.
+            Send(InputEventKind.KeyDown, Key.Space, isRepeat: false);
+            var held = stage.Node.Toggle;
+            Send(InputEventKind.KeyDown, Key.Space, isRepeat: true);
+            Expect(stage.Node.Toggle == held, "Space, held down, turns it on and off again and again. Leave out a key with IsRepeat.");
+            Send(InputEventKind.KeyUp, Key.Space, isRepeat: false);
         }
 
-        if ((actions & SemanticActions.Increase) != 0 && stage.Node.Range is { } range)
+        if ((actions & SemanticActions.Increase) != 0 && stage.Node.Range is not null)
         {
             Expect(stage.FocusByTab(), "No key can change it, because it cannot have the keyboard.");
 
-            // From the middle on there is room on both sides.
-            while (stage.Node.Range is { } now && now.Value < (range.Minimum + range.Maximum) / 2 && Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, SemanticActions.Increase, value: null)) > 0)
-            {
-            }
-
-            var step = Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, SemanticActions.Increase, value: null));
-            Expect(step > 0, "Increase of a screen reader does not make its number larger.");
-            Expect(Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, SemanticActions.Decrease, value: null)) < 0, "Decrease of a screen reader does not make its number smaller.");
+            // It can begin at one of its ends, and there is room on the other side then.
+            Do(SemanticActions.Decrease);
+            Do(SemanticActions.Increase);
+            var down = Do(SemanticActions.Decrease);
+            var up = Do(SemanticActions.Increase);
+            Expect(up > 0, "Increase of a screen reader does not make its number larger.");
+            Expect(down < 0, "Decrease of a screen reader does not make its number smaller.");
+            Do(SemanticActions.Decrease);
             Expect(Change(() => app.PressKey(Key.Up)) > 0, "The arrow up does not make its number larger.");
             Expect(Change(() => app.PressKey(Key.Down)) < 0, "The arrow down does not make its number smaller.");
         }
 
-        if ((actions & SemanticActions.SetValue) != 0 && stage.FocusByTab() && app.TextInput is not null)
+        if (stage.Node is { Role: Role.TextBox or Role.PasswordBox or Role.SearchBox } field && (field.States & SemanticStates.ReadOnly) == 0)
         {
+            Expect(stage.FocusByTab() && app.TextInput is not null, $"The role {field.Role} takes no text from the keyboard.");
             Expect(app.Window.FocusedVisual!.IsTextTarget, "It takes text, and the arrows and letters go to groups and commands around it. Override IsTextTarget.");
+
+            // One character, because it can have a limit.
             stage.Subject.Fill("");
             app.Type("7");
-            Expect(stage.Node.Value?.Length == 1, $"After the key 7 its value is \"{stage.Node.Value}\".");
-            stage.Subject.Fill("42");
-            Expect(stage.Node.Value?.Length == 2, $"After a screen reader has set 42, its value is \"{stage.Node.Value}\".");
+            Expect(stage.Node.Value?.Length == 1, $"After the key 7 its value has {stage.Node.Value?.Length ?? 0} characters.");
+            stage.Subject.Fill("");
+            Expect(string.IsNullOrEmpty(stage.Node.Value), "After a screen reader has removed the text, it still has one.");
+            stage.Subject.Fill("8");
+            Expect(stage.Node.Value?.Length == 1, $"After a screen reader has set 8, its value has {stage.Node.Value?.Length ?? 0} characters.");
         }
 
         if ((actions & SemanticActions.Expand) != 0)
@@ -266,10 +312,13 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         void ExpectOther(string what, Action act)
         {
-            var before = stage.Node.Toggle;
+            var (toggle, count) = (stage.Node.Toggle, probe.Count);
             act();
-            Expect(stage.Node.Toggle != before, $"{what} does not turn it on or off.");
+            Expect(!hasProbe || probe.Count == count + 1, $"After {what} it has acted {probe.Count - count} times, and not once.");
+            Expect(stage.Node.Toggle != toggle, $"After {what} it is not turned on or off.");
         }
+
+        double Do(SemanticActions action) => Change(() => ((ITestDriver)app).Perform(stage.Subject.Target, action, value: null));
 
         double Change(Action act)
         {
@@ -333,11 +382,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         stage.App.PressKey(Key.Space);
         stage.App.PressKey(Key.Up);
         stage.Subject.Click();
-        foreach (var action in new[] { SemanticActions.Press, SemanticActions.Toggle, SemanticActions.Increase })
+        foreach (var action in Enum.GetValues<SemanticActions>())
         {
-            if ((before.Actions & action) != 0)
+            if ((before.Actions & Uses & action) != 0)
             {
-                Expect(!((ITestDriver)stage.App).Perform(before.Target, action, value: null), $"It does {action} for a screen reader although it is disabled.");
+                Expect(!((ITestDriver)stage.App).Perform(before.Target, action, action == SemanticActions.SetValue ? "7" : null), $"It does {action} for a screen reader although it is disabled.");
             }
         }
 
@@ -349,7 +398,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     private void VerifyWhoActs()
     {
         using var stage = Open();
-        if ((stage.Node.Actions & SemanticActions.Press) == 0 || !stage.CanCount || !stage.CanSee)
+        var action = stage.Node.Actions & (SemanticActions.Press | SemanticActions.Toggle);
+        if (action == 0 || !stage.CanCount || !stage.CanSee)
         {
             return;
         }
@@ -361,11 +411,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         }
 
         Expect(!isFromProgram, "After a click of a person its event says that a program has acted.");
-        stage.Subject.Press();
-        Expect(stage.Probe.IsFromProgram == true, "After Press of a program its event says that a person has acted.");
+        ((ITestDriver)stage.App).Perform(stage.Subject.Target, (action & SemanticActions.Press) != 0 ? SemanticActions.Press : SemanticActions.Toggle, value: null);
+        Expect(stage.Probe.IsFromProgram == true, "After the action of a program its event says that a person has acted.");
         if (stage.FocusByTab())
         {
-            stage.App.PressKey(Key.Enter);
+            stage.App.PressKey(Key.Space);
             Expect(stage.Probe.IsFromProgram == false, "After a key of a person its event says that a program has acted.");
         }
     }
@@ -388,33 +438,40 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     {
         using var stage = Open();
         stage.App.FinishMotion();
-        var (size, places) = (stage.Control.Size, GetPlaces(stage.Control));
+        var (size, places) = (stage.Control.Size, GetPlaces(stage.Control, isRightToLeft: false));
         stage.App.Window.FlowDirection = FlowDirection.RightToLeft;
         stage.App.Turn();
         stage.App.FinishMotion();
         Expect(IsNear(stage.Control.Size, size), Invariant($"It is {size} large from left to right, and {stage.Control.Size} from right to left."));
-        var mirrored = GetPlaces(stage.Control);
-        for (var i = 0; i < places.Count && i < mirrored.Count; i++)
+        var mirrored = GetPlaces(stage.Control, isRightToLeft: true);
+        foreach (var (visual, place) in places)
         {
-            var (visual, place) = places[i];
-            var expected = size.Width - place.Right;
-            Expect(
-                Math.Abs(mirrored[i].Place.Left - expected) <= 1,
-                Invariant($"{visual} in it is at {place.Left:0.##} from left to right, so it has to be at {expected:0.##} from right to left. It is at {mirrored[i].Place.Left:0.##}."));
+            if (mirrored.TryGetValue(visual, out var now))
+            {
+                Expect(
+                    Math.Abs(now.Left - place.Right) <= 1,
+                    Invariant($"{visual} in it is at {place.Left:0.##} from left to right, so it has to be at {place.Right:0.##} from right to left. It is at {now.Left:0.##}."));
+            }
         }
 
-        static List<(Visual Visual, RectF64 Place)> GetPlaces(Visual control)
+        // The room at the left and at the right of each visual, in the one around it. A part that always goes from left to right is not mirrored.
+        static Dictionary<Visual, (double Left, double Right)> GetPlaces(Visual control, bool isRightToLeft)
         {
-            var places = new List<(Visual, RectF64)>();
-            foreach (var child in control.UntrackedChildren)
+            var places = new Dictionary<Visual, (double, double)>();
+            Visit(control);
+            return places;
+
+            void Visit(Visual around)
             {
-                if (child.IsVisible)
+                foreach (var child in around.UntrackedChildren)
                 {
-                    places.Add((child, new RectF64(child.Position, child.Size)));
+                    if (child.IsVisible && around.IsRightToLeft == isRightToLeft)
+                    {
+                        places.Add(child, (child.Position.X, around.Size.Width - child.Position.X - child.Size.Width));
+                        Visit(child);
+                    }
                 }
             }
-
-            return places;
         }
     }
 
@@ -489,6 +546,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
     private void VerifyAllocations()
     {
+        // Two pictures read where the keyboard is when it goes from one to the other, and a value with a second reader needs a list for them. It goes with the
+        // last reader, see the doc of XenoAtom.Reactive about performance.
+        const int bytesPerReaderList = 64;
         using var stage = Open();
         var app = stage.App;
         if (stage.CanSee)
@@ -506,22 +566,23 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             });
         }
 
+        // From its neighbor, so that the keyboard comes to it each time.
+        stage.Before.Focus();
         ExpectNone("Tab through it", () =>
         {
             app.PressKey(Key.Tab);
             app.PressKey(Key.Tab, KeyModifiers.Shift);
-        });
+        }, bytesPerReaderList);
         if (options.Change is { } change)
         {
             var control = stage.Control;
-            ExpectNone("A new value", () =>
-            {
-                change(control);
-                app.Turn();
-            });
+
+            // What the property itself allocates counts too.
+            Action set = () => change(control);
+            ExpectNone("A new value", () => app.Run(set));
         }
 
-        void ExpectNone(string what, Action action)
+        void ExpectNone(string what, Action action, int allowed = 0)
         {
             // Who hears of an action gets an object that says what has happened.
             const int bytesPerEvent = 64;
@@ -529,7 +590,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             action();
             var events = stage.Probe.Count - before;
             var bytes = app.Allocations(action);
-            Expect(bytes <= events * bytesPerEvent, Invariant($"{what} allocates {bytes} bytes. Set ConcurrentGarbageCollection and TieredCompilation of the test project to false before you look for them."));
+            Expect(bytes <= allowed + (events * bytesPerEvent), Invariant($"{what} allocates {bytes} bytes. Set ConcurrentGarbageCollection and TieredCompilation of the test project to false before you look for them."));
         }
     }
 
@@ -550,11 +611,13 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = new PointF64(1, 1), Button = PointerButton.Left });
         app.LeavePointer();
         app.FinishMotion();
+        const string timerRuns = "It is gone, and its timer still runs. Stop it in OnDetached.";
+        Expect(app.Application.Timers.IsEmpty, timerRuns);
 
-        // A timer that repeats comes again and again.
+        // It can also have one of the clock. Those of the window system end by then, and one that repeats does not.
         app.Advance(TimeSpan.FromSeconds(30));
+        Expect(app.NextTimer is null, timerRuns);
         Expect(app.Platform.NextFrame is null, "It is gone, and the window still draws one frame after the other.");
-        Expect(app.NextTimer is null, "It is gone, and its timer still runs. Stop it in OnDetached.");
         app.ExpectCollected(gone);
     }
 
@@ -588,8 +651,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             }
         }
 
+        app.LeavePointer();
         app.FinishMotion();
-        var before = app.Find(HolderId).GetTree();
+        var (before, picture) = (app.Find(HolderId).GetTree(), Draw());
         app.Run(() => Expect(HotReload.Reload(app.Application), "Hot reload has not run."));
         app.FinishMotion();
         if (isSecret)
@@ -601,6 +665,12 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         var after = app.Find(HolderId).GetTree();
         Expect(before == after, $"Hot reload loses what a person has changed. Override OnReloaded. Before:\n{before}\nAfter:\n{after}");
+
+        // Not everything that a person sees is told to a screen reader, such as how far something is scrolled.
+        var comparison = BitmapComparison.Compare(picture, Draw(), tolerance: 1);
+        Expect(comparison.IsEqual, $"After hot reload it looks another way, so it has lost something that a person has changed. Override OnReloaded. {comparison}");
+
+        Bitmap Draw() => app.Inspector.Render(new PictureRequest { ShowSecrets = true, RestsPulses = true }).Bitmap!;
     }
 
     private void VerifySecret()
@@ -617,6 +687,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         if (stage.FocusByTab() && app.TextInput is not null)
         {
             app.Type(secret);
+            ExpectHidden("The text for an input method", app.TextInput?.TextAround ?? "");
         }
 
         if ((stage.Node.Actions & SemanticActions.SetValue) != 0)
@@ -696,6 +767,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 Heard = e.Key;
                 e.IsHandled |= TakesKeys;
             });
+            Holder.OnPointerPressed((_, ref _) => HasHeardPress = true);
             Subject = GetSubject(app);
         }
 
@@ -720,6 +792,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         /// <summary>Gets or sets the last key that the control has not used.</summary>
         public Key? Heard { get; set; }
+
+        /// <summary>Gets whether a press was not used by the control.</summary>
+        public bool HasHeardPress { get; private set; }
 
         public bool CanCount => _hasProbe || _control is Button;
 

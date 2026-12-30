@@ -131,6 +131,9 @@ public sealed class AppInspector
         return (AppInspector)(application.Inspector ??= new AppInspector(application));
     }
 
+    /// <summary>Gets the bytes that the copies of the scenes for pictures have allocated. They are none of the app.</summary>
+    internal long AllocatedForScenes { get; private set; }
+
     /// <summary>Gets the value by which the outside knows a visual.</summary>
     /// <param name="visual">The visual.</param>
     /// <returns>The value, or none when the visual is not in a window of this application.</returns>
@@ -645,8 +648,9 @@ public sealed class AppInspector
     }
 
     /// <summary>Keeps a scene that was just made.</summary>
-    private static void KeepScene(Window window, Scene scene)
+    private void KeepScene(Window window, Scene scene)
     {
+        var before = GC.GetAllocatedBytesForCurrentThread();
         var copy = window.LastScene ?? new Scene();
         var aroundSecrets = copy.AroundSecrets;
         window.LastScene = null;
@@ -663,6 +667,8 @@ public sealed class AppInspector
             // exception.
             copy.Reset(default, default, 0, 0);
         }
+
+        AllocatedForScenes += GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     /// <summary>Makes a copy of the last scene afterwards, from what the visuals have recorded.</summary>

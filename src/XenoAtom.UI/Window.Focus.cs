@@ -110,6 +110,8 @@ public partial class Window
     private bool CanFocus(Visual visual) => visual.IsFocusable && !visual.IsMadeByRenderer && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible
         && ReferenceEquals(visual.Window, this) && !visual.IsLeaving && !IsBehindModalLayer(visual);
 
+    private bool CanStopAt(Visual visual) => visual.IsFocusStop && CanFocus(visual);
+
     private (Visual Parent, int Index)? GetFocusPlace()
         => _focusPlace is var (parent, index) && ReferenceEquals(parent.Window, this) && !IsBehindModalLayer(parent) ? (parent, Math.Min(index, parent.UntrackedChildren.Length)) : null;
 
@@ -146,7 +148,7 @@ public partial class Window
         var children = parent.UntrackedChildren;
         for (var next = index < children.Length ? children[index] : GetNext(parent, scope, skipsChildren: true); next is not null; next = GetNext(next, scope))
         {
-            if (CanFocus(next))
+            if (CanStopAt(next))
             {
                 return SetFocus(next);
             }
@@ -154,7 +156,7 @@ public partial class Window
 
         for (var previous = index > 0 ? GetLast(children[index - 1]) : parent; previous is not null; previous = GetPrevious(previous, scope))
         {
-            if (CanFocus(previous))
+            if (CanStopAt(previous))
             {
                 return SetFocus(previous);
             }
@@ -233,7 +235,7 @@ public partial class Window
         {
             var group = FindGroup(visual, root);
             visual = group ?? visual;
-            if (!isStart && (group is not null ? FindIn(group) : CanFocus(visual) ? visual : null) is { } stop)
+            if (!isStart && (group is not null ? FindIn(group) : CanStopAt(visual) ? visual : null) is { } stop)
             {
                 if (SetFocus(stop))
                 {
@@ -266,7 +268,7 @@ public partial class Window
 
         for (var visual = scope; visual is not null; visual = GetNext(visual, scope))
         {
-            if (CanFocus(visual))
+            if (CanStopAt(visual))
             {
                 return visual;
             }
@@ -313,7 +315,7 @@ public partial class Window
         var (best, bestScore) = ((Visual?)null, double.PositiveInfinity);
         for (var visual = group; visual is not null; visual = GetNext(visual, group))
         {
-            if (!ReferenceEquals(visual, focused) && CanFocus(visual))
+            if (!ReferenceEquals(visual, focused) && CanStopAt(visual))
             {
                 var score = key switch
                 {

@@ -32,6 +32,7 @@ public sealed class ExploreControlsTests
     private static Window CreateWindow()
     {
         var count = new State<int>(0);
+        var port = new State<int>(5432);
         var isOpen = new State<bool>(false);
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
@@ -59,9 +60,10 @@ public sealed class ExploreControlsTests
             Content = new ScrollViewer(new VStack(
                 new HStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
-                new TextBox { Name = "Host" },
+                new TextBox { Name = "Host", IsClearable = true },
+                TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new PasswordBox { Name = "Password" },
-                new TextBlock(() => $"Count {count.Value}"),
+                new TextBlock(() => $"Count {count.Value}") { IsSelectable = true },
                 log,
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {

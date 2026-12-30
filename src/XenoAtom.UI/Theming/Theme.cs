@@ -5,7 +5,7 @@
 namespace XenoAtom.UI;
 
 /// <summary>
-/// Colors by role, sizes and a tempo. It knows no control: a renderer asks for <see cref="ThemeColor.Accent"/>, and not for the color of a button.
+/// Colors by role, sizes, fonts and a tempo. It knows no control: a renderer asks for <see cref="ThemeColor.Accent"/>, and not for the color of a button.
 /// </summary>
 /// <remarks>
 /// <code>
@@ -45,11 +45,7 @@ public sealed record Theme
     public Density Density
     {
         get;
-        init
-        {
-            field = value;
-            Sizes = ThemeSizes.Get(value, TextScale);
-        }
+        init => (field, Sizes) = (value, CreateSizes(value, TextScale, Fonts));
     } = Density.Regular;
 
     /// <summary>
@@ -62,9 +58,21 @@ public sealed record Theme
         init
         {
             field = value is >= .5 and <= 3 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The scale of the text is from 0.5 to 3.");
-            Sizes = ThemeSizes.Get(Density, value);
+            Sizes = CreateSizes(Density, value, Fonts);
         }
     } = 1;
+
+    /// <summary>Gets the fonts. By default <see cref="ThemeFonts.Default"/>.</summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public ThemeFonts Fonts
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            (field, Sizes) = (value, CreateSizes(Density, TextScale, value));
+        }
+    } = ThemeFonts.Default;
 
     /// <summary>Gets the beats per minute that all motions follow.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a positive number.</exception>
@@ -74,7 +82,7 @@ public sealed record Theme
         init => field = value > 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A tempo is a positive number.");
     } = 120;
 
-    /// <summary>Gets the sizes of <see cref="Density"/>, with texts of <see cref="TextScale"/>.</summary>
+    /// <summary>Gets the sizes of <see cref="Density"/>, with texts of <see cref="TextScale"/> and the <see cref="Fonts"/>.</summary>
     public ThemeSizes Sizes { get; private init; } = ThemeSizes.Get(Density.Regular);
 
     /// <summary>
@@ -214,4 +222,10 @@ public sealed record Theme
     }
 
     private Shadow Shade(double dark, double light) => new() { Color = Colors[ColorRole.Shade].WithAlpha(Mode == ThemeMode.Dark ? dark : light) };
+
+    private static ThemeSizes CreateSizes(Density density, double textScale, ThemeFonts fonts)
+    {
+        var sizes = ThemeSizes.Get(density, textScale);
+        return fonts == ThemeFonts.Default ? sizes : sizes with { Fonts = fonts };
+    }
 }
