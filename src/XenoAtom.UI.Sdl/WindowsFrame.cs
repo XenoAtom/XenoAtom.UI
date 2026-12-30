@@ -21,7 +21,8 @@ internal sealed partial class WindowsFrame : IDisposable
 {
     internal const uint NcHitTest = 0x0084, NcMouseMove = 0x00A0, NcLeftDown = 0x00A1, NcLeftUp = 0x00A2, NcLeftDoubleClick = 0x00A3, NcMouseLeave = 0x02A2, MouseMove = 0x0200, MouseLeave = 0x02A3;
     internal const nint Caption = 2, MaximizeButton = 9;
-    private const uint NcCalcSize = 0x0083, SysCommand = 0x0112;
+    private const uint NcCalcSize = 0x0083, SysCommand = 0x0112, RightDown = 0x0204, RightUp = 0x0205, StyleChanging = 0x007C;
+    private const int Style = -16;
     private const nint KeyMenu = 0xF100;
     private const int WindowProcedure = -4;
     private const uint TrackLeave = 0x0002, TrackNonClient = 0x0010;
@@ -42,7 +43,7 @@ internal sealed partial class WindowsFrame : IDisposable
         _procedure = Handle;
         _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window.NativeWindow), SDL.Props.WindowWin32HWNDPointer, 0);
         _next = SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
-        AskForEdges();
+        AskForEdges(isFullScreen: false);
     }
 
     internal delegate nint Procedure(nint window, uint message, nint wide, nint @long);
@@ -79,25 +80,53 @@ internal sealed partial class WindowsFrame : IDisposable
     /// <summary>
     /// Asks for the shadow, the thin border and the round corners. Windows draws them only around a frame, so one row of it goes below the picture, where nobody sees it.
     /// </summary>
-    public void AskForEdges()
+    /// <param name="isFullScreen">Whether the window fills the display. Then it has none of them.</param>
+    public void AskForEdges(bool isFullScreen)
     {
         const uint CornerPreference = 33;
-        const int Round = 2;
+        const int Plain = 1, Round = 2;
 
         // Windows 10 has no round corners, and says no. Then the window is as all others there.
-        var (margins, corners) = (new Margins { Top = 1 }, Round);
+        var (margins, corners) = (new Margins { Top = isFullScreen ? 0 : 1 }, isFullScreen ? Plain : Round);
         DwmExtendFrameIntoClientArea(_native, in margins);
         DwmSetWindowAttribute(_native, CornerPreference, in corners, sizeof(int));
     }
 
-    public void Dispose()
+    /// <summary>Gets where the right button went down or up last, in the content.</summary>
+    public (float X, float Y) RightPlace { get; private set; }
+
+    /// <summary>Takes from Windows the ways to make the window large or small that the application does not want: two clicks, Windows + Up, the menu of the window.</summary>
+    public void UpdateStyle()
     {
-        if (!_isDisposed)
+        var style = (uint)GetWindowLongW(_native, Style);
+        if (GetStyle(style, _window.CanBeLarge, _window.CanBeSmall) is var wanted && wanted != style)
         {
-            _isDisposed = true;
-            SetProcedure(_native, _next);
+            SetWindowLongW(_native, Style, (int)wanted);
         }
     }
+
+    /// <summary>Finds the style that a window can have. SDL makes one from the state of the window, and does not know what the application wants.</summary>
+    /// <param name="style">The style that somebody wants.</param>
+    /// <param name="canBeLarge">Whether the window can fill the display.</param>
+    /// <param name="canBeSmall">Whether it can be minimized.</param>
+    internal static uint GetStyle(uint style, bool canBeLarge, bool canBeSmall)
+    {
+        const uint MaximizeBox = 0x00010000, MinimizeBox = 0x00020000, ThickFrame = 0x00040000, Maximized = 0x01000000;
+        if (canBeLarge && (style & ThickFrame) != 0)
+        {
+            style |= MaximizeBox;
+        }
+        else if (!canBeLarge && (style & Maximized) == 0)
+        {
+            // A window that is large needs it to come back.
+            style &= ~MaximizeBox;
+        }
+
+        return canBeSmall ? style : style & ~MinimizeBox;
+    }
+
+    /// <summary>Lets all messages go to SDL. The procedure stays: another program can have put one of its own before it, and the window ends right after this.</summary>
+    public void Dispose() => _isDisposed = true;
 
     /// <summary>Finds what a message means for the button.</summary>
     /// <param name="state">What the application knows until now.</param>
@@ -106,7 +135,7 @@ internal sealed partial class WindowsFrame : IDisposable
     internal static (State State, Steps Steps) Handle(State state, uint message, nint part) => (message, part == MaximizeButton) switch
     {
         (NcMouseMove, true) => (state with { IsOver = true }, Steps.Move | (state.IsOver ? 0 : Steps.Track)),
-        (NcMouseMove or NcMouseLeave, _) when state != default => (default, (state.IsPressed ? Steps.ReleaseOutside : 0) | Steps.Leave),
+        (NcMouseMove or NcMouseLeave, _) or (NcLeftUp, false) when state != default => (default, (state.IsPressed ? Steps.ReleaseOutside : 0) | Steps.Leave),
 
         (MouseLeave, _) when state.IsOver => (state, Steps.MoveAgain),
 
@@ -154,6 +183,11 @@ internal sealed partial class WindowsFrame : IDisposable
 
     private nint Handle(nint window, uint message, nint wide, nint @long)
     {
+        if (_isDisposed)
+        {
+            return CallWindowProcW(_next, window, message, wide, @long);
+        }
+
         if (message == NcHitTest)
         {
             var (x, y) = GetPlace(@long);
@@ -163,11 +197,21 @@ internal sealed partial class WindowsFrame : IDisposable
                 return MaximizeButton;
             }
         }
-        else if (message == NcCalcSize && wide != 0 && IsZoomed(window) != 0)
+        else if (message == NcCalcSize && wide != 0 && IsZoomed(window) != 0 && IsIconic(window) == 0 && (SDL.GetWindowFlags(_window.NativeWindow) & SDL.WindowFlags.Fullscreen) == 0)
         {
+            // The window is still on its last display when it goes to another one, and the message has the new place.
+            var display = FindDisplay(@long);
             var result = CallWindowProcW(_next, window, message, wide, @long);
-            LeaveRoomForTaskBar(window, @long);
+            FillDisplay(display, @long);
             return result;
+        }
+        else if (message == StyleChanging && (int)wide == Style)
+        {
+            ChangeStyle(@long);
+        }
+        else if (message is RightDown or RightUp)
+        {
+            RightPlace = ((short)(@long & 0xFFFF), (short)((@long >> 16) & 0xFFFF));
         }
         else if (message == SysCommand && (wide & 0xFFF0) == KeyMenu && @long == ' ')
         {
@@ -196,13 +240,18 @@ internal sealed partial class WindowsFrame : IDisposable
                 _place = GetPlace(@long);
             }
 
+            if (steps == Steps.None)
+            {
+                return CallWindowProcW(_next, window, message, wide, @long);
+            }
+
             // The message that the pointer has left has no place, and needs none.
             var (x, y) = GetPlace(@long);
             Push(_window.Id, steps, _state.IsPressed, x, y);
             if ((steps & Steps.PressTitle) != 0)
             {
                 // Not as an event of SDL: nobody would take it before the loop of Windows ends.
-                _window.PressTitle(x, y);
+                _window.PressTitle(_window.Now, x, y);
             }
 
             if ((steps & Steps.Take) != 0)
@@ -214,30 +263,41 @@ internal sealed partial class WindowsFrame : IDisposable
         return CallWindowProcW(_next, window, message, wide, @long);
     }
 
+    private static unsafe nint FindDisplay(nint sizes)
+    {
+        const uint Nearest = 2;
+        return MonitorFromRect(in *(Rect*)sizes, Nearest);
+    }
+
+    // The message has two styles of 32 bits, the old one and the new one.
+    private unsafe void ChangeStyle(nint styles) => ((uint*)styles)[1] = GetStyle(((uint*)styles)[1], _window.CanBeLarge, _window.CanBeSmall);
+
     /// <summary>
+    /// A large window has the free part of the display. SDL sets it too, but asks Windows for the state in a way that can fail by the documentation.
     /// A task bar that hides itself comes when the pointer is at the edge of the display, and not when a window covers this edge. So the content of a large window ends
     /// two pixels before it, as in other programs. The place that a normal task bar needs is not in the size already.
     /// </summary>
-    /// <param name="window">The window.</param>
-    /// <param name="sizes">The new size, which SDL has set to the free part of the display.</param>
-    private static unsafe void LeaveRoomForTaskBar(nint window, nint sizes)
+    /// <param name="monitor">The display.</param>
+    /// <param name="sizes">The new size.</param>
+    private static unsafe void FillDisplay(nint monitor, nint sizes)
     {
-        const uint Nearest = 2, GetState = 4, GetHiddenBar = 11;
+        const uint GetState = 4, GetHiddenBar = 11;
         const nuint HidesItself = 1;
         const int Room = 2;
+        var display = new DisplayInfo { Size = (uint)sizeof(DisplayInfo) };
+        if (GetMonitorInfoW(monitor, ref display) == 0)
+        {
+            return;
+        }
+
+        ref var size = ref *(Rect*)sizes;
+        size = display.Work;
         var bar = new BarRequest { Size = (uint)sizeof(BarRequest) };
         if ((SHAppBarMessage(GetState, ref bar) & HidesItself) == 0)
         {
             return;
         }
 
-        var display = new DisplayInfo { Size = (uint)sizeof(DisplayInfo) };
-        if (GetMonitorInfoW(MonitorFromWindow(window, Nearest), ref display) == 0)
-        {
-            return;
-        }
-
-        ref var size = ref *(Rect*)sizes;
         for (var edge = 0u; edge < 4; edge++)
         {
             bar = new BarRequest { Size = (uint)sizeof(BarRequest), Edge = edge, Bounds = display.Bounds };
@@ -342,13 +402,19 @@ internal sealed partial class WindowsFrame : IDisposable
     private static partial nuint SHAppBarMessage(uint message, ref BarRequest request);
 
     [LibraryImport("user32.dll")]
-    private static partial nint MonitorFromWindow(nint window, uint flags);
+    private static partial nint MonitorFromRect(in Rect place, uint flags);
 
     [LibraryImport("user32.dll")]
     private static partial int GetMonitorInfoW(nint display, ref DisplayInfo info);
 
     [LibraryImport("user32.dll")]
     private static partial int IsZoomed(nint window);
+
+    [LibraryImport("user32.dll")]
+    private static partial int IsIconic(nint window);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowLongW(nint window, int index);
 
     [LibraryImport("user32.dll")]
     private static partial nint SetWindowLongPtrW(nint window, int index, nint value);

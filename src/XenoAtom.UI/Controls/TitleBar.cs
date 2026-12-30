@@ -39,13 +39,13 @@ public sealed partial class TitleBar : Control
     public TitleBar()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_icon = new TitleIcon().IsVisible(() => _icon!.HasPicture && !HasSystemButtons && !IsBesideSystemTitle));
+        AddChild(_icon = new TitleIcon(this).IsVisible(() => _icon!.HasPicture && !HasSystemButtons && !IsBesideSystemTitle));
         AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Host?.Title).IsVisible(() => !IsBesideSystemTitle));
         AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle).IsVisible(() => !string.IsNullOrEmpty(Subtitle)));
         _buttons =
         [
             new WindowButton(Hosting.WindowPart.Minimize).IsVisible(() => HasButtons && Host!.Owner is null),
-            new WindowButton(Hosting.WindowPart.Maximize).IsVisible(() => HasButtons && CanMaximize(Host!)),
+            new WindowButton(Hosting.WindowPart.Maximize).IsVisible(() => HasButtons && (_buttons![1].IsRestoring || CanMaximize(Host!))),
             new WindowButton(Hosting.WindowPart.Close).IsVisible(() => HasButtons),
         ];
         foreach (var button in _buttons)
@@ -80,7 +80,12 @@ public sealed partial class TitleBar : Control
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
-        get;
+        get
+        {
+            // Who reads it hears of another one.
+            _ = Children;
+            return field;
+        }
         set
         {
             Replace(field, value, 3);
@@ -180,6 +185,12 @@ public sealed partial class TitleBar : Control
         if (ReferenceEquals(old, value))
         {
             return;
+        }
+
+        if (value is not null)
+        {
+            // Nothing changes when it cannot come here.
+            VerifyCanAdd(value);
         }
 
         if (old is not null)

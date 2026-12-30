@@ -87,6 +87,9 @@ internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPa
     /// <summary>Gets the directions in which a finger moves the visual, or one around it, and does not scroll.</summary>
     public DragDirections Drags { get; init; }
 
+    /// <summary>Gets whether it is the shade of a dialog. The buttons of the window are used through it.</summary>
+    public bool IsShade { get; init; }
+
     /// <summary>Gets whether it can have the keyboard. A finger finds it also beside its bounds when it is small.</summary>
     public bool IsControl { get; init; }
 

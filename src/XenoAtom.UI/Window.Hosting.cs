@@ -415,14 +415,15 @@ public partial class Window
     /// <summary>Finds the size that the content needs. The run that calls this runs again when the content needs another one.</summary>
     private void MeasureContent(ArrangeContext context)
     {
-        if (!SizeToContent || UntrackedContent is not { } content)
+        var content = UntrackedContent;
+        if (!SizeToContent || (content is null && _titlePlace is null))
         {
             return;
         }
 
         var (min, max, title) = (MinSize, MaxSize, MeasureTitle(context));
         var room = new LayoutConstraints(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? Math.Max(0, max.Height - title.Height) : double.PositiveInfinity);
-        var natural = context.Measure(content, room).Natural;
+        var natural = content is null ? default : context.Measure(content, room).Natural;
         _contentSize = new SizeF64(Limit(Math.Max(natural.Width, title.Width), min.Width, max.Width), Limit(natural.Height + title.Height, min.Height, max.Height));
 
         static double Limit(double length, double min, double max) => Math.Max(1, Math.Max(min, max > 0 ? Math.Min(length, max) : length));
