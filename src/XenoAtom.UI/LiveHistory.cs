@@ -44,6 +44,7 @@ public sealed class LiveHistory
     // What has come since the last point, and when the last point and the last value have come.
     private double _sum;
     private int _summed;
+    private double _newest = double.NaN;
     private TimeSpan? _lastPoint;
     private TimeSpan _lastValue;
 
@@ -67,8 +68,8 @@ public sealed class LiveHistory
         ArgumentNullException.ThrowIfNull(timeProvider);
         (Interval, Count, _timeProvider, _isClockSure) = (interval, count, timeProvider, true);
 
-        // A value can come a little early, and what leaves the display at one side is still needed for a moment.
-        _points = new HistoryPoint[count + (count / 8) + 8];
+        // A value can come a little early, and what leaves the display at one side is still needed for a moment. A scope is a little late, which is many values of a fast source.
+        _points = new HistoryPoint[count + (count / 8) + 8 + (int)(Motion.Grace.Duration / interval)];
     }
 
     /// <summary>Gets the time between two values that it keeps.</summary>
@@ -84,7 +85,8 @@ public sealed class LiveHistory
     public int Capacity => _points.Length;
 
     /// <summary>
-    /// Gets the last value that somebody has added, or <see cref="double.NaN"/> before the first one. It does not change more often than once in an <see cref="Interval"/>.
+    /// Gets the last value that somebody has added, or <see cref="double.NaN"/> before the first one, and when there was none in the last interval. It does not change more often
+    /// than once in an <see cref="Interval"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the one that shows the values.</exception>
     public double Value => _told.Value.Value;
@@ -106,27 +108,37 @@ public sealed class LiveHistory
     {
         lock (_lock)
         {
+            // What has come before a long pause says nothing about the time after it.
+            var now = Now;
+            var step = now - _lastValue;
+            _lastValue = now;
+            if (step > Patience)
+            {
+                Forget();
+            }
+
             if (double.IsFinite(value))
             {
                 _sum += value;
                 _summed++;
+                _newest = value;
             }
 
             // The value that is the nearest to the interval counts, so a source with the same interval that is a little early skips none. It is never much too early, because there
             // would be too many for the time that they have to fill.
-            var now = Now;
-            var step = now - _lastValue;
-            _lastValue = now;
             if (_lastPoint is { } last && (now - last < Interval * .9 || now - last < Interval - (step / 2)))
             {
                 return;
             }
 
+            // There is a last value exactly when the curve has one.
+            var newest = _newest;
             _lastPoint = now;
             Append(new HistoryPoint(now, _summed > 0 ? _sum / _summed : double.NaN));
+            Forget();
 
             // Under the lock, so that of two threads the one with the last value is the last one here, too.
-            _told.Set((_added, value));
+            _told.Set((_added, newest));
         }
     }
 
@@ -138,13 +150,14 @@ public sealed class LiveHistory
         {
             var now = Now;
             (_start, _count, _lastPoint, _lastValue) = (0, 0, values.IsEmpty ? null : now, now);
+            Forget();
             values = values[Math.Max(0, values.Length - _points.Length)..];
             for (var i = 0; i < values.Length; i++)
             {
                 Append(new HistoryPoint(now - (Interval * (values.Length - 1 - i)), double.IsFinite(values[i]) ? values[i] : double.NaN));
             }
 
-            _told.Set((++_added, values.IsEmpty ? double.NaN : values[^1]));
+            _told.Set((++_added, _count > 0 ? GetPoint(_count - 1).Value : double.NaN));
         }
     }
 
@@ -214,16 +227,24 @@ public sealed class LiveHistory
     }
 
     /// <summary>Gets when the last value has come. It is <see langword="null"/> before the first one, and when the last one says that there is none.</summary>
-    internal TimeSpan? GetLastTime()
+    /// <param name="isKnown">Whether to look only at what the readers know, and not at a value that waits for the next frame.</param>
+    internal TimeSpan? GetLastTime(bool isKnown)
     {
+        var version = PeekVersion();
         lock (_lock)
         {
-            return _count > 0 && GetPoint(_count - 1) is var last && !double.IsNaN(last.Value) ? last.Time : null;
+            var count = isKnown ? GetKnownCount(version) : _count;
+            return count > 0 && GetPoint(count - 1) is var last && !double.IsNaN(last.Value) ? last.Time : null;
         }
     }
 
-    /// <summary>Gets how many of the points the readers know: those that have come since are not there yet for anybody, so all that one frame shows belongs together.</summary>
-    private int GetKnownCount(long version) => (int)Math.Max(0, _count - (_added - version));
+    /// <summary>
+    /// Gets how many of the points the readers know: those that have come since are not there yet for anybody, so all that one frame shows belongs together. When all that they know
+    /// is gone, they get the new ones a frame early, and not an empty curve.
+    /// </summary>
+    private int GetKnownCount(long version) => version > 0 && _added - version >= _count ? _count : (int)Math.Max(0, _count - (_added - version));
+
+    private void Forget() => (_sum, _summed, _newest) = (0, 0, double.NaN);
 
     private HistoryPoint GetPoint(int index) => _points[(_start + index) % _points.Length];
 
@@ -236,7 +257,6 @@ public sealed class LiveHistory
         }
 
         _points[(_start + _count++) % _points.Length] = point;
-        (_sum, _summed) = (0, 0);
         _added++;
     }
 }

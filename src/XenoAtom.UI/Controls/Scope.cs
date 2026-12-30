@@ -27,9 +27,12 @@ public sealed partial class Scope : Control
 {
     private readonly TextBlock _message;
 
-    // The number of values that had come when the last one was too old.
-    private readonly State<long> _lost = new(-1);
+    // The number of values that had come when the last one was too old, and whose they are.
+    private readonly State<(LiveHistory? History, long Version)> _lost = new((null, -1));
     private UITimer? _timer;
+
+    // For which one the timer runs.
+    private LiveHistory? _watched;
 
     // What is seen while it is paused.
     private (LiveHistory History, HistoryPoint[] Points, TimeSpan Time)? _paused;
@@ -67,7 +70,7 @@ public sealed partial class Scope : Control
     public partial string? Format { get; set; } = MeasureText.Format;
 
     /// <summary>Gets whether values come. After four intervals without one, there is no signal. It is only looked at while the scope is in a window that somebody can see.</summary>
-    public bool HasSignal => History is { } history && _lost.Value != history.Version && history.GetLastTime() is not null;
+    public bool HasSignal => History is { } history && _lost.Value != (history, history.Version) && history.GetLastTime(isKnown: true) is not null;
 
     /// <summary>Gets the visual with the words that there is no signal. A renderer gives it its place and draws it.</summary>
     public Visual Message => _message;
@@ -146,20 +149,17 @@ public sealed partial class Scope : Control
     }
 
     /// <inheritdoc/>
-    protected override void OnDetached()
-    {
-        _timer?.Stop();
-        _paused = null;
-    }
+    protected override void OnDetached() => _timer?.Stop();
 
     /// <summary>Looks once after the last value whether it is too old. While values come, it does not begin again for each of them.</summary>
     private void WatchSignal(LiveHistory history, TimeSpan now)
     {
-        if (_timer is { IsRunning: true } || history.GetLastTime() is not { } last || _lost.Peek() == history.PeekVersion())
+        if ((_timer is { IsRunning: true } && _watched == history) || history.GetLastTime(isKnown: true) is not { } last || _lost.Peek() == (history, history.PeekVersion()))
         {
             return;
         }
 
+        _watched = history;
         _timer ??= new UITimer(history.Patience, OnWatch);
         _timer.Interval = last + history.Patience > now ? last + history.Patience - now : new TimeSpan(1);
         _timer.Start();
@@ -173,7 +173,7 @@ public sealed partial class Scope : Control
         }
 
         var now = ApplicationInfo.GetTime(application.TimeProvider);
-        if (history.GetLastTime() is { } last && now < last + history.Patience)
+        if (history.GetLastTime(isKnown: false) is { } last && now < last + history.Patience)
         {
             // Hidden, it looks again when it is drawn: a value has come, so it will be.
             if (IsEffectivelyVisible && !window.IsHidden && !Bind.IsPaused.Peek())
@@ -183,7 +183,7 @@ public sealed partial class Scope : Control
         }
         else
         {
-            _lost.Value = history.PeekVersion();
+            _lost.Value = (history, history.PeekVersion());
         }
     }
 }
