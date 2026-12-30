@@ -85,6 +85,10 @@ internal sealed class InspectorSession : IDisposable
     private bool _isReadingLive;
     private bool _isLiveOld;
     private bool _isLive;
+
+    // The connection whose agents were read. A new one of the same program can count its changes to the same number.
+    private AppRun? _agentsOf;
+    private int _lastPicture;
     private long _agentActed = long.MinValue / 2;
 
     // The id of the selected node, by which it is found when the app runs again.
@@ -856,9 +860,10 @@ internal sealed class InspectorSession : IDisposable
                     KeepChanges();
                 }
 
-                var isAgent = state.Agents != before?.Agents;
+                var isAgent = state.Agents != before?.Agents || !ReferenceEquals(_agentsOf, run);
                 if (isAgent)
                 {
+                    _agentsOf = run;
                     _agentActed = Environment.TickCount64;
                     ReadAgents();
                 }
@@ -900,7 +905,7 @@ internal sealed class InspectorSession : IDisposable
         _isReadingAgents = true;
         try
         {
-            while (_areAgentsOld && Current is { } run)
+            while (_areAgentsOld && _hasAgents.Peek() && Current is { } run)
             {
                 _areAgentsOld = false;
                 try
@@ -943,7 +948,7 @@ internal sealed class InspectorSession : IDisposable
                 var start = Stopwatch.GetTimestamp();
                 try
                 {
-                    _picture.Value = await ReadPictureAsync(run, _selected.Peek()) ?? _picture.Peek();
+                    Show(await ReadPictureAsync(run, _selected.Peek()));
                 }
                 catch (Exception exception) when (IsExpected(exception))
                 {
@@ -1234,7 +1239,7 @@ internal sealed class InspectorSession : IDisposable
 
             _details.Value = details;
             _explanation.Value = lines ?? _explanation.Peek();
-            _picture.Value = picture ?? _picture.Peek();
+            Show(picture);
         }
         catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotFound && node is not null)
         {
@@ -1250,8 +1255,19 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Shows a picture, but not in the place of one that was asked for later.</summary>
+    private void Show(AppPicture? picture)
+    {
+        if (picture is not null && picture.Number > (_picture.Peek()?.Number ?? 0))
+        {
+            _picture.Value = picture;
+        }
+    }
+
     private async Task<AppPicture?> ReadPictureAsync(AppRun run, string? node)
     {
+        var number = ++_lastPicture;
+
         // The whole window, so that somebody can pick another node in it.
         var own = GetWindow(node);
         var windows = _state.Peek()?.Windows ?? [];
@@ -1267,7 +1283,9 @@ internal sealed class InspectorSession : IDisposable
         // An older app does not know the word.
         bool? hasPointers = _hasAgents.Peek() && _showsAgents.Peek() ? true : null;
         var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0, HasPointers: hasPointers), token));
-        return new AppPicture(window, info, _isLive ? await Task.Run(() => Bitmap.Decode(data)) : Bitmap.Decode(data), window == own);
+        var bitmap = _isLive ? await Task.Run(() => Bitmap.Decode(data)) : Bitmap.Decode(data);
+        run.Token.ThrowIfCancellationRequested();
+        return new AppPicture(window, info, bitmap, window == own, number);
     }
 
     /// <summary>Gets the window of a node of the tree.</summary>
@@ -1331,4 +1349,5 @@ internal enum DetailTab
 /// <param name="Info">Which part of it.</param>
 /// <param name="Bitmap">The picture.</param>
 /// <param name="HasNode">Whether the selected node is in this window.</param>
-internal sealed record AppPicture(string Window, CaptureInfo Info, Bitmap Bitmap, bool HasNode = true);
+/// <param name="Number">Which one it is, in the order in which they were asked for.</param>
+internal sealed record AppPicture(string Window, CaptureInfo Info, Bitmap Bitmap, bool HasNode = true, int Number = 0);
