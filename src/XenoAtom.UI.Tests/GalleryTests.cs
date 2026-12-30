@@ -146,7 +146,7 @@ public sealed class GalleryTests
     public void EachControl_HasAPage()
     {
         // What stands for a type of its own on another page, or is only a part of one.
-        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(MenuSeparator), nameof(SelectItem), nameof(WaitingRow)];
+        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(CommandRow), nameof(MenuSeparator), nameof(SelectItem), nameof(WaitingRow)];
         var shown = new HashSet<string>(others);
         foreach (var page in PageList.All)
         {

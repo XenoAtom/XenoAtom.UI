@@ -145,14 +145,13 @@ internal static class PlacePages
                 var view = new TabView(
                     new Tab("Program.cs", new TextBox { Name = "Program", Text = "The start" }) { Icon = Icons.Code },
                     theme,
-                    new Tab("Window.cs", new TextBox { Name = "Window", Text = "The frame" }) { Icon = Icons.Code }) { Width = 340, Height = 100 };
+                    new Tab("Window.cs", new TextBox { Name = "Window", Text = "The frame" }) { Icon = Icons.Code }) { Height = 100 };
                 return new Stage(
                     view,
-                    Knob.Number("Width", view.Bind.Width, 80, 420),
                     Knob.Switch("CanCloseTabs", view.Bind.CanCloseTabs),
                     Knob.Switch("CanMoveTabs", view.Bind.CanMoveTabs),
                     Knob.Switch("Theme.cs: IsChanged", theme.Bind.IsChanged),
-                    Knob.Switch("IsEnabled", view.Bind.IsEnabled));
+                    Knob.Switch("IsEnabled", view.Bind.IsEnabled)) { FillsWidth = true };
             },
             Sample = ("TabViewSample.cs", TabViewSample.Create),
             Keys = [("Ctrl + Tab", "The next tab, with Shift the one before"), ("Ctrl + W", "Closes the open tab"), ("Left, Right", "Opens the tab beside it"), ("Delete", "Closes the tab")],

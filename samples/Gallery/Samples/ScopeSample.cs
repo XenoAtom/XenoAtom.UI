@@ -23,7 +23,7 @@ internal static class ScopeSample
                 new TextBlock("Processor").Grow(1),
                 new TextBlock(() => $"{load.Value:0} %") { Width = 64, TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 },
             new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = load, Height = 96, HorizontalAlignment = HorizontalAlignment.Stretch }.IsPaused(isPaused),
-            new ToggleButton("Pause").IsOn(isPaused)) { Spacing = 8, Width = 280 });
+            new ToggleButton("Pause").IsOn(isPaused)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch });
     }
 
     private static double GetLoad(int step) => 48 + (26 * Math.Sin(step / 9d)) + (12 * Math.Sin(step * .7)) + (6 * Math.Sin(step * 1.9));

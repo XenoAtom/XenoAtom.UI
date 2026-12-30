@@ -19,7 +19,7 @@ internal static class TabViewSample
         var view = new TabView { Height = 110 };
         AddNote();
         AddNote();
-        return new VStack(new Button("New note").Click(AddNote), view).Spacing(8);
+        return new VStack(new Button("New note").Click(AddNote), view) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
 
         void AddNote()
         {
