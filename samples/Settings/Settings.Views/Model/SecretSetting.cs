@@ -50,6 +50,10 @@ public sealed partial class SecretSetting : Setting
     public override bool IsChanged => IsForgotten || Length > 0;
 
     /// <inheritdoc/>
+    /// <remarks>Without a new password there is nothing to decide.</remarks>
+    public override bool IsConflict => HasConflict && Length > 0;
+
+    /// <inheritdoc/>
     public override string? Problem => Length == 0 ? null : SettingRules.GetLengthError(Node, Length, Words);
 
     /// <inheritdoc/>
@@ -76,12 +80,21 @@ public sealed partial class SecretSetting : Setting
     {
         Input?.Clear();
         ForgetRefusal();
-        (IsForgotten, IsConflict) = (false, false);
+        (IsForgotten, HasConflict) = (false, false);
     }
 
-    /// <summary>Forgets a password that is saved now, but not what somebody has written since.</summary>
+    /// <inheritdoc/>
+    /// <remarks>A password that somebody else has put in the place of another one cannot be told from it.</remarks>
+    internal override bool IsChangedElsewhere(StateValues values) => values.Get(this).Value != SettingJson.Null != IsSet && Sent is null && Group.GetSentPassword(Path) is null;
+
+    /// <summary>Forgets a password that is saved now, but not what somebody has written since, or that it is not wanted any more.</summary>
     internal void Finish(Secret saved)
     {
+        if (IsForgotten)
+        {
+            return;
+        }
+
         if (Length > 0)
         {
             using var written = Input!.Copy();
@@ -102,9 +115,9 @@ public sealed partial class SecretSetting : Setting
         IsForgotten &= IsSet;
         for (var i = 0; i < _owners.Length; i++)
         {
-            // A password for one account must not go to the one that somebody else has written meanwhile.
+            // A password for one account must not go to the one that somebody else has written meanwhile, or that undo has brought back.
             var owner = values.Get(GetSibling(Node.BelongsTo[i]));
-            IsConflict |= Length > 0 && _owners[i] is { } before && owner is not null && owner.Value != before && !Group.IsSent(owner);
+            HasConflict |= Length > 0 && _owners[i] is { } before && owner is not null && owner.Value != before && (Group.IsStepping || !Group.IsSent(owner));
             _owners[i] = owner?.Value;
         }
     }
@@ -114,6 +127,8 @@ public sealed partial class SecretSetting : Setting
     {
         if (Length > 0)
         {
+            // It takes the place of the old one, so nobody has to remove that.
+            IsForgotten = false;
             builder.Passwords.Add(new SettingPassword(Path, Input!.Copy()));
         }
         else if (IsForgotten)

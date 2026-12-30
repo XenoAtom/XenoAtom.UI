@@ -192,7 +192,10 @@ public sealed class EditTests
         bench.Settle();
         Assert.IsNull(bench.Editor.Notice);
         Assert.AreEqual("false", bench.Value("isOn").Value);
-        Assert.AreEqual("4", bench.Saved("count"));
+
+        // It reads again. What is written is still there, and nobody has said that it is saved.
+        Assert.AreEqual("4", bench.Value("count").Value);
+        Assert.AreEqual(0, bench.Machine.RequestCount);
     }
 
     [TestMethod]

@@ -57,11 +57,12 @@ public sealed partial class DictionarySetting : Setting
             _removed.Remove(removed);
             Entries.Add(removed);
             removed.ComeBack();
+            HasConflict = _removed.Any(static entry => entry.IsConflict);
             Group.Commit();
             return removed;
         }
 
-        var entry = new EntrySetting(this, name) { IsNew = true };
+        var entry = new EntrySetting(this, name);
         Entries.Add(entry);
         return entry;
     }
@@ -87,17 +88,17 @@ public sealed partial class DictionarySetting : Setting
     /// <inheritdoc/>
     public override void Discard()
     {
-        IsConflict = false;
+        HasConflict = false;
         for (var i = Entries.Count - 1; i >= 0; i--)
         {
             Entries[i].Discard();
-            if (Entries[i].IsNew)
+            if (!Entries[i].HasSaved)
             {
                 Entries.RemoveAt(i);
             }
         }
 
-        BringBack(static entry => !entry.IsNew);
+        BringBack(static entry => entry.HasSaved);
         _removed.Clear();
     }
 
@@ -114,7 +115,7 @@ public sealed partial class DictionarySetting : Setting
     /// <inheritdoc/>
     public override void TakeTheirs()
     {
-        IsConflict = false;
+        HasConflict = false;
         BringBack(static entry => entry.IsConflict);
     }
 
@@ -130,9 +131,12 @@ public sealed partial class DictionarySetting : Setting
             var entry = Entries[i];
             if (keys.Contains(entry.Key))
             {
+                // When somebody else has added the same entry meanwhile, a person decides. What was sent would replace theirs as a whole.
+                var isTheirs = !entry.HasSaved && !Group.IsSent(entry.Path, values);
                 entry.Apply(values);
+                entry.HasConflict |= isTheirs && (entry.IsChanged || Group.GetSent(entry.Path) is { Kind: SettingEditKind.Set });
             }
-            else if (!entry.IsNew)
+            else if (entry.HasSaved)
             {
                 if (entry.IsChanged)
                 {
@@ -153,15 +157,15 @@ public sealed partial class DictionarySetting : Setting
                 // To remove what somebody else has just written is a decision.
                 var isConflict = entry.IsConflict || entry.IsChangedElsewhere(values);
                 entry.Apply(values);
-                entry.IsConflict = isConflict;
+                entry.HasConflict = isConflict;
             }
-            else if (!entry.IsNew || !entry.IsThere)
+            else if (entry.HasSaved || !entry.IsThere)
             {
                 _removed.Remove(entry);
             }
         }
 
-        IsConflict = _removed.Any(static entry => entry.IsConflict);
+        HasConflict = _removed.Any(static entry => entry.IsConflict);
 
         foreach (var key in keys)
         {
@@ -220,12 +224,19 @@ public sealed partial class EntrySetting : Setting
     /// <summary>Gets the settings of the entry.</summary>
     public IReadOnlyList<Setting> Members { get; }
 
-    /// <summary>Gets whether the source does not have the entry yet.</summary>
+    /// <summary>Gets whether the source does not have the entry yet, or loses it now although somebody wants it again.</summary>
+    public bool IsNew => !HasSaved || (IsBack && Sent is { Kind: SettingEditKind.Remove });
+
+    /// <summary>Gets whether the source has the entry.</summary>
     [Bindable]
-    public partial bool IsNew { get; internal set; }
+    internal partial bool HasSaved { get; private set; }
 
     /// <summary>Gets whether the source has the entry, or gets it now.</summary>
-    internal bool IsThere => !IsNew || Sent is { Kind: SettingEditKind.Set };
+    internal bool IsThere => HasSaved || Sent is { Kind: SettingEditKind.Set };
+
+    // Whether somebody has added the entry again while its end was on its way.
+    [Bindable]
+    private partial bool IsBack { get; set; }
 
     /// <inheritdoc/>
     public override bool CanChange => base.CanChange && Members.All(static member => member.Origin != SettingOrigin.Fixed);
@@ -239,7 +250,7 @@ public sealed partial class EntrySetting : Setting
     /// <inheritdoc/>
     public override void Discard()
     {
-        IsConflict = false;
+        HasConflict = false;
         foreach (var member in Members)
         {
             member.Discard();
@@ -249,9 +260,12 @@ public sealed partial class EntrySetting : Setting
     /// <inheritdoc/>
     public override void TakeTheirs()
     {
-        // The conflict of an entry is that it is gone. Those of its settings are their own.
         Discard();
-        _owner.Entries.Remove(this);
+        if (!HasSaved)
+        {
+            // Somebody else has removed it.
+            _owner.Entries.Remove(this);
+        }
     }
 
     /// <inheritdoc/>
@@ -263,9 +277,9 @@ public sealed partial class EntrySetting : Setting
     /// <inheritdoc/>
     internal override void Apply(StateValues values)
     {
-        // An entry that somebody has added here and that is there now is the same one, but not the one whose end is on its way.
-        IsNew &= Sent is { Kind: SettingEditKind.Remove };
-        IsConflict = false;
+        HasConflict &= HasSaved;
+        HasSaved = true;
+        IsBack &= Sent is { Kind: SettingEditKind.Remove };
         foreach (var member in Members)
         {
             member.Apply(values);
@@ -273,10 +287,10 @@ public sealed partial class EntrySetting : Setting
     }
 
     /// <summary>The entry is gone from the source while it was changed here, so it would be a new one now. When somebody else has removed it, a person decides.</summary>
-    internal void LoseSaved() => (IsNew, IsConflict) = (true, Sent is not { Kind: SettingEditKind.Remove or SettingEditKind.Reset });
+    internal void LoseSaved() => (HasSaved, HasConflict) = (false, Sent is not { Kind: SettingEditKind.Remove or SettingEditKind.Reset });
 
     /// <summary>Somebody wants the entry again that they have removed. When its end is on its way already, it is a new one.</summary>
-    internal void ComeBack() => (IsNew, IsConflict) = (IsNew || Sent is { Kind: SettingEditKind.Remove }, false);
+    internal void ComeBack() => (IsBack, HasConflict) = (true, false);
 
     /// <inheritdoc/>
     internal override void Collect(SaveBuilder builder)
@@ -291,7 +305,7 @@ public sealed partial class EntrySetting : Setting
             return;
         }
 
-        if (Members.Any(static member => member.Problem is not null))
+        if (Members.SelectMany(static member => member.GetAll()).Any(member => member.Problem is not null || (builder.SkipsRefused && member.IsRefused)))
         {
             return;
         }

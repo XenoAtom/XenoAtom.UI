@@ -31,7 +31,11 @@ public enum GroupNoticeKind
 /// <summary>A notice of a group.</summary>
 /// <param name="Kind">What it is about.</param>
 /// <param name="Reason">What the source says, or <see langword="null"/>.</param>
-public sealed record GroupNotice(GroupNoticeKind Kind, string? Reason = null);
+public sealed record GroupNotice(GroupNoticeKind Kind, string? Reason = null)
+{
+    /// <summary>Gets what is tried again, or <see langword="null"/> for a save of what is written.</summary>
+    internal Func<Task>? Again { get; init; }
+}
 
 /// <summary>How far the save of a group is.</summary>
 public enum SaveProgress
@@ -64,7 +68,7 @@ public sealed partial class GroupEditor : IDisposable
     private TaskCompletionSource? _newState;
     private TaskCompletionSource? _ended;
     private string? _confirmId;
-    private bool _isWatching;
+    private CancellationTokenSource? _watch;
     private bool _savesAgain;
 
     internal GroupEditor(SettingsSession session, SettingsGroup group)
@@ -92,8 +96,14 @@ public sealed partial class GroupEditor : IDisposable
     [Bindable]
     public partial SettingsState? State { get; private set; }
 
-    /// <summary>Gets what somebody has to know or to decide. That some values are wrong ends with the last of them.</summary>
-    public GroupNotice? Notice => Given is { Kind: GroupNoticeKind.CheckValues } && !GetErrors().Any() ? null : Given;
+    /// <summary>Gets what somebody has to know or to decide. What is about some values ends with the last of them, and that the source is away is said after what a save says.</summary>
+    public GroupNotice? Notice => Given switch
+    {
+        { Kind: GroupNoticeKind.CheckValues } when !GetErrors().Any() => Away,
+        { Kind: GroupNoticeKind.Conflict } when !HasConflict => Away,
+        null => Away,
+        _ => Given,
+    };
 
     /// <summary>Gets how far the save is.</summary>
     [Bindable]
@@ -129,11 +139,20 @@ public sealed partial class GroupEditor : IDisposable
     /// <summary>Gets whether a save runs.</summary>
     public bool IsSaving => Progress != SaveProgress.None;
 
+    /// <summary>Gets whether something cannot be saved as it is.</summary>
+    internal bool HasProblem => GetAll().Any(static setting => setting.Problem is not null);
+
+    private bool HasConflict => GetAll().Any(static setting => setting.IsConflict);
+
     /// <summary>Gets the words.</summary>
     internal SettingsWords Words => _session.Words;
 
     [Bindable]
     private partial GroupNotice? Given { get; set; }
+
+    /// <summary>Gets that the source cannot be read, from the end of its stream until it is read again.</summary>
+    [Bindable]
+    private partial GroupNotice? Away { get; set; }
 
     /// <summary>Gets the change that is on its way, or that got lost there, until somebody knows what has become of it.</summary>
     [Bindable]
@@ -157,13 +176,15 @@ public sealed partial class GroupEditor : IDisposable
     {
         if (SavesAtOnce && IsChanged)
         {
-            _ = SaveAsync();
+            _ = SaveAsync(isAsked: false);
         }
     }
 
     /// <summary>Saves what is changed. What does not work becomes a <see cref="Notice"/>, and nothing that somebody has written is lost.</summary>
     /// <returns>A task that ends when the save has ended.</returns>
-    public async Task SaveAsync()
+    public Task SaveAsync() => SaveAsync(isAsked: true);
+
+    private async Task SaveAsync(bool isAsked)
     {
         if (IsSaving)
         {
@@ -177,10 +198,16 @@ public sealed partial class GroupEditor : IDisposable
             return;
         }
 
+        if (Given?.Kind == GroupNoticeKind.CheckValues)
+        {
+            // Somebody who tries it again hears it again.
+            Given = null;
+        }
+
         if (!SavesAtOnce)
         {
             HasTriedToSave = true;
-            if (GetAll().Any(static setting => setting.Problem is not null))
+            if (HasProblem)
             {
                 Give(new GroupNotice(GroupNoticeKind.CheckValues));
                 return;
@@ -192,7 +219,14 @@ public sealed partial class GroupEditor : IDisposable
             _savesAgain = false;
             await SaveChangesAsync();
         }
-        while (_savesAgain && Notice is null);
+        while (_savesAgain && Notice is (null or { Kind: GroupNoticeKind.CheckValues }));
+
+        if (isAsked && Notice is null && HasProblem)
+        {
+            // What is right is saved. Now somebody has to hear what is not.
+            HasTriedToSave = true;
+            Give(new GroupNotice(GroupNoticeKind.CheckValues));
+        }
     }
 
     /// <summary>Forgets what is not saved.</summary>
@@ -205,10 +239,7 @@ public sealed partial class GroupEditor : IDisposable
 
         Close();
         HasTriedToSave = false;
-        if (Given?.Kind != GroupNoticeKind.Unreachable)
-        {
-            Given = null;
-        }
+        Given = null;
     }
 
     /// <summary>Tries again what did not work: to read the source, to save, or to hear what has become of a save.</summary>
@@ -220,24 +251,43 @@ public sealed partial class GroupEditor : IDisposable
             return;
         }
 
+        var (again, isSave) = (Given?.Again, Given is not null && Notice == Given);
         Given = null;
+        if (Open is not null)
+        {
+            // The stream can be there and have lost the new values. A new one begins with those that count.
+            StopWatching();
+        }
+
         Watch();
-        if (Open is { } open)
+        if (Open is not null)
         {
             // The same id is the same change, so the source does it once.
-            await SendChangeAsync(open);
+            await SendChangeAsync(Open);
             await SaveWaitingAsync();
         }
-        else if (IsReady && IsChanged)
+        else if (again is not null)
         {
+            await again();
+            await SaveWaitingAsync();
+        }
+        else if (isSave || SavesAtOnce)
+        {
+            // When only the source was away, somebody still has to say that what they have written is saved.
             await SaveAsync();
         }
     }
 
     /// <summary>Keeps what was written here, and saves it over the values of somebody else.</summary>
     /// <returns>A task that ends when the save has ended.</returns>
+    /// <remarks>While a save runs, nobody knows yet whose value comes last, so there is nothing to decide.</remarks>
     public Task KeepMineAsync()
     {
+        if (IsSaving)
+        {
+            return Task.CompletedTask;
+        }
+
         foreach (var setting in GetAll())
         {
             setting.KeepMine();
@@ -248,8 +298,14 @@ public sealed partial class GroupEditor : IDisposable
     }
 
     /// <summary>Takes the values of somebody else for the settings that both have changed. The other changes stay.</summary>
+    /// <remarks>While a save runs, nobody knows yet whose value comes last, so there is nothing to decide.</remarks>
     public void TakeTheirs()
     {
+        if (IsSaving)
+        {
+            return;
+        }
+
         foreach (var setting in GetAll().Where(static setting => setting.IsConflict).ToArray())
         {
             setting.TakeTheirs();
@@ -337,10 +393,11 @@ public sealed partial class GroupEditor : IDisposable
     /// <summary>Begins to read the source, when it is not read already.</summary>
     internal void Watch()
     {
-        if (!_isWatching)
+        if (_watch is null)
         {
-            _isWatching = true;
-            _ = WatchAsync();
+            Away = null;
+            _watch = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
+            _ = WatchAsync(_watch);
         }
     }
 
@@ -350,15 +407,21 @@ public sealed partial class GroupEditor : IDisposable
     /// <summary>Gets the password that is on its way for a setting, or <see langword="null"/>.</summary>
     internal Secret? GetSentPassword(string path) => Open?.Passwords.FirstOrDefault(password => password.Path == path)?.Text;
 
+    /// <summary>Gets whether undo or redo is on its way. It changes values without a look at what is written now.</summary>
+    internal bool IsStepping => Open is { IsStep: true };
+
+    /// <summary>Gets whether an entry of the source is the one that was sent, with nothing that somebody else has added.</summary>
+    internal bool IsSent(string path, StateValues values) => GetSent(path) is { } sent && values.Has(sent, Open!.PasswordPaths);
+
     /// <summary>Gets whether a value of the source is the one that was sent, so that nobody else has changed it.</summary>
     internal bool IsSent(SettingValue value) => GetSent(value.Path) is { } sent && (sent.Kind == SettingEditKind.Set ? sent.Value == value.Value : value.Origin != SettingOrigin.Here);
 
     /// <summary>Takes a change back, or makes it again.</summary>
-    /// <param name="edits">What is sent.</param>
-    /// <param name="present">What counts now. When it does not any more, somebody else has changed it since, and to write over theirs is no undo.</param>
+    /// <param name="step">The change.</param>
+    /// <param name="isUndo">Whether it is taken back.</param>
     /// <param name="saved">Called when it is saved, also when that is only known after another try.</param>
     /// <param name="outdated">Called when it cannot be done any more.</param>
-    internal async Task StepAsync(IReadOnlyList<SettingEdit> edits, IReadOnlyList<SettingEdit> present, Action saved, Action outdated)
+    internal async Task StepAsync(UndoStep step, bool isUndo, Action saved, Action outdated)
     {
         if (IsSaving || !IsReady)
         {
@@ -367,42 +430,61 @@ public sealed partial class GroupEditor : IDisposable
 
         Close();
         Watch();
-        await SendChangeAsync(new Change(edits, [], Check, saved));
+        Given = null;
+        Func<Task> again = () => StepAsync(step, isUndo, saved, outdated);
+        await SendChangeAsync(new Change(isUndo ? step.Inverse : step.Edits, [], Check, saved) { IsStep = true });
+        if (Given is { Kind: GroupNoticeKind.Failed or GroupNoticeKind.Undone } given)
+        {
+            // To try it again means the step, and not what is written on the page.
+            Given = given with { Again = again };
+        }
 
         GroupNotice? Check()
         {
-            if (HasValues(present))
+            // When that does not count any more, somebody else has changed it since, and to write over theirs is no undo.
+            if (HasValues(isUndo ? step.Edits : step.Inverse, step.Passwords))
             {
                 return null;
             }
 
+            again = static () => Task.CompletedTask;
             outdated();
             return new GroupNotice(GroupNoticeKind.Failed, Words.CannotUndo);
         }
     }
 
     /// <summary>Saves what somebody has changed at once while something else was on its way.</summary>
-    internal Task SaveWaitingAsync() => _savesAgain && Notice is null ? SaveAsync() : Task.CompletedTask;
+    internal Task SaveWaitingAsync() => _savesAgain && Notice is (null or { Kind: GroupNoticeKind.CheckValues }) ? SaveAsync(isAsked: false) : Task.CompletedTask;
 
-    private async Task WatchAsync()
+    private void StopWatching()
+    {
+        _watch?.Cancel();
+        _watch = null;
+    }
+
+    private async Task WatchAsync(CancellationTokenSource watch)
     {
         string? reason = null;
         try
         {
             if (Schema is null)
             {
-                var schema = SettingsSchema.Parse(await _session.Source.DescribeAsync(Name, _end.Token));
+                var schema = SettingsSchema.Parse(await _session.Source.DescribeAsync(Name, watch.Token));
                 Settings = [.. schema.Root.Members.Where(static node => node.ReplacedBy is null).Select(node => Create(this, node, node.Name))];
                 Schema = schema;
             }
 
-            await foreach (var state in _session.Source.WatchAsync(Name, _end.Token))
+            await foreach (var state in _session.Source.WatchAsync(Name, watch.Token))
             {
+                if (watch.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 Apply(state);
             }
-
         }
-        catch (OperationCanceledException) when (_end.IsCancellationRequested)
+        catch (OperationCanceledException) when (watch.IsCancellationRequested)
         {
             return;
         }
@@ -412,20 +494,27 @@ public sealed partial class GroupEditor : IDisposable
         }
         finally
         {
-            _isWatching = false;
+            watch.Dispose();
         }
 
-        // What a save says is more important. Its button tries both again.
-        Give(Notice ?? new GroupNotice(GroupNoticeKind.Unreachable, reason));
+        if (_watch != watch)
+        {
+            return;
+        }
+
+        _watch = null;
+        Away = new GroupNotice(GroupNoticeKind.Unreachable, reason);
+        if (Notice == Away)
+        {
+            Tell(Away);
+        }
+
         _newState?.TrySetResult();
     }
 
     private void Apply(SettingsState state)
     {
-        if (Given?.Kind == GroupNoticeKind.Unreachable)
-        {
-            Given = null;
-        }
+        Away = null;
 
         // While values are only tried, those that are saved stay the ones to compare with. So nothing is lost when the old ones come back.
         if (!state.IsTrial || _values is null)
@@ -436,13 +525,9 @@ public sealed partial class GroupEditor : IDisposable
                 setting.Apply(_values);
             }
 
-            if (Notice is not { Kind: GroupNoticeKind.Lost } && GetAll().Any(static setting => setting.IsConflict))
+            if (Notice is not { Kind: GroupNoticeKind.Lost } && HasConflict)
             {
                 Give(new GroupNotice(GroupNoticeKind.Conflict));
-            }
-            else if (Given?.Kind == GroupNoticeKind.Conflict && !GetAll().Any(static setting => setting.IsConflict))
-            {
-                Given = null;
             }
         }
 
@@ -453,12 +538,15 @@ public sealed partial class GroupEditor : IDisposable
 
     private void Give(GroupNotice notice)
     {
-        if (notice == Notice)
+        if (notice != Notice)
         {
-            return;
+            Given = notice;
+            Tell(notice);
         }
+    }
 
-        Given = notice;
+    private void Tell(GroupNotice notice)
+    {
         var text = notice.Kind switch
         {
             GroupNoticeKind.CheckValues => Words.GetErrorCount(GetErrors().Count()),
@@ -486,6 +574,11 @@ public sealed partial class GroupEditor : IDisposable
         {
             // What is right does not wait for what is wrong.
             await SaveChangesAsync(skipsRefused: true);
+            if (Notice is null && GetErrors().Any())
+            {
+                // The second save has begun without it, but nothing has changed there.
+                Given = new GroupNotice(GroupNoticeKind.CheckValues);
+            }
         }
     }
 
@@ -499,7 +592,7 @@ public sealed partial class GroupEditor : IDisposable
 
         if (!builder.IsEmpty)
         {
-            var step = new UndoStep(this, builder.Undoable, builder.Inverse);
+            var step = new UndoStep(this, builder.Undoable, builder.Inverse) { Passwords = [.. builder.Passwords.Select(static password => password.Path)] };
             return await SendChangeAsync(new Change(builder.Edits, builder.Passwords, CheckConflict, () => _session.AddUndo(step)));
         }
 
@@ -511,7 +604,7 @@ public sealed partial class GroupEditor : IDisposable
 
         return Outcome.Saved;
 
-        GroupNotice? CheckConflict() => GetAll().Any(static setting => setting.IsConflict) ? new GroupNotice(GroupNoticeKind.Conflict) : null;
+        GroupNotice? CheckConflict() => HasConflict ? new GroupNotice(GroupNoticeKind.Conflict) : null;
     }
 
     /// <summary>Sends a change until its end is known. When somebody else has changed something meanwhile, the same edits are sent again, and nothing that was written since.</summary>
@@ -525,14 +618,14 @@ public sealed partial class GroupEditor : IDisposable
             {
                 if (change.Request is null)
                 {
-                    if (change.Passwords.Count == 0 && HasValues(change.Edits))
+                    if (change.Passwords.Count == 0 && (change.IsUncertain || !change.IsStep) && HasValues(change.Edits, []))
                     {
-                        // It has come through before an answer got lost, or somebody else has done the same.
-                        Finish(change);
+                        // It has come through before an answer got lost, or somebody else has done the same. What they have done is not taken back here.
+                        Finish(change, isMine: change.IsUncertain);
                         return Outcome.Saved;
                     }
 
-                    if (change.Check() is { } notice)
+                    if ((attempt > 1 && IsForgotten(change) ? new GroupNotice(GroupNoticeKind.Failed, Words.PasswordIsForgotten) : change.Check()) is { } notice)
                     {
                         Close();
                         Give(notice);
@@ -550,7 +643,11 @@ public sealed partial class GroupEditor : IDisposable
                 if (attempt == MaxAttempts || !await WaitForNewStateAsync(change.Request.View))
                 {
                     Close();
-                    Give(Notice ?? new GroupNotice(GroupNoticeKind.Failed, Words.SourceChangesTooOften));
+                    if (Notice is null)
+                    {
+                        Give(new GroupNotice(GroupNoticeKind.Failed, Words.SourceChangesTooOften));
+                    }
+
                     return Outcome.Failed;
                 }
 
@@ -594,10 +691,10 @@ public sealed partial class GroupEditor : IDisposable
                         Progress = SaveProgress.Working;
                         if (!await WaitForNewStateAsync(request.View))
                         {
-                            return Lose(Given?.Reason);
+                            return Lose(Away?.Reason);
                         }
 
-                        Finish(change);
+                        Finish(change, isMine: true);
                         return Outcome.Saved;
                     case SaveStage.Undone:
                         Close();
@@ -639,6 +736,7 @@ public sealed partial class GroupEditor : IDisposable
         Outcome Lose(string? reason)
         {
             // It stays open, so that the same change can be asked for again.
+            change.IsUncertain = true;
             if (change.IsSentOnce)
             {
                 Close();
@@ -653,7 +751,10 @@ public sealed partial class GroupEditor : IDisposable
         }
     }
 
-    private void Finish(Change change)
+    /// <summary>Gets whether a password of a change is not wanted any more: it was forgotten, or somebody has taken it out of its field.</summary>
+    private bool IsForgotten(Change change) => change.IsSentOnce || change.Passwords.Any(password => Find(password.Path) is not SecretSetting { Input.Length: > 0 });
+
+    private void Finish(Change change, bool isMine)
     {
         foreach (var password in change.Passwords)
         {
@@ -662,7 +763,10 @@ public sealed partial class GroupEditor : IDisposable
 
         Close();
         HasTriedToSave = false;
-        change.Saved();
+        if (isMine)
+        {
+            change.Saved();
+        }
     }
 
     private void Refuse(IReadOnlyList<SettingProblem> problems, string? message)
@@ -711,7 +815,7 @@ public sealed partial class GroupEditor : IDisposable
         {
             while (State!.View == view || State.IsTrial)
             {
-                if (!_isWatching)
+                if (_watch is null)
                 {
                     return false;
                 }
@@ -733,8 +837,8 @@ public sealed partial class GroupEditor : IDisposable
         }
     }
 
-    /// <summary>Gets whether the values of the source are those that a change has made.</summary>
-    private bool HasValues(IReadOnlyList<SettingEdit> edits) => _values is { } values && edits.All(edit => values.Has(edit));
+    /// <summary>Gets whether the values of the source are those that a change has made, with these passwords beside them.</summary>
+    private bool HasValues(IReadOnlyList<SettingEdit> edits, IReadOnlyList<string> passwords) => _values is { } values && edits.All(edit => values.Has(edit, passwords));
 
     private void Close()
     {
@@ -768,6 +872,8 @@ public sealed partial class GroupEditor : IDisposable
 
         public IReadOnlyList<SettingPassword> Passwords { get; } = passwords;
 
+        public IReadOnlyList<string> PasswordPaths { get; } = [.. passwords.Select(static password => password.Path)];
+
         /// <summary>Gets the edits by the paths of their settings, also of those in an entry that is sent as a whole.</summary>
         public Dictionary<string, SettingEdit> Sent { get; } = edits.SelectMany(static edit => edit.GetAll()).ToDictionary(static edit => edit.Path, StringComparer.Ordinal);
 
@@ -777,6 +883,12 @@ public sealed partial class GroupEditor : IDisposable
 
         /// <summary>Gets or sets what was sent last, or <see langword="null"/> when it has to be sent anew.</summary>
         public SaveRequest? Request { get; set; }
+
+        /// <summary>Gets whether it is undo or redo.</summary>
+        public bool IsStep { get; init; }
+
+        /// <summary>Gets or sets whether an answer got lost, so that the source can have done it already.</summary>
+        public bool IsUncertain { get; set; }
 
         /// <summary>Gets or sets whether nobody wants the passwords to be sent again.</summary>
         public bool IsSentOnce { get; set; }

@@ -134,11 +134,12 @@ internal sealed class SettingFields
         => new TextBox { MaxLength = 0 }.Text(SettingBinding.Text(setting)).Placeholder(() => setting.Node.CanBeNull ? GetWords(setting).NotSet : "")
             .Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
 
-    private static Visual CreateChoice(ValueSetting setting, bool isRow = false)
+    private static Visual CreateChoice(ValueSetting setting, ListSetting? list = null)
     {
+        Action commit = list is null ? setting.Group.Commit : list.AfterEdit;
         var node = setting.Node;
         string?[] names = node.Shape == SettingShape.Boolean ? [bool.TrueString, bool.FalseString] : node.Choices.Select(static choice => choice.Name).ToArray();
-        if (isRow || node.Editor == SettingNode.SelectEditor || node.CanBeNull || setting.Saved == SettingJson.Null || names.Length > (HasHelp() ? MaxRadioButtons : MaxSegments))
+        if (list is not null || node.Editor == SettingNode.SelectEditor || node.CanBeNull || setting.Saved == SettingJson.Null || names.Length > (HasHelp() ? MaxRadioButtons : MaxSegments))
         {
             return CreateSelect();
         }
@@ -148,15 +149,15 @@ internal sealed class SettingFields
             var buttons = names.Select(name => (Visual)new RadioButton<string?>(name, new VStack(
                 new TextBlock(() => GetText(name)),
                 new TextBlock(() => GetChoiceHelp(name)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => GetChoiceHelp(name) is not null)))).ToArray();
-            return new RadioGroup<string?>(SettingBinding.Choice(setting), buttons) { Spacing = 8 }.OnChosen(_ => setting.Group.Commit());
+            return new RadioGroup<string?>(SettingBinding.Choice(setting), buttons) { Spacing = 8 }.OnChosen(_ => commit());
         }
 
-        return new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => setting.Group.Commit());
+        return new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => commit());
 
         Select<string?> CreateSelect()
         {
             string?[] choices = node.CanBeNull ? [null, .. names] : names;
-            return new Select<string?>(SettingBinding.Choice(setting), GetText, choices).Placeholder(() => GetWords(setting).NotSet).OnChosen(_ => setting.Group.Commit());
+            return new Select<string?>(SettingBinding.Choice(setting), GetText, choices).Placeholder(() => GetWords(setting).NotSet).OnChosen(_ => commit());
         }
 
         bool HasHelp() => node.Choices.Any(choice => choice.Description is not null);
@@ -258,7 +259,7 @@ internal sealed class SettingFields
     private Form CreateRow(ListSetting list, ValueSetting item)
     {
         Visual control = item.Node.Shape == SettingShape.Choice
-            ? CreateChoice(item, isRow: true)
+            ? CreateChoice(item, list)
             : new TextBox().Text(SettingBinding.Text(item)).Validate(_ => item.ShownValueProblem).OnCommitted(_ => list.AfterEdit());
         control.Name(() => GetWords(list).GetRowName(GetWords(list).GetTitle(list), list.Items.IndexOf(item) + 1));
         var buttons = new HStack(

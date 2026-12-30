@@ -269,6 +269,8 @@ public sealed class HebrewWords : SettingsWords
 
     public override string CannotUndo => "אי אפשר לבטל, כי ההגדרה שונתה שוב במקום אחר.";
 
+    public override string PasswordIsForgotten => "הסיסמה כבר נשכחה. צריך לכתוב אותה שוב.";
+
     public override string TrialQuestion => "ההגדרות החדשות עובדות?";
 
     public override string GetTimeLeft(int seconds) => $"הישנות יחזרו בעוד {seconds} שניות";

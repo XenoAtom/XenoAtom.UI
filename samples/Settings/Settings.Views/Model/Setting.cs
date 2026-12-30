@@ -28,8 +28,11 @@ public abstract partial class Setting
     public partial SettingOrigin Origin { get; private protected set; }
 
     /// <summary>Gets whether somebody else has changed the setting too since it was changed here. A person decides then.</summary>
+    public virtual bool IsConflict => HasConflict;
+
+    /// <summary>Gets or sets whether there was a conflict that nobody has decided.</summary>
     [Bindable]
-    public partial bool IsConflict { get; internal set; }
+    internal partial bool HasConflict { get; set; }
 
     /// <summary>Gets whether the value can be changed.</summary>
     public virtual bool CanChange => Origin != SettingOrigin.Fixed && !Group.IsReadOnly;
@@ -58,6 +61,9 @@ public abstract partial class Setting
     /// <summary>Gets what the source has said about the value that is written now, or <see langword="null"/>.</summary>
     private protected string? ShownRefusal => Refusal is { } refusal && Written == _refused ? refusal : null;
 
+    /// <summary>Gets whether the source has refused what is written now.</summary>
+    internal bool IsRefused => ShownRefusal is not null;
+
     /// <summary>Gets what a save would send, to compare it with what was refused.</summary>
     private protected virtual string? Written => null;
 
@@ -76,7 +82,7 @@ public abstract partial class Setting
     public abstract void Discard();
 
     /// <summary>Keeps the value that was written here, after somebody else has written another one.</summary>
-    public virtual void KeepMine() => IsConflict = false;
+    public virtual void KeepMine() => HasConflict = false;
 
     /// <summary>Takes the value of somebody else.</summary>
     public virtual void TakeTheirs() => Discard();
@@ -122,10 +128,29 @@ internal sealed class StateValues
 
     public SettingValue? Get(string path) => _values.GetValueOrDefault(path);
 
-    /// <summary>Gets whether a change has left these values.</summary>
-    public bool Has(SettingEdit edit) => edit.Kind != SettingEditKind.Set
-        ? !_values.Values.Any(value => value.Origin == SettingOrigin.Here && (value.Path == edit.Path || value.Path.StartsWith($"{edit.Path}/", StringComparison.Ordinal)))
-        : edit.GetAll().All(part => part.Value!.StartsWith('{') || (Get(part.Path) is { Origin: SettingOrigin.Here } value && value.Value == part.Value));
+    /// <summary>Gets whether a change has left these values. An entry has no others, except the passwords that came with it.</summary>
+    public bool Has(SettingEdit edit, IReadOnlyList<string> passwords)
+    {
+        var values = _values.Values.Where(value => value.Path == edit.Path || value.Path.StartsWith($"{edit.Path}/", StringComparison.Ordinal));
+        if (edit.Kind == SettingEditKind.Remove)
+        {
+            return !values.Any();
+        }
+
+        var here = values.Where(static value => value.Origin == SettingOrigin.Here).ToDictionary(static value => value.Path, static value => value.Value, StringComparer.Ordinal);
+        if (edit.Kind == SettingEditKind.Set)
+        {
+            foreach (var part in edit.GetAll().Where(static part => !part.Value!.StartsWith('{')))
+            {
+                if (!here.Remove(part.Path, out var value) || value != part.Value)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return here.Keys.All(passwords.Contains);
+    }
 
     /// <summary>Gets the keys of the entries, in the order of the source.</summary>
     public List<string> GetKeys(string path)

@@ -67,10 +67,16 @@ public sealed partial class ValueSetting : Setting
     private string? ValueProblem => IsMissing ? _isRow ? null : Words.ValueIsMissing : Draft is null ? null : _check.Value.Error;
 
     /// <summary>Gets what is wrong with the value itself, as far as it is said now.</summary>
-    internal string? ShownValueProblem => IsMissing && !Group.HasTriedToSave ? null : ValueProblem ?? ShownRefusal;
+    internal string? ShownValueProblem => IsMissing && !Group.HasTriedToSave && !IsCleared ? null : ValueProblem ?? ShownRefusal;
+
+    // In a group that saves at once, nobody presses a button that could tell why nothing is saved.
+    private bool IsCleared => Group.SavesAtOnce && !_isRow && Saved is not (SettingJson.Null or "\"\"");
 
     /// <inheritdoc/>
     private protected override string? Written => Normalized;
+
+    /// <summary>Gets whether somebody has written a value since the last one of the source, also when it is the same.</summary>
+    internal bool IsWritten => Draft is not null;
 
     [Bindable]
     private partial string? Draft { get; set; }
@@ -85,7 +91,7 @@ public sealed partial class ValueSetting : Setting
         ArgumentNullException.ThrowIfNull(json);
         Draft = json == Saved && Sent is null ? null : json;
         IsReset = false;
-        IsConflict &= Draft is not null;
+        HasConflict &= Draft is not null;
     }
 
     /// <inheritdoc/>
@@ -95,6 +101,7 @@ public sealed partial class ValueSetting : Setting
         {
             Draft = Node.Default;
             IsReset = true;
+            ShowValue?.Invoke();
             Group.Commit();
         }
     }
@@ -115,6 +122,12 @@ public sealed partial class ValueSetting : Setting
         var isOther = IsChangedElsewhere(values);
         var wasChanged = IsChanged;
         var value = values.Get(this);
+        if (isOther && ControlError?.Invoke() is not null)
+        {
+            // A new value would take the letters out of the control, before somebody has decided.
+            Draft ??= Saved;
+        }
+
         (Origin, Saved) = (value.Origin, value.Value);
         if (!wasChanged || (IsReset ? Origin != SettingOrigin.Here : !IsChanged))
         {
@@ -122,7 +135,7 @@ public sealed partial class ValueSetting : Setting
         }
         else if (isOther)
         {
-            IsConflict = true;
+            HasConflict = true;
         }
     }
 
@@ -137,7 +150,7 @@ public sealed partial class ValueSetting : Setting
     internal override void Collect(SaveBuilder builder)
     {
         // With a text that is no value, the value is only what stood there last.
-        if (!IsChanged || ControlError?.Invoke() is not null || Normalized is not { } value || (builder.SkipsRefused && ShownRefusal is not null))
+        if (!IsChanged || ControlError?.Invoke() is not null || Normalized is not { } value || (builder.SkipsRefused && IsRefused))
         {
             return;
         }
@@ -151,6 +164,6 @@ public sealed partial class ValueSetting : Setting
         Draft = null;
         ForgetRefusal();
         IsReset = false;
-        IsConflict = false;
+        HasConflict = false;
     }
 }

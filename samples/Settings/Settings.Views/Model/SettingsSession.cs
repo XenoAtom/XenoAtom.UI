@@ -10,7 +10,11 @@ namespace Settings.Model;
 /// <param name="Group">The group.</param>
 /// <param name="Edits">What has changed.</param>
 /// <param name="Inverse">What brings the old values back.</param>
-public sealed record UndoStep(GroupEditor Group, IReadOnlyList<SettingEdit> Edits, IReadOnlyList<SettingEdit> Inverse);
+public sealed record UndoStep(GroupEditor Group, IReadOnlyList<SettingEdit> Edits, IReadOnlyList<SettingEdit> Inverse)
+{
+    /// <summary>Gets the paths of the passwords that were saved with it. They cannot be brought back, but they go away with their entry.</summary>
+    internal IReadOnlyList<string> Passwords { get; init; } = [];
+}
 
 /// <summary>A setting that a search has found.</summary>
 /// <param name="Group">The group.</param>
@@ -212,8 +216,7 @@ public sealed partial class SettingsSession : IDisposable
         var step = from[^1];
         try
         {
-            var (edits, present) = isUndo ? (step.Inverse, step.Edits) : (step.Edits, step.Inverse);
-            await step.Group.StepAsync(edits, present, () =>
+            await step.Group.StepAsync(step, isUndo, () =>
             {
                 from.Remove(step);
                 to.Add(step);

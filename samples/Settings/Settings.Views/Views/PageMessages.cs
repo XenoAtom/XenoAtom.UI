@@ -41,7 +41,7 @@ internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Act
         {
             GroupNoticeKind.CheckValues => CreateMessage(MessagePlate.Fault, Icons.Warning, ThemeColor.FaultInk, CreateErrors()),
             GroupNoticeKind.Conflict => CreateMessage(MessagePlate.Caution, Icons.Users, ThemeColor.CautionInk, new TextBlock(words.ConflictText),
-                CreateKey(() => Words.TakeTheirs, group.TakeTheirs), CreateKey(() => Words.KeepMine, () => _ = group.KeepMineAsync())),
+                CreateKey(() => Words.TakeTheirs, group.TakeTheirs).IsEnabled(() => !group.IsSaving), CreateKey(() => Words.KeepMine, () => _ = group.KeepMineAsync()).IsEnabled(() => !group.IsSaving)),
             GroupNoticeKind.Undone => CreateMessage(MessagePlate.Caution, Icons.Undo, ThemeColor.CautionInk, CreateText(words.SaveUndone), retry),
             GroupNoticeKind.Lost => CreateMessage(MessagePlate.Fault, Icons.Plug, ThemeColor.FaultInk, new TextBlock(words.SaveLost), retry),
             GroupNoticeKind.Unreachable => CreateMessage(MessagePlate.Fault, Icons.Plug, ThemeColor.FaultInk, CreateText(words.SourceIsAway), retry),

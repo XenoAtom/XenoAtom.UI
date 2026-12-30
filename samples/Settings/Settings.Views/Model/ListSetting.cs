@@ -26,7 +26,7 @@ public sealed partial class ListSetting : Setting
 
     /// <inheritdoc/>
     /// <remarks>While other rows are on their way, the saved ones are a change too when somebody has written them since.</remarks>
-    public override bool IsChanged => IsReset || Value != Saved || (IsWritten && Sent is { } sent && (sent.Kind != SettingEditKind.Set || sent.Value != Value));
+    public override bool IsChanged => IsReset || Value != Saved || ((IsWritten || Items.Any(static item => item.IsWritten)) && Sent is { } sent && (sent.Kind != SettingEditKind.Set || sent.Value != Value));
 
     /// <inheritdoc/>
     public override bool CanReset => CanChange && !IsReset && Origin == SettingOrigin.Here && Node.Default is not null;
@@ -38,12 +38,15 @@ public sealed partial class ListSetting : Setting
     /// <inheritdoc/>
     private protected override string? Written => Value;
 
-    // Whether the rows are those of somebody here, and not of the source.
+    // Whether somebody has added, moved or removed a row, or has finished one.
     [Bindable]
     private partial bool IsWritten { get; set; }
 
+    // The default, as long as nobody has written in its rows.
+    private bool IsReset => ResetValue is { } value && value == Value;
+
     [Bindable]
-    private partial bool IsReset { get; set; }
+    private partial string? ResetValue { get; set; }
 
     /// <summary>Adds an empty row at the end.</summary>
     /// <returns>The row.</returns>
@@ -79,9 +82,8 @@ public sealed partial class ListSetting : Setting
     /// <summary>Has to be called when somebody has written in a row.</summary>
     public void AfterEdit()
     {
-        IsReset = false;
         IsWritten = Value != Saved || Sent is not null;
-        IsConflict &= IsChanged;
+        HasConflict &= IsChanged;
         Group.Commit();
     }
 
@@ -91,7 +93,7 @@ public sealed partial class ListSetting : Setting
         if (CanReset)
         {
             Fill(Node.Default!);
-            IsReset = true;
+            ResetValue = Value;
             Group.Commit();
         }
     }
@@ -136,14 +138,14 @@ public sealed partial class ListSetting : Setting
         }
         else if (isOther)
         {
-            IsConflict = true;
+            HasConflict = true;
         }
     }
 
     /// <inheritdoc/>
     internal override void Collect(SaveBuilder builder)
     {
-        if (IsChanged && !Items.Any(static item => item.Problem is not null) && !(builder.SkipsRefused && ShownRefusal is not null))
+        if (IsChanged && !Items.Any(static item => item.Problem is not null) && !(builder.SkipsRefused && IsRefused))
         {
             builder.Add(IsReset ? new SettingEdit(Path, SettingEditKind.Reset) : new SettingEdit(Path, SettingEditKind.Set, Value),
                 Origin == SettingOrigin.Here ? new SettingEdit(Path, SettingEditKind.Set, Saved) : new SettingEdit(Path, SettingEditKind.Reset));
@@ -155,7 +157,7 @@ public sealed partial class ListSetting : Setting
     private void Settle()
     {
         ForgetRefusal();
-        (IsReset, IsWritten, IsConflict) = (false, false, false);
+        (ResetValue, IsWritten, HasConflict) = (null, false, false);
     }
 
     private ValueSetting Create(string json) => new(Group, Node.Element! with { MinLength = Math.Max(1, Node.Element.MinLength ?? 1) }, Path, json, isRow: true);

@@ -146,19 +146,20 @@ public sealed partial class SettingsView : Component
                 return answer == DialogButton.Discard;
             }
 
-            foreach (var group in changed)
+            // All of them begin now, so what is written later was not part of the answer. Only one of them asks whether its new values work, because somebody has to see that.
+            var asking = changed.FirstOrDefault(CanAsk);
+            var groups = changed.Where(group => group == asking || !CanAsk(group)).ToArray();
+            Open(asking ?? changed[0]);
+            await Task.WhenAll(groups.Select(static group => group.SaveAsync()));
+            if (groups.FirstOrDefault(static group => group.Notice is not null || group.HasProblem) is { } wrong)
             {
-                // The group can ask whether its new values work, and somebody has to see that.
-                Open(group);
-                await group.SaveAsync();
-                if (group.Notice is not null || group.GetAll().Any(static setting => setting.Problem is not null))
-                {
-                    Open(group, group.GetErrors().FirstOrDefault());
-                    return false;
-                }
+                Open(wrong, wrong.GetErrors().FirstOrDefault());
+                return false;
             }
         }
     }
+
+    private static bool CanAsk(GroupEditor group) => group.Schema?.Risk is SettingRisk.LosesConnection or SettingRisk.LosesScreen;
 
     /// <inheritdoc/>
     protected override Visual Build()
