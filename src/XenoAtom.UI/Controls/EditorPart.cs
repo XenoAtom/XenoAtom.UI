@@ -1,0 +1,291 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>What an <see cref="EditorPart"/> shows.</summary>
+public enum EditorPartKind
+{
+    /// <summary>What is behind the text and does not go to the side, such as the ground of the current line.</summary>
+    Back,
+
+    /// <summary>What is behind the letters: the selection and other marks.</summary>
+    Marks,
+
+    /// <summary>The letters.</summary>
+    Text,
+
+    /// <summary>The carets, and the lines below a text in work of an input method.</summary>
+    Carets,
+}
+
+/// <summary>
+/// A part of the picture of a <see cref="DocumentEditor"/>: each one has pictures of its own, so a caret that moves does not draw the text again. The editor makes them, and an
+/// <see cref="EditorPartRenderer"/> says how they look.
+/// </summary>
+public sealed partial class EditorPart : Control
+{
+    /// <summary>The lines of a picture. While the text is scrolled, the pictures in the middle stay the same.</summary>
+    internal const int LinesInPicture = 4;
+
+    internal EditorPart(DocumentEditor editor, EditorPartKind kind) => (Editor, Kind) = (editor, kind);
+
+    /// <summary>Gets the editor.</summary>
+    public DocumentEditor Editor { get; }
+
+    /// <summary>Gets what this part shows.</summary>
+    public EditorPartKind Kind { get; }
+
+    /// <summary>Gets or sets where this part is seen in the surface.</summary>
+    [Bindable]
+    internal partial RectF64 SeenPart { get; set; }
+
+    /// <summary>Gets whether this part goes to the side with the text.</summary>
+    internal bool IsScrolledAcross => Kind != EditorPartKind.Back;
+
+    /// <inheritdoc/>
+    internal override bool StartsPictures => true;
+
+    /// <inheritdoc/>
+    internal override ScrollLink? FollowedScroll => IsScrolledAcross && Editor.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
+
+    /// <inheritdoc/>
+    protected override int FadingStates => 0;
+
+    private EditorLines Lines => Editor.Lines;
+
+    /// <summary>Gets where this part begins in the text.</summary>
+    private PointF64 Origin => Editor.Surface.Bind.Places.Peek().Origin;
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetEditorPart(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+    }
+
+    /// <summary>For the renderer: draws the text that is seen while there is no other one.</summary>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="place">Its upper left corner.</param>
+    /// <param name="color">Its color.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    public void DrawPlaceholder(DrawContext context, string text, PointF64 place, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var look = Lines.Look;
+        var lines = new TextLines(isReusable: false);
+        lines.Fill(look.Texts, text, new TextLook(look.Style), look.MaxWidth, version: 0);
+        lines.Draw(context, place, color);
+    }
+
+    /// <summary>For the renderer: draws what this part shows.</summary>
+    internal void Draw(DrawContext context, EditorPartRenderer renderer)
+    {
+        // The lines and the carets are no properties. These tell when they are other ones.
+        _ = Editor.LinesVersion;
+        switch (Kind)
+        {
+            case EditorPartKind.Back:
+                Editor.DrawBack(this, context, renderer);
+                break;
+            case EditorPartKind.Marks:
+                DrawMarks(context, renderer);
+                break;
+            case EditorPartKind.Text:
+                DrawText(context, renderer);
+                break;
+            default:
+                DrawCarets(context, renderer);
+                break;
+        }
+    }
+
+    private void DrawText(DrawContext context, EditorPartRenderer renderer)
+    {
+        if (Editor.ShownPlaceholder is { } placeholder)
+        {
+            renderer.DrawPlaceholder(this, context, placeholder, default);
+        }
+
+        var (origin, isPlain, picture) = (Origin, !Editor.IsEffectivelyEnabled, -1);
+        var colors = Lines.Colors;
+        foreach (var line in Lines.Shown)
+        {
+            foreach (var part in line.Parts)
+            {
+                if (line.Index / LinesInPicture != picture || line.IsLong)
+                {
+                    picture = line.Index / LinesInPicture;
+                    context.BeginPicture();
+                }
+
+                var place = Lines.GetOffset(line, part);
+                colors.Begin(context.Recorder, context.Theme, isPlain ? ThemeColor.InkOff : ThemeColor.Ink, isPlain);
+                part.Layout.Draw(colors, context.PlaceText(part.Layout.Lines, new PointF64(place.Width - origin.X, place.Height - origin.Y)));
+                colors.End();
+            }
+        }
+    }
+
+    private void DrawMarks(DrawContext context, EditorPartRenderer renderer)
+    {
+        _ = Editor.CaretsVersion;
+        var carets = Editor.CaretList.Items;
+        var isUsed = Editor.IsFocused;
+        if (Lines.Shown is not [var first, ..] shown)
+        {
+            return;
+        }
+
+        var (start, end) = (first.Start, shown[^1].Start + shown[^1].Length);
+        for (var i = Editor.FindCaret(start); i < carets.Length && carets[i].Start <= end; i++)
+        {
+            if (!carets[i].IsEmpty)
+            {
+                DrawSelection(context, renderer, new TextRange(carets[i].Start, carets[i].End), isUsed);
+            }
+        }
+    }
+
+    private void DrawSelection(DrawContext context, EditorPartRenderer renderer, TextRange range, bool isUsed)
+    {
+        var areas = new PooledBuffer<RectF64>(16);
+        try
+        {
+            var origin = Origin;
+            var shift = new SizeF64(-origin.X, -origin.Y);
+            foreach (var line in Lines.Shown)
+            {
+                var end = line.Start + line.Length;
+                if (range.End <= line.Start || range.Start > end)
+                {
+                    continue;
+                }
+
+                foreach (var part in line.Parts)
+                {
+                    var count = Lines.GetAreas(line, part, range, ref areas);
+                    foreach (var area in areas.Span[..count])
+                    {
+                        renderer.DrawSelection(this, context, area.Offset(shift), isUsed);
+                    }
+                }
+
+                if (range.End > end && line.Parts is [.., { } lastPart] && lastPart.Number == line.PartCount - 1)
+                {
+                    // The line break is selected too.
+                    var caret = Lines.GetCaret(new TextPosition(end) { IsAfterPrevious = line.Length > 0 });
+                    renderer.DrawSelection(this, context, RectF64.FromSize(caret.Left, caret.Top, Lines.CharacterWidth, caret.Height).Offset(shift), isUsed);
+                }
+            }
+        }
+        finally
+        {
+            areas.Dispose();
+        }
+    }
+
+    private void DrawCarets(DrawContext context, EditorPartRenderer renderer)
+    {
+        _ = Editor.CaretsVersion;
+        if (Editor.ComposedText.Text is { Length: > 0 })
+        {
+            DrawComposition(context, renderer);
+        }
+
+        if (!Editor.IsFocused || !Editor.IsEffectivelyEnabled || Lines.Shown.IsEmpty)
+        {
+            return;
+        }
+
+        var time = CaretShape.GetBlinkTime(Window!);
+        if (time == TimeSpan.Zero)
+        {
+            DrawAll(context);
+            return;
+        }
+
+        using (CaretShape.Blinking(context, time, Editor.BlinkStart))
+        {
+            DrawAll(context);
+        }
+
+        void DrawAll(DrawContext context)
+        {
+            var shown = Lines.Shown;
+            var carets = Editor.CaretList.Items;
+            var (end, origin) = (shown[^1].Start + shown[^1].Length, Origin);
+            for (var i = Editor.FindCaret(shown[0].Start); i < carets.Length && carets[i].Start <= end; i++)
+            {
+                var caret = carets[i].Caret;
+                RectF64 place;
+                if (i == Editor.CaretList.MainIndex && Editor.ComposedText is { Text.Length: > 0 } composition)
+                {
+                    if (composition.Caret < 0)
+                    {
+                        // The input method shows a caret of its own.
+                        continue;
+                    }
+
+                    place = Lines.GetComposedCaret(composition.Caret);
+                }
+                else if (caret.Index < shown[0].Start || caret.Index > end || !Editor.IsShown(caret))
+                {
+                    continue;
+                }
+                else
+                {
+                    place = Lines.GetCaret(caret);
+                }
+
+                renderer.DrawCaret(this, context, place.Offset(new SizeF64(-origin.X, -origin.Y)));
+            }
+        }
+    }
+
+    /// <summary>The text in work has a line below it, and a thick one where the user chooses now.</summary>
+    private void DrawComposition(DrawContext context, EditorPartRenderer renderer)
+    {
+        var composition = Editor.ComposedText;
+        var areas = new PooledBuffer<RectF64>(8);
+        try
+        {
+            if (composition.Parts is not { Length: > 0 } parts)
+            {
+                Underline(context, new TextRange(0, composition.Text.Length), isActive: false);
+                return;
+            }
+
+            foreach (var part in parts)
+            {
+                Underline(context, new TextRange(part.Start, part.Start + part.Length), part.IsActive);
+            }
+        }
+        finally
+        {
+            areas.Dispose();
+        }
+
+        void Underline(DrawContext context, TextRange range, bool isActive)
+        {
+            var (count, origin) = (Lines.GetComposedAreas(range, ref areas), Origin);
+            foreach (var area in areas.Span[..count])
+            {
+                renderer.DrawComposition(this, context, area.Offset(new SizeF64(-origin.X, -origin.Y)), isActive);
+            }
+        }
+    }
+}

@@ -66,6 +66,7 @@ internal sealed class EditorLines
     private readonly List<TextSpan> _spans = [];
     private TextNode? _root;
     private EditorLinesLook _look;
+    private ThemeText _measured;
     private TextLayoutOptions? _options;
     private (int Position, string Text) _composition = (0, "");
 
@@ -118,13 +119,8 @@ internal sealed class EditorLines
             return false;
         }
 
-        var isSame = look with { MaxWidth = 0, Scale = 0 } == _look with { MaxWidth = 0, Scale = 0 };
         _look = look;
-        if (!isSame)
-        {
-            CharacterWidth = look.Texts.Measure(new TextParts("0000000000", look.Style)) / 10;
-        }
-
+        Measure(look.Texts, look.Style);
         _options = look.Texts.GetOptions(look.Style, look.MaxWidth, new TextRules { Wrapping = look.Wraps ? TextWrapping.Wrap : TextWrapping.NoWrap }) with
         {
             TabWidth = look.TabSize * CharacterWidth,
@@ -132,6 +128,16 @@ internal sealed class EditorLines
         };
         Reset();
         return true;
+    }
+
+    /// <summary>Finds out how wide a character is, before the width of the lines is known.</summary>
+    public void Measure(TextService texts, in ThemeText style)
+    {
+        if (_measured != style || CharacterWidth == 0)
+        {
+            _measured = style;
+            CharacterWidth = texts.Measure(new TextParts("0000000000", style)) / 10;
+        }
     }
 
     /// <summary>Shows another text.</summary>

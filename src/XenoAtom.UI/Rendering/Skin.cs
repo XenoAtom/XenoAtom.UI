@@ -235,6 +235,21 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TextField> GetTextField(TextField field) => TimbreTextField.Default;
 
+    /// <summary>Gets what draws an editor of a document, such as a <see cref="CodeEditor"/>, around its text.</summary>
+    /// <param name="editor">The editor.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DocumentEditor> GetDocumentEditor(DocumentEditor editor) => TimbreDocumentEditor.Default;
+
+    /// <summary>Gets what draws the parts of an editor of a document: the selection, the letters and the carets.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The renderer.</returns>
+    public virtual EditorPartRenderer GetEditorPart(EditorPart part) => TimbreEditorPart.Default;
+
+    /// <summary>Gets what draws the numbers of the lines in an editor.</summary>
+    /// <param name="numbers">The numbers.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<EditorNumbers> GetEditorNumbers(EditorNumbers numbers) => TimbreEditorNumbers.Default;
+
     /// <summary>Gets what draws the title of a window whose frame the application draws.</summary>
     /// <param name="bar">The title.</param>
     /// <returns>The renderer.</returns>
