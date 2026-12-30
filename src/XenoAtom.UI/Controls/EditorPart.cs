@@ -86,9 +86,12 @@ public sealed partial class EditorPart : Control
     {
         ArgumentNullException.ThrowIfNull(text);
         var look = Lines.Look;
+
+        // It has the rows that are seen: somebody who scrolls an empty field finds nothing.
+        var rules = look.Wraps ? new TextRules { Side = look.Side, MaxLines = Math.Max(1, (int)((Size.Height + .01) / Lines.RowHeight)), Trimming = TextTrimming.End } : default;
         var lines = new TextLines(isReusable: false);
-        lines.Fill(look.Texts, text, new TextLook(look.Style), look.MaxWidth, version: 0);
-        lines.Draw(context, place, color);
+        lines.Fill(look.Texts, text, new TextLook(look.Style) { Rules = rules }, look.MaxWidth, version: 0);
+        lines.Draw(context, new PointF64(place.X + TextSides.GetLeft(lines, look.Side, look.MaxWidth, look.Side == TextSide.Right), place.Y), color);
     }
 
     /// <summary>For the renderer: draws what this part shows.</summary>

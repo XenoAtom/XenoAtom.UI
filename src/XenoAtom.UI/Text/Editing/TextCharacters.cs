@@ -190,6 +190,26 @@ internal static class TextCharacters
         return length;
     }
 
+    /// <summary>Gets how much of a text has room, without a part of a character.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="room">The number of characters of .NET that have room.</param>
+    /// <returns>The length.</returns>
+    public static int FindFit(ReadOnlySpan<char> text, int room)
+    {
+        if (text.Length <= room)
+        {
+            return text.Length;
+        }
+
+        var end = 0;
+        while (end < text.Length && GetLength(text[end..]) is var next && end + next <= room)
+        {
+            end += next;
+        }
+
+        return end;
+    }
+
     /// <summary>Gets the first characters of a text, without a half of a pair at the end: its half would look like a character of its own.</summary>
     private static ReadOnlySpan<char> GetStart(ReadOnlySpan<char> characters, int most)
         => characters.Length <= most ? characters : characters[..(char.IsHighSurrogate(characters[most - 1]) ? most - 1 : most)];

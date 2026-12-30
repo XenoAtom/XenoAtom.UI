@@ -22,6 +22,10 @@ public abstract partial class DocumentEditor : IEditTarget
     // The texts of the clipboard that have not come yet.
     private List<PasteRequest>? _pastes;
 
+    // Whether a text of the clipboard is written now, and whether a program has asked for it.
+    private bool _isPasted;
+    private bool _isPastedByProgram;
+
     private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
 
     private bool CanCopy
@@ -78,7 +82,7 @@ public abstract partial class DocumentEditor : IEditTarget
         }
 
         // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
-        var request = new PasteRequest(this);
+        var request = new PasteRequest(this, Window?.PersonActedAt is null);
         request.Carets.Set(CaretList.Items, CaretList.MainIndex);
         (_pastes ??= []).Add(request);
         Paste(clipboard, request);
@@ -111,6 +115,7 @@ public abstract partial class DocumentEditor : IEditTarget
         if (_menu is null)
         {
             DropPastes();
+            OnLeft();
         }
     }
 
@@ -135,7 +140,14 @@ public abstract partial class DocumentEditor : IEditTarget
         e.IsHandled = true;
         var menu = editor.GetEditCommands().CreateMenu();
         editor._menu = menu;
-        menu.Closed += (_, _) => editor._menu = null;
+        menu.Closed += (_, _) =>
+        {
+            editor._menu = null;
+            if (!editor.Bind.IsFocused.Peek())
+            {
+                editor.OnLeft();
+            }
+        };
         menu.Open(editor, editor, e.Position);
     }
 
@@ -161,6 +173,7 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         VerifyAccess();
         CancelComposition();
+        ReadSource();
         Sync();
     }
 
@@ -186,6 +199,7 @@ public abstract partial class DocumentEditor : IEditTarget
     private void EndPaste(PasteRequest request, string? text)
     {
         // It hears of all changes until now.
+        ReadSource();
         Sync();
         _pastes?.Remove(request);
         if (text is not { Length: > 0 } || !CanEditNow)
@@ -193,6 +207,19 @@ public abstract partial class DocumentEditor : IEditTarget
             return;
         }
 
+        (_isPasted, _isPastedByProgram) = (true, request.IsOfProgram);
+        try
+        {
+            Paste(request, text);
+        }
+        finally
+        {
+            _isPasted = false;
+        }
+    }
+
+    private void Paste(PasteRequest request, string text)
+    {
         if (request.Carets.Items.SequenceEqual(CaretList.Items))
         {
             CancelComposition();
@@ -207,6 +234,7 @@ public abstract partial class DocumentEditor : IEditTarget
         // Somebody has gone on meanwhile, and the carets stay there.
         var edits = new TextEdit[request.Carets.Count];
         text = string.Join(_shownDocument!.Format.LineBreakText, SplitLines(text));
+        text = text[..TextCharacters.FindFit(text, GetRoom(request.Carets.SelectedLength, edits.Length))];
         for (var i = 0; i < edits.Length; i++)
         {
             var caret = request.Carets.Items[i];
@@ -227,6 +255,12 @@ public abstract partial class DocumentEditor : IEditTarget
         var lines = SplitLines(text);
         if (lines.Length != CaretList.Count)
         {
+            return false;
+        }
+
+        if (GetRoom(CaretList.SelectedLength, count: 1) < text.Length)
+        {
+            // It is cut as one text then.
             return false;
         }
 
@@ -259,8 +293,10 @@ public abstract partial class DocumentEditor : IEditTarget
     }
 
     /// <summary>A text of the clipboard that is on its way.</summary>
-    private sealed class PasteRequest(DocumentEditor editor)
+    private sealed class PasteRequest(DocumentEditor editor, bool isOfProgram)
     {
+        public bool IsOfProgram { get; } = isOfProgram;
+
         /// <summary>Gets or sets the editor that wants it, or <see langword="null"/> when none does any more.</summary>
         public DocumentEditor? Editor { get; set; } = editor;
 

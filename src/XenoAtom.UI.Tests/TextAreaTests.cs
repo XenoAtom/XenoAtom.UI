@@ -1,0 +1,357 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Testing;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>A field for a text of several lines.</summary>
+[TestClass]
+public sealed class TextAreaTests
+{
+    private const string Long = "A line that is so long that it has to go on in the next row of a field that is as narrow as this one";
+
+    [TestMethod]
+    public void TextArea_KeepsTheContract() => ControlContract.Verify(
+        static probe => new TextArea { Name = "Notes", Width = 220, Text = "one two" }.OnCommitted(probe.Acted),
+        new ContractOptions
+        {
+            // A letter is a step of undo, which takes some memory.
+            Change = static control => ((TextArea)control).Select(3, ((TextArea)control).MainCaret.Position == 5 ? 6 : 5),
+        }.Skip(ContractCheck.Scales, "Each row has a whole number of pixels."));
+
+    [TestMethod]
+    public void TextArea_LooksLikeTimbre() => StateSheet.Capture(static () => new TextArea { Name = "Notes", Width = 230, Placeholder = "What the next person has to know, in a few words" }, new StateSheetOptions
+    {
+        Scale = 1,
+        Skins = [Skin.Default, new DraftSkin()],
+        States =
+        [
+            ControlState.Normal,
+            new("One row", static (app, _) => (Get(app).MinRows, Get(app).MaxRows) = (1, 1)),
+            new("Focused", static (app, area) =>
+            {
+                area.Focus();
+                app.Type("The well is open.");
+            }),
+            new("Selected", static (app, area) =>
+            {
+                Get(app).Text = "Turn the pump off first.\nThen " + Long;
+                area.Focus();
+                Get(app).Select(5, 40);
+            }),
+            new("Wrong", static (app, _) => Get(app).Validate(static _ => "Too long").Text = Long + ". " + Long + ". " + Long + ". " + Long + "."),
+            new("Read only", static (app, _) => (Get(app).IsReadOnly, Get(app).Text) = (true, Long)),
+            new("Disabled", static (app, _) => (Get(app).IsEnabled, Get(app).Text) = (false, Long)),
+            new("Right to left", static (app, _) => (Get(app).FlowDirection, Get(app).Text) = (FlowDirection.RightToLeft, "שלום לכולם\nDeutsch\n" + Long)),
+        ],
+    }).Verify();
+
+    [TestMethod]
+    public void Text_GoesToItsSourceWithEachKey_AndComesFromThere()
+    {
+        var text = new State<string>("one");
+        var area = new TextArea().Text(text);
+        using var app = DocumentEditorTests.Start(area);
+        app.PressKey(Key.End);
+        app.Type("!");
+        app.PressKey(Key.Enter);
+        app.Type("two");
+        Assert.AreEqual("one!\ntwo", text.Value);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("one!\n", text.Value);
+        app.Run(() => text.Value = "from the app");
+        Assert.AreEqual("from the app", area.Document.ToString());
+        Assert.AreEqual("from the app", app.Find(Role.TextBox).Value);
+        Assert.IsFalse(area.Document.CanUndo, "What was written is about another text.");
+    }
+
+    [TestMethod]
+    public void TextWithoutASource_IsTheOneOfTheDocument()
+    {
+        var area = new TextArea { Text = "one\r\ntwo" };
+        var copy = new TextBlock().Text(() => $"{area.Text.Length}");
+        using var app = DocumentEditorTests.Start(new VStack(area, copy));
+        app.PressKey(Key.End);
+        app.PressKey(Key.Enter);
+        Assert.AreEqual("one\r\n\r\ntwo", area.Text, "A new line has the line break of the others.");
+        Assert.AreEqual("10", copy.Text);
+        app.Run(() => area.Document.Replace(0, 3, "1"));
+        Assert.AreEqual("1\r\n\r\ntwo", area.Text);
+        Assert.AreEqual("8", copy.Text);
+        app.Run(() => area.Document = new TextDocument("another"));
+        Assert.AreEqual(("another", "7"), (area.Text, copy.Text));
+        app.Run(() => area.Text = "set");
+        Assert.AreEqual("set", area.Document.ToString());
+    }
+
+    [TestMethod]
+    public void ASource_CanAnswerWithAnotherText()
+    {
+        var area = new TextArea();
+        area.Bind.Text.BindTo(new Binding<string>(new State<string>(""), CapitalsAccessor.Default));
+        using var app = DocumentEditorTests.Start(area);
+        app.Type("ab");
+        Assert.AreEqual("AB", area.Document.ToString());
+        Assert.AreEqual(new EditorCaret(2), area.MainCaret);
+        app.PressKey(Key.Left);
+        app.Type("c");
+        Assert.AreEqual(("ACB", 2), (area.Document.ToString(), area.MainCaret.Position));
+    }
+
+    [TestMethod]
+    public void TextOfAFunction_CannotBeChanged()
+    {
+        var count = new State<int>(1);
+        var area = new TextArea().Text(() => $"Number {count.Value}");
+        using var app = DocumentEditorTests.Start(area);
+        app.PressKey(Key.Backspace);
+        app.PressKey(Key.Enter);
+        Assert.AreEqual("Number 1", area.Document.ToString());
+        Assert.IsFalse(area.CanEdit);
+        app.Run(() => count.Value = 2);
+        Assert.AreEqual("Number 2", area.Document.ToString());
+    }
+
+    [TestMethod]
+    public void Height_FollowsTheRows_BetweenItsLimits()
+    {
+        var area = new TextArea { MinRows = 2, MaxRows = 4, Width = 200 };
+        using var app = DocumentEditorTests.Start(new VStack(area, new Button("Below")));
+        var row = area.Lines.RowHeight;
+        var two = area.Size.Height;
+        Assert.AreEqual((2 * row) + 12, two, .01);
+        app.Run(() => area.Text = "1\n2\n3");
+        Assert.AreEqual(two + row, area.Size.Height, .01);
+        app.Run(() => area.Text = "1\n2\n3\n4\n5\n6\n7");
+        Assert.AreEqual(two + (2 * row), area.Size.Height, .01);
+        Assert.IsGreaterThan(row, area.ScrollPart.Extent.Height - area.ScrollPart.Viewport.Height);
+
+        // Rows of one long line count too, and the layout is right in the frame that shows them.
+        app.Run(() => area.Text = Long[..45]);
+        Assert.AreEqual(two, area.Size.Height, .01);
+        app.Run(() => area.Width = 90);
+        Assert.IsGreaterThan(two, area.Size.Height);
+        app.Run(() => (area.MinRows, area.MaxRows) = (5, 0));
+        Assert.AreEqual((5 * row) + 12, area.Size.Height, .01);
+    }
+
+    [TestMethod]
+    public void AFieldInAForm_ShowsTheLabelAtTheFirstLine_AndTheError()
+    {
+        var area = new TextArea().Validate(static text => text.Length > 3 ? "At most 3 letters." : null);
+        var field = new Field("Notes", area);
+        using var app = DocumentEditorTests.Start(new Form(field));
+        var label = field.LabelPart.GetPositionInWindow().Y;
+        Assert.IsLessThan(area.GetPositionInWindow().Y + area.Lines.RowHeight, label);
+        app.Type("abcd");
+        Assert.AreEqual("At most 3 letters.", app.Find(Role.TextBox, "Notes").Error);
+        Assert.AreEqual("At most 3 letters.", field.ShownError);
+        app.PressKey(Key.Backspace);
+        Assert.IsNull(field.ShownError);
+    }
+
+    [TestMethod]
+    public void AnError_WrapsNoWordAtAnotherPlace()
+    {
+        var area = new TextArea { Text = Long, Width = 230 }.Validate(static text => text.EndsWith('!') ? "No!" : null);
+        using var app = DocumentEditorTests.Start(area);
+        var (rows, look) = (area.Lines.Height, area.Lines.Look);
+        app.PressKey(Key.End, KeyModifiers.Control);
+        app.Type("!");
+        Assert.IsNotNull(area.Error);
+        Assert.AreEqual((rows, look), (area.Lines.Height, area.Lines.Look));
+    }
+
+    [TestMethod]
+    public void Committed_ComesOnceSomebodyLeavesAfterAChange()
+    {
+        var (count, next) = (0, new Button("Next"));
+        var area = new TextArea().OnCommitted(_ => count++);
+        using var app = DocumentEditorTests.Start(new VStack(area, next));
+        app.PressKey(Key.Tab);
+        Assert.IsTrue(next.IsFocused, "Tab leaves the field.");
+        app.PressKey(Key.Tab, KeyModifiers.Shift);
+        Assert.AreEqual(0, count);
+        app.Type("a");
+        app.PressKey(Key.Enter);
+        Assert.AreEqual(("a\n", 0), (area.Text, count));
+        app.PressKey(Key.Tab);
+        Assert.AreEqual(1, count);
+        app.PressKey(Key.Tab, KeyModifiers.Shift);
+        app.PressKey(Key.Enter, KeyModifiers.Control);
+        Assert.AreEqual(("a\n", 2), (area.Text, count));
+
+        // The menu of the field is no end.
+        app.Type("b");
+        app.PressKey(Key.F10, KeyModifiers.Shift);
+        Assert.IsTrue(app.Exists(Role.MenuItem));
+        Assert.AreEqual(2, count);
+        app.PressKey(Key.Escape);
+        app.Find(Role.Button).Focus();
+        Assert.AreEqual(3, count);
+    }
+
+    [TestMethod]
+    public void EnterCommits_SendsAMessage()
+    {
+        var sent = new List<string>();
+        var area = new TextArea { EnterCommits = true };
+        area.OnCommitted(_ =>
+        {
+            sent.Add(area.Text);
+            area.Text = "";
+        });
+        using var app = DocumentEditorTests.Start(area);
+        app.Type("one");
+        app.PressKey(Key.Enter, KeyModifiers.Shift);
+        app.Type("two");
+        app.PressKey(Key.Enter);
+        app.Type("three");
+        app.PressKey(Key.Enter);
+        CollectionAssert.AreEqual(new[] { "one\ntwo", "three" }, sent);
+        Assert.AreEqual("", area.Document.ToString());
+    }
+
+    [TestMethod]
+    public void MaxLength_CutsWhatSomebodyWrites_AndNoCharacterInTwo()
+    {
+        var area = new TextArea { MaxLength = 6, Text = "1234" };
+        using var app = DocumentEditorTests.Start(area);
+        app.PressKey(Key.End);
+        app.System.Clipboard.Text = "a😀b";
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("1234a", area.Text);
+        app.Type("bc");
+        Assert.AreEqual("1234ab", area.Text);
+
+        // What is selected makes room.
+        app.Run(() => area.Select(0, 4));
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("a😀bab", area.Text);
+
+        // Each caret gets the same.
+        app.Run(() => area.Text = "12\n4");
+        app.Run(() => area.Select([new EditorCaret(0), new EditorCaret(3)], 0));
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("a12\na4", area.Text);
+
+        // The app can go beyond it.
+        app.Run(() => area.Text = Long);
+        Assert.AreEqual(Long, area.Text);
+        app.Type("x");
+        Assert.AreEqual(Long, area.Text);
+    }
+
+    [TestMethod]
+    public void ATextInWork_IsNoTextOfTheApp()
+    {
+        var told = new List<string>();
+        var text = new State<string>("one two");
+        var area = new TextArea().Text(text);
+        using var app = DocumentEditorTests.Start(new VStack(area, new TextBlock().Text(() =>
+        {
+            told.Add(text.Value);
+            return "";
+        })));
+        app.Run(() => area.Select(0, 3));
+        Compose(app, "に");
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
+        Assert.AreEqual("one two", area.Document.ToString());
+        Compose(app, "に");
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "日" });
+        Assert.AreEqual("日 two", text.Value);
+        CollectionAssert.AreEqual(new[] { "one two", "日 two" }, told, "Nobody hears of a text without what was selected.");
+        app.Run(() => area.Select(0, 1));
+        Compose(app, "に");
+        app.Run(() => area.Document.Insert(area.Document.Length, "!"));
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Cancel });
+        Assert.AreEqual(area.Document.ToString(), text.Value);
+    }
+
+    [TestMethod]
+    public void FromRightToLeft_AllLinesStandAtTheRight()
+    {
+        var area = new TextArea { Text = "שלום\nabc\n", Width = 300, FlowDirection = FlowDirection.RightToLeft };
+        using var app = DocumentEditorTests.Start(area);
+        var lines = area.Lines;
+        Assert.AreEqual(lines.Look.MaxWidth, lines.GetCaret(new TextPosition(0)).Left, 1);
+        Assert.AreEqual(lines.Look.MaxWidth, lines.GetCaret(EditorLines.AtEnd(area.GetLineOf(5))).Left, 1);
+        Assert.AreEqual(lines.Look.MaxWidth, lines.GetCaret(new TextPosition(9)).Left, 1, "A line without letters begins there too.");
+
+        // A click finds the letter below it.
+        var place = area.GetPositionInWindow();
+        var point = new PointF64(place.X + area.Size.Width - 9, place.Y + 6 + (lines.RowHeight * 1.5));
+        DocumentEditorTests.Press(app, point);
+        DocumentEditorTests.Release(app, point);
+        Assert.AreEqual(8, area.MainCaret.Position);
+        Assert.IsLessThan(area.Size.Width / 2, area.ScrollPart.GetPositionInWindow().X - place.X + 1);
+
+        // From left to right the same line of Hebrew stands at the left.
+        app.Run(() => area.FlowDirection = FlowDirection.LeftToRight);
+        Assert.IsLessThan(100, lines.GetCaret(new TextPosition(0)).Left);
+    }
+
+    [TestMethod]
+    public void AnAgent_SetsTheText_AndFinishes()
+    {
+        var count = 0;
+        var area = new TextArea { Name = "Notes", Text = "old" }.OnCommitted(_ => count++);
+        using var app = DocumentEditorTests.Start(area);
+        app.Find(Role.TextBox, "Notes").Fill("one\ntwo");
+        Assert.AreEqual(("one\ntwo", 1), (area.Text, count));
+    }
+
+    [TestMethod]
+    public void HotReload_KeepsWhatIsWritten_AndThatItIsNotFinished()
+    {
+        var count = 0;
+        using var app = new HotReloadTests.Reloaded(() => new Window("Test") { Content = new VStack(new TextArea { Text = "one" }.OnCommitted(_ => count++), new Button("Next")) });
+        var before = Find();
+        before.Focus();
+        before.Select(3, 3);
+        before.Write(" two");
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        var after = Find();
+        Assert.AreNotSame(before, after);
+        Assert.AreEqual(("one two", 7, 0), (after.Text, after.MainCaret.Position, count));
+        Assert.IsTrue(after.IsFocused);
+        after.Parent!.Children[1].Focus();
+        app.Turn();
+        Assert.AreEqual(1, count);
+
+        TextArea Find() => (TextArea)((VStack)app.Window.Content!).Children[0];
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ANewLine_MakesNoString_WithoutASource()
+    {
+        var area = new TextArea { Text = string.Join('\n', Enumerable.Repeat(Long, 200)) };
+        using var app = DocumentEditorTests.Start(area);
+        Assert.IsLessThan(Long.Length * 200, app.Allocations(() => app.PressKey(Key.Enter)));
+    }
+
+    private static TextArea Get(TestApplication app) => app.Find<TextArea>().Visual;
+
+    private static void Compose(TestApplication app, string text) => app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = text, Caret = text.Length });
+
+    /// <summary>A source that keeps only capitals.</summary>
+    private sealed class CapitalsAccessor() : BindingAccessor<string>("Capitals", isReadOnly: false, isCorrected: true)
+    {
+        public static readonly CapitalsAccessor Default = new();
+
+        public override string GetValue(object owner) => ((State<string>)owner).Value;
+
+        public override void SetValue(object owner, string value) => ((State<string>)owner).Value = value.ToUpperInvariant();
+    }
+}

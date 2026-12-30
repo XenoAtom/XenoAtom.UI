@@ -23,6 +23,7 @@ public abstract partial class DocumentEditor
 
     // The version after a text in work has taken the place of what was selected, or -1 when nothing was selected.
     private int _clearedVersion = -1;
+    private bool _isClearing;
 
     // What an input method knows of the text. It is asked for with each frame, also while somebody only scrolls.
     private (int Version, int Start, string Text) _around = (-1, 0, "");
@@ -499,6 +500,8 @@ public abstract partial class DocumentEditor
         using var buffer = new PooledBuffer<char>(checked(added.Length * lineBreak.Length));
         var clean = buffer.Span[..TextCharacters.Clean(added, buffer.Span, lineBreak)];
 
+        clean = clean[..TextCharacters.FindFit(clean, GetRoom(CaretList.SelectedLength, CaretList.Count))];
+
         // What cannot be written does not delete what is selected.
         if (clean.IsEmpty && !added.IsEmpty)
         {
@@ -626,6 +629,10 @@ public abstract partial class DocumentEditor
         // The carets stand still while somebody types.
         BlinkStart = GetTime();
         Reveal();
+        if (!_isClearing)
+        {
+            OnEdited(_isPasted, _isPasted ? _isPastedByProgram : Window?.PersonActedAt is null);
+        }
     }
 
     private void Undo(bool isRedo)
@@ -654,6 +661,7 @@ public abstract partial class DocumentEditor
     /// <inheritdoc/>
     protected internal override void OnTextInput(in TextInputEvent e)
     {
+        ReadSource();
         Sync();
         if (e.Kind == TextInputEventKind.Composition && e.Text.Length > 0 && CanEditNow)
         {
@@ -698,7 +706,15 @@ public abstract partial class DocumentEditor
         if (!IsComposing && CaretList.HasSelection)
         {
             // It comes in the place of what is selected, which can be many lines.
-            _clearedVersion = Insert(default, EditKind.Other, e.Time) ? _version : -1;
+            _isClearing = true;
+            try
+            {
+                _clearedVersion = Insert(default, EditKind.Other, e.Time) ? _version : -1;
+            }
+            finally
+            {
+                _isClearing = false;
+            }
         }
 
         // Numbers from outside: a wrong one must not fail later, in a frame.
@@ -724,6 +740,7 @@ public abstract partial class DocumentEditor
         }
 
         // When somebody else has changed the text meanwhile, what was selected is only a step of undo.
+        var isCleared = _clearedVersion >= 0 && _clearedVersion != _version;
         if (_clearedVersion == _version && _shownDocument!.TryTakeBack(out var carets))
         {
             Follow(movesCarets: false);
@@ -732,6 +749,11 @@ public abstract partial class DocumentEditor
 
         _clearedVersion = -1;
         ShowComposition(default);
+        if (isCleared)
+        {
+            // It does not come back, so the text is another one from now on.
+            OnEdited(isPasted: false, Window?.PersonActedAt is null);
+        }
     }
 
     private bool ForgetComposition()

@@ -199,6 +199,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<TextField> GetTextField(TextField field) => DraftTextField.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<TextArea> GetTextArea(TextArea area) => DraftTextArea.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TitleBar> GetTitleBar(TitleBar bar) => DraftTitleBar.Default;
 
     /// <inheritdoc/>

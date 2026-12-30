@@ -1,0 +1,312 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Reactive.Inspection;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>A field for a text of several lines, such as a description or a message. It grows with its text, up to <see cref="MaxRows"/>, and scrolls after that.</summary>
+/// <remarks>
+/// <para>
+/// Enter begins a new line, and Tab goes to the next control, as in each field. With <see cref="EnterCommits"/>, Enter finishes and Shift+Enter begins a new line, as in a chat.
+/// </para>
+/// <para>
+/// All lines stand at one side: at the left, or at the right when the layout goes from right to left. In each line the text goes the way of its first letter.
+/// </para>
+/// </remarks>
+/// <example>
+/// <code>
+/// var notes = new State&lt;string&gt;("");
+/// new Field("Notes", new TextArea { MaxLength = 500 }.Text(notes))
+/// </code>
+/// </example>
+public sealed partial class TextArea : DocumentEditor, IHasError
+{
+    private static readonly DocumentAccessor s_document = new();
+
+    private Func<string, string?>? _check;
+
+    // The last text of the app, and the document that has got it.
+    private string? _known;
+    private TextDocument? _knownBy;
+
+    // Whether somebody asks from where the text comes, and the answer that it is the document.
+    private bool _isAsking;
+    private bool _isDocument;
+
+    // Whether somebody has changed the text since the last Committed, and whether a program has a part in it.
+    private bool _isEdited;
+    private bool _isOfProgram;
+
+    /// <summary>Initializes a new instance of the <see cref="TextArea"/> class.</summary>
+    public TextArea() : base(new TextDocument())
+    {
+        (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.Auto, VerticalAlignment.Auto);
+        WrapsLines = true;
+
+        // The scroll bar is at the end of the line. All places in the text count from the left.
+        ScrollPart.FlowDirection = FlowDirection.Inherited;
+        Surface.FlowDirection = FlowDirection.LeftToRight;
+        Text = "";
+        BindToDocument();
+    }
+
+    /// <summary>
+    /// Called when somebody has finished: when the keyboard goes to another control after a change, and with Ctrl+Enter, or ⌘ and Enter on a Mac. Another window in front does not count.
+    /// </summary>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Committed;
+
+    /// <summary>Gets or sets the text.</summary>
+    /// <remarks>
+    /// It changes with each key. Without a source it is the text of the <see cref="DocumentEditor.Document"/>, and the <see langword="string"/> is only made when somebody reads it. A
+    /// source such as a <see cref="State{T}"/> gets a new one with each key, so for a very long text use the document. A text of a function cannot be changed by the user.
+    /// </remarks>
+    [Bindable]
+    public partial string Text { get; set; }
+
+    /// <summary>Gets or sets the largest number of characters of .NET that somebody can write, or 0 for no limit. The app can set a longer text.</summary>
+    [Bindable]
+    public partial int MaxLength { get; set; }
+
+    /// <summary>Gets or sets how many rows it shows at least. By default 3.</summary>
+    [Bindable, DefaultValue(3)]
+    public partial int MinRows { get; set; } = 3;
+
+    /// <summary>Gets or sets up to how many rows it grows with its text. By default 8. The same number as <see cref="MinRows"/> gives it one height.</summary>
+    [Bindable, DefaultValue(8)]
+    public partial int MaxRows { get; set; } = 8;
+
+    /// <summary>Gets or sets whether Enter finishes, as in a chat, and Shift+Enter begins a new line. By default Enter begins a new line.</summary>
+    [Bindable]
+    public partial bool EnterCommits { get; set; }
+
+    /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
+    public string? Error => _check?.Invoke(Text);
+
+    private protected override bool IsField => true;
+
+    private protected override (int Least, int Most) NaturalRows => (Math.Max(1, MinRows), Math.Max(1, Math.Max(MinRows, MaxRows)));
+
+    /// <inheritdoc/>
+    private protected override bool CanWriteText
+        => !Bind.Text.IsBound || IsOwnDocument() || ReactiveInspector.GetOrigin(Bind.Text).Kind is ValueOriginKind.Writable or ValueOriginKind.Override;
+
+    /// <summary>Sets what the text must be.</summary>
+    /// <param name="check">Gets the error of a text, or <see langword="null"/>. It says what is wrong and what works.</param>
+    /// <returns>This field.</returns>
+    /// <remarks>The error is a value, <see cref="Error"/>. Nothing keeps the user from writing such a text, and nothing keeps the app from using it.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="check"/> is <see langword="null"/>.</exception>
+    public TextArea Validate(Func<string, string?> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        VerifyAccess();
+        _check = check;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetTextArea(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        base.Describe(ref semantics);
+        semantics.Error = Error;
+    }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        if (!base.OnAction(request))
+        {
+            return false;
+        }
+
+        if (request.Action == SemanticActions.SetValue)
+        {
+            Commit(isKey: false);
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        var command = Window!.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+        if (e.Key == Key.Enter && (e.Modifiers == command || (e.Modifiers == KeyModifiers.None && EnterCommits)))
+        {
+            // It stays free, as in the other fields: a dialog closes with it.
+            if (!e.IsRepeat)
+            {
+                Commit(isKey: true);
+            }
+
+            return;
+        }
+
+        base.OnKeyDown(ref e);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        base.OnReloaded(old);
+        if (old is TextArea area)
+        {
+            (_isEdited, _isOfProgram) = (area._isEdited, area._isOfProgram);
+        }
+    }
+
+    private protected override int GetRoom(int replaced, int count)
+        => Bind.MaxLength.Peek() is > 0 and var most ? Math.Max(0, most - (TextNode.GetLength(Bind.Document.Peek().Root) - replaced)) / count : int.MaxValue;
+
+    private protected override void OnEdited(bool isPasted, bool isOfProgram)
+    {
+        // The system gives a text of the clipboard later, but who has pasted it did so.
+        _isOfProgram = (_isEdited && _isOfProgram) || isOfProgram;
+        _isEdited = true;
+
+        // Code of the app can take long. The new text is on its way to the screen before it runs.
+        Window?.FrameNow();
+        TellText();
+    }
+
+    private protected override void OnLeft() => Commit(isKey: false);
+
+    /// <summary>Tells the app that somebody has finished.</summary>
+    private void Commit(bool isKey)
+    {
+        if (_isEdited || isKey)
+        {
+            using var act = ProgramAct.BeginIf(_isOfProgram);
+            if (!IsLeaving)
+            {
+                // Nobody hears a field that leaves the window. The one that hot reload puts in its place tells it later.
+                _isEdited = _isOfProgram = false;
+            }
+
+            Raise(CommittedEvent);
+        }
+    }
+
+    // ---- The text of the app
+
+    /// <inheritdoc/>
+    private protected override void ReadSource()
+    {
+        string text;
+        (_isAsking, _isDocument) = (true, false);
+        try
+        {
+            text = Text ?? "";
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+
+        using var untracked = Run.Untracked();
+        var document = Bind.Document.Peek();
+        if (_isDocument || document is null || document.IsLoading || (text == _known && ReferenceEquals(document, _knownBy)))
+        {
+            return;
+        }
+
+        // The content counts and not the object: a source can make a new string each time. The document can be ahead of the source here, because a letter goes to the screen before the source
+        // gets it.
+        (_known, _knownBy) = (text, document);
+        Load(document, text);
+    }
+
+    private void TellText()
+    {
+        if (!Bind.Text.IsBound)
+        {
+            // Somebody has taken the source away. A source that comes later brings its own text.
+            _known = null;
+            BindToDocument();
+        }
+        else if (!IsOwnDocument())
+        {
+            // Before the write: the source can answer with another text.
+            using var untracked = Run.Untracked();
+            var document = Bind.Document.Peek();
+            var written = document.ToString();
+            (_known, _knownBy) = (written, document);
+            Text = written;
+            if (Bind.Text.Peek() is var answer && answer != written)
+            {
+                // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
+                var caret = MainCaret.Position;
+                (_known, _knownBy) = (answer, document);
+                Load(document, answer ?? "");
+                var isFound = TextBox.TryGetPlace(written, answer, caret, out var place);
+                Select(isFound ? place : document.Length, isFound ? place : document.Length);
+            }
+        }
+    }
+
+    private void BindToDocument() => Bind.Text.BindTo(new Binding<string>(this, s_document));
+
+    private bool IsOwnDocument()
+    {
+        // It only asks. To load the text here would put the old one over what somebody has just written.
+        using var untracked = Run.Untracked();
+        (_isAsking, _isDocument) = (true, false);
+        try
+        {
+            _ = Text;
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+
+        return _isDocument;
+    }
+
+    /// <summary>Shows a text of the app. When it is another one, there are no steps to take back any more.</summary>
+    private static void Load(TextDocument document, string text)
+    {
+        if (document.Root is var root && TextNode.GetLength(root) == text.Length && TextNode.GetText(root, 0, text.Length) == text)
+        {
+            return;
+        }
+
+        // A new line gets the line break that the text has.
+        var next = new TextDocument(text);
+        document.Load(new TextContent(new TextSnapshot(next.Root, 0), next.Format));
+    }
+
+    /// <summary>The document as a source of <see cref="Text"/>.</summary>
+    private sealed class DocumentAccessor() : BindingAccessor<string>("Document", isReadOnly: false, isCorrected: false)
+    {
+        public override string GetValue(object owner)
+        {
+            var area = (TextArea)owner;
+            if (area._isAsking)
+            {
+                // The document knows its text, so this makes no string.
+                area._isDocument = true;
+                return "";
+            }
+
+            return area.Document.ToString();
+        }
+
+        public override void SetValue(object owner, string value) => Load(((TextArea)owner).Bind.Document.Peek(), value ?? "");
+    }
+}

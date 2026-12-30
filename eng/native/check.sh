@@ -326,6 +326,7 @@ unused_by_counter=(
   FlowRow
   FlowPart
   CodePart
+  TextArea
 )
 lacks Counter "${unused_by_counter[@]}"
 
