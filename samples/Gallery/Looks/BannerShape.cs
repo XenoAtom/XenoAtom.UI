@@ -30,7 +30,7 @@ internal readonly record struct BannerShape(double Scale, double Width, double H
     {
         if (width < 600)
         {
-            var scale = Math.Min(width / 400, 1);
+            var scale = Math.Clamp(width / 400, .01, 1);
             return Create(scale, width / scale, 326, new PointF64(93, 89), 130, 10, 8, 150, 80, new PointF64(26, 268), 58, new PointF64(27, 302), 26);
         }
         else

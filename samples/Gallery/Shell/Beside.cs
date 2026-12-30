@@ -38,7 +38,7 @@ internal sealed partial class Beside : Flow
 
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var spacing = context.Round(Spacing);
+        var spacing = IsAlone ? 0 : context.Round(Spacing);
         var scale = Math.Max(1, context.Sizes.TextScale);
         var room = Clean(double.IsInfinity(context.Constraints.MaxWidth) ? (2 * ColumnWidth * scale) + spacing : context.Constraints.MaxWidth);
         var second = context.Round(FindSecond(room, spacing, scale));
@@ -53,7 +53,7 @@ internal sealed partial class Beside : Flow
 
     protected override void OnArrange(ArrangeContext context)
     {
-        var (spacing, size) = (context.Round(Spacing), new SizeF64(Clean(context.Bounds.Width), context.Bounds.Height));
+        var (spacing, size) = (IsAlone ? 0 : context.Round(Spacing), new SizeF64(Clean(context.Bounds.Width), context.Bounds.Height));
         var second = context.Round(FindSecond(size.Width, spacing, Math.Max(1, context.Sizes.TextScale)));
         FlowInto(second > 0 ? 2 : 1);
         if (second > 0)
@@ -72,19 +72,26 @@ internal sealed partial class Beside : Flow
     protected override void OnRender(DrawContext context)
     {
         base.OnRender(context);
-        if (HasLine)
+        if (HasLine && !IsAlone)
         {
-            var (size, place) = (context.Bounds.Size, _second.Position);
-            var isBeside = place.Y == 0;
-            var middle = Spacing / 2;
+            // In the middle of the space, and on whole pixels.
+            var (size, first, place, scale) = (context.Bounds.Size, _first.Position, _second.Position, Window!.Scale);
+            var isBeside = place.X >= first.X + _first.Size.Width || first.X >= place.X + _second.Size.Width;
+            var line = Round(1);
+            var before = Math.Floor((Round(Spacing) - line) * scale / 2) / scale;
             context.Fill(
-                !isBeside ? RectF64.FromSize(0, place.Y - middle, size.Width, 1)
-                : RectF64.FromSize(IsRightToLeft ? place.X + _second.Size.Width + middle : place.X - middle, 0, 1, size.Height),
+                !isBeside ? RectF64.FromSize(0, place.Y - before - line, size.Width, line)
+                : RectF64.FromSize(IsRightToLeft ? place.X + _second.Size.Width + before : place.X - before - line, 0, line, size.Height),
                 ThemeColor.Line);
+
+            double Round(double length) => Math.Round(length * scale, MidpointRounding.AwayFromZero) / scale;
         }
     }
 
+    /// <summary>Gets whether one of them, or both, take no room.</summary>
+    private bool IsAlone => _first.IsCollapsed || _second.IsCollapsed;
+
     /// <summary>Gets the width of the second one, or 0 when it stands below.</summary>
     private double FindSecond(double room, double spacing, double scale)
-        => room < Clean((2 * ColumnWidth * scale) + spacing) ? 0 : Math.Min((room - spacing) / 2, SecondWidth * scale);
+        => IsAlone || room < Clean((2 * ColumnWidth * scale) + spacing) ? 0 : Math.Min((room - spacing) / 2, SecondWidth * scale);
 }

@@ -40,7 +40,7 @@ internal sealed class PagePlace : Panel
     {
         var room = context.Constraints.MaxWidth;
         var insets = new InsetsF64(GetMargin(room), 30, GetMargin(room), 40);
-        var hints = context.Measure(_page, new LayoutConstraints(Math.Min(room - insets.Size.Width, GetMax(context.Sizes)), double.PositiveInfinity));
+        var hints = context.Measure(_page, new LayoutConstraints(context.Round(GetPageWidth(room, context.Sizes)), double.PositiveInfinity));
         return new SizeHints(new SizeF64(double.IsInfinity(room) ? hints.Natural.Width + insets.Size.Width : room, hints.Natural.Height + insets.Size.Height)) { GrowX = 1, ShrinkX = 1 };
     }
 
@@ -52,13 +52,13 @@ internal sealed class PagePlace : Panel
             See(viewer, new SizeF64(room, viewer.Size.Height));
         }
 
-        var width = Math.Min(room - (2 * GetMargin(room)), GetMax(context.Sizes));
-        context.Arrange(_page, new RectF64((room - width) / 2, 30, (room + width) / 2, context.Bounds.Height - 40), HorizontalAlignment.Stretch, VerticalAlignment.Top);
+        var width = context.Round(GetPageWidth(room, context.Sizes));
+        context.Arrange(_page, RectF64.FromSize(context.Round((room - width) / 2), 30, width, context.Bounds.Height - 70), HorizontalAlignment.Stretch, VerticalAlignment.Top);
     }
 
     private static double GetMargin(double room) => room < WidthOfNarrow ? MarginOfNarrow : MarginOfWide;
 
-    private static double GetMax(ThemeSizes sizes) => MaxPageWidth * Math.Max(1, sizes.TextScale);
+    private static double GetPageWidth(double room, ThemeSizes sizes) => Math.Clamp(room - (2 * GetMargin(room)), 0, MaxPageWidth * Math.Max(1, sizes.TextScale));
 
     /// <summary>Remembers what the person sees, before the visuals of the page get other places.</summary>
     private void See(ScrollViewer viewer, SizeF64 view)
@@ -95,12 +95,12 @@ internal sealed class PagePlace : Panel
         return null;
     }
 
-    /// <summary>Finds the control with the keyboard when the person sees it, or else the section that takes the most of the view. At the top of the page there is nothing to keep.</summary>
+    /// <summary>Finds the control with the keyboard when the person sees all of it, or else the section that takes the most of the view. At the top of the page there is nothing to keep.</summary>
     private (Visual? Seen, bool HasKeyboard) FindSeen(ScrollViewer viewer, double height)
     {
         var top = viewer.GetPositionInWindow().Y;
         var bottom = top + height;
-        if (Window?.FocusedVisual is { } focused && IsInPage(focused) && GetSeen(focused) > 0)
+        if (FindInPage(Window?.FocusedVisual) is { } focused && GetSeen(focused) > focused.Size.Height - 1)
         {
             return (focused, true);
         }
@@ -134,14 +134,16 @@ internal sealed class PagePlace : Panel
             return Math.Min(bottom, start + visual.Size.Height) - Math.Max(top, start);
         }
 
-        bool IsInPage(Visual? visual)
+        // Something in a list can be scrolled away in there. So the list counts.
+        Visual? FindInPage(Visual? visual)
         {
-            while (visual is not null && !ReferenceEquals(visual, this))
+            var found = visual;
+            for (; visual is not null && !ReferenceEquals(visual, this); visual = visual.Parent)
             {
-                visual = visual.Parent;
+                found = visual is ScrollViewer ? visual : found;
             }
 
-            return visual is not null;
+            return visual is null ? null : found;
         }
     }
 }
