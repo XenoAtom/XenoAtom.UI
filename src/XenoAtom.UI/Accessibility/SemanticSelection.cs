@@ -7,4 +7,8 @@ namespace XenoAtom.UI.Accessibility;
 /// <summary>The part of a text that is selected.</summary>
 /// <param name="Start">The index of the first character.</param>
 /// <param name="Length">The number of characters. With 0 it is the place of the caret.</param>
-public readonly record struct SemanticSelection(int Start, int Length);
+public readonly record struct SemanticSelection(int Start, int Length)
+{
+    /// <summary>Gets whether the caret is at the start of the part, and not at its end.</summary>
+    public bool IsBackward { get; init; }
+}

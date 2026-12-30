@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>Connects the windows of XenoAtom.UI with the screen readers of Windows, macOS and Linux, through AccessKit.</Description>
+    <PackageTags>ui;gui;desktop;accessibility;a11y;screen-reader;accesskit;narrator;nvda;voiceover;orca</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="XenoAtom.Interop.accesskit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.AccessKit.Tests" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+  </ItemGroup>
+</Project>
