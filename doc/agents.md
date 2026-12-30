@@ -53,7 +53,7 @@ There is no release yet, so use a build of this repository:
 | `ui_get` | All about one node: its properties and where each value comes from, what its layout reads, what turns it off or lies over it. For a window also its commands |
 | `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
 | `ui_act` | Press, focus, fill and more, as a screen reader does |
-| `ui_input` | The pointer, the wheel and keys, as a person does |
+| `ui_input` | The pointer, the wheel, keys and text, as a person does. A text goes key by key, and `ui_act` with `fill` sets it at once |
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
 | `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads |
@@ -68,7 +68,7 @@ ui_tree { }
 ui_act { node: 4, action: "press" }
 → Done.
     ~ Text "Clicked 1 times" [3]
-  frame 2
+  frame 2, before it 1
 ```
 
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
@@ -78,7 +78,7 @@ ui_act { node: 4, action: "press" }
 - **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
-- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer.
+- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
 
 ## Another MCP server

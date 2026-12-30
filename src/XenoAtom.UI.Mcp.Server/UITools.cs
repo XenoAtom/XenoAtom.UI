@@ -77,9 +77,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "property"),
         Create(
             "ui_input",
-            "Uses the pointer, the wheel or a key as a person does, and tells what has changed in the tree. Prefer ui_act to press a button. Use this to test hover, scrolling, dragging and the keyboard.",
+            "Uses the pointer, the wheel or the keyboard as a person does, and tells what has changed in the tree. Prefer ui_act to press a button or to fill a field. Use this to test hover, scrolling, dragging, shortcuts and what happens while somebody writes.",
             isReadOnly: false,
-            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or the window." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
+            $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key", "text"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or that gets the keyboard before a key or a text. A window only says which one is meant. Without a node a key or a text goes where the keyboard is." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift." }, "text": { "type": "string", "description": "For the kind text: up to 1000 characters without a new line or a tab, which are keys." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
             "kind"),
         Create(
             "ui_wait",
@@ -364,7 +364,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var kind = arguments.GetRequiredText("kind");
         if (!Enum.GetNames<InputKind>().Contains(kind, StringComparer.OrdinalIgnoreCase))
         {
-            throw new UIToolException($"There is no kind \"{kind}\". There are hover, click, drag, wheel and key.");
+            throw new UIToolException($"There is no kind \"{kind}\". There are hover, click, drag, wheel, key and text.");
         }
 
         var request = new InputRequest(
@@ -379,7 +379,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetCount("count", 1, InputRequest.MaxCount),
             arguments.GetText("key"),
             arguments.GetText("modifiers"),
-            arguments.GetText("button"));
+            arguments.GetText("button"),
+            arguments.GetText("text"));
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         return Write(await app.InputAsync(request, cancellationToken).ConfigureAwait(false), "Sent.", "It was not sent: the window has closed.");
     }
@@ -637,7 +638,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             text.Append("The app still changes or moves something. Look again later.\n");
         }
 
-        return text.Append(CultureInfo.InvariantCulture, $"frame {result.Scene}").ToString();
+        return text.Append("frame ").Append(result.Scene).Append(result.Scene == result.FirstScene ? ", no new one" : $", before it {result.FirstScene}").ToString();
     }
 
     private static string Write(Box box) => string.Create(CultureInfo.InvariantCulture, $"{box.Width:0.##} × {box.Height:0.##} at ({box.X:0.##}, {box.Y:0.##})");

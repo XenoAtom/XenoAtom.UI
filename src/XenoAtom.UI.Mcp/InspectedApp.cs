@@ -265,7 +265,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            List<InputEvent> events = [];
+            List<ProgramInput> events = [];
             Window? window = null;
             return await ChangeAsync(
                 inspector =>
@@ -284,27 +284,28 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     /// <summary>Sends events, and lets a button or a key go when the reader has gone or the window thread does not answer in between.</summary>
     /// <returns>Whether the window was there.</returns>
-    private async Task<bool> SendAsync(Window window, List<InputEvent> events, CancellationToken cancellationToken)
+    private async Task<bool> SendAsync(Window window, List<ProgramInput> events, CancellationToken cancellationToken)
     {
-        InputEvent? release = null;
+        ProgramInput? release = null;
         try
         {
             for (var i = 0; i < events.Count; i++)
             {
                 // What moves goes at the rate of a display, as with a person. The clock of the application says when it was.
-                if (i > 0 && events[i].Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
+                var kind = events[i].Input?.Kind;
+                if (i > 0 && kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
                 {
                     await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
                 }
 
-                release = events[i].Kind switch
+                release = kind switch
                 {
                     InputEventKind.PointerPressed => new InputEvent { Kind = InputEventKind.PointerCanceled },
-                    InputEventKind.KeyDown => events[i] with { Kind = InputEventKind.KeyUp },
+                    InputEventKind.KeyDown => events[i].Input!.Value with { Kind = InputEventKind.KeyUp },
                     _ => release,
                 };
                 var sending = SendAsync(events[i]);
-                if (events[i].Kind is InputEventKind.PointerReleased or InputEventKind.KeyUp)
+                if (kind is InputEventKind.PointerReleased or InputEventKind.KeyUp)
                 {
                     // It is on its way, also when nobody waits for it any more.
                     release = null;
@@ -336,7 +337,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         // The turn of this call also handles the input.
         return await CallAsync(static _ => true, cancellationToken).ConfigureAwait(false);
 
-        Task<bool> SendAsync(in InputEvent input) => application.SendInput(window, input with { Time = ApplicationInfo.GetTime(application.TimeProvider) });
+        Task<bool> SendAsync(in ProgramInput input)
+        {
+            var time = ApplicationInfo.GetTime(application.TimeProvider);
+            return input.Input is { } device ? application.SendInput(window, device with { Time = time }) : application.SendText(window, input.Text with { Time = time });
+        }
     }
 
     public async Task<WaitResult> WaitAsync(WaitQuery query, CancellationToken cancellationToken = default)
@@ -534,7 +539,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         return windows.Length == 1 ? (Window)inspector.GetVisual(windows[0].Target)! : throw CreateNoWindow(windows);
     }
 
-    private static (Window Window, List<InputEvent> Events) CreateInput(AppInspector inspector, InputRequest request)
+    private static (Window Window, List<ProgramInput> Events) CreateInput(AppInspector inspector, InputRequest request)
     {
         if (request.Count is < 1 or > InputRequest.MaxCount)
         {
@@ -543,10 +548,40 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         var window = FindWindow(inspector, request.Node);
         var modifiers = Parse(request.Modifiers, KeyModifiers.None);
-        var events = new List<InputEvent>();
+        var events = new List<ProgramInput>();
+        if (request.Kind == InputKind.Text)
+        {
+            var text = VerifyText(request.Text);
+            FocusFirst(inspector, window, request.Node);
+            if (window.IsBlocked || window.FocusedVisual is not { IsEffectivelyEnabled: true } focused || focused.GetTextInput() is null)
+            {
+                throw new JsonRpcException(InspectedAppErrors.Refused, "No node that takes text has the keyboard. Give the node of a field.");
+            }
+
+            var characters = StringInfo.GetTextElementEnumerator(text);
+            while (characters.MoveNext())
+            {
+                var character = characters.GetTextElement();
+                var commit = new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length };
+                var (letter, shift) = TypedKey.Find(character);
+                if (letter == Key.None)
+                {
+                    events.Add(commit);
+                    continue;
+                }
+
+                events.Add(new InputEvent { Kind = InputEventKind.KeyDown, Key = letter, Modifiers = shift });
+                events.Add(commit);
+                events.Add(new InputEvent { Kind = InputEventKind.KeyUp, Key = letter, Modifiers = shift });
+            }
+
+            return (window, events);
+        }
+
         if (request.Kind == InputKind.Key)
         {
             var key = Parse<Key>(request.Key ?? throw new JsonRpcException(InspectedAppErrors.Refused, "The key is missing."), default);
+            FocusFirst(inspector, window, request.Node);
             for (var i = 0; i < request.Count; i++)
             {
                 events.Add(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
@@ -611,6 +646,39 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         return (window, events);
+    }
+
+    /// <summary>Gives the keyboard to the node of a key or a text. A window keeps it where it is.</summary>
+    private static void FocusFirst(AppInspector inspector, Window window, string? node)
+    {
+        if (node is null || inspector.GetVisual(Resolve(inspector, node)) is not { } visual || ReferenceEquals(visual, window) || visual.IsFocused)
+        {
+            return;
+        }
+
+        var target = inspector.GetNode(visual);
+        if (!Perform(inspector, target, SemanticActions.Focus, value: null))
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] does not take the keyboard: it is disabled or hidden, or behind a dialog.");
+        }
+    }
+
+    /// <summary>What is wrong with a text is said without the text: it can be for a secret.</summary>
+    private static string VerifyText(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, "The text is missing.");
+        }
+
+        if (text.Length > InputRequest.MaxTextLength)
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"The text has {text.Length} characters, and at most {InputRequest.MaxTextLength} can be written with keys. The action SetValue (fill) takes a longer one.");
+        }
+
+        return text.Any(char.IsControl)
+            ? throw new JsonRpcException(InspectedAppErrors.Refused, "The text has a character such as a new line or a tab. Press Enter or Tab as a key, or use the action SetValue (fill).")
+            : text;
     }
 
     private static PointF64 GetPlace(AppInspector inspector, Window window, InputRequest request)
@@ -780,17 +848,17 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 }
             }
 
-            return new ActResult(isDone, isQuiet, GetScene(after), changes.Take(count).ToArray(), changes.Count - count);
+            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count);
         }
         catch (JsonRpcException exception) when (isDone)
         {
             // Nothing may say now that it was not done.
             return exception.Code switch
             {
-                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, ["The app has ended."], 0),
+                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0),
                 InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown
                     => throw new JsonRpcException(InspectedAppErrors.Unknown, "It was done, but then the UI thread of the app did not answer any more: a handler works or hangs."),
-                _ => new ActResult(isDone, IsQuiet: true, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
+                _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
             };
         }
         catch (TimeoutException)
@@ -1094,6 +1162,14 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted);
 
     private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands);
+
+    /// <summary>An event of the pointer or a key, or otherwise a text.</summary>
+    private readonly record struct ProgramInput(InputEvent? Input, TextInputEvent Text)
+    {
+        public static implicit operator ProgramInput(InputEvent input) => new(input, default);
+
+        public static implicit operator ProgramInput(TextInputEvent text) => new(null, text);
+    }
 
     /// <summary>Counts the turns of the UI thread, but not those that only ask for the number.</summary>
     private sealed class TurnCounter

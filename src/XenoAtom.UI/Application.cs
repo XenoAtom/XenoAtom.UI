@@ -513,13 +513,23 @@ public sealed class Application
 
     /// <summary>Gives input of a program to a window. It takes the way of the input of a person, over the window thread, which finds what is under the pointer.</summary>
     /// <returns>A task that ends when the window thread has passed it on. The result is <see langword="false"/> when the window has closed before.</returns>
-    internal Task<bool> SendInput(Window window, InputEvent input)
+    internal Task<bool> SendInput(Window window, InputEvent input) => Send(window, view => view.Input(input with { IsFromProgram = true }));
+
+    /// <summary>Gives a text of a program to a window, on the same way as <see cref="SendInput"/>. It goes to the visual with the keyboard.</summary>
+    /// <returns>A task as that of <see cref="SendInput"/>.</returns>
+    internal Task<bool> SendText(Window window, TextInputEvent input) => Send(window, view => view.TextInput(input with { IsFromProgram = true }));
+
+    private Task<bool> Send(Window window, Action<WindowView> send)
     {
         var sent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _windowLoop.Post(() =>
         {
             var view = window.View;
-            view?.Input(input with { IsFromProgram = true });
+            if (view is not null)
+            {
+                send(view);
+            }
+
             sent.SetResult(view is not null);
         });
         return sent.Task;

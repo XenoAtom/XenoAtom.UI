@@ -309,11 +309,17 @@ public enum InputKind
 
     /// <summary>Presses a key and lets it go.</summary>
     Key,
+
+    /// <summary>Writes a text with the keyboard, one character after the other.</summary>
+    Text,
 }
 
 /// <summary>Asks for input of the pointer or the keyboard.</summary>
 /// <param name="Kind">What to do.</param>
-/// <param name="Node">The node over whose center the pointer goes, or the window of <paramref name="X"/> and <paramref name="Y"/>, or of a key. It can be left out when only one window is open.</param>
+/// <param name="Node">
+/// The node over whose center the pointer goes, or the window of <paramref name="X"/> and <paramref name="Y"/>. For a key and a text it is the node that gets the
+/// keyboard first, or the window whose node with the keyboard is used. It can be left out when only one window is open.
+/// </param>
 /// <param name="X">The place in the window, or <see langword="null"/> for the center of the node.</param>
 /// <param name="Y">The place in the window, or <see langword="null"/> for the center of the node.</param>
 /// <param name="ToX">Where a drag ends.</param>
@@ -324,6 +330,7 @@ public enum InputKind
 /// <param name="Key">A name of <see cref="Input.Key"/>.</param>
 /// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them.</param>
 /// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
+/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys.</param>
 public sealed record InputRequest(
     InputKind Kind,
     string? Node = null,
@@ -336,10 +343,14 @@ public sealed record InputRequest(
     int Count = 1,
     string? Key = null,
     string? Modifiers = null,
-    string? Button = null)
+    string? Button = null,
+    string? Text = null)
 {
     /// <summary>The largest <see cref="Count"/>.</summary>
     public const int MaxCount = 100;
+
+    /// <summary>The largest length of <see cref="Text"/>. Each character is a key, so a long text comes at once with <see cref="Accessibility.SemanticActions.SetValue"/>.</summary>
+    public const int MaxTextLength = 1000;
 }
 
 /// <summary>Which nodes to find. All that is given must match, and case does not count but for the id.</summary>
@@ -417,9 +428,10 @@ public sealed record Explanation(IReadOnlyList<string> Lines);
 /// <param name="IsDone">Whether it was done. A node that is disabled or hidden refuses.</param>
 /// <param name="IsQuiet">Whether the application came to rest. Otherwise it still changes or moves something.</param>
 /// <param name="Scene">The newest scene, as in <see cref="NodePage"/>.</param>
+/// <param name="FirstScene">The scene from before. What came of the action are those after it.</param>
 /// <param name="Changes">What has changed in the semantic tree: <c>+</c> is new, <c>-</c> is gone, <c>~</c> is different.</param>
 /// <param name="OmittedChanges">The number of changes that are left out.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, IReadOnlyList<string> Changes, int OmittedChanges);
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges);
 
 /// <summary>The JSON of <see cref="IInspectedApp"/>, without reflection.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
