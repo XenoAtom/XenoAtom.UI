@@ -46,6 +46,15 @@ public class OwnAppTests
     }
 
     [TestMethod]
+    public async Task WhileItRunsWithoutItsEndpoint_ItsLastLinesAreTold()
+    {
+        var text = await CallAsync("{}", new Apps([new("1", "Other")], new InspectedAppOutput("2", "Mine", "The endpoint is closed.")), "ui_messages");
+        Assert.DoesNotContain("connected to", text);
+        Assert.Contains("closed its endpoint", text);
+        Assert.Contains("The endpoint is closed.", text);
+    }
+
+    [TestMethod]
     public async Task WithoutOneOfItsOwn_TheOnlyAppIsMeant()
         => Assert.Contains("connected to 1", await CallAsync("{}", new Apps([new("1", "Other")])));
 

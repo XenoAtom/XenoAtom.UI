@@ -313,7 +313,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             return WriteEnd(last);
         }
 
-        var output = running is [var only] ? outputs.FirstOrDefault(output => output.Key == only.Key) : null;
+        // An app that was started here and has closed its endpoint is in no list, but its last lines are known.
+        var output = running is [var only] ? outputs.FirstOrDefault(output => output.Key == only.Key) : running.Count == 0 && name is null ? outputs.LastOrDefault() : null;
         string messages;
         try
         {
