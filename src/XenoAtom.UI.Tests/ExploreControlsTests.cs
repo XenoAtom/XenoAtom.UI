@@ -58,7 +58,7 @@ public sealed class ExploreControlsTests
             // In less room, a popup and a dialog in the window have to cut something off.
             MinSize = new SizeF64(300, 240),
             Content = new ScrollViewer(new VStack(
-                new HStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
+                new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new TextBox { Name = "Host", IsClearable = true },
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
