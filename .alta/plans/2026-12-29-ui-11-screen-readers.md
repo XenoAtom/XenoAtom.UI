@@ -78,7 +78,10 @@ Application.Run(Desktop.Vulkan.WithScreenReaders(), CreateWindow);
 - [x] Roles, states and actions both ways. The adapter has the units and the origin, never the app.
 - [x] Text fields: lines, words, caret, selection. A secret field says only the number of characters.
 - [x] The place in a list ("3 of 100,000"), tested with fixtures. [Plan 13](2026-12-29-ui-13-data.md) tries it with real lists, trees and tables, and scrolls to items without a visual.
-- [ ] After part 1 of plan 13: map `Semantics.ActiveItem`, the current row of a list that keeps the keyboard, to the active descendant of AccessKit, and try a real list with Orca.
+- [x] `Semantics.ActiveItem` of plan 13, the current row of a list that keeps the keyboard, is the active descendant of AccessKit. Tried with Orca and the list of the gallery (100,000 rows, X11, Arm): Down, End, Page Up, Home and letters say the row, and "where am I" says "2 of 100000" and "100000 of 100000".
+  - A click of a reader selects a row when it can be selected. The bridge took "press" first, which opens it, and a click of a person does not.
+  - Entering the list says "List with 9 items", the rows that exist. AccessKit 0.24.0 tells AT-SPI the size of a set only for its items, so Orca counts. Nothing to repair here.
+  - `GoToItem` has no action in AccessKit. It is for tests and agents.
 - [x] `Window.Announce`. Toasts and errors of a field use it.
 - [x] Popups, as a layer and as a window.
 
