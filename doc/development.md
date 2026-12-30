@@ -42,7 +42,7 @@ XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTes
 
 A new panel, structure or property belongs into `RandomWorld.cs`.
 
-`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take half a minute on an Apple M4 Pro. A new control belongs into its window.
+`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take a bit more than a minute on an Apple M4 Pro. A new control belongs into its window.
 
 ## Two threads
 

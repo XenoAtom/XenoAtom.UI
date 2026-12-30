@@ -28,12 +28,12 @@ has() { # program, name. Without it a wrong name in the lists above would find n
 
 publish samples/Counter
 has Counter TimbreButton
-lacks Counter ComposedRenderer ControlComposition___ctor ComposeRun__Execute Button__ActWhileHeld DraftSkin Icons__get DrawContext__Icon HotReload TextField TextSelection__OpenMenu ClipboardWriter ClearButton SdlClipboard TextEditor TextDocument SecretText EditorKey ScrollViewer ScrollBar ScrollInput CommandCollection CommandContext FloatPlate MenuItem DialogPanel TooltipFluent ToastPanel VisitProperties PropertyText AppInspector SnapshotBuilder DetailsReader PictureDrawing SeenPart BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog Toggleable LabeledMark ChoiceMark DescribedText RadioGroup RadioButton SegmentedControl ChoiceControl SelectList SelectShape TypeToFind ItemWay ItemTree NumberBox NumberReader StepButtons Slider RangeMath TimbreCheckBox TimbreSwitch TimbreToggleButton LeaningMarks TimbreGroup TimbreLamp TimbreProgressBar TimbreRule TimbreSpinner Controls_ImageCache Controls_ImageLoader Controls_Form_ TimbreField TimbreImage TimbreLink TimbreSplitterHandle ValueSource FunctionPlace
+lacks Counter ComposedRenderer ControlComposition___ctor ComposeRun__Execute Button__ActWhileHeld DraftSkin Icons__get DrawContext__Icon HotReload TextField TextSelection__OpenMenu ClipboardWriter ClearButton SdlClipboard TextEditor TextDocument SecretText EditorKey ScrollViewer ScrollBar ScrollInput CommandCollection CommandContext FloatPlate MenuItem DialogPanel TooltipFluent ToastPanel VisitProperties PropertyText AppInspector SnapshotBuilder SemanticUpdates SemanticRun DetailsReader PictureDrawing SeenPart BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog Toggleable LabeledMark ChoiceMark DescribedText RadioGroup RadioButton SegmentedControl ChoiceControl SelectList SelectShape TypeToFind ItemWay ItemTree NumberBox NumberReader StepButtons Slider RangeMath TimbreCheckBox TimbreSwitch TimbreToggleButton LeaningMarks TimbreGroup TimbreLamp TimbreProgressBar TimbreRule TimbreSpinner Controls_ImageCache Controls_ImageLoader Controls_Form_ TimbreField TimbreImage TimbreLink TimbreSplitterHandle ValueSource FunctionPlace
 
 publish eng/native/Frames
 has Frames FrameLog
 has Frames FrameRing
-lacks Frames VisitProperties PropertyText SnapshotBuilder SeenPart DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace
+lacks Frames VisitProperties PropertyText SnapshotBuilder SemanticUpdates SemanticRun SeenPart DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace
 
 [ $failed -eq 0 ] && echo "The native programs contain only what they use."
 exit $failed

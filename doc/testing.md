@@ -220,7 +220,7 @@ An agent can [write such a test](agents.md) from what it has just done.
 TestApplication.Explore(() => CreateWindow(new FakeNetwork()), seed: 1, actions: 500);
 ```
 
-After the actions no exception has come, the app rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something is wrong, the message has a short list of actions that still shows it, and none of them can be left out. You can write a test from it:
+After the actions no exception has come, the app rests, the layout and the picture are those of a new window, a screen reader was told of each change, and Tab has only gone to what can be seen. When something is wrong, the message has a short list of actions that still shows it, and none of them can be left out. You can write a test from it:
 
 ```text
 The application fails after 3 actions of the seed 1: Three times

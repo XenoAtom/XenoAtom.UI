@@ -114,9 +114,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Makes the turn that runs end with <see cref="Application.EndTurn"/>, or the next one, also when nothing else runs in it.</summary>
     public void RequestTurn()
     {
-        _hasRun = true;
+        FinishTurn();
         Wake();
     }
+
+    /// <summary>Does the same without a wake. This is for a change in a turn, or in a test between two turns.</summary>
+    public void FinishTurn() => _hasRun = true;
 
     /// <summary>Ends the application after this turn.</summary>
     public void End() => _isDone = true;

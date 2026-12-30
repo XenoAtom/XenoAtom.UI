@@ -473,8 +473,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
         }
 
-        // It looks after each turn, and not from time to time.
+        // It looks when something has changed, and not from time to time. Only a panel is not in the updates, so for one it looks after each turn.
         var found = new TaskCompletionSource<WaitResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IDisposable? listening = null;
         void Look()
         {
             try
@@ -490,6 +491,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
         }
 
+        void Hear(SemanticUpdate update)
+        {
+            // The first update is the tree in which it was not found.
+            if (listening is not null && (query.IsGone || update.Nodes.Any(node => Matches(filter, node))))
+            {
+                Look();
+            }
+        }
+
         void End() => found.TrySetException(CreateEnded());
 
         try
@@ -500,7 +510,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                     var first = Check(inspector);
                     if (!first.IsMet)
                     {
-                        inspector.TurnEnded += Look;
+                        if (filter.NeedsVisualTree)
+                        {
+                            inspector.TurnEnded += Look;
+                        }
+                        else
+                        {
+                            listening = inspector.Semantics.Listen(Hear);
+                        }
+
                         application.Ended += End;
                     }
 
@@ -519,6 +537,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 application,
                 () =>
                 {
+                    listening?.Dispose();
                     application.TurnEnded -= Look;
                     application.Ended -= End;
                 });

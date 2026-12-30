@@ -40,9 +40,29 @@ Tested: on macOS (Arm) with a real adapter, on Linux x64 in an emulation without
 
 While nobody listens, there is no per-reader tree. When a screen reader comes, each visual with a role gets one more run: it describes the visual, and runs again when a name, a value or a state that it has read is another one. So the engine finds the changes, as it does for drawing.
 
-- [ ] `SemanticUpdates` in `XenoAtom.UI.Inspection`: after a frame, the nodes that differ, the ones that are gone, and the focus. Use local bounds and ancestor transforms. For reorder or removal resend the parent's child list. Keep stable ids and valid focus.
-- [ ] [Plan 8](2026-12-29-ui-08-agents.md) compares snapshots until now, for `ui_wait` and after an action. It moves onto `SemanticUpdates`. A reader that comes back, or has missed an update, gets the whole tree again.
-- [ ] Test: after each random action, the first tree with all updates equals a new snapshot.
+- [x] `SemanticUpdates` in `XenoAtom.UI.Inspection`: after a frame, the nodes that differ, the ones that are gone, and the focus. For another order or a removal, the parent's whole list of children comes again. The ids are the numbers of the visuals, and the focus is always a node of the tree.
+- [x] [Plan 8](2026-12-29-ui-08-agents.md): `ui_wait` listens to them. A reader that comes back, or has missed an update, gets the whole tree again.
+- [x] Test: after each random action, the first tree with all updates equals a new snapshot. It is in `Explore`, so each control and each app has this test.
+
+Decisions:
+
+- **`AppInspector.Semantics.Listen(update => …)`** gives the whole tree at once, and then one update for each window in which something has changed, at the end of a turn.
+- **`SnapshotBuilder` makes the tree for both.** For updates it takes the descriptions that the runs keep. So the rules for names, labels and secrets are there once.
+- **A place is one in the node around it, at the end of a motion.** A panel that moves is one node. When a list scrolls, each item that is directly in it is a node of the update, and what is in the items is not.
+- **A `Describe` that fails is a secret group.** The app hears of the exception and goes on.
+- **The comparison after an action stays with two snapshots.** The first `Listen` has to make a run for each visual, and an action needs only one comparison. `ui_wait` looks after each turn, and gains. Measured with 2,403 visuals on an Apple M4 Pro:
+
+| | Time | Allocated |
+| :--- | ---: | ---: |
+| A snapshot | 0.40 ms | 1.1 MB |
+| `Listen`, and stop | 3.9 ms | 4.5 MB |
+| One text changes, nobody listens | 0.14 ms | 69 bytes |
+| One text changes, with a reader | 0.47 ms | 55 KB |
+| One text changes, and a snapshot | 0.93 ms | 1.1 MB |
+
+An app at rest allocates nothing with a reader. The native `Counter` has 12,430,936 bytes with this and without it.
+
+The place of a radio button in its group, and whether a scroll viewer takes the keyboard, did not follow a change of the visuals. Both do now, and have a test.
 
 ## 3. The bridge
 
