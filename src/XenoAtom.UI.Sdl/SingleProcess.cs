@@ -4,6 +4,8 @@
 
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -78,14 +80,11 @@ internal sealed class SingleProcess : IDisposable
         }
     }
 
-    /// <summary>Gets the name of the pipe on Windows, where all programs of the computer share the names. The folder has the user and the application in it.</summary>
-    internal static string GetWindowsPipe(string folder, string name)
-    {
-        // It has at most 256 characters, and no separator.
-        const int longest = 200;
-        var place = folder.Replace('\\', '-').Replace('/', '-').Replace(':', '-');
-        return $"{(place.Length > longest ? place[^longest..] : place)}-{name}";
-    }
+    /// <summary>
+    /// Gets the name of the pipe on Windows, where all programs of the computer share the names. The folder has the user and the application in it, and can be longer than the name of a pipe, so its
+    /// hash is there.
+    /// </summary>
+    internal static string GetWindowsPipe(string folder, string name) => $"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))}-{name}";
 
     public void Dispose()
     {
@@ -140,28 +139,32 @@ internal sealed class SingleProcess : IDisposable
 
     private async Task ListenAsync(NamedPipeServerStream server, string pipe, Func<ActivationRequest, CancellationToken, Task> open)
     {
+        var answers = new List<Task>();
         try
         {
             while (true)
             {
                 await server.WaitForConnectionAsync(_end.Token).ConfigureAwait(false);
-                await AnswerAsync(server, open).ConfigureAwait(false);
 
-                // The next pipe is there before this one goes, else a process in between would find none.
+                // The next one is there at once: a process that waits behind another one would give up before this one begins to count its time.
                 var next = CreateServer(pipe);
-                await server.DisposeAsync().ConfigureAwait(false);
+                answers.RemoveAll(static answer => answer.IsCompletedSuccessfully);
+                answers.Add(AnswerAsync(server, open));
                 server = next;
             }
         }
         finally
         {
             await server.DisposeAsync().ConfigureAwait(false);
+            await Task.WhenAll(answers).ConfigureAwait(false);
         }
     }
 
     private async Task AnswerAsync(NamedPipeServerStream server, Func<ActivationRequest, CancellationToken, Task> open)
     {
-        // One that says nothing must not keep the others away.
+        await using var connection = server.ConfigureAwait(false);
+
+        // One that says nothing does not keep its pipe for long.
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
         using var patience = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
         time.CancelAfter(Patience + Grace);

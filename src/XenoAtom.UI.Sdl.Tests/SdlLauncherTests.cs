@@ -37,6 +37,39 @@ public sealed class SdlLauncherTests
         Assert.HasCount(2, links);
     }
 
+    /// <summary>A token can live longer than the application.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AfterItsEnd_TheQueueKeepsNothing(bool isBefore)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var reference = Ask(cancellation.Token, isBefore);
+        for (var i = 0; i < 10 && reference.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.IsFalse(reference.IsAlive);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference Ask(CancellationToken cancellationToken, bool isBefore)
+    {
+        var requests = new WindowThreadRequests(static () => { });
+        var kept = new object();
+        if (!isBefore)
+        {
+            requests.Close();
+        }
+
+        var task = requests.Ask(kept.GetHashCode, cancellationToken);
+        requests.Close();
+        Assert.IsTrue(task.IsCanceled);
+        return new WeakReference(kept);
+    }
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
