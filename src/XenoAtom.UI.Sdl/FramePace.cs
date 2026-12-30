@@ -8,7 +8,7 @@ namespace XenoAtom.UI.Sdl;
 /// Says when it is time for the next frame of a window, so that at most one waits for the display. SDL does not tell when the display takes an image, so this follows the
 /// clock in the rhythm of the display. Some drivers tell when a frame was shown, which is later: then this finds the frames that wait. After a rest the next frame is due at once.
 /// </summary>
-internal struct FramePace
+internal sealed class FramePace
 {
     /// <summary>
     /// While the pointer moves, the frames come this much slower than the display shows them. Now and then a frame comes shortly after a refresh and the next one shortly
@@ -67,18 +67,25 @@ internal struct FramePace
     private TimeSpan _catchUpPause = s_slowTime;
     private int _framesSinceCatchUp = MinFramesWithoutWait;
 
-    public FramePace()
+    /// <summary>Gets or sets the time between two refreshes of the display. What was measured belongs to the one before.</summary>
+    public TimeSpan Interval
     {
+        get;
+        set
+        {
+            if (value != field)
+            {
+                field = value;
+                (_slowUntil, _slowFrames, _shown, _lastWaited) = (default, 0, null, null);
+            }
+        }
     }
 
-    /// <summary>Gets or sets the time between two refreshes of the display.</summary>
-    public TimeSpan Interval { get; set; }
-
     /// <summary>Gets whether a frame that is presented now does not wait behind another one.</summary>
-    public readonly bool CanPresent(TimeSpan now) => now >= _next && (_lateSince is null || now >= _retryAt);
+    public bool CanPresent(TimeSpan now) => now >= _next && (_lateSince is null || now >= _retryAt);
 
     /// <summary>Gets when the next frame is due that something has asked for. A frame that comes between moves it.</summary>
-    public readonly TimeSpan GetNext(TimeSpan requested)
+    public TimeSpan GetNext(TimeSpan requested)
         => _lateSince is not null ? _retryAt : Max(Max(requested, _next), _last is { } last ? last + Interval : requested);
 
     /// <summary>Begins a frame that was due at a time. After a long pause the rhythm starts again.</summary>
@@ -156,6 +163,9 @@ internal struct FramePace
         (_lateSince, _isFollowingPointer) = (null, false);
     }
 
+    /// <summary>Nothing waits for an image any more: the window is hidden, or its picture is the one that it shows already.</summary>
+    public void EndLate() => _lateSince = null;
+
     /// <summary>There was no image for a frame. One gets free with a refresh of the display, and nobody tells when that is.</summary>
     public void OnLate(TimeSpan now)
     {
@@ -206,7 +216,7 @@ internal struct FramePace
         (_slowInterval, _slowUntil, _slowFrames) = (_slowest, now + s_slowTime, 0);
     }
 
-    private readonly TimeSpan GetInterval(TimeSpan now) => now < _slowUntil ? _slowInterval : Interval;
+    private TimeSpan GetInterval(TimeSpan now) => now < _slowUntil ? _slowInterval : Interval;
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 }

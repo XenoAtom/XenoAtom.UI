@@ -8,8 +8,8 @@ using XenoAtom.Graphics;
 namespace XenoAtom.UI.Vulkan;
 
 /// <summary>
-/// Notes when the display shows the frames of a window. The driver only lets a thread wait for this, so it has one of its own: a wait that takes long, or a driver whose wait
-/// hangs, stops nothing else. The thread starts with the first frame, and sleeps while there is none.
+/// Notes when the display shows the frames of a window. The driver only lets a thread wait for this, so it has one of its own: a wait that takes long
+/// stops no frame and no input. The thread starts with the first frame, and sleeps while there is none.
 /// </summary>
 /// <param name="wait">Waits for a present, for a limited time. It returns <see langword="false"/> when the display still has not shown it.</param>
 internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposable
@@ -76,7 +76,7 @@ internal sealed class DisplayWatch(Func<Swapchain, ulong, bool> wait) : IDisposa
         }
     }
 
-    /// <summary>Ends the thread. It does not wait for it: the swapchain ends the wait of the driver when it is disposed.</summary>
+    /// <summary>Ends the thread. It does not wait for it: the swapchain does so when it is disposed.</summary>
     public void Dispose()
     {
         lock (_lock)

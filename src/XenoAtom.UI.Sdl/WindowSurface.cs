@@ -50,17 +50,13 @@ internal abstract class WindowSurface : IDisposable
     public abstract long FrameCount { get; }
 
     /// <summary>Gets how long the last frame that the window system got has waited there for an image. Drawing it is no wait.</summary>
-    public virtual TimeSpan LastWait => TimeSpan.Zero;
+    public abstract TimeSpan LastWait { get; }
 
     /// <summary>Reads when the display has shown a frame, without waiting. Each one comes once, in their order.</summary>
     /// <param name="frame">Its number: <see cref="FrameCount"/> directly after it was presented.</param>
     /// <param name="age">How long ago it was.</param>
     /// <returns>Whether there was one. Most surfaces do not know it.</returns>
-    public virtual bool TryReadShown(out long frame, out TimeSpan age)
-    {
-        (frame, age) = (0, default);
-        return false;
-    }
+    public abstract bool TryReadShown(out long frame, out TimeSpan age);
 
     /// <summary>Gets or sets whether a frame waits a moment for an image when none is free. The system waits for such a frame.</summary>
     public virtual bool IsUrgent { get; set; }

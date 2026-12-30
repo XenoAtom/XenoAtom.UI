@@ -210,13 +210,15 @@ A display shows its images one after the other. A frame that is drawn while othe
 
 After a rest, the first frame comes without a delay.
 
+Two cases stay one refresh later. An app with both loops on one thread (`ApplicationRunner`) can draw what was there before the newest input, when something else moves too. And a swapchain with only two images has none to spare: with 144 Hz and threads that wake up to 1 ms late, one refresh of 12 shows the picture before. The windows of SDL ask for one image more than the driver needs, which gives three or more with the desktop drivers.
+
 SDL does not tell when the display takes an image. So its windows follow the clock, in the rhythm that the system says. The clock is never quite the one of the display. While something is dragged, the frames therefore come 2 % slower than the display shows them, so that a second one that waits is gone soon. A hand does not notice that one refresh of 50 shows no new place.
 
 The system can tell a wrong rate, for example for a window that lies on two displays, and then all images wait. The window finds this in three ways, and follows the rate that it has measured for the next second:
 
 - **No image is free** although one should be.
 - **The driver waits.** Some drivers say that an image is free, or are asked not to wait, and wait all the same. When leaving out one refresh does not end this, it is how the driver works, and the frames go on as before.
-- **The driver tells when a frame was shown.** This finds it first. A thread of its own waits for it (`DisplayWatch`), because a driver only answers who waits, and some versions have hung there. Vulkan has `VK_KHR_present_wait` and `VK_KHR_present_wait2` for this. In the reports of [gpuinfo.org](https://vulkan.gpuinfo.org/listextensions.php) of December 2026, 44 % of those for Windows have the first one, and 83 % of those for Linux. With MoltenVK, whose wait does not follow the display, the times come from `VK_GOOGLE_display_timing`.
+- **The driver tells when a frame was shown.** This finds it first. A thread of its own waits for it (`DisplayWatch`), because a driver only answers who waits. Some versions have hung there: then the frames go on, but the window cannot close or get another size, because Vulkan needs the images until the wait ends. Vulkan has `VK_KHR_present_wait` and `VK_KHR_present_wait2` for this. In the reports of [gpuinfo.org](https://vulkan.gpuinfo.org/listextensions.php) of December 2026, 44 % of those for Windows have the first one, and 83 % of those for Linux. With MoltenVK, whose wait does not follow the display, the times come from `VK_GOOGLE_display_timing`.
 
 What the driver tells does not limit the frames: a compositor can need two refreshes for a frame that waits for no other one, and waiting for it would halve their number.
 

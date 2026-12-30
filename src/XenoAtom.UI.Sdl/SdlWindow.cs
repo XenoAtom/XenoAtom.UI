@@ -44,7 +44,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // The connection with the screen readers, when the application wants one.
     private readonly IScreenReaderWindow? _screenReader;
 
-    private FramePace _pace;
+    private readonly FramePace _pace = new();
 
     // The last frames, by their number in the surface: what the display shows comes later.
     private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
@@ -339,6 +339,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _pace.OnPresented(now, _surface.LastWait);
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
         }
+        else if (result != PresentResult.Later)
+        {
+            _pace.EndLate();
+        }
 
         if (result == PresentResult.Shown)
         {
@@ -544,6 +548,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if ((state & WindowState.Hidden) != 0)
         {
             _frameRequest = null;
+            _pace.EndLate();
         }
 
         Sink.StateChanged(state);

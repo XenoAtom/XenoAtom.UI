@@ -47,6 +47,9 @@ public sealed class VulkanPresenter : IDisposable
     private static readonly TimeSpan s_streamTime = TimeSpan.FromMilliseconds(100);
     private readonly DisplayWatch _display;
     private long _lastPresent;
+
+    // The last frames, with their number in the swapchain. That one also counts what the window system has refused.
+    private readonly (ulong PresentId, long Frame)[] _presents = new (ulong, long)[16];
     private bool _isDisposed;
 
     /// <summary>Gets what tells whether Vulkan still uses the window of a swapchain that is disposed. A test has other swapchains.</summary>
@@ -149,13 +152,18 @@ public sealed class VulkanPresenter : IDisposable
         }
 
         Span<PresentTiming> timings = stackalloc PresentTiming[1];
-        if (swapchain.ReadPresentTimings(timings) == 0)
+        while (swapchain.ReadPresentTimings(timings) != 0)
         {
-            return false;
+            var id = timings[0].PresentId;
+            var present = _presents[id % (ulong)_presents.Length];
+            if (present.Frame != 0 && present.PresentId == id)
+            {
+                (frame, timestamp) = (present.Frame, timings[0].Timestamp);
+                return true;
+            }
         }
 
-        (frame, timestamp) = (FrameCount - (long)(swapchain.LastPresentId - timings[0].PresentId), timings[0].Timestamp);
-        return true;
+        return false;
     }
 
     /// <summary>
@@ -293,19 +301,25 @@ public sealed class VulkanPresenter : IDisposable
         return PresentResult.Again;
     }
 
-    /// <summary>Lets the thread for the display note when the last frame is shown.</summary>
+    /// <summary>Notes the number of the last frame in the swapchain, and lets the thread for the display note when it is shown.</summary>
     private void Watch(Swapchain swapchain)
     {
         var last = _lastPresent;
         _lastPresent = Stopwatch.GetTimestamp();
-        if (swapchain is SurfaceSwapchain { CanWaitForPresent: true, LastPresentId: var id }
-            && (_display.IsStarted || _meter is { IsOn: true } || (last != 0 && Stopwatch.GetElapsedTime(last, _lastPresent) < s_streamTime)))
+        if (swapchain is not SurfaceSwapchain { LastPresentId: var id } surface)
+        {
+            return;
+        }
+
+        _presents[id % (ulong)_presents.Length] = (id, FrameCount);
+        if (surface.CanWaitForPresent && (_display.IsStarted || _meter is { IsOn: true } || (last != 0 && Stopwatch.GetElapsedTime(last, _lastPresent) < s_streamTime)))
         {
             _display.Add(swapchain, id, FrameCount);
         }
     }
 
-    // A window that nobody sees can keep a frame for ever.
+    // A window that nobody sees can keep a frame for ever. The swapchain must not go while a thread waits on it, so a driver that never comes back from a wait still stops the
+    // window when it closes or gets another size.
     private static bool WaitForDisplay(Swapchain swapchain, ulong presentId) => ((SurfaceSwapchain)swapchain).TryWaitForPresent(presentId, TimeSpan.FromMilliseconds(200));
 
     /// <summary>Makes the next frame a complete one, because the window has lost its pixels.</summary>
@@ -345,6 +359,9 @@ public sealed class VulkanPresenter : IDisposable
         var (swapchain, commands) = (_swapchain, _commands);
         (_swapchain, _commands, _size, _isSuboptimal) = (null, null, default, false);
         _display.Forget();
+
+        // Another swapchain begins to count anew.
+        Array.Clear(_presents);
         _history.Invalidate();
         try
         {

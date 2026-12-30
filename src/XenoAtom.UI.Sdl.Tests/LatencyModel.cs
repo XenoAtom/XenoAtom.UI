@@ -124,7 +124,7 @@ internal sealed class LatencyModel : TimeProvider
         {
             _nextMove = Moves == 0 ? long.MaxValue : MoveStart.Ticks;
             var surfaces = new SoftwareSurfaces();
-            var platform = new ModelPlatform(this, new SdlPlatform(new ModelSurfaces(this, surfaces, new DisplayImages(this)), static _ => null));
+            var platform = new ModelPlatform(this, new SdlPlatform(new DefaultSurfaces(new ModelSurfaces(this, surfaces, new DisplayImages(this))), static _ => null));
             var windows = new WindowLoop(platform, new ApplicationInfo { TimeProvider = this }) { Waiting = (isReady, time) => Wait(_windowThread, isReady, Now + time) };
             var ui = new UILoop(windows, CreateWindow);
             var first = new Thread(() => Work(_windowThread, () => RunWindows(platform, windows))) { IsBackground = true };

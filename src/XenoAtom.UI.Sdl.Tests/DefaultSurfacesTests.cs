@@ -238,6 +238,14 @@ public sealed class DefaultSurfacesTests
         {
             public override long FrameCount => 0;
 
+            public override TimeSpan LastWait => TimeSpan.Zero;
+
+            public override bool TryReadShown(out long frame, out TimeSpan age)
+            {
+                (frame, age) = (0, default);
+                return false;
+            }
+
             public override bool? IsTransparent => false;
 
             public override IFrameMeter Meter => this;
