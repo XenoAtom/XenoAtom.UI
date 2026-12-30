@@ -1,0 +1,60 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    ToggleButton "Show places" = off
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Letters" (Selected)
+    Text "Letters"
+    ToggleButton "Pin this folder" = off
+    Text "3 documents   184 KB   newest: March 14"
+    Button "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Grid "Files", 3 items
+      ScrollArea
+        Row "Contract.pdf, Document, PDF, 184 KB", 1 of 3 (Selected)
+        Row "Garden.txt, Document, TXT, 91 B", 2 of 3 (Selected)
+        Row "To the school.txt, Document, TXT, 70 B", 3 of 3 (Selected)
+      Row
+        ColumnHeader "Picture", 1 of 3
+        ColumnHeader "Name" = "Sorted ascending", 2 of 3
+        ColumnHeader "Size", 3 of 3
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy"
+      Button "Rename"
+      Button "Move to trash"
+      Button "Select nothing"
+      Text "3 selected"
+  Dialog "Rename 3 items" (Modal)
+    ScrollArea
+      Text "Rename 3 items"
+      RadioGroup "How" (Focused)
+        RadioButton "Name and number", 1 of 3
+        RadioButton "Replace a text", 2 of 3 (Selected)
+        RadioButton "Add a text", 3 of 3
+      Text "Find"
+      TextBox "Find" = "Garden"
+      Text "Replace with"
+      TextBox "Replace with" = ""
+      List "New names", 3 items
+        ScrollArea
+          ListItem "Contract.pdf stays", 1 of 3
+          ListItem ".txt Nothing is left of the name.", 2 of 3
+          ListItem "To the school.txt stays", 3 of 3
+      Text "1 name is not possible."
+    Button "Rename" (Disabled)
+    Button "Cancel"

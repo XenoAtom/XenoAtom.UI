@@ -13,6 +13,7 @@ namespace Files.Views;
 internal sealed class FileActions
 {
     private readonly Application _application = Application.Current;
+    private readonly FilesContext _context;
     private readonly FilesSession _session;
     private readonly Window _window;
     private readonly Func<PaneView> _getView;
@@ -22,19 +23,19 @@ internal sealed class FileActions
     private BackgroundTask? _namesNext;
 
     /// <summary>Initializes a new instance of the <see cref="FileActions"/> class.</summary>
-    /// <param name="session">The disk.</param>
-    /// <param name="window">The window.</param>
+    /// <param name="context">What the views share.</param>
     /// <param name="getView">Gets the pane in which the keys work.</param>
     /// <param name="open">Opens a folder, and says whether in a new tab.</param>
-    public FileActions(FilesSession session, Window window, Func<PaneView> getView, Action<Folder, bool> open)
+    public FileActions(FilesContext context, Func<PaneView> getView, Action<Folder, bool> open)
     {
-        (_session, _window, _getView, _open) = (session, window, getView, open);
+        var (session, window) = (context.Session, context.Window);
+        (_context, _session, _window, _getView, _open) = (context, session, window, getView, open);
         Changes = new FileChanges(session.Source, window, task => new FileQuestions(window, session.Zone, task));
         Changes.Ended += OnEnded;
         Undo = new Command("Undo", () => { Changes.Undo(); }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z), CanExecute = () => Changes.UndoName is not null };
         Undo.Bind.Text.BindTo(new Computed<string>(() => Changes.UndoName is { } name ? $"Undo: {name}" : "Undo"));
         NewFolder = new Command("New folder", CreateFolder) { Icon = Icons.FolderPlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Shift), CanExecute = CanAdd, Importance = CommandImportance.High };
-        Rename = new Command("Rename", () => _getView().List.BeginRename()) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasOne };
+        Rename = new Command("Rename", RenameSelected) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasSelected };
 
         // Without another key a Mac would delete a file with the key that goes back in other apps.
         var deletes = _application.KeyboardStyle == KeyboardStyle.Mac ? KeyGesture.Primary(Key.Backspace) : new KeyGesture(Key.Delete);
@@ -98,6 +99,15 @@ internal sealed class FileActions
             list.Drop((DropEvent e, FileList? files) => Over(e, pane.Current, files), (DropEvent e, FileList files) => Drop(e, pane.Current, files));
         }
 
+        // The grid itself would write in the cell of one file, although several are selected.
+        view.List.Grid.PreviewKeyDown += (Visual _, ref KeyEvent e) =>
+        {
+            if (e.Key == Key.F2 && e.Modifiers == KeyModifiers.None && !view.List.Grid.IsEditing && pane.View.GetSelected().Count > 1)
+            {
+                e.IsHandled = true;
+                RenameSelected();
+            }
+        };
         view.List.Grid.DragItems(entries => CreateDrag(pane, entries));
         view.List.Grid.DropOnItems<FileSet>((e, entry, set) => Over(e, GetTarget(e, entry), set), (e, entry, set) => Drop(e, _session.GetFolder(entry), set));
         view.List.Grid.DropOnItems<FileList>((e, entry, list) => Over(e, GetTarget(e, entry), list), (e, entry, list) => Drop(e, _session.GetFolder(entry), list));
@@ -157,6 +167,20 @@ internal sealed class FileActions
         // The new name is there at once. Before the disk has it, nobody can tell the two apart but when it fails.
         view.ShowName(entry.Id, name);
         FollowRename(Changes.Rename(entry.Path, name), () => view.ShowName(entry.Id, entry.Name));
+    }
+
+    /// <summary>One file gets its name in the list, and several in a dialog.</summary>
+    private async void RenameSelected()
+    {
+        var view = _getView();
+        if (view.Pane.View.GetSelected() is not { Count: > 1 } files)
+        {
+            view.List.BeginRename();
+        }
+        else if (await new RenameDialog(_context, files, view.Pane.Current?.Name ?? "").AskAsync() is { } changes)
+        {
+            Changes.Rename(changes);
+        }
     }
 
     private static async void FollowRename(BackgroundTask task, Action giveBack)

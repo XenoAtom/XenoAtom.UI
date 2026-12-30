@@ -69,6 +69,7 @@
         ScrollBar = 0 in 0..1213
     Group "Selected"
       Button "Copy" help "Copy"
+      Button "Rename" help "Rename"
       Button "Move to trash" help "Move to trash"
       Button "Select nothing"
       Text "3 selected"

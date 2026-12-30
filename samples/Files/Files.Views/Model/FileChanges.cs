@@ -65,6 +65,12 @@ public sealed class FileChanges
     /// <returns>The work.</returns>
     public BackgroundTask Rename(string path, string name) => Start($"Rename {Path.GetFileName(path)}", run => FileSteps.Rename(run, path, name), isQuick: true);
 
+    /// <summary>Gives several files other names, all of them or none.</summary>
+    /// <param name="changes">The paths and the new names. Some can keep theirs.</param>
+    /// <returns>The work.</returns>
+    public BackgroundTask Rename(IReadOnlyList<(string Path, string Name)> changes)
+        => Start($"Rename {FileTexts.GetCount(changes.Count(static change => Path.GetFileName(change.Path) != change.Name), "item", "items")}", new FileRenames(changes).Run, isQuick: true);
+
     /// <summary>Takes back the last work, when all is still as the work has left it. Otherwise nothing changes.</summary>
     /// <returns>The work, or <see langword="null"/> when there is nothing to take back.</returns>
     public BackgroundTask? Undo()
