@@ -51,7 +51,7 @@ if (picture.IsReady)
 - **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window, and `CoveredBy` which popup or dialog lies over it.
 - **Scale:** text and shapes are drawn again, so they are sharp with each scale.
 - **`ShowNumbers`** puts a frame and the number of its visual around each node.
-- **Secrets are not in it:** a plain area is in their place, because a password box can show its text for a moment. `ShowSecrets` turns this off, for a test of its look.
+- **Secrets are not in it:** a plain area is in their place, because a password box can show its text for a moment. What had a secret in it and fades out is left out until it is gone. In the first picture of a window, and until its next scene, this is so for all that fades, because nobody has looked before. `ShowSecrets` turns this off, for a test of its look.
 - **`BitmapComparison`** compares two pictures, see [Testing](testing.md).
 
 ## Details and properties

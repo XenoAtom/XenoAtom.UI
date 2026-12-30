@@ -159,7 +159,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [x] "Where from" goes on through each `Computed`, up to the values that somebody has written. It tells a function that reads nothing which can change, and one that fails.
 - [ ] The same for `Command.CanExecute`, and "the command is still running". Needs the commands of plan 6.
 - [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works. A picture covers it, unless the caller asks with `ShowSecrets`.
-- [x] What belongs to a secret does not fade out (plan 5): it would stay in the scene when nobody can say any more that it was one. Known limit: when the app takes a secret out of a panel and closes this panel in the same turn, the last picture of the panel still has it while it fades, also in a picture for a tool.
+- [x] What had to do with a secret and fades out (plan 5) is in no picture for a tool. Decision: the copy of each scene remembers the visuals in and around a secret, because nobody can ask a visual that has left. So the answer comes from the time of the picture, also when the secret leaves some turns before its panel. When nobody has looked before, such as in the first picture, all that fades is left out. The window itself asks nothing when 1,000 rows leave, and on the screen everything fades.
 
 ## 3. Why did this happen?
 

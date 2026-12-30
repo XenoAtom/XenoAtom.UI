@@ -25,7 +25,7 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 
 - **What leaves is gone at once** for the app, the pointer, the keyboard and a screen reader, and the others take its room. Only its last picture stays until the end, below the rest.
 - **What comes back** on the way goes on from where it is seen.
-- **A picture with a secret does not stay.**
+- **A secret** fades on the screen like the rest. A [picture for a tool](inspection.md#pictures) never has it.
 - **What is there when the structure itself appears** comes without a transition. Otherwise a new page would come in pieces.
 
 ## In a renderer

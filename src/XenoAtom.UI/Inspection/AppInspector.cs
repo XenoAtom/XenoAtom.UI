@@ -563,12 +563,13 @@ public sealed class AppInspector
     private static void KeepScene(Window window, Scene scene)
     {
         var copy = window.LastScene ?? new Scene();
+        var aroundSecrets = copy.AroundSecrets;
         window.LastScene = null;
         copy.CopyFrom(scene);
         try
         {
             window.AddPopupsTo(copy);
-            PictureDrawing.CoverSecrets(copy, window, recordsAll: false);
+            PictureDrawing.CoverSecrets(copy, window, aroundSecrets);
             window.LastScene = copy;
         }
         catch (Exception)
@@ -593,7 +594,7 @@ public sealed class AppInspector
             scene.Reset(group.Background, view.Metrics, view.MetricsVersion, window.SceneNumber);
             window.AddTo(scene);
             window.AddPopupsTo(scene);
-            PictureDrawing.CoverSecrets(scene, window, recordsAll: true);
+            PictureDrawing.CoverSecretsAfterwards(scene, window);
             window.LastScene = scene;
         }
         catch

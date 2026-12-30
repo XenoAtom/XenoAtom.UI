@@ -176,11 +176,7 @@ internal sealed class WindowMotions(Window window)
         _parts.Remove(visual.Number);
         if (_movers.Remove(visual.Number, out var mover))
         {
-            if (!HasSecret(visual))
-            {
-                mover.Leave();
-            }
-
+            mover.Leave();
             mover.Dispose();
         }
     }
@@ -251,22 +247,5 @@ internal sealed class WindowMotions(Window window)
     {
         var now = value.GetPoint(Clock);
         return (now, now.Speed == 0 ? _start : Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.Time);
-    }
-
-    /// <summary>
-    /// Gets whether nobody may see something of a visual. Then its picture does not stay for a moment when the visual has gone: nobody could say later
-    /// that it was a secret.
-    /// </summary>
-    private static bool HasSecret(Visual visual)
-    {
-        try
-        {
-            return Secrets.Touches(visual);
-        }
-        catch (Exception)
-        {
-            // Code of the app. Nobody knows what it would have said.
-            return true;
-        }
     }
 }
