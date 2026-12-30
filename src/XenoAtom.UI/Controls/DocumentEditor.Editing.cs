@@ -251,6 +251,11 @@ public abstract partial class DocumentEditor
         {
             TellCarets();
         }
+        else
+        {
+            // At the same place in the text, a caret can be in another line, such as after a space before it has become a line break.
+            TellLine();
+        }
 
         Surface.Invalidate();
     }
@@ -293,11 +298,16 @@ public abstract partial class DocumentEditor
     private void TellCarets()
     {
         CaretsVersion = CaretList.Version;
+        TellLine();
+        TellMatchNumber();
+        OnSelectionChanged();
+    }
+
+    private void TellLine()
+    {
         var caret = CaretList.Main.Caret.Index;
         var line = Root is { } root ? TextNode.GetLineIndex(root, caret) : 0;
         (Line, Column) = (line + 1, caret - (Root is null ? 0 : TextNode.GetLineStart(Root, line)) + 1);
-        TellMatchNumber();
-        OnSelectionChanged();
     }
 
     /// <summary>Moves all carets.</summary>
