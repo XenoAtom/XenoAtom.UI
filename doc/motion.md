@@ -2,6 +2,19 @@
 
 > The value changes at once. Only the picture takes time.
 
+```csharp
+new HStack(pane.Width(() => isWide.Value ? 300 : 120), details.Animate(Motion.Eighth));  // Glides to each new place
+new Plate(status).Opacity(() => isOld.Value ? .5 : 1);                                   // Fades as one picture
+```
+
+- **`Animate`** makes a visual glide when the layout gives it another place. Its `Position` is the new one at once. A new target on the way starts from the place and the speed that the user sees.
+- **`Opacity`** says how visible a visual with all that is in it is. A change records nothing again.
+- **The pointer finds what is seen**, not the target. A visual that glides away from under a resting pointer is not hovered any more. The inspector and pictures use the same places.
+- **The hand wins:** when the size of the window changes, its content is at the new place at once.
+- **Nobody saw it, so nothing moves:** what has changed in a hidden window, before the first frame, or for a visual that was not there, is at its place at once.
+- **Less motion:** when the system asks for it, everything is at its place at once.
+- **A visual without effects costs nothing.** One with effects is recorded at its own corner, and then only its place changes.
+
 ## Time in note values
 
 A `Motion` says how long something takes, and whether it bounces. All times are note values, so they fit each other. They follow `Theme.Tempo`: with 144 beats per minute everything is faster. These are the times with 120 beats:
@@ -38,3 +51,25 @@ way = MotionCurve.Spring(place, target: 80, speed, now + TimeSpan.FromMillisecon
 - **The formula of a spring** with the duration $d$, the bounce $b$, the way $y_0$ from the target and the speed $v_0$:
 
 $$x(t) = \text{target} + e^{-\zeta\omega t}\left(y_0\cos\omega_d t + \frac{v_0 + \zeta\omega y_0}{\omega_d}\sin\omega_d t\right),\quad \omega = \frac{2\pi}{d},\ \zeta = 1 - b,\ \omega_d = \omega\sqrt{1-\zeta^2}$$
+
+## Two threads
+
+```mermaid
+sequenceDiagram
+    participant U as UI thread
+    participant W as Window thread
+    U->>W: Scene with the whole formula and its start
+    loop until the last formula ends
+        W->>W: Place at the time of this frame, draw
+        W-->>U: Time of the last frame that was shown
+    end
+    Note over U: Sleeps, or works for a second
+```
+
+These rules are for everything that draws with `MotionCurve`, such as a compositor:
+
+- **The scene has the whole formula with its absolute start.** The window thread only calculates it, and never makes one. So both threads know each place, and no message goes back and forth.
+- **A motion starts with the first frame that is seen.** All motions of one scene are a batch. When its first frame comes late, the whole batch starts one frame before it. So a slow frame does not eat the motion.
+- **A frame that was not shown did not happen.** Its batches have not started, and the time of the last frame is that of the one before.
+- **A new target starts from the last frame that was shown**, at the time of that frame. When more frames of the old scene were shown meanwhile, the new way has the same place and speed there, so nothing jumps back.
+- **Nothing remembers a motion in a visual.** The window has a table for those with effects.
