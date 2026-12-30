@@ -414,6 +414,12 @@ public partial class Window
         var request = GetNewRequest();
         if (request != _request)
         {
+            if (_watches is not null && request.Title != _request.Title)
+            {
+                // The system shows it, so no picture has changed.
+                InvalidateScene();
+            }
+
             _request = request;
             View?.Update(request);
         }

@@ -44,14 +44,15 @@ public partial class Window
     {
         get
         {
-            if ((Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
+            // The application can want it back before the system has done so.
+            if (_isHidden || (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
             {
                 return false;
             }
 
             foreach (var layer in _layers)
             {
-                if (layer.IsWindowCovered)
+                if (layer.IsWindowCovered && layer.IsEffectivelyVisible)
                 {
                     return false;
                 }
@@ -95,15 +96,15 @@ public partial class Window
             return;
         }
 
-        if (application.Loop.IsFrameRequested && !application.Frame())
+        var loop = application.Loop;
+        if (loop.IsFrameRequested)
         {
-            // Another window has closed meanwhile, and this one can have been left out.
-            Frame();
+            loop.RunFrames();
         }
 
-        if (_isSceneInvalid)
+        if (_isSceneInvalid || loop.IsFrameRequested)
         {
-            // It waits for something, such as another size.
+            // It waits for something, such as another size, or the windows have no end.
             LeaveContent();
         }
         else if (_watches is { } watches && View is not null)
@@ -163,7 +164,12 @@ public partial class Window
 
     private void WatchState()
     {
-        foreach (var watch in _watches ?? [])
+        if (_watches is not { } watches)
+        {
+            return;
+        }
+
+        foreach (var watch in watches)
         {
             watch.OnAttention(IsAttentive, Now);
         }
