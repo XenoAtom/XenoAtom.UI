@@ -187,13 +187,7 @@ public partial class Window
         }
 
         var isClosed = _layers.Count != count;
-        while (_layers.FindLast(IsScrolledAway) is { } layer)
-        {
-            layer.Close(CloseReason.Dismissed);
-            isClosed = true;
-        }
-
-        return isClosed;
+        return CloseLayers(IsScrolledAway) || isClosed;
 
         static bool IsScrolledAway(Layer layer)
         {
@@ -278,7 +272,10 @@ public partial class Window
     {
         layer.Size = Size;
         layer.Order = ++_lastLayer;
-        _layers.Add(layer);
+
+        // What belongs to something behind a dialog is behind it too, such as a message that comes meanwhile.
+        var dialog = _layers.FindIndex(other => other.IsModal && !other.IsSelfOrAround(layer));
+        _layers.Insert(dialog < 0 ? _layers.Count : dialog, layer);
         if (layer.Effects is not null)
         {
             Motions.Get(layer, owner: layer);
@@ -343,6 +340,11 @@ public partial class Window
     internal void OnLayerClosing(Layer layer)
     {
         _layers.Remove(layer);
+        if (_pointerView is not null && ReferenceEquals(layer.View, _pointerView))
+        {
+            _pointerView = null;
+        }
+
         InvalidateGroups();
         InvalidateScene();
         WatchState();
@@ -394,7 +396,9 @@ public partial class Window
             return false;
         }
 
-        while (FindDismissed() is { } top && !top.IsOnContent(position))
+        // The one that a handler opens for the one that closes stays.
+        var last = _lastLayer;
+        while (FindDismissed(last) is { } top && !top.IsOnContent(position))
         {
             top.Close(CloseReason.Dismissed);
         }
@@ -403,10 +407,16 @@ public partial class Window
     }
 
     /// <summary>Finds what closes with a press outside of it or with Escape. A hint above a menu does not count, and a dialog keeps what is behind it.</summary>
-    private Layer? FindDismissed()
+    /// <param name="last">The number of the last layer that counts.</param>
+    private Layer? FindDismissed(long last = long.MaxValue)
     {
         for (var i = _layers.Count - 1; i >= 0; i--)
         {
+            if (_layers[i].Order > last)
+            {
+                continue;
+            }
+
             if (_layers[i].IsDismissedOutside)
             {
                 return _layers[i];
@@ -422,12 +432,30 @@ public partial class Window
     }
 
     /// <summary>The user works with another window, so what is only open for a moment closes.</summary>
-    private void DismissLayers()
+    private void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside);
+
+    /// <summary>
+    /// Closes the layers of one kind, the inner ones first. One that a handler opens meanwhile stays: with one that opens itself again there would be no end.
+    /// </summary>
+    /// <returns>Whether there was one.</returns>
+    private bool CloseLayers(Predicate<Layer> isMeant)
     {
-        while (_layers.FindLast(static layer => layer.IsDismissedOutside) is { } layer)
+        var isClosed = false;
+        var last = _lastLayer;
+        for (var i = _layers.Count - 1; i >= 0; i--)
         {
-            layer.Close(CloseReason.Dismissed);
+            var layer = _layers[i];
+            if (layer.Order <= last && isMeant(layer))
+            {
+                layer.Close(CloseReason.Dismissed);
+                isClosed = true;
+
+                // Others can have gone with it.
+                i = _layers.Count;
+            }
         }
+
+        return isClosed;
     }
 
     /// <summary>Gets whether something is open that closes with a press outside of it, above the dialog if there is one.</summary>
@@ -438,9 +466,9 @@ public partial class Window
     /// </summary>
     internal void CloseFloats()
     {
-        while (_layers.FindLast(static layer => layer is { IsModal: false, Anchor: not null }) is { } layer)
+        // A handler can open the next menu for the one that has closed. One that does it each time is not stopped here.
+        for (var round = 0; round < 4 && CloseLayers(static layer => layer is { IsModal: false, Anchor: not null }); round++)
         {
-            layer.Close(CloseReason.Dismissed);
         }
     }
 

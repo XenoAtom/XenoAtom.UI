@@ -27,6 +27,9 @@ internal abstract class ChangeRecorder
     /// <summary>Called before the runs of a window.</summary>
     public abstract void BeginUpdate();
 
+    /// <summary>Called when a visual has come into a window. It can go again before the next frame.</summary>
+    public abstract void Attached(Visual visual);
+
     /// <summary>Called when a visual has been measured.</summary>
     /// <param name="run">The run.</param>
     /// <param name="visual">The visual.</param>

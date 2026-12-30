@@ -24,7 +24,8 @@ internal struct PointerPress
     {
         (Source, Position, Button, IsFromProgram) = (source, input.Position, input.Button, input.IsFromProgram);
         (_time, _kind, _id) = (input.Time, input.PointerKind, input.PointerId);
-        var isNext = last.IsDown && last.Button == Button && last._kind == _kind && _time - last._time <= s_nextClickTime && !IsFar(last.Position, Position, _kind);
+        // A person who presses once after a program has not pressed twice.
+        var isNext = last.IsDown && last.IsFromProgram == IsFromProgram && last.Button == Button && last._kind == _kind && _time - last._time <= s_nextClickTime && !IsFar(last.Position, Position, _kind);
         ClickCount = isNext ? last.ClickCount + 1 : 1;
     }
 

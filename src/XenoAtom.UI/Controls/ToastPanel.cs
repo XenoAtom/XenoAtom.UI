@@ -30,6 +30,11 @@ internal sealed class ToastPanel : Visual
     /// <summary>Gets or sets what is called when the button was pressed, or Escape.</summary>
     public Action? Ended { get; set; }
 
+    /// <summary>Gets or sets what is called when it has left the window, also when the window has closed.</summary>
+    public Action? Left { get; set; }
+
+    protected override void OnDetached() => Left?.Invoke();
+
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
         if (e.Key == Key.Escape && e.Modifiers == KeyModifiers.None)

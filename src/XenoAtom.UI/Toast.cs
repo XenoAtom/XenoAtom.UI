@@ -74,6 +74,7 @@ public sealed class Toast
             var beat = TimeSpan.FromMinutes(1 / window.Scope!.Theme.Tempo);
             toast._timer = new UITimer(beat * Beats, () => toast.OnTime(beat));
             toast._timer.Start();
+            panel.Left = toast._timer.Stop;
         }
 
         return toast;
@@ -96,6 +97,12 @@ public sealed class Toast
         }
         else
         {
+            if (_panel.IsSelfOrAround(_panel.Window!.FocusedVisual))
+            {
+                // It goes to where the user was, and not to the next message.
+                _layer.GiveKeyboardBack();
+            }
+
             stack.Remove(_panel);
         }
     }
