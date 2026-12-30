@@ -438,7 +438,8 @@ public sealed class Application
     }
 
     /// <summary>Runs what has changed, and gives the new pictures to the window thread.</summary>
-    internal void Frame()
+    /// <returns>Whether no window can have been left out. Otherwise another frame comes.</returns>
+    internal bool Frame()
     {
         var isDone = false;
         try
@@ -452,6 +453,7 @@ public sealed class Application
 
             // When a window was closed meanwhile, another one can have been left out.
             isDone = changes == _changes;
+            return isDone;
         }
         finally
         {

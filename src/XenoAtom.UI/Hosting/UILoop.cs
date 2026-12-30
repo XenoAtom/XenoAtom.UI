@@ -373,7 +373,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
-        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved })
+        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved } or { Kind: UIMessageKind.TextInput })
         {
             window.UpdateWatches();
         }

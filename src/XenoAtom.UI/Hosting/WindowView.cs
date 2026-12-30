@@ -99,6 +99,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         set => _window = value;
     }
 
+    /// <summary>Gets the window to which this one belongs, or <see langword="null"/>.</summary>
+    public WindowView? Owner => owner;
+
     /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
     public Layer? Popup => popup;
 
@@ -485,6 +488,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
             else
             {
+                if (_watchedFrame.FrameId == _frameId)
+                {
+                    // A later frame tells nothing about this one.
+                    _watchedFrame = default;
+                }
+
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
                 _isScrolled = hasMoved || isMoving;
                 Motions.Restore(_clock);
@@ -665,12 +674,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _clock.Scrolls.Take(Scenes.Front, _clock.Time, ApplicationInfo.GetTime(windows.TimeProvider) - FrameInterval);
     }
 
-    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now.</summary>
+    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now. No person has moved it.</summary>
     private void OnShown(bool hasMoved)
     {
         if ((Scenes.SetShown() | hasMoved) && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
-            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target };
+            _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target, IsFromProgram = true };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });
         }
     }

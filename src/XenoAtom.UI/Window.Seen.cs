@@ -90,16 +90,31 @@ public partial class Window
     /// </summary>
     internal void UpdateWatches()
     {
-        if (_watches is null || Application is not { Loop.IsFrameRequested: true } application)
+        if (_watches is null || Application is not { } application)
         {
             return;
         }
 
-        application.Frame();
+        if (application.Loop.IsFrameRequested && !application.Frame())
+        {
+            // Another window has closed meanwhile, and this one can have been left out.
+            Frame();
+        }
+
         if (_isSceneInvalid)
         {
             // It waits for something, such as another size.
             LeaveContent();
+        }
+        else if (_watches is { } watches && View is not null)
+        {
+            // A name for screen readers changes no picture.
+            var (parts, canBeSeen) = _getContent!();
+            if (!watches.TrueForAll(watch => watch.IsContent(parts, canBeSeen)))
+            {
+                LeaveContent();
+                InvalidateScene();
+            }
         }
     }
 
