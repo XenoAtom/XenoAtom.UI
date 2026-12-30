@@ -472,9 +472,7 @@ internal sealed class Scene
             if (group.Pulse != 0)
             {
                 var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
-                var (value, next) = pulse.GetValue(clock.Time, tempo);
-                opacity *= value;
-                NextPulse = next < NextPulse ? next : NextPulse;
+                opacity *= pulse.GetValue(clock.Time, tempo).Opacity;
             }
 
             isMoving |= moves;
@@ -511,6 +509,11 @@ internal sealed class Scene
             _places.Add(place);
         }
 
+        if (_pulses.Count > 0)
+        {
+            FindNextPulse(clock.Time);
+        }
+
         return isMoving;
 
         double Get(in SceneGroup group, MovingParts part, double target, ref int index, ref bool moves)
@@ -525,6 +528,47 @@ internal sealed class Scene
             moves |= time < curve.Curve.End;
             return curve.Curve.GetPoint(time).Position;
         }
+    }
+
+    /// <summary>Finds when the next pulse changes that the user can see. One that is scrolled away wakes nobody, and a scroll that brings it back draws anyway.</summary>
+    private void FindNextPulse(TimeSpan time)
+    {
+        foreach (ref readonly var group in _groups.AsSpan())
+        {
+            // It can be dark itself now, so only what is around it says whether it is seen.
+            if (group.Pulse == 0 || (group.Parent >= 0 && !_places.AsSpan()[group.Parent].IsVisible))
+            {
+                continue;
+            }
+
+            var (pulse, tempo) = _pulses.AsSpan()[group.Pulse - 1];
+            var next = pulse.GetValue(time, tempo).Next;
+            if (next < NextPulse && IsInView(group))
+            {
+                NextPulse = next;
+            }
+        }
+    }
+
+    private bool IsInView(in SceneGroup group)
+    {
+        foreach (ref readonly var node in _nodes.AsSpan()[group.Start..group.End])
+        {
+            if (Touches(node, _places.AsSpan()[node.Group], out _, out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Gets whether something of a picture is inside of what is seen. An empty one is not.</summary>
+    private static bool Touches(in SceneNode node, in ScenePlace place, out RectF64 bounds, out RectF64 visible)
+    {
+        visible = node.Clip is { } clip ? Intersect(place.Clip, place.Transform(clip)) : place.Clip;
+        bounds = place.Transform(node.Bounds);
+        return bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top;
     }
 
     /// <summary>Draws the pictures of a group, and the groups between them.</summary>
@@ -566,11 +610,8 @@ internal sealed class Scene
 
     private static void Draw(PictureRecorder recorder, in SceneNode node, in ScenePlace place)
     {
-        var visible = node.Clip is { } nodeClip ? Intersect(place.Clip, place.Transform(nodeClip)) : place.Clip;
-        var bounds = place.Transform(node.Bounds);
-        if (!(bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top))
+        if (!Touches(node, place, out var bounds, out var visible))
         {
-            // Outside of what is seen, or empty.
             return;
         }
 

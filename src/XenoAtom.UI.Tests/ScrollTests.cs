@@ -507,6 +507,31 @@ public sealed class ScrollTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Pulse_ThatIsScrolledAway_DrawsNothing(bool isSoft)
+    {
+        var pulse = isSoft ? Pulse.Breathe(Motion.Quarter, 0) : Pulse.Blink(Motion.Quarter);
+        var viewer = new ScrollViewer(new VStack(new Lamp(pulse), new Probe(20, 1000))) { Height = 100 };
+        using var app = Show(viewer);
+        var frames = app.FrameCount;
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsGreaterThan(frames, app.FrameCount);
+        app.Run(() => viewer.Offset = new PointF64(0, 300));
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        frames = app.FrameCount;
+        app.Advance(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(frames, app.FrameCount);
+
+        // It goes on when it is back.
+        app.Run(() => viewer.Offset = default);
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        frames = app.FrameCount;
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsGreaterThan(frames, app.FrameCount);
+    }
+
+    [TestMethod]
     public void Popup_GoesWithItsAnchor_AndClosesWithIt()
     {
         var viewer = CreateButtons(20);
@@ -633,6 +658,19 @@ public sealed class ScrollTests
         protected internal override bool IsPointerTarget => true;
 
         protected override void OnRender(Rendering.DrawContext context) => context.Fill(context.Bounds.Deflate(1), ThemeColor.Key);
+    }
+
+    private sealed class Lamp(Pulse pulse) : Visual
+    {
+        protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(20, 20));
+
+        protected override void OnRender(Rendering.DrawContext context)
+        {
+            using (context.Pulsing(pulse))
+            {
+                context.Fill(context.Bounds, ThemeColor.Signal);
+            }
+        }
     }
 
     private sealed class Secret : Visual
