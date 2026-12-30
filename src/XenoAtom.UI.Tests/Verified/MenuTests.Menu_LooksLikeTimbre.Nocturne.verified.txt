@@ -1,0 +1,13 @@
+﻿Window "Test"
+  Button "File"
+    Menu
+      ScrollArea
+        MenuItem "Show the grid" = on
+        MenuItem "Keep at the top" (Disabled)
+        Separator
+        MenuItem "Permissions" (Expanded)
+          Menu
+            ScrollArea
+              MenuItem "Read" (Focused)
+              MenuItem "Write"
+        MenuItem "Remove…"

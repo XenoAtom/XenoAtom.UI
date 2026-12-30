@@ -50,7 +50,9 @@ internal sealed class FrameClock(Application application)
     /// <summary>It is time for the next frame.</summary>
     public void Tick(TimeSpan time)
     {
-        (_isWanted, _asked) = (false, null);
-        _seconds.Value = Math.Max(_seconds.Value, (time - _start).TotalSeconds);
+        // When the time is still the same, nobody hears of it and asks again.
+        var seconds = Math.Max(_seconds.Value, (time - _start).TotalSeconds);
+        (_isWanted, _asked) = (_isWanted && seconds == _seconds.Value, null);
+        _seconds.Value = seconds;
     }
 }

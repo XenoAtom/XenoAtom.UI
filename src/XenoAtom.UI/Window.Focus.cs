@@ -92,15 +92,16 @@ public partial class Window
         }
     }
 
-    /// <summary>Gets whether the keyboard is in a visual, or was there when its own visual went away.</summary>
-    internal bool HasFocusPlaceIn(Visual visual) => (_focused ?? _focusPlace?.Parent) is { } place && IsInPlace(visual, place);
+    /// <summary>Gets whether the keyboard is in a visual or in a menu of it, or was there when its own visual went away.</summary>
+    internal bool HasFocusPlaceIn(Visual visual) => (_focused ?? _focusPlace?.Parent) is { } place && visual.IsSelfOrAround(place);
 
     /// <summary>The keyboard should go to a visual, or to one near it.</summary>
     internal void FocusNear(Visual visual)
     {
-        if (ReferenceEquals(visual.Window, this) && visual.PlaceParent is { } parent)
+        // One that is on its way out has left its place already, and the window knows this place.
+        if (ReferenceEquals(visual.Window, this) && visual.PlaceParent is { } parent && parent.UntrackedChildren.IndexOf(visual) is var index and >= 0)
         {
-            (_focusPlace, _lostFocus) = ((parent, parent.UntrackedChildren.IndexOf(visual)), visual);
+            (_focusPlace, _lostFocus) = ((parent, index), visual);
             Application?.Loop.RequestFrame();
         }
     }

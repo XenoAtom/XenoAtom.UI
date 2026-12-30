@@ -70,12 +70,14 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
             Key.D => (2, "d"),
             _ => throw new CheckSkippedException($"The key {key} has no code here."),
         };
+        // The window thread knows no application.
+        var window = _window ?? Application.Current.Windows[0];
         var characters = GetText(text);
         foreach (var type in (ReadOnlySpan<nuint>)[10, 11])
         {
             var kind = type;
             Do(() => Post(SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
-                kind, default, 0, GetUptime(), GetNumber(_window ?? Application.Current.Windows[0]), 0, characters, characters, 0, (ushort)code)));
+                kind, default, 0, GetUptime(), GetNumber(window), 0, characters, characters, 0, (ushort)code)));
         }
     }
 
@@ -96,7 +98,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         }
 
         const uint OptionIncludingWindow = 1 << 3, IgnoreFraming = 1, BestResolution = 1 << 3;
-        var image = CGWindowListCreateImage(new CGRect(double.PositiveInfinity, double.PositiveInfinity, 0, 0), OptionIncludingWindow, (uint)GetNumber(window), IgnoreFraming | BestResolution);
+        var image = CGWindowListCreateImage(new CGRect(double.PositiveInfinity, double.PositiveInfinity, 0, 0), OptionIncludingWindow, (uint)Ask(() => GetNumber(window)), IgnoreFraming | BestResolution);
         if (image == 0)
         {
             return null;
@@ -128,7 +130,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     public override bool ReachesContent(Window window, PointF64 position)
     {
         var height = window.Size.Height;
-        return Run.Platform.Do(() =>
+        return Ask(() =>
         {
             // The view of the frame has the one of the content and those of the title in it.
             var content = SendPointer(GetWindow(window), "contentView", 0);
@@ -143,7 +145,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
             }
 
             return false;
-        }).GetAwaiter().GetResult();
+        });
     }
 
     private void VerifyIsUnlocked()
@@ -176,11 +178,11 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     }
 
     /// <summary>Runs something on the window thread, which is the main thread of the application.</summary>
-    private void Do(Action action) => Run.Platform.Do(() =>
+    private void Do(Action action) => Ask(() =>
     {
         action();
         return true;
-    }).GetAwaiter().GetResult();
+    });
 
     private static void Post(nint e) => SendPost(SendPointer(objc_getClass("NSApplication"), "sharedApplication", 0), sel_registerName("postEvent:atStart:"), e, 0);
 

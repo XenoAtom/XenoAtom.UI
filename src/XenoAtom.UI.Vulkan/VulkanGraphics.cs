@@ -35,13 +35,14 @@ public sealed class VulkanGraphics : IDisposable
     /// </summary>
     /// <param name="pipelineCachePath">
     /// The path of the file, in a folder that only the user can write: the driver trusts it. A file that is missing, damaged or made by another driver is
-    /// ignored and written again, and an error of the disk is no error here. Without a path nothing is kept.
+    /// ignored and written again, and an error of the disk is no error here. With <see langword="null"/> nothing is kept.
     /// </param>
+    /// <exception cref="ArgumentException"><paramref name="pipelineCachePath"/> is empty, or no path.</exception>
     /// <exception cref="GraphicsException">There is no Vulkan on this computer, or no GPU that is new enough.</exception>
     public VulkanGraphics(string? pipelineCachePath)
     {
         _ownsDevice = true;
-        _pipelineCache = pipelineCachePath is null ? null : new PipelineCache(pipelineCachePath);
+        _pipelineCache = pipelineCachePath is null ? null : new PipelineCache(Path.GetFullPath(pipelineCachePath));
         Create();
     }
 

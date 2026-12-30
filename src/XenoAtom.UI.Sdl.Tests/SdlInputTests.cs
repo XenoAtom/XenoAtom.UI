@@ -450,15 +450,15 @@ public sealed class SdlInputTests
 
         public double Scrolled { get; private set; }
 
-        protected override bool IsPointerTarget => true;
+        protected internal override bool IsPointerTarget => true;
 
-        protected override bool IsFocusable => true;
+        protected internal override bool IsFocusable => true;
 
-        protected override void OnKeyDown(ref KeyEvent e) => (LastKey, LastPlace) = (e.Key, e.PhysicalKey);
+        protected internal override void OnKeyDown(ref KeyEvent e) => (LastKey, LastPlace) = (e.Key, e.PhysicalKey);
 
-        protected override void OnPointerScrolled(ref PointerEvent e) => Scrolled += e.Scroll.Y;
+        protected internal override void OnPointerScrolled(ref PointerEvent e) => Scrolled += e.Scroll.Y;
 
-        protected override void OnTextInput(in TextInputEvent e) => Volatile.Write(ref Text, e.Text);
+        protected internal override void OnTextInput(in TextInputEvent e) => Volatile.Write(ref Text, e.Text);
     }
 
     /// <summary>A window of SDL without a display, and what the platform tells about it.</summary>

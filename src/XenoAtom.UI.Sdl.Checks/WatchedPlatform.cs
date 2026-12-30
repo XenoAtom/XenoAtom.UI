@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -16,20 +17,28 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     private readonly ConcurrentDictionary<IWindowSink, WatchedWindow> _windows = new();
     private readonly ConcurrentQueue<string> _events = new();
     private long _activity;
+    private volatile bool _isPresenting;
 
     /// <summary>Gets whether a frame is drawn now. A driver that draws with the CPU can take seconds for the first ones.</summary>
-    public bool IsPresenting { get; private set; }
+    public bool IsPresenting => _isPresenting;
 
     /// <summary>Gets a number that grows with each frame and each event.</summary>
     public long Activity => Interlocked.Read(ref _activity);
 
     public PlatformFeatures Features => inner.Features;
 
+    /// <summary>Gets the window system that SDL has chosen. Only the window thread may ask SDL.</summary>
+    public string? Driver { get; private set; }
+
     public AppIdentity? Identity => inner.Identity;
 
     public IPlatformLauncher Launcher => inner.Launcher;
 
-    public void Start(IPlatformSink sink) => inner.Start(sink);
+    public void Start(IPlatformSink sink)
+    {
+        inner.Start(sink);
+        Driver = SDL.GetCurrentVideoDriver();
+    }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
@@ -90,11 +99,15 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
     {
         private int _frames;
+        private int _updates;
 
         public SdlWindow Inner { get; set; } = null!;
 
         /// <summary>Gets the number of frames that the window has shown.</summary>
         public int Frames => Volatile.Read(ref _frames);
+
+        /// <summary>Gets how often the application has asked for another size, title or limit.</summary>
+        public int Updates => Volatile.Read(ref _updates);
 
         /// <summary>Gets the size of the first frame that the window has shown.</summary>
         public SizeF64? FirstFrame { get; private set; }
@@ -110,6 +123,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         {
             var start = Stopwatch.GetTimestamp();
             Inner.Update(request);
+            Interlocked.Increment(ref _updates);
             Count(details: $"{request.Size}, now {Inner.Metrics?.Size} after {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms");
         }
 
@@ -121,9 +135,17 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         {
             var start = Stopwatch.GetTimestamp();
             Count(details: $"begins, {frame.Metrics.Pixels}");
-            platform.IsPresenting = true;
-            var result = Inner.Present(frame);
-            platform.IsPresenting = false;
+            PresentResult result;
+            platform._isPresenting = true;
+            try
+            {
+                result = Inner.Present(frame);
+            }
+            finally
+            {
+                platform._isPresenting = false;
+            }
+
             if (result == PresentResult.Shown)
             {
                 FirstFrame ??= frame.Metrics.Size;
@@ -169,7 +191,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void TextInput(in TextInputEvent input)
         {
-            Count();
+            Count(details: $"{input.Kind} \"{input.Text}\" {input.Caret} {input.SelectionLength}");
             Texts.Enqueue(input);
             sink.TextInput(input);
         }

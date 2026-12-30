@@ -280,6 +280,18 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>Gets whether the window system has told something that the application has not handled yet.</summary>
+    public bool HasMessages
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return IsWaiting;
+            }
+        }
+    }
+
     /// <summary>Gets whether a message waits. The one that runs does not.</summary>
     private bool IsWaiting => _messages.Count > 0 || _remaining > 0;
 

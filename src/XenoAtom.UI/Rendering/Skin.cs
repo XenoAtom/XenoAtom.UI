@@ -45,4 +45,19 @@ public class Skin
     /// <param name="bar">The scroll bar.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar) => TimbreScrollBar.Default;
+
+    /// <summary>Gets what draws the plate of something that floats, such as a menu or a dialog.</summary>
+    /// <param name="plate">The plate.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate) => TimbreFloatPlate.Default;
+
+    /// <summary>Gets what draws an item of a menu.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => TimbreMenuItem.Default;
+
+    /// <summary>Gets what draws the line between two groups of a menu.</summary>
+    /// <param name="separator">The line.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<MenuSeparator> GetMenuSeparator(MenuSeparator separator) => TimbreMenuSeparator.Default;
 }

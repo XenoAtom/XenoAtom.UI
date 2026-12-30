@@ -24,7 +24,6 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private readonly PictureRecorder _frame = new();
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
-    private readonly ViewMotions? _popupMotions = popup is null ? null : new ViewMotions();
     private PointerFilter? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
@@ -113,8 +112,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public SceneBuffers Scenes { get; } = new();
 
-    /// <summary>Gets what the two threads tell each other about what moves in this window.</summary>
-    public ViewMotions Motions => _popupMotions ?? _window.Motions.Main;
+    /// <summary>
+    /// Gets what the two threads tell each other about what moves in this window. It belongs to the window of the system: hot reload keeps it, and an event
+    /// that comes late, after the window was closed and opened again, does not reach the new one.
+    /// </summary>
+    public ViewMotions Motions { get; } = new();
 
     /// <summary>Gets or sets the number of the metrics that the UI thread knows. Only the UI thread uses it.</summary>
     public long MetricsVersion { get; set; }
@@ -313,9 +315,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _scrollInput?.Cancel();
         }
 
+        // What blinks has rested while nobody could see it.
+        _isStale |= _isHidden && !isHidden && Scenes.Front.NextPulse < TimeSpan.MaxValue;
         (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
         if (isHidden)
         {
+            WaitForPulse(TimeSpan.MaxValue);
             GetFrames()?.Pause();
         }
 
@@ -360,6 +365,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Input(in InputEvent input)
     {
+        if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
+        {
+            // A driver can be wrong, and nothing can be at such a place.
+            return;
+        }
+
         if (!input.IsPointer)
         {
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = input });
@@ -371,7 +382,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);
         }
 
-        if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
+        if (_window.IsBlocked)
+        {
+            // Only the window that must be closed first scrolls.
+            _scrollInput?.Cancel();
+        }
+        else if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
         {
             return;
         }
@@ -468,14 +484,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
 
-            // Another window can have come into the place of this one, or comes while the frame is drawn. It is still a frame of this one.
-            var motions = scene.Motions!;
+            // Another window can come into the place of this one while the frame is drawn. It is still a frame of this one.
             var frames = GetFrames();
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
             var hasMoved = IsMoving || _isScrolled;
             _isScrolled = false;
-            var isMoving = MoveTo(scene, GetFrameTime());
+            var frameTime = GetFrameTime();
+            _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
+            var isMoving = MoveTo(scene, frameTime);
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
@@ -515,20 +532,22 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
+                _clock.Scrolls.MarkShown();
                 if (isAwaited && !canTellShown)
                 {
                     TellSeen(watched, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
                 }
 
-                motions.Share(_clock);
+                Motions.Share(_clock, scene.Number);
             }
             else
             {
-                // Nobody has seen it, so nothing has started with it.
-                motions.Restore(_clock);
+                // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
+                _isScrolled = hasMoved || isMoving;
+                Motions.Restore(_clock);
             }
 
-            WaitForPulse(scene.NextPulse);
+            WaitForPulse(result == PresentResult.Hidden ? TimeSpan.MaxValue : scene.NextPulse);
             Handle(result, hasMoved || isMoving);
         }
         finally
@@ -588,9 +607,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         };
         _pulseTimer ??= windows.TimeProvider.CreateTimer(static view => ((WindowView)view!).OnPulse(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
-        // A timer can be a little early, and then the frame would show nothing new.
+        // A timer can be a little early, and then the frame would show nothing new. It cannot wait for more than some weeks.
         var rest = next - ApplicationInfo.GetTime(windows.TimeProvider);
-        _pulseTimer.Change(TimeSpan.FromMilliseconds(Math.Max(0, Math.Ceiling(rest.TotalMilliseconds))), Timeout.InfiniteTimeSpan);
+        _pulseTimer.Change(TimeSpan.FromMilliseconds(Math.Clamp(Math.Ceiling(rest.TotalMilliseconds), 0, int.MaxValue)), Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Called on any thread.</summary>

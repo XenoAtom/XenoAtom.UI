@@ -28,7 +28,8 @@ public sealed partial class ScrollViewer : Control
     private Scroller? _scroller;
     private Run? _bars;
     private Visual? _content;
-    private Motion _motion;
+    // The motion of the last ScrollTo, and only for where that goes.
+    private (PointF64 Offset, Motion Motion) _motion;
 
     /// <summary>Initializes a new instance of the <see cref="ScrollViewer"/> class that scrolls up and down.</summary>
     public ScrollViewer()
@@ -143,8 +144,12 @@ public sealed partial class ScrollViewer : Control
     public void ScrollTo(PointF64 offset, Motion motion)
     {
         VerifyAccess();
-        _motion = motion;
+        var isOther = Bind.Offset.Peek() != offset;
         Offset = offset;
+        if (isOther)
+        {
+            _motion = (offset, motion);
+        }
     }
 
     /// <summary>Scrolls from where the content goes now.</summary>
@@ -154,7 +159,7 @@ public sealed partial class ScrollViewer : Control
     public void ScrollBy(double x, double y, Motion motion)
     {
         VerifyAccess();
-        var (offset, max) = (Bind.Offset.Peek(), GetMaxOffset());
+        var (offset, max) = (Bind.Offset.Peek(), PeekMaxOffset());
         ScrollTo(new PointF64(Math.Clamp(offset.X + x, 0, max.X), Math.Clamp(offset.Y + y, 0, max.Y)), motion);
     }
 
@@ -301,11 +306,11 @@ public sealed partial class ScrollViewer : Control
         };
     }
 
-    /// <summary>Gets the motion of the last write, once.</summary>
-    internal Motion TakeMotion()
+    /// <summary>Gets the motion with which the content goes to an offset, once.</summary>
+    internal Motion TakeMotion(PointF64 offset)
     {
-        var motion = _motion;
-        _motion = Motion.None;
+        var motion = _motion.Offset == offset ? _motion.Motion : Motion.None;
+        _motion = default;
         return motion;
     }
 
@@ -323,7 +328,7 @@ public sealed partial class ScrollViewer : Control
     }
 
     /// <summary>What only scrolls to the side goes there.</summary>
-    private bool TryScrollToEnd(double way) => GetMaxOffset().Y > 0 ? TryScrollBy(0, way) : TryScrollBy(way, 0);
+    private bool TryScrollToEnd(double way) => PeekMaxOffset().Y > 0 ? TryScrollBy(0, way) : TryScrollBy(way, 0);
 
     private void AddBars()
     {
@@ -339,7 +344,8 @@ public sealed partial class ScrollViewer : Control
         }
     }
 
-    private PointF64 GetMaxOffset()
+    /// <summary>Gets the largest offset without a dependency of the current run.</summary>
+    internal PointF64 PeekMaxOffset()
     {
         using var untracked = Run.Untracked();
         return MaxOffset;

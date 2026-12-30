@@ -107,7 +107,7 @@ internal static class PopupChecks
         CheckRun.Start(options, () => new Window("Corner") { Width = 240, Height = 100, Content = new VStack(button).Padding(16) }, async (run, window) =>
         {
             RequirePopups(window);
-            if (SDL.GetCurrentVideoDriver() == "wayland")
+            if (run.Platform.Driver == "wayland")
             {
                 throw new CheckSkippedException("Nobody knows with Wayland where a window is.");
             }
@@ -125,11 +125,10 @@ internal static class PopupChecks
             layer.Open(button);
             await run.Until(() => run.Platform.Get(layer) is { Frames: > 0 });
             await run.Settle();
-            var units = run.Platform.Get(window).Inner.UnitsPerPoint;
-            var (x, y) = await run.Platform.Do(() =>
+            var (x, y, units) = await run.Platform.Do(() =>
             {
                 SDL.GetWindowPosition(handle, out var left, out var top);
-                return (left, top);
+                return (left, top, run.Platform.Get(window).Inner.UnitsPerPoint);
             });
             var place = new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Size);
             CheckRun.AreEqual(new SizeF64(300, 200), place.Size);

@@ -20,6 +20,9 @@ public partial class Window
     // Nothing in the modal layer could have the keyboard when it opened. A structure in it gets its content only with the next frame.
     private bool _focusesModal;
 
+    // The same for a popup that takes the keyboard.
+    private Layer? _focusesFloat;
+
     // Something was scrolled since the last frame.
     private bool _hasScrolled;
 
@@ -134,17 +137,25 @@ public partial class Window
     {
         var count = 0;
         Visual? visual = null;
-        while (layer.NextScroller(ref visual) is { } scroller)
+        var factor = default(SizeF64);
+        while (layer.NextScroller(ref visual, ref factor) is { } scroller)
         {
             ref readonly var scroll = ref scroller.Scroll;
             var shift = scroller.GetShift(scroll.Target);
-            var group = new SceneGroup { Number = layer.Number, Part = AroundPart - count, Opacity = 1, Offset = new PointF64(-shift.Width, -shift.Height), Scroll = scene.FindScroll(scroll.Number) };
-            if (group.Scroll == 0)
+            var group = new SceneGroup
+            {
+                Number = layer.Number,
+                Part = AroundPart - count,
+                Opacity = 1,
+                Offset = new PointF64(-shift.Width * factor.Width, -shift.Height * factor.Height),
+                Scroll = scene.FindScroll(scroll.Number),
+                ScrollFactor = new SizeF64(scroll.IsRightToLeft ? factor.Width : -factor.Width, -factor.Height),
+            };
+            if (group.Scroll == 0 || factor == default)
             {
                 continue;
             }
 
-            group.ScrollFactor = new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1);
             scene.BeginGroup(group);
             count++;
         }
@@ -191,6 +202,9 @@ public partial class Window
                     {
                         return true;
                     }
+
+                    // The one around it sees only this part.
+                    bounds = RectF64.Intersect(bounds, viewport);
                 }
             }
 
@@ -269,9 +283,21 @@ public partial class Window
         _focusesModal = _focused is null;
     }
 
-    /// <summary>Gives the keyboard to a dialog whose content was not there when it opened.</summary>
+    /// <summary>Gives the keyboard to the first control in a popup that has just opened. A structure in it gets its content only with the next frame.</summary>
+    internal void FocusIn(Layer layer) => _focusesFloat = FindIn(layer) is { } first && SetFocus(first) ? null : layer;
+
+    /// <summary>Gives the keyboard to a dialog or a popup whose content was not there when it opened.</summary>
     private void FocusModal()
     {
+        if (_focusesFloat is { } layer)
+        {
+            _focusesFloat = null;
+            if (ReferenceEquals(layer.Window, this) && !layer.IsSelfOrAround(_focused) && FindIn(layer) is { } first)
+            {
+                SetFocus(first);
+            }
+        }
+
         if (_focusesModal)
         {
             _focusesModal = false;
@@ -330,7 +356,8 @@ public partial class Window
         }
 
         var index = root is Layer layer ? IndexOf(layer) : -1;
-        if (target is not Layer { IsDismissedOutside: true } && (FindDismissed() is not { } above || IndexOf(above) <= index))
+        var above = FindDismissed();
+        if (target is not Layer { IsDismissedOutside: true } && (above is null || IndexOf(above) <= index || (root is Layer { KeepsInnerLayers: true } && root.IsSelfOrAround(above))))
         {
             return false;
         }

@@ -41,6 +41,7 @@ public sealed class Application
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
     private int _lastNumber;
+    private TimerQueue? _timers;
 
     internal Application(UILoop loop, WindowLoop windowLoop)
     {
@@ -96,6 +97,9 @@ public sealed class Application
             return (CommandCollection)(OwnCommands ??= new CommandCollection());
         }
     }
+
+    /// <summary>Gets the timers that run.</summary>
+    internal TimerQueue Timers => _timers ??= new TimerQueue(this);
 
     /// <summary>Gets the commands when somebody has asked for them.</summary>
     internal IKeyTable? OwnCommands { get; private set; }
@@ -286,6 +290,7 @@ public sealed class Application
         window.IsOpening = false;
         if (window.IsModal)
         {
+            UpdateBlocked();
             window.Owner?.OnModalOpened();
         }
 
@@ -337,6 +342,7 @@ public sealed class Application
         }
 
         window.IsClosing = false;
+        UpdateBlocked();
         view.Close();
         if (_windows.Count == 0)
         {
@@ -400,6 +406,17 @@ public sealed class Application
             {
                 other.ChangeOwner(window);
             }
+        }
+
+        UpdateBlocked();
+    }
+
+    /// <summary>A modal window has opened or closed, or another one has its owner now.</summary>
+    private void UpdateBlocked()
+    {
+        foreach (var window in _windows)
+        {
+            window.UpdateBlocked();
         }
     }
 
@@ -541,6 +558,7 @@ public sealed class Application
         }
 
         _windows.Clear();
+        _timers?.Dispose();
         Ended?.Invoke();
         Texts.Dispose();
         t_current = null;

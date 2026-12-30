@@ -12,9 +12,9 @@ namespace XenoAtom.UI.Sdl.Tests;
 
 /// <summary>Sessions of input methods, played as events of SDL into a real field.</summary>
 /// <remarks>
-/// Nobody has typed them. They are written by the source of SDL 3.4, which says what each system sends and in which order: <c>SDL_cocoakeyboard.m</c>,
-/// <c>SDL_windowskeyboard.c</c>, <c>SDL_windowsevents.c</c>, <c>SDL_ibus.c</c>, <c>SDL_fcitx.c</c> and <c>SDL_waylandevents.c</c>. The texts between are those
-/// that the input methods are known to show. Replace one by a recording when a person has made it.
+/// One is a recording, and says so. The others are written by the source of SDL 3.4, which says what each system sends and in which order:
+/// <c>SDL_cocoakeyboard.m</c>, <c>SDL_windowskeyboard.c</c>, <c>SDL_windowsevents.c</c>, <c>SDL_ibus.c</c>, <c>SDL_fcitx.c</c> and <c>SDL_waylandevents.c</c>.
+/// The texts between are those that the input methods are known to show. Replace one by a recording when a person has made it.
 /// </remarks>
 [TestClass]
 public sealed class InputMethodTests
@@ -134,10 +134,26 @@ public sealed class InputMethodTests
         session.Key(SDL.Keycode.Backspace).Expect("");
     }
 
-    // IBus: the text in work has the place of its parts, or only a caret, or nothing.
+    // A recording: IBus 1.5.34 with Anthy 1.5.18 on Ubuntu 26.04 with X11, typed by the check "input-method" on 2026-12-30. SDL speaks XIM there, so no key of
+    // the input method comes, not even that it goes up. The first letters are "nihongo", then the space bar and Enter, and Enter again.
     [TestMethod]
     [Timeout(Timeout)]
-    public void IBus_JapaneseAndChinese()
+    public void IBusWithX11_Japanese()
+    {
+        using var session = new Session();
+        session.Edit("n", 1).Edit("に", 1).Edit("にh", 2).Edit("にほ", 2).Edit("にほn", 3).Edit("にほんg", 4).Edit("にほんご", 4).Expect("");
+        session.Edit("日本語", 0, 3).Expect("");
+        session.EndEdit().Text("日本語").Expect("日本語", committed: 0);
+        session.Key(SDL.Keycode.Return).Expect("日本語", committed: 1);
+        session.Edit("k", 1).Edit("か", 1);
+        session.App.ChangeState(WindowState.None);
+        session.Expect("日本語", committed: 1);
+    }
+
+    // IBus on Wayland: SDL speaks with it directly. The text in work has the place of its parts, or only a caret, or nothing.
+    [TestMethod]
+    [Timeout(Timeout)]
+    public void IBusWithWayland_JapaneseAndChinese()
     {
         using var session = new Session();
         session.Edit("に", 0, 1).Edit("にほん", 0, 3).Edit("日本", 0, 2).Expect("");

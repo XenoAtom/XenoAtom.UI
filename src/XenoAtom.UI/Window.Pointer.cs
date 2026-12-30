@@ -17,6 +17,10 @@ public partial class Window
     private Visual? _captured;
     private PointerPress _lastPress;
 
+    // The event with which the press has begun, and what waits until it is a long one.
+    private InputEvent _pressInput;
+    private UITimer? _holding;
+
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 
@@ -34,6 +38,7 @@ public partial class Window
         {
             // It has become something else, such as scrolling.
             _press.Source = null;
+            _holding?.Stop();
         }
 
         old?.OnPointerCanceled();
@@ -60,6 +65,10 @@ public partial class Window
                 if (_press.IsOf(input))
                 {
                     _press.MoveTo(input.Position);
+                    if (_press.IsDragging)
+                    {
+                        _holding?.Stop();
+                    }
                 }
 
                 var e = new PointerEvent(GetSource(target), input, IsInside(target), _press.IsOf(input) ? _press : default);
@@ -104,6 +113,10 @@ public partial class Window
             }
 
             _press.HasBegun = true;
+            if (isFirst)
+            {
+                StartHolding(input);
+            }
         }
         catch
         {
@@ -113,8 +126,75 @@ public partial class Window
         }
     }
 
+    private void StartHolding(in InputEvent input)
+    {
+        // With the mouse, only when somebody wants to know: nothing should run for nobody.
+        if (input.Button != PointerButton.Left || _press.Source is not { } source || Application is null || (input.PointerKind == PointerKind.Mouse && !HasListener(source)))
+        {
+            return;
+        }
+
+        _pressInput = input;
+        _holding ??= new UITimer(PointerPress.LongTime, Hold);
+        _holding.Start();
+
+        static bool HasListener(Visual source)
+        {
+            for (var visual = source; visual is not null; visual = visual.PlaceParent)
+            {
+                if (visual.Input?.Find(Visual.PointerHeldEvent) is not null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>The button is down for a while at the same place.</summary>
+    private void Hold()
+    {
+        if (Application is not { } application || _press is not { IsDown: true, IsDragging: false, Source: { } source } || !CanHavePointer(source) || GetModalWindow() is not null)
+        {
+            return;
+        }
+
+        if (application.Loop.HasMessages)
+        {
+            // The app was busy, and the button can be up already.
+            application.Dispatcher.Post(static window => window.Hold(), this);
+            return;
+        }
+
+        var actedAt = PersonActedAt;
+        var now = ApplicationInfo.GetTime(application.TimeProvider);
+        PersonActedAt = _press.IsFromProgram ? null : now;
+        try
+        {
+            var e = new PointerEvent(source, _pressInput with { Time = now }, isInside: true, _press);
+            using var route = new EventRoute(source);
+            Bubble(route, Visual.PointerHeldEvent, ref e);
+            if (e.IsHandled || (_pressInput.PointerKind != PointerKind.Mouse && source.RequestContext(_pressInput.Position)))
+            {
+                // It has done something, so it does not click too.
+                CancelPress();
+            }
+        }
+        catch
+        {
+            CancelPress();
+            throw;
+        }
+        finally
+        {
+            PersonActedAt = actedAt;
+        }
+    }
+
     private void Release(Visual? target, in InputEvent input)
     {
+        _holding?.Stop();
         _press.MoveTo(input.Position);
         var e = new PointerEvent(GetSource(target), input, IsInside(target), _press);
         var (press, captured) = (_press, _captured);
@@ -251,7 +331,7 @@ public partial class Window
         {
             visual.OnPointerScrolled(ref e);
         }
-        else
+        else if (ReferenceEquals(routed, Visual.PointerClickedEvent))
         {
             visual.OnPointerClicked(ref e);
         }
@@ -280,6 +360,7 @@ public partial class Window
     {
         var captured = _captured;
         (_press, _captured) = (default, null);
+        _holding?.Stop();
         captured?.OnPointerCanceled();
     }
 

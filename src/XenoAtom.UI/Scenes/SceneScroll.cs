@@ -10,6 +10,9 @@ internal readonly record struct SceneScroll
     /// <summary>Gets the number of the scroll viewer.</summary>
     public int Number { get; init; }
 
+    /// <summary>Gets whether the user can scroll it.</summary>
+    public bool IsEnabled { get; init; }
+
     /// <summary>Gets the number of the last write of the app. With a new one, the content goes to <see cref="Target"/>.</summary>
     public long Version { get; init; }
 
