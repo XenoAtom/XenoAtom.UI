@@ -404,7 +404,7 @@ public static class PlatformTests
         test.WaitAWhile();
         window.Present();
         var buttons = window.Window.Metrics!.Value.SystemButtons;
-        test.IsTrue(buttons == default || test.Has(PlatformFeatures.WindowParts), "The system has buttons over the content only with PlatformFeatures.WindowParts.");
+        test.IsTrue(buttons == default || test.Has(PlatformFeatures.SystemButtons), "The system has buttons over the content only with PlatformFeatures.SystemButtons.");
         return test.Has(PlatformFeatures.WindowParts);
     }
 

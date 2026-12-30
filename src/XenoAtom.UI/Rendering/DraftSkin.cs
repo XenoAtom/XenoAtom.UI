@@ -64,5 +64,11 @@ public class DraftSkin : Skin
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<TitleBar> GetTitleBar(TitleBar bar) => DraftTitleBar.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => DraftToggleButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<WindowButton> GetWindowButton(WindowButton button) => DraftWindowButton.Default;
 }

@@ -47,21 +47,38 @@ allow.Click(() =>
 
 ## A title bar of your own
 
-`FrameKind = WindowFrameKind.Content` gives the whole window to the app. A visual says that it is the title, and the system moves the window there. What takes the pointer above it, such as a button, stays a button.
+`FrameKind = WindowFrameKind.Content` gives the whole window to the app, and `TitleBar` is its title:
 
 ```csharp
-public sealed class TitleBar : Visual
+var window = new Window("Letters")
+{
+    FrameKind = WindowFrameKind.Content,
+    Content = new DockLayout()
+        .Top(new TitleBar { Icon = new Icon(Icons.Message), Subtitle = "Inbox", Content = search })
+        .Center(letters),
+};
+```
+
+- **The title** is the one of the window, or the `Title` of the bar. When the window gets narrow, the `Subtitle` goes first.
+- **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar.
+- **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
+
+| | The buttons |
+| :--- | :--- |
+| macOS | The system draws them. The bar leaves their place free, has no icon, and is as high as they need, so it belongs at the upper edge without a margin |
+| Windows and Linux | The bar has those that the window can use. One with an `Owner` cannot be minimized. One with `SizeToContent` or a `MaxSize` cannot fill the display. On Windows 11, the button for the size shows the snap layouts. This part is written by the docs of Microsoft and was not tried yet |
+| A window system without `PlatformFeatures.WindowParts` | It draws its own title with its buttons, and the bar has none |
+
+A visual of your own can be the title too. It says so with `WindowPart`, and `Window.SystemButtons` is the place that the system needs:
+
+```csharp
+public sealed class PlainTitle : Visual
 {
     protected override bool IsPointerTarget => true;
 
     protected override WindowPart? WindowPart => Hosting.WindowPart.Title;
 }
 ```
-
-| | |
-| :--- | :--- |
-| macOS | The system draws its three round buttons. `Window.SystemButtons` is their place, which the app leaves free |
-| Windows and Linux | `SystemButtons` is empty, and the app draws the buttons. What a click does is up to the app: a button for the size sets `State`. On Windows 11, it shows the snap layouts when its `WindowPart` is `Maximize`. This part is written by the docs of Microsoft and was not tried yet |
 
 SDL makes the edges of the window work by itself.
 
