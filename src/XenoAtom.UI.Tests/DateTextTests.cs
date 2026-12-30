@@ -18,6 +18,7 @@ public class DateTextTests
         ["en-US", null], ["en-GB", null], ["de-DE", null], ["ja-JP", null], ["th-TH", null], ["fa-IR", null], ["ar-SA", null], ["he-IL", null],
         ["", null], ["bg-BG", null], ["hu-HU", null], ["ko-KR", null], ["lt-LT", null], ["ps-AF", null], ["vi-VN", null], ["zh-CN", null],
         ["ja-JP", typeof(JapaneseCalendar)], ["zh-TW", typeof(TaiwanCalendar)], ["ko-KR", typeof(KoreanCalendar)], ["he-IL", typeof(HebrewCalendar)], ["ar-SA", typeof(HijriCalendar)],
+        ["ar-SA", typeof(UmAlQuraCalendar)],
     ];
 
     [TestMethod]
@@ -187,7 +188,7 @@ public class DateTextTests
     [TestMethod]
     public void A_date_outside_of_the_calendar_is_written_as_everywhere()
     {
-        var text = Create("ar-SA");
+        var text = Create("ar-SA", typeof(UmAlQuraCalendar));
         Assert.IsFalse(text.Contains(new DateOnly(1899, 12, 31)));
         Assert.AreEqual("1899-12-31", text.Write(new DateOnly(1899, 12, 31)));
         Assert.AreEqual("9999-12-31", text.Write(DateOnly.MaxValue));
@@ -247,16 +248,7 @@ public class DateTextTests
         }
     }
 
-    private static DateText Create(string name, Type? calendar = null)
-    {
-        var culture = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
-        if (calendar is not null)
-        {
-            culture.DateTimeFormat.Calendar = culture.OptionalCalendars.First(each => each.GetType() == calendar);
-        }
-
-        return new DateText(culture);
-    }
+    private static DateText Create(string name, Type? calendar = null) => new(TestCultures.Get(name, calendar));
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

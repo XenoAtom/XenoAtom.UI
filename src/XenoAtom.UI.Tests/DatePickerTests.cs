@@ -347,14 +347,10 @@ public sealed class DatePickerTests
     [DataRow("he-IL", typeof(HebrewCalendar), "אבגדהוש")]
     [DataRow("ja-JP", typeof(JapaneseCalendar), "日月火水木金土")]
     [DataRow("ar-SA", typeof(HijriCalendar), null)]
+    [DataRow("ar-SA", typeof(UmAlQuraCalendar), null)]
     public void TheMonth_IsTheOneOfTheCulture(string name, Type? calendar, string? weekdays)
     {
-        var culture = (CultureInfo)CultureInfo.GetCultureInfo(name).Clone();
-        if (calendar is not null)
-        {
-            culture.DateTimeFormat.Calendar = culture.OptionalCalendars.First(each => each.GetType() == calendar);
-        }
-
+        var culture = TestCultures.Get(name, calendar);
         var format = culture.DateTimeFormat;
         var day = new State<DateOnly?>(s_day);
         using var app = new TestApplication(() => new Window(name) { Content = new DatePicker(day) { Name = "Day" } }, new TestOptions { Culture = culture });
@@ -398,9 +394,13 @@ public sealed class DatePickerTests
     [TestMethod]
     public void TheEndsOfACalendar_CanBeShown()
     {
-        foreach (var (name, date) in new[] { ("en-US", DateOnly.MinValue), ("en-US", DateOnly.MaxValue), ("th-TH", DateOnly.MinValue), ("fa-IR", new DateOnly(622, 3, 22)), ("ar-SA", new DateOnly(1900, 4, 30)), ("ar-SA", new DateOnly(2077, 11, 16)) })
+        foreach (var (name, calendar, date) in new[]
         {
-            var culture = CultureInfo.GetCultureInfo(name);
+            ("en-US", null, DateOnly.MinValue), ("en-US", null, DateOnly.MaxValue), ("th-TH", typeof(ThaiBuddhistCalendar), DateOnly.MinValue), ("fa-IR", typeof(PersianCalendar), new DateOnly(622, 3, 22)),
+            ("ar-SA", typeof(UmAlQuraCalendar), new DateOnly(1900, 4, 30)), ("ar-SA", typeof(UmAlQuraCalendar), new DateOnly(2077, 11, 16)),
+        })
+        {
+            var culture = TestCultures.Get(name, calendar);
             var day = new State<DateOnly?>(date);
             using var app = new TestApplication(() => new Window(name) { Content = new DatePicker(day) { Name = "Day" } }, new TestOptions { Culture = culture });
             Assert.IsNull(Picker(app).Error, $"{name} {date:O}");
@@ -420,7 +420,7 @@ public sealed class DatePickerTests
     public void ADateThatTheCalendarCannotSay_IsShownWithAnError()
     {
         var day = new State<DateOnly?>(new DateOnly(1800, 1, 1));
-        using var app = new TestApplication(() => new Window("Test") { Content = new DatePicker(day) { Name = "Day" } }, new TestOptions { Culture = CultureInfo.GetCultureInfo("ar-SA") });
+        using var app = new TestApplication(() => new Window("Test") { Content = new DatePicker(day) { Name = "Day" } }, new TestOptions { Culture = TestCultures.Get("ar-SA", typeof(UmAlQuraCalendar)) });
         Assert.AreEqual("1800-01-01", Text(app));
         StringAssert.StartsWith(Picker(app).Error, "Use a date from ");
         app.PressKey(Key.Tab);
