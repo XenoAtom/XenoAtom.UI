@@ -30,7 +30,7 @@ internal sealed partial class Columns : Flow
     {
         var (spacing, lineSpacing) = (context.Round(Spacing), context.Round(LineSpacing));
         var count = Count();
-        var room = context.Constraints.MaxWidth;
+        var room = Clean(context.Constraints.MaxWidth);
         var least = GetLeast(context.Sizes);
         if (double.IsInfinity(room))
         {
@@ -44,7 +44,7 @@ internal sealed partial class Columns : Flow
         }
 
         var columns = FindColumns(room, least, spacing, count);
-        var width = FindWidth(room, columns, spacing, context.Round((room + spacing) / columns), context.Round(((room + spacing) / columns) - .5));
+        var width = FindWidth(room, columns, spacing, context.Round((room + spacing) / columns), context.Round(((room + spacing) / columns) - (.5 / Window!.Scale)));
         double height = 0, row = 0, smallest = 0;
         var i = 0;
         foreach (var child in Children)
@@ -73,9 +73,9 @@ internal sealed partial class Columns : Flow
 
     protected override void OnArrange(ArrangeContext context)
     {
-        var (spacing, lineSpacing, room) = (context.Round(Spacing), context.Round(LineSpacing), context.Bounds.Width);
+        var (spacing, lineSpacing, room) = (context.Round(Spacing), context.Round(LineSpacing), Clean(context.Bounds.Width));
         var columns = FindColumns(room, GetLeast(context.Sizes), spacing, Count());
-        var width = FindWidth(room, columns, spacing, context.Round((room + spacing) / columns), context.Round(((room + spacing) / columns) - .5));
+        var width = FindWidth(room, columns, spacing, context.Round((room + spacing) / columns), context.Round(((room + spacing) / columns) - (.5 / Window!.Scale)));
         FlowInto(columns);
         double top = 0;
         var children = Children;

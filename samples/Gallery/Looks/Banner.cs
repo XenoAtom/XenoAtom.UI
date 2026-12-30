@@ -39,7 +39,9 @@ internal sealed class Banner(GalleryLook look) : ControlRenderer<Image>
 
         // From right to left the bands come from the other side. The logo and the letters are never mirrored.
         var bandPlace = control.IsRightToLeft ? Matrix3x2F64.CreateScale(-1, 1) * Matrix3x2F64.CreateTranslation(shape.Width, 0) * place : place;
-        var all = RectF64.FromSize(0, 0, shape.Width, shape.Height + 1);
+
+        // The height of the control is a whole number of pixels, and can be a little more than the one of the shape.
+        var all = RectF64.FromSize(0, 0, shape.Width, context.Bounds.Height / shape.Scale);
         using (recorder.Clip(new RoundedRectF64(context.Bounds, radius), context.Transform))
         {
             if (isPlain)
