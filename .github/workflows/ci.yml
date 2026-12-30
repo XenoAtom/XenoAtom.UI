@@ -55,9 +55,13 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-x11.sh eng/windows/with-portal.sh $CHECKS software settings --pictures pictures/settings
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: eng/windows/check-x11.sh eng/windows/with-reader.sh $CHECKS software reader reader-popup reader-windows
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS software platform
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: eng/windows/check-wayland.sh eng/windows/with-reader.sh $CHECKS software reader reader-popup
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh eng/windows/with-portal.sh $CHECKS software settings
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

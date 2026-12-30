@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -205,6 +206,9 @@ public sealed class Application
 
     /// <summary>Called with each visual that leaves its window, while it is still in it. Who listens must not throw.</summary>
     internal event Action<Visual>? Leaving;
+
+    /// <summary>Called when the application wants a screen reader to say something. While nobody listens, nobody reads the app.</summary>
+    internal event Action<Window, SemanticAnnouncement>? Announced;
 
     /// <summary>Gets or sets who gets each key before the visuals of a window. It returns whether the key is used up.</summary>
     internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
@@ -725,6 +729,8 @@ public sealed class Application
         _windowLoop.Post(() => answer.SetResult(_windowLoop.IsMoving));
         return answer.Task;
     }
+
+    internal void Announce(Window window, in SemanticAnnouncement announcement) => Announced?.Invoke(window, announcement);
 
     internal void OnSceneMade(Window window, Scene scene) => SceneIsMade?.Invoke(window, scene);
 

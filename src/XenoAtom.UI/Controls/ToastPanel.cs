@@ -101,7 +101,7 @@ internal sealed class ToastPanel : Visual
         }
     }
 
-    protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret) = (Role.Status, _isSecret);
+    protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.States, semantics.IsSecret) = (Role.Status, SemanticStates.Live, _isSecret);
 
     private Button CreateButton(Command action, string? keys)
     {

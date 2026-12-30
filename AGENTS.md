@@ -11,6 +11,7 @@ Paths/commands below are relative to this directory.
 - `src/XenoAtom.UI/`: visuals, phases, controls, renderers, themes, input, hosting
 - `src/XenoAtom.UI.Generators/`: the generator of the fluent methods and the analyzers (`doc/analyzers.md`), in the package `XenoAtom.UI`
 - `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
+- `src/XenoAtom.UI.AccessKit/`: connects windows with the screen readers of the system (`doc/screen-readers.md`)
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
 - `src/XenoAtom.UI.Mcp/`: the endpoint in an app for agents; `src/XenoAtom.UI.Mcp.Server/`: the tools `ui_…` for an MCP server; `src/XenoAtom.UI.Mcp.Tool/`: this server, a `dotnet tool`
 - `src/*.Tests/`: the tests (MSTest). None needs a display or a GPU

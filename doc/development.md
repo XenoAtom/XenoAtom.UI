@@ -14,6 +14,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](analyzers.md). They are in the package `XenoAtom.UI` |
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
+| `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
@@ -141,6 +142,12 @@ The check `settings` changes the settings of a desktop while an app runs, with a
 
 ```sh
 eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll settings
+```
+
+The checks `reader`, `reader-popup` and `reader-windows` read and use a window as a [screen reader](screen-readers.md) does. On Linux another process does it through AT-SPI, on macOS the program asks its own window:
+
+```sh
+eng/windows/check-x11.sh eng/windows/with-reader.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll reader reader-popup reader-windows
 ```
 
 On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.

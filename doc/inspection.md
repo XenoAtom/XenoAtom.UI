@@ -54,6 +54,7 @@ using var listening = inspector.Semantics.Listen(update =>
 - **An update** has the nodes that are new or another one, for each node with other nodes in it the whole list of them in their order, and the nodes that are gone. `Window.Focus` is always a node of the tree.
 - **A place is one in the node around it,** at the end of a motion. So a panel that moves is one node, and nobody hears of each step.
 - **A reader that comes back** gets the whole tree again, and so does one that has thrown an exception.
+- **`Announcements`** are the texts of `Window.Announce`, for a screen reader.
 - **It costs nothing while nobody listens.** With a reader, each visual is described once, and again when a value has changed that `Describe` has read. An app at rest does nothing.
 
 ## Pictures

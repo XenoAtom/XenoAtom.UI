@@ -148,7 +148,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`, and `IWindowSemantics`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 
@@ -166,6 +166,17 @@ foreach (var name in PlatformTests.Names)
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
+
+### Screen readers
+
+`UseScreenReaders` gives a platform an `IScreenReaderBridge`, before `Start`. A platform without it throws a `NotSupportedException`. The platform does four things with it:
+
+- **`Connect`** for each window that is no popup, before the system shows it for the first time. It gives the handle of the window and `Semantics` of its sink.
+- **`SetActive`** when the window gets the keyboard or loses it.
+- **`SetPlace`** when the window is at another place. Only X11 needs it.
+- **`Dispose`** before it destroys the window of the system.
+
+The bridge reads the tree with `IWindowSemantics.Read`. The [updates](inspection.md#only-what-has-changed) come on the window thread, so the bridge has a tree of its own and never waits for the app. `Perform` and `SelectText` do what a screen reader asks for, later on the UI thread. While the bridge does not read, nothing runs.
 
 ### Frames
 
