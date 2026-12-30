@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -68,8 +69,45 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     [Bindable]
     public partial Func<T, string?>? ItemText { get; set; }
 
+    /// <summary>Gets or sets what says whether the list shows an item, or <see langword="null"/> for all. <c>Filter</c> binds it.</summary>
+    /// <remarks>
+    /// What the filter reads of an item is no dependency. An item that is written again into the <see cref="BindableList{T}"/> is looked at again, and <see cref="Refresh"/> looks at all.
+    /// </remarks>
+    [Bindable]
+    public partial Func<T, bool>? ItemFilter { get; set; }
+
+    /// <summary>
+    /// Gets or sets what compares two items for the order of the rows, or <see langword="null"/> for the order of the items. Items that are equal stay in their order.
+    /// <c>Order</c> binds it.
+    /// </summary>
+    /// <remarks>What it reads of an item is no dependency, as with <see cref="ItemFilter"/>.</remarks>
+    [Bindable]
+    public partial Comparison<T>? ItemOrder { get; set; }
+
+    /// <summary>
+    /// Gets or sets what gets the name of the group of an item, or <see langword="null"/> without groups. Items with the same name are together under a header, which stays at the top while its
+    /// items are scrolled.
+    /// </summary>
+    /// <remarks>
+    /// The header is a row too and has an index, but it is no item: nobody can select it, and the keys go past it. What the function reads of an item is no dependency, as with
+    /// <see cref="ItemFilter"/>.
+    /// </remarks>
+    [Bindable]
+    public partial Func<T, string>? ItemGroup { get; set; }
+
+    /// <summary>Gets or sets what compares the names of two groups, or <see langword="null"/> for the alphabet.</summary>
+    [Bindable]
+    public partial Comparison<string>? GroupOrder { get; set; }
+
+    /// <summary>Gets or sets what makes the visual of a header, or <see langword="null"/> for one with the name and the number of the items. Another group can get the visual later, as with a row.</summary>
+    [Bindable]
+    public partial Func<State<ListGroup>, Visual>? GroupHeader { get; set; }
+
+    [Bindable]
+    private protected partial int Refreshes { get; set; }
+
     /// <summary>Gets which items the list shows. A run that reads it runs again when it is another one.</summary>
-    private protected virtual ItemsQuery<T> Query => default;
+    private protected virtual ItemsQuery<T> Query => new(ItemFilter, ItemOrder, ItemGroup, GroupOrder, UIStrings.Of(this).Language, Refreshes);
 
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
@@ -77,6 +115,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>Gets the current item as the list has seen it last. The items can have changed since.</summary>
     [Bindable]
     private partial (bool IsHere, T? Item) CurrentItem { get; set; }
+
+    /// <summary>Asks the <see cref="ItemFilter"/> and the <see cref="ItemOrder"/> again for all items, because something in them has changed.</summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void Refresh()
+    {
+        VerifyAccess();
+        Refreshes = Bind.Refreshes.Peek() + 1;
+    }
 
     /// <summary>Gets the item to which the keys have gone.</summary>
     /// <param name="item">The item.</param>
@@ -391,7 +437,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private protected abstract ItemRow CreateRow(State<T> item);
 
     /// <summary>Makes the row for the header of a group.</summary>
-    private protected virtual ItemRow CreateHeader(State<ListGroup> group) => throw new NotSupportedException();
+    private ItemRow CreateHeader(State<ListGroup> group)
+    {
+        var header = new ListHeader(this);
+        header.SetContent(GroupHeader is { } create
+            ? create(group) ?? throw new InvalidOperationException($"{this} has got no header for {group.Value}.")
+            : new HStack(new TextBlock(() => group.Value.Name).Trimming(TextTrimming.End), new TextBlock().Color(() => IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff).Text(() => group.Value.Count.ToString("N0", CultureInfo.CurrentCulture))) { Spacing = 8 });
+        return header;
+    }
 
     /// <inheritdoc/>
     internal sealed override bool IsHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index);
