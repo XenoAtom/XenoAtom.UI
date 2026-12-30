@@ -70,6 +70,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         var (start, end) = GetSystemRoom(control);
         var left = context.Round(start > 0 ? start + SystemGap : Start);
         var right = bounds.Right - context.Round(end > 0 ? end + SystemGap : End);
+        var margin = right;
         PlaceButtons(control, context, ref right);
 
         var icon = control.IconPart.IsVisible ? context.Measure(control.IconPart, new LayoutConstraints(GetIconSize(context.Sizes))).Natural.Width : 0;
@@ -91,8 +92,16 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         left += WithGap(subtitle, gap);
         if (control.Content is { } controls)
         {
-            // What cannot be smaller goes over the title, and never over the buttons.
+            // What cannot be smaller goes over the title, then over the space at the ends, and at last out of the window. It never goes over the buttons.
+            var first = context.Round(start);
+            var last = end > 0 ? bounds.Right - context.Round(end) : right < margin ? right : bounds.Right;
             left = Math.Min(left, right - least);
+            if (left < first)
+            {
+                right = start > 0 || first + least <= last ? first + least : last;
+                left = right - least;
+            }
+
             context.Arrange(controls, Place(left, right - left), HorizontalAlignment.End, VerticalAlignment.Center);
         }
 

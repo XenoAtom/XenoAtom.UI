@@ -307,6 +307,62 @@ public sealed class ImageTests
     }
 
     [TestMethod]
+    public void TheCache_KeepsWhatTheAppHasReadAgain()
+    {
+        var path = Path.GetFullPath("a", AppContext.BaseDirectory);
+        var cache = new ImageCache();
+        var (old, now, small) = (Create(1), Create(2), Create(4));
+        cache.Add(old, 1, isAgain: false);
+
+        // While the file is read again, others get the old one from the cache.
+        cache.Add(old, 3, isAgain: false);
+        cache.Add(now, 2, isAgain: true);
+        Assert.AreSame(now, cache.Find(path));
+
+        // One that has begun before comes later, with more pixels.
+        cache.Add(small, 6, isAgain: true);
+        cache.Add(old, 5, isAgain: false);
+        Assert.AreSame(small, cache.Find(path));
+        cache.Add(now, 7, isAgain: false);
+        Assert.AreSame(now, cache.Find(path));
+
+        static LoadedImage Create(int divisor) => new(Path.GetFullPath("a", AppContext.BaseDirectory), (1, default), new Size32(10, 10), new SizeF64(10, 10), divisor, new Bitmap(new Size32(1, 1), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[4]));
+    }
+
+    [TestMethod]
+    public void AFileThatHasGone_DoesNotComeBack_WithAnOlderAnswer()
+    {
+        var path = Save("gone.png", 40, 40);
+        var cache = new ImageCache();
+        var first = cache.LoadAsync(path, ImageFit.Contain, new SizeF64(40, 40), isAgain: false, CancellationToken.None).Result;
+        cache.Remove(path, 7);
+        cache.Add(first, 6, isAgain: false);
+        Assert.IsNull(cache.Find(path));
+        cache.Add(first, 8, isAgain: false);
+        Assert.AreSame(first, cache.Find(path));
+    }
+
+    [TestMethod]
+    public void Reload_IsForThePathOfThisMoment()
+    {
+        var path = Save("alps.png", 60, 60);
+        var written = File.GetLastWriteTimeUtc(path);
+        var image = new Image(path) { Width = 60, Height = 60 };
+        var other = new Image { Width = 60, Height = 60 };
+        using var app = TestApplication.Show(new VStack(image, other));
+        app.WaitUntil(() => image.Shown is not null);
+        File.WriteAllBytes(path, new byte[new FileInfo(path).Length]);
+        File.SetLastWriteTimeUtc(path, written);
+        app.Run(() =>
+        {
+            other.Path = path;
+            other.Reload();
+        });
+        app.WaitUntil(() => other.Error is not null);
+        Assert.IsNull(other.Shown);
+    }
+
+    [TestMethod]
     public void FewerPixels_KeepTheShape()
     {
         // The 9 rows become 3 of 200 columns, which alone would say that the image is a third higher.

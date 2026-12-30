@@ -61,7 +61,7 @@ public partial class Visual
     /// </summary>
     protected internal virtual WindowPart? WindowPart => Hosting.WindowPart.Content;
 
-    /// <summary>Gets whether a text quotes a secret of this visual that <see cref="Describe"/> does not tell.</summary>
+    /// <summary>Gets whether a text quotes a secret of this visual that <see cref="Describe"/> does not tell. A run that asks hears when the secret changes.</summary>
     internal virtual bool IsQuotedIn(string text) => false;
 
     /// <summary>Gets whether a part of this visual shows a secret now, although the part itself does not know it.</summary>

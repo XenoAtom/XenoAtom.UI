@@ -361,6 +361,38 @@ public sealed class SplitterTests
         Assert.AreEqual(.33, app.Find<Splitter>().Visual.Share, 1e-9);
     }
 
+    [TestMethod]
+    public void ASplitterWithoutRoomForItsParts_CutsThemOff()
+    {
+        var clicks = 0;
+        var splitter = new Splitter(new Button("1") { MinWidth = 80 }.Click(() => clicks++), new Button("2") { MinWidth = 80 }.Click(() => clicks++)) { Width = 3, HorizontalAlignment = HorizontalAlignment.Start };
+        using var app = Show(splitter, 200, 60);
+        Assert.AreEqual(3, splitter.Size.Width);
+        Press(app, 30);
+        Release(app, 30);
+        Assert.AreEqual(0, clicks);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhatTheAppSetsMeanwhile_Stays_WhenAPressIsCanceled(bool hasMoved)
+    {
+        var splitter = new Splitter(new Plate(), new Plate());
+        using var app = Show(splitter, 203, 60);
+        Press(app, 101);
+        if (hasMoved)
+        {
+            Move(app, 121);
+        }
+
+        splitter.Share = .8;
+        app.Turn();
+        splitter.IsEnabled = false;
+        app.Turn();
+        Assert.AreEqual(.8, splitter.Share);
+    }
+
     private static TestApplication Show(Visual content, double width, double height)
         => new(() => new Window("Splitter") { Width = width, Height = height, MinSize = default, Content = content }, scale: 1);
 

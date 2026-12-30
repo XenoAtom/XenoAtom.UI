@@ -27,6 +27,10 @@ internal sealed class ImageCache
     // The one that was used last is the first.
     private readonly LinkedList<Entry> _order = new();
     private readonly SemaphoreSlim _gate = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+
+    // What was read before this look is too old: the app has read the file again, or the file has gone. It counts as long as something loads.
+    private readonly Dictionary<string, long> _tooOld = new(StringComparer.Ordinal);
+    private int _loading;
     private long _byteCount;
     private long _lastLook;
 
@@ -74,6 +78,11 @@ internal sealed class ImageCache
     public async Task<LoadedImage> LoadAsync(string path, ImageFit fit, SizeF64 room, bool isAgain, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        lock (_images)
+        {
+            _loading++;
+        }
+
         try
         {
             var complete = GetCompletePath(path);
@@ -92,10 +101,15 @@ internal sealed class ImageCache
                         // Colors that are nearly right are better than no image.
                         var options = new BitmapDecodeOptions { MinSize = size, MaxBytes = MaxImageBytes, IgnoreUnsupportedProfile = true };
                         var bitmap = await Bitmap.LoadAsync(complete, options, cancellationToken).ConfigureAwait(false);
-                        if (attempt < 3 && GetStamp(new FileInfo(complete)) != image.Stamp)
+                        if (GetStamp(new FileInfo(complete)) != image.Stamp)
                         {
                             // Somebody has written the file meanwhile, so the size and the pixels can be of two images.
-                            continue;
+                            if (attempt < 3)
+                            {
+                                continue;
+                            }
+
+                            throw new IOException($"The file \"{complete}\" changes all the time.");
                         }
 
                         image = image with { Divisor = divisor, Bitmap = Shrink(bitmap, size) };
@@ -113,6 +127,14 @@ internal sealed class ImageCache
         }
         finally
         {
+            lock (_images)
+            {
+                if (--_loading == 0)
+                {
+                    _tooOld.Clear();
+                }
+            }
+
             _gate.Release();
         }
     }
@@ -125,6 +147,16 @@ internal sealed class ImageCache
     {
         lock (_images)
         {
+            if (_tooOld.GetValueOrDefault(image.Path) > look)
+            {
+                return;
+            }
+
+            if (isAgain)
+            {
+                _tooOld[image.Path] = look;
+            }
+
             if (_images.TryGetValue(image.Path, out var node))
             {
                 var (old, oldLook) = node.Value;
@@ -135,8 +167,7 @@ internal sealed class ImageCache
 
                 if (!isAgain && old.Stamp == image.Stamp && old.Bitmap is not null && (image.Bitmap is null || old.Divisor <= image.Divisor))
                 {
-                    // Another load has brought as many pixels.
-                    node.Value = new Entry(old, Math.Max(look, oldLook));
+                    // Another load has brought as many pixels. They are as old as before.
                     return;
                 }
 
@@ -255,10 +286,11 @@ internal sealed class ImageCache
     }
 
     // The file cannot be shown any more, so the next image does not begin with what it was.
-    private void Remove(string path, long look)
+    internal void Remove(string path, long look)
     {
         lock (_images)
         {
+            _tooOld[path] = Math.Max(look, _tooOld.GetValueOrDefault(path));
             if (_images.TryGetValue(path, out var node) && node.Value.Look <= look)
             {
                 Remove(node);

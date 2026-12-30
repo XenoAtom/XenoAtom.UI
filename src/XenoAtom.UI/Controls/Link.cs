@@ -91,6 +91,7 @@ public sealed partial class Link : Pressable
     /// <inheritdoc/>
     protected override void OnPress()
     {
+        _opened++;
         if (!Raise(ClickedEvent) && Address is { } address)
         {
             Open(address);
@@ -115,7 +116,7 @@ public sealed partial class Link : Pressable
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
     private async void Open(Uri address)
     {
-        var number = ++_opened;
+        var number = _opened;
         if (CanOpen(address) && Window?.Application?.Launcher is { } launcher)
         {
             try
@@ -131,8 +132,8 @@ public sealed partial class Link : Pressable
             }
         }
 
-        // The answer can come late, when the link leads somewhere else.
-        if (number == _opened && Window is not null && IsEffectivelyVisible && address.Equals(Bind.Address.Peek()))
+        // The answer can come late, when the link leads somewhere else. Two addresses that differ only after the # are equal for .NET.
+        if (number == _opened && Window is not null && IsEffectivelyVisible && Bind.Address.Peek() is { } now && GetText(address) == GetText(now))
         {
             ShowAddress(GetText(address));
         }

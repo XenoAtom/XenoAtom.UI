@@ -10,11 +10,16 @@ namespace XenoAtom.UI.Controls;
 /// <summary>One message of <see cref="Toast"/>.</summary>
 internal sealed class ToastPanel : Visual
 {
+    // More than these nobody reads. The older ones come back when there is room.
+    private const int MaxShown = 3;
+
     private readonly bool _isSecret;
     private readonly HStack _row;
     private readonly Visual _content;
     private readonly Command? _action;
-    private readonly Button? _button;
+
+    // Whether the command that runs now was meant for this message.
+    private bool _isMeant;
 
     /// <param name="content">What it says.</param>
     /// <param name="action">The command of its button, or <see langword="null"/>.</param>
@@ -34,7 +39,7 @@ internal sealed class ToastPanel : Visual
         if (action is not null)
         {
             _action = action;
-            _row.Add(_button = CreateButton(action, keys));
+            _row.Add(CreateButton(action, keys));
         }
 
         SetOnlyChild(new FloatPlate(_row) { Padding = new InsetsF64(14, 4, action is null ? 14 : 6, 4), HasOwnShadow = true });
@@ -46,14 +51,29 @@ internal sealed class ToastPanel : Visual
     /// <summary>Gets or sets what is called when it has left the window, also when the window has closed.</summary>
     public Action? Left { get; set; }
 
-    /// <summary>Lets the content go, so the app can use it again.</summary>
-    public void Release() => _row.Remove(_content);
+    /// <summary>Gets whether it is one of the newest messages, or the one that the user uses now.</summary>
+    public bool IsAmongNewest()
+    {
+        if (Parent is not { } stack)
+        {
+            return false;
+        }
+
+        var newer = 0;
+        for (var i = stack.PlacedChildren.Length - 1; i >= 0 && !ReferenceEquals(stack.PlacedChildren[i], this); i--)
+        {
+            newer += stack.PlacedChildren[i].IsVisible ? 1 : 0;
+        }
+
+        return newer < MaxShown || IsHovered || IsSelfOrAround(Window?.FocusedVisual);
+    }
 
     protected override void OnAttached()
     {
         if (_action is { } action)
         {
-            action.HasRun += OnRun;
+            action.IsBeginning += OnBeginning;
+            action.HasBegun += OnBegun;
         }
     }
 
@@ -61,15 +81,20 @@ internal sealed class ToastPanel : Visual
     {
         if (_action is { } action)
         {
-            action.HasRun -= OnRun;
+            action.IsBeginning -= OnBeginning;
+            action.HasBegun -= OnBegun;
         }
+
+        // The app can use it again.
+        _row.Remove(_content);
 
         Left?.Invoke();
     }
 
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (e.Key == Key.Escape && e.Modifiers == KeyModifiers.None)
+        // A key in a menu that stands at something in the message comes here too, and closes only the menu.
+        if (e.Key == Key.Escape && e.Modifiers == KeyModifiers.None && Window.IsInPlace(this, Window!.FocusedVisual))
         {
             e.IsHandled = true;
             Ended?.Invoke();
@@ -97,26 +122,30 @@ internal sealed class ToastPanel : Visual
         return button;
     }
 
-    private void OnRun(Visual? source)
+    // The button of a message means this message, and so do the keys of the command in it. Everywhere else they mean the newest one of the window.
+    private void OnBeginning(Visual? source)
+        => _isMeant = (source is null || ReferenceEquals(source.Window, Window)) && ReferenceEquals(Toast.FindPanel(source) is { } around && ReferenceEquals(around._action, _action) ? around : FindNewest(), this);
+
+    private void OnBegun()
     {
-        // Its keys, or a menu, mean the newest message that offers it. The button of another message means that one.
-        if (ReferenceEquals(source, _button) || (Toast.FindPanel(source) is null && IsNewest()))
+        if (_isMeant)
         {
+            _isMeant = false;
             Ended?.Invoke();
         }
     }
 
-    private bool IsNewest()
+    private ToastPanel? FindNewest()
     {
         var panels = Parent!.Children;
         for (var i = panels.Length - 1; i >= 0; i--)
         {
             if (panels[i] is ToastPanel panel && ReferenceEquals(panel._action, _action))
             {
-                return ReferenceEquals(panel, this);
+                return panel;
             }
         }
 
-        return false;
+        return null;
     }
 }

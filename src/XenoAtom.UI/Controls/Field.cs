@@ -28,12 +28,16 @@ public sealed partial class Field : Control
     private readonly TextBlock _note;
     private Form? _form;
 
+    // The last error and the last help text that have quoted a password. They stay secrets when the password is another one already.
+    private string? _secretError;
+    private string? _secretHelp;
+
     /// <summary>Initializes a new instance of the <see cref="Field"/> class.</summary>
     public Field()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         AddChild(_label = new TextBlock().Text(() => Label));
-        AddChild(_note = new TextBlock { Kind = TextKind.BodySmall }.Text(() => ShownError ?? Help));
+        AddChild(_note = new TextBlock { Kind = TextKind.BodySmall }.Text(GetNote));
     }
 
     /// <summary>Initializes a new instance of the <see cref="Field"/> class.</summary>
@@ -102,6 +106,41 @@ public sealed partial class Field : Control
         }
     }
 
+    /// <summary>Gets whether a text of this field quotes a password in it, or has quoted one while the field had the text. No tool tells it then.</summary>
+    internal bool IsQuotingSecret(string? text)
+    {
+        // Both are looked at each time: when somebody asks for the other one, the password can have changed.
+        Look(Error, ref _secretError);
+        Look(Help, ref _secretHelp);
+        return text is not null && (text == _secretError || text == _secretHelp || Quotes(Content, text));
+
+        void Look(string? shown, ref string? secret)
+        {
+            if (shown is not null && shown != secret && Quotes(Content, shown))
+            {
+                secret = shown;
+            }
+        }
+
+        static bool Quotes(Visual? visual, string text)
+        {
+            if (visual is null || visual.IsQuotedIn(text))
+            {
+                return visual is not null;
+            }
+
+            foreach (var child in visual.PlacedChildren)
+            {
+                if (Quotes(child, text))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>Gets or sets the width that the label needs. The form keeps the largest one.</summary>
     internal double LabelWidth { get; set; }
 
@@ -132,6 +171,14 @@ public sealed partial class Field : Control
         return around is Field field && ReferenceEquals(field.Control, control) ? field : null;
     }
 
+    private string? GetNote()
+    {
+        // This runs again when a password in the field changes, so the field knows in time what quotes it.
+        var note = ShownError ?? Help;
+        _ = IsQuotingSecret(note);
+        return note;
+    }
+
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
@@ -141,7 +188,7 @@ public sealed partial class Field : Control
 
     /// <summary>The note can quote a password, such as an error that says what is wrong with it.</summary>
     internal override bool IsSecretPart(Visual part)
-        => ReferenceEquals(part, _note) && (ShownError ?? Help) is { } note && Control?.IsQuotedIn(note) == true;
+        => ReferenceEquals(part, _note) && IsQuotingSecret(ShownError ?? Help);
 
     /// <inheritdoc/>
     protected internal override void OnPointerClicked(ref PointerEvent e)
