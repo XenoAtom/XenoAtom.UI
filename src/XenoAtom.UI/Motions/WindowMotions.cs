@@ -241,6 +241,43 @@ internal sealed class WindowMotions(Window window)
         Go(ref place.Y, target.Y, IsReduced ? Motion.None : motion, tempo, Tolerance / window.Scale);
     }
 
+    /// <summary>
+    /// Sends a place after a value that comes in steps, always with the same speed. It takes as long as the step before was ago and a little more, so it is still on its
+    /// way when the next step comes a little late, and a value that comes often is hardly ahead of it.
+    /// </summary>
+    /// <param name="place">The place.</param>
+    /// <param name="target">Where it goes.</param>
+    /// <param name="longest">The longest time that it takes.</param>
+    /// <param name="lastStep">When the last step came. It gets the time of this one.</param>
+    public void Follow(ref MovingPlace place, PointF64 target, TimeSpan longest, ref TimeSpan lastStep)
+    {
+        if (place.X.Curve.Target == target.X && place.Y.Curve.Target == target.Y)
+        {
+            return;
+        }
+
+        var step = _start - lastStep;
+        lastStep = _start;
+        step = step < longest ? step * 1.25 : longest;
+        Follow(ref place.X, target.X, step, longest);
+        Follow(ref place.Y, target.Y, step, longest);
+    }
+
+    private void Follow(ref MovingValue value, double target, TimeSpan duration, TimeSpan longest)
+    {
+        if (value.Curve.Target == target)
+        {
+            return;
+        }
+
+        // Some steps can come close together after a pause. What is on its way does not hurry then, and arrives when it would have arrived without them.
+        var (now, start) = GetStart(value);
+        var rest = now.Speed == 0 ? TimeSpan.Zero : value.Curve.End - (Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.GetTime(value.Batch));
+        duration = duration > rest ? duration : rest;
+        _isBatchUsed = true;
+        value = new MovingValue(MotionCurve.Linear(now.Position, target, start, duration < longest ? duration : longest), _batch);
+    }
+
     /// <summary>Shows more of a visual that has become larger. One that is smaller now has nothing more to show.</summary>
     public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double tempo)
     {

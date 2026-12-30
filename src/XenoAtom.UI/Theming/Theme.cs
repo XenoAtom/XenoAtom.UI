@@ -91,8 +91,8 @@ public sealed record Theme
     /// another theme. All of it follows <see cref="Tempo"/>.
     /// </para>
     /// <para>
-    /// It does not count for what the app itself gives a <see cref="Motion"/>, for what repeats, such as a <see cref="Controls.Spinner"/>, or for a finger that throws something.
-    /// <see cref="Application.ReducesMotion"/> does.
+    /// It does not count for what the app itself gives a <see cref="Motion"/>, for what the machine does, such as a <see cref="Controls.Spinner"/> or the steps of a
+    /// <see cref="Controls.ProgressBar"/>, or for a finger that throws something. <see cref="Application.ReducesMotion"/> does.
     /// </para>
     /// <code>
     /// app.Use(app.Theme with { AnimatesControls = true });

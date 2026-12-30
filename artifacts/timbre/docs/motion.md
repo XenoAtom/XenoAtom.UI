@@ -30,7 +30,15 @@ An app sets the tempo, never a single time. At 144 beats everything is faster, a
 | A dialog | Grows from the place that asked | Eighth |
 | A toast | Fades. It stays for eight beats in any case, longer below the pointer | Eighth |
 
-Two things move without being asked: a spinner, because it says that something works, and what a finger has thrown.
+Some things move without being asked, because they say something that nobody has done by hand:
+
+| What | How | Time |
+|---|---|---|
+| Waiting | A spinner, but only after an eighth | Three sixteenths and a rest |
+| Nobody knows how long | A piece runs through the bar, always with the same speed | Three beats |
+| Progress comes in steps | The front goes evenly to the next one, and is there when the one after it comes | An eighth at most |
+
+What a finger has thrown glides on, too.
 
 ## Rules
 
@@ -39,6 +47,7 @@ Two things move without being asked: a spinner, because it says that something w
 3. **A way can turn.** A new target starts from the present place and speed.
 4. **Less motion**, when the system asks for it: ways become fades, loops stop. The framework does this in one place.
 5. **What is idle draws nothing.**
+6. **What the machine does is even.** It has one speed, and no spring. Only a mark that stays at its place, such as in a spinner, goes on and off in steps.
 
 ## In CSS
 
