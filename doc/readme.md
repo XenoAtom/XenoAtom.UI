@@ -8,6 +8,7 @@
 | [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, lists of choices, sliders and numbers |
 | [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
 | [Lists](lists.md) | Very many items in rows: `ListView`, the selection, groups, a filter with a `SearchBox`, rows that go from one item to the next |
+| [Data grids](grids.md) | Items in rows with a column for each value: `DataGrid`, its columns, sorting, filters, writing in a cell |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
 | [Display](display.md) | What only shows something: plates, groups, lamps, progress, images, links |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
