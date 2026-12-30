@@ -40,6 +40,25 @@ public class ViewTests
         bench.App.Verify($"{width}");
     }
 
+    /// <summary>The field for the search takes the room beside the title and the choice, and no more than it needs.</summary>
+    [TestMethod]
+    [DataRow(420, false)]
+    [DataRow(420, true)]
+    [DataRow(620, false)]
+    [DataRow(2000, true)]
+    public void TheSearchInTheLog_IsNotCut(int width, bool isRightToLeft)
+    {
+        using var bench = new SystemBench(new SizeF64(width, 480));
+        bench.App.Run(() => bench.App.Window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight);
+        bench.App.PressKey(Key.D4, KeyModifiers.Control);
+        bench.App.FinishMotion();
+        var (search, choice) = (bench.App.Find(Role.SearchBox, "Find in the log").Bounds, bench.App.Find(Role.RadioGroup, "Show").Bounds);
+        Assert.IsGreaterThanOrEqualTo(12, isRightToLeft ? search.Left : width - search.Right);
+        Assert.IsGreaterThanOrEqualTo(8, isRightToLeft ? choice.Left - search.Right : search.Left - choice.Right);
+        Assert.IsGreaterThanOrEqualTo(80, search.Width);
+        Assert.IsLessThanOrEqualTo(170, search.Width);
+    }
+
     [TestMethod]
     public void LargeTexts()
     {

@@ -50,12 +50,15 @@ public sealed class SystemWindow
             {
                 _isInline.Value = true;
             }
-        }, () => _window!.Size.Width < RoomForTitle * TextScale);
+        }, IsNarrow);
         _window = new Window("System") { Width = 1200, Height = 752, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
         var names = new Computed<bool>(() => _window.Size.Width >= RoomForNames * TextScale);
         var hasRoom = new Computed<bool>(() => _window.Size.Width >= RoomForDetails * TextScale);
         var showsDetails = new Computed<bool>(() => _place.Value == Place.Entries && _selected.Value is not null && (hasRoom.Value || _isInline.Value));
         var showsOnlyDetails = new Computed<bool>(() => showsDetails.Value && !hasRoom.Value);
+
+        // Whether a page leaves its title out, because its controls need the room.
+        bool IsNarrow() => _window!.Size.Width < RoomForTitle * TextScale;
 
         // With one window, there is no other place for the lines of the selected one.
         ComputedVisual CreateDetails() => new(() => _selected.Value is { } entry ? EntryDetails.Create(entry, _actor, hasLog: !hasSeveral) : new TextBlock(""));
@@ -86,7 +89,7 @@ public sealed class SystemWindow
             new If(() => _place.Value == Place.Log, () =>
             {
                 _application.Dispatcher.Post(SeeErrors);
-                return OtherPages.CreateLog(_session);
+                return OtherPages.CreateLog(_session, IsNarrow);
             }),
             new If(() => showsOnlyDetails.Value, () => new DockLayout()
                 .Top(new HStack(new Button(new HStack(new Icon(Icons.Left), "Back") { Spacing = 6 }).Kind(ButtonKind.Quiet).Click(() => _isInline.Value = false)))
