@@ -28,7 +28,7 @@ public sealed class AnswerTests
             waits++;
             app.CanGoOn.Release();
             Assert.IsTrue(app.Entered.Wait(s_timeout));
-            Assert.AreEqual((1, true), (app.Area.Value, app.Window.View!.Scenes.HasNext));
+            Assert.AreEqual((1, true), (app.Area.Value, app.Window.View!.Scenes.HasNew));
             Assert.IsFalse(isReady(), "The scene has only the first key.");
             app.CanGoOn.Release();
             Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
@@ -52,7 +52,7 @@ public sealed class AnswerTests
             Assert.IsTrue(app.Entered.Wait(s_timeout));
             app.CanGoOn.Release();
             Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
-            Assert.IsFalse(app.Window.View!.Scenes.HasNext);
+            Assert.IsFalse(app.Window.View!.Scenes.HasNew);
         };
         app.Windows.Turn();
         Assert.IsNull(app.Waiting, "It has waited.");

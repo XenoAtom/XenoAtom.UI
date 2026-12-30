@@ -125,8 +125,10 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
     public void Remove(WindowView view) => _views.Remove(view);
 
-    /// <summary>Gets whether something moves in a window that shows frames, and will arrive. Only the window thread uses it.</summary>
-    public bool IsMoving => _views.Exists(static view => view is { IsMoving: true, OnlyRepeats: false, CanShowFrames: true });
+    /// <summary>
+    /// Gets whether something moves in a window that shows frames, and will arrive. Nobody knows this yet of a scene that no frame had. Only the window thread uses it.
+    /// </summary>
+    public bool IsMoving => _views.Exists(static view => view.CanShowFrames && (view.Scenes.HasNew || view is { IsMoving: true, OnlyRepeats: false }));
 
     /// <summary>The end on the window thread, also after an exception.</summary>
     public void CloseAll()
