@@ -63,6 +63,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS software platform wayland-screen wayland-popup cpu-memory --pictures pictures/wayland-software
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: eng/windows/check-wayland-user.sh $CHECKS software title-default title-buttons title-presses --pictures pictures/wayland-user
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh $CHECKS software title-pointers
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: CHECK_SCALE=2 eng/windows/check-wayland.sh $CHECKS software wayland-screen wayland-popup --pictures pictures/wayland-scale
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh eng/windows/with-reader.sh $CHECKS software reader reader-popup

@@ -28,6 +28,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public PlatformFeatures Features => inner.Features;
 
+    public SdlPlatform Inner => inner;
+
     /// <summary>Gets the window system that SDL has chosen. Only the window thread may ask SDL.</summary>
     public string? Driver { get; private set; }
 
