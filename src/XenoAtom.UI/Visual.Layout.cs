@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Collections;
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
@@ -12,50 +11,50 @@ namespace XenoAtom.UI;
 public partial class Visual
 {
     // The answers for the parent. Most visuals have one.
-    private UnsafeList<MeasureRun> _measures = new();
+    private MeasureRuns _measures;
 
     /// <summary>Gets or sets the space around this visual.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial InsetsF64 Margin { get; set; }
 
     /// <summary>Gets or sets where this visual stands in a place that is wider than it.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Place)]
     public partial HorizontalAlignment HorizontalAlignment { get; set; }
 
     /// <summary>Gets or sets where this visual stands in a place that is higher than it.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Share)]
     public partial VerticalAlignment VerticalAlignment { get; set; }
 
     /// <summary>
     /// Gets or sets the width, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a width neither
     /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double Width { get; set; }
 
     /// <summary>
     /// Gets or sets the height, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a height neither
     /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double Height { get; set; }
 
     /// <summary>Gets or sets the smallest width. It wins over <see cref="Width"/>, over <see cref="MaxWidth"/>, and over the room that there is.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MinWidth { get; set; }
 
     /// <summary>Gets or sets the largest width. By default it is infinite. It wins over <see cref="Width"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MaxWidth { get; set; }
 
     /// <summary>
     /// Gets or sets the smallest height. It wins over <see cref="Height"/>, over <see cref="MaxHeight"/>, and over the room that there is.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MinHeight { get; set; }
 
     /// <summary>Gets or sets the largest height. By default it is infinite. It wins over <see cref="Height"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Size)]
     public partial double MaxHeight { get; set; }
 
     /// <summary>
@@ -66,18 +65,18 @@ public partial class Visual
     /// It counts in the direction in which the panel puts its visuals one after another. In the other one, and in a panel without a direction,
     /// use <see cref="HorizontalAlignment.Stretch"/>.
     /// </remarks>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Share)]
     public partial double Grow { get; set; }
 
     /// <summary>
     /// Gets or sets how much this visual gives up when a panel has too little room, compared with others of its size. With 0 it gives up nothing. With
     /// <see cref="double.NaN"/>, the default, the content decides: a text shrinks and gets more lines, a button does not.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Share)]
     public partial double Shrink { get; set; }
 
     /// <summary>Gets or sets whether this visual is there. When it is not, it takes no room, draws nothing and gets no input.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Visibility)]
     public partial bool IsVisible { get; set; }
 
     /// <summary>Gets whether this visual and all around it are visible.</summary>
@@ -106,26 +105,26 @@ public partial class Visual
     /// <summary>
     /// Gets or sets whether what is in this visual ends at its edges. What is cut off is not drawn, and the pointer does not find it.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Picture)]
     public partial bool ClipToBounds { get; set; }
 
     /// <summary>
     /// Gets or sets the side at which lines start, for this visual and everything in it. From right to left, the places of all visuals are mirrored:
     /// a panel begins at the right, and the left side of a margin is at the right. What a visual draws itself is not mirrored.
     /// </summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Place)]
     public partial FlowDirection FlowDirection { get; set; }
 
     /// <summary>Gets whether lines start at the right here. A renderer whose picture has a direction, such as an arrow, reads it.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Bounds)]
     public partial bool IsRightToLeft { get; private set; }
 
     /// <summary>Gets the size that this visual has got, without its <see cref="Margin"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Bounds)]
     public partial SizeF64 Size { get; internal set; }
 
     /// <summary>Gets the place in <see cref="Parent"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Position)]
     public partial PointF64 Position { get; internal set; }
 
     /// <summary>Gets the rectangle in which this visual draws. It starts at 0, 0.</summary>
@@ -197,7 +196,7 @@ public partial class Visual
             InvalidateArrange();
         }
 
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if ((askers & (1u << measure.Index)) != 0)
             {
@@ -211,7 +210,7 @@ public partial class Visual
     {
         foreach (var child in UntrackedChildren)
         {
-            foreach (var measure in child._measures.AsSpan())
+            foreach (var measure in child._measures)
             {
                 measure.Askers &= ~(1u << asker);
             }
@@ -225,7 +224,7 @@ public partial class Visual
     private void ForgetUnusedAnswers()
     {
         PlaceParent?.ForgetUnusedAnswers();
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if (measure.Askers == 0)
             {
@@ -252,7 +251,7 @@ public partial class Visual
             // No run has read it, so the answers for this kind from before are not right any more: those in this visual have the other kind now.
             InheritedText = kind;
             InvalidateArrange();
-            foreach (var measure in _measures.AsSpan())
+            foreach (var measure in _measures)
             {
                 measure.Forget();
             }
@@ -265,7 +264,7 @@ public partial class Visual
         }
 
         MeasureRun? free = null;
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if ((measure.HasResult && measure.Constraints == constraints && measure.Text == kind) || measure.IsRightFor(constraints, kind))
             {

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -30,11 +31,11 @@ public sealed partial class Plate : Control
     }
 
     /// <summary>Gets or sets the space between the edge and the content. By default 16.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial InsetsF64 Padding { get; set; }
 
     /// <summary>Gets or sets whether the plate stays in the background, such as one with a navigation or a status bar.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Picture)]
     public partial bool IsQuiet { get; set; }
 
     /// <inheritdoc/>

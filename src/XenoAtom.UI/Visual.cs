@@ -88,7 +88,7 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets whether <see cref="Group"/> starts at this visual.</summary>
     internal bool StartsGroup => Group is not null && ReferenceEquals(Group.Root, this);
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Children)]
     private partial int ChildrenVersion { get; set; }
 
     /// <summary>Makes a <see cref="TextBlock"/> of a text, so that a text can stand where a visual is expected.</summary>
@@ -469,7 +469,7 @@ public abstract partial class Visual : DispatcherObject
 
         Group = null;
         EndBuild();
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             measure.Dispose();
         }
@@ -515,7 +515,7 @@ public abstract partial class Visual : DispatcherObject
     private void SetScope(StyleScope scope)
     {
         Scope = scope;
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             measure.Invalidate();
         }

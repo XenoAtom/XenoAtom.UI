@@ -28,6 +28,9 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
     /// <summary>Gets the place among the answers of the visual. It is the bit in the <see cref="Askers"/> of the visuals in it.</summary>
     public int Index => index;
 
+    /// <summary>Gets or sets another answer of the visual, see <see cref="MeasureRuns"/>.</summary>
+    public MeasureRun? Next { get; set; }
+
     /// <summary>Gets or sets who has used this answer, one bit for each.</summary>
     public uint Askers { get; set; }
 
@@ -39,6 +42,8 @@ internal sealed class MeasureRun(Visual visual, int index) : Run
     public bool HasResult { get; private set; }
 
     public SizeHints Result { get; private set; }
+
+    public Visual Visual => visual;
 
     public override int Order => Phase.Measure.GetOrder(visual.Depth);
 

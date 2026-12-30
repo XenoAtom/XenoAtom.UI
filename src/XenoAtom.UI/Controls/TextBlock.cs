@@ -7,6 +7,7 @@ using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -43,23 +44,23 @@ public sealed partial class TextBlock : Visual
     }
 
     /// <summary>Gets or sets the text. It counts when there is no <see cref="Source"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial string? Text { get; set; }
 
     /// <summary>Gets or sets what writes the text, or <see langword="null"/> for <see cref="Text"/>.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial TextSource? Source { get; set; }
 
     /// <summary>Gets or sets what the text is for. By default the visual around decides.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial TextKind Kind { get; set; }
 
     /// <summary>Gets or sets the color. By default the visual around decides.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Picture)]
     public partial ThemeColor Color { get; set; }
 
     /// <summary>What is drawn. It is written when the text gets its size.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Picture)]
     internal partial TextLayout? Layout { get; set; }
 
     /// <inheritdoc/>

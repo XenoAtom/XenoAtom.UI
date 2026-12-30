@@ -41,7 +41,7 @@ public partial class Visual
     internal SizeHints GetLastHints()
     {
         var hints = default(SizeHints);
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             if (measure.HasResult && measure.Askers != 0)
             {

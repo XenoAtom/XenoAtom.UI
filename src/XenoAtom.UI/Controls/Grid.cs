@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -34,20 +35,20 @@ public sealed partial class Grid : Panel
     public Grid() => (ColumnTracks, RowTracks) = ([], []);
 
     /// <summary>Gets or sets the distance between two columns.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double ColumnSpacing { get; set; }
 
     /// <summary>Gets or sets the distance between two rows.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double RowSpacing { get; set; }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial Track[] ColumnTracks { get; set; }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial Track[] RowTracks { get; set; }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial int CellsVersion { get; set; }
 
     /// <summary>Says how wide the columns are. This replaces what was said before.</summary>
