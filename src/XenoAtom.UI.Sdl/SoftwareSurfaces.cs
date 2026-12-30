@@ -75,27 +75,28 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
             var options = new RenderOptions { Background = frame.Background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
             _history.Update(frame.Picture, options);
-            if (!pixels.TryGet(metrics.Pixels, out var image))
-            {
-                return _history.HasChanges(metrics.Pixels) || frame.WantsShown ? PresentResult.Later : PresentResult.Shown;
-            }
-
-            if (image.HasLostFrame)
+            var size = pixels.GetSize(metrics.Pixels, out var hasLostFrame);
+            if (hasLostFrame)
             {
                 _history.Invalidate();
             }
 
-            _isTransparent = image.IsTransparent;
-            if (!_history.HasChanges(image.Size) && !frame.WantsShown)
+            if (!_history.HasChanges(size) && !frame.WantsShown)
             {
                 return PresentResult.Shown;
             }
 
-            var target = new BitmapSpan(image.Size, image.Format, image.IsTransparent ? BitmapAlpha.PremultipliedEncoded : BitmapAlpha.Opaque, new Span<byte>((void*)image.Pixels, checked(image.Stride * image.Size.Height)), image.Stride);
+            if (!pixels.TryGet(size, out var image))
+            {
+                return PresentResult.Later;
+            }
+
+            _isTransparent = image.IsTransparent;
+            var target = new BitmapSpan(size, image.Format, image.IsTransparent ? BitmapAlpha.PremultipliedEncoded : BitmapAlpha.Opaque, new Span<byte>((void*)image.Pixels, checked(image.Stride * size.Height)), image.Stride);
 
             // The renderer has to draw what the history has compared, also when another thread gives an image slot something else meanwhile.
-            var result = surfaces._renderer.Render(target, frame.Picture, options with { Area = _history.GetArea(image.Size, image.Age), History = _history });
-            var changes = _history.GetArea(image.Size, age: 1);
+            var result = surfaces._renderer.Render(target, frame.Picture, options with { Area = _history.GetArea(size, image.Age), History = _history });
+            var changes = _history.GetArea(size, age: 1);
             _meter?.Take(changes);
             pixels.Show(changes);
             _history.EndFrame(result);

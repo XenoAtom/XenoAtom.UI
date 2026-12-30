@@ -73,17 +73,14 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
 
     private static nint Check(nint value) => value != 0 ? value : throw new PlatformNotSupportedException("The connection with the compositor of Wayland does not work.");
 
-    /// <summary>Sends a request. All numbers of these requests take one place each, also on a processor with 64 bits.</summary>
+    /// <summary>Sends a request.</summary>
     private static nint Send(nint target, uint request, nint type, uint version, params ReadOnlySpan<nint> arguments)
     {
-        // The union wl_argument has 8 bytes, and its integers are at the beginning. All processors here have the lowest byte first.
-        Span<long> values = stackalloc long[8];
-        for (var i = 0; i < arguments.Length; i++)
-        {
-            values[i] = arguments[i];
-        }
-
-        fixed (long* first = values)
+        // The union wl_argument is as large as a pointer, and its integers are at the beginning. All processors here have the lowest byte first.
+        // libwayland writes into them.
+        Span<nint> values = stackalloc nint[8];
+        arguments.CopyTo(values);
+        fixed (nint* first = values)
         {
             return wl_proxy_marshal_array_flags(target, request, type, version, 0, first);
         }
@@ -138,6 +135,13 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
             _hasBufferDamage = wl_proxy_get_version(surface) >= 4;
         }
 
+        public override Size32 GetSize(Size32 size, out bool hasLostFrame)
+        {
+            // The history knows itself that another size needs a whole frame.
+            hasLostFrame = false;
+            return size;
+        }
+
         public override bool TryGet(Size32 size, out WindowImage image)
         {
             // Hears which images the compositor does not need any more.
@@ -176,7 +180,7 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
             }
 
             var age = next.Frame == 0 ? 0 : (int)Math.Min(_frames - next.Frame + 1, int.MaxValue);
-            image = new WindowImage((nint)next.Pixels, size.Width * 4, size, BitmapFormat.Bgra8Srgb, _isTransparent, age, HasLostFrame: false);
+            image = new WindowImage((nint)next.Pixels, size.Width * 4, BitmapFormat.Bgra8Srgb, _isTransparent, age);
             return true;
         }
 
@@ -326,7 +330,7 @@ internal sealed unsafe partial class WaylandMemory : IDisposable
     private static partial void wl_proxy_destroy(nint proxy);
 
     [LibraryImport(Client)]
-    private static partial nint wl_proxy_marshal_array_flags(nint proxy, uint request, nint type, uint version, uint flags, long* arguments);
+    private static partial nint wl_proxy_marshal_array_flags(nint proxy, uint request, nint type, uint version, uint flags, nint* arguments);
 
     [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int memfd_create(string name, uint flags);

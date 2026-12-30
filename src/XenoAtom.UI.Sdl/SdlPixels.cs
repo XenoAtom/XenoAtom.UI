@@ -10,13 +10,20 @@ namespace XenoAtom.UI.Sdl;
 /// <param name="tellsAlpha">Whether the format of the pixels says that they have one.</param>
 internal sealed unsafe class SdlPixels(nint window, bool isTransparent, bool tellsAlpha) : WindowPixels
 {
+    private SDL.Surface* _surface;
     private nint _pixels;
+
+    public override Size32 GetSize(Size32 size, out bool hasLostFrame)
+    {
+        _surface = (SDL.Surface*)SdlException.Check(SDL.GetWindowSurface(window));
+        hasLostFrame = _surface->Pixels != _pixels;
+        _pixels = _surface->Pixels;
+        return new Size32(_surface->Width, _surface->Height);
+    }
 
     public override bool TryGet(Size32 size, out WindowImage image)
     {
-        ref readonly var surface = ref *(SDL.Surface*)SdlException.Check(SDL.GetWindowSurface(window));
-        var isNew = surface.Pixels != _pixels;
-        _pixels = surface.Pixels;
+        ref readonly var surface = ref *_surface;
         var format = surface.Format switch
         {
             SDL.PixelFormat.XRGB8888 or SDL.PixelFormat.ARGB8888 => BitmapFormat.Bgra8Srgb,
@@ -24,7 +31,7 @@ internal sealed unsafe class SdlPixels(nint window, bool isTransparent, bool tel
             var other => throw new PlatformNotSupportedException($"The window has pixels of the format {other}."),
         };
         var hasAlpha = isTransparent && (!tellsAlpha || surface.Format is SDL.PixelFormat.ARGB8888 or SDL.PixelFormat.ABGR8888);
-        image = new WindowImage(_pixels, surface.Pitch, new Size32(surface.Width, surface.Height), format, hasAlpha, Age: 1, isNew);
+        image = new WindowImage(_pixels, surface.Pitch, format, hasAlpha, Age: 1);
         return true;
     }
 
@@ -33,6 +40,12 @@ internal sealed unsafe class SdlPixels(nint window, bool isTransparent, bool tel
         if (changes.IsEverything)
         {
             SdlException.Check(SDL.UpdateWindowSurface(window));
+            return;
+        }
+
+        if (changes.IsEmpty)
+        {
+            // The same frame once more. SDL takes no rectangles for an error.
             return;
         }
 

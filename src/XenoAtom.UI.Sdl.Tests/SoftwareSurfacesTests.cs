@@ -76,6 +76,25 @@ public sealed class SoftwareSurfacesTests
         pixels.Shows(picture, "the frame after it");
     }
 
+    [TestMethod]
+    public void TheSameFrame_NeedsNoImage()
+    {
+        var pixels = new PlayedPixels();
+        using var surfaces = new SoftwareSurfaces();
+        using var surface = surfaces.Create(pixels);
+        var (picture, size) = (new PictureRecorder(), new Size32(60, 40));
+        picture.FillRect(RectF64.FromSize(2, 2, 5, 5), Colors.Red);
+        Assert.AreEqual(PresentResult.Shown, Present(surface, picture, size));
+        Assert.AreEqual(PresentResult.Shown, Present(surface, picture, size));
+        Assert.AreEqual(1, pixels.Asked);
+
+        // The window has its frame, so nobody waits for an image.
+        pixels.IsBusy = true;
+        Assert.AreEqual(PresentResult.Shown, Present(surface, picture, size));
+        surface.Invalidate();
+        Assert.AreEqual(PresentResult.Later, Present(surface, picture, size));
+    }
+
     private static Bitmap Fill(Color color)
     {
         var bytes = new byte[400];
@@ -109,8 +128,18 @@ public sealed class SoftwareSurfacesTests
 
         public Action? BeforeDrawing { get; set; }
 
+        /// <summary>Gets how often somebody has asked for an image, which can take memory for a new one.</summary>
+        public int Asked { get; private set; }
+
+        public override Size32 GetSize(Size32 size, out bool hasLostFrame)
+        {
+            hasLostFrame = false;
+            return size;
+        }
+
         public override bool TryGet(Size32 size, out WindowImage image)
         {
+            Asked++;
             BeforeDrawing?.Invoke();
             image = default;
             if (IsBusy)
@@ -126,7 +155,7 @@ public sealed class SoftwareSurfacesTests
             }
 
             var age = _shown[_next] == 0 ? 0 : (int)(_frames - _shown[_next] + 1);
-            image = new WindowImage((nint)(_images + (_next * MaxBytes)), size.Width * 4, size, BitmapFormat.Bgra8Srgb, IsTransparent: false, age, HasLostFrame: false);
+            image = new WindowImage((nint)(_images + (_next * MaxBytes)), size.Width * 4, BitmapFormat.Bgra8Srgb, IsTransparent: false, age);
             return true;
         }
 
