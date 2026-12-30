@@ -137,7 +137,8 @@ public sealed class TextFileTests
             gate.Release();
             while (document.Length == 0)
             {
-                await Task.Yield();
+                // A turn that only posts the next one would never let the app rest.
+                await Task.Delay(1);
             }
 
             Assert.IsTrue(document.IsLoading);
