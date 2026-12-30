@@ -103,5 +103,5 @@ app.Find(Role.TextBox, "Filter Name").Fill("audio");
 
 ## What it costs
 
-- **A scroll** up, down or to the side allocates nothing. To the side only the strip of cells moves, and no cell is drawn again until other columns come near.
+- **A scroll** up, down or to the side allocates nothing. To the side only the strip of cells moves, and no cell is drawn again until other columns come near. Only a `State<T>` in an item can need 64 bytes once, when a column without a fixed width shows it: the grid measures and draws the cell, and the value then has two readers.
 - **A sort of 100,000 items** takes about 25 ms by a number and 100 ms by a text on an Apple M-series computer, and a filter for a text about 30 ms at first and 5 ms after that.
