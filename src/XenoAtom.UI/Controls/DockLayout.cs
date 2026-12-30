@@ -20,9 +20,9 @@ namespace XenoAtom.UI.Controls;
 /// edges that were added last get what the others leave.
 /// </para>
 /// <para>
-/// All visuals fill their places, unless their alignment says otherwise. The layout itself is only as large as it needs to be: it takes more when the
-/// center grows, as with <c>Center(content.Grow(1))</c>, or with <see cref="HorizontalAlignment.Stretch"/> and
-/// <see cref="VerticalAlignment.Stretch"/> as its own alignment.
+/// All visuals fill their places, unless their alignment says otherwise. The layout itself fills its room too, as a <see cref="ScrollViewer"/> and a
+/// <see cref="Splitter"/> do. With <see cref="HorizontalAlignment.Auto"/> and <see cref="VerticalAlignment.Auto"/> as its own alignment it is only as large
+/// as it needs to be, unless the center grows.
 /// </para>
 /// </remarks>
 public sealed partial class DockLayout : Panel
@@ -31,9 +31,11 @@ public sealed partial class DockLayout : Panel
     private readonly ConditionalWeakTable<Visual, StrongBox<Edge>> _edges = new();
     private int _version;
 
-    /// <summary>Initializes a new instance of the <see cref="DockLayout"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="DockLayout"/> class that fills its room.</summary>
     public DockLayout()
     {
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
     }
 
     private enum Edge

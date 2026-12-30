@@ -168,7 +168,7 @@ public sealed partial class SettingsView : Component
         var pages = new ZStack(
             new ForEach<GroupEditor, string>(_opened, static group => group.Name, group => GetPage(group.Value).IsVisible(() => Page == group.Value), new ZStack()) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
             new If(() => Session.Groups.Count == 0, CreateNothing)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-        var plate = new Plate(new DockLayout { VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }.Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
+        var plate = new Plate(new DockLayout().Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
         var side = new Plate(CreateSide(_filter, _search, static () => { })) { IsQuiet = true, Padding = default }.MinWidth(static () => 180 * TextScale).MaxWidth(static () => 360 * TextScale).FocusScope(FocusScope.Pane).IsVisible(() => HasRoomForList);
         return new Splitter(side, plate) { Share = .25 };
     }

@@ -141,12 +141,12 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 var frame = new DockLayout()
     .Top(new TextBlock("All services").Margin(8))
     .Left(new VStack(new Button("Overview"), new Button("Settings")))
-    .Center(form.Grow(1));
+    .Center(form);
 ```
 
 - The order counts at the corners: here the bar at the top goes over the whole width, and what is at the left is below it. An edge can have several visuals.
 - Each one gets the size that it asks for, and the center gets the rest.
-- `Grow(1)` of the center makes the frame fill the window. Without it, the frame is only as large as it needs to be.
+- The frame fills its room, and so do its parts. With `Auto` as its alignment it is only as large as it needs to be.
 
 `Splitter` has two parts, and the user moves the seam between them:
 
