@@ -27,7 +27,7 @@ AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 | `Panel` | What the last picture of the overlay itself has cost on the UI thread. It is in no other line. To draw the panel is a part of the frames of the app while both change |
 | `App` | Whether the app is at rest, and how many frames it has drawn. "At rest, but woken 3 × by code" is an app that does something again and again without a change on the screen |
 
-The second press of the key also shows the innermost visual under the pointer, with a frame around it, its margin in one color and its padding in another. More lines tell its type, `Id` and number, its size and place, its margin and padding, and the values of the app that it reads. The third press hides both. In code it is `ShowOverlay(window, OverlayContent.Statistics | OverlayContent.Visual)`.
+The second press of the key also shows the innermost visual under the pointer, with a frame around it, its margin in one color and its padding in another. More lines tell its type, `Id` and number, its size and place, its margin and padding, and the values of the app that it reads. One with `(its group)` was read while the group was drawn to which the visual belongs, perhaps by another visual in it. The third press hides both. In code it is `ShowOverlay(window, OverlayContent.Statistics | OverlayContent.Visual)`.
 
 Shift with the key shows the **redraws**, and hides them again: a frame around each group that was recorded since the app was last at rest, with how many times. The frame has a strong color when the group was recorded since the last picture. At rest it stays, so that you can look at it. The pixels that the last frame of the app has changed have a color. In code it is `OverlayContent.Redraws`.
 

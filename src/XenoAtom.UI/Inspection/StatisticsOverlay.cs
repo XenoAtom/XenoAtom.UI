@@ -465,18 +465,20 @@ internal sealed class StatisticsOverlay : SceneOverlay
             return [];
         }
 
-        var values = new List<string>();
+        var (values, ofGroup) = (new List<string>(), new List<string>());
+        var node = _inspector.GetNode(visual);
         foreach (var run in _inspector.Read(secrets => new SourceReader(secrets).ReadRuns(visual)))
         {
             foreach (var read in run.Reads)
             {
-                Add(read);
+                Add(read, run.Target == node ? values : ofGroup);
             }
         }
 
-        return [.. values.Distinct()];
+        // Several visuals are drawn together, and nobody knows which of them has read a value for it.
+        return [.. values.Distinct(), .. ofGroup.Distinct().Except(values).Select(static value => $"{value} (its group)")];
 
-        void Add(ValueSource source)
+        static void Add(ValueSource source, List<string> values)
         {
             if (source.Sources.IsEmpty && source.Target.IsNone)
             {
@@ -485,7 +487,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
             foreach (var next in source.Sources)
             {
-                Add(next);
+                Add(next, values);
             }
         }
     }

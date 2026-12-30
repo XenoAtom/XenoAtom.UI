@@ -284,11 +284,13 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
   - `GetDetails` tells the name of a label that shows a secret openly, although its property `Text` is hidden. The tree and the picture show this text too, because the window shows it to everybody. An app that does not want this makes the label a secret.
   - A property of a custom control that a secret in the same group reads only while it is drawn. Nobody knows which of the two has read it, and to hide it would hide the user name beside each password. The docs say so.
   - A popup beside its owner that is cut off in a picture: `main` had the fix already.
-- [x] A third review on 2026-12-30, of the numbers of the renderer and the GPU, the defaults and the signals. By the first model 16 findings. What is right is fixed with a test: a default that came from code of the app could tell a password, and a new picture of the overlay made a secret visible that was fading in a picture of a test. Not taken, with the reason:
+- [x] A third review on 2026-12-30, of the numbers of the renderer and the GPU, the defaults and the signals. By two models, 16 and 14 findings, 8 of them the same. What is right is fixed with a test: a default that came from code of the app could tell a password, a new picture of the overlay made a secret visible that was fading in a picture of a test, a signal did not end an app that hangs, and numbers of frames with popups, overlays and reloads. Not taken, with the reason:
   - An override with a `[DefaultValue]` of its own tells the default of the base class, because the base class visits the property. Nothing in this repository does it.
   - `CountWork` without a listener before it does not know how an image looked that the action has changed in place. The docs say so.
   - A frame of the app that also has a new panel of the overlay counts with the pixels of both. Nobody can tell them apart, so `LastDrawing` leaves it out, and the docs of `Drawings` say so.
   - A popup that was shown before its owner, which had to wait: the time until the last of the two is right, and the drawing of the popup is in `Wait`.
+  - A second signal while `Closing` still asks whether to save does not end the app. The one who asks waits for a person, and the work would be lost. SIGKILL ends it.
+  - Some controls set `HorizontalAlignment` in their constructor, so it is told as changed: `Stretch, default Auto`. That is the default of `Visual`, and only a new attribute for each such control could say more.
 - [x] The cost of the numbers, on a busy Apple M4 Pro. A frame of 200 buttons without a renderer, in instructions: 3.541 million without a listener, 3.544 with one, 3.558 with the overlay, and the same before this part, within 0.1 %. With Vulkan, the window thread needs 27 µs of CPU time for a small frame, and 36 µs while somebody listens. An app that nobody watches pays nothing of it.
 
 ## Ends when
