@@ -316,6 +316,17 @@ public sealed class Application
         return this;
     }
 
+    /// <summary>Changes the words that controls show by themselves, in all windows.</summary>
+    /// <param name="strings">The words, such as those of another language.</param>
+    /// <returns>The application.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="strings"/> is <see langword="null"/>.</exception>
+    public Application Use(UIStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        Scope.Use(strings);
+        return this;
+    }
+
     private Theme ThemeOfSystem => _settings.Peek().IsDark == false ? _lightTheme : _darkTheme;
 
     /// <summary>Makes the theme of the choices of the app and of the settings of the system.</summary>

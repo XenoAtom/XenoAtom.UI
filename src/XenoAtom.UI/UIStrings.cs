@@ -1,0 +1,105 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI;
+
+/// <summary>The words that controls show by themselves, such as "Copy" in the menu of a text box. These are the English ones.</summary>
+/// <remarks>
+/// For another language, make a class with other words, and give it to the application, to a window or to a part of one:
+/// <code>
+/// sealed class GermanStrings : UIStrings
+/// {
+///     public override string Copy => "Kopieren";
+/// }
+///
+/// Application.Current.Use(new GermanStrings());
+/// </code>
+/// A property can read a file of resources. A word that is not there stays English. The object does not tell of its changes: give another one instead.
+/// </remarks>
+public class UIStrings
+{
+    /// <summary>Gets the English words.</summary>
+    public static UIStrings English { get; } = new();
+
+    /// <summary>Gets the command that takes back the last change.</summary>
+    public virtual string Undo => "Undo";
+
+    /// <summary>Gets the command that does again what was taken back.</summary>
+    public virtual string Redo => "Redo";
+
+    /// <summary>Gets the command that takes the selected text away and keeps it for <see cref="Paste"/>.</summary>
+    public virtual string Cut => "Cut";
+
+    /// <summary>Gets the command that keeps the selected text for <see cref="Paste"/>.</summary>
+    public virtual string Copy => "Copy";
+
+    /// <summary>Gets the command that writes what was copied.</summary>
+    public virtual string Paste => "Paste";
+
+    /// <summary>Gets the command that selects the whole text.</summary>
+    public virtual string SelectAll => "Select all";
+
+    /// <summary>Gets the name of the button that empties a field. A screen reader says it.</summary>
+    public virtual string Clear => "Clear";
+
+    /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
+    public virtual string InvalidValue => "This is not a valid value.";
+
+    /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
+    public virtual string PartHasFailed => "This part has failed";
+
+    /// <summary>Gets the button that makes a failed component again.</summary>
+    public virtual string TryAgain => "Try again";
+
+    /// <summary>Gets the text of <see cref="DialogButton.OK"/>.</summary>
+    public virtual string OK => "OK";
+
+    /// <summary>Gets the text of <see cref="DialogButton.Cancel"/>.</summary>
+    public virtual string Cancel => "Cancel";
+
+    /// <summary>Gets the text of <see cref="DialogButton.Save"/>.</summary>
+    public virtual string Save => "Save";
+
+    /// <summary>Gets the text of <see cref="DialogButton.Discard"/>.</summary>
+    public virtual string Discard => "Discard";
+
+    /// <summary>Gets the text of <see cref="DialogButton.Yes"/>.</summary>
+    public virtual string Yes => "Yes";
+
+    /// <summary>Gets the text of <see cref="DialogButton.No"/>.</summary>
+    public virtual string No => "No";
+
+    /// <summary>Gets the text of <see cref="DialogButton.Close"/>.</summary>
+    public virtual string Close => "Close";
+
+    /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
+    /// <param name="visual">The visual. One that is in no window yet has the English words.</param>
+    /// <returns>The words.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
+    public static UIStrings Of(Visual visual)
+    {
+        ArgumentNullException.ThrowIfNull(visual);
+        return visual.Scope?.Strings ?? English;
+    }
+
+    /// <summary>Gets the name of a key as it stands on the keyboard, such as <c>Strg</c> for <c>Ctrl</c>. A Mac has signs for most keys, which need no name.</summary>
+    /// <param name="name">
+    /// The English name: <c>Ctrl</c>, <c>Alt</c>, <c>AltGr</c>, <c>Shift</c>, <c>Win</c>, <c>Super</c>, <c>Esc</c>, <c>Del</c>, <c>Ins</c>, <c>PgUp</c>,
+    /// <c>PgDn</c>, or else the name in <see cref="Key"/>.
+    /// </param>
+    /// <returns>The name to show.</returns>
+    public virtual string GetKeyName(string name) => name;
+}
+
+/// <summary>A word for a visual, as the source of a property. All visuals share one for each word.</summary>
+internal sealed class WordAccessor(Func<UIStrings, string> get) : BindingAccessor<string>("Word", isReadOnly: true, isCorrected: false)
+{
+    public Binding<string> For(Visual visual) => new(visual, this);
+
+    public override string GetValue(object owner) => get(UIStrings.Of((Visual)owner));
+
+    public override void SetValue(object owner, string value) => throw new NotSupportedException("A word of the framework comes from UIStrings.");
+}

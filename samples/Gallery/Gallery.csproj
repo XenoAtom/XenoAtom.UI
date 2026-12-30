@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PublishAot>true</PublishAot>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <AssemblyName>gallery</AssemblyName>
     <RootNamespace>Gallery</RootNamespace>
   </PropertyGroup>

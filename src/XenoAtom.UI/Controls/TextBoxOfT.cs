@@ -51,12 +51,15 @@ public sealed partial class TextBox<T> : TextField
     [Bindable]
     public partial TextInputKind InputKind { get; set; }
 
-    /// <summary>Gets or sets what <see cref="TextField.Error"/> says while the text stands for no value.</summary>
+    /// <summary>
+    /// Gets or sets what <see cref="TextField.Error"/> says while the text stands for no value, or <see langword="null"/> for
+    /// <see cref="UIStrings.InvalidValue"/>. A text of your own can say what works: "Use a number from 1 to 65535."
+    /// </summary>
     [Bindable]
-    public partial string InvalidText { get; set; } = "This is not a valid value.";
+    public partial string? InvalidText { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => !IsValid ? InvalidText : _check?.Invoke(Value);
+    public override string? Error => !IsValid ? InvalidText ?? UIStrings.Of(this).InvalidValue : _check?.Invoke(Value);
 
     /// <summary>Gets or sets whether the text stands for a value.</summary>
     [Bindable]

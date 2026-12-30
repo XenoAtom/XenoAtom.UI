@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using Gallery.Looks;
 using Gallery.Pages;
 using Gallery.Shell;
@@ -25,15 +24,6 @@ public sealed class GalleryTests
     private static readonly GalleryPage[] s_pages = Array.ConvertAll(
         ["Overview", "Looks", "Colors", "Text", "Icons", "Motion", "Button", "Command", "Menu", "Check box", "Text box", "Number box", "Password box", "Tooltip", "Popup", "Dialog", "Toast"],
         static (string name) => PageList.Find(name)!);
-
-    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-
-    /// <summary>A number box writes as the person does, and the pictures are the same everywhere.</summary>
-    [TestInitialize]
-    public void UseOneCulture() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-
-    [TestCleanup]
-    public void BringTheCultureBack() => CultureInfo.CurrentCulture = _culture;
 
     public static IEnumerable<object[]> Pages => PageList.All.Select(static page => new object[] { page.Name });
 

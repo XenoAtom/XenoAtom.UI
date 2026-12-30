@@ -45,8 +45,18 @@ public readonly record struct KeySequence
     /// <summary>Gets the text as a system writes it, such as <c>Ctrl+K, S</c> or <c>⌘K S</c>.</summary>
     /// <param name="style">The style of the keyboard, see <see cref="Application.KeyboardStyle"/>.</param>
     /// <returns>The text, which is empty without a key.</returns>
-    public string ToString(KeyboardStyle style)
-        => Second is { } second ? $"{First.ToString(style)}{(style == KeyboardStyle.Mac ? " " : ", ")}{second.ToString(style)}" : First.ToString(style);
+    public string ToString(KeyboardStyle style) => ToString(style, UIStrings.English);
+
+    /// <summary>Gets the text as a system writes it, with the names of the keys in a language.</summary>
+    /// <param name="style">The style of the keyboard, see <see cref="Application.KeyboardStyle"/>.</param>
+    /// <param name="strings">What names the keys, see <see cref="UIStrings.GetKeyName"/>.</param>
+    /// <returns>The text, which is empty without a key.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="strings"/> is <see langword="null"/>.</exception>
+    public string ToString(KeyboardStyle style, UIStrings strings)
+    {
+        var first = First.ToString(style, strings);
+        return Second is { } second ? $"{first}{(style == KeyboardStyle.Mac ? " " : ", ")}{second.ToString(style, strings)}" : first;
+    }
 
     /// <summary>Gets whether one press can mean both, or can begin the one and be the other one.</summary>
     internal bool Overlaps(KeySequence other)
