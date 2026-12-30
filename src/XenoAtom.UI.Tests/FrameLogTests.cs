@@ -197,6 +197,7 @@ public sealed partial class FrameLogTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
     public void Listener_AllocatesNothing()
     {
         using var app = new TestApplication(CounterTests.CreateCounter);
