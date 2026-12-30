@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -33,13 +34,22 @@ internal static class OpenedChecks
         {
             Say($"start {Environment.ProcessId}");
             var window = new Window("Opened") { Width = 200, Height = 100, Content = new TextBlock("At rest") };
+            var frames = AppInspector.Get(Application.Current).Frames;
+            frames.Listen();
             Application.Current.Opened += async request =>
             {
                 Say($"open {string.Join(',', request.Files.Select(static file => file.Name))}");
                 if (!request.Arguments.Any(static argument => Path.GetFileNameWithoutExtension(argument) == EndArgument))
                 {
+                    // Until the first frame the window thread takes no start: it waits for the GPU, and Vulkan by software compiles for seconds on a busy computer.
+                    while (frames.GetStatistics(window, TimeSpan.FromMinutes(5)).Frames == 0)
+                    {
+                        await Task.Delay(20);
+                    }
+
                     // The next one has to bring it back.
                     window.State |= WindowState.Hidden;
+                    Say("rests");
                     return;
                 }
 
@@ -70,14 +80,13 @@ internal static class OpenedChecks
             var (output, id) = (Path.Combine(folder, "output"), $"xaui.check.{Environment.ProcessId}");
             File.WriteAllText(Path.Combine(folder, "a \u00E9.txt"), "");
             var first = Start("a \u00E9.txt");
-            WaitFor(output, "open a \u00E9.txt");
-            Thread.Sleep(500);
+            WaitFor(output, "rests");
             var second = Start("a \u00E9.txt", EndArgument);
             CheckRun.IsTrue(second.WaitForExit(TimeSpan.FromSeconds(10)), "The second process has not ended.");
             CheckRun.IsTrue(first.WaitForExit(TimeSpan.FromSeconds(10)), $"The first process has not ended: {Read(output)}");
             CheckRun.AreEqual((0, 0), (first.ExitCode, second.ExitCode));
             var lines = Read(output).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            CheckRun.AreEqual($"start {first.Id}|open a \u00E9.txt|open a \u00E9.txt", string.Join('|', lines[..^1]));
+            CheckRun.AreEqual($"start {first.Id}|open a \u00E9.txt|rests|open a \u00E9.txt", string.Join('|', lines[..^1]));
 
             // A compositor without a keyboard and a locked Mac make no window active.
             if (Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null && OperatingSystem.IsLinux())
@@ -150,12 +159,12 @@ internal static class OpenedChecks
 
             // The first files start it, and the next one comes to the same process.
             Open(names[0], names[1]);
-            WaitFor(output, "open ");
+            WaitFor(output, "rests");
             Open(names[2]);
             WaitFor(output, "open last.xauicheck");
             WaitFor(output, "active");
             var lines = Read(output).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            CheckRun.AreEqual("open a \u00E9.xauicheck,b.xauicheck|open last.xauicheck", string.Join('|', lines[1..3]).Normalize());
+            CheckRun.AreEqual("open a \u00E9.xauicheck,b.xauicheck|rests|open last.xauicheck", string.Join('|', lines[1..4]).Normalize());
 
             void Open(params string[] files)
             {
@@ -181,7 +190,7 @@ internal static class OpenedChecks
     {
         for (var i = 0; !File.Exists(output) || !Read(output).Normalize().Contains(text, StringComparison.Ordinal); i++)
         {
-            CheckRun.IsTrue(i < 200, $"\"{text}\" does not come: {(File.Exists(output) ? Read(output) : "nothing")} {(File.Exists(output + ".errors") ? File.ReadAllText(output + ".errors") : "")}");
+            CheckRun.IsTrue(i < 1200, $"\"{text}\" does not come: {(File.Exists(output) ? Read(output) : "nothing")} {(File.Exists(output + ".errors") ? File.ReadAllText(output + ".errors") : "")}");
             Thread.Sleep(50);
         }
     }

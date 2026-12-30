@@ -48,7 +48,7 @@ public sealed class SingleProcessTests
         using var last = new SingleProcess();
         Assert.IsFalse(last.GiveAway(_folder, Take));
 
-        Task Take(ActivationRequest request)
+        Task Take(ActivationRequest request, CancellationToken cancellationToken)
         {
             requests.Add(request);
             return Task.CompletedTask;
@@ -64,7 +64,7 @@ public sealed class SingleProcessTests
         try
         {
             var results = new bool[all.Length];
-            Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = all.Length }, i => results[i] = all[i].GiveAway(_folder, _ =>
+            Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = all.Length }, i => results[i] = all[i].GiveAway(_folder, (_, _) =>
             {
                 Interlocked.Increment(ref count);
                 return Task.CompletedTask;
@@ -80,12 +80,32 @@ public sealed class SingleProcessTests
 
     [TestMethod]
     [Timeout(Timeout)]
-    public void AFirstOneThatHangs_DoesNotHoldUpTheUser()
+    public void AFirstOneThatIsBusy_DoesNotHoldUpTheUser_AndOpensNothingLater()
     {
+        // The window thread draws a long frame, and comes to its requests only after the second start has given up.
+        var (count, requests) = (0, new WindowThreadRequests(static () => { }));
         using var first = new SingleProcess { Patience = TimeSpan.FromMilliseconds(100) };
-        Assert.IsFalse(first.GiveAway(_folder, static _ => new TaskCompletionSource().Task));
-        using var second = new SingleProcess { Patience = TimeSpan.FromMilliseconds(100) };
+        Assert.IsFalse(first.GiveAway(_folder, (_, cancellationToken) => requests.Ask(() => ++count, cancellationToken)));
+        using var second = new SingleProcess { Patience = TimeSpan.FromMilliseconds(100), Grace = TimeSpan.FromSeconds(15) };
         Assert.IsFalse(second.GiveAway(_folder, Fail));
+        requests.Run();
+        Assert.AreEqual(0, count);
+    }
+
+    [TestMethod]
+    [Timeout(Timeout)]
+    public void WhatTheFirstOneHasBegun_IsNotOpenedByTheSecond()
+    {
+        using var first = new SingleProcess { Patience = TimeSpan.FromMilliseconds(100), Grace = TimeSpan.FromSeconds(15) };
+        Assert.IsFalse(first.GiveAway(_folder, static async (_, cancellationToken) =>
+        {
+            // It ends only after its patience.
+            var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = cancellationToken.Register(end.SetResult);
+            await end.Task;
+        }));
+        using var second = new SingleProcess { Patience = TimeSpan.FromMilliseconds(100), Grace = TimeSpan.FromSeconds(15) };
+        Assert.IsTrue(second.GiveAway(_folder, Fail));
     }
 
     [TestMethod]
@@ -99,7 +119,7 @@ public sealed class SingleProcessTests
 
         var count = 0;
         using var first = new SingleProcess();
-        Assert.IsFalse(first.GiveAway(_folder, _ =>
+        Assert.IsFalse(first.GiveAway(_folder, (_, _) =>
         {
             count++;
             return Task.CompletedTask;
@@ -123,5 +143,5 @@ public sealed class SingleProcessTests
         Assert.ThrowsExactly<InvalidOperationException>(() => platform.GivesStartAway(new ApplicationInfo()));
     }
 
-    private static Task Fail(ActivationRequest request) => throw new AssertFailedException("It is not the first one.");
+    private static Task Fail(ActivationRequest request, CancellationToken cancellationToken) => throw new AssertFailedException("It is not the first one.");
 }
