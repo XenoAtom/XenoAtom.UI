@@ -319,6 +319,18 @@ unused_by_counter=(
   EditorMatches
   FindBar
   LineBar
+  EditorNotes
+  EditorNoteLook
+  PlacedNote
+  EditorSigns
+  WaveShape
+  EditorFolds
+  EditorFolding
+  IndentFoldFinder
+  EditorHint
+  CompletionPart
+  CompletionList
+  CompletionRow
 )
 lacks Counter "${unused_by_counter[@]}"
 

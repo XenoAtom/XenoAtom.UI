@@ -97,6 +97,71 @@ public sealed class EditorExtendingTests
         Assert.AreEqual(!wraps, editor.GetPlaceOf(0) is null, "It is beside the view.");
     }
 
+    [TestMethod]
+    public void AVisualBelowALine_PushesTheNextOnesDown()
+    {
+        var editor = new RuledEditor(new TextDocument(DocumentEditorTests.MakeLines(100)));
+        using var app = DocumentEditorTests.Start(editor);
+        app.Turn();
+        var row = editor.Lines.RowHeight;
+        var comment = new Button("Comment") { Height = 40 };
+        app.Run(() => editor.AddBelowLine(3, comment));
+        app.Turn();
+        Assert.AreEqual((3 * row) + 40, editor.Lines.GetTop(3), .01);
+        Assert.AreEqual(40, comment.Size.Height);
+        Assert.AreEqual(GetTop(3) - 40, comment.GetPositionInWindow().Y, .01, "It is right above the next line.");
+
+        // The arrows go over it, and a press on it is not one on the text.
+        app.Run(() => editor.GoTo(3));
+        app.PressKey(Key.Down);
+        Assert.AreEqual(4, editor.Line);
+        app.PressKey(Key.Up);
+        Assert.AreEqual(3, editor.Line);
+        var pressed = 0;
+        comment.Clicked += (_, _) => pressed++;
+        app.Find(XenoAtom.UI.Accessibility.Role.Button, "Comment").Click();
+        Assert.AreEqual((1, 3), (pressed, editor.Line));
+
+        // It goes with its line, and gets the height that it wants.
+        app.Run(() => editor.Document.Insert(0, "new\n"));
+        app.Run(() => comment.Height = 60);
+        app.Turn();
+        Assert.AreEqual((4 * row) + 60, editor.Lines.GetTop(4), .01);
+        Assert.AreEqual(GetTop(4) - 60, comment.GetPositionInWindow().Y, .01);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => editor.AddBelowLine(0, new Button("No")));
+        app.Run(() => Assert.IsTrue(editor.RemoveBelowLine(comment)));
+        app.Turn();
+        Assert.IsNull(comment.Parent);
+        Assert.AreEqual(4 * row, editor.Lines.GetTop(4), .01);
+        app.Run(() => Assert.IsFalse(editor.RemoveBelowLine(comment)));
+
+        double GetTop(int line) => editor.GetPositionInWindow().Y + editor.GetPlaceOf(editor.Document.GetLine(line).Start)!.Value.Top;
+    }
+
+    [TestMethod]
+    public void AVisualBelowALine_IsNotSeenWhileTheLineIsFolded()
+    {
+        var editor = new CodeEditor(new TextDocument("a\n  b\n  c\nd")) { FoldFinder = IndentFoldFinder.Default };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.HasFoundFolds);
+        var comment = new Button("Comment") { Height = 40 };
+        app.Run(() => editor.AddBelowLine(2, comment));
+        app.Turn();
+        app.Run(() => editor.Fold(1));
+        app.Turn();
+        Assert.IsFalse(comment.IsEffectivelyVisible, "The keyboard does not go there.");
+        Assert.IsTrue(comment.IsVisible, "This is for the app.");
+        Assert.AreEqual(editor.Lines.RowHeight, editor.Lines.GetTop(3), .01);
+        app.Run(() => editor.Unfold(1));
+        app.Turn();
+        Assert.IsTrue(comment.IsEffectivelyVisible);
+        Assert.AreEqual((3 * editor.Lines.RowHeight) + 40, editor.Lines.GetTop(3), .01);
+        app.Run(() => editor.Document = new TextDocument("other"));
+        app.Turn();
+        Assert.IsNull(comment.Parent);
+    }
+
     private sealed class RuledEditor(TextDocument document) : DocumentEditor(document)
     {
         public State<Color> Color { get; } = new(XenoAtom.Drawing.Colors.Red);

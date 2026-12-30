@@ -124,6 +124,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row) => DraftCompletionRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ComboRow> GetComboRow(ComboRow row) => DraftComboRow.Default;
 
     /// <inheritdoc/>

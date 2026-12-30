@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
@@ -229,6 +230,11 @@ internal sealed class EditorLines
         if (isHidden)
         {
             _heights.Insert(first, count, height: 0);
+            for (var place = FindLine(first); place < _lines.Count && _lines[place].Index < first + count;)
+            {
+                Free(_lines[place]);
+                _lines.RemoveAt(place);
+            }
         }
         else
         {
@@ -564,6 +570,24 @@ internal sealed class EditorLines
         Fill(line, index);
         _lines.Insert(place, line);
         return line;
+    }
+
+    /// <summary>Gets the glyphs of what an app says behind a line. They look as the text does, and are kept by the note.</summary>
+    public ReusableTextLayout GetLayoutOf(PlacedNote note)
+    {
+        if (note.LineLayout is var (style, made) && style == _look.Style)
+        {
+            return made;
+        }
+
+        var text = note.Note.LineText!;
+        using var buffer = new PooledBuffer<char>(text.Length);
+        text.CopyTo(buffer.Span);
+        ShowControls(buffer.Span);
+        var layout = note.LineLayout?.Layout ?? new ReusableTextLayout();
+        _look.Texts.Build(new TextParts(buffer.Span, _look.Style), _look.Texts.GetOptions(_look.Style, double.PositiveInfinity, new TextRules { Wrapping = TextWrapping.NoWrap }), layout);
+        note.LineLayout = (_look.Style, layout);
+        return layout;
     }
 
     /// <summary>Gets a part of a line with its glyphs.</summary>

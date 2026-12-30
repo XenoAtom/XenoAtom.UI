@@ -280,6 +280,20 @@ public abstract partial class DocumentEditor : Control
         Clamp(buffer.Span);
         SetCarets(buffer.Span, editor.CaretList.MainIndex, reveals: false);
         editor._takeBarOver?.Invoke(this);
+        if (ReferenceEquals(document, before) || TextLength == editor.TextLength)
+        {
+            _folds.TakeOver(editor._folds, TextLength);
+            HideLines();
+            TellFolds();
+
+            // The app can have made them again, and then they are at the places of the text it began with.
+            if (editor._notes is { } notes)
+            {
+                SetNotes("", default, default(ReadOnlySpan<TextChange>));
+                _notes!.TakeOver(notes);
+                TellNotes();
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -307,6 +321,9 @@ public abstract partial class DocumentEditor : Control
         semantics.Role = Role.TextBox;
         semantics.Value = TextNode.GetText(Root, start, end - start);
         semantics.Help = Placeholder;
+        DescribeNotes(ref semantics);
+        _ = CompletionsVersion;
+        semantics.ActiveItem = _completions?.CurrentRow;
         if (IsFocused)
         {
             var (from, to) = (Math.Clamp(main.Start, start, end), Math.Clamp(main.End, start, end));

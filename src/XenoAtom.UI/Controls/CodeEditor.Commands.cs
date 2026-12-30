@@ -33,16 +33,24 @@ public sealed partial class CodeEditor
         Add(new WordAccessor(static words => words.AddCaretBelow), KeyGesture.Primary(Key.Down, alt), () => AddCaretsBeside(isDown: true), isRepeatable: true, canExecute: null);
         Add(new WordAccessor(static words => words.SelectNextMatch), KeyGesture.Primary(Key.D), SelectNextMatch, isRepeatable: true, canExecute: null);
         Add(new WordAccessor(static words => words.SelectAllMatches), KeyGesture.Primary(Key.L, shift), SelectAllMatches, canExecute: null);
+        Add(new WordAccessor(static words => words.FoldLines), KeyGesture.Primary(Key.BracketLeft, isMac ? alt : shift), () => FoldAtCaret(isOpening: false), isRepeatable: true, canExecute: () => FoldFinder is not null);
+        Add(new WordAccessor(static words => words.UnfoldLines), KeyGesture.Primary(Key.BracketRight, isMac ? alt : shift), () => FoldAtCaret(isOpening: true), isRepeatable: true, canExecute: () => FoldFinder is not null);
+        Add(new WordAccessor(static words => words.FoldAll), new KeySequence(KeyGesture.Primary(Key.K), KeyGesture.Primary(Key.D0)), FoldAll, canExecute: () => FoldFinder is not null);
+        Add(new WordAccessor(static words => words.UnfoldAll), new KeySequence(KeyGesture.Primary(Key.K), KeyGesture.Primary(Key.J)), UnfoldAll, canExecute: () => FoldFinder is not null);
+        Add(new WordAccessor(static words => words.ShowCompletions), new KeyGesture(Key.Space, KeyModifiers.Control), ShowCompletions, canExecute: () => CanEdit && Completer is not null);
+        Add(new WordAccessor(static words => words.ShowHint), new KeySequence(KeyGesture.Primary(Key.K), KeyGesture.Primary(Key.I)), ShowHint, canExecute: null);
+        Add(new WordAccessor(static words => words.GoToNextNote), new KeyGesture(Key.F8), GoToNextNote, isRepeatable: true, canExecute: null);
+        Add(new WordAccessor(static words => words.GoToPreviousNote), new KeyGesture(Key.F8, shift), GoToPreviousNote, isRepeatable: true, canExecute: null);
         Add(new WordAccessor(static words => words.GoToBracket), KeyGesture.Primary(Key.Backslash, shift), GoToBracket, canExecute: null);
     }
 
     private void Add(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false) => Add(word, keys, execute, isRepeatable, () => CanEdit);
 
     /// <summary>Adds a command for the text. While somebody writes in the bar for a search, it is off, and its keys do nothing.</summary>
-    private void Add(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
+    private void Add(WordAccessor word, KeySequence keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
         => AddForAll(word, keys, execute, isRepeatable, canExecute is null ? () => !IsCornerUsed : () => !IsCornerUsed && canExecute());
 
-    private void AddForAll(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
+    private void AddForAll(WordAccessor word, KeySequence keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
     {
         var command = new Command("", execute) { Gesture = keys, IsDefault = true, IsRepeatable = isRepeatable, CanExecute = canExecute };
         command.Bind.Text.BindTo(word.For(this));

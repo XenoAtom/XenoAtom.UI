@@ -164,7 +164,7 @@ public sealed class EditorColorsTests
             foreach (var kind in Enum.GetValues<TextColorKind>())
             {
                 var ink = TimbreEditorPart.Default.GetTextColor(kind) is { IsInherited: false } color ? theme[color] : theme[ThemeColor.Ink];
-                foreach (var (name, ground) in new[] { ("the plate", plate), ("a selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: true)), ("a quiet selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: false)), ("a match", theme[ThemeColor.CautionSoft]) })
+                foreach (var (name, ground) in new[] { ("the plate", plate), ("a selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: true)), ("a quiet selection", TimbreEditorPart.GetSelectionColor(theme, isUsed: false)), ("a match", theme[ThemeColor.CautionSoft]), ("the line where a program stands", TimbreEditorPart.GetActiveLineColor(theme)) })
                 {
                     var contrast = ThemeColors.GetContrast(ink, ContrastTests.Over(ground, plate));
                     if (contrast < 4.5)

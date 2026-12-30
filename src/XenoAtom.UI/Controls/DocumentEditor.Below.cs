@@ -1,0 +1,164 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.InteropServices;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Controls;
+
+// What an app puts between two lines.
+public abstract partial class DocumentEditor
+{
+    private readonly List<LineVisual> _lineVisuals = [];
+
+    internal ReadOnlySpan<LineVisual> LineVisuals => CollectionsMarshal.AsSpan(_lineVisuals);
+
+    /// <summary>
+    /// Puts a visual below a line, such as a comment of a review. The lines after it move down as far as it is high. It is as wide as the view, does not go to the side with the text, and is no part of
+    /// the document. It goes with its line while somebody writes, and is not seen while the line is folded.
+    /// </summary>
+    /// <param name="line">The number of the line. The first one is 1.</param>
+    /// <param name="visual">The visual. Several below one line stand below each other.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="line"/> is not a line of the text.</exception>
+    /// <exception cref="InvalidOperationException">The visual is somewhere else already, or the calling thread is not the UI thread.</exception>
+    public void AddBelowLine(int line, Visual visual)
+    {
+        ArgumentNullException.ThrowIfNull(visual);
+        Sync();
+        ArgumentOutOfRangeException.ThrowIfLessThan(line, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(line, TextNode.GetLineCount(Root));
+        var item = new LineVisual(visual) { Position = TextNode.GetLine(Root, line - 1).Start };
+        Surface.AddBelow(item.Holder);
+        _lineVisuals.Add(item);
+        Lines.GetSpaceBelow = GetSpaceBelow;
+        Surface.Invalidate();
+    }
+
+    /// <summary>Takes away what <see cref="AddBelowLine"/> has added. Another document has none of them.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <returns>Whether it was here.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public bool RemoveBelowLine(Visual visual)
+    {
+        Sync();
+        var index = _lineVisuals.FindIndex(item => ReferenceEquals(item.Content, visual));
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var item = _lineVisuals[index];
+        var line = Lines.GetLineIndex(item.Position);
+        _lineVisuals.RemoveAt(index);
+        Surface.RemoveBelow(item.Holder);
+        item.Holder.Release();
+        KeepPlace();
+        Lines.Invalidate(line, 1);
+        Surface.Invalidate();
+        return true;
+    }
+
+    /// <summary>Gets the height of all that stands below a line.</summary>
+    private double GetSpaceBelow(int line)
+    {
+        var space = 0.0;
+        foreach (var item in LineVisuals)
+        {
+            space += Lines.GetLineIndex(item.Position) == line ? item.Height : 0;
+        }
+
+        return space;
+    }
+
+    /// <summary>Gets where something below a line is, in the text. It is called when the lines have their places.</summary>
+    internal double GetTopOf(LineVisual visual)
+    {
+        var line = Lines.GetLineIndex(visual.Position);
+        var place = Lines.GetTop(line) + Lines.GetHeight(line);
+        var isAfter = false;
+        foreach (var item in LineVisuals)
+        {
+            isAfter |= ReferenceEquals(item, visual);
+            place -= isAfter && Lines.GetLineIndex(item.Position) == line ? item.Height : 0;
+        }
+
+        return place;
+    }
+
+    /// <summary>The layout has measured what stands below the lines. When it has another height than before, the lines get other places.</summary>
+    internal void SettleLineVisuals()
+    {
+        foreach (var item in LineVisuals)
+        {
+            if (!item.Holder.IsVisible || item.Height == item.MeasuredHeight)
+            {
+                continue;
+            }
+
+            KeepPlace();
+            item.Height = item.MeasuredHeight;
+            Lines.Invalidate(Lines.GetLineIndex(item.Position), 1);
+            Surface.Invalidate();
+        }
+    }
+
+    private void MoveLineVisuals(ReadOnlySpan<TextChange> changes)
+    {
+        foreach (var item in LineVisuals)
+        {
+            foreach (ref readonly var change in changes)
+            {
+                item.Position = change.Move(item.Position, staysBefore: false);
+            }
+        }
+    }
+
+    /// <summary>Hides what stands below a line that is folded.</summary>
+    private void UpdateLineVisuals()
+    {
+        foreach (var item in LineVisuals)
+        {
+            item.Holder.IsVisible = !Lines.IsHidden(Lines.GetLineIndex(item.Position));
+        }
+    }
+
+    private void ForgetLineVisuals()
+    {
+        foreach (var item in LineVisuals)
+        {
+            Surface.RemoveBelow(item.Holder);
+            item.Holder.Release();
+        }
+
+        _lineVisuals.Clear();
+    }
+}
+
+/// <summary>Something below a line of an editor.</summary>
+internal sealed class LineVisual(Visual content)
+{
+    public Visual Content => content;
+
+    /// <summary>Gets what holds it. It is hidden while the line is folded, so that the visibility of the visual itself stays a thing of the app.</summary>
+    public LineVisualHolder Holder { get; } = new(content);
+
+    /// <summary>Gets or sets a place in its line.</summary>
+    public int Position { get; set; }
+
+    /// <summary>Gets or sets the height for which the lines have made room.</summary>
+    public double Height { get; set; }
+
+    /// <summary>Gets or sets the height that the layout has found.</summary>
+    public double MeasuredHeight { get; set; }
+}
+
+/// <summary>Holds the visual of a <see cref="LineVisual"/>.</summary>
+internal sealed class LineVisualHolder : Visual
+{
+    public LineVisualHolder(Visual content) => SetOnlyChild(content);
+
+    /// <summary>Lets the visual go, so that the app can put it somewhere else.</summary>
+    public void Release() => SetOnlyChild(null);
+}

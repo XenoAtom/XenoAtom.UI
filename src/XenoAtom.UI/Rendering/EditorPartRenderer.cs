@@ -46,6 +46,30 @@ public abstract class EditorPartRenderer : ControlRenderer<EditorPart>
     /// <param name="kind">What it says. A renderer that does not know a kind draws nothing.</param>
     protected internal abstract void DrawMark(EditorPart control, DrawContext context, RectF64 place, EditorMarkKind kind);
 
+    /// <summary>Draws the line below a part of the text with a problem.</summary>
+    /// <param name="control">The part.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the text, as high as the row.</param>
+    /// <param name="kind">What it says: <see cref="EditorNoteKind.Error"/>, <see cref="EditorNoteKind.Warning"/> or <see cref="EditorNoteKind.Information"/>.</param>
+    protected internal abstract void DrawWave(EditorPart control, DrawContext context, RectF64 place, EditorNoteKind kind);
+
+    /// <summary>Draws the mark at the end of a line that is still seen while those below it are folded. A press on it shows them again.</summary>
+    /// <param name="control">The part.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the mark, as high as the row.</param>
+    protected internal abstract void DrawFoldMark(EditorPart control, DrawContext context, RectF64 place);
+
+    /// <summary>Draws the ground of a line with an <see cref="EditorNoteKind.Current"/>.</summary>
+    /// <param name="control">The part.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the line, from one side of the editor to the other.</param>
+    protected internal abstract void DrawActiveLine(EditorPart control, DrawContext context, RectF64 place);
+
+    /// <summary>Gets the color of the text that an app puts behind the end of a line.</summary>
+    /// <param name="kind">What the note says.</param>
+    /// <returns>The color.</returns>
+    protected internal virtual ThemeColor GetLineTextColor(EditorNoteKind kind) => ThemeColor.InkFaint;
+
     /// <summary>Draws what is seen while there is no text.</summary>
     /// <param name="control">The part.</param>
     /// <param name="context">What it draws with.</param>

@@ -76,6 +76,40 @@ public class TimbreEditorPart : EditorPartRenderer
     };
 
     /// <inheritdoc/>
+    protected internal override void DrawWave(EditorPart control, DrawContext context, RectF64 place, EditorNoteKind kind) => WaveShape.Draw(context, place, EditorNoteLook.GetColor(kind));
+
+    /// <inheritdoc/>
+    /// <remarks>Three points on a small plate, as a button with more behind it.</remarks>
+    protected internal override void DrawFoldMark(EditorPart control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var plate = place.Deflate(new InsetsF64(0, 3));
+        context.Fill(plate, 3, ThemeColor.Hover);
+        context.Outline(plate, 3, 1, ThemeColor.Line);
+        var (x, y) = (Math.Round(plate.Center.X) - 1, Math.Round(plate.Center.Y) - 1);
+        for (var i = -1; i <= 1; i++)
+        {
+            context.Fill(RectF64.FromSize(x + (i * 4), y, 2, 2), control.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>It is ember, because the machine stands there.</remarks>
+    protected internal override void DrawActiveLine(EditorPart control, DrawContext context, RectF64 place) => context.Fill(place, new ThemeColor(GetActiveLineColor(context.Theme)));
+
+    /// <summary>Gets the ground of the line where a program stands. All colors of code are readable on it.</summary>
+    internal static Color GetActiveLineColor(Theme theme) => theme.Mode == ThemeMode.HighContrast ? theme[ThemeColor.SignalSoft] : theme[ThemeColor.SignalSoft].WithAlpha(.7f);
+
+    /// <inheritdoc/>
+    /// <remarks>An error is red, because its text is short and has to be seen. All else is as quiet as a comment.</remarks>
+    protected internal override ThemeColor GetLineTextColor(EditorNoteKind kind) => kind switch
+    {
+        EditorNoteKind.Error => ThemeColor.FaultInk,
+        EditorNoteKind.Warning => ThemeColor.CautionInk,
+        _ => ThemeColor.InkFaint,
+    };
+
+    /// <inheritdoc/>
     protected internal override void DrawPlaceholder(EditorPart control, DrawContext context, string text, PointF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);

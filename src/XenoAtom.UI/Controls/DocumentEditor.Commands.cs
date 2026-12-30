@@ -108,6 +108,8 @@ public abstract partial class DocumentEditor : IEditTarget
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
+        _hint?.Close();
+        _completions?.Close();
         if (_menu is null)
         {
             DropPastes();
@@ -121,6 +123,9 @@ public abstract partial class DocumentEditor : IEditTarget
         Colors.Stop();
         _matches?.Stop();
         _searchJob?.Cancel();
+        EndFolds();
+        _hint?.Close();
+        _completions?.Close();
         _menu?.Close();
         DropPastes();
     }

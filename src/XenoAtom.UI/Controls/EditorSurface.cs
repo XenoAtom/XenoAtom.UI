@@ -66,6 +66,11 @@ internal sealed partial class EditorSurface : Visual
 
     public void RemoveMargin(EditorMargin margin) => RemoveChild(margin);
 
+    /// <summary>Adds what stands between two lines. It is above the text and below nothing.</summary>
+    public void AddBelow(Visual visual) => AddChild(visual);
+
+    public void RemoveBelow(Visual visual) => RemoveChild(visual);
+
     /// <summary>Finds the lines again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
 
@@ -92,6 +97,15 @@ internal sealed partial class EditorSurface : Visual
         viewer.NeededWidth = places.Width > 0 ? context.RoundUp(new SizeF64(needed, 0)).Width : 0;
         var height = places.Height + padding.Top + padding.Bottom;
         viewer.KnownHeight = height;
+        if (!_owner.LineVisuals.IsEmpty)
+        {
+            var room = Math.Max(0, (double.IsPositiveInfinity(context.Constraints.MaxWidth) ? needed : context.Constraints.MaxWidth) - places.MarginWidth);
+            foreach (var item in _owner.LineVisuals)
+            {
+                item.MeasuredHeight = context.RoundUp(new SizeF64(0, context.Measure(item.Holder, new LayoutConstraints(room, double.PositiveInfinity)).Natural.Height)).Height;
+            }
+        }
+
         return new SizeHints { Natural = new SizeF64(double.IsPositiveInfinity(context.Constraints.MaxWidth) ? needed : context.Constraints.MaxWidth, height), ShrinkX = 1 };
     }
 
@@ -127,6 +141,13 @@ internal sealed partial class EditorSurface : Visual
             x += margin.ShownWidth;
         }
 
+        foreach (var item in _owner.LineVisuals)
+        {
+            var place = item.Holder.IsVisible ? RectF64.FromSize(places.MarginWidth, padding.Top + _owner.GetTopOf(item), Math.Max(0, bounds.Width - places.MarginWidth), item.Height) : default;
+            context.Arrange(item.Holder, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        _owner.SettleLineVisuals();
         _owner.Settle(bounds.Height);
         _owner.ScrollPart.MadeRows = last <= first ? default : (places.IsAtStart ? 0 : first, places.IsAtEnd ? double.PositiveInfinity : last);
     }

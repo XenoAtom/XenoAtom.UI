@@ -9,35 +9,92 @@ using XenoAtom.UI.Text;
 
 namespace Gallery.Samples;
 
-/// <summary>A script that somebody changes, with the place of the caret and what is not saved yet.</summary>
+/// <summary>A script that somebody changes, with what a compiler would say about it. Write a letter for the list of names, and press at the side for a bookmark.</summary>
 internal static class CodeEditorSample
 {
-    public static Visual Create()
-    {
-        var script = new TextDocument("""
-            // Copies the samples of last night, and says how many there were.
-            var folder = new DirectoryInfo("samples/2026-12-30");
-            var count = 0;
-            foreach (var file in folder.EnumerateFiles("*.wav"))
+    private const string Code = """
+        // Copies the samples of last night, and says how many there were.
+        var folder = new DirectoryInfo("samples/2026-12-30");
+        var count = 0;
+        foreach (var file in folder.EnumerateFiles("*.wav"))
+        {
+            if (file.Length < 1024)
             {
-                if (file.Length < 1024)
-                {
-                    continue;
-                }
-
-                file.CopyTo(Path.Combine("archive", file.Name));
-                count++;
+                continue;
             }
 
-            Console.WriteLine($"{count} samples");
-            """);
-        var editor = new CodeEditor(script) { Name = "Script", Height = 240, Colorizer = CSharpColorizer.Default, LineComment = "//" };
+            file.CopyTo(Path.Combine(archive, file.Name));
+            count++;
+        }
+
+        Console.WriteLine($"{count} samples");
+        """;
+
+    public static Visual Create()
+    {
+        var script = new TextDocument(Code);
+        var editor = new CodeEditor(script)
+        {
+            Name = "Script",
+            Height = 300,
+            Colorizer = CSharpColorizer.Default,
+            LineComment = "//",
+            FoldFinder = IndentFoldFinder.Default,
+            Completer = new ScriptCompleter(),
+        };
+
+        // The notes go with the text, so each one stays at its word while somebody writes.
+        editor.SetNotes("compiler",
+        [
+            new EditorNote(Code.IndexOf("archive", StringComparison.Ordinal), 7, EditorNoteKind.Error) { Text = "The name 'archive' does not exist here.", LineText = "'archive' does not exist" },
+            new EditorNote(Code.IndexOf("1024", StringComparison.Ordinal), 4, EditorNoteKind.Information) { Text = "Give this number a name." },
+        ]);
+        editor.SetNotes("git", [new EditorNote(Code.IndexOf("    if", StringComparison.Ordinal), 60, EditorNoteKind.Added)]);
+        AddBookmarks(editor, script);
         return new VStack(
             new Plate(editor) { Padding = default },
             new WrapStack(
                 new Button("Save").IsEnabled(() => script.IsModified).Click(script.MarkSaved),
                 new Button("Undo").IsEnabled(() => script.CanUndo).Click(() => script.Undo()),
-                new TextBlock(() => $"Line {editor.Line}, column {editor.Column}") { VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock(() => script.IsModified ? "Not saved" : "Saved") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+                new Button("Next problem").Click(() =>
+                {
+                    editor.Focus();
+                    editor.GoToNextNote();
+                }),
+                new TextBlock(() => $"Line {editor.Line}, column {editor.Column}") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
+
+    /// <summary>Puts a bookmark where somebody presses beside a line.</summary>
+    private static void AddBookmarks(CodeEditor editor, TextDocument script)
+    {
+        var isSet = false;
+        editor.SignPressed += (_, e) =>
+        {
+            isSet = !isSet;
+            editor.SetNotes("bookmark", isSet ? [new EditorNote(script.GetLine(e.Value - 1).Start, 0, EditorNoteKind.Bookmark)] : []);
+            e.IsHandled = true;
+        };
+    }
+
+    /// <summary>Knows some names. One for a language would ask its compiler.</summary>
+    private sealed class ScriptCompleter : ITextCompleter
+    {
+        private static readonly TextCompletion[] s_names =
+        [
+            new("count") { Detail = "int" },
+            new("file") { Detail = "FileInfo" },
+            new("folder") { Detail = "DirectoryInfo" },
+            new("Console") { Detail = "class" },
+            new("Path") { Detail = "class" },
+            new("CopyTo") { NewText = "CopyTo()", CaretOffset = 7, Detail = "FileInfo" },
+            new("EnumerateFiles") { NewText = "EnumerateFiles()", CaretOffset = 15, Detail = "IEnumerable<FileInfo>" },
+            new("WriteLine") { NewText = "WriteLine()", CaretOffset = 10, Detail = "void" },
+            new("foreach"),
+            new("continue"),
+        ];
+
+        public bool IsTrigger(char character) => character == '.';
+
+        public ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken) => new(s_names);
     }
 }

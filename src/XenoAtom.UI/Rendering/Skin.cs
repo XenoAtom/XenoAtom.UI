@@ -255,6 +255,21 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<EditorNumbers> GetEditorNumbers(EditorNumbers numbers) => TimbreEditorNumbers.Default;
 
+    /// <summary>Gets what draws a row in the list of an editor with what can stand at the caret.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row) => TimbreCompletionRow.Default;
+
+    /// <summary>Gets what draws the marks in an editor for what can be folded.</summary>
+    /// <param name="folding">The marks.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<EditorFolding> GetEditorFolding(EditorFolding folding) => TimbreEditorFolding.Default;
+
+    /// <summary>Gets what draws the signs before the lines in an editor, such as the one of an error.</summary>
+    /// <param name="signs">The signs.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<EditorSigns> GetEditorSigns(EditorSigns signs) => TimbreEditorSigns.Default;
+
     /// <summary>Gets what draws the title of a window whose frame the application draws.</summary>
     /// <param name="bar">The title.</param>
     /// <returns>The renderer.</returns>

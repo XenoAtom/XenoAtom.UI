@@ -17,6 +17,14 @@ public abstract partial class DocumentEditor
     internal void DrawBack(EditorPart part, DrawContext context, EditorPartRenderer renderer)
     {
         _ = CaretsVersion;
+        foreach (var note in Notes)
+        {
+            if (note.Note.Kind == EditorNoteKind.Current && Lines.GetLineIndex(note.Start) is var active && TryGetGround(context, active, out var ground))
+            {
+                renderer.DrawActiveLine(part, context, ground);
+            }
+        }
+
         var main = CaretList.Main;
         if (!IsCode || CaretList.HasSelection || !IsEffectivelyEnabled)
         {
@@ -24,13 +32,23 @@ public abstract partial class DocumentEditor
         }
 
         // Only the line in which somebody writes: with a selection this is not one line.
-        var line = Lines.GetLineIndex(main.Caret.Index);
-        var shown = Lines.Shown;
-        if (shown is [var first, ..] && line >= first.Index && line <= shown[^1].Index && !Lines.IsHidden(line))
+        if (TryGetGround(context, Lines.GetLineIndex(main.Caret.Index), out var place))
         {
-            var top = Lines.GetTop(line) - Surface.Bind.Places.Peek().Origin.Y;
-            renderer.DrawCurrentLine(part, context, RectF64.FromSize(0, top, context.Bounds.Width, Lines.GetHeight(line)), IsFocused);
+            renderer.DrawCurrentLine(part, context, place, IsFocused);
         }
+    }
+
+    /// <summary>Gets the place of a line from one side to the other, when it is one of those that are shown.</summary>
+    private bool TryGetGround(DrawContext context, int line, out RectF64 place)
+    {
+        place = default;
+        if (Lines.Shown is not [var first, ..] shown || line < first.Index || line > shown[^1].Index || Lines.IsHidden(line))
+        {
+            return false;
+        }
+
+        place = RectF64.FromSize(0, Lines.GetTop(line) - Surface.Bind.Places.Peek().Origin.Y, context.Bounds.Width, Lines.GetHeight(line) - (_lineVisuals.Count > 0 ? GetSpaceBelow(line) : 0));
+        return true;
     }
 
     /// <summary>Finds the two brackets at the main caret, for those that know what a bracket is.</summary>
