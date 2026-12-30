@@ -28,7 +28,7 @@ internal static class AgentsView
             new TextBlock(() => entry.Value.Agent.Name) { Kind = TextKind.LabelStrong, Wrapping = Drawing.Text.TextWrapping.NoWrap, Trimming = TextTrimming.End },
             new TextBlock("A person uses it") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }.IsVisible(() => entry.Value.Agent.IsPerson),
             new TextBlock("Has done nothing yet") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }.IsVisible(() => entry.Value is { Agent.IsPerson: false, Steps.Count: 0 }),
-            new ForEach<AgentStep, long>(() => entry.Value.Steps.Reverse().Take(MostSteps), static step => step.Start, step => CreateStep(session, step))) { Spacing = 2 }.Grow(1))
+            new ForEach<AgentStep, long>(() => entry.Value.Steps.Reverse().DistinctBy(static step => step.Start).Take(MostSteps), static step => step.Start, step => CreateStep(session, step))) { Spacing = 2 }.Grow(1))
     { Spacing = 9, HorizontalAlignment = HorizontalAlignment.Stretch };
 
     private static HStack CreateStep(InspectorSession session, State<AgentStep> step) => new(

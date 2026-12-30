@@ -1,0 +1,131 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 1200 × 752"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 47 items
+    ScrollArea
+      TreeItem "Window System", 1 of 1, level 1 (Expanded)
+      TreeItem "PartFrame", 1 of 2, level 2 (Collapsed)
+      TreeItem "DockLayout", 2 of 2, level 2 (Expanded)
+      TreeItem "Plate", 1 of 4, level 3 (Collapsed)
+      TreeItem "Plate", 2 of 4, level 3 (Collapsed)
+      TreeItem "If", 3 of 4, level 3 (Collapsed)
+      TreeItem "DockLayout", 4 of 4, level 3 (Expanded)
+      TreeItem "If", 1 of 2, level 4 (Collapsed)
+      TreeItem "Plate", 2 of 2, level 4 (Expanded)
+      TreeItem "ZStack", 1 of 1, level 5 (Expanded)
+      TreeItem "If", 1 of 5, level 6
+      TreeItem "If", 2 of 5, level 6 (Expanded)
+      TreeItem "DockLayout", 1 of 1, level 7 (Expanded)
+      TreeItem "DockLayout", 1 of 2, level 8 (Collapsed)
+      TreeItem "DataGrid Services", 2 of 2, level 8 (Expanded)
+      TreeItem "ScrollViewer", 1 of 3, level 9 (Expanded)
+      TreeItem "ItemRows", 1 of 3, level 10 (Expanded)
+      TreeItem "DataGridRow melody.display, Running, 0.8, 14.2, 4 d 07 h", 1 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.audio, Running, 1.4, 11.1, 4 d 06 h", 2 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.network, Running, 1.2, 26.5, 4 d 06 h", 3 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.packages, Running, 0.8, 22.6, 4 d 06 h", 4 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.input, Running, 0.8, 9.4, 4 d 06 h", 5 of 23, level 11 (Selected, Collapsed)
+      TreeItem "DataGridRow melody.time, Running, 0.8, 7.9, 4 d 06 h", 6 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.bluetooth, Stopped, –", 7 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.printing, Failed, –", 8 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.session, Running, 1.4, 12.4, 4 d 06 h", 9 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.search, Running, 1.1, 18.6, 4 d 06 h", 10 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.clipboard, Running, 0.4, 6.0, 4 d 06 h", 11 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.power, Running, 0.4, 5.7, 4 d 06 h", 12 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.sensors, Running, 0.8, 7.2, 4 d 06 h", 13 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow melody.files, Running, 0.8, 15.5, 4 d 06 h", 14 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.08, Running, 0.1, 6.0, 4 d 06 h", 15 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.01, Running, 0.1, 2.0, 4 d 06 h", 16 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.02, Running, 0.1, 4.0, 4 d 06 h", 17 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.03, Running, 0.1, 6.0, 4 d 06 h", 18 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.04, Running, 0.0, 2.9, 4 d 06 h", 19 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.05, Running, 0.0, 4.9, 4 d 06 h", 20 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.06, Running, 0.1, 2.0, 4 d 06 h", 21 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.07, Running, 0.2, 4.1, 4 d 06 h", 22 of 23, level 11 (Collapsed)
+      TreeItem "DataGridRow driver.09, Running, 0.1, 3.0, 4 d 06 h", 23 of 23, level 11 (Collapsed)
+      ScrollBar = 0 in 0..580
+  Text "DataGridRow"
+  Text "Items, 724 × 28 at 198, 229"
+  Navigation "Way to the node"
+    Link "Window"
+    Button "More"
+    Link "ScrollViewer"
+    Link "ItemRows"
+    Link "DataGridRow" (Selected)
+  Group
+    TabList
+      Tab "Properties", 1 of 4 (Selected)
+      Tab "Layout", 2 of 4
+      Tab "Why", 3 of 4
+    TabPanel "Properties"
+      Text "1 set"
+      Text "23 by default"
+      Group
+        SearchBox = "" help "Search"
+        ScrollArea
+          Group "Set"
+            Button "Set" (Expanded)
+            ComboBox "HorizontalAlignment" = "Stretch" (Collapsed)
+            Button "Reset HorizontalAlignment"
+          Group "By default"
+            Button "By default" (Expanded)
+            TextBox "Name" = "" help "Not set"
+            ComboBox "IsEnabled" = "True" (Collapsed)
+            Text "False" help "This value cannot be changed here."
+            Text "False" help "This value cannot be changed here."
+            TextBox "Margin" = "0, 0, 0, 0"
+            ComboBox "VerticalAlignment" = "Auto" (Collapsed)
+            TextBox "Width" = "" help "Not set"
+            TextBox "Height" = "" help "Not set"
+            TextBox "MinWidth" = "0"
+            TextBox "MaxWidth" = "Infinity"
+            TextBox "MinHeight" = "0"
+            TextBox "MaxHeight" = "Infinity"
+            TextBox "Grow" = "" help "Not set"
+            TextBox "Shrink" = "" help "Not set"
+            ComboBox "IsVisible" = "True" (Collapsed)
+            ComboBox "ClipToBounds" = "False" (Collapsed)
+            ComboBox "FlowDirection" = "Inherited" (Collapsed)
+            Text "False" help "This value cannot be changed here."
+            Text "724, 28" help "This value cannot be changed here."
+            Text "4, 116" help "This value cannot be changed here."
+            Text "4" help "This value cannot be changed here."
+            Text "True" help "This value cannot be changed here."
+            Text "True" help "This value cannot be changed here."
+          Splitter "Resize" = 0.4162642369020502 in 0.1478359908883827..0.8701594533029613
+          ScrollBar = 0 in 0..255
+  Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.8365384615384616
+  Text "Window 1, 1200 × 752"
+  Switch "Agents" = on (Focused) help "Shows the pointers of the agents in the picture"
+  ScrollArea
+    Text "Connected"
+    Text "Claude: the services"
+    Text "click"
+    Link "181" help "Shows it in the tree"
+    Text "fill"
+    Link "128" help "Shows it in the tree"
+    Text "Codex: the charts"
+    Text "hover"
+    Link "100" help "Shows it in the tree"
+  Image "Picture of the window"
+  Splitter "Resize" = 0.5600268276324615 in 0.3145539906103286..0.9450033534540577

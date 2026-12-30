@@ -161,9 +161,13 @@ internal sealed class AgentDesk : WindowTool
     /// <summary>Writes down what an agent begins to do.</summary>
     public AgentAct BeginAct(Agent agent, string what, string? node, string window)
     {
-        var act = new AgentAct(what, node, window, Now, End: null);
+        AgentAct act;
         lock (_lock)
         {
+            // Who reads them knows an act by its start, also when the clock stands still in a test.
+            var now = Now;
+            var least = agent.Acts is [.., var last] ? last.Start + TimeSpan.FromMicroseconds(1) : now;
+            act = new AgentAct(what, node, window, now > least ? now : least, End: null);
             if (agent.Acts.Count == Agent.MaxActs)
             {
                 agent.Acts.RemoveAt(0);
@@ -183,7 +187,7 @@ internal sealed class AgentDesk : WindowTool
         {
             if (agent.Acts.IndexOf(act) is >= 0 and var index)
             {
-                agent.Acts[index] = act with { End = Now };
+                agent.Acts[index] = act with { End = Now is var now && now > act.Start ? now : act.Start };
             }
         }
 

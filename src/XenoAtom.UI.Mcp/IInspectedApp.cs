@@ -168,7 +168,7 @@ public sealed record AgentInfo(int Number, string Name, string Color, string Col
 /// <param name="What">What it was, such as <c>press</c>. It never has a text that was written.</param>
 /// <param name="Window">The window.</param>
 /// <param name="Node">The node, or <see langword="null"/>.</param>
-/// <param name="Start">When it began.</param>
+/// <param name="Start">When it began. No other step of the same reader has this time.</param>
 /// <param name="End">When it ended, or <see langword="null"/> while it goes on.</param>
 public sealed record AgentStep(string What, string Window, string? Node, long Start, long? End);
 

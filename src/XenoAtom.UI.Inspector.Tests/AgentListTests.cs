@@ -68,7 +68,11 @@ public class AgentListTests
         Ask(bench, claude.InputAsync(new InputRequest(InputKind.Click, "#save")));
         Ask(bench, codex.ActAsync(new ActRequest("#code", "SetValue", "hunter2")));
         bench.WaitUntil(() => bench.Session.Agents is { Connected.Count: 2, Work.Count: 2 } agents && agents.Work.All(static work => work.Step.End is not null) && agents.Connected.All(static entry => entry.Steps is [{ End: not null }]) && bench.HasRow("TextBlock #price 39"));
-        if (width < 1000)
+        if (width > 1000)
+        {
+            bench.WaitForPicture(app);
+        }
+        else
         {
             bench.App.Find(Role.Button, "Who is connected").Click();
         }
