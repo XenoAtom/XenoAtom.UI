@@ -47,4 +47,8 @@ internal sealed record Example(string Title, string? Text, Func<Visual> Create);
 /// <summary>The control that the person can try, and what can be changed on it.</summary>
 /// <param name="Control">The control.</param>
 /// <param name="Knobs">What can be changed.</param>
-internal sealed record Stage(Visual Control, params Knob[] Knobs);
+internal sealed record Stage(Visual Control, params Knob[] Knobs)
+{
+    /// <summary>Gets whether the control takes the whole width, such as a list. Otherwise it stands in the middle.</summary>
+    public bool FillsWidth { get; init; }
+}
