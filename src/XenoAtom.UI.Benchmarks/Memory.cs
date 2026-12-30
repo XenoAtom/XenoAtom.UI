@@ -66,6 +66,7 @@ internal static class Memory
         ("`StatusBar` with a text", static () => new StatusBar("Stop")),
         ("`Switch`", static () => new Switch("Stop")),
         ("`TabView` with 3 tabs", static () => new TabView(new Tab("One", static () => new Box()), new Tab("Two", static () => new Box()), new Tab("Three", static () => new Box())) { Height = 60 }),
+        ("`TextArea`", static () => new TextArea()),
         ("`TextBox`", static () => new TextBox()),
         ("`TitleBar`", static () => new TitleBar()),
         ("`ToggleButton`", static () => new ToggleButton("Stop")),
