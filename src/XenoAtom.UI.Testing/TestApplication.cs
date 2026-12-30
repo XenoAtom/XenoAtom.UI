@@ -139,6 +139,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     internal TestPlatform Platform => _platform;
 
+    /// <summary>Gets when the next timer runs, or <see langword="null"/> when there is none.</summary>
+    internal TimeSpan? NextTimer => _clock.NextTimer;
+
     /// <summary>Gets or sets whether the test goes on while the window thread still works, to find races. What looks at a window waits for its thread.</summary>
     internal bool IsRestless
     {
