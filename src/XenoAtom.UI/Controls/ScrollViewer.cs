@@ -124,7 +124,7 @@ public sealed partial class ScrollViewer : Control
     internal double Step => LinesInStep * Scope!.Sizes.GetText(TextKind.Body).LineHeight;
 
     /// <summary>
-    /// Gets whether the keys are for the control around it, which moves a choice with them. The content follows the choice.
+    /// Gets whether the keys are for the control around it, which moves a choice with them. The content follows the choice, and that control has the keyboard.
     /// </summary>
     internal bool LeavesKeys { get; init; }
 
@@ -375,7 +375,7 @@ public sealed partial class ScrollViewer : Control
         }
 
         var old = Bind.Offset.Peek();
-        ScrollBy(x, y, Motion.Eighth);
+        ScrollBy(x, y, GetControlMotion(Motion.Eighth));
         return Bind.Offset.Peek() != old;
     }
 

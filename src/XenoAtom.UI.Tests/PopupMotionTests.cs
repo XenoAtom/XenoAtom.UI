@@ -157,7 +157,7 @@ public sealed class PopupMotionTests
     }
 
     private static TestApplication Show(Visual content)
-        => new(() => new Window("Test") { Width = 200, Height = 150, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch } }, scale: 1);
+        => new(() => new Window("Test") { Width = 200, Height = 150, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch } }.WithAnimatedControls(), scale: 1);
 
     private static void Wheel(TestApplication app, Visual at, double steps)
     {

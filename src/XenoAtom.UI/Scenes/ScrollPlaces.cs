@@ -137,7 +137,7 @@ internal sealed class ScrollPlaces
         place.IsElastic &= scroll.Max.X >= place.Max.X && scroll.Max.Y >= place.Max.Y;
         place.Max = scroll.Max;
         var (isHeld, isMoving, rest) = (place.IsHeld && scroll.IsEnabled, place.IsMoving(last), GetRest(place, scroll));
-        var (target, duration) = (rest, isMoving || isHeld != place.IsHeld ? scroll.StepDuration : TimeSpan.Zero);
+        var (target, duration) = (rest, isMoving || isHeld != place.IsHeld ? scroll.ReturnDuration : TimeSpan.Zero);
         var isWritten = place.Version != scroll.Version;
         if (isWritten)
         {
@@ -155,7 +155,7 @@ internal sealed class ScrollPlaces
             // The hand holds it where it is, with the new ends.
             Move(ref place, scroll, default, isElastic: true);
         }
-        else if (isWritten || target != place.Target || (isMoving && scroll.StepDuration == TimeSpan.Zero))
+        else if (isWritten || target != place.Target || (isMoving && scroll.ReturnDuration == TimeSpan.Zero))
         {
             // A finger that is still there goes on from the new place.
             Go(ref place, scroll, target, duration, last, earliest);
@@ -276,7 +276,7 @@ internal sealed class ScrollPlaces
             raw = Math.Clamp(raw, 0, max);
             axis.Raw = raw;
             var to = Round(raw, scroll, max);
-            var duration = isAtEnd || velocity == 0 ? scroll.StepDuration * 2 : TimeSpan.FromSeconds(Math.Tau * glideTime);
+            var duration = isAtEnd || velocity == 0 ? scroll.ReturnDuration * 2 : TimeSpan.FromSeconds(Math.Tau * glideTime);
             axis.IsNew = true;
             axis.Curve = from == to && velocity == 0 ? MotionCurve.Rest(to) : MotionCurve.Spring(from, to, velocity, start, duration, 0, (isAtEnd ? Tolerance : .5) / scroll.Scale);
         }

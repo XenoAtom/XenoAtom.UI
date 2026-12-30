@@ -27,9 +27,9 @@ public sealed class ExploreControlsTests
     [TestMethod]
     [DynamicData(nameof(Seeds))]
     public void EveryControl_IsRightAfterEachAction(int seed)
-        => TestApplication.Explore(CreateWindow, seed, ActionsPerLife, new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) });
+        => TestApplication.Explore(() => CreateWindow(isAnimated: seed / 2 % 2 == 1), seed, ActionsPerLife, new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) });
 
-    private static Window CreateWindow()
+    private static Window CreateWindow(bool isAnimated)
     {
         var count = new State<int>(0);
         var port = new State<int>(5432);
@@ -97,6 +97,7 @@ public sealed class ExploreControlsTests
                         Width = 180,
                         Height = 100,
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
+                        RowMotion = isAnimated ? Motion.Eighth : Motion.None,
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several }),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
@@ -106,6 +107,6 @@ public sealed class ExploreControlsTests
             }.ContextMenu(menu)),
         };
         window.Commands.Add(toggle);
-        return window;
+        return isAnimated ? window.WithAnimatedControls() : window;
     }
 }

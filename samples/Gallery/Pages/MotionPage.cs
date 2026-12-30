@@ -15,16 +15,10 @@ internal static class MotionPage
     public static Visual Create()
     {
         var isAtEnd = new State<bool>(false);
-        var ways = new VStack { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var (name, motion) in ((string, Motion)[])[("Sixteenth", Motion.Sixteenth), ("Eighth", Motion.Eighth), ("Quarter", Motion.Quarter)])
-        {
-            ways.Add(new Grid { ColumnSpacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch }
-                .Columns(Track.Fixed(90), Track.Share(1))
-                .Cell(0, 0, new TextBlock(name) { VerticalAlignment = VerticalAlignment.Center }.Color(ThemeColor.InkSoft))
-                .Cell(0, 1, new Plate(new VStack(new Knot().HorizontalAlignment(() => isAtEnd.Value ? HorizontalAlignment.End : HorizontalAlignment.Start).Animate(motion)) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch }.Use(CodePlate.Default)));
-        }
-
+        var ways = PageView.Table(("Sixteenth", CreateWay(Motion.Sixteenth)), ("Eighth", CreateWay(Motion.Eighth)), ("Quarter", CreateWay(Motion.Quarter)));
         return PageView.Section("Note values", "A sixteenth for a color, an eighth for something small, a quarter for a pane.", new VStack(ways, new Button("Go").Click(() => isAtEnd.Value = !isAtEnd.Value)) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch });
+
+        Visual CreateWay(Motion motion) => new Plate(new VStack(new Knot().HorizontalAlignment(() => isAtEnd.Value ? HorizontalAlignment.End : HorizontalAlignment.Start).Animate(motion)) { HorizontalAlignment = HorizontalAlignment.Stretch }) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch }.Use(CodePlate.Default);
     }
 
     private sealed class Knot : Visual

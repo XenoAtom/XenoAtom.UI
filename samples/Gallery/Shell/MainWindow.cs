@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Looks;
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -16,6 +17,9 @@ internal static class MainWindow
     private const double RoomForLook = 940;
     private const double RoomForList = 620;
 
+    // Below, the bar above the page has only icons beside the name of the page.
+    private const double RoomForNames = 360;
+
     public static Window Create(GalleryOptions options) => Create(options, PageList.All);
 
     /// <summary>Creates the window with some of the pages.</summary>
@@ -28,9 +32,9 @@ internal static class MainWindow
 
         // What the person has asked for counts more than the room.
         var wantsLook = new State<bool?>(null);
-        var hasRoomForLook = new Computed<bool>(() => window.Size.Width >= RoomForLook * GetScale());
+        var hasRoomForLook = new Computed<bool>(() => window.Size.Width >= RoomForLook * look.TextScale);
         var showsLook = new Computed<bool>(() => wantsLook.Value ?? hasRoomForLook.Value);
-        var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * GetScale());
+        var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * look.TextScale);
 
         ScrollViewer? body = null;
         var search = CreateSearch(pages, filter, Open);
@@ -44,9 +48,9 @@ internal static class MainWindow
             .IsVisible(() => hasRoomForLook.Value || !showsLook.Value);
         var lookInstead = new If(() => showsLook.Value && !hasRoomForLook.Value, () => new ScrollViewer(LookPanel.Create(look)));
         window.Content = new DockLayout()
-            .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 208, Margin = new InsetsF64(0, 0, 3, 0) }) { KeepsContent = true })
-            .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 276, Margin = new InsetsF64(3, 0, 0, 0) }))
-            .Center(new Plate(new DockLayout().Top(CreateBar(pages, page, showsList, toggleLook, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 208 * look.TextScale)) { KeepsContent = true })
+            .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 276 * look.TextScale)))
+            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, toggleLook, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
 
@@ -60,8 +64,6 @@ internal static class MainWindow
                 wantsLook.Value = null;
             }
         }
-
-        double GetScale() => look.TextSize.Value / 100d;
     }
 
     private static TextBox CreateSearch(GalleryPage[] pages, State<string> filter, Action<GalleryPage> open)
@@ -85,7 +87,8 @@ internal static class MainWindow
         rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(pages, other => Matches(other, filter.Value))));
         return new DockLayout()
             .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new ScrollViewer(rows));
+            .Center(new ScrollViewer(rows))
+            .HorizontalAlignment(HorizontalAlignment.Stretch);
     }
 
     private static VStack CreateRows(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
@@ -109,23 +112,30 @@ internal static class MainWindow
     }
 
     /// <summary>Creates the bar above the page. In a narrow window it has the list too, as a popup.</summary>
-    private static Visual CreateBar(GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
+    private static Visual CreateBar(Window window, GalleryLook look, GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
     {
-        return new HStack(
-            new If(() => !showsList.Value, () =>
-            {
-                var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name)).Spacing(8)).Kind(ButtonKind.Quiet);
-                Popup? popup = null;
-                popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
+        // A long name of a page needs the room. It is one button in both forms, so it keeps the keyboard when the window gets narrower.
+        var isNarrow = new Computed<bool>(() => window.Size.Width < RoomForNames * look.TextScale);
+        var showLook = Button.IconOnly(toggleLook).Kind(ButtonKind.Quiet);
+        showLook.Content = new HStack(new Icon(Icons.Palette), new TextBlock(() => toggleLook.Text).IsVisible(() => !isNarrow.Value)) { Spacing = 6 };
+        return new DockLayout()
+            .Right(showLook)
+            .Center(new ZStack(
+                new TextBlock(() => page.Value.Group) { VerticalAlignment = VerticalAlignment.Center }.Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
+                new If(() => !showsList.Value, () =>
                 {
-                    popup!.Close();
-                    open(next);
-                })) { Width = 208, MaxHeight = 420 });
-                return button.Click(() => popup.Open(button));
-            }),
-            new TextBlock(() => page.Value.Group).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
-            new ZStack().Grow(1),
-            new Button(toggleLook).Kind(ButtonKind.Quiet)) { Spacing = 8, Padding = new InsetsF64(16, 8, 8, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+                    var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name) { Wrapping = TextWrapping.NoWrap }).Spacing(8)).Kind(ButtonKind.Quiet);
+                    Popup? popup = null;
+
+                    // Beside the list are the padding of the popup, and in a low window its scroll bar.
+                    popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
+                    {
+                        popup!.Close();
+                        open(next);
+                    })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 36)));
+                    return button.Click(() => popup.Open(button));
+                })))
+            .Padding(new InsetsF64(16, 8, 8, 0)).HorizontalAlignment(HorizontalAlignment.Stretch);
     }
 
     private static bool Matches(GalleryPage page, string filter)

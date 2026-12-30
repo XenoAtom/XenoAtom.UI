@@ -641,7 +641,7 @@ public sealed class ScrollTests
 
     private static Visual Row(ScrollViewer viewer, int index) => viewer.Content!.UntrackedChildren[index];
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 150, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch } }, scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 150, Content = new VStack(content) { HorizontalAlignment = HorizontalAlignment.Stretch } }.WithAnimatedControls(), scale: 1);
 
     private static void Wheel(TestApplication app, double x, double y, ScrollSource source = ScrollSource.Wheel, ScrollPhase phase = ScrollPhase.Unknown)
         => app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = s_middle, Scroll = new ScrollDelta(x, y) { Source = source, Phase = phase } });

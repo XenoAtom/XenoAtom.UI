@@ -13,7 +13,7 @@ internal static class PasswordSample
     public static Visual Create()
     {
         var password = new PasswordBox { Name = "Password", Width = 220 };
-        return new HStack(
+        return new WrapStack(
             password,
             new Button("Sign in")
                 .Primary()
@@ -25,6 +25,6 @@ internal static class PasswordSample
                         // Send the characters.
                     });
                     password.Clear();
-                })).Spacing(8);
+                })) { Spacing = 8, LineSpacing = 8 };
     }
 }

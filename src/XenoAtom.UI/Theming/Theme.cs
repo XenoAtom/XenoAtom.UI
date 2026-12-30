@@ -82,6 +82,24 @@ public sealed record Theme
         init => field = value > 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A tempo is a positive number.");
     } = 120;
 
+    /// <summary>
+    /// Gets whether controls move and fade by themselves. By default <see langword="false"/>: what the user does is there in the next frame.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// With <see langword="true"/> a hover fades away, the thumb of a switch glides, a step of the wheel has a short way, what floats comes and goes softly, and so does
+    /// another theme. All of it follows <see cref="Tempo"/>.
+    /// </para>
+    /// <para>
+    /// It does not count for what the app itself gives a <see cref="Motion"/>, for what repeats, such as a <see cref="Controls.Spinner"/>, or for a finger that throws something.
+    /// <see cref="Application.ReducesMotion"/> does.
+    /// </para>
+    /// <code>
+    /// app.Use(app.Theme with { AnimatesControls = true });
+    /// </code>
+    /// </remarks>
+    public bool AnimatesControls { get; init; }
+
     /// <summary>Gets the sizes of <see cref="Density"/>, with texts of <see cref="TextScale"/> and the <see cref="Fonts"/>.</summary>
     public ThemeSizes Sizes { get; private init; } = ThemeSizes.Get(Density.Regular);
 
@@ -228,6 +246,9 @@ public sealed record Theme
 
         static Shadow Below(Color color, double blur) => new() { Color = color, Offset = new SizeF64(0, 1), Blur = blur };
     }
+
+    /// <summary>Gets the motion of something that a control does by itself: none, unless <see cref="AnimatesControls"/> is on. Every such motion comes from here.</summary>
+    internal Motion GetControlMotion(Motion motion) => AnimatesControls ? motion : Motion.None;
 
     private Shadow Shade(double dark, double light) => new() { Color = Colors[ColorRole.Shade].WithAlpha(Mode == ThemeMode.Dark ? dark : light) };
 

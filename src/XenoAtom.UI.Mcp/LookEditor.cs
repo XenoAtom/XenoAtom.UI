@@ -344,7 +344,7 @@ internal sealed class LookEditor
         {
             var other = s_themes.FirstOrDefault(other => name.Equals(other.Name, StringComparison.OrdinalIgnoreCase) || name.Equals(other.Mode.ToString(), StringComparison.OrdinalIgnoreCase))
                 ?? throw Refuse($"There is no theme \"{InspectedApp.Cut(name, 100)}\". There are {string.Join(", ", s_themes.Select(static other => $"{other.Name} ({other.Mode})"))}. A theme of the app itself has no name here.");
-            theme = other with { Density = now.Density, TextScale = now.TextScale, Tempo = now.Tempo, Fonts = now.Fonts };
+            theme = other with { Density = now.Density, TextScale = now.TextScale, Tempo = now.Tempo, AnimatesControls = now.AnimatesControls, Fonts = now.Fonts };
         }
 
         if (request.Accent is { } text)
