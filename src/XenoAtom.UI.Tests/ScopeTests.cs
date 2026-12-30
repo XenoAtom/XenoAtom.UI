@@ -387,6 +387,27 @@ public sealed class ScopeTests
         Assert.IsGreaterThan(30, app.CountWork(() => app.Advance(TimeSpan.FromMilliseconds(600))).Frames);
     }
 
+    /// <summary>The computer has slept, or the window was hidden: when it is drawn again, the last value is hours old.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AfterALongTimeWithoutAFrame_ThereIsNoSignal(bool isHidden)
+    {
+        using var app = Show(out var scope, 1);
+        if (isHidden)
+        {
+            app.ChangeState(WindowState.Hidden);
+        }
+
+        app.Advance(TimeSpan.FromHours(3));
+        app.ChangeState(WindowState.Active);
+        app.Run(() => scope.Unit = "W");
+        Assert.IsFalse(scope.HasSignal);
+        app.Run(() => scope.History!.Add(20));
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.IsTrue(scope.HasSignal);
+    }
+
     [TestMethod]
     public void ALongTime_ChangesNothing()
     {

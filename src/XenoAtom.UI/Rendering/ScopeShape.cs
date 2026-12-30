@@ -66,6 +66,12 @@ internal ref struct ScopeShape : IDisposable
         _origin = new TimeSpan(_now.Ticks / block * block);
         _corners = new PooledBuffer<CurveCorner>(HistoryCurve.GetMaxCount(values.Length));
         _count = HistoryCurve.Create(history, values, _origin, holdsLast: !isReduced, _corners.Span);
+
+        // It can have left long ago, when nothing was drawn for a while. Then it has no place in the time from the origin on.
+        if (!_isStill && _count > 0 && Gone <= _now)
+        {
+            _count = 0;
+        }
     }
 
     /// <summary>Gets whether there is a curve.</summary>
