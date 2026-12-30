@@ -120,7 +120,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         EndRename(keeps: true, takesKeyboard: false);
         Sync();
         var index = Bind.CurrentIndex.Peek();
-        if (Bind.Rename.Peek() is not { } rename || index < 0 || !_tree.IsLoaded(index) || !IsEffectivelyEnabled || Rows.Find(index) is not TreeRow row)
+        if (Bind.Rename.Peek() is not { } rename || index < 0 || !_tree.IsLoaded(index) || !IsEffectivelyEnabled || Rows.FindCurrent(index) is not TreeRow row)
         {
             return false;
         }
