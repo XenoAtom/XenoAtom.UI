@@ -46,6 +46,12 @@ internal abstract class WindowSurface : IDisposable
 {
     public abstract PresentResult Present(in WindowFrame frame, in WindowMetrics metrics);
 
+    /// <summary>Gets how many frames the window system has got. One that looks the same as the last one is not given to it.</summary>
+    public abstract long FrameCount { get; }
+
+    /// <summary>Gets or sets whether a frame waits a moment for an image when none is free. The system waits for such a frame.</summary>
+    public virtual bool IsUrgent { get; set; }
+
     /// <summary>Gets whether what is behind the window is seen, or <see langword="null"/> while nobody knows it.</summary>
     public abstract bool? IsTransparent { get; }
 

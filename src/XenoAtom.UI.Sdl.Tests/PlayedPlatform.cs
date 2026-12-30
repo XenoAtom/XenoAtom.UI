@@ -152,6 +152,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
         public WindowMetrics? Metrics => inner.Metrics;
 
+        public bool CanPresent => inner.CanPresent;
+
         public void Update(in WindowRequest request) => inner.Update(request);
 
         public void SetState(WindowState state) => inner.SetState(state);

@@ -168,6 +168,7 @@ public sealed partial class FrameLog
         public bool HasInput { get; init; }
         public InputEventKind? Input { get; init; }
         public TimeSpan InputTime { get; init; }
+        public TimeSpan NewestInputTime { get; init; }
         public TimeSpan HandlerStart { get; init; }
         public TimeSpan HandlerTime { get; init; }
 
@@ -307,6 +308,7 @@ public sealed partial class FrameLog
         private bool _hasInput;
         private InputEventKind? _input;
         private TimeSpan _inputTime;
+        private TimeSpan _newestInputTime;
         private TimeSpan _handlerStart;
 
         // The time of all handlers of this turn, and since when one runs.
@@ -319,7 +321,7 @@ public sealed partial class FrameLog
 
         public Action<Visual>? Watcher { get; set; }
 
-        public override void BeginInput(InputEventKind? kind, TimeSpan time)
+        public override void BeginInput(InputEventKind? kind, TimeSpan time, TimeSpan newest)
         {
             _currentStart = Now();
             if (!_hasInput)
@@ -328,6 +330,9 @@ public sealed partial class FrameLog
                 (_hasInput, _input) = (true, kind);
                 _inputTime = time > TimeSpan.Zero && time < _handlerStart ? time : _handlerStart;
             }
+
+            newest = newest > TimeSpan.Zero && newest < _currentStart ? newest : _currentStart;
+            _newestInputTime = newest > _inputTime ? newest : _inputTime;
         }
 
         public override void EndInput() => _handlerTime += Now() - _currentStart;
@@ -421,6 +426,7 @@ public sealed partial class FrameLog
                 HasInput = _hasInput,
                 Input = _input,
                 InputTime = _inputTime,
+                NewestInputTime = _newestInputTime,
                 HandlerStart = _handlerStart,
                 HandlerTime = _handlerTime,
                 Collections = GC.CollectionCount(0),
@@ -492,14 +498,24 @@ public sealed partial class FrameLog
             var (inputs, nextFrame) = (0, 0);
             InputTiming? lastInput = null;
             var slowest = default(RecordedGroup);
-            using var inputBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity);
+            using var inputBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity + FrameRing<FrameEntry>.Capacity);
+            using var newestBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity + FrameRing<FrameEntry>.Capacity);
             foreach (ref readonly var scene in scenes)
             {
                 slowest = scene.SlowestGroup.Time > slowest.Time || slowest.Target.IsNone ? scene.SlowestGroup : slowest;
                 if (GetTiming(scene, allFrames, hasLostFrames, shownFrames, gpuTimes, ref nextFrame) is { } timing)
                 {
                     lastInput = timing;
-                    inputBuffer.Span[inputs++] = timing.Total;
+                    (inputBuffer.Span[inputs], newestBuffer.Span[inputs++]) = (timing.Total, timing.Newest);
+                }
+            }
+
+            foreach (ref readonly var frame in frames)
+            {
+                if (GetTiming(frame, shownFrames, gpuTimes) is { } timing)
+                {
+                    lastInput = lastInput is { } last && last.Scene > timing.Scene ? last : timing;
+                    (inputBuffer.Span[inputs], newestBuffer.Span[inputs++]) = (timing.Total, timing.Newest);
                 }
             }
 
@@ -514,6 +530,7 @@ public sealed partial class FrameLog
                 AllDrawings = GetAllDrawings(),
                 RendererMemory = owner.Memory,
                 InputTime = TimeDistribution.Create(inputBuffer.Span[..inputs]),
+                NewestInputTime = TimeDistribution.Create(newestBuffer.Span[..inputs]),
                 LastInput = lastInput,
                 SlowestGroup = slowest.Target.IsNone ? null : slowest,
                 Collections = scenes.IsEmpty ? 0 : GC.CollectionCount(0) - scenes[0].Collections,
@@ -612,6 +629,32 @@ public sealed partial class FrameLog
                 Present = present,
                 Display = display,
                 Gpu = gpu,
+                Gathered = scene.NewestInputTime - scene.InputTime,
+            };
+        }
+
+        /// <summary>Gets the way of the inputs that the window thread has answered itself.</summary>
+        private InputTiming? GetTiming(in FrameEntry frame, ReadOnlySpan<TimeEntry> shown, ReadOnlySpan<TimeEntry> gpuTimes)
+        {
+            if (frame is not { IsShown: true, Input: { } input })
+            {
+                return null;
+            }
+
+            var end = ToTime(frame.End);
+            var start = end - frame.DrawTime - frame.PresentTime;
+            var first = input.First > TimeSpan.Zero && input.First < start ? input.First : start;
+            var newest = input.Newest < start ? input.Newest : start;
+            return new InputTiming
+            {
+                Kind = input.Kind,
+                Scene = frame.Scene,
+                Wait = start - first,
+                Draw = frame.DrawTime,
+                Present = frame.PresentTime,
+                Display = FindTime(shown, frame.Frame) is { } seen ? (seen > end ? seen - end : TimeSpan.Zero) : null,
+                Gpu = FindTime(gpuTimes, frame.Frame),
+                Gathered = newest > first ? newest - first : TimeSpan.Zero,
             };
         }
 

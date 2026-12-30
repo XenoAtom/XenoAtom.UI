@@ -1,0 +1,169 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Tests;
+
+/// <summary>The window thread waits a moment for the answer of the app to the newest input. The app has a thread of its own here, and stops in its handlers until the test lets it go on.</summary>
+[TestClass]
+public sealed class AnswerTests
+{
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(20);
+
+    [TestMethod]
+    public void AScene_OfTheInputBefore_IsNoAnswerToTheNewestOne()
+    {
+        using var app = new Shown();
+        app.Type();
+        app.Entered.Wait(s_timeout);
+        app.Type();
+        app.Screen.Sink.Exposed();
+        var (waits, shown) = (0, -1L);
+        app.Waiting = isReady =>
+        {
+            // The app publishes the scene of the first key, and then stops in the handler of the second one.
+            waits++;
+            app.CanGoOn.Release();
+            Assert.IsTrue(app.Entered.Wait(s_timeout));
+            Assert.AreEqual((1, true), (app.Area.Value, app.Window.View!.Scenes.HasNew));
+            Assert.IsFalse(isReady(), "The scene has only the first key.");
+            app.CanGoOn.Release();
+            Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
+            shown = app.Area.Value;
+        };
+        app.Windows.Turn();
+        Assert.AreEqual((1, 2L), (waits, shown));
+        Assert.AreEqual(app.Window.SceneNumber, app.Window.View!.Scenes.Front.Number);
+    }
+
+    [TestMethod]
+    public void AnInputThatChangesNothing_IsAnsweredToo()
+    {
+        using var app = new Shown();
+        app.Area.IsDeaf = true;
+        app.Type();
+        app.Screen.Sink.Exposed();
+        app.Waiting = isReady =>
+        {
+            Assert.IsFalse(isReady());
+            Assert.IsTrue(app.Entered.Wait(s_timeout));
+            app.CanGoOn.Release();
+            Assert.IsTrue(SpinWait.SpinUntil(isReady, s_timeout));
+            Assert.IsFalse(app.Window.View!.Scenes.HasNew);
+        };
+        app.Windows.Turn();
+        Assert.IsNull(app.Waiting, "It has waited.");
+    }
+
+    [TestMethod]
+    public void AnAppThatIsTooSlow_IsNotAskedAgainForAWhile()
+    {
+        using var app = new Shown();
+        app.Type();
+        app.Entered.Wait(s_timeout);
+        var waits = 0;
+        for (var i = 0; i < 16; i++)
+        {
+            app.Type();
+            app.Screen.Sink.Exposed();
+            app.Waiting = _ => waits++;
+            app.Windows.Turn();
+        }
+
+        Assert.AreEqual(1, waits);
+        app.CanGoOn.Release(100);
+    }
+
+    private sealed class Shown : IDisposable
+    {
+        private readonly ScriptedPlatform _platform = new();
+        private readonly UILoop _ui;
+        private readonly Thread _thread;
+
+        public Shown()
+        {
+            Windows = new WindowLoop(_platform, new ApplicationInfo())
+            {
+                Waiting = (isReady, _) =>
+                {
+                    var waiting = Waiting;
+                    Waiting = null;
+                    waiting?.Invoke(isReady);
+                },
+            };
+            Area = new Counted(this);
+            _ui = new UILoop(Windows, () => Window = new Window("Test") { Width = 100, Height = 100, Content = Area });
+            Windows.Start();
+            _thread = new Thread(_ui.RunThread) { IsBackground = true };
+            _thread.Start();
+            Until(() => _platform.Windows is [{ Frames.Count: > 0 }]);
+            var isFocused = false;
+            _ui.Post(() => isFocused = Area.Focus());
+            Until(() => Volatile.Read(ref isFocused) && !_ui.IsBusy);
+            Until(() => !Windows.HasWork());
+        }
+
+        public WindowLoop Windows { get; }
+
+        public Counted Area { get; }
+
+        public Window Window { get; private set; } = null!;
+
+        public ScriptedWindow Screen => _platform.Windows[0];
+
+        /// <summary>Gets or sets what happens in the next wait for the app.</summary>
+        public Action<Func<bool>>? Waiting { get; set; }
+
+        public SemaphoreSlim Entered { get; } = new(0);
+
+        public SemaphoreSlim CanGoOn { get; } = new(0);
+
+        public void Type() => Screen.Sink.Input(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.A });
+
+        public void Dispose()
+        {
+            CanGoOn.Release(100);
+            _platform.Sink.Stopping();
+            Until(() => Windows.IsDone);
+            Assert.IsTrue(_thread.Join(s_timeout));
+            Windows.CloseAll();
+        }
+
+        private void Until(Func<bool> condition) => Assert.IsTrue(SpinWait.SpinUntil(() =>
+        {
+            Windows.Turn();
+            return condition();
+        }, s_timeout));
+    }
+
+    private sealed class Counted(Shown app) : Visual
+    {
+        private readonly State<int> _value = new(0);
+        private int _count;
+
+        /// <summary>Gets the number of keys whose handler has ended.</summary>
+        public int Value => Volatile.Read(ref _count);
+
+        public bool IsDeaf { get; set; }
+
+        protected internal override bool IsFocusable => true;
+
+        protected override SizeHints OnMeasure(Rendering.MeasureContext context) => new(new SizeF64(50, 50));
+
+        protected override void OnRender(Rendering.DrawContext context) => context.Fill(new RectF64(0, 0, 1 + _value.Value, 10), Color.Parse("#ff0000"));
+
+        protected internal override void OnKeyDown(ref KeyEvent e)
+        {
+            app.Entered.Release();
+            app.CanGoOn.Wait(s_timeout);
+            if (!IsDeaf)
+            {
+                _value.Value++;
+                Volatile.Write(ref _count, _value.Value);
+            }
+        }
+    }
+}

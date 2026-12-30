@@ -35,6 +35,12 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     /// <summary>Gets or sets the UI thread's work, when it is done on the window thread too.</summary>
     public UILoop? SingleThreadLoop { get; set; }
 
+    /// <summary>Gets or sets the window that keeps a move of the pointer until its next frame, or <see langword="null"/>. Whatever else the user does comes after this move.</summary>
+    public WindowView? Holder { get; set; }
+
+    /// <summary>Gets what waits until something is true, but not longer than a time. A test with a clock of its own has another one.</summary>
+    internal Action<Func<bool>, TimeSpan>? Waiting { get; init; }
+
     public bool IsDone => _isDone;
 
     /// <summary>Starts the window system, before the application runs.</summary>
