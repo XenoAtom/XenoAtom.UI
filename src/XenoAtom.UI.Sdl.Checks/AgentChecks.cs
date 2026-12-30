@@ -27,6 +27,12 @@ internal static class AgentChecks
 
     private static void DoesTheSameAsWithoutAWindow(CheckOptions options) => Run(options, async (run, window, app) =>
     {
+        if (!run.User.CanActivate)
+        {
+            // Wayland gives the clipboard only to the window with the keyboard, and the agent copies a text.
+            throw new CheckSkippedException("The window cannot become active here.");
+        }
+
         await PlayAsync(app);
         await run.ShowsItsScene(window);
         var picture = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap!;

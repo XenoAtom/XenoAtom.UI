@@ -124,6 +124,7 @@ ui_input { kind: "steps", steps: [
 ```
 
 - **The steps** are `move`, `press`, `release`, `click`, `wheel`, `key`, `key_down`, `key_up`, `text` and `wait`. A place is a node, a node with `x` and `y` or with `index`, or a place in the window. A node of another window works too, so a drag goes from one window to the other.
+- **The clipboard** is that of the user in a window. Wayland gives it only to the active window, so `Ctrl+C` and `Ctrl+V` of an agent do nothing in another one there.
 - **A button can stay down** after the call, so that the agent looks before it lets go. The answer says `Still down`. After 10 seconds without a call the gesture is canceled.
 - **One at a time.** Another agent waits until the button is up, and hears who holds it when this takes too long. A press of the user always wins: the gesture is canceled, and the agent hears of it.
 
