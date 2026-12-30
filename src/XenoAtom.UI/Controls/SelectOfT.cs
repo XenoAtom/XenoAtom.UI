@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Input;
+
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One choice out of many. Closed, it is a button with the chosen text. Open, its list lies over it.</summary>
@@ -18,6 +20,7 @@ public sealed partial class Select<T> : Select
     private readonly Func<T, string?> _getText;
     private readonly Computed<int> _chosen;
     private T? _kept;
+    private bool _hasKept;
 
     /// <summary>Initializes a new instance of the <see cref="Select{T}"/> class. Each choice has the text of its value.</summary>
     /// <param name="value">The value, such as a <see cref="State{T}"/>. A choice writes it.</param>
@@ -39,6 +42,10 @@ public sealed partial class Select<T> : Select
         Choices = choices.ToArray();
         this.Value(value);
     }
+
+    /// <summary>Called when somebody has chosen another value with the pointer, with a key or with a screen reader, and not when the app sets it.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<ChosenEventArgs<T>>? Chosen;
 
     /// <summary>Gets or sets the value. When it is none of the choices, none is chosen.</summary>
     [Bindable]
@@ -68,11 +75,26 @@ public sealed partial class Select<T> : Select
 
     internal override bool CanChoose(int index) => Choices is { } choices && (uint)index < (uint)choices.Count && Filter?.Invoke(choices[index]) != false;
 
-    internal override void KeepChoice(int index) => _kept = Choices![index];
+    internal override void KeepChoice(int index) => (_kept, _hasKept) = index >= 0 ? (Choices![index], true) : (default, false);
 
-    internal override int FindKept() => IndexOf(_kept!);
+    internal override int FindKept(int current)
+        => _hasKept && Choices is { } choices && (uint)current < (uint)choices.Count && EqualityComparer<T>.Default.Equals(choices[current], _kept) ? current : _hasKept ? IndexOf(_kept!) : -1;
 
-    private protected override void WriteValue(int index) => Write(Choices![index]);
+    private protected override bool HasValue(int index)
+    {
+        using var untracked = Run.Untracked();
+        return EqualityComparer<T>.Default.Equals(Choices![index], Value);
+    }
+
+    private protected override void TakeChoice(int index)
+    {
+        var choice = Choices![index];
+        Write(choice);
+        if (HasListener(ChosenEvent))
+        {
+            Raise(ChosenEvent, new ChosenEventArgs<T>(choice));
+        }
+    }
 
     private protected override void TakeValue(ChoiceControl old)
     {

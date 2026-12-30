@@ -24,5 +24,8 @@ internal readonly ref struct ProgramAct : IDisposable
         return Application.CurrentOrNull?.FindActing() is { } window ? new ProgramAct(window) : default;
     }
 
+    /// <summary>Begins only when a program has a part in what happens. What it has begun and a person ends is not an act of the person.</summary>
+    public static ProgramAct BeginIf(bool isOfProgram) => isOfProgram ? Begin() : default;
+
     public void Dispose() => _window?.PersonActedAt = _actedAt;
 }

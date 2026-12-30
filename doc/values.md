@@ -64,9 +64,9 @@ var updates = new RadioGroup<Update>(update,
 ```
 
 - **Value and event:** the group has the `Value` of the button that is chosen, and raises `Chosen`. When no button has the value, none is chosen.
-- **Keys:** the group is one stop for Tab, which goes to the chosen button. The arrows go to the next button and choose it. After the last one comes the first one. Space chooses the button with the keyboard, when none is chosen yet.
+- **Keys:** the buttons are one stop for Tab, which goes to the chosen one. A field in the group is a stop of its own. The arrows go to the next button and choose it. After the last one comes the first one. Space chooses the button with the keyboard, when none is chosen yet.
 - **Layout:** the buttons are below each other. They can also be in other visuals in the group, such as a `Grid`, or beside a field that belongs to one of them.
-- **A value that follows a function** is left to the app, as for `IsOn`.
+- **A value that follows a function** is left to the app, as for `IsOn`. `Chosen` comes with the value that somebody wants, `e.Value`, also from the two controls below.
 
 When a word is enough for each choice, a `SegmentedControl` is shorter:
 
@@ -82,7 +82,7 @@ var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
 }).Name($"{view}"), View.List, View.Grid, View.Details);
 ```
 
-- **Text:** a segment has the text of its value. A function makes other texts, or icons with a `Name`.
+- **Text:** a segment has the text of its value. A function makes other texts, or icons with a `Name`. Each value can be there once.
 - **Keys:** it is one stop for Tab. The arrows at its sides, Home and End choose. At its end, an arrow goes on to what is beside it in a bar of tools.
 - **Room:** each segment is as wide as its text. When the control is stretched, they share the rest.
 - **One that is disabled:** `views.Segments[2].IsEnabled(() => hasDetails.Value)`.
@@ -100,7 +100,7 @@ var files = new Select<string>(file) { Choices = names, Placeholder = "No file" 
 - **Choices:** `Choices` can be a `BindableList<T>`. The control follows it, also while its list is open. `Filter` says which values can be chosen now.
 - **Place:** the row of the present choice lies where the control shows the same text. The edge of the screen cuts the list, and it scrolls. It moves only when fewer than five rows would be left.
 - **Pointer:** the list opens when the button goes down. Who holds it, goes to a row and lets it go has chosen this row. A finger opens it when it goes up.
-- **Keys:** Enter, Space, Up and Down open the list. In it, the keys go as in a [menu](popups.md#menus), but do not begin again at the other end. Letters go to a row, a space among them too. Enter or Space choose, and Escape closes the list.
+- **Keys:** Enter, Space, Up and Down open the list. In it, the keys go as in a [menu](popups.md#menus), but do not begin again at the other end. Letters go to a row, a space among them too. Enter or Space choose, and Escape closes the list. It also closes when the control is disabled or has no choices any more.
 - **Event:** `Chosen` comes after the list has closed, when somebody has chosen another value.
 - **Room:** it is as wide as its widest text, so it keeps its width. In less room, the text is cut.
 

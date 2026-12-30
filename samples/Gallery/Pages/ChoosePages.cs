@@ -111,7 +111,7 @@ internal static class ChoosePages
                 new("Forms", null, static () => new WrapStack(
                     new Select<string>("", "Built-in speakers", "Headphones") { Name = "Nothing chosen", Placeholder = "Choose an output" },
                     new Select<int>(24, static bits => $"{bits} bits", 16, 24, 32) { Name = "One is off", Filter = static bits => bits != 32 },
-                    new Select<string>("Off", "Off") { Name = "Off", IsEnabled = false }).Spacing(12)),
+                    new Select<string>("Off", "Off") { Name = "Off", IsEnabled = false }) { Spacing = 12, LineSpacing = 12 }),
                 new("Many", "It shows twelve rows, and scrolls. Letters go to a row.", static () => new Select<int>(120, static tempo => $"{tempo} bpm") { Name = "Tempo", Choices = [.. Enumerable.Range(40, 201)] }),
             ],
             Sample = ("SelectSample.cs", SelectSample.Create),
