@@ -55,7 +55,7 @@ public abstract partial class DocumentEditor
         Surface.RemoveBelow(item.Holder);
         item.Holder.Release();
         KeepPlace();
-        Lines.Invalidate(line, 1);
+        Lines.ForgetHeight(line);
         Surface.Invalidate();
         return true;
     }
@@ -87,6 +87,20 @@ public abstract partial class DocumentEditor
         return place;
     }
 
+    /// <summary>Gets whether something below a line has another place or height than the last time. The size of all together can still be the same.</summary>
+    private bool HaveLineVisualsMoved()
+    {
+        var haveMoved = false;
+        foreach (var item in LineVisuals)
+        {
+            var place = (GetTopOf(item), item.Height);
+            haveMoved |= item.Place != place;
+            item.Place = place;
+        }
+
+        return haveMoved;
+    }
+
     /// <summary>The layout has measured what stands below the lines. When it has another height than before, the lines get other places.</summary>
     internal void SettleLineVisuals()
     {
@@ -99,7 +113,7 @@ public abstract partial class DocumentEditor
 
             KeepPlace();
             item.Height = item.MeasuredHeight;
-            Lines.Invalidate(Lines.GetLineIndex(item.Position), 1);
+            Lines.ForgetHeight(Lines.GetLineIndex(item.Position));
             Surface.Invalidate();
         }
     }
@@ -115,12 +129,32 @@ public abstract partial class DocumentEditor
         }
     }
 
-    /// <summary>Hides what stands below a line that is folded.</summary>
+    /// <summary>Lets the lines find their heights again when a change can give a visual another line. It is called before and after the lines go with the text.</summary>
+    private void ForgetSpaces(ReadOnlySpan<TextChange> changes)
+    {
+        var hasOtherLines = false;
+        foreach (ref readonly var change in changes)
+        {
+            hasOtherLines |= change.OldLineCount > 1 || change.NewLineCount > 1;
+        }
+
+        if (hasOtherLines && HasLook)
+        {
+            foreach (var item in LineVisuals)
+            {
+                Lines.ForgetHeight(Lines.GetLineIndex(item.Position));
+            }
+        }
+    }
+
+    /// <summary>Hides what stands below a line that is folded, and keeps the space for the others, also far away from what is seen.</summary>
     private void UpdateLineVisuals()
     {
         foreach (var item in LineVisuals)
         {
-            item.Holder.IsVisible = !Lines.IsHidden(Lines.GetLineIndex(item.Position));
+            var line = Lines.GetLineIndex(item.Position);
+            item.Holder.IsVisible = !Lines.IsHidden(line);
+            Lines.KeepSpaceBelow(line);
         }
     }
 
@@ -149,6 +183,9 @@ internal sealed class LineVisual(Visual content)
 
     /// <summary>Gets or sets the height for which the lines have made room.</summary>
     public double Height { get; set; }
+
+    /// <summary>Gets or sets the place and the height that the layout has got.</summary>
+    public (double Top, double Height) Place { get; set; }
 
     /// <summary>Gets or sets the height that the layout has found.</summary>
     public double MeasuredHeight { get; set; }

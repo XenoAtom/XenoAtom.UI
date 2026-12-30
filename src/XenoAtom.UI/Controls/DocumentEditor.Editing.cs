@@ -242,8 +242,10 @@ public abstract partial class DocumentEditor
         _completions?.Move(changes);
         KeepPlace();
         MovePlace(changes);
+        ForgetSpaces(changes);
         MoveLineVisuals(changes);
         Lines.Apply(document.Root, changes);
+        ForgetSpaces(changes);
         Colors.Apply(document.Root, changes);
         _matches?.Apply(document, changes);
         if (_notes?.Apply(changes) == true)

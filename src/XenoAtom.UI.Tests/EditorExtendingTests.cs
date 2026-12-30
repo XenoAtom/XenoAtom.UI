@@ -140,6 +140,115 @@ public sealed class EditorExtendingTests
     }
 
     [TestMethod]
+    public void AVisualBelowALineFarAway_HasItsSpace()
+    {
+        var editor = new CodeEditor(new TextDocument(DocumentEditorTests.MakeLines(1000)));
+        using var app = DocumentEditorTests.Start(editor);
+        app.Turn();
+        var row = editor.Lines.RowHeight;
+        var comment = new Button("Comment") { Height = 40 };
+        app.Run(() => editor.AddBelowLine(900, comment));
+        app.Turn();
+        Verify(900, 40);
+
+        // It gets the height that it wants, and goes with its line.
+        app.Run(() => comment.Height = 70);
+        app.Turn();
+        Verify(900, 70);
+        app.Run(() => editor.Document.Insert(editor.Document.GetLine(899).Start, "new\n"));
+        app.Turn();
+        Verify(901, 70);
+        app.Run(() => editor.Document.Replace(editor.Document.GetLine(899).End, 1, ""));
+        app.Turn();
+        Verify(900, 70);
+
+        // Another size of the text makes all heights new.
+        app.System.TextScale = 1.5;
+        app.Turn();
+        row = editor.Lines.RowHeight;
+        Verify(900, comment.Size.Height);
+        app.Run(() => editor.RemoveBelowLine(comment));
+        app.Turn();
+        Verify(900, 0);
+
+        void Verify(int line, double height)
+        {
+            Assert.AreEqual((line * row) + height, editor.Lines.GetTop(line), .01);
+            Assert.AreEqual((editor.Document.LineCount * row) + height, editor.Lines.Height, .01);
+            Assert.AreEqual(0, editor.ScrollPart.Offset.Y);
+        }
+    }
+
+    [TestMethod]
+    public void AVisualBelowALine_GoesWithIt_WhenTheTextStaysAsHigh()
+    {
+        var editor = new CodeEditor(new TextDocument("a\nb\nc\nd"));
+        using var app = DocumentEditorTests.Start(editor);
+        var comment = new Button("Comment") { Height = 40 };
+        app.Run(() => editor.AddBelowLine(3, comment));
+        app.Turn();
+        var before = comment.Position.Y + comment.Parent!.Position.Y;
+        app.Run(() => editor.Edit([new TextEdit(0, 2, ""), new TextEdit(7, 0, "\ne")]));
+        app.Turn();
+        Assert.AreEqual("b\nc\nd\ne", editor.Document.ToString());
+        Assert.AreEqual(before - editor.Lines.RowHeight, comment.Position.Y + comment.Parent!.Position.Y, .01);
+    }
+
+    [TestMethod]
+    public void AVisualBelowALine_IsOnPixels_AfterAnotherScale()
+    {
+        var editor = new CodeEditor(new TextDocument("a\nb\nc\nd"));
+        using var app = DocumentEditorTests.Start(editor);
+        var comment = new Button("Comment") { Height = 54 };
+        app.Run(() => editor.AddBelowLine(2, comment));
+        app.Turn();
+        app.SetScale(1.75);
+        app.Turn();
+        var height = comment.Parent!.Size.Height * 1.75;
+        Assert.AreEqual(Math.Round(height), height, .001);
+        Assert.AreEqual(editor.Lines.GetTop(2), comment.Parent.Position.Y + comment.Parent.Size.Height - editor.Surface.Padding.Top, .001);
+    }
+
+    /// <summary>A stack measures its children for several widths, and the last one is not always the one that they get.</summary>
+    [TestMethod]
+    public void AVisualBelowALine_IsAsHighAsItsWidthNeeds()
+    {
+        (int Width, double Scale)[] looks = [(600, 1), (160, 1), (300, 2), (900, 1), (200, 1.5)];
+        // One application at a time runs on a thread.
+        var expected = Array.ConvertAll(looks, ShowNew);
+        var (editor, comment, app) = Start();
+        using var _ = app;
+        for (var i = 0; i < looks.Length; i++)
+        {
+            Assert.AreEqual(expected[i], Show(app, editor, comment, looks[i]), $"{looks[i].Width}, texts of {looks[i].Scale}");
+        }
+
+        static (double Comment, double Line) ShowNew((int Width, double Scale) look)
+        {
+            var (editor, comment, app) = Start();
+            using var _ = app;
+            return Show(app, editor, comment, look);
+        }
+
+        static (double Comment, double Line) Show(TestApplication app, CodeEditor editor, TextBlock comment, (int Width, double Scale) look)
+        {
+            app.System.TextScale = look.Scale;
+            app.Resize(new SizeF64(look.Width, 400));
+            app.Turn();
+            Assert.IsGreaterThan(0, comment.Size.Height);
+            return (comment.Size.Height, editor.Lines.GetTop(2));
+        }
+
+        static (CodeEditor Editor, TextBlock Comment, TestApplication App) Start()
+        {
+            var editor = new CodeEditor(new TextDocument("a\nb\nc")) { MinWidth = 100, MinHeight = 200 };
+            var comment = new TextBlock("A comment of a review with some words that do not fit into one line of a small window.");
+            editor.AddBelowLine(1, comment);
+            return (editor, comment, DocumentEditorTests.Start(new WrapStack(new Button("Before"), editor, new Button("After"))));
+        }
+    }
+
+    [TestMethod]
     public void AVisualBelowALine_IsNotSeenWhileTheLineIsFolded()
     {
         var editor = new CodeEditor(new TextDocument("a\n  b\n  c\nd")) { FoldFinder = IndentFoldFinder.Default };

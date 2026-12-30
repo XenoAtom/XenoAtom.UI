@@ -146,6 +146,7 @@ public abstract partial class DocumentEditor
             Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
             Colors.Update(window.Application);
             UpdateFolds(window.Application);
+            UpdateLineVisuals();
             if (_reveals && viewport.Height > 0)
             {
                 _reveals = false;
@@ -167,7 +168,6 @@ public abstract partial class DocumentEditor
             ShowLines(seen, target, viewport);
             Colors.Start(window.Application);
             UpdateMatches(window.Application);
-            UpdateLineVisuals();
             TellPlaces(seen, margins, scale);
             UpdateHint(window.Application);
             UpdateCompletions(window.Application);
@@ -379,7 +379,7 @@ public abstract partial class DocumentEditor
         // Behind the longest line there is room for the caret, and somebody sees that it ends.
         var width = Lines.Look.Wraps ? 0 : Math.Max(1, Lines.Width + (BesideCaret * Lines.CharacterWidth));
         Surface.Places = new EditorPlaces(origin, top, end < 0 ? top : Lines.GetTop(end) + Lines.GetHeight(end), Lines.Height, width, margins,
-            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves);
+            IsAtStart: first == 0 || !Lines.TryGetPrevious(first, out _), IsAtEnd: !Lines.TryGetNext(end, out _), moves, last.Spaces + (HaveLineVisualsMoved() ? 1 : 0));
         if (_shownLines != (Lines.Version, top, origin))
         {
             _shownLines = (Lines.Version, top, origin);
