@@ -46,6 +46,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // Nobody can see the window.
     private bool _isHidden;
 
+    // No frame was shown since the window was hidden, so what the display showed meanwhile does not count as missed.
+    private bool _wasHidden;
+
     // The platform has said that a frame has no use now, and will tell when it has.
     private bool _isRefused;
 
@@ -248,6 +251,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // A request ends when the window is hidden.
             (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
             _scrollInput?.Cancel();
+            _wasHidden = true;
         }
 
         (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
@@ -378,7 +382,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             // A window that was opened again has another view, and this one writes nothing into its log. A popup has no log.
             var frames = window.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
-            frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
+            frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, _wasHidden ? TimeSpan.Zero : Timing.Interval);
             _frame.Clear();
             var hasMoved = IsMoving || _isScrolled;
             _isScrolled = false;
@@ -415,7 +419,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             frames?.EndFrame(isShown: result == PresentResult.Shown);
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _isFrameOfApp) = (scene.Number, false);
+                (_shownScene, _isFrameOfApp, _wasHidden) = (scene.Number, false, false);
                 scene.MarkShown();
                 if (isAwaited && !canTellShown)
                 {
