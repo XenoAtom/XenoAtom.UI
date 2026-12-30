@@ -54,6 +54,7 @@ internal sealed partial class ItemRows : Visual
     private double _scale = 1;
     private ThemeSizes? _sizes;
     private int _fixedHeight;
+    private int _headerHeight;
     private TileSettings _tiles;
     private RealizeRun? _run;
 
@@ -543,8 +544,11 @@ internal sealed partial class ItemRows : Visual
         var (items, index) = (heights.Items, row.Bind.Index.Peek());
         return items.HasSides
             ? new LayoutConstraints(items.GetSide(index).Width / _scale, items.IsFixedHeight && !row.IsHeader ? items.GetHeight(index) / _scale : double.PositiveInfinity)
-            : new LayoutConstraints(width, _fixedHeight > 0 ? _fixedHeight / _scale : double.PositiveInfinity);
+            : new LayoutConstraints(width, GetFixedHeight(row) is > 0 and var height ? height / _scale : double.PositiveInfinity);
     }
+
+    /// <summary>Gets the height that the app gives a row, in pixels, or 0 when it is as high as its content.</summary>
+    private int GetFixedHeight(ItemRow row) => row.IsHeader && _headerHeight > 0 ? _headerHeight : row.IsHeader && _heights.Items.HasSides ? 0 : _fixedHeight;
 
     private void SetHeight(WidthHeights heights, ItemRow row, in SizeHints hints)
     {
@@ -555,7 +559,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         heights.Widest = Math.Max(heights.Widest, heights.Items.GetWanted(hints.Natural.Width));
-        var height = _fixedHeight > 0 && !heights.Items.HasSides ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
+        var height = GetFixedHeight(row) is > 0 and var known && (row.IsHeader || !heights.Items.HasSides) ? known : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
         var index = row.Bind.Index.Peek();
         if (heights.Items.WouldChange(row, index, height))
         {
@@ -563,6 +567,8 @@ internal sealed partial class ItemRows : Visual
             _hasOtherHeights = true;
         }
 
+        // The first height that is known says how many rows there have to be, also when it is by chance the one from which the list began, such as that of a line without room.
+        _hasOtherHeights |= !heights.Items.HasEstimate;
         heights.Items.Measured(row, index, height);
     }
 
@@ -572,12 +578,12 @@ internal sealed partial class ItemRows : Visual
         var window = Window!;
         var version = Bind.Version.Peek();
         var scale = window.Scale;
-        var fixedHeight = _owner.RowHeight is > 0 and < 1e6 and var height ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
+        var (fixedHeight, headerHeight) = (GetPixels(_owner.RowHeight), GetPixels(_owner.GroupHeaderHeight));
         var (sizes, tiles) = (Scope!.Sizes, _owner.TileSettings);
-        if (scale != _scale || fixedHeight != _fixedHeight || sizes != _sizes || tiles != _tiles)
+        if (scale != _scale || fixedHeight != _fixedHeight || headerHeight != _headerHeight || sizes != _sizes || tiles != _tiles)
         {
             KeepAnchor(mayBeEnd: true);
-            (_scale, _fixedHeight, _sizes, _tiles) = (scale, fixedHeight, sizes, tiles);
+            (_scale, _fixedHeight, _headerHeight, _sizes, _tiles) = (scale, fixedHeight, headerHeight, sizes, tiles);
             _heights.Items.Configure(tiles, scale);
             _others.Items.Configure(tiles, scale);
             _heights.Items.Reset(Count, fixedHeight);
@@ -644,6 +650,8 @@ internal sealed partial class ItemRows : Visual
 
         _owner.UpdateRows(viewer.Scroller?.GetOffsetOnWay().X ?? viewer.Offset.X);
         _owner.TellNeed(CollectionsMarshal.AsSpan(_rows), isShown: viewport > 0);
+
+        int GetPixels(double height) => height is > 0 and < 1e6 ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
     }
 
     /// <summary>Finds the items that need a row: those in the viewport and around it, and those that come into it while the list is scrolled.</summary>

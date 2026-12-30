@@ -87,7 +87,8 @@ Items with the same name of a group come together under a header. The header of 
 - **An item that changes goes to its new group** when the app writes it again, as with the filter.
 - **`GroupHeader`** makes another header than the name and the number of the items. It gets a `ListGroup` that changes, as a row gets its item: read it in functions. A button in a header can be used.
 - **A header is a row, and no item.** The keys go past it, and it cannot be selected. `CurrentIndex`, `IndexOf`, `GoTo` and `ScrollTo` count it. `RowCount` is the number of rows, and `ItemCount` the one of the items.
-- With `RowHeight` the headers have the same height as the rows, but not in a [`TileView`](#tiles).
+- **`GroupHeaderKind`** says what a header looks like. By default it is a band that stays at the top. `Plain` is only the text, which scrolls with its items and is quieter between pictures. `Line` is a line, for a list with no room for names.
+- With `RowHeight` the headers have the same height as the rows, but not in a [`TileView`](#tiles). `GroupHeaderHeight` gives them their own, such as for rows with a picture.
 
 ## Items that are not here
 
@@ -146,7 +147,7 @@ new TileView<Photo, string>(photos, static p => p.Path, static p => new VStack(
 A `TileView` shows the items beside each other. All that this page says of a list is true for it too: the state of an item, the selection, filters, groups, items that are not here, and drags.
 
 - **`TileWidth`** is the least width. As many tiles as there is room for stand in a line, and they grow until they fill it. `Spacing` is the room between them, and `TilePadding` the one inside of each.
-- **All tiles have one height.** It is that of the highest one that the list has shown, or `RowHeight`. A header has the height that it wants, also with `RowHeight`.
+- **All tiles have one height.** It is that of the highest one that the list has shown, or `RowHeight`. A header has the height that it wants, also with `RowHeight`, or `GroupHeaderHeight`.
 - **Another width** keeps the first item in view where it is.
 
 With `ItemShape` the tiles are a wall: each one has the shape of its item, and each line gets the height with which it goes from side to side. So nothing is cut off a picture.
