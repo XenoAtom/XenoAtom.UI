@@ -47,6 +47,24 @@ public sealed partial class Steps : Visual
 
 A visual with others in it calls `AddChild` and `RemoveChild`, or derives from `Panel`.
 
+## Icons
+
+```csharp
+var save = new Command("Save", SaveAsync) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S) };
+
+new Button(save);                                  // the icon and the text
+Button.IconOnly(save);                             // a square, with the text in its tooltip
+new MenuItem(save);                                // the icon in front of the text
+new Icon(Icons.Warning).Color(ThemeColor.CautionInk);
+```
+
+`Icons` has 181 icons in the style of Timbre, each as a property, and a native application contains only those that it names. An icon has the color of the text around it, is sharp at each scale, and grows with `Theme.TextScale`. One that shows a direction, such as `Icons.ChevronRight`, is mirrored where the text goes from right to left.
+
+- **Its name:** beside a word, a screen reader says nothing about it. Give a button with only an icon a `Name`; `Button.IconOnly` does it.
+- **Its size** is 16, or 14 in a button and other labels. Set `Width` and `Height` for another one.
+- **In a renderer** or a visual of your own: `context.Icon(Icons.Check, place, color)`.
+- **Your own icons** are an `IconData` with a path of SVG. [The tool](../eng/icons/readme.md) writes a class like `Icons` from your SVG files.
+
 ## A control with a renderer
 
 ```csharp

@@ -80,6 +80,13 @@ public sealed partial class MenuItem : Control
     [Bindable]
     public partial bool IsDanger { get; set; }
 
+    /// <summary>Gets or sets the icon in front of the text, or <see langword="null"/> for the one of the <see cref="Command"/>. An item that is on shows a mark instead.</summary>
+    [Bindable]
+    public partial IconData? Icon { get; set; }
+
+    /// <summary>Gets whether there is something in front of the text: an icon, or room for the mark of an item that can be on.</summary>
+    internal bool HasMark => Command?.CheckedWhen is not null || Icon is not null || Command?.Icon is not null;
+
     /// <summary>Gets the visual with <see cref="Text"/>. A renderer gives it its place and draws it.</summary>
     public Visual Label => _label;
 

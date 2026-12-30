@@ -13,10 +13,6 @@ namespace XenoAtom.UI.Controls;
 /// <summary>The cross at the end of a <see cref="TextField"/> that deletes its text. The keyboard has other ways to do it, and never comes here.</summary>
 internal sealed class ClearButton : Visual
 {
-    // Larger than what is seen, because a pointer has to hit it.
-    private const double Side = 16;
-    private const double Arm = 3.5;
-
     private readonly TextField _field;
 
     public ClearButton(TextField field)
@@ -59,14 +55,14 @@ internal sealed class ClearButton : Visual
     }
 
     /// <inheritdoc/>
-    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(Side, Side));
+    protected override SizeHints OnMeasure(MeasureContext context)
+    {
+        // Larger than what is seen, because a pointer has to hit it.
+        var side = context.Sizes.SmallIcon + 2;
+        return new SizeHints(new SizeF64(side, side));
+    }
 
     /// <inheritdoc/>
     protected override void OnRender(DrawContext context)
-    {
-        var (recorder, transform, color) = (context.Recorder, context.Transform, context.GetColor(IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft));
-        var (x, y, stroke) = (Size.Width / 2, Size.Height / 2, new Stroke(1.4) { Cap = LineCap.Round });
-        recorder.StrokeLine(new PointF64(x - Arm, y - Arm), new PointF64(x + Arm, y + Arm), stroke, color, transform);
-        recorder.StrokeLine(new PointF64(x + Arm, y - Arm), new PointF64(x - Arm, y + Arm), stroke, color, transform);
-    }
+        => context.Icon(Icons.Close, context.Bounds.Deflate(1), IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft);
 }

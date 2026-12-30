@@ -113,9 +113,17 @@ internal sealed class DocumentForm
     public static string? GetFocused(Window window) => window.FocusedVisual switch
     {
         MenuItem item => item.Command?.Text ?? (item.Label as TextBlock)?.Text,
-        Button { Content: TextBlock text } => text.Text,
+        Button button => GetText(button),
         TextBox field => field.Name,
         var other => other?.GetType().Name,
+    };
+
+    /// <summary>Gets the text on a button, also of one that has an icon beside it.</summary>
+    public static string? GetText(Button button) => button.Content switch
+    {
+        TextBlock text => text.Text,
+        HStack row => string.Concat(row.UntrackedChildren.ToArray().OfType<TextBlock>().Select(static text => text.Text)),
+        _ => null,
     };
 
     private async Task RenameAsync(CommandContext context)

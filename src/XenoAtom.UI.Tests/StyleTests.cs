@@ -140,37 +140,6 @@ public sealed class StyleTests
         Assert.AreSame(Theme.Marcato, Theme.Marcato.WithAccent(Color.FromOklch(.74, .15, 152)));
     }
 
-    [TestMethod]
-    [DataRow("Nocturne")]
-    [DataRow("Aubade")]
-    [DataRow("Marcato")]
-    public void Text_CanBeReadInEachTheme(string name)
-    {
-        var theme = new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name);
-        (ThemeColor Ink, ThemeColor Ground)[] pairs =
-        [
-            (ThemeColor.Ink, ThemeColor.Plate), (ThemeColor.InkSoft, ThemeColor.Plate), (ThemeColor.Ink, ThemeColor.Key),
-            (ThemeColor.AccentInk, ThemeColor.Plate), (ThemeColor.FaultInk, ThemeColor.Plate), (ThemeColor.OnAccent, ThemeColor.Accent),
-        ];
-        foreach (var (ink, ground) in pairs)
-        {
-            var contrast = GetContrast(theme[ink], theme[ground]);
-            Assert.IsGreaterThanOrEqualTo(4.5, contrast, $"{ink} on {ground}");
-        }
-
-        static double GetContrast(Color first, Color second)
-        {
-            var (a, b) = (GetLuminance(first), GetLuminance(second));
-            return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
-        }
-
-        static double GetLuminance(Color color)
-        {
-            var linear = color.ToLinear();
-            return (.2126 * linear.X) + (.7152 * linear.Y) + (.0722 * linear.Z);
-        }
-    }
-
     private static Color GetColor(TestApplication app, Visual visual)
     {
         Assert.IsNotNull(visual.Scope);

@@ -115,6 +115,7 @@ public class TimbreLever : ControlRenderer<Lever>
   | `DrawCap` | What the user moves: a thumb |
   | `DrawMark` | The sign of a state: a tick, a line, a dot |
   | `DrawFocus` | The ring for the keyboard. The framework calls it. By default it is `context.FocusRing` around the control |
+  | `DrawIcon` | An icon, with `context.Icon(Icons.Check, place, color)` |
   | `GetInk` | Returns the color of the text and of the icons |
 
 - **Colors are roles**, `ThemeColor.Accent`, and never values. **Edges are reliefs**: `context.Surface(rect, radius, color, Relief.Key)` draws the color with its light and its shade, and in a high contrast a line. So there is no `if` for a theme.

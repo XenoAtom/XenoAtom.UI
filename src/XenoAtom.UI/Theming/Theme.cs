@@ -107,15 +107,20 @@ public sealed record Theme
     /// <param name="accent">What the user does: focus, the main action, a value that is set.</param>
     /// <param name="signal">What the machine does: progress, live curves.</param>
     /// <param name="isDark">Whether the theme is dark.</param>
-    /// <returns>The theme. Only the hue and the strength of the two colors count, so each text can be read as in Timbre.</returns>
+    /// <returns>The theme. Only the hue and the strength of the two colors count, and not how light or translucent they are, so each text can be read as in Timbre.</returns>
+    /// <exception cref="ArgumentException">A color has a number that is not finite.</exception>
     public static Theme FromSeed(Color accent, Color signal, bool isDark)
         => new("Seed", isDark ? ThemeMode.Dark : ThemeMode.Light, ThemeColors.Create(isDark, accent, signal));
 
-    /// <summary>Creates the same theme with another accent. The colors that depend on it follow, and keep their contrast.</summary>
-    /// <param name="accent">The color. Only its hue and its strength count.</param>
+    /// <summary>
+    /// Creates the same theme with another accent. The colors that depend on it follow, and keep a contrast in which each text can be read. When the accent looks like the
+    /// color of what the machine does, that one becomes azure.
+    /// </summary>
+    /// <param name="accent">The color. Only its hue and its strength count, and not how light or translucent it is.</param>
     /// <returns>The new theme. The one with a high contrast stays as it is.</returns>
+    /// <exception cref="ArgumentException">The color has a number that is not finite.</exception>
     public Theme WithAccent(Color accent)
-        => Mode == ThemeMode.HighContrast ? this : this with { Colors = ThemeColors.Create(Mode == ThemeMode.Dark, accent, Colors[ColorRole.Signal]) };
+        => Mode == ThemeMode.HighContrast ? this : this with { Colors = Colors.WithAccent(Mode == ThemeMode.Dark, accent) };
 
     /// <summary>
     /// Gets how the edges of a shape look: lights, shades and lines. The inner ones lie on the shape, and the others are behind it.

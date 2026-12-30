@@ -256,7 +256,7 @@ internal static class FormChecks
 
         Button? FindIn(Visual visual)
         {
-            if (visual is Button { Content: TextBlock label } button && label.Text == text)
+            if (visual is Button button && DocumentForm.GetText(button) == text)
             {
                 return button;
             }

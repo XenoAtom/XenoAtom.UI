@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <None Include="..\..\artifacts\timbre\tokens\**\*.tokens.json" Link="tokens\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\artifacts\timbre\docs\color.md" Link="tokens\color.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\artifacts\timbre\components\icon.json;..\..\eng\icons\svg\*.svg" Link="icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The test files of Unicode 18, the version of XenoAtom.Drawing.Text. The license is in the files. -->
     <EmbeddedResource Include="Unicode\*.txt.br" LogicalName="%(Filename)%(Extension)" />
     <!-- Small parts of two fonts, from the tests of XenoAtom.Drawing. The license is beside them. -->

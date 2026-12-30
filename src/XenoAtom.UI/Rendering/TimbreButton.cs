@@ -28,7 +28,7 @@ public class TimbreButton : ControlRenderer<Button>
         ArgumentNullException.ThrowIfNull(control);
         var height = GetHeight(context);
         var kind = control.Kind == ButtonKind.Primary ? TextKind.LabelStrong : TextKind.Label;
-        return context.Content(control, new InsetsF64(context.Sizes.ControlPadding, 0), kind).AtLeast(context.RoundUp(new SizeF64(height, Math.Max(height, context.MinSize.Height)))) with { ShrinkX = 0 };
+        return context.Content(control, new InsetsF64(control.GetSidePadding(context.Sizes), 0), kind).AtLeast(context.RoundUp(new SizeF64(height, Math.Max(height, context.MinSize.Height)))) with { ShrinkX = 0 };
 
         static double GetHeight(MeasureContext context) => context.Style(static (ButtonStyle style) => style.Height) ?? context.Sizes.Control;
     }
@@ -37,7 +37,7 @@ public class TimbreButton : ControlRenderer<Button>
     public override void Arrange(Button control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var place = context.Bounds.Deflate(context.Round(new InsetsF64(context.Sizes.ControlPadding, 0)));
+        var place = context.Bounds.Deflate(context.Round(new InsetsF64(control.GetSidePadding(context.Sizes), 0)));
         foreach (var child in control.Children)
         {
             context.Arrange(child, place, HorizontalAlignment.Center, VerticalAlignment.Center);

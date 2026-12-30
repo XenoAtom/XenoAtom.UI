@@ -6,11 +6,11 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws an item of a menu as a row: a mark, the text, and at the end its keys or an arrow. The chosen one has the color of the accent.</summary>
+/// <summary>Draws an item of a menu as a row: a mark or an icon, the text, and at the end its keys or an arrow. The chosen one has the color of the accent.</summary>
 public class TimbreMenuItem : ControlRenderer<MenuItem>
 {
+    private const double Side = 8;
     private const double Gap = 9;
-    private const double MarkSize = 14;
 
     // Between the text and the keys, beside the gap.
     private const double BeforeKeys = 16;
@@ -22,7 +22,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     public override SizeHints Measure(MenuItem control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var padding = context.Round(GetPadding(control));
+        var padding = context.Round(GetPadding(control, context.Sizes));
         padding = new InsetsF64(padding.Left, padding.Top, padding.Right + GetEnd(control, context), padding.Bottom);
 
         // A letter has the same width in each weight, so the row keeps its size.
@@ -34,7 +34,7 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     public override void Arrange(MenuItem control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var place = context.Bounds.Deflate(context.Round(GetPadding(control)));
+        var place = context.Bounds.Deflate(context.Round(GetPadding(control, context.Sizes)));
         context.Arrange(control.Label, place, HorizontalAlignment.Start, VerticalAlignment.Center);
         if (control.Keys is { } keys)
         {
@@ -58,6 +58,10 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
         if (control.IsChecked == true)
         {
             DrawMark(control, context, ink);
+        }
+        else if ((control.Icon ?? control.Command?.Icon) is { } icon)
+        {
+            DrawIcon(icon, control, context, isPlain && !control.IsDanger ? ThemeColor.InkSoft : ink);
         }
 
         if (control.Submenu is not null)
@@ -92,14 +96,28 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     /// <param name="context">What it draws with.</param>
     /// <param name="color">The color of the row.</param>
     protected virtual void DrawMark(MenuItem control, DrawContext context, ThemeColor color)
-        => DrawLines(context, control.IsRightToLeft, 8, [(3, .5), (6, 3.5), (11.5, -3.5)], color);
+        => DrawIcon(Icons.Check, control, context, color);
+
+    /// <summary>Draws the icon of an item, in the place of the mark.</summary>
+    /// <param name="icon">The icon.</param>
+    /// <param name="control">The item.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="color">The color of the icon.</param>
+    protected virtual void DrawIcon(IconData icon, MenuItem control, DrawContext context, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Icon(icon, GetPlace(context, isRight: control.IsRightToLeft), color);
+    }
 
     /// <summary>Draws the arrow of an item that opens another menu.</summary>
     /// <param name="control">The item.</param>
     /// <param name="context">What it draws with.</param>
     /// <param name="color">The color of the arrow.</param>
     protected virtual void DrawArrow(MenuItem control, DrawContext context, ThemeColor color)
-        => DrawLines(context, control.IsRightToLeft, context.Bounds.Width - 8 - MarkSize, [(5.5, -3.5), (9, 0), (5.5, 3.5)], color);
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Icon(Icons.ChevronRight, GetPlace(context, isRight: !control.IsRightToLeft), color);
+    }
 
     /// <summary>Gets the color of the text.</summary>
     /// <param name="control">The item.</param>
@@ -122,31 +140,23 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     {
     }
 
-    private static InsetsF64 GetPadding(MenuItem item) => new(item.Menu?.HasMarks == true ? 8 + MarkSize + Gap : 8, 0, 8, 0);
+    private static InsetsF64 GetPadding(MenuItem item, ThemeSizes sizes) => new(item.Menu?.HasMarks == true ? Side + sizes.SmallIcon + Gap : Side, 0, Side, 0);
 
     /// <summary>Gets the width of what stands at the end of the row, with the space before it.</summary>
     private static double GetEnd(MenuItem item, MeasureContext context)
     {
         if (item.Submenu is not null)
         {
-            return context.Round(Gap + MarkSize);
+            return context.Round(Gap + context.Sizes.SmallIcon);
         }
 
         return item.Keys is { } keys ? context.Measure(keys, LayoutConstraints.Unbounded, TextKind.Caption).Natural.Width + context.Round(BeforeKeys + Gap) : 0;
     }
 
-    private static void DrawLines(DrawContext context, bool isMirrored, double left, ReadOnlySpan<(double X, double Y)> points, ThemeColor color)
+    /// <summary>Gets where an icon stands, at the left or the right side.</summary>
+    private static RectF64 GetPlace(DrawContext context, bool isRight)
     {
-        var (recorder, transform, stroke, bounds) = (context.Recorder, context.Transform, new Stroke(1.4) { Cap = LineCap.Round }, context.Bounds);
-        for (var i = 1; i < points.Length; i++)
-        {
-            recorder.StrokeLine(Place(points[i - 1]), Place(points[i]), stroke, context.GetColor(color), transform);
-        }
-
-        PointF64 Place((double X, double Y) point)
-        {
-            var x = left + point.X;
-            return new PointF64(isMirrored ? bounds.Width - x : x, (bounds.Height / 2) + point.Y);
-        }
+        var (bounds, side) = (context.Bounds, context.Theme.Sizes.SmallIcon);
+        return RectF64.FromSize(isRight ? bounds.Width - Side - side : Side, (bounds.Height - side) / 2, side, side);
     }
 }

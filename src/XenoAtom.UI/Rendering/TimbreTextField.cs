@@ -39,6 +39,7 @@ public class TimbreTextField : ControlRenderer<TextField>
             }
         }
 
+        parts += control.Error is null ? 0 : context.Sizes.SmallIcon + Gap;
         var height = Math.Max(context.Sizes.Control, context.MinSize.Height);
         var min = parts + text.Natural.Width;
         return new SizeHints
@@ -56,6 +57,10 @@ public class TimbreTextField : ControlRenderer<TextField>
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
         var (left, right) = (bounds.Left + context.Round(Padding), bounds.Right - context.Round(Padding));
+        if (control.Error is not null)
+        {
+            right -= context.Round(context.Sizes.SmallIcon + Gap);
+        }
 
         // From both ends to the text, which gets the rest. The layout turns it around when it goes from right to left.
         var children = control.Children;
@@ -84,6 +89,11 @@ public class TimbreTextField : ControlRenderer<TextField>
             // Also after a click: who writes looks for the place of the letters.
             context.Outline(context.Bounds.Inflate(2), context.Theme.Sizes.ControlRadius + 2, 2, control.Error is not null ? ThemeColor.Fault : ThemeColor.Accent);
         }
+
+        if (control.Error is not null)
+        {
+            DrawError(control, context);
+        }
     }
 
     /// <summary>Draws the well without what is in it.</summary>
@@ -100,6 +110,17 @@ public class TimbreTextField : ControlRenderer<TextField>
         {
             context.Outline(bounds, radius, 1, ThemeColor.Line);
         }
+    }
+
+    /// <summary>Draws the sign at the end of a field whose text is wrong. A color alone does not tell it to everybody.</summary>
+    /// <param name="control">The field.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawError(TextField control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var (bounds, side) = (context.Bounds, context.Theme.Sizes.SmallIcon);
+        var left = control.IsRightToLeft ? Padding : bounds.Width - Padding - side;
+        context.Icon(Icons.Warning, RectF64.FromSize(left, (bounds.Height - side) / 2, side, side), control.IsEffectivelyEnabled ? ThemeColor.FaultInk : ThemeColor.InkOff);
     }
 
     /// <inheritdoc/>
