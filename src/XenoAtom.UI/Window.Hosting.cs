@@ -254,7 +254,15 @@ public partial class Window
     internal bool IsBlocked => _isBlocked;
 
     /// <summary>A window has come or gone.</summary>
-    internal void UpdateBlocked() => _isBlocked = GetModalWindow() is not null;
+    internal void UpdateBlocked()
+    {
+        var isBlocked = GetModalWindow() is not null;
+        if (_isBlocked != isBlocked)
+        {
+            _isBlocked = isBlocked;
+            InvalidateScene();
+        }
+    }
 
     /// <summary>Gets the window that the user must close before this one can be used, or <see langword="null"/>.</summary>
     private Window? GetModalWindow()
