@@ -28,7 +28,7 @@ public sealed class FramePaceTests
         for (var time = 0; time < 50; time += 10)
         {
             pace.Begin(Ms(time), Ms(time));
-            pace.OnPresented(Ms(time), TimeSpan.Zero);
+            pace.OnPresented(Ms(time), Ms(time), TimeSpan.Zero);
         }
 
         // There is no image, and then the display tells that it is slower than the system says.
@@ -49,7 +49,7 @@ public sealed class FramePaceTests
     {
         var pace = new FramePace { Interval = s_interval };
         pace.Begin(Ms(60), Ms(60));
-        pace.OnPresented(Ms(60), TimeSpan.Zero);
+        pace.OnPresented(Ms(60), Ms(60), TimeSpan.Zero);
         Assert.AreEqual(Ms(70), pace.GetNext(Ms(60)));
         pace.Interval = Ms(5);
         Assert.AreEqual(Ms(65), pace.GetNext(Ms(60)));
@@ -81,7 +81,7 @@ public sealed class FramePaceTests
             if (needsFrame)
             {
                 var wait = Ms(tellsShown ? 0 : 4);
-                pace.OnPresented(now + wait, wait);
+                pace.OnPresented(now, now + wait, wait);
                 shown.Enqueue((now, pace.Refreshes));
                 (slow, fast) = isFast ? (slow, fast + 1) : (slow + 1, fast);
             }
@@ -102,7 +102,7 @@ public sealed class FramePaceTests
         for (var time = 0; time < 60_000; time += 20)
         {
             pace.Begin(Ms(time), Ms(time));
-            pace.OnPresented(Ms(time + 1), TimeSpan.Zero);
+            pace.OnPresented(Ms(time + 1), Ms(time + 1), TimeSpan.Zero);
             pace.OnShown((time / 20) + 1, pace.Refreshes, Ms(time + 1), Ms(time + 22 + (random.NextDouble() * 18)), Ms(time + 5));
             Assert.AreEqual(Ms(time + 10), pace.GetNext(Ms(time + 5)));
             pace.Begin(Ms(time + 10), Ms(time + 10));
@@ -122,8 +122,8 @@ public sealed class FramePaceTests
             now = due > now ? due : now;
             pace.Begin(due, now);
             var wait = TimeSpan.FromMilliseconds(getWait(frames++));
+            pace.OnPresented(now, now + wait, wait);
             now += wait;
-            pace.OnPresented(now, wait);
         }
 
         return frames;

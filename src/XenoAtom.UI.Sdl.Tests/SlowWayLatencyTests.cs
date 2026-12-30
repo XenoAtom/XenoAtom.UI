@@ -41,6 +41,40 @@ public sealed class SlowWayLatencyTests
     }
 
     [TestMethod]
+    [DataRow(120)]
+    [DataRow(144)]
+    public void ADragBesideIt_HasEachRefresh_WhenDrawingTakesLong(int rate)
+    {
+        // Half of the time between two refreshes, and the threads wake a little late.
+        foreach (var (waits, tells) in new[] { (false, false), (true, false), (false, true) })
+        {
+            var result = Run(new LatencyModel
+            {
+                Rate = rate, HasSlowWay = true, WaitsInPresent = waits, TellsShown = tells, DrawTime = TimeSpan.FromMilliseconds(3.8), Lateness = TimeSpan.FromMilliseconds(1), Length = TimeSpan.FromSeconds(3),
+            });
+            Assert.IsLessThan(result.Refreshes * .05, result.Repeats);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(144, 3.8, 0, true)]
+    [DataRow(120, 5, 0, false)]
+    [DataRow(120, 5, 0, true)]
+    [DataRow(240, 3.8, 1, true)]
+    public void ASlowDisplay_IsFound_WhenDrawingTakesLong(int rate, double drawTime, double lateness, bool isDrag)
+    {
+        // Nothing is left out here, so the long time is no refresh that nobody needed.
+        var model = new LatencyModel
+        {
+            Rate = rate, RealRate = 60, Moves = isDrag ? 1000 : 0, HasMotion = !isDrag, WaitsInPresent = true, TellsShown = true, DrawTime = TimeSpan.FromMilliseconds(drawTime),
+            Lateness = TimeSpan.FromMilliseconds(lateness), Length = TimeSpan.FromSeconds(4),
+        };
+        var result = Run(model);
+        Assert.IsLessThan(1000, model.TimeInPresent.TotalMilliseconds);
+        Assert.IsLessThan(isDrag ? 25 : double.MaxValue, result.Middle);
+    }
+
+    [TestMethod]
     [DataRow(144, 60)]
     [DataRow(120, 119)]
     public void ADisplayWithAnotherRate_StaysEven(int rate, double realRate)

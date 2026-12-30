@@ -447,7 +447,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
         Timing = timing;
         _due = timing.Time;
-        var isLeftOut = IsMoving && !_isStale && CanLeaveOut(timing);
+
+        // What a move changes comes with the next frame, so one that has waited for this refresh gets it.
+        var isLeftOut = IsMoving && !_isStale && !_awaitsAnswer && !ReferenceEquals(windows.Holder, this) && CanLeaveOut(timing);
         _isStale |= IsMoving && !isLeftOut;
         _isFrameOfApp |= IsMoving && !isLeftOut;
         ReleaseMove();

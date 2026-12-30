@@ -49,9 +49,11 @@ internal sealed class FramePace
     // So many frames in a row have to say that the display is slower than the system says. The GPU can also need long for one or two.
     private const int MinSlowFrames = 3;
 
-    // When the frame that comes next was due, and from when the time to it counts.
+    // The clock is a little off the display. So a frame that is late by nearly a refresh has left one out.
+    private const double LateTolerance = .1;
+
+    // When the frame that comes next was due.
     private TimeSpan? _due;
-    private TimeSpan _from;
 
     // When the display has shown the last frame that somebody has told about, and the frames that said that it is slow, with the shortest time of them.
     private TimeSpan? _shown;
@@ -113,19 +115,22 @@ internal sealed class FramePace
         return start;
     }
 
+    /// <summary>The window has had its turn after <see cref="Begin"/>. Without a frame by now it needs none for this refresh, and one that comes later has a time of its own.</summary>
+    public void EndTurn() => _due = _lateSince is null ? null : _due;
+
     /// <summary>The pointer has moved. The next frames follow it.</summary>
     public void OnPointerMoved() => _isFollowingPointer = true;
 
     /// <summary>The window system has got a frame.</summary>
+    /// <param name="given">When the window gave the frame, before it was drawn.</param>
     /// <param name="now">The time now.</param>
     /// <param name="wait">How long the frame has waited in the driver.</param>
-    public void OnPresented(TimeSpan now, TimeSpan wait)
+    public void OnPresented(TimeSpan given, TimeSpan now, TimeSpan wait)
     {
         var hasWaited = wait > Interval * LongWait;
 
-        // A frame can also come without having been due, some time after a refresh that was left out.
-        var due = _due is { } begun && (_lateSince is not null || now - wait - begun < Interval / 2) ? begun : now - wait;
-        Refreshes = Math.Max(1, (int)Math.Round((due - _from) / GetInterval(_from)));
+        // It counts from when there was room for a frame, because a drag leaves some time before that. Less than a whole refresh is a thread that woke up late.
+        Refreshes = 1 + Math.Max(0, (int)((((_due ?? given) - _next) / GetInterval(_next)) + LateTolerance));
         _due = null;
         var start = _last is { } last && now >= last && now - last < Interval ? last : now;
         var interval = GetInterval(now);
@@ -184,7 +189,7 @@ internal sealed class FramePace
             }
         }
 
-        (_last, _from) = (start, start);
+        _last = start;
         _next = start + next;
         (_lateSince, _isFollowingPointer) = (null, false);
     }
@@ -195,12 +200,8 @@ internal sealed class FramePace
     /// <summary>There was no image for a frame. One gets free with a refresh of the display, and nobody tells when that is.</summary>
     public void OnLate(TimeSpan now)
     {
-        if (_lateSince is null)
-        {
-            _lateSince = now;
-            _due = _due is { } due && now - due < Interval / 2 ? due : now;
-        }
-
+        _lateSince ??= now;
+        _due ??= now;
         var time = now - _lateSince.Value;
         _retryAt = now + (time < Interval * 2 ? s_retry : time < s_blocked ? Interval : s_blockedRetry);
     }

@@ -337,6 +337,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Tells that it is time for a frame, when it is.</summary>
     public void TellFrameDue()
     {
+        _pace.EndTurn();
         if (FrameDueAt is not { } due || due > Now)
         {
             return;
@@ -419,7 +420,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
-        var presented = _surface.FrameCount;
+        var (presented, given) = (_surface.FrameCount, Now);
         SetBackground(frame.Background);
         var wasChanging = _isChanging;
         _isChanging = true;
@@ -440,7 +441,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _background?.OnPresented();
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
-            _pace.OnPresented(now, _surface.LastWait);
+            _pace.OnPresented(given, now, _surface.LastWait);
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now, _pace.Refreshes);
         }
         else if (result != PresentResult.Later)
