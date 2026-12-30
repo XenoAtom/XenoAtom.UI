@@ -231,12 +231,17 @@ public sealed partial class VulkanTests
         public FakeWindow(VulkanGraphics graphics) => _presenter = new VulkanPresenter(graphics, (device, _) =>
         {
             Created++;
-            return Swapchain = new FakeSwapchain(device) { PresentError = ErrorOfNew };
-        });
+            return Swapchain = new FakeSwapchain(device) { PresentError = ErrorOfNew, AcquireStatus = StatusOfNew };
+        })
+        {
+            IsWindowInUse = static swapchain => ((FakeSwapchain)swapchain).KeepsWindow,
+        };
 
         public Color Color { get; set; } = Color.Parse("#0000ff");
 
         public Exception? ErrorOfNew { get; set; }
+
+        public SwapchainStatus StatusOfNew { get; set; }
 
         public int Created { get; private set; }
 
@@ -263,6 +268,9 @@ public sealed partial class VulkanTests
         public SwapchainStatus AcquireStatus { get; set; }
 
         public Exception? PresentError { get; set; }
+
+        /// <summary>Whether the window is in use after the disposal, as when the device was lost before it.</summary>
+        public bool KeepsWindow { get; set; }
 
         public TimeSpan LastTimeout { get; private set; }
 

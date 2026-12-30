@@ -31,6 +31,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Link> GetLink(Link link) => DraftLink.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ListRow> GetListRow(ListRow row) => DraftListRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
 
     /// <inheritdoc/>

@@ -20,7 +20,7 @@ public enum SemanticActions
     /// <summary>Turn it on or off.</summary>
     Toggle = 1 << 2,
 
-    /// <summary>Give it a value. This is the only action that takes one.</summary>
+    /// <summary>Give it a value. This action and <see cref="GoToItem"/> take one.</summary>
     SetValue = 1 << 3,
 
     /// <summary>Make its value larger by one step.</summary>
@@ -46,4 +46,7 @@ public enum SemanticActions
 
     /// <summary>Close it without an answer.</summary>
     Dismiss = 1 << 11,
+
+    /// <summary>Go to an item of a list, also to one that has no visual now. The value is its index. The item is the current one then, and can be seen.</summary>
+    GoToItem = 1 << 12,
 }

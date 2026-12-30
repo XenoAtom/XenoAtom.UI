@@ -89,6 +89,16 @@ public sealed class ExploreControlsTests
                         rows.RemoveAt(count.Value % rows.Count);
                     }
                 }), new Button("Off") { IsEnabled = false }) { Spacing = 6 },
+                new HStack(
+                    new ListView<int, int>(rows, static row => row, row => new HStack(new Button(new TextBlock(() => $"Row {row.Value}")).Click(() => count.Value++), new TextBox { Name = "Of a row", Width = 50 }))
+                    {
+                        Name = "Rows",
+                        ItemText = static row => $"Row {row}",
+                        Width = 180,
+                        Height = 100,
+                        EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
+                    }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, Width = 80, Height = 100, SelectionMode = SelectionMode.Several }),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,

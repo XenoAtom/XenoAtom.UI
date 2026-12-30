@@ -139,6 +139,7 @@ public partial class Window
             _press.Buttons |= PointerPress.GetFlag(input.Button);
         }
 
+        target?.MarkUsed();
         var e = new PointerEvent(GetSource(target), input, IsInside(target), _press);
         try
         {

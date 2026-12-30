@@ -33,6 +33,9 @@ internal sealed class Mover(Window window, Visual visual) : Run
     private int _group;
     private MovingPlace? _last;
 
+    // How far above its place it is now, or that it has just come, when a list sends it to its place.
+    private (double Shift, bool IsComing, Motion Motion)? _glide;
+
     public override int Order => Phase.Record.GetOrder(visual.Depth);
 
     public override bool IsPure => true;
@@ -85,6 +88,15 @@ internal sealed class Mover(Window window, Visual visual) : Run
 
     /// <summary>Says where the last picture of the visual is seen, before the visual comes back into a scene.</summary>
     public void ComeBackFrom(in MovingPlace place) => _last = place;
+
+    /// <summary>Lets the visual go once from another place to the one that the layout gives it.</summary>
+    /// <param name="shift">How far below its place the user has seen it.</param>
+    /// <param name="motion">How long it takes.</param>
+    public void GlideFrom(double shift, Motion motion) => _glide = (shift, false, motion);
+
+    /// <summary>Lets the visual come at its place.</summary>
+    /// <param name="motion">How long it takes.</param>
+    public void Come(Motion motion) => _glide = (0, true, motion);
 
     /// <summary>Gets where something in the visual is seen, when nothing around the visual moves.</summary>
     /// <param name="bounds">The place in the visual.</param>
@@ -162,6 +174,21 @@ internal sealed class Mover(Window window, Visual visual) : Run
         IsNew = _scene != _motions.Scenes.Before || _motions.HasNoWays || !ReferenceEquals(_around, around);
         var size = visual.Bind.Size.Peek();
         var edges = (Right: new MovingValue(size.Width), Bottom: new MovingValue(size.Height));
+        if (_glide is var (shift, isComing, motion))
+        {
+            _glide = null;
+            if (!_motions.HasNoWays && !_motions.IsResized)
+            {
+                _place = IsNew ? new MovingPlace(offset) : _place;
+                (_place.Right, _place.Bottom) = edges;
+                _place.Y.MoveTo(offset.Y + (_motions.IsReduced ? 0 : shift));
+                _place.Fade = isComing ? new MovingValue(0) : _place.Fade;
+                _motions.Go(ref _place, offset, motion, _tempo);
+                _motions.Fade(ref _place.Fade, 1, motion, _tempo);
+                return;
+            }
+        }
+
         if (!IsNew)
         {
             if (_motions.IsResized)

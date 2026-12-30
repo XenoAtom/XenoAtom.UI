@@ -18,7 +18,7 @@ internal static class DriverChecks
 
     public const string LosesArgument = "loses";
 
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver), ("gpu-replaced", GoesOnWithTheNextGpu)];
 
     public static void RunApp(bool loses)
     {
@@ -127,11 +127,33 @@ internal static class DriverChecks
         });
     }
 
+    /// <summary>The device ends in the middle, as after a loss. The next one is not good enough when its driver draws with the CPU, and then our own renderer goes on.</summary>
+    private static void GoesOnWithTheNextGpu(CheckOptions options)
+    {
+        SkipWithoutGpu(options);
+        var vulkan = new VulkanSurfaces(acceptsCpu: true);
+        var gpu = new FailingSurfaces(vulkan);
+        var text = new State<string>("on the first device");
+        CheckRun.Start(options with { Surfaces = new DefaultSurfaces(gpu) }, () => new Window("Driver") { Width = 320, Height = 160, Content = new VStack(new TextBlock(() => text.Value)).Padding(16) }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            var first = run.Platform.Graphics!;
+            var device = vulkan.Gpu!.Device;
+            vulkan.AcceptsCpu = false;
+            gpu.BeforeFrame = () => vulkan.Gpu.Restart();
+            text.Value = "on the next one";
+            await run.Until(() => device.IsDisposed && run.Platform.Graphics is { } graphics && (first.IsCpu ? graphics.FallbackReason is not null : graphics == first));
+            await run.ShowsItsScene(window);
+            CheckRun.AreEqual(first.IsCpu, run.Platform.Graphics!.IsCpu);
+        });
+    }
+
     /// <summary>The GPU, until the check says that its driver is gone. No driver can be made to fail from outside.</summary>
     private sealed class FailingSurfaces(WindowSurfaces inner) : WindowSurfaces
     {
         private volatile bool _fails;
         private volatile int _frames;
+        private volatile Action? _beforeFrame;
 
         public bool Fails
         {
@@ -141,6 +163,13 @@ internal static class DriverChecks
 
         public int Frames => _frames;
 
+        /// <summary>Gets or sets what the window thread does once, before the next frame.</summary>
+        public Action? BeforeFrame
+        {
+            get => _beforeFrame;
+            set => _beforeFrame = value;
+        }
+
         public override SDL.WindowFlags WindowFlags => inner.WindowFlags;
 
         public override void Start(string? cacheFolder) => inner.Start(cacheFolder);
@@ -148,11 +177,13 @@ internal static class DriverChecks
         public override WindowSurface Create(nint window, bool isTransparent)
         {
             var surface = inner.Create(window, isTransparent);
-            Graphics = inner.Graphics;
+            TakeGraphics();
             return new Surface(this, surface);
         }
 
         public override void Dispose() => inner.Dispose();
+
+        private void TakeGraphics() => Graphics = inner.Graphics;
 
         private sealed class Surface(FailingSurfaces surfaces, WindowSurface inner) : WindowSurface
         {
@@ -162,7 +193,9 @@ internal static class DriverChecks
 
             public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
             {
+                Interlocked.Exchange(ref surfaces._beforeFrame, null)?.Invoke();
                 var result = surfaces.Fails ? throw new GraphicsDeviceLostException() : inner.Present(frame, metrics);
+                surfaces.TakeGraphics();
                 surfaces._frames += result == PresentResult.Shown ? 1 : 0;
                 return result;
             }
