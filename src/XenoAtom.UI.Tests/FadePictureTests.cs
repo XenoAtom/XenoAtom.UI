@@ -93,7 +93,7 @@ public sealed class FadePictureTests
         Assert.IsLessThan(5000 * Kilobyte, peak);
         app.LeavePointer();
         app.FinishMotion();
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < 130; i++)
         {
             app.MovePointer(GetMiddle(buttons[i]));
             app.FinishMotion();
@@ -202,7 +202,8 @@ public sealed class FadePictureTests
         var size = pool.UsedSize;
         large.Release();
         Assert.AreEqual(0, pool.UsedSize);
-        Assert.AreEqual(0, pool.FreeSize, "Nothing else is in use.");
+        SegmentPoolTests.EndScenes(pool);
+        Assert.AreEqual(0, pool.FreeSize, "Nothing else is in use, and nothing was in the last scenes.");
 
         var other = pool.Rent();
         Fill(other, 2000);
@@ -225,6 +226,7 @@ public sealed class FadePictureTests
         small.Release();
         other.Release();
         Assert.AreEqual(0, pool.UsedSize);
+        SegmentPoolTests.EndScenes(pool);
         Assert.IsLessThanOrEqualTo(64 * Kilobyte, pool.FreeSize);
 
         static void Fill(Segment segment, int count)

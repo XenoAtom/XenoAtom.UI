@@ -62,6 +62,46 @@ public sealed class LogFrameTests
 
     [TestMethod]
     [DoNotParallelize]
+    public void TheOldestLinesOfAFullLog_AllocateNothing()
+    {
+        // The oldest lines go in some frames only. Then all rows change, and errors have a larger picture than others.
+        var document = new LogDocument { Limit = 4 * Least };
+        var random = new Random(1);
+        for (var i = 0; i < 150; i++)
+        {
+            WriteSome();
+        }
+
+        var view = new LogView(document) { IsFollowing = false };
+        using var app = Show(view, TestThreads.Two);
+        var first = document[0].Number;
+        for (var i = 0; i < 800; i++)
+        {
+            // After these, the memory for each picture has found its size.
+            WriteFrame();
+        }
+
+        Assert.AreNotEqual(first, document[0].Number);
+        Assert.AreEqual(0, view.ScrollPart.Offset.Y);
+        Assert.AreEqual(0, app.AllocationsByThread(WriteFrame).Total);
+
+        void WriteFrame()
+        {
+            WriteSome();
+            app.Advance(s_frame);
+        }
+
+        void WriteSome()
+        {
+            for (var i = 0; i < 200; i++)
+            {
+                document.Add(random.Next(10) == 0 ? LogSeverity.Error : LogSeverity.Info, LogViewTests.Start, "network", "Wi-Fi: joined \"cedar\", channel 36");
+            }
+        }
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
     public void AFlood_ChangesNoRow_WhileSomebodyReads()
     {
         var view = Create(Kind.Paused);
