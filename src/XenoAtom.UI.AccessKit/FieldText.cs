@@ -51,7 +51,7 @@ internal sealed class FieldText
                 starts.Add(index - start);
                 lengths.Add((byte)Encoding.UTF8.GetByteCount(text.AsSpan(index, end - index)));
                 index = end;
-                var endsLine = text[index - 1] is '\n' or '\r';
+                var endsLine = text[index - 1] is '\n' or '\r' or '\v' or '\f' or '\u0085' or '\u2028' or '\u2029';
                 if (endsLine || starts.Count == byte.MaxValue)
                 {
                     Add();

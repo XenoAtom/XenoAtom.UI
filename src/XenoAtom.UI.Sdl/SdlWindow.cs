@@ -119,6 +119,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
         catch
         {
+            _windowsFrame?.Dispose();
+            _surface?.Dispose();
             SDL.DestroyWindow(_handle);
             throw;
         }

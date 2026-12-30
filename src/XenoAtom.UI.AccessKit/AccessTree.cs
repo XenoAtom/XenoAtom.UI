@@ -18,7 +18,10 @@ namespace XenoAtom.UI.AccessKit;
 /// AccessKit ends the process when an update is wrong: when a node names one that nobody knows, or the same one twice, when the focus is not in the tree, or when a
 /// new node is in no other one.
 /// </remarks>
-internal sealed class AccessTree
+/// <param name="isForLinux">
+/// Whether Orca reads it. It says the value of a combo box only from a field in it, and says by itself when the description of what has the keyboard changes.
+/// </param>
+internal sealed class AccessTree(bool isForLinux)
 {
     /// <summary>How many milliseconds an announcement stays in the tree. Windows reads its text only after the event.</summary>
     public const int AnnouncementTime = 5000;
@@ -33,6 +36,9 @@ internal sealed class AccessTree
 
     // The texts that AccessKit has. An action of a reader asks for one on another thread.
     private readonly ConcurrentDictionary<int, FieldText> _texts = [];
+
+    // What is told in place of an error and a help text of which one is hidden, because it quotes a password.
+    private readonly Dictionary<int, (string? Error, string? Help)> _notes = [];
 
     private readonly List<(int Number, SemanticAnnouncement Text, long Time)> _announcements = [];
     private int _lastAnnouncement;
@@ -64,9 +70,11 @@ internal sealed class AccessTree
             _changed.Clear();
             _setSizes.Clear();
             _texts.Clear();
+            _notes.Clear();
             _tree.Apply(update);
             foreach (var node in update.Nodes)
             {
+                KeepNotes(node, default);
                 Change(node);
             }
 
@@ -75,17 +83,38 @@ internal sealed class AccessTree
 
         foreach (var node in update.Nodes)
         {
-            if (_tree.TryGet(node.Number, out var before))
+            var isKnown = _tree.TryGet(node.Number, out var before);
+            var isSame = isKnown && before.Target == node.Target;
+            var told = _notes.TryGetValue(node.Number, out var notes) ? notes.Error : before.Error;
+            KeepNotes(node, isSame ? before : default);
+            if (!IsField(node.Role))
             {
-                if (before.Target != node.Target)
+                // AccessKit forgets the parts of the text with the field. When it is one again, all of them have to go there.
+                _texts.TryRemove(node.Number, out _);
+            }
+
+            if (isKnown)
+            {
+                if (!isSame)
                 {
                     // It has another number for AccessKit, so the node around it names another one.
                     _changed.Add(node.Parent);
                 }
-                else if (node.Error is { } error && error != before.Error && !IsHidden(error))
+                else if (node.Error is { } error && error != told && !IsHidden(error) && !(isForLinux && node.Target == update.Window.Focus))
                 {
                     // The user hears of it although the keyboard can be elsewhere already.
                     Announce(update, new SemanticAnnouncement(node.Name is { } name ? $"{name}: {error}" : error, IsUrgent: false), time);
+                }
+
+                if (IsNothing(before) != IsNothing(node))
+                {
+                    _changed.Add(node.Parent);
+                }
+
+                if (GetMessageKind(before) != GetMessageKind(node))
+                {
+                    // What is in a message says whether it is a part of it.
+                    _changed.UnionWith(_tree.GetChildren(node.Number));
                 }
             }
         }
@@ -99,22 +128,49 @@ internal sealed class AccessTree
                 _changed.Remove(node.Number);
                 _setSizes.Remove(node.Number);
                 _texts.TryRemove(node.Number, out _);
+                _notes.Remove(node.Number);
             }
         }
 
         foreach (var (parent, _) in update.Children)
         {
             _changed.Add(parent);
+            if (_tree.TryGet(parent, out var around) && (_setSizes.ContainsKey(parent) ? around : FindSet(around)) is { } set && _setSizes.ContainsKey(set.Number) && !HasItems(set.Number))
+            {
+                _setSizes.Remove(set.Number);
+                _changed.Add(set.Number);
+            }
         }
 
         foreach (var node in update.Nodes)
         {
             Change(node);
         }
-
-        // An error that the control shows in place of a password.
-        static bool IsHidden(string text) => text.AsSpan().Trim('\u2022').IsEmpty;
     }
+
+    /// <summary>
+    /// Keeps the last note that everybody may hear in the place of one that is hidden. A reader says each change, so a hidden note would tell that the password is a
+    /// part of it, letter by letter.
+    /// </summary>
+    private void KeepNotes(in UINode node, in UINode before)
+    {
+        var (isError, isHelp) = (IsHidden(node.Error), IsHidden(node.Help));
+        if (!isError && !isHelp)
+        {
+            _notes.Remove(node.Number);
+            return;
+        }
+
+        if (before.Target.IsNone || !_notes.TryGetValue(node.Number, out var last))
+        {
+            last = (before.Error, before.Help);
+        }
+
+        _notes[node.Number] = (isError ? last.Error : node.Error, isHelp ? last.Help : node.Help);
+    }
+
+    /// <summary>Gets whether a text has only the bullets that the framework shows in the place of a password.</summary>
+    private static bool IsHidden(string? text) => text is { Length: > 0 } && text.AsSpan().Trim('\u2022').IsEmpty;
 
     /// <summary>Gets what has changed since the last time.</summary>
     /// <param name="isWhole">Whether AccessKit has nothing of the tree.</param>
@@ -130,7 +186,7 @@ internal sealed class AccessTree
         var nodes = new List<AccessNode>(_changed.Count);
         foreach (var number in _changed)
         {
-            if (_tree.TryGet(number, out var node))
+            if (_tree.TryGet(number, out var node) && !IsNothing(node))
             {
                 Add(nodes, node, isWhole);
             }
@@ -157,7 +213,7 @@ internal sealed class AccessTree
 
         _changed.Clear();
         var root = AccessId.Get(window.Target);
-        return new AccessUpdate(root, _tree.TryGet(window.Focus.Number, out var focus) ? AccessId.Get(focus.Target) : root, isWhole, nodes);
+        return new AccessUpdate(root, _tree.TryGet(window.Focus.Number, out var focus) && !IsNothing(focus) ? AccessId.Get(focus.Target) : root, isWhole, nodes);
     }
 
     /// <summary>Gets the part of the text of a field that a reader has named. Any thread can ask.</summary>
@@ -212,6 +268,30 @@ internal sealed class AccessTree
         static bool IsSet(Role role) => role is Role.List or Role.RadioGroup or Role.Menu or Role.MenuBar or Role.TabList or Role.Tree or Role.Grid;
     }
 
+    private bool HasItems(int number)
+    {
+        foreach (var child in _tree.GetChildren(number))
+        {
+            if ((_tree.TryGet(child, out var node) && node.Position is not null && node.Role != Role.Row) || HasItems(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets whether a node only keeps the place of a secret, such as the hint below a password while it quotes it. A tool covers it in a picture. A reader does not
+    /// get it, because a node that comes and goes with the letters would tell that they are a part of the hint.
+    /// </summary>
+    private static bool IsNothing(in UINode node)
+        => node is { IsSecret: true, Role: Role.Group, Name: null, Value: null, Actions: SemanticActions.None } && (node.States & ~SemanticStates.Disabled) == 0;
+
+    private static (bool IsMessage, bool HasName) GetMessageKind(in UINode node) => (IsMessage(node), node.Name is not null);
+
+    private static bool IsMessage(in UINode node) => node.Role == Role.Alert || (node.States & SemanticStates.Live) != 0;
+
     private static bool IsCell(Role role) => role is Role.Cell or Role.ColumnHeader or Role.RowHeader;
 
     private void Add(List<AccessNode> nodes, in UINode node, bool isWhole)
@@ -219,9 +299,19 @@ internal sealed class AccessTree
         var id = AccessId.Get(node.Target);
         var children = ImmutableArray.CreateBuilder<ulong>();
         var text = IsField(node.Role) ? AddText(nodes, children, node, id, isWhole) : null;
+        if (isForLinux && node is { Role: Role.ComboBox, Value: { } choice })
+        {
+            // Orca then calls it an editable combo box, but its value is right. It says a chosen item twice, and keeps a description for up to two seconds, so that one is the old
+            // choice when the list closes.
+            var (field, run) = (AccessId.GetRun(id, 0), AccessId.GetRun(id, 1));
+            children.Add(field);
+            nodes.Add(new AccessNode { Id = field, Role = accesskit_role.ACCESSKIT_ROLE_TEXT_INPUT, Children = [run], IsReadOnly = true });
+            nodes.Add(new AccessNode { Id = run, Role = accesskit_role.ACCESSKIT_ROLE_TEXT_RUN, Run = FieldText.Create(field, choice, isSecret: false).Runs[0] });
+        }
+
         foreach (var child in _tree.GetChildren(node.Number))
         {
-            if (_tree.TryGet(child, out var inside))
+            if (_tree.TryGet(child, out var inside) && !IsNothing(inside))
             {
                 children.Add(AccessId.Get(inside.Target));
             }
@@ -249,7 +339,7 @@ internal sealed class AccessTree
             // The text of a label is its value for AccessKit. A field has it in its parts.
             Label = node.Role == Role.Text ? null : node.Name,
             Value = node.Role == Role.Text ? node.Name ?? node.Value : text is null ? node.Value : null,
-            Description = (node.Error, node.Help) switch
+            Description = (_notes.TryGetValue(node.Number, out var notes) ? notes : (node.Error, node.Help)) switch
             {
                 ({ } error, { } help) => $"{error}\n{help}",
                 var (error, help) => error ?? help,
@@ -277,7 +367,7 @@ internal sealed class AccessTree
             IsBusy = (states & SemanticStates.Busy) != 0,
             IsModal = (states & SemanticStates.Modal) != 0,
             ClipsChildren = node.Role == Role.ScrollArea,
-            Range = node.Range,
+            Range = node.Range is not { } range ? null : node.Role == Role.NumberBox ? range : Round(range),
             PositionInSet = isRow || isCell ? null : node.Position?.Index,
             SizeOfSet = node.Role == Role.Grid ? null : node.ItemCount ?? setSize,
             Level = node.Role == Role.TreeItem ? GetLevel(node) : null,
@@ -329,9 +419,10 @@ internal sealed class AccessTree
         return node.IsSecret && (node.States & SemanticStates.Focused) != 0 ? text.Find(new SemanticSelection(node.Value?.Length ?? 0, 0)) : null;
     }
 
+    /// <summary>Gets how many items are around one. AccessKit counts from 0, and adds one for Windows.</summary>
     private int GetLevel(in UINode item)
     {
-        var level = 1;
+        var level = 0;
         var around = item.Parent;
         while (_tree.TryGet(around, out var node) && node.Role != Role.Tree)
         {
@@ -340,6 +431,26 @@ internal sealed class AccessTree
         }
 
         return level;
+    }
+
+    /// <summary>A reader says all digits of a number. For one that is only a place on a line, a person needs about a thousandth of the range, or as many digits as a step has.</summary>
+    private static SemanticRange Round(in SemanticRange range)
+    {
+        var width = range.Maximum - range.Minimum;
+        if (!double.IsFinite(width) || width <= 0)
+        {
+            return range;
+        }
+
+        // A step such as a hundredth of an odd range has no end of digits.
+        var digits = Math.Clamp(3 - (int)Math.Floor(Math.Log10(width)), 0, 12);
+        var most = digits + 3;
+        while (range.Step > 0 && digits < most && Math.Abs(Math.Round(range.Step, digits) - range.Step) > range.Step * 1e-6)
+        {
+            digits++;
+        }
+
+        return range with { Value = Math.Clamp(Math.Round(range.Value, digits), range.Minimum, range.Maximum) };
     }
 
     /// <summary>Only a message that comes by itself is said by itself. What is in it is then a part of that.</summary>
@@ -355,7 +466,7 @@ internal sealed class AccessTree
             return node.IsSecret ? null : accesskit_live.ACCESSKIT_LIVE_POLITE;
         }
 
-        if (!_tree.TryGet(node.Parent, out var around) || (around.Role != Role.Alert && (around.States & SemanticStates.Live) == 0))
+        if (!_tree.TryGet(node.Parent, out var around) || !IsMessage(around))
         {
             return null;
         }

@@ -17,6 +17,9 @@ internal sealed class ModelBridge : IScreenReaderBridge
     /// <summary>Gets or sets whether a reader is there from the start.</summary>
     public bool IsActive { get; init; } = true;
 
+    /// <summary>Gets or sets whether the reader is one of Linux.</summary>
+    public bool IsForLinux { get; init; }
+
     public ModelAdapter Window => Windows.Single();
 
     /// <summary>Gets the first thing that was wrong. An app without a handler for errors only writes it into its log.</summary>
@@ -29,7 +32,7 @@ internal sealed class ModelBridge : IScreenReaderBridge
             var adapter = new ModelAdapter(number, s_hasLibrary, failure => Failure ??= failure);
             Windows.Add(adapter);
             return adapter;
-        });
+        }, IsForLinux);
         if (IsActive)
         {
             result.Activate();
