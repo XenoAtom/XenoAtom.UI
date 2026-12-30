@@ -115,6 +115,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ListRow> GetListRow(ListRow row) => TimbreListRow.Default;
 
+    /// <summary>Gets what draws a meter.</summary>
+    /// <param name="meter">The meter.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Meter> GetMeter(Meter meter) => TimbreMeter.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>

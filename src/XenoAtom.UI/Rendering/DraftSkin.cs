@@ -43,6 +43,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Meter> GetMeter(Meter meter) => DraftMeter.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>

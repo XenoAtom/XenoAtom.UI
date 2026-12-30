@@ -92,6 +92,28 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
     public virtual string ImageHasFailed => "This image cannot be shown.";
 
+    /// <summary>Gets what a screen reader says for a measured value, such as the one of a <see cref="Controls.Meter"/>.</summary>
+    /// <param name="value">The value, as it is written.</param>
+    /// <param name="maximum">The largest value, or <see langword="null"/> when it says nothing.</param>
+    /// <param name="unit">The unit.</param>
+    /// <returns>The text, such as "12.4 of 32 GiB".</returns>
+    public virtual string GetMeasure(string value, string? maximum, string unit) => maximum is null ? $"{value} {unit}" : $"{value} of {maximum} {unit}";
+
+    /// <summary>Gets what a screen reader says for a measured value of which it is known to which side it goes.</summary>
+    /// <param name="measure">The value, as <see cref="GetMeasure"/> has written it, or in percent.</param>
+    /// <param name="trend">To which side it goes.</param>
+    /// <returns>The text, such as "12.4 of 32 GiB, rising".</returns>
+    public virtual string GetMeasureTrend(string measure, Controls.ValueTrend trend) => trend switch
+    {
+        Controls.ValueTrend.Steady => $"{measure}, steady",
+        Controls.ValueTrend.Rising => $"{measure}, rising",
+        Controls.ValueTrend.Falling => $"{measure}, falling",
+        _ => measure,
+    };
+
+    /// <summary>Gets what a screen reader says for a measured value that is not there.</summary>
+    public virtual string NoSignal => "No signal";
+
     /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
     public virtual string ResizeParts => "Resize";
 
