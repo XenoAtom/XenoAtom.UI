@@ -128,6 +128,20 @@ public sealed class ChartDataTests
         app.Run(() => Assert.AreSequenceEqual([2d, 3, 4, 5], Get(data).Select(static point => point.Y)));
     }
 
+    /// <summary>The same when there was no point before.</summary>
+    [TestMethod]
+    public void TheFirstPoint_WaitsForTheNextFrame()
+    {
+        var (data, other) = (new ChartData(4), new LiveState<int>(0));
+        using var app = new TestApplication(() => new Window("Test") { Content = new Controls.VStack(new Controls.TextBlock(() => $"{other.Value}"), new Controls.TextBlock(() => $"{data.Count}")) });
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Run(() => other.Set(1));
+        app.Run(() => data.Add(4, 5));
+        app.Run(() => Assert.AreEqual(0, data.Count));
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        app.Run(() => Assert.AreEqual(1, data.Count));
+    }
+
     private static void VerifyCorners(List<ChartPoint> points, double column, ReadOnlySpan<ChartPoint> corners)
     {
         // The same columns, each with its own first, smallest, largest and last value, and no more than four corners.

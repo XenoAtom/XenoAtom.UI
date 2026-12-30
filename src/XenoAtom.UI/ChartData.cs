@@ -34,7 +34,7 @@ public sealed class ChartData
     private const int MinLength = 64;
 
     // What the readers know. It can be a little older than the points: the next update waits for the next frame.
-    private readonly LiveState<(long Change, long End)> _told = new(default);
+    private readonly LiveState<(long Change, long Begin, long End)> _told = new(default);
     private readonly Lock _lock = new();
 
     // The rest is used under the lock. Each point has a number that no other one gets, and its place is the number in a ring whose length is a power of two.
@@ -162,7 +162,13 @@ public sealed class ChartData
     /// <summary>Gets the numbers of the points that the readers know: those that have come since are not there yet for anybody, so all that one frame shows belongs together.</summary>
     internal ChartSpan GetKnown()
     {
-        var end = _told.Value.End;
+        var (_, begin, end) = _told.Value;
+        if (begin == end)
+        {
+            // The first points wait for the next frame, as all others do.
+            return new ChartSpan(end, end);
+        }
+
         lock (_lock)
         {
             // When all that they know is gone, they get the new ones a frame early, and not an empty chart.
@@ -295,7 +301,7 @@ public sealed class ChartData
     private bool Has(ChartSpan span) => span.First >= Math.Max(_begin, _end - _points.Length) && span.End <= _end;
 
     // Under the lock, so that of two threads the one with the last point is the last one here, too.
-    private void Tell() => _told.Set((++_changes, _end));
+    private void Tell() => _told.Set((++_changes, _begin, _end));
 
     private void Append(ChartPoint point)
     {
