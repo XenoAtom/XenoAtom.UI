@@ -28,8 +28,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private TimeSpan? _lastDue;
     private TimeSpan _interval;
 
-    public SdlWindow(SdlPlatform platform, in WindowRequest request, IWindowSink sink)
+    public SdlWindow(SdlPlatform platform, in WindowRequest wanted, IWindowSink sink)
     {
+        var request = Remember(platform, wanted, out var placement);
         _platform = platform;
         Sink = sink;
         if (request.Kind == WindowKind.Popup)
@@ -87,6 +88,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _state = GetSizeState();
             _interval = GetInterval();
             _metrics = GetMetrics();
+            StartPlacement(request, placement);
             _surface = platform.Surfaces.Create(_handle, isTransparent: false);
         }
         catch
@@ -270,13 +272,19 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
                 UpdateMetrics();
                 break;
-            case SDL.EventType.WindowMoved when IsPopup:
-                OnPopupMoved();
+            case SDL.EventType.WindowMoved:
+                if (IsPopup)
+                {
+                    OnPopupMoved();
+                }
+
                 break;
             case SDL.EventType.WindowCloseRequested:
                 Sink.CloseRequested(IsPopup ? CloseReason.Dismissed : CloseReason.User);
                 break;
         }
+
+        UpdatePlacement();
     }
 
     public void Dispose()
@@ -285,6 +293,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _isDisposed = true;
             _platform.Remove(this);
+            KeepPlacement();
             _windowsFrame?.Dispose();
             _surface.Dispose();
             SDL.DestroyWindow(_handle);

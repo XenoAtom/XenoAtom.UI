@@ -42,6 +42,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public SdlCursors Cursors { get; } = new();
 
+    /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
+    public SdlPlacements Placements { get; set; } = new(null);
+
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
     {
         "cocoa" or "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.Covered,
@@ -168,6 +171,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public void Start(IPlatformSink sink)
     {
         _sink = sink;
+        Placements = new SdlPlacements(Identity?.SettingsFolder);
         SDL.SetMainReady();
         if (OperatingSystem.IsMacOS() && !IsMainThreadOfMacOS() && (SDL.GetHint(SDL.Hints.VideoDriver) is null or "" or "cocoa"))
         {

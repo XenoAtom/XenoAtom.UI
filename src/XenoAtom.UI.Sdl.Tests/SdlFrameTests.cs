@@ -167,7 +167,7 @@ public sealed class SdlFrameTests
     }
 
     /// <summary>The platform without the framework: the test is the window thread.</summary>
-    private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
+    internal sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         public Setup() : this(new ManualTime(), new ApplicationInfo())
         {
@@ -177,13 +177,17 @@ public sealed class SdlFrameTests
         {
         }
 
-        public Setup(TimeProvider time, ApplicationInfo info)
+        public Setup(TimeProvider time, ApplicationInfo info) : this(time, info, new WindowRequest("Test", new SizeF64(100, 100)))
+        {
+        }
+
+        public Setup(TimeProvider time, ApplicationInfo info, WindowRequest request)
         {
             SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
             (TimeProvider, Application) = (time, info);
             Platform = Desktop.Software;
             Platform.Start(this);
-            Window = Platform.Create(new WindowRequest("Test", new SizeF64(100, 100)), this);
+            Window = Platform.Create(request, this);
             Handle = SDL.GetWindows(out _)![0];
             Platform.Wait(false);
             Frames.Clear();
@@ -262,7 +266,7 @@ public sealed class SdlFrameTests
         }
     }
 
-    private sealed class ManualTime : TimeProvider
+    internal sealed class ManualTime : TimeProvider
     {
         private long _now = 1000;
 
