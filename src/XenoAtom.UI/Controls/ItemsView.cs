@@ -109,8 +109,8 @@ public abstract partial class ItemsView : Control, IItemList
 
     internal ItemRows Rows => _rows;
 
-    /// <summary>Gets whether it stands on a plate that floats, see <see cref="ListHeader.IsOnFloat"/>.</summary>
-    internal virtual bool IsOnFloat => false;
+    /// <summary>Gets what the headers of the groups look like. It decides too whether they stay at the top.</summary>
+    internal virtual ListHeaderKind HeaderLook => ListHeaderKind.Band;
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;

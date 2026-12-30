@@ -37,7 +37,7 @@ internal sealed partial class PaletteList : ItemsView<PaletteEntry, int>, ILeads
     protected internal override bool IsFocusable => false;
 
     /// <inheritdoc/>
-    internal override bool IsOnFloat => true;
+    internal override ListHeaderKind HeaderLook => ListHeaderKind.Float;
 
     /// <summary>Gets the number of all commands.</summary>
     public int TotalCount => _search.Entries.Count;

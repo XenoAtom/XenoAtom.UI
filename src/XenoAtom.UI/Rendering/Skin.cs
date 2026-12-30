@@ -265,6 +265,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => TimbreMenuItem.Default;
 
+    /// <summary>Gets what draws a place in a navigation list.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => TimbreNavigationRow.Default;
+
     /// <summary>Gets what draws a command of a palette.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>

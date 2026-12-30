@@ -17,8 +17,8 @@ public sealed class ListHeader : ItemRow
     {
     }
 
-    /// <summary>Gets whether the list is on a plate that floats, such as the one of a <see cref="CommandPalette"/>. Then the header has the color of this plate, and only its text is seen.</summary>
-    public bool IsOnFloat => Owner.IsOnFloat;
+    /// <summary>Gets what the header looks like.</summary>
+    public ListHeaderKind Look => Owner.HeaderLook;
 
     /// <inheritdoc/>
     internal override RowKind Kind => RowKind.Header;

@@ -339,7 +339,7 @@ internal sealed partial class ItemRows : Visual
     {
         var index = header.Bind.Index.Peek();
         var (top, height) = GetPlace(index);
-        if (_owner.FindGroup(index) is not var (_, end))
+        if (_owner.HeaderLook > ListHeaderKind.Float || _owner.FindGroup(index) is not var (_, end))
         {
             return (top, 0, 0);
         }
@@ -996,6 +996,9 @@ internal sealed partial class ItemRows : Visual
         viewer.ScrollTo(new PointF64(offset.X, wanted), isFar ? Motion.None : motion);
         OwnOffset = wanted;
     }
+
+    /// <summary>Forgets how wide the rows were, because all of them show something else.</summary>
+    internal void ForgetWidth() => (_heights.Widest, _others.Widest, Viewer.NeededWidth) = (0, 0, 0);
 
     /// <summary>Gets the heights for a width. Those for the width that nobody wants any more are forgotten.</summary>
     private WidthHeights GetHeights(double width)

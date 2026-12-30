@@ -58,6 +58,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => DraftNavigationRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
 
     /// <inheritdoc/>
