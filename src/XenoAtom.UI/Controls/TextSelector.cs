@@ -134,7 +134,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     public void TakeOver(ref PointerEvent e, ISelectableText text)
     {
         Collect();
-        if (_texts.IndexOf(text) >= 0 && Begin(e.PressPosition, 1, e.Modifiers))
+        if (_texts.HasHost(text.Host) && Begin(e.PressPosition, 1, e.Modifiers))
         {
             owner.Window!.Capture(owner);
             Move(ref e);
@@ -243,7 +243,15 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         _active = active = FindTarget(active, move, ref column);
         _column = column;
         Apply();
-        owner.Window!.ScrollLater(active.Text.Host, null, GetCaret(active).Offset(new SizeF64(active.Text.Place.Left, active.Text.Place.Top)));
+        if (active.Text.Shown is null && !active.Text.IsWhole)
+        {
+            region.Show(active.Text);
+        }
+        else
+        {
+            owner.Window!.ScrollLater(active.Text.Host, null, GetCaret(active).Offset(new SizeF64(active.Text.Place.Left, active.Text.Place.Top)));
+        }
+
         Rest();
     }
 
@@ -261,7 +269,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             {
                 Gesture = KeyGesture.Primary(Key.A),
                 IsDefault = true,
-                CanExecute = () => owner is not ISelectableText text || text.Shown is { Text.Length: > 0 },
+                CanExecute = () => owner is not ISelectableText text || text.Length > 0,
             };
             _copy.Bind.Text.BindTo(EditWords.Copy.For(owner));
             _selectAll.Bind.Text.BindTo(EditWords.SelectAll.For(owner));
@@ -326,7 +334,8 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     /// <summary>Gets what is selected: a tab between two texts in one row of a table, and a new line between all others. A row without letters has no line.</summary>
     public string GetText()
     {
-        Collect();
+        _texts.Clear();
+        region.AddAllTexts(_texts);
         if (GetSelection() is not var (start, end))
         {
             Rest();
@@ -351,7 +360,19 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             var to = ReferenceEquals(text, end.Text) ? end.Index : GetLength(text);
             if (from < to)
             {
-                result.Append(hasLine || result.Length == 0 ? "" : "\n").Append('\t', tabCount).Append(text.Shown!.Text[from..to]);
+                if (text.IsWhole && text.Text.Length == 0)
+                {
+                    // A picture about which nobody says anything.
+                    continue;
+                }
+
+                result.Append(hasLine || result.Length == 0 ? "" : "\n").Append('\t', tabCount);
+                if (from == 0 && first < last && text.Marker is { Length: > 0 } marker)
+                {
+                    result.Append(marker).Append(' ');
+                }
+
+                result.Append(text.IsWhole ? text.Text : text.Text[from..to]);
                 (tabCount, hasLine) = (0, true);
             }
         }
@@ -418,6 +439,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
 
         _texts.Clear();
+        region.Hold(null);
         if (_anchor is var (text, index))
         {
             (_resting, _restingIndex) = (new WeakReference<ISelectableText>(text), index);
@@ -443,7 +465,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         region.AddTexts(_texts);
     }
 
-    private static int GetLength(ISelectableText text) => text.Shown!.Text.Length;
+    private static int GetLength(ISelectableText text) => text.Length;
 
     private TextPlace GetStart() => new(_texts[0], 0);
 
@@ -451,7 +473,15 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
     /// <summary>Gets a place when its text is still here. In a text that is shorter now it is the end.</summary>
     private TextPlace? GetKnown(TextPlace? place)
-        => place is { } known && _texts.IndexOf(known.Text) >= 0 ? known with { Index = known.Text.Shown!.FindCharacterStart(Math.Min(known.Index, GetLength(known.Text))) } : null;
+    {
+        if (place is not { } known || _texts.IndexOf(known.Text) < 0)
+        {
+            return null;
+        }
+
+        var index = Math.Min(known.Index, GetLength(known.Text));
+        return known with { Index = known.Text.Shown is { } lines ? lines.FindCharacterStart(index) : index };
+    }
 
     private int Compare(TextPlace first, TextPlace second)
         => ReferenceEquals(first.Text, second.Text) ? first.Index.CompareTo(second.Index) : _texts.IndexOf(first.Text).CompareTo(_texts.IndexOf(second.Text));
@@ -480,6 +510,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
 
         EndMarks();
+        region.Hold(_active?.Text);
     }
 
     private void BeginMarks() => _markNumber++;
@@ -557,15 +588,23 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
 
         var text = _texts[found];
-        var lines = text.Shown!;
         if (_texts.Count > 1 && (point.Y < 0 || point.Y >= text.Place.Height) && _dragUnit != 3)
         {
-            var index = point.Y < 0 ? 0 : lines.Text.Length;
+            var index = point.Y < 0 ? 0 : GetLength(text);
             return new TextUnit(text, new TextRange(index, index));
+        }
+
+        if (text.Shown is not { } lines)
+        {
+            var end = FindEnd(text, point);
+            return new TextUnit(text, _dragUnit == 1 ? new TextRange(end, end) : new TextRange(0, GetLength(text)));
         }
 
         return new TextUnit(text, GetUnit(lines, new PointF64(point.X - text.GetLeft(lines), point.Y)));
     }
+
+    /// <summary>Gets the end that is nearer to a point, of a text without lines.</summary>
+    private static int FindEnd(ISelectableText text, PointF64 point) => point.Y < text.Place.Height / 2 ? 0 : GetLength(text);
 
     private TextRange GetUnit(TextLines lines, PointF64 point)
     {
@@ -637,14 +676,14 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
     private TextPlace FindTarget(TextPlace start, CaretMove move, ref double column)
     {
-        var lines = start.Text.Shown!;
+        var lines = start.Text.Shown;
         if (move is CaretMove.Up or CaretMove.Down or CaretMove.PageUp or CaretMove.PageDown)
         {
             return FindLine(start, move, ref column);
         }
 
         // A text can go to the left in an area that goes to the right.
-        var isBack = (move is CaretMove.Left or CaretMove.WordLeft) != (lines.Lines.Length > 0 ? lines.Lines[lines.GetLineIndex(start.Index)].IsRightToLeft : owner.Bind.IsRightToLeft.Peek());
+        var isBack = (move is CaretMove.Left or CaretMove.WordLeft) != (lines is { Lines.Length: > 0 } ? lines.Lines[lines.GetLineIndex(start.Index)].IsRightToLeft : owner.Bind.IsRightToLeft.Peek());
         column = double.NaN;
         switch (move)
         {
@@ -652,6 +691,8 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
                 return GetStart();
             case CaretMove.TextEnd:
                 return GetEnd();
+            case CaretMove.LineStart or CaretMove.LineEnd when lines is null:
+                return start with { Index = move == CaretMove.LineStart ? 0 : GetLength(start.Text) };
             case CaretMove.LineStart or CaretMove.LineEnd:
                 ref readonly var line = ref lines.Lines[lines.GetLineIndex(start.Index)];
                 return start with { Index = lines.GetWholeIndex(move == CaretMove.LineStart ? line.Range.Start : line.ContentEnd) };
@@ -665,6 +706,11 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             return next < 0 || next == _texts.Count ? start : new TextPlace(_texts[next], isBack ? GetLength(_texts[next]) : 0);
         }
 
+        if (lines is null)
+        {
+            return start with { Index = isBack ? 0 : end };
+        }
+
         if (move is CaretMove.WordLeft or CaretMove.WordRight)
         {
             return start with { Index = WordMove.Find(lines, start.Index, !isBack, stopsAtWordEnd: owner.Window!.Application!.KeyboardStyle != KeyboardStyle.Windows) };
@@ -676,7 +722,6 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     /// <summary>Finds the place above or below another one, also in the next text.</summary>
     private TextPlace FindLine(TextPlace start, CaretMove move, ref double column)
     {
-        var lines = start.Text.Shown!;
         var isUp = move is CaretMove.Up or CaretMove.PageUp;
         var origin = TextOrder.GetBounds(start.Text);
         var caret = GetCaret(start);
@@ -703,8 +748,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             bool IsBeyond(TextPlace place) => Compare(place, start) * (isUp ? -1 : 1) > 0;
         }
 
-        var index = lines.GetLineIndex(start.Index) + (isUp ? -1 : 1);
-        if (index >= 0 && index < lines.Lines.Length)
+        if (start.Text.Shown is { } lines && lines.GetLineIndex(start.Index) + (isUp ? -1 : 1) is >= 0 and var index && index < lines.Lines.Length)
         {
             return FindPlace(start.Text, new PointF64(column - origin.Left, lines.Lines[index].Bounds.Center.Y));
         }
@@ -715,14 +759,22 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
 
         var text = _texts[next];
-        var all = text.Shown!.Lines;
+        if (text.Shown is not { Lines: var all })
+        {
+            return new TextPlace(text, isUp ? GetLength(text) : 0);
+        }
+
         return FindPlace(text, new PointF64(column - TextOrder.GetBounds(text).Left, all.Length == 0 ? 0 : all[isUp ? ^1 : 0].Bounds.Center.Y));
     }
 
     /// <summary>Finds the place in a text at a point of it. At the end of a line it stays in this line.</summary>
     private static TextPlace FindPlace(ISelectableText text, PointF64 point)
     {
-        var lines = text.Shown!;
+        if (text.Shown is not { } lines)
+        {
+            return new TextPlace(text, FindEnd(text, point));
+        }
+
         point = new PointF64(point.X - text.GetLeft(lines), point.Y);
         var hit = lines.HitTest(point);
         var index = lines.GetWholeIndex(hit, point);
@@ -738,7 +790,11 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     /// <summary>Gets the line at a place, in its text. <c>Left</c> is where the caret stands.</summary>
     private static RectF64 GetCaret(TextPlace place)
     {
-        var lines = place.Text.Shown!;
+        if (place.Text.Shown is not { } lines)
+        {
+            return RectF64.FromSize(0, 0, 0, place.Text.Place.Height);
+        }
+
         var caret = lines.GetCaret(place.Index);
         return RectF64.FromSize(caret.Left + place.Text.GetLeft(lines), caret.Top, caret.Width, caret.Height);
     }

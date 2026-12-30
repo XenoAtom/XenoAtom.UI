@@ -104,6 +104,9 @@ public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
     /// <inheritdoc/>
     TextLines? ISelectableText.Shown => Shown;
 
+    /// <inheritdoc/>
+    ReadOnlySpan<char> ISelectableText.Text => Shown is { } lines ? lines.Text : default;
+
     /// <summary>Gets the lines that are drawn, or <see langword="null"/> before the text has got its size.</summary>
     internal TextLines? Shown => Layout.Lines;
 
