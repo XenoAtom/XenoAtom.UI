@@ -35,6 +35,46 @@ public sealed class WindowPartTests
     }
 
     [TestMethod]
+    public void Parts_AreThoseOfTheFrameThatIsHandedOver()
+    {
+        // The title and the button have effects, so each is in a group with a place of its own.
+        var isLow = new State<bool>(false);
+        var button = new Button("Menu").Opacity(.9);
+        var title = new Title(button).Animate(Motion.Eighth).Margin(() => new InsetsF64(0, isLow.Value ? 100 : 0, 0, 0));
+        var window = new Window("Test") { Width = 300, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(title) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var time = new ManualTime();
+        using var test = new ScriptedRun(new ScriptedPlatform(), window, time);
+        test.Turn();
+        Assert.HasCount(1, test.Window.Frames);
+        var place = new RectF64(button.GetPositionInWindow(), button.Size);
+        CollectionAssert.AreEqual(
+            new[] { new WindowPartArea(RectF64.FromSize(0, 0, 300, 30), WindowPart.Title), new WindowPartArea(place, WindowPart.Content) },
+            test.Window.Parts);
+
+        var number = window.View!.Scenes.Shown.HitTest(new PointF64(2, 2));
+        isLow.Value = true;
+        test.Turn();
+        var last = 0.0;
+        for (var i = 1; test.Window.IsFrameWanted && i < 200; i++)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(8));
+            test.Window.TellFrame(time.GetTimestamp() / (double)TimeSpan.TicksPerMillisecond);
+            test.Turn();
+
+            // The view knows the places of the frame that was shown now, which are the ones that the parts must have.
+            var shown = window.View.Scenes.Shown;
+            var (titlePart, buttonPart) = (test.Window.Parts[0].Bounds, test.Window.Parts[1].Bounds);
+            Assert.IsGreaterThanOrEqualTo(last, titlePart.Top);
+            Assert.AreEqual(place.Top, buttonPart.Top - titlePart.Top, .001);
+            Assert.AreEqual(number, shown.HitTest(new PointF64(2, titlePart.Top + .5)));
+            Assert.AreNotEqual(number, shown.HitTest(new PointF64(2, titlePart.Top - .5)));
+            last = titlePart.Top;
+        }
+
+        Assert.AreEqual(100, last);
+    }
+
+    [TestMethod]
     public void Dialog_LeavesTheTitleFree_ExceptWhereItsContentIs()
     {
         var window = new Window("Test") { Width = 300, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(new Title(new Probe(1, 1))) { HorizontalAlignment = HorizontalAlignment.Stretch } };

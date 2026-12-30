@@ -227,13 +227,13 @@ internal sealed class Scene
     }
 
     /// <summary>
-    /// Finds the parts of a title bar as they were shown last, the upper ones later. What takes the pointer above such a part is a part too: a button in the
-    /// title does not move the window.
+    /// Finds the parts of a title bar in the frame that <see cref="ResolveFrame"/> has made last, the upper ones later. What takes the pointer above such
+    /// a part is a part too: a button in the title does not move the window.
     /// </summary>
     public void GetParts(ref UnsafeList<WindowPartArea> parts)
     {
         parts.Clear();
-        var places = _shownPlaces.AsSpan();
+        var places = _places.AsSpan();
         foreach (ref readonly var node in _nodes.AsSpan())
         {
             foreach (ref readonly var area in node.Segment.Areas.AsSpan())
