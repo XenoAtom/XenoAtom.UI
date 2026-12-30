@@ -54,14 +54,15 @@ public partial class Window
         }
 
         var bounds = new RectF64(default, visual.Bind.Size.Peek());
-        for (var inner = visual; inner is not null; inner = inner.PlaceParent)
+        Visual? child = null;
+        for (var inner = visual; inner is not null; (child, inner) = (inner, inner.PlaceParent))
         {
             var position = inner.Bind.Position.Peek();
             bounds = bounds.Offset(new SizeF64(position.X, position.Y));
             if (inner.ScrolledBy is { } scroller)
             {
                 // The one around it scrolls to where the visual is then.
-                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion ?? scroller.Scroller.Viewer.GetControlMotion(Motion.Eighth)));
+                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, child is null ? 0 : inner.GetCovered(child), motion ?? scroller.Scroller.Viewer.GetControlMotion(Motion.Eighth)));
 
                 // What the viewport cuts off cannot be seen in any case.
                 var seen = RectF64.Intersect(bounds, scroller.Viewport);

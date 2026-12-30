@@ -116,6 +116,9 @@ public partial class Visual
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void ScrollIntoView(Motion motion) => ScrollLater(motion);
 
+    /// <summary>Gets how much of the viewport something covers that stays at its top, when a child is there. It is minus infinity for a child that is the one that stays, and is seen already.</summary>
+    internal virtual double GetCovered(Visual child) => 0;
+
     private void ScrollLater(Motion? motion)
     {
         VerifyAccess();

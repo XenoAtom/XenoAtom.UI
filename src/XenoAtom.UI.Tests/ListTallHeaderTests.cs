@@ -134,7 +134,7 @@ public sealed class ListTallHeaderTests
         {
             Width = 200,
             Height = 100,
-            ItemGroup = static i => i < 6 ? "a" : "b",
+            ItemGroup = GetGroup,
             GroupHeader = static _ => new TextBlock("Group") { Height = 30 },
         };
         using var app = Show(list);
@@ -145,7 +145,7 @@ public sealed class ListTallHeaderTests
             app.PressKey(Key.Up);
             app.FinishMotion();
             var row = SnapshotBuilder.GetVisibleBounds(list.Rows.Find(list.CurrentIndex)!);
-            Assert.IsGreaterThanOrEqualTo(GetHeaderEnd(list) - .5, row.Top, $"{list.CurrentIndex}");
+            Assert.IsGreaterThanOrEqualTo(GetHeaderEnd(list, list.CurrentIndex) - .5, row.Top, $"{list.CurrentIndex}");
         }
     }
 
@@ -156,7 +156,7 @@ public sealed class ListTallHeaderTests
         {
             Width = 200,
             Height = 100,
-            ItemGroup = static i => i < 6 ? "a" : "b",
+            ItemGroup = GetGroup,
             GroupHeader = static _ => new TextBlock("Group") { Height = 134 },
         };
         using var app = Show(list);
@@ -165,9 +165,155 @@ public sealed class ListTallHeaderTests
         var button = app.Find(Role.Button, "Open 4").As<Button>().Visual;
         app.Run(() => button.ScrollIntoView(Motion.None));
         app.FinishMotion();
-        Assert.AreEqual(button.Size.Height, SnapshotBuilder.GetVisibleBounds(button).Height, .5);
-        Assert.IsGreaterThanOrEqualTo(GetHeaderEnd(list) - .5, SnapshotBuilder.GetVisibleBounds(button).Top);
+        AssertSeen(list, 5);
     }
+
+    /// <summary>The header of a row covers it, and not the one that is at the top before the list scrolls.</summary>
+    [TestMethod]
+    public void AButtonOfTheGroupBefore_IsScrolledIntoView_BelowItsOwnHeader()
+    {
+        // The second header is too high to stay, and the first one stays.
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new Button(new TextBlock(() => $"Open {i.Value}")))
+        {
+            Width = 200,
+            Height = 100,
+            ItemGroup = GetGroup,
+            GroupHeader = static group => new TextBlock("Group").Height(() => group.Value.Name == "a" ? 40 : 52),
+        };
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, list.Rows.GetPlace(7).Top));
+        app.FinishMotion();
+        app.Run(() => list.Rows.Find(6)!.Content!.Focus());
+        app.FinishMotion();
+        AssertSeen(list, 6);
+    }
+
+    [TestMethod]
+    public void AButtonInAHeaderThatStays_GetsTheKeyboard_AndTheListStandsStill()
+    {
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new TextBlock(() => $"Row {i.Value}")) { Width = 200, Height = 100, ItemGroup = GetGroup, GroupHeader = static _ => new Button("All") };
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 60));
+        app.FinishMotion();
+        app.Run(() => list.Rows.Find(0)!.Content!.Focus());
+        app.FinishMotion();
+        Assert.AreEqual(60, list.ScrollPart.Offset.Y);
+    }
+
+    [TestMethod]
+    [DataRow(TestThreads.One)]
+    [DataRow(TestThreads.Two)]
+    public void AListThatGetsHigher_WhileItGoesToARow_StillShowsIt(TestThreads threads)
+    {
+        var list = Create(false, 40);
+        list.Height = 82;
+        using var app = Show(list, new TestOptions { Threads = threads });
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 160));
+        app.FinishMotion();
+        app.Run(() => list.ScrollTo(3, Motion.Quarter));
+        app.Advance(TimeSpan.FromMilliseconds(20));
+
+        // The header has more than half of the list before, and stays at the top now.
+        app.Run(() => list.Height = 112);
+        app.FinishMotion();
+        AssertSeen(list, 3);
+    }
+
+    [TestMethod]
+    public void TheWheel_EndsTheWayToARow()
+    {
+        var list = Create(false, 40);
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 160));
+        app.FinishMotion();
+        app.Run(() => list.ScrollTo(3, Motion.Quarter));
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 200));
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        app.Run(() => list.Height = 100);
+        app.FinishMotion();
+        Assert.AreEqual(200, list.ScrollPart.Offset.Y);
+    }
+
+    [TestMethod]
+    [DataRow(24)]
+    [DataRow(23)]
+    [DataRow(30)]
+    public void AWayToARowBelowHeadersThatNobodyHasMeasured_EndsThere(int index)
+    {
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static i => i, static i => new TextBlock(() => $"Row {i.Value}"))
+        {
+            Width = 200,
+            Height = 100,
+            ItemGroup = static i => i < 20 ? "a" : "b",
+            GroupHeader = static group => new TextBlock("Group").Height(() => group.Value.Name == "a" ? 52 : 40),
+        };
+        using var app = Show(list);
+        app.Run(() => list.ScrollTo(index, Motion.Quarter));
+        app.FinishMotion();
+        AssertSeen(list, index);
+    }
+
+    [TestMethod]
+    [DataRow(false, 1.25)]
+    [DataRow(true, 1.25)]
+    [DataRow(false, 1.5)]
+    [DataRow(true, 1.5)]
+    public void AHeaderOfExactlyHalfTheList_StaysAtTheTop_AtEachScale(bool isGrid, double scale)
+    {
+        for (var height = 40; height < 70; height++)
+        {
+            var list = Create(isGrid, height / scale);
+            list.Height = 300;
+            using var app = Show(list, new TestOptions { Scale = scale });
+            var header = list.Rows.Find(0)!;
+            var pixels = (int)Math.Round(header.Size.Height * scale);
+            app.Run(() => list.Height = Math.Round(((2 * pixels) / scale) + 300 - list.ScrollPart.Viewport.Height, 4));
+            app.FinishMotion();
+            if ((int)Math.Round(list.ScrollPart.Viewport.Height * scale) != 2 * pixels)
+            {
+                // The rest of the list is not on whole pixels.
+                continue;
+            }
+
+            app.Run(() => list.ScrollPart.Offset = new PointF64(0, 60));
+            app.FinishMotion();
+            Assert.AreEqual(60, header.Position.Y, 1, $"{height}: {header.Size.Height} of {list.ScrollPart.Viewport.Height}");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(1.0)]
+    [DataRow(1.25)]
+    [DataRow(1.5)]
+    public void TheFirstRow_IsSeenWhole_WithItsHeader_WhenBothJustFit(double scale)
+    {
+        var list = Create(false, 20);
+        (((ListView<int, int>)list).RowHeight, list.Height) = (40, 80);
+        using (var app = Show(list, new TestOptions { Scale = scale }))
+        {
+            GoHome(app, list);
+        }
+
+        var places = new NavigationList<int>(new State<int>(0), new BindableList<int>(Enumerable.Range(0, 12))) { Width = 200, Height = 80, RowHeight = 40, ItemGroup = GetGroup };
+        using (var app = Show(places, new TestOptions { Scale = scale }))
+        {
+            GoHome(app, places);
+        }
+
+        static void GoHome(TestApplication app, ItemsView list)
+        {
+            app.Run(() => list.Focus());
+            app.PressKey(Key.End);
+            app.FinishMotion();
+            app.PressKey(Key.Home);
+            app.FinishMotion();
+            AssertSeen(list, 1);
+            Assert.AreEqual(40, SnapshotBuilder.GetVisibleBounds(list.Rows.Find(0)!).Height, .5, "The header is seen too.");
+        }
+    }
+
+    private static string GetGroup(int item) => item < 6 ? "a" : "b";
 
     private static ItemsView Create(bool isGrid, double header, int count = 12)
     {
@@ -187,25 +333,25 @@ public sealed class ListTallHeaderTests
         (list.Width, list.Height) = (200, 130);
         return list;
 
-        static string GetGroup(int item) => item < 6 ? "a" : "b";
-
         Visual CreateHeader(State<ListGroup> group) => new TextBlock("Group") { Height = header };
     }
 
-    private static TestApplication Show(ItemsView list) => new(() => new Window("Test") { Width = 300, Height = 400, Content = new VStack(list) });
+    private static TestApplication Show(ItemsView list, TestOptions? options = null) => new(() => new Window("Test") { Width = 300, Height = 400, Content = new VStack(list) }, options ?? new TestOptions());
 
-    private static void AssertSeen(ItemsView list)
+    private static void AssertSeen(ItemsView list) => AssertSeen(list, list.CurrentIndex);
+
+    private static void AssertSeen(ItemsView list, int index)
     {
-        var row = list.Rows.Find(list.CurrentIndex)!;
+        var row = list.Rows.Find(index)!;
         var bounds = SnapshotBuilder.GetVisibleBounds(row);
-        Assert.AreEqual(row.Size.Height, bounds.Height, .5, $"The row {list.CurrentIndex} is in the list.");
-        Assert.IsGreaterThanOrEqualTo(GetHeaderEnd(list) - .5, bounds.Top, $"No header lies over the row {list.CurrentIndex}.");
+        Assert.AreEqual(row.Size.Height, bounds.Height, .5, $"The row {index} is in the list.");
+        Assert.IsGreaterThanOrEqualTo(GetHeaderEnd(list, index) - .5, bounds.Top, $"No header lies over the row {index}.");
     }
 
-    /// <summary>Gets where the header of the current row ends in the window.</summary>
-    private static double GetHeaderEnd(ItemsView list)
+    /// <summary>Gets where the header of a row ends in the window.</summary>
+    private static double GetHeaderEnd(ItemsView list, int index)
     {
-        var (header, _) = list.FindGroup(list.CurrentIndex)!.Value;
+        var (header, _) = list.FindGroup(index)!.Value;
         return list.Rows.Find(header) is { } row && SnapshotBuilder.GetVisibleBounds(row) is { Height: > 0 } bounds ? bounds.Bottom : double.NegativeInfinity;
     }
 }
