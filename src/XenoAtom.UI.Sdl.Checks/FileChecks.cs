@@ -113,13 +113,18 @@ internal static partial class FileChecks
                 var opened = new FileDialog(FileDialogKind.Open) { Title = title, Filters = [new FileDialogFilter("Pictures", ["png"])] }.ShowAsync(window).AsTask();
                 await run.UntilFirstDrawn(() => X11User.HasWindow(title));
                 await run.Settle();
-                await Answer(run, title, () =>
+
+                // GTK looks for the rest of the name in its own time, and an Enter before that does nothing. So the user writes it again.
+                for (var i = 0; i < 10 && X11User.HasWindow(title); i++)
                 {
+                    run.User.Type(Key.A, KeyModifiers.Control);
                     X11User.Write(folder.FullName + "/a");
-                    Thread.Sleep(500);
+                    await Task.Delay(500 + (i * 200));
                     run.User.Type(Key.Tab);
                     run.User.Type(Key.Enter);
-                });
+                    await Task.Delay(500);
+                }
+
                 await run.Until(() => opened.IsCompleted);
                 CheckRun.AreEqual(there, (await opened).Single().Path);
 
