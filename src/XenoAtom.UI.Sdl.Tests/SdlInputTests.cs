@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
-using SDL3;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -30,14 +29,14 @@ public sealed class SdlInputTests
     [DataRow(SDL.Keycode.Application, Key.Menu)]
     [DataRow(SDL.Keycode.Pagedown, Key.PageDown)]
     [DataRow(SDL.Keycode.Capslock, Key.None)]
-    public void Keys_HaveTheirNames(SDL.Keycode key, Key expected) => Assert.AreEqual(expected, SdlKeys.GetKey(key));
+    internal void Keys_HaveTheirNames(SDL.Keycode key, Key expected) => Assert.AreEqual(expected, SdlKeys.GetKey(key));
 
     [TestMethod]
     [DataRow(SDL.Keycode.Kp0, Key.D0, Key.Insert)]
     [DataRow(SDL.Keycode.Kp1, Key.D1, Key.End)]
     [DataRow(SDL.Keycode.Kp9, Key.D9, Key.PageUp)]
     [DataRow(SDL.Keycode.KpPeriod, Key.Period, Key.Delete)]
-    public void NumberPad_DependsOnNumLock(SDL.Keycode key, Key withLock, Key withoutLock)
+    internal void NumberPad_DependsOnNumLock(SDL.Keycode key, Key withLock, Key withoutLock)
     {
         Assert.AreEqual(withLock, SdlKeys.GetKey(key, hasDigits: true));
         Assert.AreEqual(withoutLock, SdlKeys.GetKey(key, hasDigits: false));
@@ -71,7 +70,7 @@ public sealed class SdlInputTests
     [DataRow("Japanese", SDL.Scancode.International5, '\0', PhysicalKey.NonConvert, Key.None)]
     [DataRow("Japanese", SDL.Scancode.International2, '\0', PhysicalKey.KanaMode, Key.None)]
     [Timeout(Timeout)]
-    public void Keyboards_HaveMeaningAndPlace(string keyboard, SDL.Scancode code, char character, PhysicalKey place, Key meaning)
+    internal void Keyboards_HaveMeaningAndPlace(string keyboard, SDL.Scancode code, char character, PhysicalKey place, Key meaning)
     {
         using var window = new RecordedWindow();
         var e = window.CreateKey(SDL.EventType.KeyDown, code, (SDL.Keycode)character);
@@ -114,7 +113,7 @@ public sealed class SdlInputTests
     [DataRow(SDL.Keymod.Mode, false, KeyModifiers.AltGr)]
     [DataRow(SDL.Keymod.Mode | SDL.Keymod.RAlt, false, KeyModifiers.AltGr)]
     [DataRow(SDL.Keymod.Mode | SDL.Keymod.LCtrl, false, KeyModifiers.AltGr | KeyModifiers.Control)]
-    public void AltGr_IsNotControlAndAlt(SDL.Keymod modifiers, bool isWindows, KeyModifiers expected) => Assert.AreEqual(expected, SdlKeys.GetModifiers(modifiers, isWindows));
+    internal void AltGr_IsNotControlAndAlt(SDL.Keymod modifiers, bool isWindows, KeyModifiers expected) => Assert.AreEqual(expected, SdlKeys.GetModifiers(modifiers, isWindows));
 
     [TestMethod]
     [Timeout(Timeout)]

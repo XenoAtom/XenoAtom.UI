@@ -4,7 +4,6 @@
 
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
-using SDL3;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;

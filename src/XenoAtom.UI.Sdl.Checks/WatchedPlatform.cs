@@ -5,7 +5,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
