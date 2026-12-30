@@ -9,6 +9,8 @@
     <PackageReference Include="ModelContextProtocol.Core" />
     <PackageReference Include="MSTest" />
     <PackageReference Include="XenoAtom.JsonRpc" />
+    <!-- An app with faults that the tools have to show -->
+    <Compile Include="..\..\samples\Faults\*.cs" Exclude="..\..\samples\Faults\Program.cs" LinkBase="Faults" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />

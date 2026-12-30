@@ -19,9 +19,13 @@ public interface IInspectedApps
     /// <exception cref="UIToolException">It is not there, or does not answer.</exception>
     Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken);
 
-    /// <summary>Gets what the applications have written that this source has started, also of those that have ended. By default there is none.</summary>
+    /// <summary>
+    /// Gets what the applications have written that this source has started, also of those that have ended. For one that has just ended it waits until the
+    /// code and the last lines are there. By default there is none.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>The outputs.</returns>
-    IReadOnlyList<InspectedAppOutput> GetOutputs() => [];
+    Task<IReadOnlyList<InspectedAppOutput>> GetOutputsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<InspectedAppOutput>>([]);
 
     /// <summary>Finds what can be started here. By default this is nothing.</summary>
     /// <param name="cancellationToken">Ends the call.</param>

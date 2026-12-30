@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
@@ -129,6 +130,33 @@ public sealed class ExplainTests
         var cut = scope.Call("ui_explain", """{ "lines": 2 }""");
         Assert.Contains("Press on Button #click", cut);
         Assert.Contains("more lines", cut);
+    }
+
+    /// <summary>While a list scrolls, the pointer goes over other rows. Those frames come last and cost nothing.</summary>
+    [TestMethod]
+    public void TheSlowestFrameIsToldBeforeTheNewestOnes()
+    {
+        ChangeEntry[] entries =
+        [
+            .. Enumerable.Range(1, 40).SelectMany(static i => new ChangeEntry[]
+            {
+                new() { Number = i * 2, Kind = ChangeKind.Input, Subject = "", Name = i == 7 ? "PointerScrolled" : $"Hover{i}" },
+                new() { Number = (i * 2) + 1, Kind = ChangeKind.Scene, Subject = "Window", Scene = i, Time = TimeSpan.FromMilliseconds(i == 7 ? 80 : 2) },
+            }),
+        ];
+        var lines = Write(20);
+        Assert.IsLessThan(lines.IndexOf("Newest:"), lines.IndexOf("  PointerScrolled"));
+        Assert.AreEqual("  Hover40", lines[^1]);
+        Assert.HasCount(1, Write(200).FindAll(static line => line == "  PointerScrolled"), "When all have a place, none is there twice.");
+        entries = [.. entries.Select(static entry => entry with { Time = TimeSpan.Zero })];
+        Assert.DoesNotContain("  PointerScrolled", Write(20), "No frame was slow.");
+
+        List<string> Write(int maxLines)
+        {
+            var lines = new List<string>();
+            ExplanationWriter.WriteChanges(lines, "Newest:", [.. entries], maxLines);
+            return lines;
+        }
     }
 
     [TestMethod]
