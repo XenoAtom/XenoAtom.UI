@@ -99,14 +99,6 @@ public abstract partial class DocumentEditor
         Surface.Invalidate();
     }
 
-    /// <summary>Takes something away that stands before the text.</summary>
-    private protected void RemoveMargin(EditorMargin margin)
-    {
-        _margins.Remove(margin);
-        Surface.RemoveMargin(margin);
-        Surface.Invalidate();
-    }
-
     /// <summary>Finds the lines that are seen, and makes their glyphs. It runs in the first phase of a frame, and again when the layout has given the editor another size.</summary>
     internal void UpdateView()
     {

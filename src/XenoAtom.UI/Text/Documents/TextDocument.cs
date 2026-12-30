@@ -587,6 +587,23 @@ public sealed partial class TextDocument
     /// <summary>The steps that were taken back cannot come again after another change.</summary>
     private void ForgetUndone() => _steps.RemoveRange(_done, _steps.Count - _done);
 
+    /// <summary>After hot reload the app has made this document again, and somebody has written into the one from before. So this one goes on with its text and its steps.</summary>
+    internal void TakeOver(TextDocument old)
+    {
+        BeginAgain(old._root, old._format);
+
+        // Both have the nodes now, so nobody changes them in place.
+        old._owner++;
+        _owner = Math.Max(_owner, old._owner) + 1;
+        _savedRoot = old._savedRoot;
+        _steps.AddRange(old._steps);
+        _done = old._done;
+
+        // A step changes when it is taken back, so only one document can have it.
+        old._steps.Clear();
+        (old._done, old._isStepOpen) = (0, false);
+    }
+
     private void BeginAgain(TextNode? root, TextFormat format)
     {
         TellRuns();

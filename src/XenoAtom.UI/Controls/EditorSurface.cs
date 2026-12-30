@@ -64,8 +64,6 @@ internal sealed partial class EditorSurface : Visual
     /// <summary>Adds what stands before the text. It is above the letters that go to the side.</summary>
     public void AddMargin(EditorMargin margin) => AddChild(margin);
 
-    public void RemoveMargin(EditorMargin margin) => RemoveChild(margin);
-
     /// <summary>Finds the lines again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
 
