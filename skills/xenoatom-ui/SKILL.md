@@ -22,7 +22,9 @@ A person who wants to look for themselves opens the [inspector](../../doc/inspec
 | :--- | :--- |
 | Something does not update, or stays disabled | `ui_get` of the node: a value without `←` follows nothing. `ui_set` with the mode `override` shows whether the rest works, and `reset` ends it |
 | A text or a control is cut off | `ui_get` says so of a text, and has the width, the height and the lines that are set |
-| It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds |
+| It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds. `frames: "late"` lists the frames that came too late, and `frame` tells all about one |
+| A user has sent a `.xaui-recording`, or somebody else shall look at it | `ui_record` with `open` makes the file an app for `ui_tree` and `ui_explain`. `start`, then `save` writes one. Show the user what `texts` lists before you add `values` or `messages` |
+| The user says "this one" | `ui_find` with `under_pointer` and a `timeout` |
 | A color is hard to read | Only `ui_screenshot` shows it, in each theme of `ui_look` |
 | It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |
 | Does it hold in another look? | `ui_look` with a light theme, `Marcato`, a larger text, `RightToLeft`, a small window. `reset` at the end |
@@ -49,7 +51,7 @@ return new Window("Counter")
 - **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../doc/window-systems.md#the-title-bar). Never put a second one into the content.
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
-- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. With items in items it is a [`TreeView`](../../doc/trees.md). With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).
+- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../doc/lists.md#tiles). With items in items it is a [`TreeView`](../../doc/trees.md). With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).
 - **Motion** is what the app asks for: by default each answer is there in the next frame. [`Theme.AnimatesControls`](../../doc/motion.md) lets controls glide and fade, and `.Animate(motion)` one visual.
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
 - An `Id` on what a test or an agent needs: `.Id("save")`.

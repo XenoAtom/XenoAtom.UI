@@ -135,6 +135,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ListRow> GetListRow(ListRow row) => TimbreListRow.Default;
 
+    /// <summary>Gets the renderer of a tile in a list of tiles.</summary>
+    /// <param name="row">The tile.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TileRow> GetTileRow(TileRow row) => TimbreTileRow.Default;
+
     /// <summary>Gets what draws the bar of a log that says how many new lines there are.</summary>
     /// <param name="bar">The bar.</param>
     /// <returns>The renderer.</returns>

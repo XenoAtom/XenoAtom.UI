@@ -4,9 +4,8 @@
 
 using System.Globalization;
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>What has led to a scene.</summary>
 /// <param name="Scene">The scene.</param>
@@ -47,7 +46,7 @@ internal sealed record FrameCauses(long Scene, IReadOnlyList<ChangeInfo> Changes
     public static string Write(ChangeInfo change) => ChangeWriter.Write(CreateEntry(change));
 
     // A newer app can have names that this inspector does not know. They are the first ones of their enum then.
-    private static ChangeEntry CreateEntry(ChangeInfo change) => new()
+    public static ChangeEntry CreateEntry(ChangeInfo change) => new()
     {
         Number = change.Number,
         Cause = change.Cause,
@@ -71,5 +70,5 @@ internal sealed record FrameCauses(long Scene, IReadOnlyList<ChangeInfo> Changes
 
     private static T Parse<T>(string? name) where T : struct, Enum => Enum.TryParse<T>(name, out var value) && Enum.IsDefined(value) ? value : default;
 
-    private static NodeRef ParseNode(string? node) => NodeRef.TryParse(node, out var result) ? result : default;
+    public static NodeRef ParseNode(string? node) => NodeRef.TryParse(node, out var result) ? result : default;
 }

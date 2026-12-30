@@ -2,13 +2,13 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>Answers from a <see cref="Recording"/> what an app would. So the window is the same for both.</summary>
 internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
@@ -32,7 +32,8 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
     /// <summary>Gets the windows whose frames it has.</summary>
     public IEnumerable<string> FrameWindows => _recording.Frames.Select(static frames => frames.Window);
 
-    public AppLink Connect() => new(this, _closed.Token, this);
+    /// <summary>Gets what is canceled when it is closed.</summary>
+    public CancellationToken Closed => _closed.Token;
 
     public ValueTask DisposeAsync()
     {
@@ -52,6 +53,9 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
             open?.Add(node.Parent);
         }
 
+        var filter = query.Filter is { IsEmpty: false } ? query.Filter : null;
+        var most = query.MaxNodes == 0 ? int.MaxValue : query.MaxNodes;
+        var (seen, omitted) = (0, 0);
         var nodes = new List<NodeInfo>();
         if (query.Root is null)
         {
@@ -62,7 +66,7 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
             Add(Find(query.Root));
         }
 
-        return Task.FromResult(new NodePage(0, "", nodes, nodes.Count, 0, _recording.Windows, revealed?.Number.ToString(CultureInfo.InvariantCulture)));
+        return Task.FromResult(new NodePage(0, GetScene(), nodes, nodes.Count, omitted, _recording.Windows, revealed?.Number.ToString(CultureInfo.InvariantCulture)));
 
         void AddChildren(int parent)
         {
@@ -75,11 +79,31 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
         // The file cannot be deeper than calls can go.
         void Add(RecordedNode node)
         {
+            if (seen == most)
+            {
+                omitted++;
+                AddChildren(node.Number);
+                return;
+            }
+
+            seen++;
             var isOpen = open?.Contains(node.Number) != false;
-            nodes.Add(Create(node, isCut: !isOpen && _children.Contains(node.Number)));
+            var info = Create(node, isCut: !isOpen && _children.Contains(node.Number));
+            var index = nodes.Count;
+            if (filter?.Matches(info) != false)
+            {
+                nodes.Add(info);
+            }
+
+            var before = omitted;
             if (isOpen)
             {
                 AddChildren(node.Number);
+            }
+
+            if (omitted > before && filter is null && !nodes.Skip(index + 1).Any(static other => other.IsCut))
+            {
+                nodes[index] = info with { IsCut = true };
             }
         }
     }
@@ -107,7 +131,32 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
 
     public Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default) => Task.FromResult(new Explanation(_recording.Messages));
 
-    public Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default) => Task.FromResult(new Explanation([]));
+    public async Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
+    {
+        const int DefaultLines = 60;
+        var maxLines = query.MaxLines == 0 ? DefaultLines : query.MaxLines;
+        var window = GetWindow(query.Node);
+        if (query.Node is null || FrameCauses.ParseNode(query.Node) == FrameCauses.ParseNode(window))
+        {
+            var history = new FrameHistory(window);
+            history.Add(await GetFramesAsync(history.Next, cancellationToken).ConfigureAwait(false));
+            return new Explanation(FrameWriter.WriteOverview(history, _recording.Changes, query.Seconds ?? ExplainQuery.DefaultSeconds, maxLines));
+        }
+
+        // It is drawn with the nearest one around it that was drawn.
+        var node = Find(query.Node);
+        ImmutableArray<ChangeEntry> entries = [.. _recording.Changes.Select(FrameCauses.CreateEntry)];
+        var drawn = entries.Where(static entry => entry is { Kind: ChangeKind.Run, Run: RunKind.Record }).Select(static entry => entry.Target.Number).ToHashSet();
+        var group = node;
+        while (group is not null && !drawn.Contains(group.Number))
+        {
+            group = _nodes.GetValueOrDefault(group.Parent);
+        }
+
+        var lines = new List<string> { Create(node, isCut: false).Line };
+        ExplanationWriter.WriteChanges(lines, "Why it was measured or drawn, the newest one last:", ChangeLog.Explain(entries, GetRef(node), group is null ? default : GetRef(group), FrameCauses.ParseNode(window)), maxLines);
+        return new Explanation(lines);
+    }
 
     public Task<PickResult> PickAsync(PickRequest request, CancellationToken cancellationToken = default) => Refuse<PickResult>();
 
@@ -123,13 +172,52 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
 
     public Task<Explanation> LookAsync(LookRequest request, CancellationToken cancellationToken = default) => Refuse<Explanation>();
 
-    public Task<ProbeResult> ProbeAsync(ProbeRequest request, CancellationToken cancellationToken = default) => Refuse<ProbeResult>();
+    /// <summary>Tells only which window is meant. Nobody has recorded the rest.</summary>
+    public Task<ProbeResult> ProbeAsync(ProbeRequest request, CancellationToken cancellationToken = default)
+        => Task.FromResult(new ProbeResult(request.Node, Window: GetWindow(request.Node), WindowCount: GetWindows().Count));
+
+    // One can have closed before the end. Then only its frames are here.
+    private List<string> GetWindows() => [.. _recording.Frames.Select(static frames => frames.Window).Concat(_recording.Windows.Select(static window => window.Window)).Distinct()];
+
+    private string GetWindow(string? node)
+    {
+        var windows = GetWindows();
+        if (node is null)
+        {
+            return windows switch
+            {
+                [var only] => only,
+                [] => throw new JsonRpcException(InspectedAppErrors.NotFound, "The recording has no window and no frames."),
+                _ => throw new JsonRpcException(InspectedAppErrors.Refused, $"The recording has several windows. Say which one: {string.Join(", ", windows.Select(static window => $"[{window}]"))}."),
+            };
+        }
+
+        if (windows.Find(window => FrameCauses.ParseNode(window) == FrameCauses.ParseNode(node)) is { } same)
+        {
+            return same;
+        }
+
+        var root = Find(node);
+        while (_nodes.TryGetValue(root.Parent, out var parent))
+        {
+            root = parent;
+        }
+
+        return windows.Find(window => FrameCauses.ParseNode(window).Number == root.Number) ?? root.Number.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private string GetScene() => _recording.Windows is [var only]
+        ? only.Scene.ToString(CultureInfo.InvariantCulture)
+        : string.Join(", ", _recording.Windows.Select(static window => string.Create(CultureInfo.InvariantCulture, $"{window.Scene} of [{window.Window}]")));
+
+    private static NodeRef GetRef(RecordedNode node) => FrameCauses.ParseNode(node.Number.ToString(CultureInfo.InvariantCulture));
 
     private static Task<T> Refuse<T>() => Task.FromException<T>(CreateRefused());
 
-    private static JsonRpcException CreateRefused() => new(InspectedAppErrors.Refused, "A recording cannot do this.");
+    private static JsonRpcException CreateRefused() => new(InspectedAppErrors.Refused, "This is a recording. It has no pictures, no properties and no names of its nodes, and nothing in it can be changed. Look at it with ui_tree, ui_find, ui_get, ui_explain and ui_messages.");
 
-    private static NodeInfo Create(RecordedNode node, bool isCut) => new(node.Number.ToString(CultureInfo.InvariantCulture), node.Parent, node.Number, node.Type, node.Role, node.Bounds, "", "", node.Id, IsCut: isCut);
+    private static NodeInfo Create(RecordedNode node, bool isCut) => new(node.Number.ToString(CultureInfo.InvariantCulture), node.Parent, node.Number, node.Type, node.Role, node.Bounds,
+        new UINode { Type = node.Type, Id = node.Id, Target = GetRef(node) }.ToString(), "", node.Id, IsCut: isCut);
 
     private RecordedNode Find(string node)
         => NodeRef.TryParse(node, out var parsed) && _nodes.TryGetValue(parsed.Number, out var found) ? found

@@ -49,16 +49,21 @@ internal sealed partial class ItemRows : Visual
     private readonly List<ItemRow> _leaving = [];
 
     // The heights for the width of the last layout, and for another one that was asked for: a scroll viewer asks for the size with and without a bar.
-    private WidthHeights _heights = new();
-    private WidthHeights _others = new();
+    private WidthHeights _heights;
+    private WidthHeights _others;
     private double _scale = 1;
     private ThemeSizes? _sizes;
     private int _fixedHeight;
+    private TileSettings _tiles;
     private RealizeRun? _run;
 
     // What keeps its place on the screen: an item, and where its top was in the content. After the last item it is the end. The user can scroll meanwhile.
     private (int Index, double Top)? _anchor;
     private bool _isAnchorAtEnd;
+
+    // In a list of tiles, the item that has kept its place the last time, and the offset then. Without it, each new width would take the first one of its line, and the list would go to its start
+    // while somebody drags the edge of the window.
+    private (int Index, double Offset)? _kept;
 
     // Where the list was going when this was its end, or NaN.
     private double _endTarget = double.NaN;
@@ -90,6 +95,7 @@ internal sealed partial class ItemRows : Visual
     public ItemRows(ItemsView owner)
     {
         _owner = owner;
+        (_heights, _others) = (new WidthHeights(owner.CreateLayout()), new WidthHeights(owner.CreateLayout()));
         HorizontalAlignment = HorizontalAlignment.Stretch;
     }
 
@@ -157,6 +163,50 @@ internal sealed partial class ItemRows : Visual
     public (double Top, double Height) GetPlace(int index)
         => (Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
 
+    /// <summary>Gets where an item is, also in a line with several ones. This is the place of its row, from left to right in each language.</summary>
+    public RectF64 GetBounds(int index)
+    {
+        var ((top, height), padding, width) = (GetPlace(index), Visual.Round(Padding, _scale), Bind.Size.Peek().Width);
+        var (left, wide) = GetSide(index, Math.Max(0, width - padding.Size.Width));
+        left += padding.Left;
+        return RectF64.FromSize(IsRightToLeft ? width - left - wide : left, top, wide, height);
+    }
+
+    /// <summary>Gets what a row covers: the whole width of the list, or its part of a line.</summary>
+    public RectF64 GetSeenBounds(int index)
+        => HasSides ? GetBounds(index) : GetPlace(index) is var (top, height) ? new RectF64(double.NegativeInfinity, top, double.PositiveInfinity, top + height) : default;
+
+    /// <summary>Gets whether a line has several items.</summary>
+    public bool HasSides => _heights.Items.HasSides;
+
+    /// <summary>Gets the room between two items of a line.</summary>
+    public double Spacing => _tiles.Spacing;
+
+    /// <summary>Gets the first and the last item of the line of an item.</summary>
+    public (int First, int Last) GetLine(int index) => _heights.Items.GetLine(index);
+
+    /// <summary>Finds the item of a line that is the nearest one to a place.</summary>
+    /// <param name="index">An item of the line.</param>
+    /// <param name="x">The place, from left to right in each language.</param>
+    public int FindInLine(int index, double x)
+    {
+        var (first, last) = GetLine(index);
+        var (nearest, distance) = (first, double.PositiveInfinity);
+        for (var i = first; i <= last; i++)
+        {
+            var bounds = GetBounds(i);
+            if (Math.Max(bounds.Left - x, x - bounds.Right) is var away && away < distance)
+            {
+                (nearest, distance) = (i, away);
+            }
+        }
+
+        return nearest;
+    }
+
+    private (double Left, double Width) GetSide(int index, double width)
+        => _heights.Items.HasSides ? _heights.Items.GetSide(index) is var (left, wide) ? (left / _scale, wide / _scale) : default : (0, width);
+
     /// <summary>Gets whether the height of an item is not only expected.</summary>
     public bool IsKnown(int index) => _heights.Items.IsKnown(index);
 
@@ -174,6 +224,9 @@ internal sealed partial class ItemRows : Visual
         Invalidate();
     }
 
+    /// <summary>Forgets where the list wants to go.</summary>
+    public void Stay() => _way = null;
+
     /// <summary>Finds the rows again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
 
@@ -183,7 +236,7 @@ internal sealed partial class ItemRows : Visual
     {
         _heights.Items.Reset(count, _fixedHeight);
         _others.Items.Reset(count, _fixedHeight);
-        (_anchor, _isAnchorAtEnd, _way, _changes) = (null, false, null, -1);
+        (_anchor, _isAnchorAtEnd, _way, _kept, _changes) = (null, false, null, null, -1);
         Viewer.NeededWidth = 0;
     }
 
@@ -230,12 +283,22 @@ internal sealed partial class ItemRows : Visual
             case ListChangeKind.Move:
                 Move(change.OldIndex, change.Index, change.Count);
                 break;
+            case ListChangeKind.Replace:
+                _heights.Items.Replace();
+                _others.Items.Replace();
+                break;
         }
 
         if (_way is { } way)
         {
             way.Index = MoveIndex(way.Index, change);
             _way = way.Index >= 0 ? way : null;
+        }
+
+        if (_kept is { } kept)
+        {
+            kept.Index = MoveIndex(kept.Index, change);
+            _kept = kept.Index >= 0 ? kept : null;
         }
 
         Invalidate();
@@ -272,7 +335,7 @@ internal sealed partial class ItemRows : Visual
         var heights = GetHeights(width);
         foreach (var row in _rows)
         {
-            SetHeight(heights, row, context.Measure(row, GetConstraints(width)));
+            SetHeight(heights, row, context.Measure(row, GetConstraints(heights, row, width)));
         }
 
         if (_fixedHeight == 0)
@@ -309,7 +372,7 @@ internal sealed partial class ItemRows : Visual
 
             foreach (var row in _rows)
             {
-                SetHeight(_heights, row, context.Measure(row, GetConstraints(width)));
+                SetHeight(_heights, row, context.Measure(row, GetConstraints(_heights, row, width)));
             }
 
             if (_fixedHeight == 0)
@@ -328,8 +391,9 @@ internal sealed partial class ItemRows : Visual
         foreach (var row in _rows)
         {
             // The version tells when a row has another index. With a dependency on each one, a row that comes back would need a new list of readers.
-            var (top, height) = GetPlace(row.Bind.Index.Peek());
-            context.Arrange(row, RectF64.FromSize(padding.Left, top, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            var index = row.Bind.Index.Peek();
+            var ((top, height), (left, wide)) = (GetPlace(index), GetSide(index, width));
+            context.Arrange(row, RectF64.FromSize(padding.Left + left, top, wide, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
 
         // Only then, so that the size of a header does not depend on how far it has gone.
@@ -474,7 +538,13 @@ internal sealed partial class ItemRows : Visual
         _owner.TellNeed([], isShown: false);
     }
 
-    private LayoutConstraints GetConstraints(double width) => new(width, _fixedHeight > 0 ? _fixedHeight / _scale : double.PositiveInfinity);
+    private LayoutConstraints GetConstraints(WidthHeights heights, ItemRow row, double width)
+    {
+        var (items, index) = (heights.Items, row.Bind.Index.Peek());
+        return items.HasSides
+            ? new LayoutConstraints(items.GetSide(index).Width / _scale, items.IsFixedHeight && !row.IsHeader ? items.GetHeight(index) / _scale : double.PositiveInfinity)
+            : new LayoutConstraints(width, _fixedHeight > 0 ? _fixedHeight / _scale : double.PositiveInfinity);
+    }
 
     private void SetHeight(WidthHeights heights, ItemRow row, in SizeHints hints)
     {
@@ -484,16 +554,16 @@ internal sealed partial class ItemRows : Visual
             return;
         }
 
-        heights.Widest = Math.Max(heights.Widest, hints.Natural.Width);
-        var height = _fixedHeight > 0 ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
+        heights.Widest = Math.Max(heights.Widest, heights.Items.GetWanted(hints.Natural.Width));
+        var height = _fixedHeight > 0 && !heights.Items.HasSides ? _fixedHeight : (int)Math.Max(1, Math.Round(hints.Natural.Height * _scale));
         var index = row.Bind.Index.Peek();
-        if (heights.Items.GetHeight(index) != height)
+        if (heights.Items.WouldChange(row, index, height))
         {
             KeepAnchor(mayBeEnd: !heights.Items.IsKnown(index));
             _hasOtherHeights = true;
         }
 
-        heights.Items.Set(index, height);
+        heights.Items.Measured(row, index, height);
     }
 
     /// <summary>Gives the rows that can be seen their items.</summary>
@@ -503,11 +573,13 @@ internal sealed partial class ItemRows : Visual
         var version = Bind.Version.Peek();
         var scale = window.Scale;
         var fixedHeight = _owner.RowHeight is > 0 and < 1e6 and var height ? (int)Math.Max(1, Math.Round(height * scale)) : 0;
-        var sizes = Scope!.Sizes;
-        if (scale != _scale || fixedHeight != _fixedHeight || sizes != _sizes)
+        var (sizes, tiles) = (Scope!.Sizes, _owner.TileSettings);
+        if (scale != _scale || fixedHeight != _fixedHeight || sizes != _sizes || tiles != _tiles)
         {
             KeepAnchor(mayBeEnd: true);
-            (_scale, _fixedHeight, _sizes) = (scale, fixedHeight, sizes);
+            (_scale, _fixedHeight, _sizes, _tiles) = (scale, fixedHeight, sizes, tiles);
+            _heights.Items.Configure(tiles, scale);
+            _others.Items.Configure(tiles, scale);
             _heights.Items.Reset(Count, fixedHeight);
             _others.Items.Reset(Count, fixedHeight);
             ForgetWidth();
@@ -598,7 +670,7 @@ internal sealed partial class ItemRows : Visual
             from = Math.Max(target, seen - (viewport * Ahead)) - (viewport * Around);
         }
 
-        return (FindIndex(from), FindIndex(Math.Max(from, to - (1 / _scale))));
+        return (FindIndex(from), GetLine(FindIndex(Math.Max(from, to - (1 / _scale)))).Last);
     }
 
     /// <summary>
@@ -623,7 +695,8 @@ internal sealed partial class ItemRows : Visual
             }
         }
 
-        return (first, last);
+        // A line is there with all of its items, or not at all.
+        return last < first ? (first, last) : (GetLine(first).First, GetLine(last).Last);
     }
 
     /// <summary>Makes sure that these items have a row each. A row whose item is not one of them gets another one, or waits for one.</summary>
@@ -930,21 +1003,28 @@ internal sealed partial class ItemRows : Visual
         }
 
         var (offset, target, max) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y, Viewer.PeekMaxOffset().Y);
-        if (offset <= 0 && target <= 0)
+        if (Fits(offset, 0) && Fits(target, 0))
         {
             return;
         }
 
-        _isAnchorAtEnd = mayBeEnd && offset >= max && target >= max;
-        _endTarget = target >= max && offset < max ? target : double.NaN;
+        // A list that is there is not on its way, also when its place differs from the end by a very small part of a pixel.
+        var (isAtEnd, goesToEnd) = (Fits(max, offset), Fits(max, target));
+        _isAnchorAtEnd = mayBeEnd && isAtEnd && goesToEnd;
+        _endTarget = goesToEnd && !isAtEnd ? target : double.NaN;
         var index = _isAnchorAtEnd ? Count : FindIndex(offset);
+        if (!_isAnchorAtEnd && _kept is var (kept, at) && IsSame(at, offset) && kept < Count && GetLine(index) is var (first, last) && kept >= first && kept <= last)
+        {
+            index = kept;
+        }
+
         _anchor = (index, GetPlace(index).Top);
     }
 
     /// <summary>Remembers where the user sees each row, before some items change.</summary>
     private void KeepPlaces()
     {
-        if (_changes >= 0 || _owner.Bind.RowMotion.Peek() == Motion.None || Viewer.Scroller is not { } scroller || Viewer.Bind.Viewport.Peek().Height <= 0)
+        if (_changes >= 0 || _heights.Items.HasSides || _owner.Bind.RowMotion.Peek() == Motion.None || Viewer.Scroller is not { } scroller || Viewer.Bind.Viewport.Peek().Height <= 0)
         {
             return;
         }
@@ -1009,6 +1089,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         _anchor = null;
+        _kept = HasSides && index < Count ? (index, Viewer.Bind.Offset.Peek().Y) : null;
         if (!Viewer.CanWriteOffset)
         {
             // The app calculates it, and hears of the change by itself.
@@ -1026,6 +1107,7 @@ internal sealed partial class ItemRows : Visual
         var next = target <= 0 && seen > 0 ? 0 : target == _endTarget ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
         Viewer.MoveOrigin(by, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height)));
         OwnOffset = Viewer.Bind.Offset.Peek().Y;
+        _kept = _kept is { } last ? last with { Offset = OwnOffset } : null;
         if (_way is { Offset: not double.NaN } way)
         {
             _way = way with { Offset = OwnOffset };
@@ -1115,12 +1197,8 @@ internal sealed partial class ItemRows : Visual
         {
             _others.Items.Reset(Count, _fixedHeight > 0 ? _fixedHeight : _heights.Items.HasEstimate ? _heights.Items.Estimate : 0);
             (_others.Width, _others.Widest) = (width, 0);
-            foreach (var row in _rows)
-            {
-                // The rows were measured for another width. Until they are again, this is the best that is known.
-                var index = row.Bind.Index.Peek();
-                _others.Items.Set(index, _heights.Items.GetHeight(index));
-            }
+            _others.Items.SetWidth(width);
+            _others.Items.StartFrom(_heights.Items, CollectionsMarshal.AsSpan(_rows));
         }
 
         if (double.IsNaN(_heights.Width))
@@ -1132,9 +1210,9 @@ internal sealed partial class ItemRows : Visual
         return _others;
     }
 
-    private sealed class WidthHeights
+    private sealed class WidthHeights(ItemLayout items)
     {
-        public ItemHeights Items { get; } = new();
+        public ItemLayout Items { get; } = items;
 
         /// <summary>The width of the rows.</summary>
         public double Width { get; set; } = double.NaN;

@@ -87,7 +87,7 @@ Items with the same name of a group come together under a header. The header of 
 - **An item that changes goes to its new group** when the app writes it again, as with the filter.
 - **`GroupHeader`** makes another header than the name and the number of the items. It gets a `ListGroup` that changes, as a row gets its item: read it in functions. A button in a header can be used.
 - **A header is a row, and no item.** The keys go past it, and it cannot be selected. `CurrentIndex`, `IndexOf`, `GoTo` and `ScrollTo` count it. `RowCount` is the number of rows, and `ItemCount` the one of the items.
-- With `RowHeight` the headers have the same height as the rows.
+- With `RowHeight` the headers have the same height as the rows, but not in a [`TileView`](#tiles).
 
 ## Items that are not here
 
@@ -131,18 +131,53 @@ A row is as high as its content, and at least as high as the rows of all lists. 
 
 With `RowHeight` all rows have the same height. Then the bar is exact, and a content that is higher is cut off.
 
+## Tiles
+
+```csharp
+new TileView<Photo, string>(photos, static p => p.Path, static p => new VStack(
+    new Image { Height = 110, Fit = ImageFit.Cover }.Source(() => p.Value.Thumbnail),
+    new TextBlock(() => p.Value.Name)))
+{
+    Name = "Photos",
+    TileWidth = 160,
+}
+```
+
+A `TileView` shows the items beside each other. All that this page says of a list is true for it too: the state of an item, the selection, filters, groups, items that are not here, and drags.
+
+- **`TileWidth`** is the least width. As many tiles as there is room for stand in a line, and they grow until they fill it. `Spacing` is the room between them, and `TilePadding` the one inside of each.
+- **All tiles have one height.** It is that of the highest one that the list has shown, or `RowHeight`. A header has the height that it wants, also with `RowHeight`.
+- **Another width** keeps the first item in view where it is.
+
+With `ItemShape` the tiles are a wall: each one has the shape of its item, and each line gets the height with which it goes from side to side. So nothing is cut off a picture.
+
+```csharp
+new TileView<Photo, string>(photos, static p => p.Path, static p => new Image { Fit = ImageFit.Cover }.Source(() => p.Value.Thumbnail))
+{
+    Name = "Photos",
+    ItemShape = static p => (double)p.Width / p.Height,
+    RowHeight = 160,             // About as high as this
+    TilePadding = default,       // The picture goes to the edges
+    Spacing = 3,
+}
+```
+
+The function is asked for all items after each change, so it only gives a number that the item knows. When the size of a picture is read later, write the item again. What is much longer than high, or higher than long, counts as 4 or 0.4.
+
 ## What the user does
 
 | With | It does |
 | :--- | :--- |
 | Up, Down, Page Up, Page Down, Home, End | Go to a row. With `SelectionMode.One` this selects it |
+| Left, Right | In a `TileView`, go to the tile before or after this one, also in another line. Up and Down go to the line above or below |
 | Letters | Go to the next item whose `ItemText` begins with them |
 | Space | Selects the row, and with Ctrl or ⌘ also takes it out again |
 | Shift with a way or a click | Selects all from the last one to there |
 | Ctrl or ⌘ with a click | Selects one more, or one less |
 | Ctrl+A, ⌘A | Selects all, with `SelectionMode.Several` |
 | Enter, double click | Raises `Activated` |
-| Alt with Up or Down | Moves the row, or the selected ones, with [`CanMoveItems`](drag-and-drop.md#the-rows-of-a-list). The pointer does it too |
+| Ctrl+Enter, middle button | Raises `ActivatedApart`, for an app that opens the item in a new tab. The selection stays. With `SelectionMode.One` also Ctrl and a click |
+| Alt with Up or Down, in a `TileView` with Left or Right | Moves the row, or the selected ones, with [`CanMoveItems`](drag-and-drop.md#the-rows-of-a-list). The pointer does it too |
 | Tab | Goes to the controls in the current row, and then out of the list |
 | The right button | Selects the row when it was not selected, so a `ContextMenu` is about the selection |
 

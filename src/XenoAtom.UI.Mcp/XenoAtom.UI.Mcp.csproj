@@ -25,6 +25,7 @@
     <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Server" />
     <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Tests" />
     <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Tool" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
     <InternalsVisibleTo Include="XenoAtom.UI.Testing" />
   </ItemGroup>
 
