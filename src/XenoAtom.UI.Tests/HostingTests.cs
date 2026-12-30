@@ -69,6 +69,51 @@ public sealed class HostingTests
         Assert.HasCount(1, test.Platform.Windows);
     }
 
+    /// <summary>A program that clicks waits for the frame: until then, the pointer is over what was there before.</summary>
+    [TestMethod]
+    [DataRow("shown")]
+    [DataRow("hidden")]
+    [DataRow("closed")]
+    public void AFrameThatHasToWait_IsWaitedFor(string end)
+    {
+        var text = new State<string>("One");
+        var window = new Window("Test") { Content = new TextBlock(() => text.Value) };
+        using var test = Start(new ScriptedPlatform(), window);
+        Application.Current.Show(new Window("Second"));
+        test.Turn();
+        Assert.IsTrue(Wait().IsCompleted, "It shows all already.");
+
+        test.Window.CanPresent = false;
+        text.Value = "Two";
+        test.Turn();
+        var isShown = Wait();
+        Assert.IsFalse(isShown.IsCompleted);
+        switch (end)
+        {
+            case "shown":
+                test.Window.CanPresent = true;
+                test.Window.TellFrame(16);
+                break;
+            case "hidden":
+                test.Window.Sink.StateChanged(WindowState.Hidden);
+                break;
+            default:
+                window.Close();
+                break;
+        }
+
+        test.Turn();
+        Assert.IsTrue(isShown.IsCompleted);
+        Assert.IsTrue(Wait().IsCompleted);
+
+        Task Wait()
+        {
+            var task = Application.Current.WaitForFrameAsync(window);
+            test.Turn();
+            return task;
+        }
+    }
+
     [TestMethod]
     public void WindowWithoutAScreen_IsLaidOutWhenItGetsOne()
     {
