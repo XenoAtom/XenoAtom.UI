@@ -20,8 +20,8 @@ public class ViewTests
     [DataRow(1100, true, nameof(DetailTab.Picture))]
     [DataRow(1100, false, nameof(DetailTab.Properties))]
     [DataRow(1100, false, nameof(DetailTab.Picture))]
-    [DataRow(720, false, nameof(DetailTab.Why))]
-    [DataRow(720, true, nameof(DetailTab.Layout))]
+    [DataRow(768, false, nameof(DetailTab.Why))]
+    [DataRow(768, true, nameof(DetailTab.Layout))]
     [DataRow(400, true, "Tree")]
     [DataRow(400, true, nameof(DetailTab.Properties))]
     [DataRow(400, false, nameof(DetailTab.Layout))]
@@ -43,7 +43,7 @@ public class ViewTests
     public void LargeTexts()
     {
         using var app = new WatchedApp("Shop", Shop.Create);
-        using var bench = new InspectorBench(new SizeF64(1100, 560), Theme.Aubade with { TextScale = 1.5 }, app);
+        using var bench = new InspectorBench(new SizeF64(1200, 560), Theme.Aubade with { TextScale = 1.5 }, app);
         bench.Select("TextBlock #price");
         bench.App.Verify();
     }
@@ -52,7 +52,7 @@ public class ViewTests
     public void AnAppThatHasEnded()
     {
         using var app = new WatchedApp("Shop", Shop.Create, isReadOnly: true);
-        using var bench = new InspectorBench(new SizeF64(760, 420), Theme.Nocturne, app);
+        using var bench = new InspectorBench(new SizeF64(780, 420), Theme.Nocturne, app);
         bench.Select("TextBlock #price");
         app.Dispose();
         bench.WaitUntil(() => bench.Session.Link == LinkState.Ended);

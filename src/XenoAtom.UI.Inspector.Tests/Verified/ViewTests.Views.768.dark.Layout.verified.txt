@@ -14,6 +14,10 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
+  List "Places", 2 items
+    ScrollArea
+      ListItem "Tree", 1 of 2 (Selected)
+      ListItem "Time line", 2 of 2
   RadioGroup "Tree of"
     RadioButton "Visuals", 1 of 2 (Selected)
     RadioButton "Semantics", 2 of 2
@@ -49,4 +53,4 @@
         Text "28 × 18 with its margin" (ReadOnly)
         Text "Theme"
         Text "Nocturne" (ReadOnly)
-  Splitter "Resize" = 0.4641350210970464 in 0.4641350210970464..0.7665260196905767
+  Splitter "Resize" = 0.46348314606741575 in 0.46348314606741575..0.7668539325842697

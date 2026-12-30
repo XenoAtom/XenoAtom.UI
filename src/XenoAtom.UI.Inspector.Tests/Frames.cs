@@ -1,0 +1,66 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Mcp;
+
+namespace XenoAtom.UI.Inspector.Tests;
+
+/// <summary>Frames that no app has made. Their times are the same in each run.</summary>
+internal static class Frames
+{
+    public const long Interval = 16_667;
+
+    public static FramePage Page(IEnumerable<SceneInfo>? scenes = null, IEnumerable<FrameInfo>? frames = null, IEnumerable<FrameTime>? gpu = null, IEnumerable<FrameTime>? shown = null)
+        => new(0, [.. scenes ?? []], [.. frames ?? []], [.. gpu ?? []], [.. shown ?? []], 0, 0, 0, 0);
+
+    public static SceneInfo Scene(long scene, long end, string? input = null, long handlers = 0, long measure = 400, long arrange = 200, long record = 600)
+        => new(scene, end, measure + arrange + record + 150, measure, arrange, record, 1, 12, 5, 2, 9, 1_480, "[12]", 380, input, end - 2_000 - handlers, end - 1_500 - handlers, handlers);
+
+    public static FrameInfo Frame(long frame, long scene, long end, long draw = 1_200, long present = 300)
+        => new(frame, scene, end, draw, present, Interval, 0, true, DrawnPixels: 92_160, WindowPixels: 921_600, DrawCalls: 7);
+
+    /// <summary>Creates a second of an app: clicks, a list that glides, a late frame, and a rest.</summary>
+    public static (FrameHistory History, IReadOnlyList<ChangeInfo> Changes) CreateSecond()
+    {
+        var history = new FrameHistory("1");
+        var (scenes, frames, gpu, shown) = (new List<SceneInfo>(), new List<FrameInfo>(), new List<FrameTime>(), new List<FrameTime>());
+        var (time, scene) = (1_000_000L, 0L);
+        for (var i = 1; i <= 40; i++)
+        {
+            time += i == 14 ? 900_000 : Interval;
+            var isScene = i % 3 == 1;
+            if (isScene)
+            {
+                scenes.Add(Scene(++scene, time - 2_000, i % 9 == 1 ? "PointerPressed" : null, i % 9 == 1 ? 700 : 0, record: 600 + (i * 40)));
+            }
+
+            var isSlow = i == 34;
+            frames.Add(Frame(i, scene, time, draw: isSlow ? 19_400 : 1_200 + (i % 5 * 150)));
+
+            // The times of the last frames are not here yet.
+            if (i <= 37)
+            {
+                gpu.Add(new FrameTime(i, isSlow ? 6_200 : 2_300 + (i % 4 * 200)));
+            }
+
+            if (i <= 38)
+            {
+                shown.Add(new FrameTime(i, time + 5_000));
+            }
+        }
+
+        history.Add(Page(scenes, frames, gpu, shown));
+        ChangeInfo[] changes =
+        [
+            new(1, 0, nameof(ChangeKind.Input), "Button", "14", 1, "add", "PointerPressed"),
+            new(2, 1, nameof(ChangeKind.Write), "Count", Name: "Count", OldValue: "3", NewValue: "4"),
+            new(3, 2, nameof(ChangeKind.Run), "TextBlock", "12", 1, "price", Run: nameof(RunKind.Record), Visuals: 3),
+            new(4, 2, nameof(ChangeKind.Run), "VStack", "9", 1, "rows", Run: nameof(RunKind.Record), Visuals: 8),
+            new(5, 0, nameof(ChangeKind.Scene), "Window", "1", 1, Scene: 12),
+        ];
+        return (history, changes);
+    }
+}

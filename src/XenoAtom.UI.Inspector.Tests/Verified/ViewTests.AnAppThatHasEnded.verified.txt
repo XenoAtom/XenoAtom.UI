@@ -18,6 +18,10 @@
   Button "Connect again"
   Status
   Text "Shop has ended. What you see is its last state."
+  List "Places", 2 items
+    ScrollArea
+      ListItem "Tree", 1 of 2 (Selected)
+      ListItem "Time line", 2 of 2
   RadioGroup "Tree of"
     RadioButton "Visuals", 1 of 2 (Selected)
     RadioButton "Semantics", 2 of 2
@@ -33,6 +37,7 @@
       TreeItem "PasswordBox #code Code", 4 of 6, level 3
       TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
       TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+      ScrollBar = 0 in 0..15
   Text "TextBlock"
   Text "#price"
   Group
@@ -80,6 +85,6 @@
             Text "0" help "This value cannot be changed here."
             Text "End" help "This value cannot be changed here."
             Text "Start" help "This value cannot be changed here."
-          Splitter "Resize" = 0.4189389920424404 in 0.17214854111405836..0.8488063660477454
+          Splitter "Resize" = 0.42040000000000005 in 0.18542857142857144..0.8371428571428572
           ScrollBar = 0 in 0..920
-  Splitter "Resize" = 0.4394141145139814 in 0.4394141145139814..0.918774966711052
+  Splitter "Resize" = 0.4558011049723757 in 0.4558011049723757..0.9157458563535912

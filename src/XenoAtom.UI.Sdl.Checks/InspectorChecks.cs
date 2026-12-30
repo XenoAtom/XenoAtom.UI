@@ -64,6 +64,16 @@ internal static class InspectorChecks
             await run.UntilFirstDrawn(() => session.Picture is not null);
             await run.ShowsItsScene(window);
 
+            // The time line has what the app does from now on, with its cause.
+            Click(run, window, Role.ListItem, "Time line");
+            await Task.Run(() => app.Find(Role.TextBox, "Host").Fill("choir"));
+            await run.Until(() => session.Frames?.Frames.Any(static frame => frame.Work is not null) == true);
+            inspector.TimeLine.Select(session.Frames!.Frames.Last(static frame => frame.Work is not null).Key);
+            await run.UntilFirstDrawn(() => session.Causes is { Changes.Count: > 0, Groups.Count: > 0 });
+            await run.ShowsItsScene(window);
+            Click(run, window, Role.ListItem, "Tree");
+            await run.UntilFirstDrawn(() => HasNode(window, Role.TreeItem, "TextBox"));
+
             // The app ends, and what it was stays.
             await Task.Run(() => app.Find(Role.Button, "Leave").Click());
             await run.Until(() => session.Link == LinkState.Ended && HasNode(window, Role.Button, "Connect again"));

@@ -41,6 +41,18 @@ internal sealed class InspectorSession : IDisposable
     private readonly State<IReadOnlyList<string>> _explanation = new([]);
     private readonly State<AppPicture?> _picture = new(null);
     private readonly State<DetailTab> _tab = new(DetailTab.Properties);
+    private readonly State<InspectorPlace> _place = new(InspectorPlace.Tree);
+    private readonly State<FrameHistory?> _frames = new(null);
+    private readonly State<long?> _selectedFrame = new(null);
+    private readonly State<FrameCauses?> _causes = new(null);
+
+    // The frames of each window that somebody has looked at.
+    private readonly Dictionary<string, FrameHistory> _histories = [];
+
+    // What has led to frames that no app can explain any more, or null.
+    private IReadOnlyList<ChangeInfo>? _changes;
+    private bool _isReadingFrames;
+    private bool _hasNewFrames;
 
     private IInspectedApp? _client;
 
@@ -135,6 +147,54 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Gets or sets which part of the app the window shows. Nothing is asked for the other one.</summary>
+    public InspectorPlace Place
+    {
+        get => _place.Value;
+        set
+        {
+            if (_place.Peek() != value)
+            {
+                _place.Value = value;
+                Watch();
+                if (value == InspectorPlace.Tree)
+                {
+                    _isTreeOld = true;
+                    ReadNow();
+                }
+            }
+        }
+    }
+
+    /// <summary>Gets the frames of the window in <see cref="FramesWindow"/>, or <see langword="null"/> before somebody has looked at them.</summary>
+    public FrameHistory? Frames => _frames.Value;
+
+    /// <summary>Gets or sets the window whose frames are shown. By default it is the first one.</summary>
+    public string? FramesWindow
+    {
+        get => _frames.Value?.Window;
+        set
+        {
+            if (value is not null && value != _frames.Peek()?.Window)
+            {
+                if (!_histories.TryGetValue(value, out var history))
+                {
+                    _histories.Add(value, history = new FrameHistory(value));
+                }
+
+                SelectFrame(null);
+                _frames.Value = history;
+                ReadFrames();
+            }
+        }
+    }
+
+    /// <summary>Gets the key of the selected frame, or <see langword="null"/>.</summary>
+    public long? SelectedFrame => _selectedFrame.Value;
+
+    /// <summary>Gets what has led to the scene of the selected frame, or <see langword="null"/> while that is not here.</summary>
+    public FrameCauses? Causes => _causes.Value;
+
     /// <summary>Gets or sets what the window shows of the selected node. Only this is asked for.</summary>
     public DetailTab Tab
     {
@@ -169,6 +229,7 @@ internal sealed class InspectorSession : IDisposable
         var selected = isSame ? _selectedId : null;
         Leave();
         var connected = _connected = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
+        ForgetFrames();
         (_app.Value, _link.Value, _problem.Value) = (app, LinkState.Connecting, null);
         try
         {
@@ -235,6 +296,7 @@ internal sealed class InspectorSession : IDisposable
         Tree.Clear();
         (_selected.Value, _selectedId) = (null, null);
         ForgetNode();
+        ForgetFrames();
     }
 
     /// <summary>Selects a node that is in the tree.</summary>
@@ -254,6 +316,67 @@ internal sealed class InspectorSession : IDisposable
         }
 
         ReadNow();
+    }
+
+    /// <summary>Shows frames that do not come from the app.</summary>
+    /// <param name="history">The frames.</param>
+    /// <param name="changes">What has led to them.</param>
+    public void ShowFrames(FrameHistory history, IReadOnlyList<ChangeInfo> changes)
+    {
+        ForgetFrames();
+        _changes = changes;
+        _histories.Add(history.Window, history);
+        _frames.Value = history;
+    }
+
+    /// <summary>Selects a frame, and asks what has led to it.</summary>
+    /// <param name="key">The frame, or <see langword="null"/> for none.</param>
+    public async void SelectFrame(long? key)
+    {
+        if (key == _selectedFrame.Peek())
+        {
+            return;
+        }
+
+        (_selectedFrame.Value, _causes.Value) = (key, null);
+        if (key is not { } frame || _frames.Peek() is not { } history || history.IndexOf(frame) is not (>= 0 and var index))
+        {
+            return;
+        }
+
+        var scene = history.Frames[index].Frame.Scene;
+        if (_changes is { } known)
+        {
+            _causes.Value = new FrameCauses(scene, known);
+            return;
+        }
+
+        // The app keeps only its last changes, so the answer can be that they are gone.
+        var changes = new List<ChangeInfo>();
+        try
+        {
+            if (_client is { } client && _connected is { } connected)
+            {
+                for (var (page, after) = (default(ChangePage), 0L); page is null || page.HasMore; after = page.Changes[^1].Number)
+                {
+                    page = await client.GetChangesAsync(new ChangeQuery(after, history.Window, scene), connected.Token);
+                    changes.AddRange(page.Changes);
+                    if (page.Changes.Count == 0)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            // Then nobody knows them.
+        }
+
+        if (_selectedFrame.Peek() == key)
+        {
+            _causes.Value = new FrameCauses(scene, changes);
+        }
     }
 
     /// <summary>Opens the tree to a node and selects it.</summary>
@@ -435,6 +558,14 @@ internal sealed class InspectorSession : IDisposable
         connected?.Cancel();
     }
 
+    /// <summary>Each run of an app has a clock and numbers of its own.</summary>
+    private void ForgetFrames()
+    {
+        _histories.Clear();
+        _changes = null;
+        (_frames.Value, _selectedFrame.Value, _causes.Value) = (null, null, null);
+    }
+
     private void ForgetNode()
     {
         (_details.Value, _explanation.Value) = (null, []);
@@ -514,7 +645,7 @@ internal sealed class InspectorSession : IDisposable
             _isHurried = true;
             _hurry?.TrySetResult();
             _watching = CancellationTokenSource.CreateLinkedTokenSource(connected.Token);
-            Follow(client, new WatchRequest(_isPicking.Peek()), _watching.Token);
+            Follow(client, new WatchRequest(_isPicking.Peek(), _place.Peek() == InspectorPlace.TimeLine), _watching.Token);
         }
     }
 
@@ -540,15 +671,68 @@ internal sealed class InspectorSession : IDisposable
                     Pick(target);
                 }
 
+                if (request.HasFrames)
+                {
+                    FramesWindow ??= state.Windows.FirstOrDefault()?.Window;
+                    ReadFrames();
+                }
+
                 if (state.Activity is null)
                 {
                     Read();
                 }
             }
         }
+        catch (JsonRpcException exception) when (!cancellationToken.IsCancellationRequested && _link.Peek() != LinkState.Ended)
+        {
+            // Without a word the window would look as if nothing happened in the app. When the connection has ended, that is said right after this.
+            _problem.Value = $"{_app.Peek()?.Name} does not tell of its changes any more: {exception.Message}";
+        }
         catch (Exception exception) when (IsExpected(exception))
         {
             // The connection has ended, which is heard of in another way.
+        }
+    }
+
+    /// <summary>Reads the frames that are new. This does not touch the UI thread of the app, so it also works while that one hangs.</summary>
+    private async void ReadFrames()
+    {
+        _hasNewFrames = true;
+        if (_isReadingFrames)
+        {
+            return;
+        }
+
+        _isReadingFrames = true;
+        try
+        {
+            var hasWaited = false;
+            while (_place.Peek() == InspectorPlace.TimeLine && _frames.Peek() is { } history && _client is { } client && _connected is { } connected && (_hasNewFrames || (history.IsWaiting && !hasWaited)))
+            {
+                if (!_hasNewFrames)
+                {
+                    // The GPU and the display tell of the last frame when it is over, and no other one says that the app has more.
+                    hasWaited = true;
+                    await Task.Delay(TimeSpan.FromMilliseconds(250), _end.Token);
+                }
+
+                _hasNewFrames = false;
+                FramePage page;
+                do
+                {
+                    page = await client.GetFramesAsync(history.Next, connected.Token);
+                    history.Add(page);
+                }
+                while (page.HasMore);
+            }
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            // The window of the app has closed, or the connection.
+        }
+        finally
+        {
+            _isReadingFrames = false;
         }
     }
 
@@ -595,7 +779,7 @@ internal sealed class InspectorSession : IDisposable
         _isReading = true;
         try
         {
-            while ((_isTreeOld || _isNodeOld) && _client is { } client && _connected is { } connected)
+            while (_place.Peek() == InspectorPlace.Tree && (_isTreeOld || _isNodeOld) && _client is { } client && _connected is { } connected)
             {
                 (var isTreeOld, _isTreeOld, _isNodeOld, _isHurried) = (_isTreeOld, false, false, false);
                 var start = Stopwatch.GetTimestamp();
@@ -760,6 +944,16 @@ internal enum LinkState
 
     /// <summary>The app has ended, or there was no connection.</summary>
     Ended,
+}
+
+/// <summary>What the window shows.</summary>
+internal enum InspectorPlace
+{
+    /// <summary>The tree and one node.</summary>
+    Tree,
+
+    /// <summary>The frames and one of them.</summary>
+    TimeLine,
 }
 
 /// <summary>What the window shows of the selected node.</summary>

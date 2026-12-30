@@ -1,6 +1,6 @@
 # Inspector
 
-The inspector is a window that shows a running app from outside: its tree, the properties of each visual, and where their values come from. It is a program of its own, so it does not draw in the app and does not change its frames.
+The inspector is a window that shows a running app from outside: its tree, the properties of each visual, where their values come from, and what each frame costs. It is a program of its own, so it does not draw in the app and does not change its frames.
 
 ```sh
 dnx XenoAtom.UI.Mcp.Tool inspect            # the only app that runs, or a list of them
@@ -31,6 +31,24 @@ The app needs the [endpoint for agents](agents.md#in-the-app), which belongs onl
 - **An app with `IsReadOnly`** can only be looked at.
 - **A secret** is never shown, and a picture covers it.
 
+## The time line
+
+**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, in four rows, and **Tree** (Ctrl+T) goes back.
+
+| Row | Shows |
+| :--- | :--- |
+| UI thread | The handlers of an input, then measure, arrange and record. A frame that only moves something has nothing here |
+| Window | The drawing, and how long the window system took the picture |
+| GPU | How long the GPU worked. Its start is not known, so the block stands behind the one of the window |
+| Display | When the picture was there to see |
+
+- **The times of the GPU and the display** come some frames later, and some computers never tell them. Their place stays empty then.
+- **A late frame** is red. The display had to show the picture before it once more, because the drawing or the GPU took longer than the time between two pictures.
+- **To move,** drag or turn the wheel, and turn it with Ctrl to see more or less time. **Newest** follows the app again. Two lines stand for a rest that is left out.
+- **The rows below** are the same frames for the keyboard and for screen readers. **Only late** leaves out the others.
+- **The selected frame** tells its steps, the groups that were drawn again, and what has led to it. The app keeps its last 1,000 changes, so the cause of an old frame is gone.
+- **The inspector keeps** the last 100,000 frames of each window, also after the app has ended.
+
 ## When the app hangs or ends
 
 The last state stays, and a line above it says what is wrong. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
@@ -40,4 +58,5 @@ The last state stays, and a line above it says what is wrong. When the UI thread
 - **An app at rest stays at rest.** The app tells when something has changed, at most four times a second, and nothing asks it again and again.
 - **A look at the tree** costs what is open in the inspector, and not the whole tree. After each look the inspector waits 19 times as long as the look took, so it takes at most a twentieth of the time. What you select is read at once.
 - **The picture** is only asked for while its tab is open.
+- **The frames** are only asked for while the time line is open, and this does not need the UI thread of the app.
 - **The [log of changes](diagnostics.md#why-did-this-happen)** is on while the inspector is connected, as with an agent. Measure memory without it.

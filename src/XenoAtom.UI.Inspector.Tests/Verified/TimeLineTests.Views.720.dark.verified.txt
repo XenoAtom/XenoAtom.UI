@@ -1,0 +1,97 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Text "Shop"
+    MenuBar
+      MenuItem "App" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Ended"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  Button "Connect again"
+  Status
+  Text "Shop has ended. What you see is its last state."
+  List "Places", 2 items
+    ScrollArea
+      ListItem "Tree", 1 of 2
+      ListItem "Time line", 2 of 2 (Selected)
+  ToggleButton "Follow the newest frame" = off
+  ToggleButton "Only late" = off
+  Button "Show more time"
+  Button "Show less time"
+  Text "40 frames, 1 late"
+  Text "UI thread"
+  Text "Window"
+  Text "GPU"
+  Text "Display"
+  Image "Time line"
+  Grid "Frames", 40 items
+    ScrollArea
+      Row "1.321, Motion, 1.80, 2.90", 27 of 40
+      Row "1.338, PointerPressed, 3.17, 1.95, 2.30, 9.70", 28 of 40
+      Row "1.354, Motion, 2.10, 2.50", 29 of 40
+      Row "1.371, Motion, 1.50, 2.70", 30 of 40
+      Row "1.388, Update, 2.59, 1.65, 2.90", 31 of 40
+      Row "1.404, Motion, 1.80, 2.30", 32 of 40
+      Row "1.421, Motion, 1.95, 2.50", 33 of 40
+      Row "1.438, Update, 2.71, 19.70, 6.20", 34 of 40 (Selected)
+      Row "1.454, Motion, 1.50, 2.90", 35 of 40
+      Row "1.471, Motion, 1.65, 2.30", 36 of 40
+      Row "1.488, PointerPressed, 3.53, 1.80, 2.50, 9.70", 37 of 40
+      ScrollBar = 807 in 0..979
+    Row
+      ColumnHeader "Time", 1 of 6
+      ColumnHeader "Reason", 2 of 6
+      ColumnHeader "UI thread", 3 of 6
+      ColumnHeader "Window", 4 of 6
+      ColumnHeader "GPU", 5 of 6
+      ColumnHeader "To display", 6 of 6
+  ScrollArea
+    Text "Scene 12, Update"
+    Text "Late: the drawing took 19.40 ms, and the display shows a picture every 16.67 ms."
+    Text "Measure"
+    Text "0.40 ms"
+    Text "12 visuals"
+    Text "Arrange"
+    Text "0.20 ms"
+    Text "5 visuals"
+    Text "Record"
+    Text "1.96 ms"
+    Text "2 of 9 groups"
+    Text "Draw"
+    Text "19.40 ms"
+    Text "10 % of the window, 7 calls"
+    Text "Present"
+    Text "0.30 ms"
+    Text ""
+    Text "GPU"
+    Text "6.20 ms"
+    Text "beside the rest, so its start is not known"
+    Text "On the display"
+    Text "5.00 ms"
+    Text "after the present"
+    Text "Allocated"
+    Text "1,480 bytes"
+    Text "Groups drawn again"
+    Paragraph "VStack #rows [9], 8 visuals" (ReadOnly)
+      Link "[9]" help "node:9"
+    Paragraph "TextBlock #price [12], 3 visuals" (ReadOnly)
+      Link "[12]" help "node:12"
+    Text "What has led to it"
+    Paragraph "Scene 12 of Window [1], 0.00 ms after the first change" (ReadOnly)
+      Link "[1]" help "node:1"
+    Paragraph "  PointerPressed on Button #add [14]" (ReadOnly)
+      Link "[14]" help "node:14"
+    Text "    Count.Count: 3 → 4" (ReadOnly)
+    Paragraph "      Record of TextBlock #price [12], 3 visuals" (ReadOnly)
+      Link "[12]" help "node:12"
+    Paragraph "      Record of VStack #rows [9], 8 visuals" (ReadOnly)
+      Link "[9]" help "node:9"
+    ScrollBar = 0 in 0..285
+  Splitter "Resize" = 0.5 in 0..0.9550561797752809

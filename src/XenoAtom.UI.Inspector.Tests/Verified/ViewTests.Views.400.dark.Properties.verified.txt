@@ -14,6 +14,10 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
+  List "Places", 2 items
+    ScrollArea
+      ListItem "Tree", 1 of 2 (Selected)
+      ListItem "Time line", 2 of 2
   Button "Back to the tree" (Focused)
   Text "TextBlock"
   Text "#price"
@@ -61,5 +65,5 @@
             TextBox "MaxLines" = "0"
             ComboBox "Trimming" = "End" (Collapsed)
             ComboBox "TextAlign" = "Start" (Collapsed)
-          Splitter "Resize" = 0.42040000000000005 in 0.18542857142857144..0.8371428571428572
+          Splitter "Resize" = 0.42356435643564355 in 0.2141914191419142..0.8118811881188119
           ScrollBar = 0 in 0..709

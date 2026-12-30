@@ -14,6 +14,7 @@ internal sealed class InspectorWindow
 {
     // In units with texts of 100 %. Below, the tree and the details take turns, and the button of the palette has only its icon.
     private const double RoomForBoth = 720;
+    private const double Places = 47;
     private const double RoomForSearch = 760;
     private const double RoomForTree = 330;
 
@@ -21,7 +22,9 @@ internal sealed class InspectorWindow
     private readonly Window _window;
     private readonly CommandPalette _palette = new();
     private readonly State<bool> _isDetail = new(false);
+    private readonly State<InspectorPlace> _place = new(InspectorPlace.Tree);
     private readonly TreePage _tree;
+    private readonly TimeLinePage _timeLine;
     private readonly DetailsPage _details;
 
     /// <param name="source">The apps.</param>
@@ -30,14 +33,23 @@ internal sealed class InspectorWindow
     {
         Session = new InspectorSession(source, _application);
         _window = new Window("Inspector") { Width = 1100, Height = 720, MinSize = new SizeF64(360, 320), PlacementKey = "inspector", Background = ThemeColor.Chassis };
-        bool HasBoth() => _window.Size.Width >= RoomForBoth * TextScale;
+        bool HasBoth() => _window.Size.Width - Places >= RoomForBoth * TextScale;
         _tree = new TreePage(Session, () => _isDetail.Value = true, HasBoth);
+        _timeLine = new TimeLinePage(Session, HasBoth);
+        Session.Revealed += _ => Go(InspectorPlace.Tree);
         _details = new DetailsPage(Session, () => _isDetail.Value = false, HasBoth);
         var bar = CreateMenuBar();
         var find = new Command("Run a command", () => _palette.Open(_window)) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.K) };
         _window.Commands.Add(find);
         _palette.Add(bar).Add("Apps", () => Session.Apps.Select(other => new Command($"Inspect {other.Name}, process {other.ProcessId.ToString(CultureInfo.InvariantCulture)}", () => Session.ConnectAsync(other))));
         _window.TitleBar = new TitleBar { Icon = new Icon(Icons.Eye), Content = CreateSearch(bar, find) }.Subtitle(() => Session.App?.Name);
+        var places = new NavigationList<InspectorPlace>(_place, InspectorPlace.Tree, InspectorPlace.TimeLine)
+        {
+            Name = "Places",
+            ShowsNames = false,
+            ItemText = GetName,
+            ItemIcon = static place => place == InspectorPlace.Tree ? Icons.Tree : Icons.Timer,
+        }.OnChosen(e => Go(e.Value));
         var tree = new Plate(_tree.Content) { Padding = default }.MinWidth(() => HasBoth() ? RoomForTree * TextScale : 0).IsVisible(() => HasBoth() || !_isDetail.Value);
         var details = new Plate(_details.Content) { Padding = default }.IsVisible(() => HasBoth() || _isDetail.Value);
         _window.Content = new DockLayout()
@@ -45,7 +57,11 @@ internal sealed class InspectorWindow
             .Top(new If(() => Session.Problem is not null, CreateProblem))
             .Center(new ZStack(
                 new If(() => Session.App is null, () => new Plate(AppsPage.Create(Session)) { Padding = default }),
-                new If(() => Session.App is not null, () => new Splitter(tree, details) { Share = .42 }) { KeepsContent = true }))
+                new If(() => Session.App is not null, () => new DockLayout()
+                    .Left(new Plate(places) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 44 * TextScale))
+                    .Center(new ZStack(
+                        new If(() => _place.Value == InspectorPlace.Tree, () => new Splitter(tree, details) { Share = .42 }) { KeepsContent = true },
+                        new If(() => _place.Value == InspectorPlace.TimeLine, () => new Plate(_timeLine.Content) { Padding = default }) { KeepsContent = true }))) { KeepsContent = true }))
             .Margin(new InsetsF64(3, 0, 3, 3));
         _window.Closing += e =>
         {
@@ -60,6 +76,8 @@ internal sealed class InspectorWindow
     public Window Window => _window;
 
     internal TreePage Tree => _tree;
+
+    internal TimeLinePage TimeLine => _timeLine;
 
     private double TextScale => _application.Theme.TextScale;
 
@@ -80,6 +98,12 @@ internal sealed class InspectorWindow
         Add(app, new Command("Connect again", () => Session.ConnectAgainAsync()) { Icon = Icons.Sync, Gesture = KeyGesture.Primary(Key.R), CanExecute = () => Session.App is not null });
         Add(app, new Command("Show all apps", Session.Disconnect) { Icon = Icons.List, CanExecute = () => Session.App is not null });
         var view = new MenuBarItem("View");
+        foreach (var (place, key) in new[] { (InspectorPlace.Tree, Key.T), (InspectorPlace.TimeLine, Key.L) })
+        {
+            Add(view, new Command(GetName(place), () => Go(place)) { Gesture = KeyGesture.Primary(key), CheckedWhen = () => _place.Value == place, CanExecute = () => Session.App is not null });
+        }
+
+        view.Menu.Add(new MenuSeparator());
         foreach (var tab in Enum.GetValues<DetailTab>())
         {
             Add(view, new Command($"{tab}", () => Show(tab)) { Gesture = KeyGesture.Primary(Key.D1 + (int)tab), CheckedWhen = () => Session.Tab == tab, CanExecute = () => Session.App is not null });
@@ -97,14 +121,20 @@ internal sealed class InspectorWindow
         }
     }
 
+    private static string GetName(InspectorPlace place) => place == InspectorPlace.Tree ? "Tree" : "Time line";
+
+    private void Go(InspectorPlace place) => _place.Value = Session.Place = place;
+
     private void Show(DetailTab tab)
     {
+        Go(InspectorPlace.Tree);
         _isDetail.Value = true;
         _details.Show(tab);
     }
 
     private void FocusSearch()
     {
+        Go(InspectorPlace.Tree);
         _isDetail.Value = false;
         _application.Dispatcher.Post(() => _tree.Search.Focus());
     }

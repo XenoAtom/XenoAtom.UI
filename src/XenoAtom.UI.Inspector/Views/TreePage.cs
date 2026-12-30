@@ -46,13 +46,11 @@ internal sealed class TreePage
         Search.OnCommitted(async _ => _missing.Value = Search.Text is { Length: > 0 } term && session.CanAsk && !await session.FindNextAsync(term) ? term : null);
         var kind = new State<TreeKind>(session.IsVisual ? TreeKind.Visuals : TreeKind.Semantics);
         Content = new DockLayout()
-            .Top(new DockLayout()
-                .Left(new HStack(
-                    new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),
-                    new Button(new Icon(Icons.Target)) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk).Click(() => session.IsPicking = !session.IsPicking),
-                    new Button("Details") { Kind = ButtonKind.Quiet }.IsVisible(() => !hasDetails()).IsEnabled(() => session.Selected is not null).Click(showNode)) { Spacing = 8, VerticalAlignment = VerticalAlignment.Center })
-                .Center(Search.Margin(new InsetsF64(8, 0, 0, 0)))
-                .Padding(new InsetsF64(10, 8)))
+            .Top(new WrapStack(
+                new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),
+                new Button(new Icon(Icons.Target)) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk).Click(() => session.IsPicking = !session.IsPicking),
+                new Button("Details") { Kind = ButtonKind.Quiet }.IsVisible(() => !hasDetails()).IsEnabled(() => session.Selected is not null).Click(showNode),
+                Search.Grow(1)) { Spacing = 8, LineSpacing = 6, Padding = new InsetsF64(10, 8) })
             .Center(Tree);
     }
 
