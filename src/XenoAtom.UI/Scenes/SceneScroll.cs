@@ -16,6 +16,9 @@ internal readonly record struct SceneScroll
     /// <summary>Gets the number of the last write of the app. With a new one, the content goes to <see cref="Target"/>.</summary>
     public long Version { get; init; }
 
+    /// <summary>Gets the number of the last scroll of the user since this write that the UI thread has heard of. When there is no newer one, <see cref="Target"/> counts.</summary>
+    public long Heard { get; init; }
+
     /// <summary>Gets where the content goes, as the UI thread knows it.</summary>
     public PointF64 Target { get; init; }
 

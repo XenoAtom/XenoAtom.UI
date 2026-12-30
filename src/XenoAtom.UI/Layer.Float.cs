@@ -19,12 +19,7 @@ internal sealed partial class Layer
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public static void OpenFloat(FloatKind kind, Visual content, Visual owner, in FloatPlace place, bool isDismissedOutside, Action<Layer> opening)
     {
-        owner.VerifyAccess();
-        if (owner.Scope?.Theme is not { } theme || owner.Window is null)
-        {
-            throw new InvalidOperationException($"{owner} is not in a window.");
-        }
-
+        var theme = GetTheme(owner);
         var layer = new Layer
         {
             Content = content,
@@ -51,6 +46,35 @@ internal sealed partial class Layer
             layer.Frame.Content = null;
             throw;
         }
+    }
+
+    /// <summary>Opens a layer with a dialog: in the middle of the window, over a scrim that keeps all that is behind it from being used.</summary>
+    /// <param name="title">The name for a screen reader.</param>
+    /// <param name="content">The content.</param>
+    /// <param name="owner">The visual to which it belongs. It has the theme.</param>
+    /// <param name="opening">Gets the layer before it opens.</param>
+    /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
+    public static void OpenDialog(string title, Visual content, Visual owner, Action<Layer> opening)
+    {
+        var theme = GetTheme(owner);
+        var layer = new Layer
+        {
+            Name = title,
+            Content = content,
+            IsModal = true,
+            Scrim = theme.Scrim,
+            Shadow = theme.FloatShadow,
+            ShadowRadius = theme.Sizes.PlateRadius,
+        };
+        layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Sixteenth);
+        opening(layer);
+        layer.Open(owner);
+    }
+
+    private static Theme GetTheme(Visual owner)
+    {
+        owner.VerifyAccess();
+        return owner is { Window: not null, Scope.Theme: { } theme } ? theme : throw new InvalidOperationException($"{owner} is not in a window.");
     }
 }
 

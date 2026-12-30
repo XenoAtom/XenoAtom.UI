@@ -53,6 +53,25 @@ public sealed class WindowsFrameTests
             (NcLeftUp, MaximizeButton, Steps.Take));
 
     [TestMethod]
+    public void PressWithoutAMove_IsAlsoTracked()
+        => Verify(
+            (NcLeftDown, MaximizeButton, Steps.Press | Steps.Take | Steps.Track),
+            (NcMouseLeave, 0, Steps.ReleaseOutside | Steps.Leave));
+
+    [TestMethod]
+    public void PointerBetweenTheButtonAndTheContent_IsNotLost()
+        => Verify(
+            (NcMouseMove, MaximizeButton, Steps.Move | Steps.Track),
+            (MouseLeave, 0, Steps.MoveAgain),
+            (MouseMove, 0, Steps.None),
+            (NcMouseLeave, 0, Steps.None),
+            (MouseLeave, 0, Steps.None),
+            (NcLeftDown, MaximizeButton, Steps.Press | Steps.Take | Steps.Track),
+
+            // With the control key, the flags of the keys are the same number as the button.
+            (MouseMove, MaximizeButton, Steps.ReleaseOutside));
+
+    [TestMethod]
     public void OtherParts_BelongToWindows()
         => Verify((NcMouseMove, Caption, Steps.None), (NcLeftDown, Caption, Steps.None), (NcLeftUp, Caption, Steps.None), (NcLeftDoubleClick, Caption, Steps.None));
 

@@ -23,8 +23,8 @@ internal sealed class ViewMotions
     private long _firstScene = 1;
 
     // Where the user has scrolled what, for the UI thread. While it works, only the last place counts.
-    private UnsafeList<(int Number, long Version, PointF64 Offset)> _told = new();
-    private UnsafeList<(int Number, long Version, PointF64 Offset)> _heard = new();
+    private UnsafeList<ToldScroll> _told = new();
+    private UnsafeList<ToldScroll> _heard = new();
 
     /// <summary>Gets the time of the last frame that the user has seen, as <see cref="Refresh"/> has found it. Only the UI thread uses it.</summary>
     public MotionClock Clock { get; } = new();
@@ -103,23 +103,21 @@ internal sealed class ViewMotions
     /// <summary>Called on the window thread when the user has scrolled something.</summary>
     /// <param name="ui">The UI thread.</param>
     /// <param name="view">The side of the window on the window thread.</param>
-    /// <param name="number">The number of the scroll viewer.</param>
-    /// <param name="version">The last write of the app that the window thread knows.</param>
-    /// <param name="offset">Where the content goes.</param>
-    public void Tell(UILoop ui, WindowView view, int number, long version, PointF64 offset)
+    /// <param name="scroll">Where the content goes.</param>
+    public void Tell(UILoop ui, WindowView view, in ToldScroll scroll)
     {
         lock (_lock)
         {
             foreach (ref var told in _told.AsSpan())
             {
-                if (told.Number == number)
+                if (told.Number == scroll.Number)
                 {
-                    told = (number, version, offset);
+                    told = scroll;
                     return;
                 }
             }
 
-            _told.Add((number, version, offset));
+            _told.Add(scroll);
             if (_told.Count > 1)
             {
                 // The message for the first one is on its way.
@@ -142,7 +140,7 @@ internal sealed class ViewMotions
         {
             foreach (ref readonly var heard in _heard.AsSpan())
             {
-                window.FindTarget(heard.Number)?.Scroller?.OnScrolled(heard.Version, heard.Offset);
+                window.FindTarget(heard.Number)?.Scroller?.OnScrolled(heard);
             }
         }
         finally
@@ -151,3 +149,10 @@ internal sealed class ViewMotions
         }
     }
 }
+
+/// <summary>Where the user has scrolled something.</summary>
+/// <param name="Number">The number of the scroll viewer.</param>
+/// <param name="Version">The last write of the app that the window thread knows.</param>
+/// <param name="Serial">The number of the scroll.</param>
+/// <param name="Offset">Where the content goes.</param>
+internal readonly record struct ToldScroll(int Number, long Version, long Serial, PointF64 Offset);

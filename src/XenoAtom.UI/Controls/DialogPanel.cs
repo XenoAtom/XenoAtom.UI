@@ -1,0 +1,109 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>What is in a <see cref="Dialog"/>: the title, the content and the buttons.</summary>
+internal sealed class DialogPanel : Visual
+{
+    // The ring of a control with the keyboard is outside of it, and the content is cut off where it scrolls.
+    private const double Ring = 4;
+
+    private readonly Visual? _content;
+    private readonly DialogButton[] _answers;
+    private readonly DialogButton _safe;
+    private readonly Button[] _keys;
+    private readonly Action<DialogButton, bool> _choose;
+
+    public DialogPanel(string title, Visual? content, DialogButton[] answers, DialogButton safe, Action<DialogButton, bool> choose)
+    {
+        (_content, _answers, _safe, _choose) = (content, answers, safe, choose);
+        _keys = [.. answers.Select(CreateKey)];
+        var stack = new VStack { Spacing = 8, Padding = new InsetsF64(16 - Ring), MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Stretch };
+        stack.Add(new TextBlock(title) { Kind = TextKind.Heading, Margin = new InsetsF64(Ring, Ring, Ring, 0), MaxWidth = 420 });
+        if (content is not null)
+        {
+            stack.Add(new ScrollViewer(new VStack(content) { Padding = new InsetsF64(Ring) }));
+        }
+
+        var row = new HStack { Spacing = 8, Margin = new InsetsF64(Ring), HorizontalAlignment = HorizontalAlignment.End };
+        foreach (var key in _keys)
+        {
+            row.Add(key);
+        }
+
+        stack.Add(row);
+        SetOnlyChild(stack);
+    }
+
+    /// <summary>Gets or sets what is called when it has left the window.</summary>
+    public Action? Left { get; set; }
+
+    /// <summary>Gives the keyboard to the first control of the content, or to the safe answer.</summary>
+    public void TakeKeyboard()
+    {
+        if (Window is { } window && !(_content is not null && (FocusFirst(_content) || _content.IsSelfOrAround(window.FocusedVisual))))
+        {
+            _keys[Array.IndexOf(_answers, _safe)].Focus();
+        }
+
+        bool FocusFirst(Visual visual)
+        {
+            if (visual.Focus())
+            {
+                return true;
+            }
+
+            foreach (var child in visual.UntrackedChildren)
+            {
+                if (FocusFirst(child))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        // A menu of the dialog closes first, and a key for it is none for the dialog.
+        if (e.Modifiers != KeyModifiers.None || Window is not { } window || window.HasDismissed)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            e.IsHandled = true;
+            _choose(_safe, !e.IsFromProgram);
+        }
+        else if (e.Key == Key.Enter && Array.FindIndex(_answers, static answer => answer.IsMain) is var main and >= 0)
+        {
+            e.IsHandled = true;
+            if (!e.IsRepeat && _keys[main].IsEffectivelyEnabled)
+            {
+                _choose(_answers[main], !e.IsFromProgram);
+            }
+        }
+    }
+
+    protected override void OnDetached() => Left?.Invoke();
+
+    private Button CreateKey(DialogButton answer)
+    {
+        var key = new Button(answer.Text) { Kind = answer.Kind, MinWidth = 82 };
+        key.Clicked += (_, e) => _choose(answer, !e.IsFromProgram);
+        if (answer.CanChoose is { } canChoose && !ReferenceEquals(answer, _safe))
+        {
+            key.IsEnabled(canChoose);
+        }
+
+        return key;
+    }
+}

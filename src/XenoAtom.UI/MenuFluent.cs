@@ -39,7 +39,6 @@ public static class MenuFluent
                 if (create() is { } menu)
                 {
                     e.IsHandled = true;
-                    menu.Close();
                     menu.Open((Visual)sender!, e.Position is null ? e.Source! : (Visual)sender!, e.Position);
                 }
             };

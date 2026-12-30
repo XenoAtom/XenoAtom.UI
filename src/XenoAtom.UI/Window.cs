@@ -262,6 +262,22 @@ public sealed partial class Window : Visual
         }
 
         _begun = null;
+        try
+        {
+            UpdateContent(frames);
+        }
+        catch
+        {
+            // Nobody knows what the window says now, so no answer counts for what it has said before.
+            LeaveContent();
+            throw;
+        }
+
+        Motions.IsUnseen = _isHidden;
+    }
+
+    private void UpdateContent(WindowFrameRecorder? frames)
+    {
         Application!.Changes?.BeginUpdate();
         ReleaseHidden();
         _isInFrame = true;
@@ -302,8 +318,6 @@ public sealed partial class Window : Visual
         {
             Publish();
         }
-
-        Motions.IsUnseen = _isHidden;
     }
 
     /// <summary>Gives the pictures to the window thread when there are other ones than in the last frame.</summary>

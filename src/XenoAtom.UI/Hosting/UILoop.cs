@@ -176,6 +176,21 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         _messageReasons = WakeReasons.None;
         _isFrameRequested |= _isPostponed;
         _isPostponed = false;
+        RunFrames();
+        if (_hasRun && !_isDone)
+        {
+            _hasRun = false;
+            Application!.Frames?.EndTurn(reasons);
+            Try(static loop => loop.Application!.EndTurn());
+        }
+    }
+
+    /// <summary>
+    /// Runs frames until nothing is new. An error of the application is told to it, and the caller goes on. When the windows change each other without an end,
+    /// <see cref="IsFrameRequested"/> stays.
+    /// </summary>
+    public void RunFrames()
+    {
         for (var round = 0; _isFrameRequested && !_isDone; round++)
         {
             _isFrameRequested = false;
@@ -189,13 +204,6 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
             _hasRun = true;
             Try(static loop => loop.Application!.Frame());
-        }
-
-        if (_hasRun && !_isDone)
-        {
-            _hasRun = false;
-            Application!.Frames?.EndTurn(reasons);
-            Try(static loop => loop.Application!.EndTurn());
         }
     }
 
@@ -385,7 +393,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
-        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved })
+        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved } or { Kind: UIMessageKind.TextInput })
         {
             window.UpdateWatches();
         }

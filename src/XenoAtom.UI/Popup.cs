@@ -51,7 +51,8 @@ public sealed class Popup
     public PopupSide Side { get; init; }
 
     /// <summary>
-    /// Gets whether a press outside of it, Escape, and work in another window close it. By default <see langword="true"/>. The press does nothing else.
+    /// Gets whether a press outside of it, Escape, and work in another window close it. By default <see langword="true"/>. The press does nothing else. A dialog
+    /// closes the popup in each case.
     /// </summary>
     public bool IsDismissedOutside { get; init; } = true;
 
@@ -61,16 +62,21 @@ public sealed class Popup
     /// <summary>Gets whether it is open.</summary>
     public bool IsOpen => _layer?.IsOpen == true;
 
-    /// <summary>Opens the popup at a visual.</summary>
+    /// <summary>Opens the popup at a visual. One that is open there stays, and one that is open at another visual closes first.</summary>
     /// <param name="owner">The visual.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The popup is open already, the owner is not in a window, or this is not the UI thread.</exception>
+    /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public void Open(Visual owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
         if (IsOpen)
         {
-            throw new InvalidOperationException("The popup is open already.");
+            if (ReferenceEquals(_layer!.Anchor, owner))
+            {
+                return;
+            }
+
+            Close();
         }
 
         Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
