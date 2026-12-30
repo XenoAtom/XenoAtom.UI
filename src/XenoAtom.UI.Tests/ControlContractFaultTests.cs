@@ -17,6 +17,9 @@ public sealed partial class ControlContractFaultTests
     private static readonly List<object> s_kept = [];
     private static object? s_last;
 
+    // These failures are what the tests want.
+    private static readonly ContractOptions s_quiet = new() { Application = new TestOptions { RecordFolder = null } };
+
     public enum Fault
     {
         None,
@@ -79,7 +82,7 @@ public sealed partial class ControlContractFaultTests
     public void AButtonThatNobodyCanCount_IsSaid()
     {
         // Another button than the one of the framework.
-        var failure = Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Presser(null)));
+        var failure = Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Presser(null), s_quiet));
         Assert.Contains("Use the Verify whose function gets a probe", failure.Message);
         ControlContract.Verify(static probe => new Presser(probe.Acted));
     }
@@ -96,14 +99,14 @@ public sealed partial class ControlContractFaultTests
     public void AKnob_MovesWithTheArrows()
     {
         ControlContract.Verify(static () => new Knob(1));
-        Assert.Contains("The arrow up does not make its number larger", Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Knob(-1))).Message);
+        Assert.Contains("The arrow up does not make its number larger", Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Knob(-1), s_quiet)).Message);
     }
 
     [TestMethod]
     public void ASecretThatIsTold_IsFound()
-        => Assert.Contains("Secret: The tree shows its secret", Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Leaky())).Message);
+        => Assert.Contains("Secret: The tree shows its secret", Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static () => new Leaky(), s_quiet)).Message);
 
-    private static void Verify(Fault fault) => ControlContract.Verify(() => new Lever(fault));
+    private static void Verify(Fault fault) => ControlContract.Verify(() => new Lever(fault), s_quiet);
 
     /// <summary>Something that is on or off. It is right, but for one fault.</summary>
     private sealed partial class Lever : Visual
