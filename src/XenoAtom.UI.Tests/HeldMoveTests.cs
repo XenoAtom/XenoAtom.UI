@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Tests;
 
 /// <summary>While a frame waits for the display, a move of the pointer waits for the next one. What comes after it finds the pointer at its newest place.</summary>
 [TestClass]
-public sealed class HeldMoveTests
+public sealed partial class HeldMoveTests
 {
     [TestMethod]
     public void Moves_WhileAFrameWaits_ComeOnce_WithTheNextFrame()
@@ -25,6 +25,28 @@ public sealed class HeldMoveTests
         app.Free();
         app.AssertLog("PointerMoved 12");
         Assert.IsFalse(app.Screen.IsFrameWanted, "At rest nothing runs.");
+    }
+
+    [TestMethod]
+    public void AValueOfAnotherThread_ComesWithTheFrame_WhileAMoveWaits()
+    {
+        using var app = new Shown();
+        var value = new LiveState<int>(0);
+        app.Screen.CanPresent = true;
+        app.Content.Shown = value;
+        app.Run.Turn();
+        value.Set(1);
+        app.Run.Turn();
+        Assert.AreEqual(1, app.Content.Drawn, "After a rest it comes at once.");
+        app.Screen.CanPresent = false;
+        app.Move(10);
+        value.Set(2);
+        app.Run.Turn();
+        Assert.AreEqual(1, app.Content.Drawn);
+        app.AssertLog();
+        app.Free();
+        Assert.AreEqual(2, app.Content.Drawn);
+        app.AssertLog("PointerMoved 10");
     }
 
     [TestMethod]
@@ -213,8 +235,19 @@ public sealed class HeldMoveTests
     }
 
     /// <summary>Writes down what it gets.</summary>
-    private sealed class Listener(List<string> log, string name) : Visual
+    private sealed partial class Listener(List<string> log, string name) : Visual
     {
+        [Bindable]
+        public partial LiveState<int>? Shown { get; set; }
+
+        public int Drawn { get; private set; }
+
+        protected override void OnRender(Rendering.DrawContext context)
+        {
+            Drawn = Shown?.Value ?? 0;
+            context.Fill(new RectF64(0, 0, Drawn, 10), ThemeColor.Ink);
+        }
+
         protected internal override bool IsPointerTarget => true;
 
         protected internal override bool IsFocusable => true;

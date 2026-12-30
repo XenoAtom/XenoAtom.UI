@@ -393,7 +393,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             _isTickWanted = false;
             var now = ApplicationInfo.GetTime(windows.TimeProvider);
-            ui.Post(new UIMessage(this, UIMessageKind.Tick) { Time = timing.Time > now ? timing.Time : now });
+
+            // When the frame waits for the answer to a move, what the move has changed can come with the tick.
+            var number = _awaitsAnswer ? ++_sentInput : 0;
+            ui.Post(new UIMessage(this, UIMessageKind.Tick) { Time = timing.Time > now ? timing.Time : now, InputNumber = number });
         }
     }
 
