@@ -51,7 +51,7 @@ internal static class MainWindow
         window.Content = new DockLayout()
             .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 208 * look.TextScale)) { KeepsContent = true })
             .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 276 * look.TextScale)))
-            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead)).HorizontalAlignment(HorizontalAlignment.Stretch)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
 
