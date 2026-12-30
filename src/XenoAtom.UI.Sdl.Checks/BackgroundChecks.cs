@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>What the system shows where a window has no picture yet: its background, and never black.</summary>
 internal static class BackgroundChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("new-strip", static options => ShowsTheBackground(options, title: null)), ("new-strip-title", static options => ShowsTheBackground(options, new TitleBar())), ("pull-edge", PullsAnEdge), ("size-event", DrawsInTheEvent)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("new-strip", static options => ShowsTheBackground(options, title: null)), ("new-strip-title", static options => ShowsTheBackground(options, new TitleBar())), ("pull-edge", PullsAnEdge), ("size-event", DrawsInTheEvent), ("window-procedure", LeavesTheOtherProcedures)];
 
     private static void ShowsTheBackground(CheckOptions options, TitleBar? title)
         => CheckRun.Start(options, () => new Window("Strip") { Width = 320, Height = 160, TitleBar = title, Content = new VStack(new Button("Go")).Padding(16) }, async (run, window) =>
@@ -31,6 +31,53 @@ internal static class BackgroundChecks
                 run.User.Restore(window);
                 await run.Settle();
             }
+        });
+
+    /// <summary>Another program has put its own procedure before ours, and hears of the end of the window. It also sees in which order a new size comes.</summary>
+    private static void LeavesTheOtherProcedures(CheckOptions options)
+        => CheckRun.Start(options, static () => new Window("First") { Width = 320, Height = 160, Content = new Button("Go") }, static async (run, window) =>
+        {
+            const uint NcDestroy = 0x0082;
+            if (!OperatingSystem.IsWindows())
+            {
+                throw new CheckSkippedException("Only Windows has procedures of windows.");
+            }
+
+            var second = new Window("Second") { Width = 200, Height = 100, Content = "Other" };
+            window.Application!.Show(second);
+            await run.UntilFirstDrawn(() => run.Platform.GetFrames(second) > 0);
+            var hasEnded = false;
+            var messages = new List<string>();
+            nint next = 0;
+            WindowsFrame.Procedure procedure = (handle, message, wide, @long) =>
+            {
+                messages.Add($"{message:X}");
+                var frames = run.Platform.Sizes.Count(static size => size.IsFrame);
+                var result = WindowsFrame.CallWindowProcW(next, handle, message, wide, @long);
+                Volatile.Write(ref hasEnded, hasEnded || message == NcDestroy);
+                if (run.Platform.Sizes.Count(static size => size.IsFrame) > frames)
+                {
+                    messages.Add("frame");
+                }
+
+                return result;
+            };
+            await run.Platform.Do(() =>
+            {
+                var native = SDL.GetPointerProperty(SDL.GetWindowProperties(run.Platform.Get(second).Inner.NativeWindow), SDL.Props.WindowWin32HWNDPointer, 0);
+                next = WindowsFrame.SetProcedure(native, System.Runtime.InteropServices.Marshal.GetFunctionPointerForDelegate(procedure));
+                messages.Clear();
+                SDL.SetWindowSize(run.Platform.Get(second).Inner.NativeWindow, 300, 150);
+                messages.Add("end");
+                return true;
+            });
+            await run.Settle();
+
+            // Windows paints the background before it tells the size. The other way round it would paint over the frame.
+            CheckRun.IsTrue(messages.IndexOf("14") >= 0 && messages.IndexOf("14") < messages.IndexOf("frame") && messages.LastIndexOf("14") < messages.IndexOf("frame"));
+            second.Close();
+            await run.Until(() => Volatile.Read(ref hasEnded));
+            GC.KeepAlive(procedure);
         });
 
     /// <summary>A system that does not come back while the user pulls an edge has the picture of each size when its event ends.</summary>

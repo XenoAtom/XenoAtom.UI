@@ -15,19 +15,17 @@ internal sealed partial class WindowsBackground : WindowBackground
 {
     private const uint EraseBackground = 0x0014;
 
-    private readonly nint _native;
     private readonly nint _next;
 
     // Windows keeps only a pointer to it.
     private readonly WindowsFrame.Procedure _procedure;
     private nint _brush;
-    private bool _isDisposed;
 
     public WindowsBackground(nint window)
     {
         _procedure = Handle;
-        _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window), SDL.Props.WindowWin32HWNDPointer, 0);
-        _next = WindowsFrame.SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
+        var native = SDL.GetPointerProperty(SDL.GetWindowProperties(window), SDL.Props.WindowWin32HWNDPointer, 0);
+        _next = WindowsFrame.SetProcedure(native, Marshal.GetFunctionPointerForDelegate(_procedure));
     }
 
     public override void SetColor(ColorRgba8 color)
@@ -44,12 +42,11 @@ internal sealed partial class WindowsBackground : WindowBackground
     // needs new images of the driver. Flutter does the same.
     public override void WaitForScreen() => DwmFlush();
 
+    /// <summary>Lets all messages go on. The procedure stays: <see cref="WindowsFrame"/> or another program has put one of its own before it, and the window ends right after this.</summary>
     public override void Dispose()
     {
-        if (!_isDisposed)
+        if (_brush != 0)
         {
-            _isDisposed = true;
-            WindowsFrame.SetProcedure(_native, _next);
             DeleteObject(_brush);
             _brush = 0;
         }
