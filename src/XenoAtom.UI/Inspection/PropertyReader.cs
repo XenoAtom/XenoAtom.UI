@@ -26,12 +26,18 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
         // One that hides the property of a base class comes later.
         _properties.RemoveAll(other => other.Name == name);
         var kind = ReactiveInspector.GetOrigin(property).Kind;
-        string? value = null, error = null;
+        string? value = null, error = null, defaultText = null;
+        bool? isDefault = null;
         try
         {
             // The type of a function says nothing, and its place does.
             var current = property.Peek();
             value = current is Delegate function ? FunctionPlace.Describe(function) : text.Format(current);
+            if (text.TryGetDefault(out var start))
+            {
+                isDefault = EqualityComparer<T>.Default.Equals(current, start);
+                defaultText = text.Format(start);
+            }
         }
         catch (Exception exception)
         {
@@ -56,6 +62,8 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
             IsSecret = isSecret,
             Origin = origin,
             Error = isSecret ? null : error,
+            Default = isSecret ? null : defaultText,
+            IsDefault = isSecret ? null : isDefault,
         });
     }
 }

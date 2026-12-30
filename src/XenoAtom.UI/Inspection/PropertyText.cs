@@ -13,6 +13,9 @@ namespace XenoAtom.UI.Inspection;
 /// <remarks><see cref="PropertyText"/> creates it. The generator chooses which one fits a property.</remarks>
 public abstract class PropertyText<T>
 {
+    private T? _default;
+    private bool _hasDefault;
+
     private protected PropertyText(string typeName)
     {
         ArgumentNullException.ThrowIfNull(typeName);
@@ -35,6 +38,25 @@ public abstract class PropertyText<T>
     /// <param name="value">The value.</param>
     /// <returns><see langword="false"/> when the text is no value of the type, or when the type can only be shown.</returns>
     public abstract bool TryParse(string? text, [MaybeNullWhen(false)] out T value);
+
+    /// <summary>Makes a copy that knows the default of the property, which is the value in its declaration.</summary>
+    /// <param name="value">The default.</param>
+    /// <returns>The copy.</returns>
+    public PropertyText<T> WithDefault(T value)
+    {
+        var text = (PropertyText<T>)MemberwiseClone();
+        (text._default, text._hasDefault) = (value, true);
+        return text;
+    }
+
+    /// <summary>Gets the default of the property.</summary>
+    /// <param name="value">The default.</param>
+    /// <returns><see langword="false"/> when it is not known, such as when the declaration calls a method.</returns>
+    public bool TryGetDefault([MaybeNullWhen(false)] out T value)
+    {
+        value = _default;
+        return _hasDefault;
+    }
 }
 
 /// <summary>Creates a <see cref="PropertyText{T}"/> for a type. Generated code calls these methods, and they need no reflection.</summary>

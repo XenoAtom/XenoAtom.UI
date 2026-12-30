@@ -28,7 +28,7 @@ public sealed class VisitPropertiesGenerator : IIncrementalGenerator
             .ForAttributeWithMetadataName(
                 "XenoAtom.Reactive.BindableAttribute",
                 static (node, _) => node is PropertyDeclarationSyntax property && property.Modifiers.Any(SyntaxKind.PartialKeyword),
-                static (context, cancellationToken) => VisitedPropertyModel.Create((IPropertySymbol)context.TargetSymbol, context.SemanticModel.Compilation, cancellationToken))
+                static (context, cancellationToken) => VisitedPropertyModel.Create((IPropertySymbol)context.TargetSymbol, context.SemanticModel, cancellationToken))
             .Where(static property => property is not null)
             .Select(static (property, _) => property!)
             .Collect()

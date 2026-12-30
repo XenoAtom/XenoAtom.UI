@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
 
 namespace XenoAtom.UI;
 
@@ -13,7 +14,7 @@ public partial class Visual
     /// Gets or sets whether this visual can be used. When a visual around it cannot, this one cannot either: ask
     /// <see cref="IsEffectivelyEnabled"/> to know.
     /// </summary>
-    [Bindable]
+    [Bindable, DefaultValue(true)]
     public partial bool IsEnabled { get; set; }
 
     /// <summary>Gets whether this visual and all around it can be used. Draw with it, and not with <see cref="IsEnabled"/>.</summary>

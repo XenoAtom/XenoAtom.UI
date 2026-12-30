@@ -2,7 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace XenoAtom.UI.Generators;
@@ -20,15 +22,15 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
     /// <summary>Creates the model of a property, or <see langword="null"/> when it is not shown.</summary>
-    public static VisitedPropertyModel? Create(IPropertySymbol property, Compilation compilation, CancellationToken cancellationToken)
+    public static VisitedPropertyModel? Create(IPropertySymbol property, SemanticModel semantics, CancellationToken cancellationToken)
     {
         if (!IsShown(property))
         {
             return null;
         }
 
-        return VisitedTypeModel.Create(property.ContainingType, compilation, cancellationToken) is { } model
-            ? new VisitedPropertyModel(model, property.Name, GetText(property.Type))
+        return VisitedTypeModel.Create(property.ContainingType, semantics.Compilation, cancellationToken) is { } model
+            ? new VisitedPropertyModel(model, property.Name, GetText(property.Type) + (GetDefault(property, semantics, cancellationToken) is { } value ? $".WithDefault({value})" : ""))
             : null;
     }
 
@@ -56,6 +58,67 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
         static bool IsBindable(IPropertySymbol property) => property.GetAttributes()
             .Any(static attribute => attribute.AttributeClass is { Name: "BindableAttribute" } type && type.ContainingNamespace.ToDisplayString() == "XenoAtom.Reactive");
     }
+
+    /// <summary>Gets the value with which a property begins, as code that means the same in another file, or <see langword="null"/> when there is none.</summary>
+    private static string? GetDefault(IPropertySymbol property, SemanticModel semantics, CancellationToken cancellationToken)
+    {
+        // The constructor can set it, where the declaration has no value for the compiler.
+        if (property.GetAttributes().FirstOrDefault(static attribute => attribute.AttributeClass is { Name: "DefaultValueAttribute" } type && type.ContainingNamespace.ToDisplayString() == "System.ComponentModel")
+            is { ConstructorArguments: { Length: 1 } stated } && stated[0].Kind != TypedConstantKind.Array)
+        {
+            return WriteConstant(stated[0].Value, stated[0].Type);
+        }
+
+        if (property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) is not PropertyDeclarationSyntax syntax)
+        {
+            return null;
+        }
+
+        var value = syntax.Initializer?.Value;
+        while (value is PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed)
+        {
+            value = suppressed.Operand;
+        }
+
+        if (value is null or LiteralExpressionSyntax { RawKind: (int)SyntaxKind.DefaultLiteralExpression })
+        {
+            return "default";
+        }
+
+        if (semantics.GetConstantValue(value, cancellationToken) is { HasValue: true, Value: var constant })
+        {
+            return WriteConstant(constant, semantics.GetTypeInfo(value, cancellationToken).Type);
+        }
+
+        // Such as ThemeColor.Accent or T.MaxValue. Another expression can need the usings of its file, or make a new object each time.
+        if (semantics.GetSymbolInfo(value, cancellationToken).Symbol is not { IsStatic: true, Kind: SymbolKind.Field or SymbolKind.Property } member)
+        {
+            return null;
+        }
+
+        var owner = value is MemberAccessExpressionSyntax access && semantics.GetTypeInfo(access.Expression, cancellationToken).Type is ITypeParameterSymbol parameter
+            ? parameter
+            : (ITypeSymbol)member.ContainingType;
+        return $"{owner.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{member.Name}";
+    }
+
+    private static string? WriteConstant(object? value, ITypeSymbol? type) => value switch
+    {
+        not null when type is { TypeKind: TypeKind.Enum } => $"({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({WriteConstant(value, null)})",
+        null => "null",
+        double number when double.IsNaN(number) => "double.NaN",
+        double number when double.IsInfinity(number) => number > 0 ? "double.PositiveInfinity" : "double.NegativeInfinity",
+        double number => number.ToString("R", CultureInfo.InvariantCulture) + "D",
+        float number when float.IsNaN(number) => "float.NaN",
+        float number when float.IsInfinity(number) => number > 0 ? "float.PositiveInfinity" : "float.NegativeInfinity",
+        float number => number.ToString("R", CultureInfo.InvariantCulture) + "F",
+        decimal number => number.ToString(CultureInfo.InvariantCulture) + "M",
+        string text => SymbolDisplay.FormatLiteral(text, quote: true),
+        char letter => SymbolDisplay.FormatLiteral(letter, quote: true),
+        bool isTrue => isTrue ? "true" : "false",
+        IFormattable number => number.ToString(null, CultureInfo.InvariantCulture),
+        _ => null,
+    };
 
     private static string GetText(ITypeSymbol type)
     {
