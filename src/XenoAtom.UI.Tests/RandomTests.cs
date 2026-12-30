@@ -69,6 +69,8 @@ public sealed class RandomTests
         try
         {
             using var app = new TestApplication(world.CreateWindow, world.Scale);
+            world.OpenLayers();
+            app.Turn();
             for (var i = start; i < actions.Count; i++)
             {
                 world.Apply(actions[i], app);
@@ -87,6 +89,8 @@ public sealed class RandomTests
         foreach (var (count, copy, state) in states)
         {
             using var app = new TestApplication(copy.CreateWindow, copy.Scale);
+            copy.OpenLayers();
+            app.Turn();
             if (Seen.Create(app, copy).Compare(state) is { } message)
             {
                 return (count, message);
@@ -137,6 +141,11 @@ public sealed class RandomTests
         {
             var tree = new StringBuilder();
             Write(world.Shown!, 0);
+            foreach (var layer in app.Window.Layers)
+            {
+                Write(layer, 0);
+            }
+
             var hits = new StringBuilder();
             for (var y = 5; y < 300; y += 29)
             {

@@ -164,6 +164,15 @@ public partial class Visual : IRunNotifier
         {
             child.NotifyAll(property);
         }
+
+        // A layer lies above the window, and is not one of its children.
+        if (this is Window window)
+        {
+            foreach (var layer in window.Layers)
+            {
+                layer.NotifyAll(property);
+            }
+        }
     }
 
     private void InvalidateMeasures(Binding property)

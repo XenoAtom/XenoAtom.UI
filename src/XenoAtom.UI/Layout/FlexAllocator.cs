@@ -14,6 +14,26 @@ internal static class FlexAllocator
     // Parts of a unit that are left over from calculations with double.
     private const double Epsilon = 1e-6;
 
+    /// <summary>
+    /// Gets the room for the items, without the gaps between them. Gaps can be negative, so that the items overlap, such as pictures of persons. When they
+    /// take more than there is, the items keep their natural lengths: they must not grow to fill what the gaps take.
+    /// </summary>
+    public static double WithoutGaps(double room, double gaps, ReadOnlySpan<FlexItem> items)
+    {
+        if (gaps >= 0)
+        {
+            return room - gaps;
+        }
+
+        var natural = 0d;
+        foreach (ref readonly var item in items)
+        {
+            natural += item.Natural;
+        }
+
+        return room + Math.Min(-gaps, natural);
+    }
+
     /// <summary>Gives each item its length.</summary>
     /// <param name="available">The room for all. When it is infinite, each one gets its natural length.</param>
     /// <param name="scale">The pixels in one unit. An item whose limits are whole pixels gets whole pixels.</param>

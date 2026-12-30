@@ -156,7 +156,7 @@ internal static class WrapLayout
         }
         else if (line.Length < room)
         {
-            FlexAllocator.Allocate(room - (Math.Max(0, line.Count - 1) * spacing), sizes.Scale, items, lengths);
+            FlexAllocator.Allocate(FlexAllocator.WithoutGaps(room, Math.Max(0, line.Count - 1) * spacing, items), sizes.Scale, items, lengths);
         }
 
         var thickness = 0d;
