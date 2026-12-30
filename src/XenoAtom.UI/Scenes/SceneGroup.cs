@@ -66,6 +66,12 @@ internal struct SceneGroup
     /// <summary>The number of its pulse in the scene, from 1 on, or 0. It is a factor for <see cref="Opacity"/>.</summary>
     public int Pulse;
 
+    /// <summary>The number of its loop in the scene, from 1 on, or 0. It takes the place of <see cref="Offset"/>, which is the middle of its way.</summary>
+    public int Loop;
+
+    /// <summary>The number of the opening in the scene through which it is seen, from 1 on, or 0. The opening leans, so <see cref="Clip"/> is a little larger.</summary>
+    public int Opening;
+
     /// <summary>Which of its numbers move.</summary>
     public MovingParts Moving;
 
@@ -102,6 +108,41 @@ internal enum MovingParts : byte
 /// <param name="Curve">The formula, with the start that the UI thread wanted.</param>
 /// <param name="Batch">The number of all motions that start together, see <see cref="MotionClock"/>.</param>
 internal readonly record struct SceneCurve(MotionCurve Curve, long Batch);
+
+/// <summary>A way that a group goes again and again, always with the same speed.</summary>
+/// <param name="From">Where it begins, in the group around it.</param>
+/// <param name="Way">How far it goes.</param>
+/// <param name="Period">How long it takes.</param>
+internal readonly record struct SceneLoop(PointF64 From, PointF64 Way, TimeSpan Period)
+{
+    /// <summary>Gets the place at a moment, on the clock of the application. All loops with the same period are in step.</summary>
+    public PointF64 GetOffset(TimeSpan time)
+    {
+        // With a very fast tempo a period can be nothing. Also a time before 0 has a place in one.
+        var period = Math.Max(1, Period.Ticks);
+        var place = time.Ticks % period;
+        return GetOffset((place < 0 ? place + period : place) / (double)period);
+    }
+
+    /// <summary>Gets the place after a part of the way, from 0 to 1.</summary>
+    public PointF64 GetOffset(double part) => new(From.X + (part * Way.X), From.Y + (part * Way.Y));
+}
+
+/// <summary>A rectangle with sides that lean, through which something is seen.</summary>
+/// <param name="Rect">The rectangle around its lower edge, in the group around it.</param>
+/// <param name="Lean">How far the upper edge is to the right of the lower one.</param>
+internal readonly record struct SceneOpening(RectF64 Rect, double Lean)
+{
+    /// <summary>Gets the matrix that lets <see cref="Rect"/> lean.</summary>
+    public Matrix3x2F64 GetMatrix()
+    {
+        var slope = Lean / Rect.Height;
+        return new Matrix3x2F64(1, 0, -slope, 1, slope * Rect.Bottom, 0);
+    }
+
+    /// <summary>Gets a rectangle around it. It has some room, because its own edges must not cut off what the leaning ones leave.</summary>
+    public RectF64 GetBounds() => new RectF64(Rect.Left + Math.Min(0, Lean), Rect.Top, Rect.Right + Math.Max(0, Lean), Rect.Bottom).Inflate(1);
+}
 
 /// <summary>Where a group is in one frame.</summary>
 internal struct ScenePlace

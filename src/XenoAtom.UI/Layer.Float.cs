@@ -6,7 +6,7 @@ using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
 
-/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme, and comes and goes in the same way.</summary>
+/// <summary>The part of a layer for what floats at a visual, such as a menu. It has the shadow of the theme. It is there and gone at once, or comes and goes softly with <see cref="Theme.AnimatesControls"/>.</summary>
 internal sealed partial class Layer
 {
     /// <summary>Opens a layer for something that opens again and again. Each time it is another layer, and the content goes from one to the next.</summary>
@@ -41,7 +41,11 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
-        layer.SetTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
+        if (theme.AnimatesControls)
+        {
+            layer.SetTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
+        }
+
         layer.Closed += _ => layer.Frame.Content = null;
         opening(layer);
         try
@@ -77,16 +81,26 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = theme.Sizes.PlateRadius,
         };
-        layer.SetTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
+        if (theme.AnimatesControls)
+        {
+            layer.SetTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
+        }
+
         opening(layer);
         layer.Open(owner);
     }
 
     /// <summary>Creates the layer for the messages of a window, in its lower corner. The pointer goes past them.</summary>
-    public static Layer CreateToasts(Visual content)
+    /// <param name="content">The messages.</param>
+    /// <param name="owner">The window.</param>
+    public static Layer CreateToasts(Visual content, Visual owner)
     {
         var layer = new Layer { Content = content, IsPassive = true, IsInCorner = true };
-        layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
+        if (GetTheme(owner).AnimatesControls)
+        {
+            layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
+        }
+
         return layer;
     }
 

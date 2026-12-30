@@ -58,7 +58,7 @@ internal static class ShowPages
             },
             Examples =
             [
-                new("Nobody knows how long", "With reduced motion the light stands still in the middle.", static () => new ProgressBar { Name = "Looking for updates" }),
+                new("Nobody knows how long", "A piece runs through the bar. With reduced motion it stands still in the middle.", static () => new ProgressBar { Name = "Looking for updates" }),
                 new("It has stopped", "The bar stays where it was, and a text says why.", static () => new VStack(
                     new ProgressBar { Name = "Copying files", Value = .4, IsFailed = true },
                     new TextBlock("The disk is full.")) { Spacing = 4, Width = 200 }),

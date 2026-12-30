@@ -20,7 +20,7 @@ toolbar.Use(new ButtonStyle { Radius = 2 });
 toolbar.Use(RailButton.Default);
 ```
 
-The nearest one counts: first that of the visual itself, then those of its parents, the window and the app, and at last the renderer that the control brings. While the app runs, a change of the theme or of the skin fades from one look to the other in a sixteenth.
+The nearest one counts: first that of the visual itself, then those of its parents, the window and the app, and at last the renderer that the control brings. While the app runs, a change of the theme or of the skin is there in the next frame.
 
 ![One window in four looks](../img/looks.png)
 
@@ -36,6 +36,7 @@ Take the first row that does what you want. None needs what a later one knows, a
 | :--- | :--- |
 | Another accent | `app.Use(Theme.Nocturne.WithAccent(color))` |
 | Density, size of the text, tempo | `app.Use(Theme.Nocturne with { Density = Density.Compact, TextScale = 1.25 })` |
+| Controls that [glide and fade](motion.md) | `app.Use(app.Theme with { AnimatesControls = true })` |
 | The numbers of one type of control | `toolbar.Use(new ButtonStyle { Height = 24 })` |
 | One part of a control | `save.Use(new FlatButton())`, which overrides [`DrawFace`](#one-part-of-a-control) |
 | How a control is drawn | `pin.Use(RailButton.Default)`, a [renderer](#renderers) |
@@ -128,7 +129,7 @@ sealed class RailButton : ControlRenderer<Button>
 - `context.Surface(rect, radius, color, Relief.Key)` draws a color with its edges: light and shade as the theme wants them, and lines in a high contrast.
 - `Measure`, `Arrange` and `DrawFocus` can be replaced too.
 - It only reads. A write to a property is an error, so another look never changes what a control does.
-- It says nothing about time. When hover ends, the old look [fades away](motion.md#in-a-renderer), and `context.Moving` lets a part glide.
+- It says nothing about time. Hover ends at once, and [fades away](motion.md#in-a-renderer) only when the theme lets controls do so. `context.Moving` lets a part glide in the same case.
 
 ### One part of a control
 

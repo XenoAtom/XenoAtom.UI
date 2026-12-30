@@ -49,7 +49,8 @@ var copy = new VStack(
     new TextBlock(() => error.Value ?? $"{progress.Value:P0} copied")) { Spacing = 4 };
 ```
 
-- **Value:** from 0 to 1. Without a value a light runs over the bar.
+- **Value:** from 0 to 1. Something that has begun is never empty, and only 1 is full. Without a value a piece runs through the bar.
+- **Steps:** a value that comes in steps glides evenly from one to the next, for an eighth at most. It takes only as long as the steps are apart, so the bar does not lag behind.
 - **Text:** the bar has no text of its own. Put one beside it which says what goes on, and in the end what came of it.
 - **Error:** `IsFailed` colors the bar and leaves it where it was.
 
@@ -59,7 +60,9 @@ A `Spinner` is for an answer that comes soon. It is seen only an eighth after it
 var packages = new If(() => isLoading.Value, () => new HStack(new Spinner(), "Reading the packages") { Spacing = 8 });
 ```
 
-Both move in steps and on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.
+Both move on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.
+
+A bar without a value is drawn in each refresh of the display, so that it runs smoothly. Only its own place is drawn again. The marks of a spinner stay where they are and go on and off in the beat, so it needs only four frames in half a second.
 
 ## Image
 

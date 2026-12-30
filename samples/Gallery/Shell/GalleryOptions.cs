@@ -13,7 +13,7 @@ internal sealed record GalleryOptions
 {
     public const string Usage = """
         gallery [--page Button] [--theme System|Nocturne|Aubade|Marcato] [--accent Green] [--density Compact|Regular|Touch]
-                [--text 150] [--skin Timbre|Draft] [--tempo 90] [--motion System|Full|Less] [--rtl] [--software]
+                [--text 150] [--skin Timbre|Draft] [--tempo 90] [--animated] [--motion System|Full|Less] [--rtl] [--software]
         """;
 
     /// <summary>Gets the first page, or <see langword="null"/> for the overview.</summary>
@@ -32,6 +32,9 @@ internal sealed record GalleryOptions
 
     public int Tempo { get; init; } = 120;
 
+    /// <summary>Gets whether controls glide and fade by themselves.</summary>
+    public bool AnimatesControls { get; init; }
+
     public MotionChoice Motion { get; init; }
 
     public bool IsRightToLeft { get; init; }
@@ -45,9 +48,14 @@ internal sealed record GalleryOptions
         for (var i = 0; i < args.Length; i++)
         {
             var name = args[i];
-            if (name is "--rtl" or "--software")
+            if (name is "--rtl" or "--software" or "--animated")
             {
-                options = name == "--rtl" ? options with { IsRightToLeft = true } : options with { IsSoftware = true };
+                options = name switch
+                {
+                    "--rtl" => options with { IsRightToLeft = true },
+                    "--software" => options with { IsSoftware = true },
+                    _ => options with { AnimatesControls = true },
+                };
                 continue;
             }
 

@@ -40,7 +40,7 @@ This file is the brief for people and agents. Its numbers are the values of the 
 2. **Azure is you, ember is the machine.** Focus, selection, the main action and a value that you set are azure. Progress, live curves and work that runs are ember. One look tells where the keyboard is and what still runs.
 3. **Light is the material.** A key stands on its plate and catches light on its upper edge. A well is cut into the plate. The seam around the plate with the keyboard lights up. Only what floats throws a shadow.
 4. **One font, two voices.** Recursive speaks for people with its proportional voice, and for the machine with its monospaced one: numbers, units, keys, code, engraved labels.
-5. **One tempo.** All times are note values. At 120 beats per minute, a sixteenth is 125 ms.
+5. **At once, and in one tempo.** What you do is there in the next frame, and no control moves by itself. When an app asks for motion, all times are note values: at 120 beats per minute, a sixteenth is 125 ms.
 
 ## Surfaces
 
@@ -138,7 +138,7 @@ A letter has the same width in each weight, so a row can become bold and nothing
 | A lamp with a word | A color alone |
 | A quiet unit: `14.2 MiB` | A number without its unit |
 | A hairline between two groups | A box around each group, a card in a card |
-| Marks with the slope 3 : 8 for progress | A gradient as decoration |
+| A solid piece with the slope 3 : 8 for progress, over marks for what is left | A gradient as decoration |
 | A glow on what is live, in the dark | A glow on what only wants attention |
 | A control that is off lies flat: no light, a hairline, `ink-off` | A control that is off and looks like a pale one that is on |
 
