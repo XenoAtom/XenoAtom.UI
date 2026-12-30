@@ -57,6 +57,17 @@ window.Drop((DropEvent e, FileList files) => Open(files));
 
 See [Drag and drop](drag-and-drop.md).
 
+## Copy and paste files
+
+```csharp
+var clipboard = Application.Current.Clipboard!;
+await clipboard.SetAsync(new ClipboardData { Files = files, IsCut = true });
+
+var (pasted, isCut) = await clipboard.GetFilesAsync();      // also from the Finder, the Explorer or the program of a desktop
+```
+
+`IsCut` is a wish of the user: nothing happens to the files until somebody pastes, and then the app that pastes moves them. Delete a source only after its copy is complete. macOS has no such sign, so files come from there as a copy. See [Clipboard](text.md#clipboard) for the other formats.
+
 ## Open a file with another app
 
 ```csharp

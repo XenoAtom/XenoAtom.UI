@@ -63,6 +63,12 @@ internal abstract class RealUser(CheckRun run) : IDisposable
         set => throw new CheckSkippedException("No other program uses the clipboard here.");
     }
 
+    /// <summary>Gets one format of the clipboard, with another program.</summary>
+    public virtual byte[] GetClipboard(string format) => throw new CheckSkippedException("No other program uses the clipboard here.");
+
+    /// <summary>Puts one format into the clipboard, with another program.</summary>
+    public virtual void SetClipboard(string format, byte[] bytes) => throw new CheckSkippedException("No other program uses the clipboard here.");
+
     /// <summary>Changes the size of the content, as a user or the window manager does, in units.</summary>
     public abstract void Resize(Window window, SizeF64 size);
 

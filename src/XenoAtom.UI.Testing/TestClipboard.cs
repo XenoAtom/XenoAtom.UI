@@ -14,8 +14,15 @@ public sealed class TestClipboard : IPlatformClipboard
 
     internal TestClipboard(TestApplication app) => _app = app;
 
-    /// <summary>Gets or sets the text in it, or <see langword="null"/> when there is none.</summary>
-    public string? Text { get; set; }
+    /// <summary>Gets or sets all that is in it, or <see langword="null"/> when there is nothing. A test sets it as another application does.</summary>
+    public ClipboardData? Data { get; set; }
+
+    /// <summary>Gets or sets the text in it, or <see langword="null"/> when there is none. A new text takes the place of everything.</summary>
+    public string? Text
+    {
+        get => Data?.Text;
+        set => Data = value is null ? null : new ClipboardData { Text = value };
+    }
 
     /// <summary>
     /// Gets or sets whether the answers wait, as when another program is slow. When it becomes <see langword="false"/>, all that wait get theirs, and the
@@ -70,6 +77,29 @@ public sealed class TestClipboard : IPlatformClipboard
         ArgumentNullException.ThrowIfNull(text);
         await Answer(cancellationToken).ConfigureAwait(false);
         Text = text;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask SetAsync(ClipboardData data, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        await Answer(cancellationToken).ConfigureAwait(false);
+        Data = data;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<byte[]?> GetAsync(string format, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(format);
+        await Answer(cancellationToken).ConfigureAwait(false);
+        return Data?.Formats.TryGetValue(format, out var bytes) == true ? bytes.ToArray() : null;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<ClipboardFiles> GetFilesAsync(CancellationToken cancellationToken = default)
+    {
+        await Answer(cancellationToken).ConfigureAwait(false);
+        return Data?.Files is { } files ? new ClipboardFiles(files, Data.IsCut) : ClipboardFiles.None;
     }
 
     private async ValueTask Answer(CancellationToken cancellationToken)

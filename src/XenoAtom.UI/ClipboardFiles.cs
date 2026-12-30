@@ -1,0 +1,14 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI;
+
+/// <summary>The files in the clipboard.</summary>
+/// <param name="Files">The files. The list is empty when there are none.</param>
+/// <param name="IsCut">Whether the user has cut them, and wants them to move. The one who pastes moves them.</param>
+public readonly record struct ClipboardFiles(FileList Files, bool IsCut)
+{
+    /// <summary>Gets a value without files.</summary>
+    public static ClipboardFiles None => new(FileList.Empty, false);
+}

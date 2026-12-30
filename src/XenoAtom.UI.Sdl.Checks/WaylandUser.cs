@@ -180,6 +180,17 @@ internal sealed unsafe partial class WaylandUser : RealUser
         set => Execute("bash", "-c", "wl-copy -- \"$1\" >/dev/null 2>&1", "copy", value);
     }
 
+    public override byte[] GetClipboard(string format) => Execute("wl-paste", "--no-newline", "--type", format);
+
+    public override void SetClipboard(string format, byte[] bytes)
+    {
+        // It is too long for an argument.
+        var path = Path.GetTempFileName();
+        File.WriteAllBytes(path, bytes);
+        Execute("bash", "-c", "wl-copy --type \"$2\" < \"$1\" >/dev/null 2>&1", "copy", path, format);
+        File.Delete(path);
+    }
+
     public override void Resize(Window window, SizeF64 size) => Resize(window, [size]);
 
     /// <summary>Drags the lower right corner from one size to the next.</summary>
