@@ -81,6 +81,9 @@ public sealed partial class Menu : Visual
     /// <summary>Gets whether one of the items has an icon, or shows whether it is on. Then all of them leave room for it, and the texts begin at the same place.</summary>
     public bool HasMarks => _hasMarks.Value;
 
+    /// <summary>Gets or sets the visual whose language the menu has, when it does not stand at it.</summary>
+    internal Visual? WordsOf { get; set; }
+
     /// <inheritdoc/>
     /// <remarks>It has the keyboard while no item is chosen.</remarks>
     protected internal override bool IsFocusable => true;
@@ -479,7 +482,7 @@ public sealed partial class Menu : Visual
         for (var i = 1; i <= count; i++)
         {
             var item = ItemTree.Get<MenuItem>(_items, (index + i) % count)!;
-            if (UIStrings.Of(item).Language.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
+            if (UIStrings.Of(WordsOf ?? item).Language.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
             {
                 ChooseWithKey(item);
                 return;
