@@ -111,7 +111,7 @@ What an agent does is input as that of a person. Its pointer goes over the windo
 - **The name** is what the program of the agent calls itself. `app_list` with `name` gives a better one, such as `Claude: tests of the dialog`. The part before the colon stands at the pointer. Two agents with the same one get a number, and each has another color.
 - **It is no part of the app:** it is in no tree, takes no input, and its frames are not in `ui_explain`. A picture has it only when `ui_screenshot` is asked for `pointers`. The [inspector](inspector.md#agents) shows it live, and lists who is connected.
 - **`pace`** says how fast it goes. With `person`, the default, a way takes 0.15 to 0.5 seconds and a text at most about 1.5 seconds. `fast` needs a third of it, and `now` no time. A call has at most 6 seconds of motion, and the rest of a long gesture goes at once. When nobody can see the window, or with reduced motion, it is always `now`.
-- **`ui_act` clicks** when the pointer reaches the node, after scrolling it into view. When something lies over the node, the control does it itself, and the answer says so. `way: "direct"` always takes this way, which is that of a screen reader.
+- **`ui_act` clicks** when the pointer reaches the node, after scrolling it into view. It writes only into the field that was asked for. When something lies over the node, or the app changes something on the way, the control does it itself, and the answer says so. `way: "direct"` always takes this way, which is that of a screen reader.
 
 A gesture of any kind is a list of `steps`:
 
@@ -126,7 +126,7 @@ ui_input { kind: "steps", steps: [
 - **The steps** are `move`, `press`, `release`, `click`, `wheel`, `key`, `key_down`, `key_up`, `text` and `wait`. A place is a node, a node with `x` and `y` or with `index`, or a place in the window. A node of another window works too, so a drag goes from one window to the other.
 - **The clipboard** is that of the user in a window. Wayland gives it only to the active window, so `Ctrl+C` and `Ctrl+V` of an agent do nothing in another one there.
 - **A button can stay down** after the call, so that the agent looks before it lets go. The answer says `Still down`. After 10 seconds without a call the gesture is canceled.
-- **One at a time.** Another agent waits until the button is up, and hears who holds it when this takes too long. A press of the user always wins: the gesture is canceled, and the agent hears of it.
+- **One at a time.** Another agent waits until the button is up, and hears who holds it when this takes too long. A press of the user always wins: the gesture is canceled, and the agent hears of it. A canceled press or key does nothing in the app.
 
 ## Show what an agent has done
 
@@ -140,7 +140,7 @@ ui_record { action: "save", path: "dialog.png" }
 ```
 
 - **A picture is taken when something changes,** at most 25 in a second. A pause of the agent is cut to one second.
-- **It ends by itself** after 60 seconds or 10 MB. `save` still writes what is there, and `close` ends it without a file.
+- **It ends by itself** after 60 seconds or 10 MB. `save` still writes what is there, and `close` ends it without a file. When the file cannot be written, the film is kept for another path.
 - **`node` and `scale`** choose a part of the window and the size.
 - **A secret is covered,** as in each picture.
 
