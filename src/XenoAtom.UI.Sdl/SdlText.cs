@@ -31,6 +31,11 @@ internal sealed class SdlText(SDL_Window window, IWindowSink sink)
             return;
         }
 
+        if (OperatingSystem.IsWindows())
+        {
+            WindowsText.Finish();
+        }
+
         if (last is not null)
         {
             // Whoever changes the request has left the text in work already.

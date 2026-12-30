@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text;
+
 namespace XenoAtom.UI.Input;
 
 /// <summary>What a window system tells about the pointer and the keyboard. It is only a value, so it can go from one thread to another.</summary>
@@ -48,6 +50,12 @@ public readonly record struct InputEvent
 
     /// <summary>Gets whether the key is held down, and this is not the first event.</summary>
     public bool IsRepeat { get; init; }
+
+    /// <summary>
+    /// Gets the character that this key writes when no text comes for it, or 0. A window system gives texts only after <see cref="Hosting.IPlatformWindow.SetTextInput"/>.
+    /// Somebody who writes at once after the key that moves the keyboard to a field is faster than this call, and their letters come here.
+    /// </summary>
+    public Rune MissedCharacter { get; init; }
 
     /// <summary>Gets whether a program sent this, and not a person.</summary>
     public bool IsFromProgram { get; init; }

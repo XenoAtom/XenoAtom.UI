@@ -30,6 +30,7 @@ public partial class Window
             }
         }
 
+        var writer = input is { Kind: InputEventKind.KeyDown, MissedCharacter.Value: > 0 } ? FindWriter() : null;
         application.Changes?.BeginInput(this, input);
         Frames?.BeginInput(input.Kind, input.FirstTime ?? input.Time, input.Time);
         var actedAt = PersonActedAt;
@@ -45,6 +46,13 @@ public partial class Window
             Frames?.EndInput();
             application.Changes?.EndInput();
         }
+
+        if (writer is not null && !_isKeyUsed && View is { } own)
+        {
+            // As the text that comes after a key. The key that has moved the keyboard itself writes nothing.
+            var text = input.MissedCharacter.ToString();
+            HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = input.Time, IsFromProgram = isFromProgram }, own.TextSession, writer);
+        }
     }
 
     /// <summary>Called for a key that no control, no handler and no command has used, also none of the application.</summary>
@@ -54,6 +62,18 @@ public partial class Window
     /// <returns>Whether the window is still open. A handler of the lost focus can close it.</returns>
     private bool SettleFocus()
     {
+        if (_focusesLater is not null || _focusesModal)
+        {
+            // What has just opened gets its content with a frame, and somebody already writes into it.
+            FrameNow();
+            if (!CanFrame)
+            {
+                // Nobody sees it, and the old field must not get what is for the new one.
+                FrameUnseen();
+                FocusModal();
+            }
+        }
+
         // A handler can hide the next one too, but not without an end.
         for (var i = 0; i < 100 && (ReleaseHidden() | FocusNeighbor()); i++)
         {
@@ -114,6 +134,8 @@ public partial class Window
         }
         else if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
         {
+            // Its text is for nobody either.
+            _isKeyUsed = input.Kind == InputEventKind.KeyDown;
             return;
         }
 
