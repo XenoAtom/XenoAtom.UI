@@ -217,6 +217,23 @@ internal abstract partial class GridColumns(ItemsView grid)
         }
     }
 
+    /// <summary>Finds before which column another one goes, so that it gets a place.</summary>
+    /// <param name="places">The places of now.</param>
+    /// <param name="next">The number of the place that comes after it, which can be the end.</param>
+    /// <param name="isFrozen">Whether it is one of those that stay.</param>
+    /// <returns>The column, or <see langword="null"/> at the end.</returns>
+    public DataGridColumn? FindBefore(ColumnPlaces places, int next, bool isFrozen)
+    {
+        if (isFrozen && next == places.Frozen)
+        {
+            // Between the last one that stays and the next one with a place can be some that have no room now, and behind them it would not stay.
+            var after = IndexOf(places.Items[next - 1].Column) + 1;
+            return after < Count ? GetColumn(after) : null;
+        }
+
+        return next < places.Items.Length ? places.Items[next].Column : null;
+    }
+
     /// <summary>Gets the current column when it has a place, and nobody hears of a change.</summary>
     public DataGridColumn? PeekCurrent()
     {
@@ -266,7 +283,8 @@ internal abstract partial class GridColumns(ItemsView grid)
         }
     }
 
-    private int IndexOf(DataGridColumn column)
+    /// <summary>Gets the number of a column among all, also those without a place, or -1.</summary>
+    public int IndexOf(DataGridColumn column)
     {
         for (var i = 0; i < Count; i++)
         {

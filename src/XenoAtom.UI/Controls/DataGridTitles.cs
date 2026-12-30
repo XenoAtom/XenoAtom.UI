@@ -119,7 +119,7 @@ internal sealed partial class DataGridTitles : Visual
         }
 
         var edge = next < places.Items.Length ? places.Items[next].Left : places.Total;
-        return (next < places.Items.Length ? places.Items[next].Column : null, edge - start);
+        return (Columns.FindBefore(places, next, _isFrozen), edge - start);
     }
 
     /// <summary>Gets the title of a column.</summary>

@@ -182,8 +182,7 @@ public sealed partial class DataGridHeader : Control
             var (first, end) = index < places.Frozen ? (0, places.Frozen) : (places.Frozen, places.Items.Length);
             if (column.CanMove && index + step >= first && index + step < end)
             {
-                var next = step > 0 ? index + 2 : index - 1;
-                Columns.Move(column, next < places.Items.Length ? places.Items[next].Column : null);
+                Columns.Move(column, Columns.FindBefore(places, step > 0 ? index + 2 : index - 1, isFrozen: index < places.Frozen));
             }
         }
         else if (e.Key is Key.Home or Key.End && modifiers == KeyModifiers.None)

@@ -106,6 +106,10 @@ public sealed partial class DataGridTitle : Pressable
             IsMoving = true;
             Strip.ShowInsertion(Column, e.GetPosition(Strip).X);
         }
+        else if (IsMoving)
+        {
+            Strip.HideInsertion();
+        }
     }
 
     /// <inheritdoc/>
@@ -117,7 +121,7 @@ public sealed partial class DataGridTitle : Pressable
             var place = Strip.FindInsertion(Column, e.GetPosition(Strip).X);
             CancelPress();
             EndMove();
-            if (place is var (before, _))
+            if (place is var (before, _) && Column.CanMove)
             {
                 _header.Columns.Move(Column, before);
             }

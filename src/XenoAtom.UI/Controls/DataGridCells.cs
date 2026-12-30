@@ -38,6 +38,7 @@ public abstract partial class DataGridCells : Control
     // The cell that is measured or drawn now: the index of its column, and the room in it that is left.
     private int _index;
     private bool _isDrawn;
+    private bool _isCentered;
     private (double Start, double End) _room;
     private double _needed;
 
@@ -285,9 +286,19 @@ public abstract partial class DataGridCells : Control
             return default;
         }
 
-        // Without a text after it, it stands where the cells of this column do.
-        var align = Columns.Bind.Places.Peek()!.Items[_index].Column.ShownAlign;
-        var left = align == TextAlign.Center ? Math.Max(_room.Start, (_room.Start + _room.End - width) / 2) : _room.Start;
+        if (!_isCentered && Columns.Bind.Places.Peek()!.Items[_index].Column is { ShownAlign: TextAlign.Center } column)
+        {
+            // What comes after the mark stays beside it, so all of the cell is in the middle.
+            var (index, (start, end)) = (_index, _room);
+            Begin(index, 0, double.PositiveInfinity);
+            ShowCell(column, new DataGridCell(this));
+            var needed = _needed;
+            start += Math.Max(0, (end - start - needed) / 2);
+            Begin(index, start, Math.Min(end, start + needed + .01));
+            _isCentered = true;
+        }
+
+        var left = _room.Start;
         _room.Start += width + gap;
         var scale = Window!.Scale;
         return Mirror(RectF64.FromSize(Round(left, scale), Round((Bounds.Height - height) / 2, scale), width, height));
@@ -341,7 +352,7 @@ public abstract partial class DataGridCells : Control
 
     private RectF64 Mirror(RectF64 place) => IsRightToLeft ? RectF64.FromSize(Bounds.Width - place.Right, place.Top, place.Width, place.Height) : place;
 
-    private void Begin(int index, double start, double end) => (_index, _isDrawn, _room, _needed) = (index, double.IsFinite(end), (start, end), 0);
+    private void Begin(int index, double start, double end) => (_index, _isDrawn, _isCentered, _room, _needed) = (index, double.IsFinite(end), false, (start, end), 0);
 
     private Visual? Find(DataGridColumn column)
     {

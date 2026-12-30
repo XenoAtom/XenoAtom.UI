@@ -241,6 +241,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <inheritdoc/>
     private protected override bool OnRowPressed(ItemRow row, in PointerEvent e)
     {
+        // The app can have taken the item out when it heard of the selection.
+        Sync();
         if (row is not DataGridRow cells || row.Bind.Index.Peek() < 0 || cells.FindColumn(e) is not DataGridColumn<T> column)
         {
             return false;
@@ -259,7 +261,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             return true;
         }
 
-        return e.ClickCount == 2 && column.CanEdit && Begin(column);
+        return e.ClickCount == 2 && column.CanEdit && row.Bind.Index.Peek() == Bind.CurrentIndex.Peek() && Begin(column);
     }
 
     /// <inheritdoc/>
@@ -282,6 +284,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
     private void OnCellKey(ref KeyEvent e)
     {
+        // The keys are for the items that are there now.
+        Sync();
         var (modifiers, column) = (e.Modifiers, _columns.PeekCurrent() as DataGridColumn<T>);
         switch (e.Key)
         {
@@ -323,16 +327,28 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
                 break;
             case Key.Tab when e.Modifiers is KeyModifiers.None or KeyModifiers.Shift:
                 e.IsHandled = true;
-                if (EndEdit(keeps: true) && FindEditable(edit.Column, e.Modifiers == KeyModifiers.Shift ? -1 : 1) is { } next)
-                {
-                    _ = Begin(next);
-                }
-
+                EditNext(edit, e.Modifiers == KeyModifiers.Shift ? -1 : 1);
                 break;
-            case Key.Up or Key.Down when e.Modifiers == KeyModifiers.None && !edit.IsValid:
+            case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End when !edit.IsValid:
                 // It cannot leave the cell with something that nobody can take.
                 e.IsHandled = true;
                 break;
+        }
+    }
+
+    /// <summary>Ends an edit, and goes on in the next cell of the same item.</summary>
+    private void EditNext(CellEdit edit, int step)
+    {
+        // The app can change the items when it gets the value. The item can also have another key then, and still be at its place.
+        var row = edit.Cells.Row;
+        FollowedRow = row.Bind.Index.Peek();
+        var hasEnded = EndEdit(keeps: true);
+        Sync();
+        var index = row.Bind.Index.Peek() is >= 0 and var known ? known : FollowedRow;
+        FollowedRow = -1;
+        if (hasEnded && index >= 0 && index == Bind.CurrentIndex.Peek() && FindEditable(edit.Column, step) is { } next)
+        {
+            _ = Begin(next);
         }
     }
 
@@ -343,9 +359,10 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         {
             for (var i = places.IndexOf(column) + step; i >= 0 && i < places.Items.Length; i += step)
             {
-                if (places.Items[i].Column.CanEdit)
+                // The app can just have taken it out, and the places are those of the last frame.
+                if (places.Items[i].Column is { CanEdit: true, IsVisible: true } next && _columns.IndexOf(next) >= 0)
                 {
-                    return places.Items[i].Column;
+                    return next;
                 }
             }
         }
@@ -411,22 +428,25 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <remarks>Items that are not here are left out.</remarks>
     private void Copy()
     {
+        Sync();
         using var untracked = Run.Untracked();
-        var text = new StringBuilder();
+        var (text, isEmpty) = (new StringBuilder(), true);
         for (var i = 0; i < RowCount; i++)
         {
             if (GetKind(i) == RowKind.Item && IsItemSelected(i))
             {
-                AddLine(text, GetItem(i));
+                AddLine(text, GetItem(i), isEmpty);
+                isEmpty = false;
             }
         }
 
-        if (text.Length == 0 && TryGetCurrent(out var item))
+        if (isEmpty && TryGetCurrent(out var item))
         {
-            AddLine(text, item);
+            AddLine(text, item, isFirstLine: true);
+            isEmpty = false;
         }
 
-        if (text.Length > 0)
+        if (!isEmpty)
         {
             ClipboardWriter.Write(Window!.Application!.Clipboard, text.ToString());
         }
@@ -434,9 +454,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
     private static readonly SearchValues<char> s_special = SearchValues.Create("\t\r\n\"");
 
-    private void AddLine(StringBuilder text, T item)
+    private void AddLine(StringBuilder text, T item, bool isFirstLine)
     {
-        if (text.Length > 0)
+        if (!isFirstLine)
         {
             text.Append('\n');
         }

@@ -95,7 +95,7 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
         }
 
         var (first, isEqual) = (text[0], length == 2 || text[0] == '=');
-        return item => (has is null || has(item)) && get(item) is var value && (value == limit ? isEqual : first == '>' ? value > limit : first == '<' && value < limit);
+        return item => (has is null || has(item)) && get(item) is var value && (value.Equals(limit) ? isEqual : first == '>' ? value > limit : first == '<' && value < limit);
     }
 
     private protected override Visual CreateEditor(State<TValue> value) => new NumberBox<TValue>(value) { Unit = Unit }.Validate(value => Check?.Invoke(value));

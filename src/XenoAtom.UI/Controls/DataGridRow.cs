@@ -38,7 +38,8 @@ public sealed class DataGridRow : ItemRow
         var hasFrozen = Grid.Columns.Places!.Frozen > 0;
         if (hasFrozen && FrozenPart is null)
         {
-            AddChild(FrozenPart = _create(this, true));
+            // The keyboard comes to it first, as in the header.
+            InsertChild(0, FrozenPart = _create(this, true));
         }
         else if (!hasFrozen && FrozenPart is { } part)
         {
