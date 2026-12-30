@@ -290,6 +290,7 @@ public sealed class DocumentEditorTests
     internal static TestApplication Start(Visual content, TestOptions options)
     {
         var app = new TestApplication(() => new Window("Test") { Content = content }, options);
+        app.Activate();
         app.Resize(s_size);
         app.PressKey(Key.Tab);
         return app;

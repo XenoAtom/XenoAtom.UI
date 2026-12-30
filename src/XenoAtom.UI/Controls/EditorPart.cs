@@ -200,7 +200,8 @@ public sealed partial class EditorPart : Control
 
     private void DrawCarets(DrawContext context, EditorPartRenderer renderer)
     {
-        _ = Editor.CaretsVersion;
+        // Without a frame nobody would tell the input method that the text cannot be changed any more.
+        _ = (Editor.CaretsVersion, Editor.CanEdit);
         if (Editor.ComposedText.Text is { Length: > 0 })
         {
             DrawComposition(context, renderer);

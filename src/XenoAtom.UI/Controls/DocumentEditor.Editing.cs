@@ -21,6 +21,9 @@ public abstract partial class DocumentEditor
     // The text in work of an input method.
     private TextInputEvent _composition;
 
+    // The version after a text in work has taken the place of what was selected, or -1 when nothing was selected.
+    private int _clearedVersion = -1;
+
     // What an input method knows of the text. It is asked for with each frame, also while somebody only scrolls.
     private (int Version, int Start, string Text) _around = (-1, 0, "");
 
@@ -121,13 +124,18 @@ public abstract partial class DocumentEditor
             ArgumentNullException.ThrowIfNull(document, nameof(Document));
             (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
             _wasLoading = document.IsLoading;
-            _composition = default;
+            var wasComposing = ForgetComposition();
             DropPastes();
             Lines.Load(document.Root);
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             TellCarets();
             OnDocumentChanged(default);
+            if (wasComposing)
+            {
+                CancelComposition();
+            }
+
             return;
         }
 
@@ -160,7 +168,7 @@ public abstract partial class DocumentEditor
             _version = version;
             KeepPlace();
             Lines.Load(document.Root);
-            _composition = default;
+            var wasComposing = ForgetComposition();
             DropPastes();
             using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
             CaretList.Items.CopyTo(buffer.Span);
@@ -168,6 +176,11 @@ public abstract partial class DocumentEditor
             CaretList.Set(buffer.Span, CaretList.MainIndex);
             TellCarets();
             OnDocumentChanged(default);
+            if (wasComposing)
+            {
+                CancelComposition();
+            }
+
             return;
         }
 
@@ -533,24 +546,24 @@ public abstract partial class DocumentEditor
     protected internal override void OnTextInput(in TextInputEvent e)
     {
         Sync();
-        if (e.Kind == TextInputEventKind.Cancel || !CanEditNow)
+        if (e.Kind == TextInputEventKind.Composition && e.Text.Length > 0 && CanEditNow)
         {
-            Compose(default);
+            Compose(e);
+            return;
+        }
+
+        EndComposition();
+        if (!CanEditNow)
+        {
             return;
         }
 
         switch (e.Kind)
         {
-            case TextInputEventKind.Composition:
-                Compose(e);
-                break;
             case TextInputEventKind.Delete:
-                Compose(default);
                 DeleteAround(e.DeleteBefore, e.DeleteAfter, e.Time);
                 break;
-            default:
-                Compose(default);
-
+            case TextInputEventKind.Commit:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
                 var isTyped = !Window!.HasComposed && e.Text.Length <= 2;
                 if (!isTyped || !OnTyped(e.Text))
@@ -573,20 +586,14 @@ public abstract partial class DocumentEditor
     /// <summary>Shows a text in work at the main caret. The document does not know it.</summary>
     private void Compose(in TextInputEvent e)
     {
-        var text = e.Text ?? "";
-        if (text.Length == 0 && !IsComposing)
+        if (!IsComposing && CaretList.HasSelection)
         {
-            return;
-        }
-
-        if (!IsComposing && !CaretList.Main.IsEmpty)
-        {
-            // It comes in the place of what is selected.
-            Insert(default, EditKind.Other, e.Time);
+            // It comes in the place of what is selected, which can be many lines.
+            _clearedVersion = Insert(default, EditKind.Other, e.Time) ? _version : -1;
         }
 
         // Numbers from outside: a wrong one must not fail later, in a frame.
-        var parts = e.Parts;
+        var (text, parts) = (e.Text, e.Parts);
         foreach (var part in parts)
         {
             if (part.Start < 0 || part.Length < 0 || part.Start > text.Length - part.Length)
@@ -596,8 +603,39 @@ public abstract partial class DocumentEditor
             }
         }
 
-        _composition = text.Length == 0 ? default : e with { Caret = Math.Min(e.Caret, text.Length), Parts = parts };
-        Lines.Compose(CaretList.Main.Caret.Index, text);
+        ShowComposition(e with { Caret = Math.Min(e.Caret, text.Length), Parts = parts });
+    }
+
+    /// <summary>Takes the text in work away. What was selected before it is there again, so its result is one step of undo with what it replaces.</summary>
+    private void EndComposition()
+    {
+        if (!IsComposing)
+        {
+            return;
+        }
+
+        // When somebody else has changed the text meanwhile, what was selected is only a step of undo.
+        if (_clearedVersion == _version && _shownDocument!.TryTakeBack(out var carets))
+        {
+            Follow(movesCarets: false);
+            CaretList.Set(carets.Span, Math.Min(CaretList.MainIndex, carets.Length - 1));
+        }
+
+        _clearedVersion = -1;
+        ShowComposition(default);
+    }
+
+    private bool ForgetComposition()
+    {
+        var wasComposing = IsComposing;
+        (_composition, _clearedVersion) = (default, -1);
+        return wasComposing;
+    }
+
+    private void ShowComposition(in TextInputEvent composition)
+    {
+        _composition = composition;
+        Lines.Compose(CaretList.Main.Caret.Index, composition.Text ?? "");
         CaretsVersion = Bind.CaretsVersion.Peek() ^ int.MinValue;
         BlinkStart = GetTime();
         Reveal();

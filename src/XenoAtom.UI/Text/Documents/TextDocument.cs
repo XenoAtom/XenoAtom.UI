@@ -432,6 +432,18 @@ public sealed partial class TextDocument
 
     internal bool TryUndo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: true, out carets);
 
+    /// <summary>Undoes the last step as if it had never been: there is nothing to redo.</summary>
+    internal bool TryTakeBack(out ReadOnlyMemory<EditorSelection> carets)
+    {
+        if (!TryUndo(out carets))
+        {
+            return false;
+        }
+
+        ForgetUndone();
+        return true;
+    }
+
     internal bool TryRedo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: false, out carets);
 
     // ---- The parts
