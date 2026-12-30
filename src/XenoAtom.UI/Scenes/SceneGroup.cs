@@ -43,6 +43,9 @@ internal struct SceneGroup
     /// <summary>Whether it is only there until its motion ends. It takes no pointer.</summary>
     public bool IsLeaving;
 
+    /// <summary>The number of its pulse in the scene, from 1 on, or 0. It is a factor for <see cref="Opacity"/>.</summary>
+    public int Pulse;
+
     /// <summary>Which of its numbers move.</summary>
     public MovingParts Moving;
 
@@ -67,6 +70,12 @@ internal enum MovingParts : byte
 
     /// <summary>The curve is the size, and without one it is 1.</summary>
     Scale = 8,
+
+    /// <summary>The curve is the right edge of what is seen, in the group. Without one there is none.</summary>
+    Right = 16,
+
+    /// <summary>The curve is the lower edge.</summary>
+    Bottom = 32,
 }
 
 /// <summary>A formula in a scene.</summary>

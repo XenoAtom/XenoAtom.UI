@@ -35,6 +35,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(5);
 
+    // A motion that takes longer is one without an end.
+    private static readonly TimeSpan s_longestMotion = TimeSpan.FromSeconds(10);
+
     private readonly int _threadId = Environment.CurrentManagedThreadId;
     private readonly TestClock _clock = new();
     private readonly TestPlatform _platform;
@@ -221,6 +224,27 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Turn();
     }
 
+    /// <summary>Moves the clock of the application until everything that moves or fades has arrived. When nothing moves, the clock stands still.</summary>
+    /// <remarks>
+    /// Timers that are due until then run too. A <see cref="Pulse"/> that blinks never ends, and does not count. Use <see cref="Advance"/> to look at something on
+    /// its way.
+    /// </remarks>
+    /// <exception cref="TestFailedException">Something still moves after 10 seconds.</exception>
+    public void FinishMotion()
+    {
+        Turn();
+        var end = _clock.Now + s_longestMotion;
+        while (IsRunning && _platform.NextFrame is { } next)
+        {
+            if (next > end)
+            {
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"Something still moves after {s_longestMotion.TotalSeconds} seconds. Does a function read {nameof(Clock)}.{nameof(Clock.Seconds)}, or is there a {nameof(Pulse)}.{nameof(Pulse.Breathe)}? They never end. Use {nameof(Advance)} for them."));
+            }
+
+            Advance(next - _clock.Now);
+        }
+    }
+
     /// <summary>Waits for work of other threads, at most 5 seconds of real time.</summary>
     /// <param name="condition">What has to become true.</param>
     /// <param name="text">The compiler writes the text of <paramref name="condition"/> here, for the message.</param>
@@ -355,8 +379,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     public Bitmap Capture(CaptureOptions options) => OnlyWindow.Capture(options);
 
     /// <summary>Counts the bytes that the application allocates for something that a user does again and again.</summary>
-    /// <param name="action">What the user does. It runs a few times before the bytes count, so that all memory that is used again is there.</param>
-    /// <returns>The bytes that both parts have allocated: events, handlers and layout of the UI thread, and the frames of the window thread.</returns>
+    /// <param name="action">What the user does. It runs until it has allocated nothing for some times, or 64 times.</param>
+    /// <returns>The bytes that both parts have allocated in the last run: events, handlers and layout of the UI thread, and the frames of the window thread.</returns>
     /// <remarks>
     /// What the test itself allocates does not count. An action of a screen reader such as <see cref="TestNode.Press"/> cannot be counted, because it looks
     /// into the application first: use the pointer, a key or <see cref="Run"/>, and look for a <see cref="TestNode"/> before.
@@ -374,15 +398,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         _isCounting = true;
         try
         {
-            for (var i = 0; i < 8; i++)
+            // Pictures use their memory again in turn, so it takes some runs until each one is large enough. Then nothing may come for several runs.
+            var quietRuns = 0;
+            for (var i = 0; i < 64 && quietRuns < 4; i++)
             {
+                _allocated = 0;
                 action();
                 Turn();
+                quietRuns = _allocated == 0 && i >= 4 ? quietRuns + 1 : 0;
             }
 
-            _allocated = 0;
-            action();
-            Turn();
             return _allocated;
         }
         finally

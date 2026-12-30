@@ -193,9 +193,9 @@ public sealed class HotReloadTests
         var motions = app.Window.Motions;
         Assert.IsTrue(motions.Refresh());
         motions.BeginScene(0);
-        var value = new MovingValue(0);
-        motions.Go(ref value, 100, new Motion(TimeSpan.FromSeconds(2)), 1);
-        Assert.IsTrue(motions.Clock.IsNew(value.Batch));
+        var place = new MovingPlace(default);
+        motions.Go(ref place, new PointF64(100, 0), new Motion(TimeSpan.FromSeconds(2)), 1);
+        Assert.IsTrue(motions.Clock.IsNew(place.X.Batch));
 
         void Move(double left)
         {

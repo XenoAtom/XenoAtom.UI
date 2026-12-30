@@ -26,7 +26,21 @@ public abstract class Control : Visual
     /// </remarks>
     protected abstract ControlRenderer GetRenderer(Skin skin);
 
+    /// <summary>
+    /// Gets the states that are on now and that the renderer shows, one bit for each: a pointer over the control, a control that is pressed or chosen. When one
+    /// ends, the look with it fades into the new one. When one begins, the new look is there at once.
+    /// </summary>
+    /// <remarks>By default bit 0 is <see cref="Visual.IsHovered"/>. A control with other states adds them to the bits of its base class.</remarks>
+    protected virtual int FadingStates => IsHovered ? 1 : 0;
+
     internal ControlRenderer GetRendererOf(Skin skin) => GetRenderer(skin);
+
+    /// <summary>Gets <see cref="FadingStates"/>. A renderer that does not read a state is not called again for it.</summary>
+    internal int GetFadingStates()
+    {
+        using var untracked = Run.Untracked();
+        return FadingStates;
+    }
 
     /// <inheritdoc/>
     protected sealed override SizeHints OnMeasure(MeasureContext context) => Scope!.GetRenderer(this).MeasureControl(this, context);

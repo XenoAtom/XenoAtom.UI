@@ -60,6 +60,9 @@ public sealed partial class Button : Control
     /// <inheritdoc/>
     protected internal override bool IsFocusable => true;
 
+    /// <inheritdoc/>
+    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
+
     /// <summary>Does what a user does who presses the button. A button that is not enabled does nothing.</summary>
     public void Press()
     {

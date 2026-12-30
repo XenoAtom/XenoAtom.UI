@@ -246,6 +246,46 @@ public sealed class MotionTests
     }
 
     [TestMethod]
+    public void VisualThatGrows_ShowsMore()
+    {
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 40, Content = new HStack(_moving.Animate(Motion.Quarter)) }, scale: 1);
+        _moving.Wanted = new SizeF64(200, 10);
+        app.Turn();
+        Assert.AreEqual(200, _moving.Size.Width);
+        var last = 0;
+        for (var i = 0; i < 10; i++)
+        {
+            var width = GetWidth();
+            Assert.IsGreaterThanOrEqualTo(last, width);
+            last = width;
+            app.Advance(TimeSpan.FromMilliseconds(30));
+            Assert.IsTrue(i > 0 || width < 40, $"{width}");
+        }
+
+        Assert.IsTrue(last is > 100 and < 200, $"{last}");
+        app.FinishMotion();
+        Assert.AreEqual(200, GetWidth());
+        _moving.Wanted = new SizeF64(50, 10);
+        app.Turn();
+        Assert.AreEqual(50, GetWidth());
+        app.FinishMotion();
+        Assert.IsFalse(View.IsMoving);
+
+        int GetWidth()
+        {
+            var bitmap = app.Capture();
+            var empty = bitmap.Pixels.Slice((5 * bitmap.Stride) + (299 * 4), 4).ToArray();
+            var width = 0;
+            while (!bitmap.Pixels.Slice((5 * bitmap.Stride) + (width * 4), 4).SequenceEqual(empty))
+            {
+                width++;
+            }
+
+            return width;
+        }
+    }
+
+    [TestMethod]
     public void MotionInAnother_AddsUp()
     {
         var inner = new Probe(0, 10);

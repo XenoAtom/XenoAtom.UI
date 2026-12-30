@@ -259,6 +259,7 @@ public sealed partial class Window : Visual
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
         Motions.BeginScene(view.MetricsVersion);
         AddTo(scene);
+        Motions.EndScene(scene);
         if (isNew)
         {
             Application!.SceneIsMade?.Invoke(this, scene);

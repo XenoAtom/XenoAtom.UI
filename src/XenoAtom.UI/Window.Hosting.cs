@@ -125,6 +125,9 @@ public partial class Window
     internal bool IsClosing { get; set; }
 
     /// <summary>Gets whether there is a size, and somebody who can see the window.</summary>
+    /// <summary>Gets whether nobody can see the window.</summary>
+    internal bool IsHidden => _isHidden;
+
     private bool CanFrame => View is { MetricsVersion: not 0 } && !_isHidden;
 
     /// <summary>

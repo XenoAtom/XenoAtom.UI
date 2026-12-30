@@ -203,9 +203,10 @@ public sealed partial class FrameLogTests
         var log = app.Inspector.Frames;
         using var listening = log.Listen();
         var (first, second) = (app.Find(Role.Button, "Click").Bounds.Center, app.Find(Role.Button, "Quiet").Bounds.Center);
-        var frames = app.FrameCount;
+        var (frames, runs) = (app.FrameCount, 0);
         Assert.AreEqual(0, app.Allocations(() =>
         {
+            runs++;
             app.MovePointer(first);
             app.MovePointer(second);
             app.LeavePointer();
@@ -214,11 +215,11 @@ public sealed partial class FrameLogTests
         // The log has seen the same, and to read it often costs nothing either.
         var statistics = log.GetStatistics(app.Window, s_ever);
         Assert.AreEqual(app.FrameCount - frames, statistics.Frames);
-        Assert.AreEqual((9 * 3, 0L), (statistics.Frames, statistics.LastUpdate!.Value.AllocatedBytes));
+        Assert.AreEqual((runs * 3, 0L), (statistics.Frames, statistics.LastUpdate!.Value.AllocatedBytes));
         var before = GC.GetAllocatedBytesForCurrentThread();
         statistics = log.GetStatistics(app.Window, s_ever);
         Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        Assert.AreEqual(9 * 3, statistics.Frames);
+        Assert.AreEqual(runs * 3, statistics.Frames);
     }
 
     [TestMethod]
