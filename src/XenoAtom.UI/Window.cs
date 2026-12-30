@@ -29,6 +29,9 @@ public sealed partial class Window : Visual
     private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
+
+    // The one of the last scene, for the same scene with another picture of the overlay.
+    private bool _hasSecretInScene;
     private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
@@ -369,6 +372,12 @@ public sealed partial class Window : Visual
             // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
             Frames?.Finished(SceneNumber);
             Application!.OnSceneMade(this, scene);
+            _hasSecretInScene = scene.HasSecret;
+        }
+        else
+        {
+            // It is the same picture again, and nobody looks into it a second time.
+            scene.HasSecret = _hasSecretInScene;
         }
 
         Overlay?.AddTo(scene);

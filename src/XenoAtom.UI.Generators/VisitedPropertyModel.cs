@@ -90,8 +90,10 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
             return WriteConstant(constant, semantics.GetTypeInfo(value, cancellationToken).Type);
         }
 
-        // Such as ThemeColor.Accent or T.MaxValue. Another expression can need the usings of its file, or make a new object each time.
-        if (semantics.GetSymbolInfo(value, cancellationToken).Symbol is not { IsStatic: true, Kind: SymbolKind.Field or SymbolKind.Property } member)
+        // Such as ThemeColor.Accent or T.MaxValue: a value that a type has of itself. Another member can have a secret of the app, or another value later. And
+        // another expression can need the usings of its file, or make a new object each time.
+        if (semantics.GetSymbolInfo(value, cancellationToken).Symbol is not { IsStatic: true } member
+            || member is not (IFieldSymbol { IsReadOnly: true } or IPropertySymbol { SetMethod: null }))
         {
             return null;
         }
@@ -99,6 +101,11 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
         var owner = value is MemberAccessExpressionSyntax access && semantics.GetTypeInfo(access.Expression, cancellationToken).Type is ITypeParameterSymbol parameter
             ? parameter
             : (ITypeSymbol)member.ContainingType;
+        if (!SymbolEqualityComparer.Default.Equals(owner, semantics.GetTypeInfo(value, cancellationToken).Type))
+        {
+            return null;
+        }
+
         return $"{owner.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{member.Name}";
     }
 

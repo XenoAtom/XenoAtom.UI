@@ -83,6 +83,29 @@ public sealed class TestingSecretTests
     }
 
     [TestMethod]
+    public void ASecretThatFades_IsInNoPictureOfAnOverlay()
+    {
+        var isOpen = new State<bool>(true);
+        var (one, other) = (Play(ThemeColor.Ink), Play(ThemeColor.Signal));
+        Assert.IsTrue(BitmapComparison.Compare(one, other).IsEqual);
+
+        Bitmap Play(ThemeColor color)
+        {
+            isOpen = new State<bool>(true);
+            using var app = TestApplication.Show(new VStack(
+                new If(() => isOpen.Value, () => new Field(new Probe(60, 40) { Fill = color })).Transition(Transition.Fade, Motion.Quarter)));
+            isOpen.Value = false;
+            app.Turn();
+
+            // It makes a scene of its own, which is the same one for the app.
+            app.Inspector.ShowOverlay(app.Window, OverlayContent.Redraws);
+            app.Turn();
+            app.Advance(TimeSpan.FromMilliseconds(40));
+            return app.Capture();
+        }
+    }
+
+    [TestMethod]
     public void WhatHasNoSecret_IsSeenWhileItFades()
     {
         var isOpen = new State<bool>(true);
