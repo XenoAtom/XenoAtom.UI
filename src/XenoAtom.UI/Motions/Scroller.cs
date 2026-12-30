@@ -26,6 +26,9 @@ internal sealed class Scroller : Run
     // Where the window thread sends the content, as far as this thread knows.
     private PointF64 _told;
 
+    // Where the offsets count from, see SceneScroll.Origin.
+    private double _origin;
+
     // The window thread has scrolled, and the app wants it back.
     private bool _isRefused;
 
@@ -64,13 +67,69 @@ internal sealed class Scroller : Run
     }
 
     /// <summary>Gets how far the content is moved in the last scene when it has arrived. The app can have written another offset since then.</summary>
-    public SizeF64 ShiftInScene => _scroll.Number == 0 ? PeekShift() : GetShift(_scroll.Target);
+    public SizeF64 ShiftInScene => _scroll.Number == 0 ? PeekShift() : GetShift(Move(_scroll.Target, _scroll.Origin));
 
     /// <summary>Gets how far the content is moved in the last frame that the user has seen.</summary>
     /// <param name="clock">The time of that frame.</param>
     /// <param name="isElastic">Whether it can be beyond its end. What stands at something in the content does not go there.</param>
     public SizeF64 GetSeenShift(MotionClock clock, bool isElastic)
-        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic)) : ShiftInScene;
+        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(Move(clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic), clock.Scrolls[index].Origin)) : ShiftInScene;
+
+    /// <summary>
+    /// Gets the offset at which the user sees the content now, when it is on its way to where it goes. Otherwise it is where it goes, also when no frame has shown this yet. The current run does not
+    /// hear of a change.
+    /// </summary>
+    public PointF64 GetOffsetOnWay()
+    {
+        using var untracked = Untracked();
+        var (offset, max) = (_viewer.Offset, _viewer.MaxOffset);
+        var target = GetOffset(offset, max, _window.Scale);
+        if (_scroll.Number == 0)
+        {
+            return target;
+        }
+
+        var isNew = target != GetOffset(_known, max, _window.Scale);
+        if (isNew && _viewer.PeekMotion(offset) == Motion.None)
+        {
+            return target;
+        }
+
+        _window.Motions.LookAt(_viewer);
+        var clock = _window.Motions.Clock;
+        if (clock.Scrolls.IndexOf(_viewer.Number) is not (>= 0 and var index) || (!isNew && clock.Scrolls[index].Version != _scroll.Version && _scroll.Duration == TimeSpan.Zero))
+        {
+            return target;
+        }
+
+        return ScrollPlaces.Clamp(Move(clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic: false), clock.Scrolls[index].Origin), max);
+    }
+
+    /// <summary>The content is another one, and begins at its start. The window thread forgets it, and gets it anew.</summary>
+    public void Renew()
+    {
+        _scroll = default;
+        if (!_viewer.Bind.Offset.IsBound)
+        {
+            _viewer.Offset = default;
+        }
+
+        Invalidate();
+    }
+
+    /// <summary>Lets all offsets count from another place, see <see cref="ScrollViewer.MoveOrigin"/>.</summary>
+    public void MoveOrigin(double by, PointF64 old, PointF64 next)
+    {
+        _origin += by;
+
+        // An offset of the app that is newer than what is known here stays newer.
+        _read = old == _read ? next : _read;
+        _known = new PointF64(_known.X, _known.Y == old.Y ? next.Y : _known.Y + by);
+        Invalidate();
+    }
+
+    /// <summary>Gets an offset that has counted from another place.</summary>
+    private PointF64 Move(PointF64 offset, double origin) => new(offset.X, offset.Y + _origin - origin);
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
     public void OnScrolled(in ToldScroll scroll)
@@ -93,8 +152,12 @@ internal sealed class Scroller : Run
 
         // The content can have become smaller meanwhile.
         _told = scroll.Offset;
-        _known = _read = ScrollPlaces.Clamp(scroll.Offset, _viewer.PeekMaxOffset());
+
+        // Who scrolls to the start wants to see what is there now.
+        var offset = scroll.Offset.Y > 0 ? Move(scroll.Offset, scroll.Origin) : scroll.Offset;
+        _known = _read = ScrollPlaces.Clamp(offset, _viewer.PeekMaxOffset());
         _viewer.Offset = _known;
+        _viewer.MarkUsed();
         _window.OnScrolled(_viewer);
     }
 
@@ -169,6 +232,8 @@ internal sealed class Scroller : Run
             Version = _viewer.ScrollVersion,
             Heard = _scroll.Heard,
             Target = wanted,
+            Origin = _origin,
+            Rows = _viewer.MadeRows,
             Duration = isReduced ? TimeSpan.Zero : duration,
             Viewport = viewport,
             Max = max,

@@ -69,7 +69,7 @@ var isOpen = app.Exists(Role.Dialog);
 | :--- | :--- | :--- |
 | The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first |
 | Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
-| An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
+| An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView`, `GoToItem` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
 
 After each of them the app runs until it is quiet: nothing is posted, no timer is due, and layout and frame are done. Call `Turn` after a change of a value in the test itself.
 

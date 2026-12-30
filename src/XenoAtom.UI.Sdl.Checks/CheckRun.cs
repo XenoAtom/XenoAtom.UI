@@ -28,6 +28,9 @@ internal sealed class CheckRun
 {
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(10);
 
+    // Vulkan by software compiles its shaders for the first frame, which takes many seconds on a busy computer.
+    private static readonly TimeSpan s_firstFramePatience = TimeSpan.FromSeconds(60);
+
     private readonly CheckOptions _options;
     private int _pictures;
     private bool _hasNoPicture;
@@ -63,7 +66,7 @@ internal sealed class CheckRun
                 try
                 {
                     run.User = RealUser.Create(run);
-                    await run.Until(() => run.Platform.GetFrames(window) > 0);
+                    await Until(() => run.Platform.GetFrames(window) > 0, s_firstFramePatience);
                     await run.Settle();
                     await script(run, window);
                 }
@@ -94,12 +97,14 @@ internal sealed class CheckRun
     }
 
     /// <summary>Waits until something is true, and fails when this takes too long.</summary>
-    public async Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "")
+    public Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "") => Until(condition, s_patience, text);
+
+    private static async Task Until(Func<bool> condition, TimeSpan patience, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "")
     {
         var start = Stopwatch.GetTimestamp();
         while (!condition())
         {
-            if (Stopwatch.GetElapsedTime(start) > s_patience)
+            if (Stopwatch.GetElapsedTime(start) > patience)
             {
                 throw new CheckFailedException($"This does not become true: {text}");
             }

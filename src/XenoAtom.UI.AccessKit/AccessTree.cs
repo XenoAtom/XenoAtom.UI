@@ -345,6 +345,9 @@ internal sealed class AccessTree(bool isForLinux)
                 var (error, help) => error ?? help,
             },
             Selection = text is null ? null : FindSelection(node, text),
+
+            // While the row is not in the tree, AccessKit takes the list itself.
+            ActiveDescendant = node.ActiveItem.IsNone ? null : AccessId.Get(node.ActiveItem),
             Bounds = isWindow ? new RectF64(default, _tree.Window.Size) : node.Bounds,
             Scale = isWindow ? _tree.Window.Scale : 1,
             Actions = GetActions(node, text is not null),

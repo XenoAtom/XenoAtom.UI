@@ -455,6 +455,34 @@ public sealed partial class Window : Visual
         Motions.Forget(visual);
     }
 
+    /// <summary>A visual shows something else from now on, and nobody has used it. Whoever knows it from before does not find it any more.</summary>
+    internal void Renew(Visual visual)
+    {
+        CloseLayersOf(visual);
+        ForgetInput(visual);
+        ForgetNumber(visual);
+        Motions.Renew(visual);
+    }
+
+    /// <summary>Gets whether a person works with something in a visual, or a layer of it is open. Then it has to stay.</summary>
+    internal bool IsUsing(Visual visual)
+    {
+        if (HasFocusPlaceIn(visual) || (_captured is not null && visual.IsSelfOrAround(_captured)) || (_press.Source is { } source && visual.IsSelfOrAround(source)))
+        {
+            return true;
+        }
+
+        foreach (var layer in _layers)
+        {
+            if (visual.IsSelfOrAround(layer.Parent) || visual.IsSelfOrAround(layer.Anchor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Lets nobody find a visual by its number.</summary>
     internal void ForgetNumber(Visual visual) => _targets.Remove(visual.Number);
 

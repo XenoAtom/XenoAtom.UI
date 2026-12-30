@@ -111,6 +111,8 @@ An app names one of them, and a program with NativeAOT contains only what this o
 
 `Desktop.Default` is for an app that runs on computers of other people. It takes the CPU when no driver is there, when the only driver draws with the CPU itself, and when the driver fails while the app runs. Then all windows get their last frame again. It does not go back to the GPU until the next start. `Application.Graphics` tells what draws, and `FallbackReason` why it is not the GPU.
 
+On Wayland, SDL shows the pixels of the CPU with OpenGL. The Mesa of a desktop has it also without a GPU. Where it is missing, no window opens, and `SDL_VIDEO_DRIVER=x11` in the environment of the app is the way out.
+
 ### Input
 
 - **Keys** have a meaning and a place. On a French keyboard, the key at the place of `PhysicalKey.Q` is `Key.A`. A character without a name in `Key`, such as `ü`, is `Key.None`.
@@ -138,7 +140,7 @@ A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader wh
 
 The GPU starts on another thread while the app makes its first window, and compiles there what the first frame needs. With an [`AppId`](#about-the-app), the file `pipelines.vulkan` in the folder for caches keeps this for the next run. It can be deleted at any time.
 
-When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, the app gets the error, or `Desktop.Default` goes on with the CPU.
+When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, or the window system takes the window from Vulkan three times in a row, the app gets the error, or `Desktop.Default` goes on with the CPU.
 
 `XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain. Then the presenter never waits for an image.
 

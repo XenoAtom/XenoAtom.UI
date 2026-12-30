@@ -124,6 +124,12 @@ internal sealed class ScrollPlaces
 
     private static void Take(ref ScrollPlace place, in SceneScroll scroll, TimeSpan last, TimeSpan earliest)
     {
+        if (scroll.Origin - place.Origin is not 0 and var shift)
+        {
+            // Also a way goes on as it was. Its end is at another number.
+            (place.Origin, place.Y.Raw, place.Y.Curve) = (scroll.Origin, place.Y.Raw + shift, place.Y.Curve.MoveTo(place.Y.Curve.Target + shift));
+        }
+
         // Nothing can be seen beyond an end that has come nearer. What the hand pulls gives again from there.
         place.IsElastic &= scroll.Max.X >= place.Max.X && scroll.Max.Y >= place.Max.Y;
         place.Max = scroll.Max;
@@ -296,6 +302,9 @@ internal struct ScrollPlace(in SceneScroll scroll)
 
     /// <summary>The number of the last scroll of the user that the UI thread was told of.</summary>
     public long Told = scroll.Heard;
+
+    /// <summary>The <see cref="SceneScroll.Origin"/> from which its offsets count.</summary>
+    public double Origin = scroll.Origin;
 
     public ScrollAxis X = new(scroll.Target.X);
     public ScrollAxis Y = new(scroll.Target.Y);

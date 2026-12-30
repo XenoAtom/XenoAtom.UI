@@ -125,6 +125,11 @@ public class TestNode : TestScope
         Perform(SemanticActions.SetValue, value);
     }
 
+    /// <summary>Goes to an item of a list, also to one that is scrolled away.</summary>
+    /// <param name="index">The index of the item.</param>
+    /// <exception cref="TestFailedException">It is no list with this item, or it is not there.</exception>
+    public void GoToItem(int index) => Perform(SemanticActions.GoToItem, index.ToString(CultureInfo.InvariantCulture));
+
     /// <summary>Turns it on or off.</summary>
     /// <exception cref="TestFailedException">It cannot be turned on or off now, or it is not there.</exception>
     public void Toggle() => Perform(SemanticActions.Toggle);

@@ -449,6 +449,7 @@ internal sealed class SnapshotBuilder
             Help = semantics.Help == semantics.Name ? null : Cut(HideSecret(semantics, semantics.Help)),
             Error = Cut(HideSecret(semantics, semantics.Error)),
             LabeledBy = label?.GetNodeRef() ?? default,
+            ActiveItem = semantics.ActiveItem is { } active && ReferenceEquals(active.Window, visual.Window) ? active.GetNodeRef() : default,
             IsSecret = semantics.IsSecret,
             States = semantics.States,
             Actions = semantics.Actions,
