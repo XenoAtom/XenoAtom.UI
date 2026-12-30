@@ -29,6 +29,7 @@ internal static unsafe partial class SDL
         WindowFocusGained = 526,
         WindowFocusLost = 527,
         WindowCloseRequested = 528,
+        WindowHitTest = 529,
         WindowDisplayChanged = 531,
         WindowDisplayScaleChanged = 532,
         WindowOccluded = 534,

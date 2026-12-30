@@ -15,7 +15,7 @@ internal static class MainWindow
 {
     public static Window Create()
     {
-        var window = new Window("Windows") { Width = 460, Height = 600, MinSize = new SizeF64(420, 560), PlacementKey = "main", Background = ThemeColor.Chassis };
+        var window = new Window("Windows") { Width = 460, Height = 680, MinSize = new SizeF64(420, 640), PlacementKey = "main", Background = ThemeColor.Chassis };
         var isMoving = new State<bool>(false);
         var isRight = new State<bool>(false);
         window.Content = new VStack(
@@ -36,8 +36,10 @@ internal static class MainWindow
                         new Button("Above this one").Click(() => Show(new Window("Above") { Width = 300, Height = 160, Owner = window, Content = Text("It stays above its owner.") }))).Spacing(8),
                     new HStack(
                         new Button("A question").Click(() => _ = Question.AskAsync(window)),
-                        new Button("With its own title").Click(() => Show(OwnTitle.CreateWindow())),
-                        new Button("That asks").Click(() => Show(CreateAsking()))).Spacing(8)).Spacing(12)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
+                        new Button("That asks").Click(() => Show(CreateAsking()))).Spacing(8),
+                    new HStack(
+                        new Button("With a menu").Click(() => Show(OwnTitle.CreateWindow())),
+                        new Button("Title of the system").Click(() => Show(new Window("Title of the system") { Width = 300, Height = 160, FrameKind = WindowFrameKind.System, Content = Text("The system draws the title.") }))).Spacing(8)).Spacing(12)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
             new Plate(Popups.Create()).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
             new Plate(
                 new VStack(
@@ -78,7 +80,7 @@ internal static class MainWindow
     /// <summary>Creates a window that closes only after a question.</summary>
     private static Window CreateAsking()
     {
-        var window = new Window("That asks") { Width = 300, Height = 160, Content = Text("Close it with the button of the system.") };
+        var window = new Window("That asks") { Width = 300, Height = 160, Content = Text("Close it with the button on its title.") };
         window.Closing += async e => e.IsCanceled = !await Question.AskAsync(window);
         return window;
     }

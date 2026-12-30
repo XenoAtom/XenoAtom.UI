@@ -425,6 +425,9 @@ internal sealed class Scene
     public int HitTest(PointF64 position, bool isFinger, out SceneHit hit)
     {
         var (near, nearest, nearBounds, nearHit) = (0, double.PositiveInfinity, default(RectF64), default(SceneHit));
+
+        // What only lies over the window, such as the shade of a dialog. The buttons of the window are used through it, as those that a system draws.
+        var (over, overHit) = (0, default(SceneHit));
         var nodes = _nodes.AsSpan();
         var places = _shownPlaces.AsSpan();
         for (var i = nodes.Length - 1; i >= 0; i--)
@@ -457,6 +460,17 @@ internal sealed class Scene
                 ref readonly var area = ref areas[j];
                 if (area.Contains(local))
                 {
+                    if (over != 0)
+                    {
+                        if (area.Part is WindowPart.Minimize or WindowPart.Maximize or WindowPart.Close)
+                        {
+                            hit = GetHit(area);
+                            return area.Visual;
+                        }
+
+                        continue;
+                    }
+
                     // A control in a row is nearer than the row.
                     if (near != 0 && (!area.IsControl || GetBounds(area).Contains(nearBounds)))
                     {
@@ -465,10 +479,16 @@ internal sealed class Scene
                     }
 
                     hit = GetHit(area);
+                    if (area.Part is null)
+                    {
+                        (over, overHit) = (area.Visual, hit);
+                        continue;
+                    }
+
                     return area.Visual;
                 }
 
-                if (isFinger && area.IsNear(local, out var distance) && distance * scale < nearest)
+                if (over == 0 && isFinger && area.IsNear(local, out var distance) && distance * scale < nearest)
                 {
                     (near, nearest, nearBounds, nearHit) = (area.Visual, distance * scale, GetBounds(area), GetHit(area));
                 }
@@ -483,8 +503,8 @@ internal sealed class Scene
             }
         }
 
-        hit = nearHit;
-        return near;
+        hit = over != 0 ? overHit : nearHit;
+        return over != 0 ? over : near;
     }
 
     /// <summary>Finds what can scroll at a place of the window, in the last frame that the user has seen.</summary>

@@ -64,7 +64,7 @@ public sealed class GalleryLargeTextTests
         }
     }
 
-    /// <summary>The longest name of a page, with the largest density.</summary>
+    /// <summary>The button on the title, and the longest name of a page below it, with the largest density.</summary>
     [TestMethod]
     [DataRow(200)]
     [DataRow(300)]
@@ -75,7 +75,9 @@ public sealed class GalleryLargeTextTests
             using var app = Create(new GalleryOptions { Page = "Segmented control", TextSize = size, Skin = skin, Density = Density.Touch }, s_widths[0]);
             var look = app.Find(Role.ToggleButton, "Look");
             Assert.IsTrue(app.Window.Bounds.Contains(look.Bounds), $"{skin}: {look.Bounds}");
-            Assert.IsLessThanOrEqualTo(look.Bounds.Left, app.Find(Role.Button, "Segmented control").Bounds.Right);
+            var name = app.Find(Role.Button, "Segmented control");
+            Assert.IsTrue(app.Window.Bounds.Contains(name.Bounds), $"{skin}: {name.Bounds}");
+            Assert.IsLessThanOrEqualTo(name.Bounds.Top, look.Bounds.Bottom);
         }
     }
 
@@ -212,7 +214,7 @@ public sealed class GalleryLargeTextTests
 
     private static TestApplication Create(GalleryOptions options, double width)
     {
-        var app = new TestApplication(() => MainWindow.Create(options));
+        var app = new TestApplication(() => MainWindow.Create(options), GalleryTests.WithTitle);
         app.Resize(new SizeF64(width, Height));
         app.FinishMotion();
         return app;

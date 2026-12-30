@@ -71,7 +71,7 @@ public enum WindowFrameKind
     /// <summary>The system.</summary>
     System,
 
-    /// <summary>The application, as a part of its content. <see cref="WindowFrame.Parts"/> tells the system what is where.</summary>
+    /// <summary>The application, as a part of what it draws. <see cref="WindowFrame.Parts"/> tells the system what is where. This is the default of a <see cref="Window"/>.</summary>
     Content,
 
     /// <summary>Nobody.</summary>

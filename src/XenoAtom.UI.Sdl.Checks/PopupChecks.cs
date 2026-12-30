@@ -84,7 +84,7 @@ internal static class PopupChecks
             await run.Until(() => opened == 1);
             CheckRun.IsTrue(window.IsActive && layer.IsOpen);
 
-            // A press on the window beside the popup closes it, and does nothing else.
+            // A press on the window beside the popup closes it, and does nothing else. Here it is on the button that closes the window.
             run.User.Click(window, new PointF64(230, 8));
             await run.Until(() => !layer.IsOpen);
             await run.Settle();
@@ -154,7 +154,7 @@ internal static class PopupChecks
             RequirePopups(window);
 
             // It does not fit into its owner, and has room below it with each scale.
-            var layer = new Layer { Content = new Plate(new Button("Item")) { Height = 150, Width = 160 }, Anchor = button, Shadow = s_shadow };
+            var layer = new Layer { Content = new Plate(new Button("Item")) { Height = 110, Width = 160 }, Anchor = button, Shadow = s_shadow };
             layer.Open(button);
             await run.Until(() => run.Platform.Get(layer) is { Frames: > 0 });
             await run.Settle();
@@ -165,7 +165,7 @@ internal static class PopupChecks
                 await run.Until(() => window.Scale == scale && window.Size == new SizeF64(240, 100), $"{scale}: {window.Size}");
                 await run.Until(() => run.Platform.Get(layer)!.Inner.Metrics!.Value.Scale == scale, $"{scale}: {run.Platform.Get(layer)!.Inner.Metrics}");
                 await run.Settle();
-                CheckRun.AreEqual(new SizeF64(160, 150), layer.Content.Size);
+                CheckRun.AreEqual(new SizeF64(160, 110), layer.Content.Size);
                 CheckRun.IsTrue(Math.Abs(layer.Content.GetPositionInWindow().Y - place.Y) < 1, $"{layer.Content.GetPositionInWindow()} and not {place}");
                 await ShowsOnTheScreen(run, window, layer);
             }
@@ -214,6 +214,13 @@ internal static class PopupChecks
             var viewer = new ScrollViewer(new Stripes());
             var layer = new Layer { Content = new Plate(viewer) { Height = 200, Width = 160, Padding = default }, Anchor = button, Shadow = s_shadow };
             layer.SetTransition(Transition.Fade, new Motion(TimeSpan.FromSeconds(3)), new Motion(TimeSpan.FromSeconds(3)));
+            if (run.User.CanActivate)
+            {
+                // It can still be where the last check has left it, on a button of the window.
+                run.User.Move(window, new PointF64(200, 80));
+                await run.Settle();
+            }
+
             var alone = run.User.TakePicture(window);
 
             // Lavapipe compiles its shaders in the first frame, and this can take longer than the fade.

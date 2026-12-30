@@ -52,7 +52,7 @@ public sealed class TitleBarTests
         }
 
         using var app = new TestApplication(
-            () => new Window("System") { Width = 460, Height = 240, FrameKind = WindowFrameKind.Content, Content = bars },
+            () => new Window("System") { Width = 460, Height = 240, TitleBar = null, Content = bars },
             new TestOptions { Features = WithParts, Scale = 2 });
         app.Application.Use(isDraft ? new DraftSkin() : Skin.Default);
         if (isActive)
@@ -69,7 +69,7 @@ public sealed class TitleBarTests
     public void Buttons_DoWhatTheySay()
     {
         var closing = 0;
-        var window = new Window("System") { Width = 400, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(new TitleBar { Subtitle = "Cedar" }) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = 400, Height = 200, TitleBar = new TitleBar { Subtitle = "Cedar" } };
         window.Closing += e =>
         {
             closing++;
@@ -110,14 +110,15 @@ public sealed class TitleBarTests
 
         var owner = new Window("Owner");
         using var app = new TestApplication(() => owner, new TestOptions { Features = WithParts });
-        app.Application.Show(new Window("Owned") { Owner = owner, FrameKind = WindowFrameKind.Content, Content = new TitleBar() });
+        var owned = new Window("Owned") { Owner = owner };
+        app.Application.Show(owned);
         app.Turn();
-        Assert.IsFalse(app.Exists(Role.Button, "Minimize"));
-        Assert.IsTrue(app.Exists(Role.Button, "Close"));
+        Assert.IsFalse(owned.TitleBar!.Buttons[0].IsVisible);
+        Assert.IsTrue(owned.TitleBar.Buttons[2].IsVisible);
 
         static string GetButtons(Window window, WindowFrameKind frame = WindowFrameKind.Content, PlatformFeatures features = WithParts)
         {
-            (window.Width, window.Height, window.FrameKind, window.Content) = (400, 200, frame, new TitleBar());
+            (window.Width, window.Height, window.FrameKind) = (400, 200, frame);
             using var app = new TestApplication(() => window, new TestOptions { Features = features });
             return string.Join(' ', new[] { "Minimize", "Maximize", "Restore", "Close" }.Where(name => app.Exists(Role.Button, name)));
         }
@@ -142,7 +143,7 @@ public sealed class TitleBarTests
     {
         var search = new Button("Search");
         var bar = new TitleBar { Content = search };
-        var window = new Window("System") { Width = 400, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = 400, Height = 200, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts }, window);
         test.Turn();
         Assert.AreEqual(38, bar.Size.Height);
@@ -162,7 +163,7 @@ public sealed class TitleBarTests
     public void Bar_LeavesThePlaceOfTheSystemFree(bool isAtEnd)
     {
         var bar = new TitleBar { Icon = new Icon(Icons.Star), Content = new Probe(40, 20) };
-        var window = new Window("System") { Width = 400, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = 400, Height = 200, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
         test.Turn();
         Assert.AreEqual(12, bar.TitlePart.Position.X, "Such as in full screen, where macOS has no buttons.");
@@ -204,7 +205,7 @@ public sealed class TitleBarTests
     {
         var icon = new Button("Icon");
         var bar = new TitleBar { Title = "The title of a letter that is long", Icon = icon, Content = new Probe(120, 20) { MinWidth = 100 } };
-        var window = new Window("System") { Width = 220, Height = 200, MinSize = default, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = 220, Height = 200, MinSize = default, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
         test.Turn();
         Assert.IsFalse(icon.IsEffectivelyVisible, "Nobody sees it, so Tab does not go there.");
@@ -251,7 +252,7 @@ public sealed class TitleBarTests
     {
         var bar = new TitleBar { Title = "The title of a letter that is long", Content = new Probe(148, 20) { MinWidth = 148 } };
         bar.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        var window = new Window("System") { Width = width, Height = 200, MinSize = default, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = width, Height = 200, MinSize = default, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
         test.Turn();
         test.Window.Sink.Resized(test.Window.Metrics!.Value with { SystemButtons = RectF64.FromSize(buttons, 0, 72, 28) });
@@ -266,7 +267,7 @@ public sealed class TitleBarTests
     {
         var bar = new TitleBar { Icon = new Icon(Icons.Star) };
         Assert.IsTrue(bar.IconPart.IsVisible);
-        var window = new Window("System") { Width = 300, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = 300, Height = 200, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
         test.Turn();
         Assert.IsTrue(bar.HasSystemButtons);
@@ -298,7 +299,7 @@ public sealed class TitleBarTests
     public void RightToLeft_TurnsTheBar_ButNotThePlaceOfTheSystem()
     {
         var bar = new TitleBar { FlowDirection = FlowDirection.RightToLeft };
-        var window = new Window("System") { Width = 400, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        var window = new Window("System") { Width = 400, Height = 200, TitleBar = bar };
         using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts }, window);
         test.Turn();
         Assert.AreEqual(0, bar.Buttons[2].GetPositionInWindow().X);
@@ -309,6 +310,6 @@ public sealed class TitleBarTests
     }
 
     private static TestApplication Show(TitleBar bar, double width) => new(
-        () => new Window("System") { Width = width, Height = 200, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } },
+        () => new Window("System") { Width = width, Height = 200, TitleBar = bar },
         new TestOptions { Features = WithParts });
 }

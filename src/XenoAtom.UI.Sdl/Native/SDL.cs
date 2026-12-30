@@ -212,6 +212,11 @@ internal static unsafe partial class SDL
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool HasClipboardText();
 
+    [LibraryImport(Library, EntryPoint = "SDL_HasEvents")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool HasEvents(uint minType, uint maxType);
+
     [LibraryImport(Library, EntryPoint = "SDL_HideCursor")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     [return: MarshalAs(UnmanagedType.U1)]
@@ -389,6 +394,11 @@ internal static unsafe partial class SDL
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool ShowCursor();
+
+    [LibraryImport(Library, EntryPoint = "SDL_ShowWindowSystemMenu")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool ShowWindowSystemMenu(nint window, int x, int y);
 
     [LibraryImport(Library, EntryPoint = "SDL_ShowWindow")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]

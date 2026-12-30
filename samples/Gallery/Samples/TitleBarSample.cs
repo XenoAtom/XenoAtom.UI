@@ -4,11 +4,10 @@
 
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
-using XenoAtom.UI.Hosting;
 
 namespace Gallery.Samples;
 
-/// <summary>A window whose title belongs to the app, with a field for a search on it.</summary>
+/// <summary>A window with a field for a search on its title.</summary>
 internal static class TitleBarSample
 {
     public static Visual Create()
@@ -26,15 +25,13 @@ internal static class TitleBarSample
             {
                 Width = 480,
                 Height = 240,
-                FrameKind = WindowFrameKind.Content,
-                Content = new DockLayout()
-                    .Top(new TitleBar
-                    {
-                        Icon = new Icon(Icons.Message),
-                        Subtitle = "Inbox",
-                        Content = new TextBox { Name = "Search", Placeholder = "Search", Width = 140 },
-                    })
-                    .Center(new TextBlock("Drag the window by its title.").Margin(16)),
+                TitleBar = new TitleBar
+                {
+                    Icon = new Icon(Icons.Message),
+                    Subtitle = "Inbox",
+                    Content = new TextBox { Name = "Search", Placeholder = "Search", Width = 140 },
+                },
+                Content = new TextBlock("Drag the window by its title.").Margin(16),
             };
             Application.Current.Show(window);
         });
