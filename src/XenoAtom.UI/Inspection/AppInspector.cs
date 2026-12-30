@@ -32,6 +32,7 @@ public sealed class AppInspector
     // They go with the visuals.
     private readonly ConditionalWeakTable<Visual, Dictionary<string, PropertyOverride>> _overrides = [];
     private readonly SecretValues _secrets = new();
+    private int _foundSecrets;
 
     private AppInspector(Application application)
         => (_application, Frames) = (application, new FrameLog(application));
@@ -506,19 +507,30 @@ public sealed class AppInspector
         return infos;
     }
 
-    /// <summary>Reads something for a tool, with all that is a secret now.</summary>
+    /// <summary>Reads something for a tool, with all that is a secret now. The function can call it again for a part.</summary>
     /// <param name="read">Reads it, without what it must not tell.</param>
     internal T Read<T>(Func<SecretValues, T> read)
     {
-        _secrets.Find(_application);
+        FindSecrets();
         T result;
+        int before;
         do
         {
-            // A function of the app can run for this, and then a secret follows another value than before.
+            // A function of the app can run for this, and then a secret follows another value than before. A part can have found it already.
+            before = _foundSecrets;
             result = read(_secrets);
+            FindSecrets();
         }
-        while (_secrets.Find(_application));
+        while (_foundSecrets != before);
         return result;
+    }
+
+    private void FindSecrets()
+    {
+        if (_secrets.Find(_application))
+        {
+            _foundSecrets++;
+        }
     }
 
     private void Verify(Window window)

@@ -21,7 +21,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     private static readonly TimeSpan s_endTime = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _connecting = new(1);
-    private readonly Dictionary<string, JsonRpcConnection> _connections = [];
+    private readonly Dictionary<string, Task<JsonRpcConnection>> _connections = [];
     private readonly ConcurrentDictionary<string, StartedApp> _started = new();
     private readonly ConcurrentDictionary<Task, bool> _starting = new();
     private readonly CancellationTokenSource _end = new();
@@ -42,24 +42,26 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
 
     public async Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)
     {
+        Task<JsonRpcConnection>? opening;
         await _connecting.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            _end.Token.ThrowIfCancellationRequested();
             var running = await FindRunningAsync(cancellationToken).ConfigureAwait(false);
             var app = running.FirstOrDefault(app => GetKey(app) == key) ?? throw new UIToolException($"The app {key} does not run any more. app_list shows which do.");
-            if (_connections.TryGetValue(app.Instance, out var connection))
+            if (!_connections.TryGetValue(app.Instance, out opening) || opening is { IsCompleted: true, IsCompletedSuccessfully: false })
             {
-                return connection.GetClient<IInspectedApp>();
+                // Calls to the same application share it, and those to others do not wait for it.
+                _connections[app.Instance] = opening = OpenAsync(app, _end.Token);
             }
-
-            connection = await OpenAsync(app, cancellationToken).ConfigureAwait(false);
-            _connections.Add(app.Instance, connection);
-            return connection.GetClient<IInspectedApp>();
         }
         finally
         {
             _connecting.Release();
         }
+
+        var connection = await opening.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return connection.GetClient<IInspectedApp>();
     }
 
     /// <summary>Starts a program or a project, and waits for its first picture.</summary>
@@ -211,7 +213,9 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     /// <summary>Stops an application that <see cref="StartAsync"/> has started.</summary>
     public async Task<string> StopAsync(string? key)
     {
-        if (key is null && _started.Keys.Take(2).ToArray() is [var only])
+        // One that has crashed does not make another one ambiguous.
+        var running = _started.Where(pair => pair.Value.IsAppRunning(folder)).Select(static pair => pair.Key).ToArray();
+        if (key is null && (running.Length > 0 ? running : [.. _started.Keys]) is [var only])
         {
             key = only;
         }
@@ -240,9 +244,13 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         await _connecting.WaitAsync().ConfigureAwait(false);
         try
         {
-            foreach (var connection in _connections.Values)
+            foreach (var opening in _connections.Values)
             {
-                await connection.DisposeAsync().ConfigureAwait(false);
+                await ((Task)opening).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (opening.IsCompletedSuccessfully)
+                {
+                    await (await opening.ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
+                }
             }
 
             _connections.Clear();
@@ -269,9 +277,9 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     {
         var running = RunningApp.Find(folder);
         var hasWaited = false;
-        foreach (var (instance, connection) in _connections)
+        foreach (var (instance, opening) in _connections)
         {
-            if (!connection.Closed.IsCancellationRequested)
+            if (!opening.IsCompletedSuccessfully || !(await opening.ConfigureAwait(false)).Closed.IsCancellationRequested)
             {
                 continue;
             }

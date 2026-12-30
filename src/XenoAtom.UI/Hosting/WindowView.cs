@@ -136,6 +136,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Gets whether the window can show a newer frame now.</summary>
     public bool NeedsFrame => _isStale && _hasScene && !_isHidden && !_isRefused && !_waitsForFrame;
 
+    /// <summary>Gets whether it has something to show and somebody can see it.</summary>
+    public bool CanShowFrames => _hasScene && !_isHidden && !_isRefused;
+
     /// <summary>
     /// Gets whether something moves without the UI thread. Then the window asks for one frame after the other. Only the window thread uses it.
     /// </summary>
@@ -785,7 +788,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Asks for the next frame of something that moves, when somebody can see it.</summary>
     private void AskForMotion()
     {
-        if ((IsMoving || _isTickWanted) && _hasScene && !_isHidden && !_isRefused)
+        if ((IsMoving || _isTickWanted) && CanShowFrames)
         {
             RequestFrame();
         }

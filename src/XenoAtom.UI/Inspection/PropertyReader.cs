@@ -29,7 +29,9 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
         string? value = null, error = null;
         try
         {
-            value = text.Format(property.Peek());
+            // The type of a function says nothing, and its place does.
+            var current = property.Peek();
+            value = current is Delegate function ? FunctionPlace.Describe(function) : text.Format(current);
         }
         catch (Exception exception)
         {

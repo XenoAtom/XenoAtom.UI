@@ -88,7 +88,7 @@ public class ToolTests
         Assert.Contains("301 nodes", tree);
         Assert.Contains("more visuals", scope.Call("ui_tree", """{ "limit": 10 }"""));
 
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 16; i++)
         {
             scope.Wait(scope.Client.GetTreeAsync(new TreeQuery()));
         }
@@ -200,6 +200,8 @@ public class ToolTests
         scope.Call("ui_act", """{ "node": "#click", "action": "press" }""");
         var text = scope.Call("ui_explain", "{}");
         Assert.Contains("1 updates", text);
+        Assert.Contains("Press on Button #click", text);
+        Assert.Contains("\"Clicked 0 times\" → \"Clicked 1 times\"", text);
         Assert.Contains("groups drawn again", text);
     }
 
