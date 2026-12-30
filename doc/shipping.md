@@ -50,7 +50,7 @@ These are the middle and the best of 20 starts on an Apple M4 Pro with macOS 27.
 dotnet publish samples/Gallery -c Release -r win-x64
 ```
 
-The folder has the program and the libraries beside it: `SDL3.dll` and `libHarfBuzzSharp.dll`. The driver for Vulkan comes with the driver of the GPU.
+The folder has the program and the libraries beside it, and all of them belong to the app: `SDL3.dll`, `libHarfBuzzSharp.dll`, and `accesskit.dll` with the [bridge to the screen readers](screen-readers.md). The driver for Vulkan comes with the driver of the GPU.
 
 The [manifest of the gallery](../samples/Gallery/app.manifest) tells Windows to use the scale of each display, UTF-8 for native libraries, and long paths. Copy it, and change the name in it. The icon has all sizes from 16 to 256 pixels.
 
