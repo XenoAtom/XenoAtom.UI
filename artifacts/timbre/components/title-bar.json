@@ -3,7 +3,7 @@
   "id": "title-bar",
   "name": "TitleBar",
   "category": "Window",
-  "description": "The upper plate of the window: icon, app, place, controls, buttons. The free part moves the window. On macOS the system draws its three buttons in the place that is kept free, and the plate is as high as this place, so that all is on one line. Elsewhere the buttons are ours, each as high as the plate, and the last one reaches the corner. In a window that is not active, the title and the buttons are quieter.",
+  "description": "The upper plate of each window, without a line of code: icon, app, place, controls, buttons. The free part moves the window. On macOS the system draws its three buttons in the place that is kept free, and the plate is as high as this place, so that all is on one line. Elsewhere the buttons are ours, each as high as the plate, and the last one reaches the corner. Where no system draws a shadow, as on Linux, a line of 1 unit in line-strong goes around the window, but not when it fills the display. In a window that is not active, the title and the buttons are quieter.",
   "states": [
     "active",
     "not active",

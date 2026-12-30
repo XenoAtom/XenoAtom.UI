@@ -34,11 +34,6 @@ internal static unsafe partial class SDL
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool GetWindowBordersSize(nint window, out int top, out int left, out int bottom, out int right);
 
-    [LibraryImport(Library, EntryPoint = "SDL_HasEvents")]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    [return: MarshalAs(UnmanagedType.U1)]
-    public static partial bool HasEvents(uint minType, uint maxType);
-
     [LibraryImport(Library, EntryPoint = "SDL_HideWindow")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     [return: MarshalAs(UnmanagedType.U1)]

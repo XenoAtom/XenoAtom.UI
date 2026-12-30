@@ -54,7 +54,7 @@ internal static class LatencyChecks
         }
 
         var viewer = new ScrollViewer(lines);
-        Drag(options, viewer, () => new PointF64(viewer.GetPositionInWindow().X + viewer.Size.Width - 6, 10), 400, isAtEnd: () => viewer.Offset.Y == viewer.MaxOffset.Y, isDown: true);
+        Drag(options, viewer, () => new PointF64(viewer.GetPositionInWindow().X + viewer.Size.Width - 6, viewer.GetPositionInWindow().Y + 10), 400, isAtEnd: () => viewer.Offset.Y == viewer.MaxOffset.Y, isDown: true);
     }
 
     /// <summary>Drags to and fro for a second, and then to the end.</summary>

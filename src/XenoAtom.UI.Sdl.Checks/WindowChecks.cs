@@ -196,7 +196,7 @@ internal static class WindowChecks
         const int count = 20;
         var size = new State<SizeF64>(new SizeF64(200, 100));
         var plate = new Plate(new Button("Go")).Width(() => size.Value.Width).Height(() => size.Value.Height);
-        CheckRun.Start(options, () => new Window("Content") { SizeToContent = true, Content = plate }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Content") { SizeToContent = true, TitleBar = null, Content = plate }, async (run, window) =>
         {
             await run.ShowsItsScene(window);
             var updates = run.Platform.Get(window).Updates;

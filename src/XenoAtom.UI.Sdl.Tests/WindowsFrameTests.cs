@@ -13,7 +13,19 @@ namespace XenoAtom.UI.Sdl.Tests;
 [TestClass]
 public sealed class WindowsFrameTests
 {
-    private const nint Caption = 2;
+    /// <summary>The sizes on Windows with 64 bits, by the headers of Microsoft: MARGINS, RECT, MONITORINFO, APPBARDATA and TRACKMOUSEEVENT.</summary>
+    [TestMethod]
+    public unsafe void Structs_HaveTheSizesOfWindows()
+    {
+        Assert.AreEqual(16, sizeof(Margins));
+        Assert.AreEqual(16, sizeof(Rect));
+        Assert.AreEqual(40, sizeof(DisplayInfo));
+        Assert.AreEqual(48, sizeof(BarRequest));
+        Assert.AreEqual(24, sizeof(TrackRequest));
+        var bar = default(BarRequest);
+        Assert.AreEqual(24, (int)((byte*)&bar.Bounds - (byte*)&bar));
+        Assert.AreEqual(40, (int)((byte*)&bar.Value - (byte*)&bar));
+    }
 
     [TestMethod]
     public void Click_IsOneOfTheApplication()
@@ -72,7 +84,11 @@ public sealed class WindowsFrameTests
 
     [TestMethod]
     public void OtherParts_BelongToWindows()
-        => Verify((NcMouseMove, Caption, Steps.None), (NcLeftDown, Caption, Steps.None), (NcLeftUp, Caption, Steps.None), (NcLeftDoubleClick, Caption, Steps.None));
+        => Verify((NcMouseMove, Caption, Steps.None), (NcLeftUp, Caption, Steps.None), (NcLeftDown, 12, Steps.None), (NcLeftDoubleClick, 12, Steps.None));
+
+    [TestMethod]
+    public void PressOnTheTitle_IsTold_AndStaysWithWindows()
+        => Verify((NcLeftDown, Caption, Steps.PressTitle), (NcLeftDoubleClick, Caption, Steps.PressTitle));
 
     [TestMethod]
     [Timeout(30_000)]

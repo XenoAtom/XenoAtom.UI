@@ -5,11 +5,10 @@
 using XenoAtom.Drawing;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
-using XenoAtom.UI.Hosting;
 
 namespace WindowsSample;
 
-/// <summary>A window whose title the application draws, with a menu on it.</summary>
+/// <summary>A window with more on its title bar: an icon, a second text and a menu.</summary>
 internal static class OwnTitle
 {
     public static Window CreateWindow()
@@ -18,14 +17,12 @@ internal static class OwnTitle
         var menu = Popups.CreateMenu(last);
         var menuButton = new Button("Menu").Kind(ButtonKind.Quiet);
         menuButton.Click(() => menu.Open(menuButton));
-        return new Window("With its own title")
+        return new Window("With a menu")
         {
             Width = 520,
             Height = 160,
-            FrameKind = WindowFrameKind.Content,
-            Content = new VStack(
-                new TitleBar { Icon = new Icon(Icons.Star), Subtitle = "Sample", Content = menuButton },
-                new Plate(new TextBlock(() => last.Value)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch)) { Spacing = 3 }.HorizontalAlignment(HorizontalAlignment.Stretch),
+            TitleBar = new TitleBar { Icon = new Icon(Icons.Star), Subtitle = "Sample", Content = menuButton },
+            Content = new Plate(new TextBlock(() => last.Value)).Padding(16),
         };
     }
 }

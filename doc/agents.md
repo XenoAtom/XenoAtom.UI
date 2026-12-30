@@ -64,17 +64,23 @@ There is no release yet, so use a build of this repository:
 ```text
 ui_tree { }
 → Window "Counter" [1]
-    Text "Clicked 0 times" [3]
-    Button "Click" [4]
-  frame 1 · 3 nodes
+    TitleBar [3]
+      Text "Counter" [5]
+      Button "Minimize" [7]
+      Button "Maximize" [8]
+      Button "Close" [9]
+    Text "Clicked 0 times" [11]
+    Button "Click" [12]
+  frame 1 · 8 nodes
 
-ui_act { node: 4, action: "press" }
+ui_act { node: 12, action: "press" }
 → Done.
-    ~ Text "Clicked 1 times" [3]
+    ~ Text "Clicked 1 times" [11]
   frame 2, before it 1
 ```
 
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
+- **The buttons in the `TitleBar`** are those of the window. `Close` asks the app as a user does, and the app can end then. On macOS the system has them, and they are not in the tree.
 - **Without `app`** a call means the app that `app_start` has started, and otherwise the only one that runs. It never goes to the app of somebody else after the own one has ended or has closed its endpoint, until `app_stop`.
 - **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. It also says when the app has reported an exception or a warning meanwhile, which `ui_messages` tells. The app had up to one second to come to rest. For longer work there is `ui_wait`, whose answer also says how long it took. Send what depends on it in the next turn: many agents run calls that only read at the same time.
 - **`ui_set` writes to the state** when the property follows one. A `reset` does not undo this, only an `override`.
