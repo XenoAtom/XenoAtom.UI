@@ -5,6 +5,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using XenoAtom.Reactive.Inspection;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Text;
@@ -168,6 +169,7 @@ public sealed class ChangeLog
         // The values of the app that this one was made from, to find them again when one of them turns out to be a secret. The app can still lose them.
         public (OwnerName Owner, string Name)[]? Behind;
         public RunKind Run;
+        public int Window;
         public RunKind Writer;
         public NodeRef WriterTarget;
         public bool IsRepeat;
@@ -185,6 +187,9 @@ public sealed class ChangeLog
         private readonly SecretValues _secrets = new();
         private readonly ConditionalWeakTable<object, OwnerName> _names = [];
 
+        // What the text of each label was made from. When the next text comes, its runs have read something else.
+        private readonly ConditionalWeakTable<Visual, (OwnerName Owner, string Name)[]> _labels = [];
+
         // The runs that were woken in this turn, and the last entry of each.
         private readonly Dictionary<Run, long> _runs = [];
         private long _last;
@@ -192,24 +197,54 @@ public sealed class ChangeLog
         // The input or the action of a tool that is handled now. It gets an entry when it changes something.
         private Window? _inputWindow;
         private InputEvent _input;
+        private Visual? _inputTarget;
+        private bool _isInputSecret;
+        private bool _isText;
         private (string Name, NodeRef Target, string Subject, string? Id) _tool;
         private long _cause;
 
+        // The keys that went down in a secret. Another visual can get the focus before they go up.
+        private readonly HashSet<Key> _secretKeys = [];
+
         // The write that is told now.
         private object? _old;
+        private (OwnerName Owner, string Name)[] _behindOld = [];
         private bool _hasOld;
         private long _write;
         private bool _isWriteKept;
         private long _firstChange;
         private bool _hasChange;
+        private bool _hasScene;
 
         private TimeProvider Clock => application.TimeProvider;
 
         public void Start()
         {
+            _secrets.Find(application);
+            foreach (var window in application.Windows)
+            {
+                FindLabels(window);
+                foreach (var layer in window.Layers)
+                {
+                    FindLabels(layer);
+                }
+            }
+
             _listener.Recorder = this;
             _listener.Start();
-            _secrets.Find(application);
+
+            void FindLabels(Visual visual)
+            {
+                if (visual is TextBlock label)
+                {
+                    _labels.Add(label, GetBehind(new Binding<ShownText>(label, label.Bind.Layout.Accessor)));
+                }
+
+                foreach (var child in visual.UntrackedChildren)
+                {
+                    FindLabels(child);
+                }
+            }
         }
 
         public void Stop() => _listener.Stop();
@@ -218,11 +253,30 @@ public sealed class ChangeLog
         {
             EndInput();
             (_inputWindow, _input) = (window, input);
+            _inputTarget = input.IsPointer ? window.FindTarget(input.Target) : window.FocusedVisual;
+            if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp)
+            {
+                // A handler can move the focus before it changes something.
+                var isInSecret = _inputTarget is { } target && SnapshotBuilder.IsSecret(target);
+                var wasInSecret = _secretKeys.Remove(input.Key);
+                _isInputSecret = isInSecret || (wasInSecret && input.Kind == InputEventKind.KeyUp);
+                if (isInSecret && input.Kind == InputEventKind.KeyDown)
+                {
+                    _secretKeys.Add(input.Key);
+                }
+            }
+        }
+
+        public override void BeginText(Window window)
+        {
+            EndInput();
+            (_inputWindow, _inputTarget, _input) = (window, window.FocusedVisual, default);
+            _isText = true;
         }
 
         public override void EndInput()
         {
-            _inputWindow = null;
+            (_inputWindow, _inputTarget, _isInputSecret, _isText) = (null, null, false, false);
             _tool = default;
             _cause = 0;
         }
@@ -236,7 +290,14 @@ public sealed class ChangeLog
         public override void BeginUpdate() => EndInput();
 
         /// <summary>All windows have run what was woken. Another window can still be hidden, and nobody asks for its runs then.</summary>
-        public void EndTurn() => _runs.Clear();
+        public void EndTurn()
+        {
+            _runs.Clear();
+            if (_hasScene)
+            {
+                (_hasScene, _hasChange) = (false, false);
+            }
+        }
 
         public override void Measured(Run run, Visual visual, SizeF64? old, SizeF64 now)
         {
@@ -247,18 +308,21 @@ public sealed class ChangeLog
                 entry.New = now;
             }
 
-            // It has read now which value it shows.
-            if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
-            {
-                HideSecrets();
-            }
+            FollowSecret(visual);
         }
+
+        public override void Arranged(Visual visual) => FollowSecret(visual);
 
         public override void Recorded(Run run, int visuals)
         {
             if (_runs.TryGetValue(run, out var number) && TryGet(number, out var index))
             {
                 _entries[index].Visuals = visuals;
+            }
+
+            if (run is RecordRun group && _secrets.Add(group))
+            {
+                HideSecrets();
             }
         }
 
@@ -269,35 +333,50 @@ public sealed class ChangeLog
             SetTarget(ref entry, window);
             entry.Scene = scene;
             entry.Time = _hasChange ? Clock.GetElapsedTime(_firstChange) : TimeSpan.Zero;
-            _hasChange = false;
+            _hasScene = true;
         }
 
-        public void OnWriting(Binding value) => _hasOld = !_secrets.Contains(value) && ReactiveInspector.TryGetValue(value, out _old);
+        public void OnWriting(Binding value)
+        {
+            _hasOld = ReactiveInspector.TryGetValue(value, out _old);
+
+            // The write can be another source for a property, and then nobody knows any more what it has followed.
+            if (_old is not ShownText)
+            {
+                _behindOld = GetBehind(value);
+            }
+            else if (_labels.TryGetValue((Visual)value.Owner, out var behind))
+            {
+                _behindOld = behind;
+            }
+            else
+            {
+                _hasOld = _old is ShownText { Lines: null };
+            }
+        }
 
         public void OnWritten(Binding value, Run? writer)
         {
-            var (old, hasOld) = (_old, _hasOld);
-            (_old, _hasOld) = (null, false);
+            var (old, hasOld, behindOld) = (_old, _hasOld, _behindOld);
+            (_old, _hasOld, _behindOld) = (null, false, []);
 
             DropWrite();
-            var isSecret = _secrets.Contains(value);
-            (OwnerName Owner, string Name)[] behind = [];
-            object? now = null;
-            var hasNew = !isSecret && ReactiveInspector.TryGetValue(value, out now);
+            var hasNew = ReactiveInspector.TryGetValue(value, out var now);
+            var behind = GetBehind(value);
+            if (now is ShownText)
+            {
+                _labels.AddOrUpdate((Visual)value.Owner, behind);
+            }
+
+            // A label can show a secret openly. The log does not tell it, also not when the label shows something else from now on.
+            behind = behindOld.Length == 0 || behindOld.AsSpan().SequenceEqual(behind) ? behind : [.. behind, .. behindOld];
+            var isSecret = _secrets.Contains(value) || IsAnySecret(behind);
 
             // Another text is what the user sees of a change, also when its group waits already because of something else.
             _isWriteKept = writer is null || now is ShownText;
             if (_isWriteKept)
             {
                 Touch();
-            }
-
-            if (now is ShownText && value.Owner is Visual label)
-            {
-                // A label can show a secret openly. The log does not tell it.
-                behind = GetBehind(label);
-                isSecret = Array.Exists(behind, part => _secrets.Contains(part.Owner.Target!, part.Name));
-                hasNew = !isSecret;
             }
 
             ref var entry = ref Add(ChangeKind.Write, writer is null ? GetCause() : _runs.GetValueOrDefault(writer));
@@ -310,13 +389,12 @@ public sealed class ChangeLog
             }
             else
             {
-                var name = GetName(value);
-                (entry.Subject, behind) = (name.Text, [(name, value.Accessor.Name)]);
+                entry.Subject = GetName(value).Text;
             }
 
             entry.Behind = behind;
             (entry.Old, entry.HasOld) = isSecret ? (null, false) : (Keep(old), hasOld);
-            entry.New = hasNew ? Keep(now) : null;
+            entry.New = hasNew && !isSecret ? Keep(now) : null;
             if (writer is not null)
             {
                 (entry.Writer, var by) = Describe(writer);
@@ -337,10 +415,10 @@ public sealed class ChangeLog
             Touch();
 
             var (kind, visual) = Describe(run);
-            if (visual is not null && isWrite && SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
+            if (visual is not null && isWrite)
             {
-                // It follows this value, and nobody has known it yet.
-                HideSecrets();
+                // It can follow this value, and nobody has known it yet.
+                FollowSecret(visual);
             }
 
             // A run can also wake another one itself, as each measure does with the arrange.
@@ -351,6 +429,7 @@ public sealed class ChangeLog
             if (visual is not null)
             {
                 SetTarget(ref entry, visual);
+                entry.Window = visual.Window?.Number ?? 0;
                 _runs[run] = entry.Number;
             }
             else
@@ -374,10 +453,14 @@ public sealed class ChangeLog
             var entries = ImmutableArray.CreateBuilder<ChangeEntry>((int)(_last - first + 1));
             for (var number = first; number <= _last; number++)
             {
-                entries.Add(Format(_entries[number % Capacity]));
+                // An entry that nobody needed has replaced the oldest one.
+                if (TryGet(number, out var index))
+                {
+                    entries.Add(Format(_entries[index]));
+                }
             }
 
-            return entries.MoveToImmutable();
+            return entries.DrainToImmutable();
         }
 
         private static ChangeEntry Format(in Entry entry)
@@ -396,6 +479,7 @@ public sealed class ChangeLog
                 NewValue = now,
                 IsSecret = entry.IsSecret,
                 Run = entry.Run,
+                Window = entry.Window,
                 Writer = entry.Writer,
                 WriterTarget = entry.WriterTarget,
                 IsRepeat = entry.IsRepeat,
@@ -408,13 +492,29 @@ public sealed class ChangeLog
         private static string Text(object? value) => value is Description description ? description.Text : SourceReader.GetText(value);
 
         /// <summary>Gets something that says what a value was, and keeps no object of the app alive.</summary>
-        private static object? Keep(object? value) => value switch
+        private static object? Keep(object? value)
         {
-            null or bool or string => value,
-            ShownText shown => shown.Lines?.Text.ToString(),
-            IFormattable when value.GetType().IsValueType => value,
-            _ => new Description(SourceReader.GetText(value)),
-        };
+            switch (value)
+            {
+                case null or string or Enum or decimal or TimeSpan or DateTime or DateTimeOffset or SizeF64 or PointF64 or InsetsF64 or ThemeColor:
+                    return value;
+                case ShownText shown:
+                    return shown.Lines?.Text.ToString();
+                case not null when value.GetType().IsPrimitive:
+                    return value;
+            }
+
+            try
+            {
+                // A struct of the app can have an object in it.
+                return new Description(SourceReader.GetText(value));
+            }
+            catch (Exception)
+            {
+                // The app writes a value now, and must not fail because of its text.
+                return new Description(SnapshotBuilder.GetTypeName(value));
+            }
+        }
 
         private static void SetTarget(ref Entry entry, Visual visual)
         {
@@ -429,7 +529,7 @@ public sealed class ChangeLog
             {
                 // The name of an object is its type, and a value such as a State can have one of its own.
                 var text = value.Owner is ReactiveValue ? value.ToString() : SnapshotBuilder.GetTypeName(value.Owner);
-name = new OwnerName(text, value.Owner);
+                name = new OwnerName(text, value.Owner);
                 _names.Add(value.Owner, name);
             }
 
@@ -450,42 +550,54 @@ name = new OwnerName(text, value.Owner);
             (_write, _isWriteKept) = (0, true);
         }
 
-        /// <summary>Gets the values of the app that the text of a label was made from, also through functions.</summary>
-        private (OwnerName Owner, string Name)[] GetBehind(Visual visual)
+        /// <summary>Gets the values that can be in another one, with a value of the app itself. They can turn out to be secrets later.</summary>
+        private (OwnerName Owner, string Name)[] GetBehind(Binding value)
         {
-            var behind = new List<(OwnerName, string)>();
-            var seen = new HashSet<Binding>();
-            foreach (var run in visual.GetRuns())
+            if (value.Owner is Visual && value.Accessor.Name != nameof(TextBlock.Layout) && ReactiveInspector.GetOrigin(value).Source.IsEmpty && !SecretValues.IsText(value))
             {
-                Add(ReactiveInspector.GetReads(run));
+                // Most writes are of this kind: a place, a size, or the pointer over a control.
+                return [];
             }
 
-            return [.. behind];
-
-            void Add(Binding[] reads)
+            var behind = SecretValues.GetBehind(value);
+            if (value.Owner is not Visual || SecretValues.IsText(value))
             {
-                foreach (var read in reads)
+                behind.Add(value);
+            }
+
+            if (behind.Count == 0)
+            {
+                return [];
+            }
+
+            var names = new (OwnerName, string)[behind.Count];
+            for (var i = 0; i < names.Length; i++)
+            {
+                names[i] = (GetName(behind[i]), behind[i].Accessor.Name);
+            }
+
+            return names;
+        }
+
+        private bool IsAnySecret((OwnerName Owner, string Name)[] values)
+        {
+            foreach (var (name, property) in values)
+            {
+                if (name.Target is { } owner && _secrets.Contains(owner, property))
                 {
-                    if (!seen.Add(read) || read.Owner is ReactiveValue style && StyleScope.IsStyle(style))
-                    {
-                        continue;
-                    }
-
-                    if (ReactiveInspector.GetOrigin(read).Source is { IsEmpty: false } source)
-                    {
-                        Add([source]);
-                    }
-
-                    if (read.Owner is not Visual)
-                    {
-                        behind.Add((GetName(read), read.Accessor.Name));
-                    }
-
-                    if (read.Owner is ReactiveValue value)
-                    {
-                        Add(ReactiveInspector.GetReads(value));
-                    }
+                    return true;
                 }
+            }
+
+            return false;
+        }
+
+        /// <summary>Looks at what a visual has read now, when it is a secret.</summary>
+        private void FollowSecret(Visual visual)
+        {
+            if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
+            {
+                HideSecrets();
             }
         }
 
@@ -495,7 +607,7 @@ name = new OwnerName(text, value.Owner);
             for (var number = Math.Max(1, _last - Capacity + 1); number <= _last; number++)
             {
                 ref var entry = ref _entries[number % Capacity];
-                if (!entry.IsSecret && entry.Behind is { Length: > 0 } behind && Array.Exists(behind, part => part.Owner.Target is { } owner && _secrets.Contains(owner, part.Name)))
+                if (!entry.IsSecret && entry.Behind is { } behind && IsAnySecret(behind))
                 {
                     (entry.Old, entry.New, entry.HasOld, entry.IsSecret) = (null, null, false, true);
                 }
@@ -524,14 +636,14 @@ name = new OwnerName(text, value.Owner);
                 (entry.Name, entry.Target, entry.Subject, entry.Id) = _tool;
                 _cause = entry.Number;
             }
-            else if (_inputWindow is { } window)
+            else if (_inputWindow is not null)
             {
                 ref var entry = ref Add(ChangeKind.Input, cause: 0);
-                entry.Name = Enum.GetName(_input.Kind);
-                if ((_input.IsPointer ? window.FindTarget(_input.Target) : window.FocusedVisual) is { Window: not null } target)
+                entry.Name = _isText ? "TextInput" : Enum.GetName(_input.Kind);
+                if (_inputTarget is { } target)
                 {
                     SetTarget(ref entry, target);
-                    if (!_input.IsPointer && !SnapshotBuilder.IsSecret(target))
+                    if (_input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && !_isText && !_isInputSecret)
                     {
                         entry.Name = $"{_input.Kind} {_input.Key}";
                     }
@@ -561,7 +673,7 @@ name = new OwnerName(text, value.Owner);
         private sealed record Description(string Text);
     }
 
-/// <summary>The name of a value of the app. It does not keep the value alive.</summary>
+    /// <summary>The name of a value of the app. It does not keep the value alive.</summary>
     private sealed class OwnerName(string text, object owner) : WeakReference(owner)
     {
         public string Text => text;

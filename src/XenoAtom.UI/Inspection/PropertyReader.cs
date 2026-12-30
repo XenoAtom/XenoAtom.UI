@@ -38,19 +38,20 @@ internal sealed class PropertyReader(SourceReader sources) : PropertyVisitor
         }
 
         var origin = kind == ValueOriginKind.Own ? null : sources.Read(property);
+        var isSecret = sources.IsSecret(property);
         var hasSetter = !property.IsReadOnly && text.CanParse;
         _properties.Add(new PropertyDetails(
             name,
             text.TypeName,
-            origin is { IsSecret: true } ? null : value,
+            isSecret ? null : value,
             CanSet: hasSetter && kind is not (ValueOriginKind.Function or ValueOriginKind.ReadOnly),
             property.IsBound)
         {
             CanOverride = hasSetter,
             IsOverridden = kind == ValueOriginKind.Override,
-            IsSecret = origin is { IsSecret: true },
+            IsSecret = isSecret,
             Origin = origin,
-            Error = origin is { IsSecret: true } ? null : error,
+            Error = isSecret ? null : error,
         });
     }
 }

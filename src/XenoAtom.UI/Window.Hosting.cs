@@ -393,13 +393,17 @@ public partial class Window
 
     private void SendRequest()
     {
-        var request = _request with { Title = Title, MinSize = MinSize, MaxSize = MaxSize, Icon = Icon };
+        var request = GetNewRequest();
         if (request != _request)
         {
             _request = request;
             View?.Update(request);
         }
     }
+
+    /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
+    private WindowRequest GetNewRequest()
+        => _request with { Title = Title, MinSize = MinSize, MaxSize = MaxSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind };
 
     private void LeaveHosting()
     {

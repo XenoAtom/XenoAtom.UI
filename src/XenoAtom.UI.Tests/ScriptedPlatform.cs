@@ -58,7 +58,14 @@ internal sealed class ScriptedPlatform : IWindowPlatform
 
     public void Wait(bool mayBlock) => _isWoken = false;
 
-    public void Wake() => _isWoken = true;
+    /// <summary>Gets or sets what the window thread does as soon as it is woken.</summary>
+    public Action? Woken { get; set; }
+
+    public void Wake()
+    {
+        _isWoken = true;
+        Woken?.Invoke();
+    }
 
     public void Dispose() => IsDisposed = true;
 }

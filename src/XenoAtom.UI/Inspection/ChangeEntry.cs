@@ -66,6 +66,9 @@ public readonly record struct ChangeEntry
     /// <summary>Gets for a scene the time from the first input or change until the scene, otherwise zero.</summary>
     public TimeSpan Time { get; init; }
 
+    /// <summary>Gets the number of the window in which something runs, or 0.</summary>
+    internal int Window { get; init; }
+
     /// <summary>Writes it in one line, as <see cref="ChangeLog.ToString"/> does.</summary>
     /// <returns>The line.</returns>
     public override string ToString() => ChangeWriter.Write(this);

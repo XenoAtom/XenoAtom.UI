@@ -95,6 +95,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         }
     }
 
+    /// <summary>Gets the picture of the pointer in the window that has it.</summary>
+    public CursorShape Cursor => _pointerWindow?.Cursor ?? CursorShape.Default;
+
     /// <summary>Gets the application, from its start on.</summary>
     public IPlatformSink Sink { get; private set; } = null!;
 
@@ -293,9 +296,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             FrameDue ??= new TimeSpan((long)Int128.Min(due, long.MaxValue));
         }
 
-        public void SetCursor(CursorShape cursor)
-        {
-        }
+        public CursorShape Cursor { get; private set; }
+
+        public void SetCursor(CursorShape cursor) => Cursor = cursor;
 
         public void SetTextInput(in TextInputRequest? textRequest)
         {

@@ -90,6 +90,20 @@ This includes arrays and collections with visuals, and automatic properties. Whe
 
 Not found: a control in an object of another class, in a function with a capture, in a field of the type `object`, or in the parameter of a primary constructor.
 
+## XUI006
+
+**An event does not go through the tree.** It has `[RoutedEvent]`, but the generator writes nothing for it, so only its own visual could tell it and nobody around hears of it.
+
+```csharp
+public sealed partial class Dial : Visual
+{
+    [RoutedEvent] public event EventHandler<RoutedEventArgs>? Turned;          // wrong
+    [RoutedEvent] public partial event EventHandler<RoutedEventArgs>? Turned;  // right
+}
+```
+
+The class has to be a visual, and the type `EventHandler<T>` with a [`RoutedEventArgs`](input.md#events-of-your-own).
+
 ## XUI100
 
 **A Release build has the package `XenoAtom.UI.Mcp`.** Who can use its endpoint can click everything in the app. This warning comes from the build and not from an analyzer, see [Agents](agents.md#in-the-app). Reference the package only in Debug, or set `AllowMcpEndpointInRelease` to `true` in the project.

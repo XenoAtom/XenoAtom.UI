@@ -26,7 +26,9 @@ public sealed partial class TestingMeasureTests
         using var app = new TestApplication(() => new Window("Test") { Content = button }, new TestOptions { Presenting = () => Allocate(inFrame) });
         var node = app.Find(Role.Button);
         var (center, outside) = (node.Bounds.Center, new PointF64(node.Bounds.Right + 50, node.Bounds.Bottom + 50));
-        Assert.AreEqual(0, app.Allocations(Click));
+
+        // The handler gets an object with what the event says.
+        AssertIsAbout(0, app.Allocations(Click));
         inHandler = 100;
         AssertIsAbout(100, app.Allocations(Click));
         inHandler = 0;

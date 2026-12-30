@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Scenes;
 /// </summary>
 /// <remarks>
 /// What moves is in it as a formula of the time. So one scene gives many frames: <see cref="Resolve(MotionClock)"/> finds the places for one moment, and
-/// <see cref="DrawTo"/> and <see cref="HitTest(PointF64)"/> use them.
+/// <see cref="DrawTo"/> and <see cref="HitTest(PointF64, bool)"/> use them.
 /// </remarks>
 internal sealed class Scene
 {
@@ -54,6 +54,12 @@ internal sealed class Scene
     public Scene? Covered { get; set; }
 
     /// <summary>
+    /// Gets or sets the numbers of the visuals that had to do with a secret in this scene: what is in one, and what is around one. It has also those whose
+    /// last picture is still there while it fades. It is <see langword="null"/> when nobody has looked. Only a copy for pictures has it.
+    /// </summary>
+    public HashSet<int>? AroundSecrets { get; set; }
+
+    /// <summary>
     /// Gets when a pulse changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
     /// </summary>
     public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
@@ -83,7 +89,7 @@ internal sealed class Scene
         _places.Clear();
         _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
-        Covered = null;
+        (Covered, AroundSecrets) = (null, null);
         _clips.Clear();
         _open.Clear();
         Background = background;
@@ -129,6 +135,19 @@ internal sealed class Scene
         foreach (ref readonly var scroll in other._scrolls.AsSpan())
         {
             _scrolls.Add(scroll);
+        }
+    }
+
+    /// <summary>Hides the last pictures of some visuals, which are only there until they have faded.</summary>
+    /// <param name="numbers">The numbers of the visuals.</param>
+    public void HideLeaving(HashSet<int> numbers)
+    {
+        foreach (ref var group in _groups.AsSpan())
+        {
+            if (group.IsLeaving && numbers.Contains(group.Number))
+            {
+                group.Opacity = 0;
+            }
         }
     }
 
@@ -321,22 +340,27 @@ internal sealed class Scene
     }
 
     /// <summary>Finds the visual at a place of the window, in the last frame that the user has seen.</summary>
+    /// <param name="position">The place.</param>
+    /// <param name="isFinger">Whether it is a finger, which also finds a small control beside it, when nothing else that can be used is there.</param>
     /// <returns>The number of the visual on top, or 0.</returns>
-    public int HitTest(PointF64 position) => HitTest(position, out _);
+    public int HitTest(PointF64 position, bool isFinger = false) => HitTest(position, isFinger, out _);
 
     /// <summary>Finds the visual at a place of the window, and where it was hit.</summary>
     /// <returns>The number of the visual on top, or 0.</returns>
-    public int HitTest(PointF64 position, out SceneHit hit)
+    public int HitTest(PointF64 position, bool isFinger, out SceneHit hit)
     {
+        var (near, nearest, nearBounds, nearHit) = (0, double.PositiveInfinity, default(RectF64), default(SceneHit));
         var nodes = _nodes.AsSpan();
         var places = _shownPlaces.AsSpan();
         for (var i = nodes.Length - 1; i >= 0; i--)
         {
             ref readonly var node = ref nodes[i];
             var local = position;
+            var (origin, scale) = (default(PointF64), 1.0);
             if (node.Group >= 0)
             {
                 ref readonly var place = ref places[node.Group];
+                (origin, scale) = (place.Offset, place.Scale);
                 if (!place.TakesPointer || (place.IsClipped && !place.Clip.Contains(position)))
                 {
                     continue;
@@ -350,24 +374,42 @@ internal sealed class Scene
                 continue;
             }
 
-            local = new PointF64(local.X - node.Offset.X, local.Y - node.Offset.Y);
+            var (nodeOffset, group) = (node.Offset, node.Group);
+            local = new PointF64(local.X - nodeOffset.X, local.Y - nodeOffset.Y);
             var areas = node.Segment.Areas.AsSpan();
             for (var j = areas.Length - 1; j >= 0; j--)
             {
-                if (areas[j].Bounds.Contains(local))
+                ref readonly var area = ref areas[j];
+                if (area.Contains(local))
                 {
-                    hit = new SceneHit(
-                        node.Group,
-                        new PointF64(local.X - areas[j].Bounds.Left, local.Y - areas[j].Bounds.Top),
-                        node.Group < 0 ? 1 : places[node.Group].Scale,
-                        areas[j].TakesScroll);
-                    return areas[j].Visual;
+                    // A control in a row is nearer than the row.
+                    if (near != 0 && (!area.IsControl || GetBounds(area).Contains(nearBounds)))
+                    {
+                        hit = nearHit;
+                        return near;
+                    }
+
+                    hit = GetHit(area);
+                    return area.Visual;
                 }
+
+                if (isFinger && area.IsNear(local, out var distance) && distance * scale < nearest)
+                {
+                    (near, nearest, nearBounds, nearHit) = (area.Visual, distance * scale, GetBounds(area), GetHit(area));
+                }
+            }
+
+            SceneHit GetHit(in PointerArea area) => new(group, new PointF64(local.X - area.Bounds.Left, local.Y - area.Bounds.Top), scale, area.TakesScroll);
+
+            RectF64 GetBounds(in PointerArea area)
+            {
+                var bounds = area.Bounds.Offset(new SizeF64(nodeOffset.X, nodeOffset.Y));
+                return RectF64.FromSize(origin.X + bounds.Left * scale, origin.Y + bounds.Top * scale, bounds.Width * scale, bounds.Height * scale);
             }
         }
 
-        hit = default;
-        return 0;
+        hit = nearHit;
+        return near;
     }
 
     /// <summary>Finds what can scroll at a place of the window, in the last frame that the user has seen.</summary>
@@ -376,7 +418,7 @@ internal sealed class Scene
     /// <returns>How many there are. There is none at a visual that wants the wheel itself.</returns>
     public int FindScrolls(PointF64 position, Span<int> found)
     {
-        var visual = HitTest(position, out var hit);
+        var visual = HitTest(position, isFinger: false, out var hit);
         if (visual == 0 || hit.TakesScroll)
         {
             return 0;

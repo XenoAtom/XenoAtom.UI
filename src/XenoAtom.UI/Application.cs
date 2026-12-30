@@ -293,14 +293,14 @@ public sealed class Application
 
     internal void Remove(Window window)
     {
-        if (!_windows.Contains(window) || window.IsClosing)
-        {
-            return;
-        }
-
         if (window.IsOpening)
         {
             window.HasToClose = true;
+            return;
+        }
+
+        if (!_windows.Contains(window) || window.IsClosing)
+        {
             return;
         }
 
@@ -338,17 +338,36 @@ public sealed class Application
             throw new InvalidOperationException($"{window} cannot take the place of {old} now.");
         }
 
-        window.OpenInPlaceOf(old);
-        var index = _windows.IndexOf(old);
-        if (index < 0)
+        window.IsOpening = true;
+        int index;
+        try
         {
-            // Code in the new window has closed the old one.
-            window.Leave();
-            throw new InvalidOperationException($"{old} was closed meanwhile.");
+            window.OpenInPlaceOf(old);
+            index = _windows.IndexOf(old);
+            if (index < 0)
+            {
+                // Code in the new window has closed the old one.
+                window.Leave();
+                throw new InvalidOperationException($"{old} was closed meanwhile.");
+            }
+        }
+        catch
+        {
+            RemoveOwned(window);
+            throw;
+        }
+        finally
+        {
+            window.IsOpening = false;
         }
 
         _windows[index] = window;
         window.View!.Window = window;
+        if (ReferenceEquals(window.Owner, old))
+        {
+            window.ChangeOwner(old.Owner);
+        }
+
         foreach (var other in _windows)
         {
             if (ReferenceEquals(other.Owner, old))

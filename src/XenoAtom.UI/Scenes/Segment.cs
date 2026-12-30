@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
 
@@ -20,7 +21,23 @@ internal sealed class Segment(SegmentPool pool)
     /// <summary>The places in the order in which they are drawn: the last one is on top.</summary>
     public UnsafeList<PointerArea> Areas = new();
 
+    /// <summary>Gets or sets the most bytes that it has held. Its memory has room for them. Only the pool sets it.</summary>
+    public long Room { get; set; }
+
+    /// <summary>Gets the bytes of the picture and its places.</summary>
+    public long RecordedBytes => Recorder.RecordedBytes + ((long)Unsafe.SizeOf<PointerArea>() * Areas.Count);
+
     public void AddUse() => _uses++;
+
+    /// <summary>Copies the content of another segment into this empty one.</summary>
+    public void CopyFrom(Segment other)
+    {
+        Recorder.Draw(other.Recorder, Matrix3x2F64.Identity);
+        foreach (ref readonly var area in other.Areas.AsSpan())
+        {
+            Areas.Add(area);
+        }
+    }
 
     /// <summary>Gets a rectangle outside of which the picture draws nothing.</summary>
     public RectF64 GetBounds()
@@ -42,9 +59,10 @@ internal sealed class Segment(SegmentPool pool)
     {
         if (--_uses == 0)
         {
+            var used = RecordedBytes;
             Recorder.Clear();
             Areas.Clear();
-            pool.Return(this);
+            pool.Return(this, used);
         }
     }
 }
@@ -54,4 +72,38 @@ internal sealed class Segment(SegmentPool pool)
 /// <param name="Visual">The number of the visual.</param>
 /// <param name="Part">What it is for the window system, or <see langword="null"/> for something that only lies over the window.</param>
 /// <param name="TakesScroll">Whether the visual, or one around it, wants the wheel itself.</param>
-internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content, bool TakesScroll = false);
+internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content, bool TakesScroll = false)
+{
+    // A finger does not hit something smaller.
+    private const double FingerSize = 44;
+
+    /// <summary>Gets the radius of the corners, in which the pointer finds what is behind.</summary>
+    public double Radius { get; init; }
+
+    /// <summary>Gets whether it can have the keyboard. A finger finds it also beside its bounds when it is small.</summary>
+    public bool IsControl { get; init; }
+
+    public bool Contains(PointF64 position)
+    {
+        if (!Bounds.Contains(position))
+        {
+            return false;
+        }
+
+        var radius = Math.Min(Radius, Math.Min(Bounds.Width, Bounds.Height) / 2);
+        var x = Math.Max(0, Math.Max(Bounds.Left + radius - position.X, position.X - (Bounds.Right - radius)));
+        var y = Math.Max(0, Math.Max(Bounds.Top + radius - position.Y, position.Y - (Bounds.Bottom - radius)));
+        return x == 0 || y == 0 || x * x + y * y <= radius * radius;
+    }
+
+    /// <summary>Gets whether a finger beside it means it.</summary>
+    /// <param name="position">The place of the finger.</param>
+    /// <param name="distance">How far it is from the bounds.</param>
+    public bool IsNear(PointF64 position, out double distance)
+    {
+        var x = Math.Max(0, Math.Max(Bounds.Left - position.X, position.X - Bounds.Right));
+        var y = Math.Max(0, Math.Max(Bounds.Top - position.Y, position.Y - Bounds.Bottom));
+        distance = Math.Sqrt(x * x + y * y);
+        return IsControl && x <= Math.Max(0, (FingerSize - Bounds.Width) / 2) && y <= Math.Max(0, (FingerSize - Bounds.Height) / 2);
+    }
+}
