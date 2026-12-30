@@ -331,6 +331,51 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>
+    /// Lets what is drawn until the end of the <c>using</c> pass through some places, each at its moment, also while the application is busy: a curve that moves with the time.
+    /// </summary>
+    /// <param name="way">
+    /// The places, the first one first. Between two of them the speed is always the same. Before the first moment it is at the first place, and after the last one it stays at the last place.
+    /// Two places with the same moment are a step.
+    /// </param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <para>
+    /// It needs a frame for each refresh of the display only while it goes on and somebody can see it, and less often when it is so slow that nobody sees a difference. While it rests at
+    /// a place, there is none. The next picture can have another way, and nothing glides from the old one to it: a way that goes on has the same place at the same moment.
+    /// </para>
+    /// <para>When the user wants less motion, it does not glide. It stays at each place until it is time for the next one.</para>
+    /// <code>
+    /// // It stands for two seconds, and then goes back.
+    /// using (context.Passing([new(now + TimeSpan.FromSeconds(2), new PointF64(80, 0)), new(now + TimeSpan.FromSeconds(3), default)]))
+    /// {
+    ///     context.Fill(RectF64.FromSize(0, 0, 2, 16), ThemeColor.InkSoft);
+    /// }
+    /// </code>
+    /// Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="way"/> has no place, or its moments go back.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A place is not finite.</exception>
+    public PartScope Passing(params ReadOnlySpan<WayPoint> way)
+    {
+        if (way.IsEmpty)
+        {
+            throw new ArgumentException("A way has at least one place.", nameof(way));
+        }
+
+        for (var i = 0; i < way.Length; i++)
+        {
+            VerifyPlace(way[i].Offset, nameof(way));
+            if (i > 0 && way[i].Time < way[i - 1].Time)
+            {
+                throw new ArgumentException($"The place {i} is earlier than the one before.", nameof(way));
+            }
+        }
+
+        _run.BeginWay(_visual, way);
+        return new PartScope(_run);
+    }
+
     /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it.</summary>
     /// <param name="rect">What is seen.</param>
     /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>

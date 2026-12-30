@@ -33,6 +33,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <summary>The group of what is seen through an opening among the parts of a visual.</summary>
     private const int OpeningPart = -5;
 
+    /// <summary>The group of what passes through places among the parts of a visual.</summary>
+    private const int WayPart = -6;
+
     /// <summary>The group of the thumb among the parts of a scroll bar.</summary>
     private const int ThumbPart = -3;
 
@@ -41,6 +44,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
+    private UnsafeList<WayPoint> _points = new();
     private Segment? _open;
     private int _count;
 
@@ -398,6 +402,19 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         _items.Add(new Item(ItemKind.Loop) { Offset = from, Way = way, Period = period.GetDuration(visual.Scope!.Theme.Tempo), Number = visual.Number });
     }
 
+    /// <summary>Begins a part of a visual that passes through places, each at its moment.</summary>
+    public void BeginWay(Visual visual, ReadOnlySpan<WayPoint> way)
+    {
+        Close();
+        var first = _points.Count;
+        foreach (ref readonly var point in way)
+        {
+            _points.Add(point);
+        }
+
+        _items.Add(new Item(ItemKind.Way) { Points = (first, way.Length), Number = visual.Number });
+    }
+
     /// <summary>Begins a part of a visual that is seen only in a place.</summary>
     public void BeginOpening(Visual visual, RectF64 rect, double lean)
     {
@@ -577,6 +594,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
+                case ItemKind.Way:
+                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = WayPart, Opacity = 1 });
+                    scene.AddWay(_points.AsSpan().Slice(item.Points.First, item.Points.Count), inSteps: window.Motions.IsReduced);
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    break;
                 case ItemKind.Opening:
                     var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X);
 
@@ -735,6 +758,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         }
 
         _items.Clear();
+        _points.Clear();
         _open = null;
     }
 
@@ -748,6 +772,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         Part,
         Pulse,
         Loop,
+        Way,
         Opening,
         Thumb,
         Stuck,
@@ -799,5 +824,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         public PointF64 Way { get; init; }
 
         public TimeSpan Period { get; init; }
+
+        /// <summary>Gets the places that it passes through.</summary>
+        public (int First, int Count) Points { get; init; }
     }
 }
