@@ -5,8 +5,8 @@
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>
-/// Finds double clicks on a title with X11. There the system takes the pointer when the user presses the title, to move the window, and SDL never tells that
-/// the button was released. But the pointer comes back then, and SDL asks again what is at its place. With Wayland SDL does not even tell the press.
+/// Finds double clicks on a title with X11 and Wayland. There the system takes the pointer when the user presses the title, to move the window, and nobody tells that
+/// the button was released. But the pointer comes back then, and SDL asks again what is at its place.
 /// </summary>
 internal struct TitleClicks
 {

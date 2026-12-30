@@ -142,6 +142,10 @@ internal static unsafe partial class SDL
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial nint GetPointerProperty(uint props, string name, nint defaultValue);
 
+    [LibraryImport(Library, EntryPoint = "SDL_GetGlobalProperties")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial uint GetGlobalProperties();
+
     [LibraryImport(Library, EntryPoint = "SDL_GetPrimaryDisplay")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial uint GetPrimaryDisplay();

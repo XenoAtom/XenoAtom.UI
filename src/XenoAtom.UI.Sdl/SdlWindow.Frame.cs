@@ -16,6 +16,9 @@ internal sealed partial class SdlWindow
     private const double EdgeWidth = 5;
     private const double CornerWidth = 12;
 
+    // In an event of TellPress. SDL has 0 for a press, and Asked has the parts from 1 on.
+    private const int ButtonUp = -1;
+
     // SDL keeps only a pointer to it.
     private SDL.HitTest? _hitTest;
     private WindowPartArea[] _parts = [];
@@ -164,11 +167,26 @@ internal sealed partial class SdlWindow
         SDL.PushEvent(ref e);
     }
 
+    /// <summary>Keeps as an event that the left button goes down or up, as SDL does it with X11. SDL can still have moves before it that it has not told.</summary>
+    /// <returns>Whether the surface belongs to this window.</returns>
+    public bool TellPress(nint surface, uint time, bool isDown)
+    {
+        if (_hitTest is null || SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowWaylandSurfacePointer, 0) != surface)
+        {
+            return false;
+        }
+
+        var e = default(SDL.Event);
+        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, WindowID = Id, Data1 = isDown ? 0 : ButtonUp, Data2 = (int)time };
+        SDL.PushEvent(ref e);
+        return true;
+    }
+
     /// <summary>
     /// The user has pressed where the system moves or resizes the window. The application hears of a press on the title. The second click of two there makes the window
     /// large, or not any more. SDL does not tell the count of the clicks.
     /// </summary>
-    /// <param name="e">The event of SDL, or the one of <see cref="Asked"/>.</param>
+    /// <param name="e">The event of SDL, or the one of <see cref="Asked"/> or <see cref="TellPress"/>.</param>
     private void OnFramePressed(in SDL.WindowEvent e)
     {
         if (OperatingSystem.IsMacOS())
@@ -200,8 +218,10 @@ internal sealed partial class SdlWindow
         var time = _platform.GetTime(e.Timestamp);
         if (e.Data1 == 0)
         {
+            // With Wayland this comes for each press, also for one that SDL tells the application. The clock of the compositor is right also when two wait here.
             var isOnTitle = _asked.Part == WindowPart.Title;
-            if (_titleClicks.Press(time, _asked.Point, isOnTitle) && isOnTitle)
+            var clickTime = _platform.IsWayland ? TimeSpan.FromMilliseconds((uint)e.Data2) : time;
+            if (_asked.Part != WindowPart.Content && _titleClicks.Press(clickTime, _asked.Point, isOnTitle) && isOnTitle)
             {
                 PressTitle(time, _asked.Point.X, _asked.Point.Y);
             }
@@ -209,7 +229,11 @@ internal sealed partial class SdlWindow
             return;
         }
 
-        _asked = ((WindowPart)(e.Data1 - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
+        if (e.Data1 != ButtonUp)
+        {
+            _asked = ((WindowPart)(e.Data1 - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
+        }
+
         if ((SDL.GetGlobalMouseState(out _, out _) & SDL.MouseButtonFlags.Left) != 0)
         {
             // The pointer has moved before the window manager has taken it. The button is still down.

@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A window that draws its own title.</summary>
 internal static class TitleChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork), ("title-default", ComesByItself)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork), ("title-default", ComesByItself), ("title-pointers", HearsPointersThatComeAndGo)];
 
     private static void MovesWithItsTitle(CheckOptions options)
     {
@@ -150,6 +150,9 @@ internal static class TitleChecks
                 for (var i = 0; i < 100; i++)
                 {
                     native.GetMetrics();
+
+                    // As Wayland tells each press, here one of another window.
+                    native.TellPress(surface: 1, time: 0, isDown: true);
                 }
 
                 return GC.GetAllocatedBytesForCurrentThread() - start;
@@ -174,13 +177,13 @@ internal static class TitleChecks
                 return;
             }
 
-            var size = window.Size;
+            var (size, state) = (window.Size, window.State);
             var title = new PointF64(150, 15);
             run.User.Click(window, title);
             await run.Settle();
             await Task.Delay(600);
             CheckRun.AreEqual(size, window.Size);
-            CheckRun.AreEqual(WindowState.Active, window.State);
+            CheckRun.AreEqual(state, window.State);
             await ClickTwice();
             await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
             await run.ShowsItsScene(window);
@@ -216,6 +219,43 @@ internal static class TitleChecks
                 await Task.Delay(100);
                 run.User.Click(PointerButton.Left);
             }
+        });
+    }
+
+    /// <summary>Somebody takes the mouse away and connects it again, while the application runs.</summary>
+    private static void HearsPointersThatComeAndGo(CheckOptions options)
+    {
+        CheckRun.Start(options, () => new Window("Pointers") { Width = 320, Height = 160, Content = new Button("Go") }, async (run, window) =>
+        {
+            if (!OperatingSystem.IsLinux() || run.User is not WaylandUser user)
+            {
+                throw new CheckSkippedException("Only a compositor of wlroots takes its pointer away.");
+            }
+
+            CheckRun.IsTrue((window.Application!.Features & PlatformFeatures.SilentTitle) == 0);
+            var watched = run.Platform.Get(window);
+            for (var i = 1; i <= 5; i++)
+            {
+                user.HasPointer = false;
+                await run.Settle();
+                user.HasPointer = true;
+                await run.Settle();
+                user.Click(window, new PointF64(150, 15));
+                await run.Until(() => watched.Inputs.Count(static input => input.Kind == InputEventKind.PointerPressed) == i);
+
+                // Too late for a second click.
+                await Task.Delay(600);
+                CheckRun.IsTrue((window.State & WindowState.Maximized) == 0);
+            }
+
+            // One that goes while its button is down.
+            user.Press(PointerButton.Left);
+            user.HasPointer = false;
+            await run.Settle();
+            user.HasPointer = true;
+            await run.Settle();
+            user.Click(window.Content!);
+            await run.Settle();
         });
     }
 }
