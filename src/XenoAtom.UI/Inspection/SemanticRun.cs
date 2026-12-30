@@ -3,11 +3,12 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Inspection;
 
 /// <summary>Describes a visual, while somebody listens to <see cref="SemanticUpdates"/>. It is in no queue: the tree of the window asks it at the end of a turn.</summary>
-internal sealed class SemanticRun(SemanticWindow window, Visual visual) : Run
+internal sealed class SemanticRun(SemanticWindow window, Visual visual) : Run, IVisualRun
 {
     private Semantics _semantics;
 
@@ -24,6 +25,8 @@ internal sealed class SemanticRun(SemanticWindow window, Visual visual) : Run
             return ref _semantics;
         }
     }
+
+    public Visual Visual => visual;
 
     public override string ToString() => $"Describe {visual}";
 

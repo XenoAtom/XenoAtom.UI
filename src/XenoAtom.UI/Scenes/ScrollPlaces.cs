@@ -72,7 +72,10 @@ internal sealed class ScrollPlaces
 
         ref readonly var place = ref this[index];
         isMoving = place.IsMoving(time);
+
+        // The offsets of a scene that no frame had yet can count from another place.
         var offset = place.GetOffset(time);
+        offset = new PointF64(offset.X, offset.Y + scroll.Origin - place.Origin);
         return place.IsElastic ? offset : Clamp(offset, scroll.Max);
     }
 

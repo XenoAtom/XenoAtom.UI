@@ -11,7 +11,7 @@ namespace XenoAtom.UI;
 /// Remembers where a visual with effects is, and brings it into the scenes. It reads the effects itself, so a visual that fades is not recorded again. Only
 /// the UI thread uses it.
 /// </summary>
-internal sealed class Mover(Window window, Visual visual) : Run
+internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 {
     private readonly WindowMotions _motions = window.Motions;
     private VisualEffects? _effects;
@@ -35,6 +35,8 @@ internal sealed class Mover(Window window, Visual visual) : Run
 
     // How far above its place it is now, or that it has just come, when a list sends it to its place.
     private (double Shift, bool IsComing, Motion Motion)? _glide;
+
+    public Visual Visual => visual;
 
     public override int Order => Phase.Record.GetOrder(visual.Depth);
 
@@ -109,6 +111,14 @@ internal sealed class Mover(Window window, Visual visual) : Run
         var x = _place.X.GetPoint(clock).Position - _place.X.Curve.Target + (size.Width / 2 * (1 - scale));
         var y = _place.Y.GetPoint(clock).Position - _place.Y.Curve.Target + (size.Height / 2 * (1 - scale));
         return new RectF64((bounds.Left * scale) + x, (bounds.Top * scale) + y, (bounds.Right * scale) + x, (bounds.Bottom * scale) + y);
+    }
+
+    /// <summary>The visual shows something else. Where it was says nothing about this.</summary>
+    public void Renew()
+    {
+        (_place, _last, _glide) = (new MovingPlace(default), null, null);
+        (_scene, _view, _around, _group, IsNew) = (-1, null, null, 0, false);
+        Leaving = null;
     }
 
     /// <summary>The visual leaves the window. Its last picture stays until it is gone, unless the user has not seen it.</summary>
