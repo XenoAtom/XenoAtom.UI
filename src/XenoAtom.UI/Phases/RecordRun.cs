@@ -46,10 +46,6 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private UnsafeList<Look> _looks = new();
     private UnsafeList<Look> _oldLooks = new();
 
-    // The bytes of the largest picture in these controls, and the same from the last time.
-    private long _lookBytes;
-    private long _oldLookBytes;
-
     public Visual Root => root;
 
     /// <summary>Gets what is drawn before the pictures, when this is the group of the window.</summary>
@@ -253,11 +249,6 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private void KeepLook(Control control, int states, PointF64 offset, int first)
     {
         Close();
-        foreach (ref readonly var item in _items.AsSpan()[first..])
-        {
-            _lookBytes = Math.Max(_lookBytes, item.Segment?.RecordedBytes ?? 0);
-        }
-
         var picture = states != 0 ? GetPicture(first) : null;
         LookFade? fade = null;
         foreach (ref var old in _oldLooks.AsSpan())
@@ -552,7 +543,6 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
         // The old looks keep their pictures until it is known which of them fade.
         (_oldLooks, _looks) = (_looks, _oldLooks);
-        (_oldLookBytes, _lookBytes) = (_lookBytes, 0);
         if (_oldLooks.Count > 0)
         {
             window.Motions.LookAt(root);
@@ -622,7 +612,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     {
         if (_open is null)
         {
-            _open = _isInLook ? window.Segments.Rent(_oldLookBytes) : window.Segments.Rent();
+            _open = window.Segments.Rent();
             _items.Add(new Item(ItemKind.Picture) { Segment = _open });
         }
 

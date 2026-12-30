@@ -43,13 +43,6 @@ internal sealed class SegmentPool
     /// <summary>Gets the largest free segment, for a picture of any size. The caller gives it to <see cref="Fit"/> after the recording, and releases what it gets there.</summary>
     public Segment Rent() => TakeAtMost(ClassCount - 1, 0) ?? Create();
 
-    /// <summary>
-    /// Gets an empty segment for a picture that needs about so much room. It is not much larger, so that <see cref="Fit"/> seldom has to move the picture. When a
-    /// guess is too small, the segment grows, and the pool gives up a large one later: the same mistake each time allocates each time.
-    /// </summary>
-    /// <param name="bytes">The bytes that the picture may need, or 0 for a small one.</param>
-    public Segment Rent(long bytes) => TakeAtMost(GetClass(bytes) + MaxWaste, 0) ?? Create();
-
     /// <summary>Moves a finished picture into another segment when its own has much more room than it needs.</summary>
     /// <param name="segment">The segment, which nobody else has yet.</param>
     /// <returns>The segment with the picture.</returns>
