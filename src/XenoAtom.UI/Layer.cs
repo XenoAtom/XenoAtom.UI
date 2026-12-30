@@ -145,6 +145,7 @@ internal sealed partial class Layer : Visual
         }
         catch
         {
+            _lastFocused = null;
             DetachLayer();
             throw;
         }
@@ -155,7 +156,10 @@ internal sealed partial class Layer : Visual
 
         try
         {
-            window.OnLayerOpened(this);
+            if (ReferenceEquals(owner.Window, window))
+            {
+                window.OnLayerOpened(this);
+            }
         }
         catch
         {

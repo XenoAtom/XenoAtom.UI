@@ -39,6 +39,9 @@ public sealed class Application
 
     private readonly List<Window> _windows = [];
 
+    // Those that are on their way out. Their visuals still run code because of the event that closes them.
+    private readonly List<Window> _leavingWindows = [];
+
     // It counts the windows that were removed.
     private int _changes;
 
@@ -453,20 +456,20 @@ public sealed class Application
         }
 
         window.IsOpening = false;
-        if (window.IsModal)
-        {
-            UpdateBlocked();
-            window.Owner?.OnModalOpened();
-        }
-
         if (window.HasToClose)
         {
             Remove(window);
         }
+        else if (window.IsModal)
+        {
+            UpdateBlocked();
+            window.Owner?.OnModalOpened();
+        }
     }
 
     /// <summary>Finds the window in which something runs because of a person.</summary>
-    internal Window? FindActing() => _windows.Find(static window => window.PersonActedAt is not null);
+    internal Window? FindActing()
+        => _windows.Find(static window => window.PersonActedAt is not null) ?? _leavingWindows.Find(static window => window.PersonActedAt is not null);
 
     /// <summary>Closes all windows and ends the application. The first error of a window comes out when all have closed.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
@@ -522,6 +525,7 @@ public sealed class Application
         window.IsClosing = true;
         var error = RemoveOwned(window);
         _windows.Remove(window);
+        _leavingWindows.Add(window);
         _changes++;
         var view = window.View!;
         try
@@ -534,6 +538,7 @@ public sealed class Application
         }
 
         window.IsClosing = false;
+        _leavingWindows.Remove(window);
         UpdateBlocked();
         view.Close();
         if (_windows.Count == 0)

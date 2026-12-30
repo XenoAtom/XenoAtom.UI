@@ -122,6 +122,12 @@ public partial class Window
             FocusFrom(target);
             HasPressMovedFocus = !ReferenceEquals(_focused, focused);
 
+            if (Application is null)
+            {
+                // Who has lost the keyboard has closed the window.
+                return;
+            }
+
             // The focus can have changed what is there.
             target = CanHavePointer(target) ? target : null;
             _pressNumber++;
@@ -215,7 +221,7 @@ public partial class Window
             var e = new PointerEvent(source, _pressInput with { Time = now }, isInside: true, _press);
             using var route = new EventRoute(source);
             Bubble(route, Visual.PointerHeldEvent, ref e);
-            if (e.IsHandled || (_pressInput.PointerKind != PointerKind.Mouse && source.RequestContext(_pressInput.Position)))
+            if (e.IsHandled || (_pressInput.PointerKind != PointerKind.Mouse && CanHavePointer(source) && source.RequestContext(_pressInput.Position)))
             {
                 // It has done something, so it does not click too.
                 CancelPress();

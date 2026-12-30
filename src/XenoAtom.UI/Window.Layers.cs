@@ -339,6 +339,16 @@ public partial class Window
     internal void OnLayerClosing(Layer layer)
     {
         _layers.Remove(layer);
+        if (layer.IsModal)
+        {
+            // A popup behind the dialog can have a window of its own again.
+            foreach (var other in _layers)
+            {
+                other.InvalidateArrange();
+                other.Group?.Invalidate();
+            }
+        }
+
         if (_pointerView is not null && ReferenceEquals(layer.View, _pointerView))
         {
             _pointerView = null;
@@ -352,12 +362,16 @@ public partial class Window
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
     private void CloseLayersOf(Visual visual)
     {
+        // As CloseLayers, without a function for each visual that leaves.
+        var last = _lastLayer;
         ExceptionDispatchInfo? error = null;
         for (var i = _layers.Count - 1; i >= 0; i--)
         {
-            if (i < _layers.Count && (ReferenceEquals(_layers[i].Parent, visual) || ReferenceEquals(_layers[i].Anchor, visual)))
+            var layer = _layers[i];
+            if (layer.Order <= last && (ReferenceEquals(layer.Parent, visual) || ReferenceEquals(layer.Anchor, visual)))
             {
-                Dismiss(_layers[i], ref error);
+                Dismiss(layer, ref error);
+                i = _layers.Count;
             }
         }
 

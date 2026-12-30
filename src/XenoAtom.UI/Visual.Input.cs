@@ -193,7 +193,8 @@ public partial class Visual
     }
 
     /// <summary>
-    /// Called instead of <see cref="OnKeyUp"/> while this visual is not enabled. What a key has begun, such as the press of a button, ends without a result.
+    /// Called instead of <see cref="OnKeyUp"/> while this visual is not enabled, and when a key that it has got has moved the keyboard to another visual. What a key
+    /// has begun, such as the press of a button, ends without a result.
     /// </summary>
     protected internal virtual void OnKeyCanceled()
     {

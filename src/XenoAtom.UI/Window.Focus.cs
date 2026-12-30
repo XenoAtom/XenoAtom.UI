@@ -259,6 +259,11 @@ public partial class Window
 
             // The place can be after the last one there, which is not the next stop.
             isStart = !isBackwards && index >= children.Length;
+            if (!isBackwards && index > 0 && FindGroup(parent, root) is { } around and not IItemGroup && children[index - 1].IsSelfOrAround(FindIn(around)))
+            {
+                // The user has left the field to which the group would give the keyboard back, and Tab goes on after the group.
+                (visual, isStart) = (around, true);
+            }
         }
 
         // The second time everything was seen once.

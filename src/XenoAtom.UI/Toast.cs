@@ -91,18 +91,22 @@ public sealed class Toast
         }
 
         var stack = (VStack)_layer.Content;
+        if (stack.Children.Length > 1 && _panel.IsSelfOrAround(_panel.Window!.FocusedVisual))
+        {
+            // It goes to where the user was, and not to the next message. Who gets it can close messages too.
+            _layer.GiveKeyboardBack();
+            if (!IsOpen)
+            {
+                return;
+            }
+        }
+
         if (stack.Children.Length == 1)
         {
             _layer.Close();
         }
         else
         {
-            if (_panel.IsSelfOrAround(_panel.Window!.FocusedVisual))
-            {
-                // It goes to where the user was, and not to the next message.
-                _layer.GiveKeyboardBack();
-            }
-
             stack.Remove(_panel);
         }
     }

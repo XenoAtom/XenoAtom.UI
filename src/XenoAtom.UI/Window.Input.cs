@@ -23,15 +23,9 @@ public partial class Window
         var isFromProgram = IsEndOfProgram(input) || input.IsFromProgram;
         if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && GetModalWindow() is null)
         {
-            // The logs ask who gets the key, and leave it out when this is a secret. So the focus moves before they do, and not again after it. A handler can hide
-            // the next one too, but not without an end.
-            for (var i = 0; i < 100 && (ReleaseHidden() | FocusNeighbor()); i++)
+            // The logs ask who gets the key, and leave it out when this is a secret. So the focus moves before they do, and not again after it.
+            if (!SettleFocus())
             {
-            }
-
-            if (View is null)
-            {
-                // A handler of the lost focus has closed the window.
                 return;
             }
         }
@@ -51,6 +45,18 @@ public partial class Window
             Frames?.EndInput();
             application.Changes?.EndInput();
         }
+    }
+
+    /// <summary>Takes the keyboard away from what was hidden since the last frame, and gives it to its neighbor.</summary>
+    /// <returns>Whether the window is still open. A handler of the lost focus can close it.</returns>
+    private bool SettleFocus()
+    {
+        // A handler can hide the next one too, but not without an end.
+        for (var i = 0; i < 100 && (ReleaseHidden() | FocusNeighbor()); i++)
+        {
+        }
+
+        return View is not null;
     }
 
     /// <summary>Handles an event of the window system.</summary>
@@ -145,7 +151,7 @@ public partial class Window
     {
         if (input.Kind is not (InputEventKind.KeyDown or InputEventKind.KeyUp))
         {
-            return input.Kind == InputEventKind.PointerReleased && _press.IsOf(input) && _press.IsFromProgram;
+            return input.Kind is InputEventKind.PointerReleased or InputEventKind.PointerMoved && _press.IsOf(input) && _press.IsFromProgram;
         }
 
         var index = -1;
@@ -395,7 +401,7 @@ public partial class Window
     {
         _keysOfProgram.Clear();
         (_firstKey, _isKeyUsed) = (null, false);
-        (_press, _lastPress, PointerPosition, IsPointerResting) = (default, default, null, false);
+        (_press, _lastPress, _pointerView, PointerPosition, IsPointerResting) = (default, default, null, null, false);
         _holding?.Stop();
     }
 
