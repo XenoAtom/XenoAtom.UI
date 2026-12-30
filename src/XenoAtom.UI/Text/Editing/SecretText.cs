@@ -77,6 +77,15 @@ internal sealed class SecretText : EditorText
     /// <summary>Tells nothing.</summary>
     public override string ToString() => nameof(SecretText);
 
+    /// <summary>
+    /// Hides a message that quotes a secret, such as an error of the app. All of it goes: with only the quote hidden, the words around it would tell the secret,
+    /// which is a single letter while somebody begins to type.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="secret">The secret.</param>
+    internal static string? HideQuote(string? message, ReadOnlySpan<char> secret)
+        => !secret.IsEmpty && message.AsSpan().Contains(secret, StringComparison.OrdinalIgnoreCase) ? "•••" : message;
+
     /// <summary>Clears memory in a way that the compiler does not leave out.</summary>
     internal static void Wipe(Span<char> characters) => CryptographicOperations.ZeroMemory(System.Runtime.InteropServices.MemoryMarshal.AsBytes(characters));
 }

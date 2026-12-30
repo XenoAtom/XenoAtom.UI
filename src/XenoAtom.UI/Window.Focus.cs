@@ -115,6 +115,9 @@ public partial class Window
     private (Visual Parent, int Index)? GetFocusPlace()
         => _focusPlace is var (parent, index) && ReferenceEquals(parent.Window, this) && !IsBehindModalLayer(parent) ? (parent, Math.Min(index, parent.UntrackedChildren.Length)) : null;
 
+    /// <summary>Gets whether the visual with the keyboard has gone, so the next key goes to another one, which is not known yet.</summary>
+    internal bool IsFocusMoving => _lostFocus is not null || _focused is { IsEffectivelyVisible: false };
+
     /// <summary>
     /// Gives the keyboard to the neighbor of a visual that has gone, in the same scope: first to one after it, then to one before it. Without one nobody has it, and keys go to
     /// where it was.

@@ -111,26 +111,8 @@ public sealed partial class PasswordBox : TextField
         semantics.Value = new string('•', Editor.SeenLength);
 
         // An error of the app can quote the password. Whoever hides it elsewhere does not know it, because the value above has only bullets.
-        semantics.Error = Hide(semantics.Error);
-        semantics.Help = Hide(semantics.Help);
-    }
-
-    private string? Hide(string? text)
-    {
-        var secret = Secret.Characters;
-        if (text is null || secret.IsEmpty)
-        {
-            return text;
-        }
-
-        var bullets = new string('•', Editor.SeenLength);
-
-        for (var start = 0; text.AsSpan(start).IndexOf(secret, StringComparison.OrdinalIgnoreCase) is >= 0 and var index; start += index + bullets.Length)
-        {
-            text = string.Concat(text.AsSpan(0, start + index), bullets, text.AsSpan(start + index + secret.Length));
-        }
-
-        return text;
+        semantics.Error = SecretText.HideQuote(semantics.Error, Secret.Characters);
+        semantics.Help = SecretText.HideQuote(semantics.Help, Secret.Characters);
     }
 
     private protected override TextInputKind GetKind() => TextInputKind.Secret;
