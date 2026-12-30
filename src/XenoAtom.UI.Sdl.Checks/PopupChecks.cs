@@ -316,7 +316,7 @@ internal static class PopupChecks
         return (x + (int)Math.Round(place.X * scale), y + (int)Math.Round(place.Y * scale), new Size32((int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale)));
     }
 
-    private static Bitmap Cut(Bitmap screen, int left, int top, Size32 size)
+    internal static Bitmap Cut(Bitmap screen, int left, int top, Size32 size)
         => new(size, screen.Format, screen.Alpha, screen.Pixels[((top * screen.Stride) + (left * 4))..], screen.Stride);
 
     /// <summary>Strong colors, each at another height.</summary>

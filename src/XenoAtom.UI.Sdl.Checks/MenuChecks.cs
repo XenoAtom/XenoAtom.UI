@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -92,9 +93,13 @@ internal static class MenuChecks
         if (await PopupChecks.TakePopup(run, window, layer) is { } actual)
         {
             var expected = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = layer.Content.GetNodeRef(), Padding = 0 })).Bitmap!;
-            run.AreSame(expected, actual, "menu");
+            run.AreSame(WithoutCorners(expected), WithoutCorners(actual), "menu");
         }
     }
+
+    // Beside the round corners the screen has what lies behind the menu.
+    private static Bitmap WithoutCorners(Bitmap picture)
+        => PopupChecks.Cut(picture, 8, 8, new Size32(picture.Size.Width - 16, picture.Size.Height - 16));
 
     private static async Task IsClosed(CheckRun run, Window window)
     {
