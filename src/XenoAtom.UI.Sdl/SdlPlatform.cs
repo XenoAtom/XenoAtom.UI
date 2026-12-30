@@ -208,8 +208,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         // Before the start, and while the last one is not taken, Wait does not block anyway.
         if (Interlocked.Exchange(ref _isWoken, 1) == 0 && _isStarted)
         {
+            // Not with PushEvent: it calls the watches, and SDL holds a lock for as long as one runs. The window thread draws in a watch while the user pulls an edge, and
+            // waits for the application there, which can be the one that calls this.
             var wake = new SDL.Event { Type = _wakeEvent };
-            SDL.PushEvent(ref wake);
+            SDL.PeepEvents(ref wake, 1, SDL.EventAction.AddEvent, 0, 0);
         }
     }
 

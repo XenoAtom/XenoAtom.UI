@@ -263,6 +263,10 @@ internal static unsafe partial class SDL
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool PollEvent(out Event e);
 
+    [LibraryImport(Library, EntryPoint = "SDL_PeepEvents")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial int PeepEvents(ref Event events, int count, EventAction action, uint minType, uint maxType);
+
     [LibraryImport(Library, EntryPoint = "SDL_PushEvent")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     [return: MarshalAs(UnmanagedType.U1)]

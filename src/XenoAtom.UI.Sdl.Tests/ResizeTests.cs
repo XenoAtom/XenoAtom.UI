@@ -34,6 +34,43 @@ public sealed class ResizeTests
         }
     }
 
+    /// <summary>SDL holds a lock while it tells of an event. The application tells the window of its news meanwhile, and must not wait for this lock.</summary>
+    [TestMethod]
+    [Timeout(30_000)]
+    public void AnApplicationWithNews_DoesNotWaitForTheEndOfTheEvent()
+    {
+        Application? application = null;
+        PlayedPlatform.Run(
+            () =>
+            {
+                application = Application.Current;
+                return new Window("Test") { Width = 200, Height = 100, Content = new Button("Go") };
+            },
+            Play);
+
+        IEnumerable<Func<bool>> Play(PlayedPlatform platform)
+        {
+            platform.Platform.DrawsInEvents = true;
+            for (var i = 0; i < 10; i++)
+            {
+                using var isFree = new ManualResetEventSlim();
+                var wasFree = true;
+                platform.Presented = () =>
+                {
+                    platform.Presented = null;
+                    application!.Dispatcher.Post(isFree.Set);
+                    wasFree = isFree.Wait(TimeSpan.FromSeconds(5));
+                };
+                Assert.IsTrue(SDL.SetWindowSize(platform.Window, 210 + i, 100));
+                Assert.IsNull(platform.Presented);
+                Assert.IsTrue(wasFree, "The UI thread waits for the event that shows its picture.");
+                var frames = platform.FrameCount;
+                platform.PushWindowEvent(SDL.EventType.WindowExposed);
+                yield return () => platform.FrameCount > frames;
+            }
+        }
+    }
+
     /// <summary>The next size comes after the screen has the picture of this one. A size for which the application has no picture yet is not worth it.</summary>
     [TestMethod]
     [Timeout(30_000)]

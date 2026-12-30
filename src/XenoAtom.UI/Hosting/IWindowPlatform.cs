@@ -58,6 +58,9 @@ public interface IWindowPlatform : IDisposable
     /// <param name="mayBlock">Whether to wait. Otherwise only what is there already is handled.</param>
     void Wait(bool mayBlock);
 
-    /// <summary>Ends a <see cref="Wait"/>, the next one when none runs. Any thread can call it, also before <see cref="Start"/>.</summary>
+    /// <summary>
+    /// Ends a <see cref="Wait"/>, the next one when none runs. Any thread can call it, also before <see cref="Start"/>. It never waits for the window thread, because that one can
+    /// wait for the caller.
+    /// </summary>
     void Wake();
 }

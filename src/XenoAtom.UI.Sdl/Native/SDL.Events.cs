@@ -8,6 +8,13 @@ namespace XenoAtom.UI.Sdl;
 
 internal static unsafe partial class SDL
 {
+    public enum EventAction
+    {
+        AddEvent = 0,
+        PeekEvent = 1,
+        GetEvent = 2,
+    }
+
     public enum EventType : uint
     {
         First = 0,
