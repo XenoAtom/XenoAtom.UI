@@ -1,0 +1,27 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  TextBox "חיפוש הגדרה" = "" help "חיפוש הגדרה"
+  ScrollArea
+    Text "המחשב הזה"
+    ToggleButton "מראה" = off
+    ToggleButton "גלריה" = off
+    Text "מחשב לתרגול"
+    ToggleButton "מחשב" = on
+    ToggleButton "רשת" = off
+    ToggleButton "מסך" = off
+    ToggleButton "גיבוי" = off
+  ScrollArea
+    Text "מחשב"
+    Text "מחשב לתרגול. שום דבר אמיתי לא משתנה."
+    Text "שינויים חלים מיד"
+    TextBox "שם" = "cedar" help "מחשבים אחרים רואים את השם הזה"
+    Button "חזרה לברירת המחדל: שם" (Disabled)
+    TextBox "אזור זמן" = "" help "ריק: הזמן האוניברסלי"
+    Button "חזרה לברירת המחדל: אזור זמן" (Disabled)
+    Switch "הפעלה אחרי הפסקת חשמל" = on
+    Button "חזרה לברירת המחדל: הפעלה אחרי הפסקת חשמל" (Disabled)
+  Splitter "שינוי גודל" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

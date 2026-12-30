@@ -1,0 +1,17 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  Button "כל הדפים"
+  ScrollArea
+    Text "מחשב"
+    Text "מחשב לתרגול. שום דבר אמיתי לא משתנה."
+    Text "שינויים חלים מיד"
+    TextBox "שם" = "cedar" help "מחשבים אחרים רואים את השם הזה"
+    Button "חזרה לברירת המחדל: שם" (Disabled)
+    TextBox "אזור זמן" = "" help "ריק: הזמן האוניברסלי"
+    Button "חזרה לברירת המחדל: אזור זמן" (Disabled)
+    Switch "הפעלה אחרי הפסקת חשמל" = on
+    Button "חזרה לברירת המחדל: הפעלה אחרי הפסקת חשמל" (Disabled)

@@ -1,0 +1,10 @@
+{
+  "title": "practice.backup", "x-title": "Backup", "description": "Where a copy of the files goes.", "type": "object",
+  "properties": {
+    "server": { "title": "Server", "description": "A name or an address", "type": ["string", "null"], "x-format": "HostAndPort", "default": null },
+    "account": { "title": "Account", "description": "The account at the server", "type": ["string", "null"], "maxLength": 32, "default": null },
+    "password": { "title": "Password", "type": ["string", "null"], "minLength": 8, "maxLength": 128, "default": null, "writeOnly": true, "x-secret": true, "x-belongs-to": ["server", "account"] },
+    "keepDays": { "title": "Keep for", "type": "integer", "format": "int32", "minimum": 1, "maximum": 3650, "x-unit": "days", "default": 30 }
+  },
+  "x-risk": "None"
+}

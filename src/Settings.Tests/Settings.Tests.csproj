@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of the sample Settings. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Settings.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A test that fails leaves a record there, and CI keeps it. -->
+    <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.RecordFolder" Value="TestRecords" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="Verify" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+    <Compile Include="..\XenoAtom.UI.Tests\Snapshots.cs" Link="Snapshots.cs" />
+    <!-- The font of the framework has no Hebrew. With this one, the pictures are the same on each computer. -->
+    <EmbeddedResource Include="..\XenoAtom.UI.Tests\Fonts\NotoSansHebrew.ttf" LogicalName="NotoSansHebrew.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\Settings\Settings.Views\Settings.Views.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
