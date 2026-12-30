@@ -18,31 +18,6 @@ namespace Settings.Tests;
 public class ChoiceTests
 {
     [TestMethod]
-    public void InANarrowWindow_NoWordBreaks()
-    {
-        using var bench = new ViewBench("look", new SizeF64(900, 640));
-        var app = bench.App;
-        Assert.IsTrue(app.Exists(Role.RadioGroup, "Skin"));
-        app.Resize(new SizeF64(360, 640));
-        app.FinishMotion();
-        var skin = app.Find(Role.ComboBox, "Skin");
-        Assert.AreEqual("Timbre", skin.Value);
-        Assert.IsFalse(app.Exists(Role.RadioGroup, "Skin"));
-
-        // The keyboard and the pointer work in it as in the other one.
-        skin.Focus();
-        app.PressKey(Key.Enter);
-        app.FinishMotion();
-        app.PressKey(Key.Down);
-        app.PressKey(Key.Enter);
-        app.FinishMotion();
-        Assert.AreEqual("Draft", skin.Value);
-        app.Resize(new SizeF64(900, 640));
-        app.FinishMotion();
-        Assert.IsTrue(app.Exists(Role.RadioGroup, "Skin"));
-    }
-
-    [TestMethod]
     public void Schema_CanAskForAList()
     {
         const string schema = """

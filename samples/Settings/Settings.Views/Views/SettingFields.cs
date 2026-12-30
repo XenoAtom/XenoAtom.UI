@@ -24,9 +24,6 @@ internal sealed class SettingFields
     private const int MaxSegments = 3;
     private const int MaxRadioButtons = 5;
 
-    // In units with texts of 100 %. In a window with less, the words of segments would break.
-    private const double RoomForSegments = 400;
-
     /// <summary>Creates the field of a setting.</summary>
     /// <param name="setting">The setting.</param>
     /// <returns>The field, or a group for a setting with entries.</returns>
@@ -154,10 +151,7 @@ internal sealed class SettingFields
             return new RadioGroup<string?>(SettingBinding.Choice(setting), buttons) { Spacing = 8 }.OnChosen(_ => setting.Group.Commit());
         }
 
-        If choice = null!;
-        return choice = new If(() => choice.Window!.Size.Width >= RoomForSegments * SettingsView.TextScale,
-            () => new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => setting.Group.Commit()),
-            CreateSelect);
+        return new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => setting.Group.Commit());
 
         Select<string?> CreateSelect()
         {

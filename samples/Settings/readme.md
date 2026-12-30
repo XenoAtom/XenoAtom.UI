@@ -34,7 +34,7 @@ A group is a JSON Schema whose `title` is its name, such as `practice.network`, 
 | `boolean` | `Switch` |
 | `integer`, `number` | `NumberBox`, or a `Slider` with `"x-editor": "slider"`, a `minimum` and a `maximum` |
 | `string` | `TextBox` |
-| `string` with `enum` | `SegmentedControl` for two or three choices, `RadioGroup` when the choices have descriptions, and otherwise, in a narrow window or with `"x-editor": "select"`, a `Select` |
+| `string` with `enum` | `SegmentedControl` for two or three choices, `RadioGroup` when the choices have descriptions, and otherwise, or with `"x-editor": "select"`, a `Select` |
 | `string` with `x-secret` | `PasswordBox` |
 | `array` of one of these, but of no `boolean` | A row for each value, with buttons for its place |
 | `object` with `additionalProperties` | A group of fields for each entry |
