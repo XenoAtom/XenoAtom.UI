@@ -14,7 +14,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private readonly SdlPlatform _platform;
     private readonly nint _handle;
     private readonly WindowSurface _surface;
+    private WindowRequest _request;
     private WindowMetrics _metrics;
+
+    // The units in one step of the coordinates of SDL, for which the size and its limits were set.
+    private double _units;
     private bool _isShown;
     private bool _isExposed;
     private bool _isDisposed;
@@ -71,6 +75,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 SDL.SetWindowSize(_handle, size.Width, size.Height);
             }
 
+            _request = request;
             StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
@@ -87,6 +92,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _firstState = request.State;
             _state = GetSizeState();
             _interval = GetInterval();
+            _units = UnitsPerPoint;
             _metrics = GetMetrics();
             StartPlacement(request, placement);
             _surface = platform.Surfaces.Create(_handle, isTransparent: false);
@@ -136,6 +142,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
+        _request = request;
         SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
         SetLimits(request);
         SetIcon(request.Icon);
@@ -412,12 +419,34 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void UpdateMetrics()
     {
+        var units = UnitsPerPoint;
+        if (units != _units && !IsPopup)
+        {
+            // Another display, or another setting of the user. SDL keeps a size only where its coordinates are points, and on Windows by itself.
+            _units = units;
+            SetLimits(_request);
+            if ((_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
+                && FindSizeToKeep(_metrics.Size, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default) is var (width, height))
+            {
+                SDL.SetWindowSize(_handle, width, height);
+            }
+        }
+
         var metrics = GetMetrics();
         if (metrics != _metrics && metrics.Pixels is { Width: > 0, Height: > 0 })
         {
             _metrics = metrics;
             Sink.Resized(metrics);
         }
+    }
+
+    /// <summary>Finds the size in the coordinates of SDL with which a window keeps its size in units, or <see langword="null"/> when it has it.</summary>
+    internal static (int Width, int Height)? FindSizeToKeep(SizeF64 size, double units, (int Width, int Height) points)
+    {
+        var wanted = (Width: (int)Math.Round(size.Width / units), Height: (int)Math.Round(size.Height / units));
+
+        // The system rounds in its own way.
+        return Math.Abs(wanted.Width - points.Width) > 1 || Math.Abs(wanted.Height - points.Height) > 1 ? wanted : null;
     }
 
     private WindowMetrics GetMetrics()

@@ -19,6 +19,8 @@ internal static class WindowChecks
         ("pointer", TakesThePointer),
         ("keys", TakesKeysAndText),
         ("size", FollowsItsSize),
+        ("scale", KeepsItsSizeWithAnotherScale),
+        ("content", IsAsLargeAsItsContent),
         ("states", ChangesItsState),
         ("windows", OpensSeveral),
     ];
@@ -117,6 +119,41 @@ internal static class WindowChecks
             await run.Settle();
             await run.ShowsItsScene(window);
         });
+
+    private static void KeepsItsSizeWithAnotherScale(CheckOptions options)
+    {
+        var clicks = 0;
+        var button = new Button("Go").Click(() => clicks++);
+        CheckRun.Start(options, () => new Window("Scale") { Width = 320, Height = 160, MinSize = new SizeF64(300, 150), Content = new VStack(button).Padding(60) }, async (run, window) =>
+        {
+            foreach (var scale in new[] { 1.25, 2, 1 })
+            {
+                run.User.SetScale(scale);
+                await run.Until(() => window.Scale == scale, $"{scale}");
+                await run.Until(() => window.Size == new SizeF64(320, 160), $"{scale}: {window.Size}");
+                await run.ShowsItsScene(window);
+                var before = clicks;
+                run.User.Click(button);
+                await run.Until(() => clicks == before + 1);
+            }
+        });
+    }
+
+    private static void IsAsLargeAsItsContent(CheckOptions options)
+    {
+        var text = new State<string>("one");
+        CheckRun.Start(options, () => new Window("Content") { SizeToContent = true, Content = new VStack(new TextBlock(() => text.Value), new Button("Go")).Padding(40) }, async (run, window) =>
+        {
+            var first = window.Size;
+            await run.ShowsItsScene(window);
+            text.Value = "a text that needs much more room than the one before";
+            await run.Until(() => window.Size.Width > first.Width);
+            await run.ShowsItsScene(window);
+            text.Value = "one";
+            await run.Until(() => window.Size == first);
+            await run.ShowsItsScene(window);
+        });
+    }
 
     private static void ChangesItsState(CheckOptions options)
     {

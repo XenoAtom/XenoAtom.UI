@@ -14,7 +14,6 @@ namespace XenoAtom.UI.Sdl;
 internal sealed partial class SdlWindow
 {
     private SdlWindow? _owner;
-    private WindowRequest _request;
     private bool _isTransparent;
     private PointF64 _placeInOwner;
 

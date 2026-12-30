@@ -75,6 +75,39 @@ public sealed class FrameTests
     }
 
     [TestMethod]
+    public void DrawNow_IsNeverInsideOfItself()
+    {
+        using var test = Start();
+        var frames = test.Window.Frames.Count;
+        var isIn = false;
+        test.Window.Presenting = () =>
+        {
+            Assert.IsFalse(isIn);
+            isIn = true;
+
+            // The user goes on to drag while the driver shows a frame.
+            if (test.Window.Frames.Count == frames)
+            {
+                test.Window.Resize(320, 200);
+                test.Window.Sink.DrawNow();
+            }
+
+            isIn = false;
+        };
+        test.Window.Resize(300, 200);
+        test.Window.Sink.DrawNow();
+        Assert.HasCount(frames + 1, test.Window.Frames);
+        Assert.AreEqual(new SizeF64(300, 200), test.Window.Frames[^1].Metrics.Size);
+
+        // The size that came meanwhile is not lost.
+        test.Turn();
+        Assert.AreEqual(new SizeF64(320, 200), test.Window.Frames[^1].Metrics.Size);
+        frames = test.Window.Frames.Count;
+        TurnTwice(test);
+        Assert.HasCount(frames, test.Window.Frames);
+    }
+
+    [TestMethod]
     public void HiddenBeforeTheFrame_AsksAgainWhenItIsSeen()
     {
         using var test = Start();

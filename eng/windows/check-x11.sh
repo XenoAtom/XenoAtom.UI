@@ -19,5 +19,8 @@ openbox --sm-disable > /dev/null 2>&1 &
 until_works "The window manager" wmctrl -m
 picom --backend xrender > /dev/null 2>&1 &
 until_works "The compositor" sh -c 'xprop -root | grep -q _NET_WM_CM_S0 || xdotool search --name picom'
+export CHECK_SETTINGS=$XDG_RUNTIME_DIR/xsettings
+echo "Xft/DPI 98304" > "$CHECK_SETTINGS"
+xsettingsd -c "$CHECK_SETTINGS" > /dev/null 2>&1 &
 hsetroot -solid '#ffffff' > /dev/null
 "$@"

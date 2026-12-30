@@ -74,6 +74,9 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Gets whether a program can bring back its window from the task bar. With Wayland only the user can.</summary>
     public virtual bool CanRestore => true;
 
+    /// <summary>Changes how large the desktop shows everything.</summary>
+    public virtual void SetScale(double scale) => throw new CheckSkippedException("No program changes the scale of this desktop.");
+
     protected nint GetHandle(Window window) => run.Platform.Get(window).Inner.NativeWindow;
 
     /// <summary>Runs a program and gets what it writes.</summary>

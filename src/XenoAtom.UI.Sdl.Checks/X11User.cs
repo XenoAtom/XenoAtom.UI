@@ -33,6 +33,18 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     public override void Resize(Window window, SizeF64 size)
         => Execute("xdotool", "windowsize", GetId(window), Text(Math.Round(size.Width * window.Scale)), Text(Math.Round(size.Height * window.Scale)));
 
+    // xsettingsd gives its file to all programs, as the settings of a desktop do. The unit is 1/1024 of a dot per inch.
+    public override void SetScale(double scale)
+    {
+        if (Environment.GetEnvironmentVariable("CHECK_SETTINGS") is not { } file)
+        {
+            throw new CheckSkippedException("CHECK_SETTINGS does not name the file of xsettingsd.");
+        }
+
+        File.WriteAllText(file, $"Xft/DPI {Text(Math.Round(scale * 96 * 1024))}\n");
+        Execute("pkill", "-HUP", "-f", $"xsettingsd -c {file}");
+    }
+
     // As the button of the window manager does it.
     public override void Close(Window window) => Execute("wmctrl", "-i", "-c", GetId(window));
 
