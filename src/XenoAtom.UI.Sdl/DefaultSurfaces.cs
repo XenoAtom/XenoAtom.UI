@@ -125,6 +125,15 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         // The count of the renderer before this one stays.
         public override long FrameCount => _earlierFrames + _inner.FrameCount;
 
+        public override TimeSpan LastWait => _inner.LastWait;
+
+        public override bool TryReadShown(out long frame, out TimeSpan age)
+        {
+            var isRead = _inner.TryReadShown(out frame, out age);
+            frame += _earlierFrames;
+            return isRead;
+        }
+
         public override bool IsUrgent
         {
             get => _inner.IsUrgent;

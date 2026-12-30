@@ -58,6 +58,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     // The messages that were taken together with the one that runs now.
     private int _remaining;
+
+    // The windows whose input the turn that runs has handled.
+    private UnsafeList<WindowView> _answered = new();
     private ITimer? _watch;
 
     // The updates of live values that wait for the next frame, when the last ones ran, and what wakes the loop when no frame comes.
@@ -193,15 +196,6 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
-    /// <summary>
-    /// Gets or sets the window that waits for the answer to an input. It hears of the end of the turn, because not each input changes something. Only the window thread writes it.
-    /// </summary>
-    public WindowView? Awaiting
-    {
-        get => Volatile.Read(ref field);
-        set => Volatile.Write(ref field, value);
-    }
-
     /// <summary>Gets whether the application has not answered yet all that was posted before this call.</summary>
     public bool IsBusy => HasMessages || _isInTurn;
 
@@ -217,7 +211,14 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         finally
         {
             _isInTurn = false;
-            Awaiting?.OnAnswered();
+
+            // A window can wait for the answer, and not each input makes a scene.
+            for (var i = 0; i < _answered.Count; i++)
+            {
+                _answered[i].OnAnswered();
+            }
+
+            _answered.Clear();
         }
     }
 
@@ -599,6 +600,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             if (_handled[_next] is { InputNumber: > 0 and var number } message)
             {
                 message.View.OnHandled(number);
+                if (_answered.Count == 0 || !ReferenceEquals(_answered[_answered.Count - 1], message.View))
+                {
+                    _answered.Add(message.View);
+                }
             }
         }
 
