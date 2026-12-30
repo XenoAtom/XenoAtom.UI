@@ -85,8 +85,18 @@ internal sealed class WindowMotions(Window window)
         }
     }
 
-    /// <summary>Takes the place of another window. The numbers of its motions are still known on the window thread.</summary>
-    public void GoOnFrom(WindowMotions other) => (_batch, Scene, _metricsVersion) = (other._batch + 1, other.Scene, other._metricsVersion);
+    /// <summary>
+    /// Takes the place of another window. The numbers of its motions are still known on the window thread, and the clock there goes on, also when the first
+    /// frame of this window is not shown.
+    /// </summary>
+    public void GoOnFrom(WindowMotions other)
+    {
+        (_batch, Scene, _metricsVersion) = (other._batch + 1, other.Scene, other._metricsVersion);
+        lock (other._lock)
+        {
+            _shared.CopyFrom(other._shared);
+        }
+    }
 
     /// <summary>Called on the UI thread when everything of the app is in the scene.</summary>
     public void EndScene(Scene scene) => (IsComposing, LastScene) = (false, scene);

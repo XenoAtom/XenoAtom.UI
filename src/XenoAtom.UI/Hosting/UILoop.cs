@@ -38,6 +38,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     // Since when the first message waits, whether a timer looks after it, and whether the window thread has said that the application hangs.
     private long _waitingSince;
+    private WeakReference<Window>? _firstWindow;
 
     // The messages that were taken together with the one that runs now.
     private int _remaining;
@@ -58,8 +59,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Gets what creates the first window.</summary>
     public Func<Window> Create => _create;
 
-    /// <summary>Gets or sets the first window. It can be closed.</summary>
-    public Window? FirstWindow { get; set; }
+    /// <summary>Gets or sets the first window. It can be closed, and then this alone does not keep it in memory.</summary>
+    public Window? FirstWindow
+    {
+        get => _firstWindow?.TryGetTarget(out var window) == true ? window : null;
+        set => _firstWindow = value is null ? null : new WeakReference<Window>(value);
+    }
 
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
@@ -142,8 +147,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     {
         Start();
         Application = new Application(this, _windows);
-        FirstWindow = _create() ?? throw new InvalidOperationException("The application has created no window.");
-        Application.Show(FirstWindow);
+        var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
+        FirstWindow = window;
+        Application.Show(window);
         if (MetadataUpdater.IsSupported)
         {
             // Only during development. Otherwise the compiler leaves it out.

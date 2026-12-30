@@ -79,25 +79,43 @@ internal static class HotReload
         var next = loop.FirstWindow;
         try
         {
-            if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
+            try
             {
-                next.SetFocus(same);
+                MoveOverlay(application, old, next);
+                if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
+                {
+                    next.SetFocus(same);
+                }
             }
-
-            // Before the old one goes, so that the numbers go on.
-            if (old.Overlay is StatisticsOverlay overlay)
+            finally
             {
-                AppInspector.Get(application).ShowOverlay(next, overlay.Content);
+                old.Leave();
             }
-
-            old.Leave();
         }
         catch (Exception exception)
         {
             Report("The new window is there, but the old one has failed while it went.", exception);
         }
 
+        if (next.HasToClose)
+        {
+            application.Remove(next);
+        }
+
         return true;
+    }
+
+    private static void MoveOverlay(Application application, Window old, Window next)
+    {
+        if (old.Overlay is StatisticsOverlay overlay)
+        {
+            // Somebody listens all the time, so the numbers go on.
+            var inspector = AppInspector.Get(application);
+            using var listening = inspector.Frames.Listen();
+            var content = overlay.Content;
+            inspector.HideOverlay(old);
+            inspector.ShowOverlay(next, content);
+        }
     }
 
     /// <summary>Finds the visual that has the place of another one: the one with its <see cref="Visual.Id"/>, else the one at the same place in the tree.</summary>

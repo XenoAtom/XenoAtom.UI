@@ -59,6 +59,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isTickWanted;
     private Action? _wantTick;
 
+    private volatile Window _window = window;
+
     // Wakes this thread for something that changes at a known time, such as a caret that blinks. Between this it sleeps.
     private readonly Lock _pulseLock = new();
     private ITimer? _pulseTimer;
@@ -75,8 +77,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Gets or sets the window of the app. Hot reload puts another one into its place, on the UI thread.</summary>
     public Window Window
     {
-        get => window;
-        set => window = value;
+        get => _window;
+        set => _window = value;
     }
 
     /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
@@ -135,7 +137,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 }
                 else
                 {
-                    window.FailToOpen(this, exception);
+                    _window.FailToOpen(this, exception);
                 }
             });
             return;
@@ -255,7 +257,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void FrameShown(long frameId, in FrameTiming timing)
     {
         FrameWasShown?.Invoke(frameId, timing);
-        if (window.Frames is { } frames && ReferenceEquals(frames.View, this))
+        if (_window.Frames is { } frames && ReferenceEquals(frames.View, this))
         {
             frames.Shown(frameId, timing.Time);
         }
@@ -337,8 +339,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
 
+            // Another one can come into its place while this frame is drawn. It is still a frame of this one.
+            var current = _window;
+
             // A window that was opened again has another view, and this one writes nothing into its log. A popup has no log.
-            var frames = window.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
+            var frames = current.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
             var hasMoved = IsMoving;
@@ -369,12 +374,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
-                window.Motions.Share(_clock);
+                current.Motions.Share(_clock);
             }
             else
             {
                 // Nobody has seen it, so nothing has started with it.
-                window.Motions.Restore(_clock);
+                current.Motions.Restore(_clock);
             }
 
             WaitForPulse(scene.NextPulse);

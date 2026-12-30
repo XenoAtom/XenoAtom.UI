@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Hosting;
+
 namespace XenoAtom.UI;
 
 public partial class Window
@@ -19,6 +21,8 @@ public partial class Window
         SceneNumber = old.SceneNumber;
         Motions.GoOnFrom(old.Motions);
         Frames = old.Frames;
+
+        // What the system knows. The new window tells it what is different.
         _request = old._request;
         (_wantedState, _isHidden) = (old._wantedState, old._isHidden);
         ShownState = old.Bind.ShownState.Peek();
@@ -28,11 +32,12 @@ public partial class Window
         Open(old.Application!, view);
         try
         {
-            if (view.MetricsVersion != 0)
-            {
-                Resize(view.Metrics);
-                Queue.Flush();
-            }
+            // What fails in the first frame of a window has to fail here. The system tells the size of a window some time after it has opened.
+            _ = GetNewRequest();
+            Resize(view.MetricsVersion != 0 ? view.Metrics : new WindowMetrics(_request.Size, default, 1));
+            Frames?.BeginUpdate();
+            _begun = Frames;
+            Queue.Flush();
         }
         catch
         {
@@ -44,5 +49,5 @@ public partial class Window
     }
 
     /// <summary>Gives this window to another owner, which has the place of the one before.</summary>
-    internal void ChangeOwner(Window owner) => _owner = owner;
+    internal void ChangeOwner(Window? owner) => _owner = owner;
 }

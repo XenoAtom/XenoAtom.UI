@@ -23,6 +23,9 @@ public sealed partial class Window : Visual
     private RunQueue? _queue;
     private WindowRequest _request;
     private bool _isSceneInvalid;
+
+    // Who counts the first layout already, when this window has come into the place of another one.
+    private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
     private volatile WindowFrameRecorder? _frames;
@@ -165,11 +168,17 @@ public sealed partial class Window : Visual
     {
         _groups?.Dispose();
         _requestRun?.Dispose();
-        (_groups, _requestRun) = (null, null);
+        (_groups, _requestRun, _begun) = (null, null, null);
         try
         {
-            Detach();
-            ForgetLost();
+            try
+            {
+                Detach();
+            }
+            finally
+            {
+                ForgetLost();
+            }
         }
         finally
         {
@@ -229,7 +238,12 @@ public sealed partial class Window : Visual
     private void Update()
     {
         var frames = Frames;
-        frames?.BeginUpdate();
+        if (!ReferenceEquals(frames, _begun))
+        {
+            frames?.BeginUpdate();
+        }
+
+        _begun = null;
         Application!.Changes?.BeginUpdate();
         ReleaseHidden();
         _isInFrame = true;

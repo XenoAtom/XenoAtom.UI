@@ -168,6 +168,12 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void OnRecorded(Visual root)
     {
+        if (!ReferenceEquals(root.Window, _window))
+        {
+            // Hot reload tries another window with the same log.
+            return;
+        }
+
         if (_startsAgain)
         {
             _redraws.Clear();
