@@ -22,7 +22,7 @@ namespace XenoAtom.UI;
 /// </para>
 /// <para>
 /// It does not notice a picture that has no name, what the application draws over the question, a color that nobody can read, and a part of a text
-/// that is cut off.
+/// that is cut off. The content is compared before each answer, so an event that changes the question and also answers it counts for the question before.
 /// </para>
 /// </remarks>
 public sealed class SeenWatch : IDisposable
@@ -111,6 +111,9 @@ public sealed class SeenWatch : IDisposable
         _shown.Clear();
     }
 
+    /// <summary>Gets whether this is still what the user could see. Without any content there is nothing to compare.</summary>
+    internal bool IsContent(List<SeenPart> content, bool canBeSeen) => _scene == 0 || (_canBeSeen == canBeSeen && _content.SequenceEqual(content));
+
     /// <summary>The window thread gets a new scene.</summary>
     /// <param name="scene">Its number.</param>
     /// <param name="content">What it says.</param>
@@ -119,7 +122,7 @@ public sealed class SeenWatch : IDisposable
     /// <returns>Whether it has another content, so that somebody has to say when it is seen.</returns>
     internal bool OnScene(long scene, List<SeenPart> content, bool canBeSeen, WindowView view)
     {
-        if (_scene != 0 && _canBeSeen == canBeSeen && _content.SequenceEqual(content))
+        if (_scene != 0 && IsContent(content, canBeSeen))
         {
             return false;
         }

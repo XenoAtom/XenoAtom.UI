@@ -164,19 +164,20 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (request.SizeToContent)
         {
             var units = UnitsPerPoint;
+            SDL.GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
             SDL.GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
-            var size = (Width: Convert(request.Size.Width, maxWidth), Height: Convert(request.Size.Height, maxHeight));
+            var size = (Width: Convert(request.Size.Width, minWidth, maxWidth), Height: Convert(request.Size.Height, minHeight, maxHeight));
             SDL.SetWindowSize(_handle, size.Width, size.Height);
             _normalSize = request.Size;
-            if (!_isShown)
+            if (!_isShown && _firstSize != size)
             {
                 (_firstSize, _firstSizeEnd) = (size, Now + s_sizePatience);
             }
 
             UpdateMetrics();
 
-            // SDL would make it smaller, and its answer would never be what was asked for.
-            int Convert(double length, int max) => Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue);
+            // SDL would limit it, and its answer would never be what was asked for.
+            int Convert(double length, int min, int max) => Math.Max(Math.Max(1, min), Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue));
         }
     }
 
@@ -302,10 +303,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
         // With Wayland, a window that is covered can still need one frame after it has got another size.
         var flags = SDL.GetWindowFlags(_handle);
         var isCovered = (flags & SDL.WindowFlags.Occluded) != 0 && !_isExposed;
-        _isExposed = false;
-        return isCovered || (flags & (SDL.WindowFlags.Minimized | SDL.WindowFlags.Hidden)) != 0
+        var result = isCovered || (flags & (SDL.WindowFlags.Minimized | SDL.WindowFlags.Hidden)) != 0
             ? PresentResult.Hidden
             : CheckTransparency(_surface.Present(frame, GetMetrics()));
+
+        // Until the frame is there, it is still needed.
+        _isExposed &= result is PresentResult.Again or PresentResult.Later;
+        return result;
     }
 
     /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
@@ -507,7 +511,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (_restoresSize && isNormal)
         {
             _restoresSize = false;
-            if (FindSizeToKeep(_normalSize, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default) is var (width, height))
+            var isOfContent = _request.SizeToContent && Math.Abs(_normalSize.Width - _request.Size.Width) < 1 && Math.Abs(_normalSize.Height - _request.Size.Height) < 1;
+            if (FindSizeToKeep(isOfContent ? _request.Size : _normalSize, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default, isOfContent) is var (width, height))
             {
                 SDL.SetWindowSize(_handle, width, height);
                 _awaitsSize = true;
@@ -528,8 +533,19 @@ internal sealed partial class SdlWindow : IPlatformWindow
     }
 
     /// <summary>Finds the size in the coordinates of SDL with which a window keeps its size in units, or <see langword="null"/> when it has it.</summary>
-    internal static (int Width, int Height)? FindSizeToKeep(SizeF64 size, double units, (int Width, int Height) points)
+    /// <param name="size">The size in units.</param>
+    /// <param name="units">The units in one step of the coordinates.</param>
+    /// <param name="points">The size that it has.</param>
+    /// <param name="isOfContent">Whether it is the size of the content, which needs all of it.</param>
+    internal static (int Width, int Height)? FindSizeToKeep(SizeF64 size, double units, (int Width, int Height) points, bool isOfContent)
     {
+        if (isOfContent)
+        {
+            // A text that has less than its width gets another line.
+            var needed = (Width: (int)Math.Ceiling((size.Width / units) - .001), Height: (int)Math.Ceiling((size.Height / units) - .001));
+            return needed.Width > points.Width || needed.Height > points.Height || points.Width > needed.Width + 1 || points.Height > needed.Height + 1 ? needed : null;
+        }
+
         var wanted = (Width: (int)Math.Round(size.Width / units), Height: (int)Math.Round(size.Height / units));
 
         // The system rounds in its own way.

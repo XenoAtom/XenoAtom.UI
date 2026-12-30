@@ -321,6 +321,7 @@ public partial class Window
         _layers.Remove(layer);
         InvalidateGroups();
         InvalidateScene();
+        WatchState();
     }
 
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
