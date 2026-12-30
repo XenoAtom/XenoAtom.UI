@@ -5,7 +5,7 @@
 namespace XenoAtom.UI;
 
 /// <summary>Where a visual stands in a place that is wider.</summary>
-public enum HorizontalAlignment
+public enum HorizontalAlignment : byte
 {
     /// <summary>What the visual around prefers. This is the default: a button centers its content, most others put it at the start.</summary>
     Auto,

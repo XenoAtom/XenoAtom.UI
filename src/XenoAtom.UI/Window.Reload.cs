@@ -1,0 +1,47 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI;
+
+public partial class Window
+{
+    /// <summary>
+    /// Comes into the place of a window that is open, with its size, its state and its side on the window thread. The other one is open too, until
+    /// somebody calls its <see cref="Leave"/>.
+    /// </summary>
+    /// <remarks>It is laid out and recorded at once. When something of this fails, this window is closed, and the other one is as before.</remarks>
+    internal void OpenInPlaceOf(Window old)
+    {
+        var view = old.View!;
+
+        // The window thread knows the numbers of the scenes and of what moves.
+        SceneNumber = old.SceneNumber;
+        Motions.GoOnFrom(old.Motions);
+        Frames = old.Frames;
+        _request = old._request;
+        (_wantedState, _isHidden) = (old._wantedState, old._isHidden);
+        ShownState = old.Bind.ShownState.Peek();
+        PointerPosition = old.PointerPosition;
+        IsFocusVisible = old.IsFocusVisible;
+        Open(old.Application!, view);
+        try
+        {
+            if (view.MetricsVersion != 0)
+            {
+                Resize(view.Metrics);
+                Queue.Flush();
+            }
+        }
+        catch
+        {
+            Leave();
+            throw;
+        }
+
+        InvalidateScene();
+    }
+
+    /// <summary>Gives this window to another owner, which has the place of the one before.</summary>
+    internal void ChangeOwner(Window owner) => _owner = owner;
+}

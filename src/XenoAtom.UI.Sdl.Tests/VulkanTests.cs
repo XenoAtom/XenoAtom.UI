@@ -180,6 +180,16 @@ public sealed class VulkanTests
             File.SetLastWriteTimeUtc(file, time);
             Run(file);
             Assert.AreNotEqual(time, File.GetLastWriteTimeUtc(file));
+
+            // Any bytes, and none.
+            foreach (var length in new[] { 0, 1, 31, 32, 100, 100_000 })
+            {
+                var bytes = new byte[length];
+                new Random(length).NextBytes(bytes);
+                File.WriteAllBytes(file, bytes);
+                Run(file);
+                Assert.IsGreaterThan(data.Length * 9 / 10, (int)new FileInfo(file).Length);
+            }
             Assert.HasCount(1, Directory.GetFiles(Path.GetDirectoryName(file)!), "No temporary file is left.");
 
             // The path is a folder, and then below a file.

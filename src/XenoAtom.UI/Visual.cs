@@ -73,6 +73,9 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets the visual in which this one has its place, or <see langword="null"/> for a window and a layer, which fill the window.</summary>
     internal Visual? PlaceParent => this is Layer ? null : Parent;
 
+    /// <summary>Gets whether this visual always has pictures of its own, because they go to a window of their own.</summary>
+    internal virtual bool StartsPictures => PlaceParent is null;
+
     /// <summary>Gets the number of visuals around this one.</summary>
     internal int Depth { get; private set; }
 
@@ -88,7 +91,7 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Gets whether <see cref="Group"/> starts at this visual.</summary>
     internal bool StartsGroup => Group is not null && ReferenceEquals(Group.Root, this);
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Children)]
     private partial int ChildrenVersion { get; set; }
 
     /// <summary>Makes a <see cref="TextBlock"/> of a text, so that a text can stand where a visual is expected.</summary>
@@ -479,7 +482,7 @@ public abstract partial class Visual : DispatcherObject
 
         Group = null;
         EndBuild();
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             measure.Dispose();
         }
@@ -525,7 +528,7 @@ public abstract partial class Visual : DispatcherObject
     private void SetScope(StyleScope scope)
     {
         Scope = scope;
-        foreach (var measure in _measures.AsSpan())
+        foreach (var measure in _measures)
         {
             measure.Invalidate();
         }

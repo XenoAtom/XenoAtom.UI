@@ -28,7 +28,7 @@ Application.Run(Desktop.Vulkan, static () =>
 
 A project needs the package `XenoAtom.UI.Sdl` and `net11.0`. With `ImplicitUsings`, `XenoAtom.Reactive` is a global using, so `State<T>`, `Computed<T>` and `[Bindable]` need no `using`.
 
-The [samples](../samples) are complete projects: `Counter` is this app, and `Looks` shows one window with six [looks](looks.md).
+The [samples](../samples) are complete projects: `Counter` is this app, `Looks` shows one window with six [looks](looks.md), and `Windows` opens each kind of [window](window-systems.md).
 
 ## Values
 
@@ -46,7 +46,7 @@ var d = new Button("Save").IsEnabled(() => !isLocked.Value); // follows a functi
 
 A method with the name of a property sets it and returns the visual, so a tree is one expression. A source generator writes these methods, also for [controls of your own](controls.md).
 
-A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, so a text that changes all the time creates no strings.
+A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, and from the second change on so do its lines and glyphs. A text that changes all the time allocates nothing.
 
 A function reads values and does not write them. The [documentation of XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive/blob/main/doc/readme.md) describes the values, the bindings and the rules.
 
@@ -113,7 +113,8 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 
 - `Track.Auto` is as large as what is in it, `Track.Fixed(80)` has a length, and `Track.Share(2)` takes twice as much of the rest as `Track.Share(1)`. `Min` and `Max` limit each of them.
 - Rows and columns that you do not declare are `Auto`.
-- A visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
+- The first lines of all texts in a row stand on one line, also those in buttons, as in an `HStack`.
+- Otherwise a visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
 - `Cell` with a visual that is in the grid already moves it.
 
 `DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
@@ -178,3 +179,30 @@ public sealed partial class ServiceRow : Component
 ```
 
 `Build` runs once, when the component comes into a window for the first time.
+
+## Change the code while the app runs
+
+With `dotnet watch`, or in a debugger with hot reload, the window shows new code as soon as you save the file:
+
+```sh
+dotnet watch --non-interactive
+```
+
+The app runs the function that creates its first window again. The new content takes the place of the old one in the same window of the system, which keeps its size and its place.
+
+- **State that must stay belongs outside of this function**, such as in a field of a class. What the function creates starts again:
+
+  ```csharp
+  var count = new State<int>(0);
+  Application.Run(Desktop.Vulkan, () => new Window("Counter")
+  {
+      Content = new TextBlock(() => $"Clicked {count.Value} times"),
+  });
+  ```
+
+- **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree.
+- **When the new code fails**, the window stays as it was, and the error is in the console. Save again when it is right.
+- **What the function does beside the window is done again**, such as `Application.Current.Failed += …` or another window that it opens.
+- **Other windows** show the new code when they open again.
+
+An app that you publish contains nothing of this.

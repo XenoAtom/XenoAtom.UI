@@ -59,7 +59,7 @@ public sealed partial class Window : Visual
     public bool IsActive => (State & WindowState.Active) != 0;
 
     /// <summary>Gets the pixels of the display in one unit.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Scale)]
     public partial double Scale { get; private set; }
 
     /// <summary>Gets the application, while the window is open.</summary>
@@ -122,6 +122,13 @@ public sealed partial class Window : Visual
         return new SizeHints(size);
     }
 
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        MeasureContent(context);
+        base.OnArrange(context);
+    }
+
     internal void Open(Application application, WindowView view)
     {
         Application = application;
@@ -177,6 +184,7 @@ public sealed partial class Window : Visual
     {
         Scale = metrics.Scale;
         Size = metrics.Size;
+        SystemButtons = metrics.SystemButtons;
         foreach (var layer in _layers)
         {
             layer.Size = metrics.Size;
@@ -238,6 +246,11 @@ public sealed partial class Window : Visual
             {
                 Queue.Flush();
             }
+
+            if (UpdatePopups())
+            {
+                Queue.Flush();
+            }
         }
         finally
         {
@@ -245,7 +258,11 @@ public sealed partial class Window : Visual
         }
 
         frames?.EndUpdate();
-        Publish();
+        if (FitContent())
+        {
+            Publish();
+        }
+
         Motions.IsUnseen = _isHidden;
     }
 
@@ -262,11 +279,16 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
-        Motions.BeginScene(view.MetricsVersion);
+        Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
         Motions.EndScene(scene);
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.MakeScene(SceneNumber);
+            }
+
             Application!.SceneIsMade?.Invoke(this, scene);
         }
 
@@ -274,6 +296,11 @@ public sealed partial class Window : Visual
         view.Publish();
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.PublishScene();
+            }
+
             Frames?.Published(SceneNumber);
             Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();

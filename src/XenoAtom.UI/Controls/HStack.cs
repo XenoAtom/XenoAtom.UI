@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -17,7 +18,7 @@ public sealed partial class HStack : Panel
     }
 
     /// <summary>Gets or sets the distance between two visuals.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double Spacing { get; set; }
 
     /// <inheritdoc/>

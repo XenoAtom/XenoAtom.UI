@@ -129,7 +129,7 @@ public partial class Visual
             return new RectF64(GetPositionInWindow(), Size);
         }
 
-        motions.Refresh();
+        motions.LookAt(this);
         var bounds = new RectF64(default, Bind.Size.Peek());
         for (var visual = this; visual is not null; visual = visual.PlaceParent)
         {

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -14,6 +15,9 @@ internal abstract class FrameRecorder
 {
     /// <summary>Called on the UI thread when a window opens.</summary>
     public abstract WindowFrameRecorder Open(Window window);
+
+    /// <summary>Called on the UI thread after a turn in which something ran.</summary>
+    public abstract void EndTurn(WakeReasons reasons);
 }
 
 /// <summary>Hears what happens for the frames of one window.</summary>
@@ -24,6 +28,14 @@ internal abstract class WindowFrameRecorder(WindowView view)
 
     /// <summary>Gets or sets what is called once with the next frame of the app that is shown. The window thread calls it.</summary>
     public abstract Action? FrameCame { set; }
+
+    /// <summary>Called on the UI thread before a window handles an event.</summary>
+    /// <param name="kind">What the user has done.</param>
+    /// <param name="time">When, on the clock of the application, or zero when nobody knows it.</param>
+    public abstract void BeginInput(InputEventKind kind, TimeSpan time);
+
+    /// <summary>Called on the UI thread after it, unless a handler has failed.</summary>
+    public abstract void EndInput();
 
     /// <summary>Called on the UI thread before the runs of a window.</summary>
     public abstract void BeginUpdate();
@@ -38,8 +50,13 @@ internal abstract class WindowFrameRecorder(WindowView view)
     /// <summary>Called on the UI thread when a visual gives those in it their places, or would if there were some.</summary>
     public abstract void Arranged(Visual visual);
 
-    /// <summary>Called on the UI thread when a group is recorded.</summary>
+    /// <summary>Called on the UI thread when a group is about to be recorded.</summary>
     public abstract void Recorded();
+
+    /// <summary>Called on the UI thread when it was recorded.</summary>
+    /// <param name="root">The root of the group.</param>
+    /// <param name="visuals">The number of its visuals.</param>
+    public abstract void EndGroup(Visual root, int visuals);
 
     /// <summary>Called on the UI thread when a group comes into a scene, recorded now or before.</summary>
     public abstract void Added();
@@ -54,8 +71,14 @@ internal abstract class WindowFrameRecorder(WindowView view)
     public abstract void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval);
 
     /// <summary>Called on the window thread before it gives the frame to the window system.</summary>
-    public abstract void BeginPresent();
+    /// <param name="frame">The number of the frame.</param>
+    /// <param name="time">When it will be seen, as far as anybody knows.</param>
+    /// <param name="isMoving">Whether something moves after it, so that the next frame should come directly.</param>
+    public abstract void BeginPresent(long frame, TimeSpan time, bool isMoving);
 
     /// <summary>Called on the window thread after this.</summary>
     public abstract void EndFrame(bool isShown);
+
+    /// <summary>Called on the window thread when the display has shown a frame.</summary>
+    public abstract void Shown(long frame, TimeSpan time);
 }

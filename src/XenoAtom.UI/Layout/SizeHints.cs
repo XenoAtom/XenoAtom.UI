@@ -11,8 +11,10 @@ namespace XenoAtom.UI;
 /// </remarks>
 public readonly record struct SizeHints
 {
-    // Null is infinite, so that the default value has no limit and two answers without a limit are equal.
-    private readonly SizeF64? _max;
+    // Bits in which 0 means no limit, or no line. So the default value has neither, and an answer needs less memory than with Nullable<T>.
+    private readonly long _maxWidth;
+    private readonly long _maxHeight;
+    private readonly long _baseline;
     private readonly double _growX;
     private readonly double _growY;
     private readonly double _shrinkX;
@@ -43,8 +45,8 @@ public readonly record struct SizeHints
     /// <exception cref="ArgumentException">The value is <see cref="double.NaN"/>.</exception>
     public SizeF64 Max
     {
-        get => _max ?? new SizeF64(double.PositiveInfinity, double.PositiveInfinity);
-        init => _max = double.IsPositiveInfinity(Verify(value).Width) && double.IsPositiveInfinity(value.Height) ? null : value;
+        get => new(Decode(_maxWidth, double.PositiveInfinity), Decode(_maxHeight, double.PositiveInfinity));
+        init => (_maxWidth, _maxHeight) = (Encode(Verify(value).Width, double.PositiveInfinity), Encode(value.Height, double.PositiveInfinity));
     }
 
     /// <summary>Gets the share of the width that is left which this visual takes, compared with the others. With 0 it takes none.</summary>
@@ -83,8 +85,8 @@ public readonly record struct SizeHints
     /// <exception cref="ArgumentException">The value is <see cref="double.NaN"/>.</exception>
     public double? Baseline
     {
-        get;
-        init => field = value is double.NaN ? throw new ArgumentException("A baseline is a number.", nameof(value)) : value;
+        get => _baseline == 0 ? null : Decode(_baseline, double.NaN);
+        init => _baseline = value is { } line ? Encode(double.IsNaN(line) ? throw new ArgumentException("A baseline is a number.", nameof(value)) : line, double.NaN) : 0;
     }
 
     /// <summary>Gets the size below which a panel does not go: a visual that does not shrink keeps its natural size.</summary>
@@ -132,4 +134,9 @@ public readonly record struct SizeHints
 
     private static double VerifyShare(double value)
         => value >= 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A share is 0 or a positive number.");
+
+    /// <summary>Gets the bits of a value so that 0 stands for the default one.</summary>
+    private static long Encode(double value, double other) => BitConverter.DoubleToInt64Bits(value) ^ BitConverter.DoubleToInt64Bits(other);
+
+    private static double Decode(long bits, double other) => BitConverter.Int64BitsToDouble(bits ^ BitConverter.DoubleToInt64Bits(other));
 }

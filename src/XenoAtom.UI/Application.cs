@@ -118,6 +118,8 @@ public sealed class Application
     /// <summary>Gets what gives the time to functions that run in each frame.</summary>
     internal FrameClock FrameClock { get; }
 
+    internal WindowLoop WindowLoop => _windowLoop;
+
     /// <summary>Gets the queue for what goes on while a window is hidden, such as its title. All other runs are in the queue of their window.</summary>
     internal RunQueue Queue { get; }
 
@@ -327,6 +329,35 @@ public sealed class Application
         error?.Throw();
     }
 
+    /// <summary>Puts a window that is not open into the place of an open one. The caller lets the old one leave.</summary>
+    /// <remarks>When the new window fails, nothing has changed.</remarks>
+    internal void Replace(Window old, Window window)
+    {
+        if (window.Application is not null || old.IsOpening || old.IsClosing)
+        {
+            throw new InvalidOperationException($"{window} cannot take the place of {old} now.");
+        }
+
+        window.OpenInPlaceOf(old);
+        var index = _windows.IndexOf(old);
+        if (index < 0)
+        {
+            // Code in the new window has closed the old one.
+            window.Leave();
+            throw new InvalidOperationException($"{old} was closed meanwhile.");
+        }
+
+        _windows[index] = window;
+        window.View!.Window = window;
+        foreach (var other in _windows)
+        {
+            if (ReferenceEquals(other.Owner, old))
+            {
+                other.ChangeOwner(window);
+            }
+        }
+    }
+
     /// <summary>Closes the windows that belong to another one, the last one first.</summary>
     /// <returns>The first error.</returns>
     private ExceptionDispatchInfo? RemoveOwned(Window window)
@@ -455,6 +486,11 @@ public sealed class Application
         // A window goes before its owner, which was open before it.
         for (var i = _windows.Count - 1; i >= 0; i--)
         {
+            foreach (var layer in _windows[i].Layers.Reverse())
+            {
+                layer.CloseWindow();
+            }
+
             _windowLoop.Post(_windows[i].View!.Destroy);
             _windows[i].Abandon();
         }

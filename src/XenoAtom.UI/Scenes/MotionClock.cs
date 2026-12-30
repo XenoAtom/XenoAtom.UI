@@ -57,6 +57,17 @@ internal sealed class MotionClock
         Scrolls.CopyFrom(other.Scrolls);
     }
 
+    /// <summary>Adds what moves in another window, for a picture with both.</summary>
+    public void Join(MotionClock other)
+    {
+        foreach (ref readonly var delay in other._delays.AsSpan())
+        {
+            _delays.Add(delay with { Delay = Time - other.Time + delay.Delay });
+        }
+
+        Scrolls.Join(other.Scrolls);
+    }
+
     /// <summary>Goes back to the time of another one. What the user has scrolled meanwhile stays.</summary>
     public void CopyTimeFrom(MotionClock other)
     {

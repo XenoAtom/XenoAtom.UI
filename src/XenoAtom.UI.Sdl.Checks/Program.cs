@@ -1,0 +1,46 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using XenoAtom.UI.Sdl.Checks;
+
+// Checks the windows of SDL on the real window system, without a person. MSTest cannot do this: macOS wants windows on the main thread.
+// Arguments: "software" draws with the CPU, "--pictures folder" keeps the pictures, and all others name the checks to run.
+var isSoftware = args.Contains("software");
+var pictures = Array.IndexOf(args, "--pictures") is var place and >= 0 && place + 1 < args.Length ? args[place + 1] : null;
+var names = args.Where((arg, i) => arg is not ("software" or "--pictures") && !(i > 0 && args[i - 1] == "--pictures")).ToArray();
+(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. TitleChecks.All, .. PlatformChecks.All];
+var failed = 0;
+Trace.Listeners.Add(new ConsoleTraceListener());
+foreach (var (name, run) in all)
+{
+    if (names.Length > 0 && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+    {
+        continue;
+    }
+
+    var watch = Stopwatch.StartNew();
+    using var hangs = new Timer(_ =>
+    {
+        Console.WriteLine($"HANGS    {name}");
+        Environment.Exit(3);
+    }, null, TimeSpan.FromSeconds(60), Timeout.InfiniteTimeSpan);
+    try
+    {
+        run(new CheckOptions(name, isSoftware, pictures));
+        Console.WriteLine($"ok       {name} ({watch.ElapsedMilliseconds} ms)");
+    }
+    catch (CheckSkippedException exception)
+    {
+        Console.WriteLine($"skipped  {name}: {exception.Message}");
+    }
+    catch (Exception exception)
+    {
+        failed++;
+        Console.WriteLine($"FAILED   {name}: {exception}");
+    }
+}
+
+Console.WriteLine(failed == 0 ? "All checks passed." : $"{failed} checks failed.");
+return failed == 0 ? 0 : 1;

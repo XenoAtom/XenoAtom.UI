@@ -22,6 +22,8 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
     public CloseReason CloseReason { get; init; }
 
     public TimeSpan Time { get; init; }
+
+    public Action? Answered { get; init; }
 }
 
 internal enum UIMessageKind
@@ -32,5 +34,6 @@ internal enum UIMessageKind
     StateChanged,
     CloseRequested,
     Tick,
+    Answered,
     Scrolled,
 }

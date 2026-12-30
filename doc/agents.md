@@ -27,6 +27,7 @@ Application.Run(Desktop.Vulkan, static () =>
 ```
 
 - **Nothing listens before this call.** The pipe has a random name and is for the same user only. There is no network port.
+- **A second call** returns the endpoint that is there. So the agent keeps its connection when hot reload creates the window again.
 - **`McpEndpointOptions.IsReadOnly`** lets others look and refuses actions, input and new values. The app checks this, not the tool.
 - **`McpEndpoint.Serve`** takes a connection that somebody else has opened, and creates no pipe.
 

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI;
@@ -29,10 +30,17 @@ public partial class Window
     /// <summary>Gets whether a visual cannot be used, because a dialog has to be answered first.</summary>
     internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
 
-    /// <summary>Adds all pictures of the window to a scene: its content, and the layers above it.</summary>
-    internal void AddTo(Scene scene)
+    /// <summary>Adds the pictures of the window to a scene: its content, and the layers above it that have no window of their own.</summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="cover">What nobody may see in it, or <see langword="null"/> to show all.</param>
+    internal void AddTo(Scene scene, SecretCover? cover = null)
     {
-        Group!.AddTo(scene, default, around: null);
+        if (!Motions.IsComposing)
+        {
+            Motions.LookAt(this);
+        }
+
+        AddTo(scene, Group!, default, around: null, cover);
         LeavingPicture.HandBack(Motions, Motions.Leaving);
         foreach (var layer in _layers)
         {
@@ -41,19 +49,15 @@ public partial class Window
                 continue;
             }
 
-            var follows = BeginFollowing(scene, layer);
-            var offset = layer.GetPositionInWindow();
-            if (Motions.Find(layer.Number) is { } mover)
+            if (layer.View is not null)
             {
-                mover.BeginGroup(scene, offset, around: null);
-                group.AddTo(scene, default, mover);
-                scene.EndGroup();
-            }
-            else
-            {
-                group.AddTo(scene, offset, around: null);
+                // What comes and goes is in the other window.
+                AddTo(scene, group, layer.GetPositionInWindow(), around: null, cover);
+                continue;
             }
 
+            var follows = BeginFollowing(scene, layer);
+            AddTo(scene, group, layer, layer.GetPositionInWindow(), cover);
             for (var i = 0; i < follows; i++)
             {
                 scene.EndGroup();
@@ -61,6 +65,56 @@ public partial class Window
         }
 
         LeavingPicture.AddTo(scene, Motions.Leaving);
+    }
+
+    /// <summary>Adds what has a window of its own, at the place where the user sees it. This is for a picture of all.</summary>
+    internal void AddPopupsTo(Scene scene, SecretCover? cover = null)
+    {
+        foreach (var layer in _layers)
+        {
+            if (layer.WindowPlace is not null)
+            {
+                Motions.LookAt(layer);
+                AddPopupTo(scene, layer, layer.Frame.GetPositionInWindow(), cover);
+            }
+        }
+    }
+
+    /// <summary>Adds the content of a layer that has a window of its own.</summary>
+    internal void AddPopupTo(Scene scene, Layer layer, PointF64 offset, SecretCover? cover)
+    {
+        if (layer.Frame.Group is { } group)
+        {
+            LeavingPicture.HandBack(Motions, Motions.Leaving);
+            AddTo(scene, group, layer, offset, cover);
+            LeavingPicture.AddTo(scene, Motions.Leaving);
+        }
+    }
+
+    private void AddTo(Scene scene, RecordRun group, Layer layer, PointF64 offset, SecretCover? cover)
+    {
+        if (Motions.Find(layer.Number) is { } mover)
+        {
+            mover.BeginGroup(scene, offset, around: null);
+            AddTo(scene, group, default, mover, cover);
+            scene.EndGroup();
+        }
+        else
+        {
+            AddTo(scene, group, offset, around: null, cover);
+        }
+    }
+
+    private static void AddTo(Scene scene, RecordRun group, PointF64 offset, Mover? around, SecretCover? cover)
+    {
+        if (cover is { } secrets)
+        {
+            group.AddCoveredTo(scene, offset, around, secrets.IsCovered, secrets.Again);
+        }
+        else
+        {
+            group.AddTo(scene, offset, around);
+        }
     }
 
     /// <summary>
@@ -134,6 +188,48 @@ public partial class Window
 
             return false;
         }
+    }
+
+    /// <summary>Handles what the window of a layer tells.</summary>
+    internal void HandlePopup(Layer layer, in UIMessage message)
+    {
+        switch (message.Kind)
+        {
+            case UIMessageKind.Input:
+                // For the visuals there is one window, and the popup is at a place in it.
+                var place = layer.WindowPlace ?? default;
+                var position = message.Input.Position;
+
+                // Where nothing in the popup takes the pointer, the layer does, as in the window.
+                var target = message.Input.Target == 0 ? GetNumber(layer) : message.Input.Target;
+                HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
+                break;
+            case UIMessageKind.TextInput:
+                Dispatch(message.Text);
+                break;
+            case UIMessageKind.Scrolled:
+                message.View.Motions.Hear(this);
+                break;
+            case UIMessageKind.Resized:
+                layer.OnWindowResized(message.Metrics, message.MetricsVersion);
+                break;
+            case UIMessageKind.CloseRequested:
+                layer.Close(CloseReason.Dismissed);
+                break;
+        }
+    }
+
+    /// <summary>Opens and changes the windows of the layers, after the layout.</summary>
+    /// <returns>Whether pictures have to be made anew.</returns>
+    private bool UpdatePopups()
+    {
+        var isChanged = false;
+        for (var i = 0; i < _layers.Count; i++)
+        {
+            isChanged |= _layers[i].UpdateWindow();
+        }
+
+        return isChanged;
     }
 
     internal void OnLayerOpened(Layer layer)

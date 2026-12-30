@@ -12,6 +12,7 @@ public partial class Window
     private readonly Dictionary<int, Visual> _targets = [];
     private Visual? _focused;
     private Visual? _hovered;
+    private WindowView? _pointerView;
     private Visual? _captured;
     private PointerButton _capturedButton;
     private PointerButton _pressedButton;
@@ -32,9 +33,34 @@ public partial class Window
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 
-    /// <summary>Handles an event of the window system.</summary>
-    internal void Dispatch(in InputEvent input)
+    /// <summary>Handles an event of the window system, and tells the logs which event it is.</summary>
+    internal void HandleInput(WindowView view, in InputEvent input)
     {
+        // A handler can close this window.
+        var application = Application!;
+        application.Changes?.BeginInput(this, input);
+        Frames?.BeginInput(input.Kind, input.Time);
+        Dispatch(view, input);
+        Frames?.EndInput();
+        application.Changes?.EndInput();
+    }
+
+    /// <summary>Handles an event of the window system.</summary>
+    /// <param name="view">The window that tells it: this one, or the one of a popup.</param>
+    /// <param name="input">The event, with a place in this window.</param>
+    internal void Dispatch(WindowView view, in InputEvent input)
+    {
+        if (input.IsPointer)
+        {
+            if (input.Kind is InputEventKind.PointerLeft && !ReferenceEquals(view, _pointerView))
+            {
+                // The pointer has gone into a popup, or back, and the other window says so later.
+                return;
+            }
+
+            _pointerView = view;
+        }
+
         // It can have been hidden since the last frame.
         ReleaseHidden();
         if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -9,12 +10,19 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>A window of SDL.</summary>
-internal sealed class SdlWindow : IPlatformWindow
+internal sealed partial class SdlWindow : IPlatformWindow
 {
+    // A busy computer can need long, and a size that never comes must not keep the window closed.
+    private static readonly TimeSpan s_sizePatience = TimeSpan.FromMilliseconds(500);
+
     private readonly SdlPlatform _platform;
     private readonly nint _handle;
     private readonly WindowSurface _surface;
+    private WindowRequest _request;
     private WindowMetrics _metrics;
+
+    // The units in one step of the coordinates of SDL, for which the size and its limits were set.
+    private double _units;
     private bool _isShown;
     private bool _isExposed;
     private bool _isDisposed;
@@ -28,14 +36,35 @@ internal sealed class SdlWindow : IPlatformWindow
     private TimeSpan? _lastDue;
     private TimeSpan _interval;
 
-    public SdlWindow(SdlPlatform platform, in WindowRequest request, IWindowSink sink)
+    public SdlWindow(SdlPlatform platform, in WindowRequest wanted, IWindowSink sink)
     {
+        var request = Remember(platform, wanted, out var placement);
         _platform = platform;
         Sink = sink;
-        var flags = SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
+        if (request.Kind == WindowKind.Popup)
+        {
+            _handle = CreatePopup(request);
+            try
+            {
+                Id = SDL.GetWindowID(_handle);
+                Input = new SdlInput(platform, this, _handle);
+                _interval = GetInterval();
+                _metrics = GetMetrics();
+                _surface = platform.Surfaces.Create(_handle, _isTransparent);
+            }
+            catch
+            {
+                SDL.DestroyWindow(_handle);
+                throw;
+            }
+
+            return;
+        }
+
+        var flags = (request.SizeToContent ? 0 : SDL.WindowFlags.Resizable) | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
             | ((request.State & WindowState.Maximized) != 0 ? SDL.WindowFlags.Maximized : 0)
             | ((request.State & WindowState.FullScreen) != 0 ? SDL.WindowFlags.Fullscreen : 0)
-            | (request.Frame == WindowFrameKind.None ? SDL.WindowFlags.Borderless : 0);
+            | GetFrameFlags(request.Frame);
         var scale = SDL.GetDisplayContentScale(SDL.GetPrimaryDisplay());
         var (width, height) = GetSize(request.Size, scale > 0 ? scale : 1);
         _handle = SdlException.Check(SDL.CreateWindow(request.Title, width, height, flags));
@@ -50,6 +79,8 @@ internal sealed class SdlWindow : IPlatformWindow
                 SDL.SetWindowSize(_handle, size.Width, size.Height);
             }
 
+            _request = request;
+            StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
             if (request.Owner is SdlWindow owner)
@@ -65,8 +96,10 @@ internal sealed class SdlWindow : IPlatformWindow
             _firstState = request.State;
             _state = GetSizeState();
             _interval = GetInterval();
+            _units = UnitsPerPoint;
             _metrics = GetMetrics();
-            _surface = platform.Surfaces.Create(_handle);
+            StartPlacement(request, placement);
+            _surface = platform.Surfaces.Create(_handle, isTransparent: false);
         }
         catch
         {
@@ -79,12 +112,18 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public uint Id { get; }
 
+    /// <summary>Gets the window of SDL.</summary>
+    public nint NativeWindow => _handle;
+
     public IWindowSink Sink { get; }
 
     /// <summary>Gets the pointer, the keys and the text of this window.</summary>
     public SdlInput Input { get; }
 
     public WindowMetrics? Metrics => _metrics;
+
+    /// <summary>Gets the time on the clock of the application.</summary>
+    public TimeSpan Now => _platform.Now;
 
     /// <summary>Gets the size in units.</summary>
     public SizeF64 Size => _metrics.Size;
@@ -101,9 +140,46 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public void Update(in WindowRequest request)
     {
+        if (IsPopup)
+        {
+            Place(request);
+            return;
+        }
+
+        _request = request;
         SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
         SetLimits(request);
         SetIcon(request.Icon);
+        if (request.SizeToContent)
+        {
+            var units = UnitsPerPoint;
+            var (width, height) = ((int)Math.Ceiling((request.Size.Width / units) - .001), (int)Math.Ceiling((request.Size.Height / units) - .001));
+            SDL.SetWindowSize(_handle, width, height);
+            if (!_isShown)
+            {
+                WaitForSize(width, height);
+            }
+
+            UpdateMetrics();
+        }
+    }
+
+    /// <summary>With X11 a size comes later, and the first frame must have it. No window manager has to agree while the window is hidden.</summary>
+    private void WaitForSize(int width, int height)
+    {
+        // What SyncWindow answers does not say whether the size is there.
+        for (var start = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(start) < s_sizePatience;)
+        {
+            SDL.SyncWindow(_handle);
+            if (!SDL.GetWindowSize(_handle, out var currentWidth, out var currentHeight) || (currentWidth, currentHeight) == (width, height))
+            {
+                return;
+            }
+
+            // Rarely SDL never hears of the first change, on a busy computer. Then a second one is needed.
+            Thread.Sleep(1);
+            SDL.SetWindowSize(_handle, width, height);
+        }
     }
 
     public void SetState(WindowState state)
@@ -181,6 +257,7 @@ internal sealed class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
+        KeepParts(frame.Parts);
         if (!_isShown)
         {
             return PresentFirst(frame);
@@ -192,7 +269,7 @@ internal sealed class SdlWindow : IPlatformWindow
         _isExposed = false;
         return isCovered || (flags & (SDL.WindowFlags.Minimized | SDL.WindowFlags.Hidden)) != 0
             ? PresentResult.Hidden
-            : _surface.Present(frame, GetMetrics());
+            : CheckTransparency(_surface.Present(frame, GetMetrics()));
     }
 
     /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
@@ -227,10 +304,28 @@ internal sealed class SdlWindow : IPlatformWindow
                 _surface.Invalidate();
                 Sink.Exposed();
                 break;
+            case SDL.EventType.WindowEnterFullscreen or SDL.EventType.WindowLeaveFullscreen:
+                if (_hitTest is not null && SDL.GetCurrentVideoDriver() == "cocoa" && e.Type == SDL.EventType.WindowLeaveFullscreen)
+                {
+                    // SDL gives the window its own style again.
+                    ApplyMacFrame();
+                }
+
+                UpdateMetrics();
+                break;
+            case SDL.EventType.WindowMoved:
+                if (IsPopup)
+                {
+                    OnPopupMoved();
+                }
+
+                break;
             case SDL.EventType.WindowCloseRequested:
-                Sink.CloseRequested(CloseReason.User);
+                Sink.CloseRequested(IsPopup ? CloseReason.Dismissed : CloseReason.User);
                 break;
         }
+
+        UpdatePlacement();
     }
 
     public void Dispose()
@@ -239,6 +334,8 @@ internal sealed class SdlWindow : IPlatformWindow
         {
             _isDisposed = true;
             _platform.Remove(this);
+            KeepPlacement();
+            _windowsFrame?.Dispose();
             _surface.Dispose();
             SDL.DestroyWindow(_handle);
         }
@@ -253,7 +350,7 @@ internal sealed class SdlWindow : IPlatformWindow
             Show();
         }
 
-        var result = _surface.Present(frame, GetMetrics());
+        var result = CheckTransparency(_surface.Present(frame, GetMetrics()));
         if (!_isShown && result is not (PresentResult.Again or PresentResult.Later))
         {
             Show();
@@ -265,6 +362,7 @@ internal sealed class SdlWindow : IPlatformWindow
         {
             _isShown = true;
             SdlException.Check(SDL.ShowWindow(_handle));
+            PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)
             {
                 SDL.MinimizeWindow(_handle);
@@ -349,6 +447,19 @@ internal sealed class SdlWindow : IPlatformWindow
 
     private void UpdateMetrics()
     {
+        var units = UnitsPerPoint;
+        if (units != _units && !IsPopup)
+        {
+            // Another display, or another setting of the user. SDL keeps a size only where its coordinates are points, and on Windows by itself.
+            _units = units;
+            SetLimits(_request);
+            if ((_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
+                && FindSizeToKeep(_metrics.Size, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default) is var (width, height))
+            {
+                SDL.SetWindowSize(_handle, width, height);
+            }
+        }
+
         var metrics = GetMetrics();
         if (metrics != _metrics && metrics.Pixels is { Width: > 0, Height: > 0 })
         {
@@ -357,10 +468,19 @@ internal sealed class SdlWindow : IPlatformWindow
         }
     }
 
+    /// <summary>Finds the size in the coordinates of SDL with which a window keeps its size in units, or <see langword="null"/> when it has it.</summary>
+    internal static (int Width, int Height)? FindSizeToKeep(SizeF64 size, double units, (int Width, int Height) points)
+    {
+        var wanted = (Width: (int)Math.Round(size.Width / units), Height: (int)Math.Round(size.Height / units));
+
+        // The system rounds in its own way.
+        return Math.Abs(wanted.Width - points.Width) > 1 || Math.Abs(wanted.Height - points.Height) > 1 ? wanted : null;
+    }
+
     private WindowMetrics GetMetrics()
     {
         SdlException.Check(SDL.GetWindowSizeInPixels(_handle, out var width, out var height));
         var scale = Scale;
-        return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale);
+        return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale) { PlaceInOwner = _placeInOwner, IsTransparent = _isTransparent, SystemButtons = GetSystemButtons() };
     }
 }

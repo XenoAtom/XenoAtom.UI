@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -16,8 +17,9 @@ namespace XenoAtom.UI.Controls;
 /// more lines makes its row higher.
 /// </para>
 /// <para>
-/// A visual stands at the start and at the top of its cell, and its alignment says otherwise. <see cref="Visual.Grow"/> and <see cref="Visual.Shrink"/>
-/// count in both directions. Several visuals can have the same cell, and then the last one is in front.
+/// The first lines of all texts that begin in a row stand on one line, as in an <see cref="HStack"/>. Otherwise a visual stands at the start and at the
+/// top of its cell, unless its alignment asks for another place. <see cref="Visual.Grow"/> and <see cref="Visual.Shrink"/> count in both
+/// directions. Several visuals can have the same cell, and then the last one is in front.
 /// </para>
 /// <para>
 /// A visual that is not visible takes no part in the size of its tracks. An <see cref="Track.Auto"/> track without anything visible is not there, and
@@ -34,20 +36,20 @@ public sealed partial class Grid : Panel
     public Grid() => (ColumnTracks, RowTracks) = ([], []);
 
     /// <summary>Gets or sets the distance between two columns.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double ColumnSpacing { get; set; }
 
     /// <summary>Gets or sets the distance between two rows.</summary>
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     public partial double RowSpacing { get; set; }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial Track[] ColumnTracks { get; set; }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial Track[] RowTracks { get; set; }
 
-    [Bindable]
+    [Bindable(Kind = PropertyKind.Content)]
     private partial int CellsVersion { get; set; }
 
     /// <summary>Says how wide the columns are. This replaces what was said before.</summary>

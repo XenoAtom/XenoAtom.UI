@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.ExceptionServices;
+using XenoAtom.Collections;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 
@@ -11,7 +12,7 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>
 /// The side of a window that lives on the window thread. It draws the newest scene, and says what is under the pointer in the scene that the user sees.
 /// </summary>
-internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner) : IWindowSink
+internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner, Layer? popup = null) : IWindowSink
 {
     // While nobody has told how often the display shows a frame.
     private static readonly TimeSpan s_usualInterval = TimeSpan.FromSeconds(1) / 60;
@@ -22,14 +23,19 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private readonly PictureRecorder _frame = new();
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
+    private readonly ViewMotions? _popupMotions = popup is null ? null : new ViewMotions();
     private ScrollInput? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
     private long _frameId;
+    private UnsafeList<WindowPartArea> _parts = new();
 
     // The scene that the window shows, and whether the next frame is one of the app. It is not when only the overlay of a tool has another picture.
     private long _shownScene;
     private bool _isFrameOfApp = true;
+
+    // Whether somebody who listens has asked how often the display shows a frame. Another size can come with another display.
+    private bool _hasAskedInterval;
 
     private bool _hasScene;
     private bool _isDrawing;
@@ -71,9 +77,20 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
-    public Window Window => window;
+    /// <summary>Gets or sets the window of the app. Hot reload puts another one into its place, on the UI thread.</summary>
+    public Window Window
+    {
+        get => window;
+        set => window = value;
+    }
+
+    /// <summary>Gets the layer whose content is in this window, or <see langword="null"/> for all that <see cref="Window"/> has.</summary>
+    public Layer? Popup => popup;
 
     public SceneBuffers Scenes { get; } = new();
+
+    /// <summary>Gets what the two threads tell each other about what moves in this window.</summary>
+    public ViewMotions Motions => _popupMotions ?? window.Motions.Main;
 
     /// <summary>Gets or sets the number of the metrics that the UI thread knows. Only the UI thread uses it.</summary>
     public long MetricsVersion { get; set; }
@@ -123,7 +140,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         catch (Exception exception)
         {
-            ui.Post(() => window.FailToOpen(this, exception));
+            ui.Post(() =>
+            {
+                if (popup is not null)
+                {
+                    popup.OnWindowFailed(this, exception);
+                }
+                else
+                {
+                    window.FailToOpen(this, exception);
+                }
+            });
             return;
         }
 
@@ -177,10 +204,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     }
 
     /// <summary>Called on the UI thread, when the application wants another title, icon or limit of the size.</summary>
-    public void Update(WindowRequest newRequest) => windows.Post(() =>
+    /// <param name="newRequest">All that it wants now.</param>
+    /// <param name="answered">Runs on the UI thread after what the platform has told because of this, or <see langword="null"/>.</param>
+    public void Update(WindowRequest newRequest, Action? answered = null) => windows.Post(() =>
     {
         request = newRequest;
         _platformWindow?.Update(GetRequest());
+        if (answered is not null)
+        {
+            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Answered = answered });
+        }
     });
 
     /// <summary>Called on the UI thread.</summary>
@@ -195,7 +228,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         ui.Post(new UIMessage(this, UIMessageKind.Resized) { Metrics = metrics, MetricsVersion = ++_sentMetrics });
         (_isStale, _isRefused, _hasNews) = (true, false, true);
-        _isFrameOfApp = true;
+        (_isFrameOfApp, _hasAskedInterval) = (true, false);
     }
 
     public void StateChanged(WindowState state)
@@ -233,7 +266,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
-    public void FrameShown(long frameId, in FrameTiming timing) => FrameWasShown?.Invoke(frameId, timing);
+    public void FrameShown(long frameId, in FrameTiming timing)
+    {
+        FrameWasShown?.Invoke(frameId, timing);
+        if (window.Frames is { } frames && ReferenceEquals(frames.View, this))
+        {
+            frames.Shown(frameId, timing.Time);
+        }
+    }
 
     /// <summary>The user has scrolled something. As a change of the app, it does not wait for the time of a frame.</summary>
     public void OnScrolled() => _isScrolled = _isStale = _isFrameOfApp = true;
@@ -247,7 +287,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         if ((_scrollInput is not null || Scenes.Shown.Scrolls.Length > 0)
-            && (_scrollInput ??= new ScrollInput(window, ui, this, _clock)).Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)))
+            && (_scrollInput ??= new ScrollInput(ui, this, _clock)).Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)))
         {
             return;
         }
@@ -320,7 +360,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
 
-            // A window that was opened again has another view, and this one writes nothing into its log.
+            // A window that was opened again has another view, and this one writes nothing into its log. A popup has no log.
             var frames = window.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
@@ -330,26 +370,35 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
-            frames?.BeginPresent();
+            var time = _clock.Time;
+            if (frames is not null && !_hasAskedInterval)
+            {
+                // Only the answer to a request tells how often the display shows a frame.
+                _hasAskedInterval = true;
+                RequestFrame();
+            }
+
+            frames?.BeginPresent(_frameId + 1, time, IsMoving);
             var result = Present(platformWindow, new WindowFrame
             {
                 Picture = _frame,
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
-                WantsShown = FrameWasShown is not null,
+                WantsShown = FrameWasShown is not null || (frames is not null && (windows.Features & PlatformFeatures.FrameShown) != 0),
+                Parts = GetParts(scene),
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);
             if (result == PresentResult.Shown)
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
-                window.Motions.Share(_clock);
+                Motions.Share(_clock);
             }
             else
             {
                 // Nobody has seen it, so nothing has started with it.
-                window.Motions.Restore(_clock);
+                Motions.Restore(_clock);
             }
 
             WaitForPulse(scene.NextPulse);
@@ -410,6 +459,18 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 windows.Post(_changePulse!);
             }
         }
+    }
+
+    /// <summary>Gets the parts of the title bar, when the application draws one.</summary>
+    private ReadOnlySpan<WindowPartArea> GetParts(Scene scene)
+    {
+        if (request.Frame != WindowFrameKind.Content)
+        {
+            return default;
+        }
+
+        scene.GetParts(ref _parts);
+        return _parts.AsSpan();
     }
 
     private PresentResult Present(IPlatformWindow platformWindow, in WindowFrame frame)

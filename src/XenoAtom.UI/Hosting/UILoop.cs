@@ -3,8 +3,10 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Reflection.Metadata;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Hosting;
 
@@ -29,6 +31,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private bool _isFrameRequested;
     private bool _isPostponed;
     private bool _hasRun;
+    private WakeReasons _messageReasons;
     private bool _isDone;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
@@ -51,6 +54,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
     /// <summary>Gets the application, from its start on.</summary>
     public Application? Application { get; private set; }
+
+    /// <summary>Gets what creates the first window.</summary>
+    public Func<Window> Create => _create;
+
+    /// <summary>Gets or sets the first window. It can be closed.</summary>
+    public Window? FirstWindow { get; set; }
 
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
@@ -133,7 +142,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     {
         Start();
         Application = new Application(this, _windows);
-        Application.Show(_create() ?? throw new InvalidOperationException("The application has created no window."));
+        FirstWindow = _create() ?? throw new InvalidOperationException("The application has created no window.");
+        Application.Show(FirstWindow);
+        if (MetadataUpdater.IsSupported)
+        {
+            // Only during development. Otherwise the compiler leaves it out.
+            HotReload.Watch(Application);
+        }
     }
 
     /// <summary>Does what is there to do, without waiting.</summary>
@@ -145,7 +160,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
 
         Try(static loop => loop._hasRun |= loop.RunPosted());
+        var reasons = _hasRun ? WakeReasons.Code : WakeReasons.None;
         RunMessages();
+        reasons |= _messageReasons;
+        _messageReasons = WakeReasons.None;
         _isFrameRequested |= _isPostponed;
         _isPostponed = false;
         for (var round = 0; _isFrameRequested && !_isDone; round++)
@@ -166,6 +184,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         if (_hasRun && !_isDone)
         {
             _hasRun = false;
+            Application!.Frames?.EndTurn(reasons);
             Try(static loop => loop.Application!.EndTurn());
         }
     }
@@ -341,18 +360,27 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
+        if (message.View.Popup is { } popup)
+        {
+            if (ReferenceEquals(popup.View, message.View))
+            {
+                window.HandlePopup(popup, message);
+            }
+
+            return;
+        }
+
         if (!ReferenceEquals(window.View, message.View))
         {
             // The window was closed meanwhile.
             return;
         }
 
+        _messageReasons |= message.Kind is UIMessageKind.Input or UIMessageKind.TextInput ? WakeReasons.Input : WakeReasons.Window;
         switch (message.Kind)
         {
             case UIMessageKind.Input:
-                Application!.Changes?.BeginInput(window, message.Input);
-                window.Dispatch(message.Input);
-                Application.Changes?.EndInput();
+                window.HandleInput(message.View, message.Input);
                 break;
             case UIMessageKind.TextInput:
                 window.Dispatch(message.Text);
@@ -362,6 +390,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 message.View.Metrics = message.Metrics;
                 window.Resize(message.Metrics);
                 break;
+            case UIMessageKind.Answered:
+                message.Answered!();
+                break;
             case UIMessageKind.StateChanged:
                 window.ChangeState(message.State);
                 break;
@@ -369,7 +400,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 Application!.FrameClock.Tick(message.Time);
                 break;
             case UIMessageKind.Scrolled:
-                window.Motions.Hear();
+                message.View.Motions.Hear(window);
                 break;
             case UIMessageKind.CloseRequested:
                 window.RequestCloseBySystem(message.CloseReason);

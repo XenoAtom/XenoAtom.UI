@@ -28,7 +28,7 @@ has() { # program, name. Without it a wrong name in the lists above would find n
 
 publish samples/Counter
 has Counter TimbreButton
-lacks Counter ScrollViewer ScrollBar ScrollInput VisitProperties PropertyText AppInspector SnapshotBuilder DetailsReader PictureDrawing BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog ValueSource FunctionPlace
+lacks Counter HotReload ScrollViewer ScrollBar ScrollInput VisitProperties PropertyText AppInspector SnapshotBuilder DetailsReader PictureDrawing BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog ValueSource FunctionPlace
 
 publish eng/native/Frames
 has Frames FrameLog

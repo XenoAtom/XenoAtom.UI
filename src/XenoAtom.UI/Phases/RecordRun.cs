@@ -58,7 +58,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     public void Record(Visual visual, PointF64 offset, ThemeColor ink)
     {
         // Nobody has measured what is in a visual that is not there. A group does not hear of it from those around it.
-        if (!(ReferenceEquals(visual, root) ? visual.IsEffectivelyVisible : visual.IsVisible))
+        if (!(ReferenceEquals(visual, root) ? IsShown() : visual.IsVisible))
         {
             return;
         }
@@ -144,7 +144,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         var first = _items.Count;
         if (visual.IsPointerTarget && _isCovered is null)
         {
-            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), TakesScroll(visual)));
+            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), visual.WindowPart, TakesScroll(visual)));
         }
 
         var context = new DrawContext(this, visual, offset, ink);
@@ -291,13 +291,14 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     /// </summary>
     /// <param name="scene">The scene that gets the pictures.</param>
     /// <param name="offset">The place of this group in the window.</param>
+    /// <param name="around">What is around it and moves, or <see langword="null"/>.</param>
     /// <param name="isCovered">Whether nobody may see a visual and what is in it.</param>
     /// <param name="again">The groups that have such a visual, or <see langword="null"/> to record all again. The pictures of the others are used as they are.</param>
-    public void AddCoveredTo(Scene scene, PointF64 offset, Predicate<Visual> isCovered, HashSet<RecordRun>? again)
+    public void AddCoveredTo(Scene scene, PointF64 offset, Mover? around, Predicate<Visual> isCovered, HashSet<RecordRun>? again)
     {
         if (again is not null && !again.Contains(this))
         {
-            AddTo(scene, offset, around: null);
+            AddTo(scene, offset, around);
             return;
         }
 
@@ -309,7 +310,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                 covered = CreateCovered(window, root, _ink, isCovered, again);
             }
 
-            covered.AddTo(scene, offset, around: null);
+            covered.AddTo(scene, offset, around);
         }
         finally
         {
@@ -438,7 +439,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         (_oldLooks, _looks) = (_looks, _oldLooks);
         if (_oldLooks.Count > 0)
         {
-            window.Motions.Refresh();
+            window.Motions.LookAt(root);
         }
 
         ReleaseSegments();
@@ -459,6 +460,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             ReleaseLooks(ref _oldLooks);
         }
 
+        window.Frames?.EndGroup(root, _count);
         window.Application?.Changes?.Recorded(this, _count);
     }
 
@@ -480,6 +482,23 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         looks.Clear();
+    }
+
+    /// <summary>
+    /// Gets whether nothing around this group hides it. Only a group that is hidden has to hear of a change: what one has recorded that gets hidden later is
+    /// still right when it is shown again.
+    /// </summary>
+    private bool IsShown()
+    {
+        using (Untracked())
+        {
+            if (root.IsEffectivelyVisible)
+            {
+                return true;
+            }
+        }
+
+        return root.IsEffectivelyVisible;
     }
 
     private Segment GetOpenSegment()

@@ -46,7 +46,7 @@ if (picture.IsReady)
 }
 ```
 
-- **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window.
+- **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window, and `CoveredBy` which popup or dialog lies over it.
 - **Scale:** text and shapes are drawn again, so they are sharp with each scale.
 - **`ShowNumbers`** puts a frame and the number of its visual around each node.
 - **Secrets are not in it:** a plain area is in their place, because a password box can show its text for a moment. `ShowSecrets` turns this off, for a test of its look.
@@ -65,7 +65,7 @@ foreach (var property in details.Properties)
 inspector.SetProperty(target, "Kind", "Primary");
 ```
 
-- **`GetDetails`** tells the size that a visual wants, which visual turns it off, what draws it, which styles count and who has set them, and its properties.
+- **`GetDetails`** tells the size that a visual wants, which visual turns it off, which popup or dialog lies over it, what draws it, which styles count and who has set them, and its properties.
 - **`Origin`** tells where a value comes from, through each function up to the values that somebody has written:
 
   ```text
@@ -75,7 +75,7 @@ inspector.SetProperty(target, "Kind", "Primary");
   ```
 
   A function that has read nothing which can change says so: its value stays as it is for ever, and most often this is an error. A function that fails has its exception in `Error`.
-- **`Reads`** tells what the layout and the group of a visual have read. A change of one of these values wakes them.
+- **`Reads`** tells which values of the app the layout and the group of a visual have read. A change of one of them wakes them. The properties of the visuals themselves, such as `Width`, are not there, because all of them count anyway.
 - **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
 - **`OverrideProperty`** gives also such a property another value, until `ResetProperty` gives the function back or the app binds the property again.
 - **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.
@@ -122,8 +122,12 @@ if (last.LastUpdate is { } update)
 
 - **It runs while somebody listens.** The first `Listen` starts it, and the last `Dispose` ends it. An app at rest draws no frames, and that is right.
 - **A scene and a frame are not the same.** The UI thread makes a scene, and the window thread draws it, sometimes more than once. `ReplacedScenes` were never drawn, because a newer one came first.
-- **Late frames:** `RefreshInterval` and `LateFrames` are `null` until the window system has told how often the display shows a frame.
+- **Late frames:** `RefreshInterval`, `LateFrames` and `MissedFrames` are `null` until the window system has told how often the display shows a frame. The log asks for it once, also without motion. `GetLateFrames` tells for each one whether the drawing or the window system took the time. `MissedFrames` counts the pictures of the display that a motion has left out.
+- **From an input to its picture:** `LastInput` has the way of the last one that changed something: queue, handler, update, wait, draw, present, and `Display` where the window system tells when a frame was shown. `InputTime` has the percentiles.
+- **The slowest group** is in `SlowestGroup`, with its node and its time.
 - **Percentiles** come from single frames, and not from averages. `Worst` is the one that a person notices.
+- **Is it quiet?** `frames.GetWakes(span)` counts how often the UI thread has run, and why: input, the window system, or code such as a timer. `Quiet` is the time since then.
+- **What is there?** `AppInspector.CountTree()` counts windows, visuals, groups and runs. It visits each visual, so do not call it for each frame.
 - **An app for users** can read `Frames` too. NativeAOT then keeps the log, and nothing else of the inspector.
 
 A `Meter` of .NET can publish the numbers:
@@ -146,17 +150,22 @@ AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 | Line | Shows |
 | :--- | :--- |
 | `Frame` | The time of a frame on the window thread as p50, p95 and p99 of the last 2 seconds, with a bar for each of the last frames |
-| `Late` | Frames that took longer than the display waits. It is only there when the interval is known, and then the bars have a line for it |
+| `Late` | Frames that took longer than the display waits, the step that took the time, and pictures that a motion has missed. It is only there when the interval is known, and then the bars have a line for it |
+| `Input` | From the last input that changed something to its picture, step by step |
 | `Update` | The time of an update on the UI thread |
 | `Last` | What the last update did: rounds of layout, visuals measured, groups recorded |
-| `Memory` | Managed memory for each update and for each frame |
-| `App` | Whether the app is at rest, and how many frames it has drawn |
+| `Memory` | Managed memory for each update and for each frame, and garbage collections with their pauses |
+| `Tree` | Visuals, groups and runs of the app, counted when it comes to rest |
+| `Panel` | What the last picture of the overlay itself has cost on the UI thread. It is in no other line. To draw the panel is a part of the frames of the app while both change |
+| `App` | Whether the app is at rest, and how many frames it has drawn. "At rest, but woken 3 × by code" is an app that does something again and again without a change on the screen |
 
-The second press of the key also shows the innermost visual under the pointer, with a frame around it, its margin in one color and its padding in another. Three more lines tell its type, `Id` and number, its size and place, and its margin and padding. The third press hides everything. In code it is `ShowOverlay(window, OverlayContent.StatisticsAndVisual)`.
+The second press of the key also shows the innermost visual under the pointer, with a frame around it, its margin in one color and its padding in another. More lines tell its type, `Id` and number, its size and place, its margin and padding, and the values of the app that it reads. The third press hides both. In code it is `ShowOverlay(window, OverlayContent.Statistics | OverlayContent.Visual)`.
+
+Shift with the key shows the **redraws**, and hides them again: a frame around each group that was recorded since the app was last at rest, with how many times. The frame has a strong color when the group was recorded since the last picture. At rest it stays, so that you can look at it. In code it is `OverlayContent.Redraws`.
 
 - **It is no part of the app:** it takes no pointer and no focus, and is in no tree and in no picture of `Render`.
 - **It does not count itself.** A frame in which only the overlay is new is not in the statistics.
-- **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs. The next frame wakes it, also one that something draws which moves without the app. When a visual fails while the overlay asks it, the panel says so and the app goes on.
+- **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs. The next frame wakes it, also one that something draws which moves without the app, and so does code of the app that runs without a frame. When a visual fails while the overlay asks it, the panel says so and the app goes on.
 - **In a small window** it shows less, the most useful lines first.
 
 ## What a visual tells

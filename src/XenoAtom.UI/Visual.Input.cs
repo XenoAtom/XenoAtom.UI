@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -44,6 +45,13 @@ public partial class Visual
     /// Gets whether the pointer finds this visual. When it does not, the one behind gets the pointer. By default <see langword="false"/>.
     /// </summary>
     protected internal virtual bool IsPointerTarget => false;
+
+    /// <summary>
+    /// Gets what this visual is for the window system, in a window whose <see cref="Window.FrameKind"/> is <see cref="WindowFrameKind.Content"/>. The user moves the
+    /// window at a <see cref="Hosting.WindowPart.Title"/>. It counts only where <see cref="IsPointerTarget"/> is <see langword="true"/>. By default
+    /// <see cref="Hosting.WindowPart.Content"/>.
+    /// </summary>
+    protected internal virtual WindowPart? WindowPart => Hosting.WindowPart.Content;
 
     /// <summary>Gets whether this visual can have the keyboard. By default <see langword="false"/>.</summary>
     protected internal virtual bool IsFocusable => false;

@@ -26,6 +26,35 @@ jobs:
           global-json-file: src/global.json
       - run: eng/native/check.sh
 
+  # Opens real windows without a person and without a screen, on an X server and in a Wayland compositor. Vulkan is Lavapipe, which draws with the CPU.
+  windows:
+    permissions:
+      contents: read
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 10
+    env:
+      CHECKS: dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: eng/windows/install.sh
+      - run: dotnet build XenoAtom.UI.Sdl.Checks -c Release
+        working-directory: src
+      - run: eng/windows/check-x11.sh $CHECKS --pictures pictures/x11
+      - run: eng/windows/check-x11.sh $CHECKS software --pictures pictures/software
+      - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
+      - run: eng/windows/check-wayland.sh $CHECKS software platform
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: windows
+          path: pictures # what the windows have shown, and what they should
+          if-no-files-found: ignore
+
   build:
     permissions:
       id-token: write # NuGet trusted publishing

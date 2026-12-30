@@ -20,6 +20,12 @@ internal sealed class ScrollPlaces
     public void CopyFrom(ScrollPlaces other)
     {
         _places.Clear();
+        Join(other);
+    }
+
+    /// <summary>Adds the places of another window.</summary>
+    public void Join(ScrollPlaces other)
+    {
         foreach (ref readonly var place in other._places.AsSpan())
         {
             _places.Add(place);

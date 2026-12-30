@@ -35,6 +35,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="XenoAtom.UI.Mcp" />
     <InternalsVisibleTo Include="XenoAtom.UI.Mcp.Tests" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
     <InternalsVisibleTo Include="XenoAtom.UI.Tests" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Checked.Tests" />
   </ItemGroup>
 </Project>

@@ -15,6 +15,14 @@ public sealed class SdlFrameTests
     private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(1) / 60;
 
     [TestMethod]
+    [DataRow(300, 200, 1.0, 300, 200, null, null)]
+    [DataRow(300, 200, 0.8, 300, 200, 375, 250)]
+    [DataRow(300, 200, 0.8, 375, 251, null, null)]
+    [DataRow(240, 160, 1.0, 300, 200, 240, 160)]
+    public void Window_KeepsItsSizeInUnits(double width, double height, double units, int pointsX, int pointsY, int? wantedX, int? wantedY)
+        => Assert.AreEqual(wantedX is { } x ? (x, wantedY!.Value) : null, SdlWindow.FindSizeToKeep(new SizeF64(width, height), units, (pointsX, pointsY)));
+
+    [TestMethod]
     [Timeout(30_000)]
     public void Frames_FollowTheRhythmOfTheDisplay()
     {
@@ -167,7 +175,7 @@ public sealed class SdlFrameTests
     }
 
     /// <summary>The platform without the framework: the test is the window thread.</summary>
-    private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
+    internal sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         public Setup() : this(new ManualTime(), new ApplicationInfo())
         {
@@ -177,13 +185,17 @@ public sealed class SdlFrameTests
         {
         }
 
-        public Setup(TimeProvider time, ApplicationInfo info)
+        public Setup(TimeProvider time, ApplicationInfo info) : this(time, info, new WindowRequest("Test", new SizeF64(100, 100)))
+        {
+        }
+
+        public Setup(TimeProvider time, ApplicationInfo info, WindowRequest request)
         {
             SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
             (TimeProvider, Application) = (time, info);
             Platform = Desktop.Software;
             Platform.Start(this);
-            Window = Platform.Create(new WindowRequest("Test", new SizeF64(100, 100)), this);
+            Window = Platform.Create(request, this);
             Handle = SDL.GetWindows(out _)![0];
             Platform.Wait(false);
             Frames.Clear();
@@ -262,7 +274,7 @@ public sealed class SdlFrameTests
         }
     }
 
-    private sealed class ManualTime : TimeProvider
+    internal sealed class ManualTime : TimeProvider
     {
         private long _now = 1000;
 

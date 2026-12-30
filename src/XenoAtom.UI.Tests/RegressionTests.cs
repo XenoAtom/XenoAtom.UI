@@ -68,11 +68,11 @@ public sealed class RegressionTests
         using var app = Show(text);
         app.Resize(new SizeF64(100, 100));
         var after = app.Capture();
-        var left = text.Layout!.Lines[0].Left;
+        var left = text.Shown!.Lines[0].Left;
         app.Dispose();
         var fresh = Create();
         using var other = new TestApplication(() => new Window("Review") { Content = fresh, Width = 100, Height = 100 });
-        Assert.AreEqual((fresh.Layout!.Lines[0].Left, true), (left, after.Pixels.SequenceEqual(other.Capture().Pixels)));
+        Assert.AreEqual((fresh.Shown!.Lines[0].Left, true), (left, after.Pixels.SequenceEqual(other.Capture().Pixels)));
     }
 
     [TestMethod]
@@ -80,7 +80,7 @@ public sealed class RegressionTests
     {
         var text = new TextBlock("שלום") { HorizontalAlignment = HorizontalAlignment.Stretch, FlowDirection = FlowDirection.RightToLeft };
         using var app = Show(text);
-        var line = text.Layout!.Lines[0];
+        var line = text.Shown!.Lines[0];
         Assert.AreEqual(0, line.Left, "The whole line is moved to the right edge, once.");
     }
 
@@ -319,12 +319,12 @@ public sealed class RegressionTests
         var text = new TextBlock(() => $"{value.Value:F1} MiB of {128} files out of a huge directory");
         var grid = new Grid().Columns(Track.Auto.Max(160)).Cell(0, 0, text);
         using var app = Show(new HStack(grid, new Probe(130, 10)));
-        var layout = text.Layout;
+        var layout = text.Shown;
         var bytes = app.Allocations(() => {
             value.Value += .001;
             app.Turn();
         });
-        Assert.AreEqual(0L, bytes, $"width {text.Size.Width}, same layout {ReferenceEquals(layout, text.Layout)}");
+        Assert.AreEqual(0L, bytes, $"width {text.Size.Width}, same layout {ReferenceEquals(layout, text.Shown)}");
     }
 
     [TestMethod]
@@ -364,7 +364,7 @@ public sealed class RegressionTests
                 var wanted = Make(i);
                 (text.Kind, text.Text, row.Width) = (wanted.Kind, wanted.Text, 60 + (i % 7) * 17);
                 app.Turn();
-                states.Add((text.Size, text.Layout!.Text, text.Layout.Lines.Length, app.Capture().Pixels.ToArray()));
+                states.Add((text.Size, text.Shown!.Text.ToString(), text.Shown.Lines.Length, app.Capture().Pixels.ToArray()));
             }
         }
         for (var i = 0; i < states.Count; ++i)
@@ -372,7 +372,7 @@ public sealed class RegressionTests
             var fresh = Make(i);
             using var app = Show(Wrap(fresh, i), 1.25);
             var (size, written, lines, picture) = states[i];
-            Assert.AreEqual((fresh.Size, fresh.Layout!.Text, fresh.Layout.Lines.Length, true),
+            Assert.AreEqual((fresh.Size, fresh.Shown!.Text.ToString(), fresh.Shown.Lines.Length, true),
                 (size, written, lines, app.Capture().Pixels.SequenceEqual(picture)), $"step {i}");
         }
     }

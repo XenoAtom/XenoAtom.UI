@@ -8,7 +8,7 @@ using XenoAtom.UI.Scenes;
 namespace XenoAtom.UI.Hosting;
 
 /// <summary>What the wheel, fingers and the thumbs of scroll bars do on the window thread. It asks the application nothing, so a scroll goes on while that works.</summary>
-internal sealed class ScrollInput(Window window, UILoop ui, WindowView view, MotionClock clock)
+internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 {
     // More scroll viewers within each other do not scroll with one event.
     private const int MaxDepth = 8;
@@ -370,7 +370,7 @@ internal sealed class ScrollInput(Window window, UILoop ui, WindowView view, Mot
         if (isOther)
         {
             var target = place.Target;
-            window.Motions.Tell(ui, view, scroll.Number, place.Version, new PointF64(Math.Clamp(target.X, 0, scroll.Max.X), Math.Clamp(target.Y, 0, scroll.Max.Y)));
+            view.Motions.Tell(ui, view, scroll.Number, place.Version, new PointF64(Math.Clamp(target.X, 0, scroll.Max.X), Math.Clamp(target.Y, 0, scroll.Max.Y)));
         }
     }
 }

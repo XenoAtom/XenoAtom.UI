@@ -14,7 +14,9 @@ dotnet test -c Release
 | `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](analyzers.md). They are in the package `XenoAtom.UI` |
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
+| `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
+| `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
 No test needs a display or a GPU. Those of `XenoAtom.UI.Sdl` use the driver of SDL without a display.
@@ -40,6 +42,12 @@ XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTes
 
 A new panel, structure or property belongs into `RandomWorld.cs`.
 
+## Who hears of a change
+
+A run remembers what it has read. For the properties of the layout this would cost more memory than the visuals. The tree knows who reads them, so a visual [notifies](../src/XenoAtom.UI/Visual.Notify.cs) these runs itself. A property that takes part has a `PropertyKind`. Two methods in this file say who is notified: one when a run reads, and one when the property changes.
+
+When the two differ, a window shows an old value, and nothing tells. So `XenoAtom.UI.Checked.Tests` runs all tests of `XenoAtom.UI.Tests` a second time, with a switch of XenoAtom.Reactive that makes a forgotten run an error. After a change there, look at this project first.
+
 ## Benchmarks
 
 ```sh
@@ -50,16 +58,28 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
 | :--- | ---: | ---: | ---: | ---: |
-| One text, same size | 3 µs | 8 µs | 35 µs | 872 bytes |
-| One text, another height | 435 µs | 8 µs | 485 µs | 0 |
-| Another width of the window | 449 µs | 8 µs | 451 µs | 0 |
-| Another theme | 4.4 ms | 9 µs | 4.4 ms | 0 |
-| 1,000 rows of 4 visuals come and go, in two frames | | | 15.8 ms | 29 MB |
-| One row of 1,000 moves | 1.1 ms | 7 µs | 1.1 ms | 221 bytes |
+| One text, same size | 3 µs | 7 µs | 34 µs | 0 |
+| One text, another height | 451 µs | 8 µs | 476 µs | 0 |
+| Another width of the window | 419 µs | 7 µs | 462 µs | 0 |
+| Another theme | 2.8 ms | 8 µs | 3.3 ms | 0 |
+| 1,000 rows of 4 visuals come and go, in two frames | | | 8.3 ms | 8 MB |
+| One row of 1,000 moves | 0.5 ms | 6 µs | 0.6 ms | 0 |
 
-Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 226 µs, and then 19 µs for each frame.
+Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame.
 
-The 872 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
+`-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 5.2 KB for a button with a text.
+
+## Real windows
+
+No test needs a display. `XenoAtom.UI.Sdl.Checks` is a program that needs one. It opens windows, plays the user, and compares the picture of each window on the screen with its scene. CI runs it on Linux, on an X server without a screen and in a Wayland compositor:
+
+```sh
+eng/windows/install.sh   # on Ubuntu
+dotnet build src/XenoAtom.UI.Sdl.Checks -c Release
+eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --pictures pictures
+```
+
+On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.
 
 ## NativeAOT
 

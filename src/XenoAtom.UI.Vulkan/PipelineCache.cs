@@ -6,9 +6,18 @@ using XenoAtom.Graphics;
 
 namespace XenoAtom.UI.Vulkan;
 
-/// <summary>The file with what the driver has compiled in earlier runs. It only makes the start faster, so an error of the disk is ignored.</summary>
+/// <summary>
+/// The file with what the driver has compiled in earlier runs. It only makes the start faster, so an error of the disk is ignored.
+/// </summary>
+/// <remarks>
+/// There is one file for each application, and nobody has to remove an old one: after another version of the driver or another GPU it is written again. What
+/// an older version of the application has compiled stays in it, so it starts anew when it is too large.
+/// </remarks>
 internal sealed class PipelineCache(string path)
 {
+    // A small application has 8 MB.
+    private const long MaxSize = 64 << 20;
+
     // The size of what the device has taken from the file, or what was written since.
     private int _size;
 
@@ -18,7 +27,7 @@ internal sealed class PipelineCache(string path)
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return new FileInfo(path).Length <= MaxSize ? File.ReadAllBytes(path) : [];
         }
         catch (Exception exception) when (IsOfDisk(exception))
         {
