@@ -28,6 +28,8 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class PasswordBox : TextField
 {
+    private Func<ReadOnlySpan<char>, string?>? _check;
+
     /// <summary>Initializes a new instance of the <see cref="PasswordBox"/> class.</summary>
     public PasswordBox() : base(new SecretText(), isSecret: true)
     {
@@ -42,6 +44,9 @@ public sealed partial class PasswordBox : TextField
     private partial int SecretVersion { get; set; }
 
     private SecretText Secret => (SecretText)Editor.Text;
+
+    /// <inheritdoc/>
+    public override string? Error => _check is null ? null : Use(_check);
 
     /// <summary>Lets a function look at the password.</summary>
     /// <param name="action">The function. It must not make a <see langword="string"/> from the characters, which are only valid until it returns.</param>
@@ -85,6 +90,18 @@ public sealed partial class PasswordBox : TextField
     /// <summary>Wipes the password from the memory. Call this as soon as the app does not need it any more.</summary>
     public void Clear() => Set(default);
 
+    /// <summary>Sets what the password must be.</summary>
+    /// <param name="check">Gets the error of a password, or <see langword="null"/>. The error is a <see langword="string"/>, so it says nothing of the password.</param>
+    /// <returns>This field.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="check"/> is <see langword="null"/>.</exception>
+    public PasswordBox Validate(Func<ReadOnlySpan<char>, string?> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        VerifyAccess();
+        _check = check;
+        return this;
+    }
+
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
@@ -92,6 +109,26 @@ public sealed partial class PasswordBox : TextField
         semantics.Role = Role.PasswordBox;
         semantics.IsSecret = true;
         semantics.Value = new string('•', Length);
+
+        // An error of the app can quote the password. Whoever hides it elsewhere does not know it, because the value above has only bullets.
+        semantics.Error = Hide(semantics.Error);
+        semantics.Help = Hide(semantics.Help);
+    }
+
+    private string? Hide(string? text)
+    {
+        var secret = Secret.Characters;
+        if (text is null || secret.IsEmpty)
+        {
+            return text;
+        }
+
+        for (var start = 0; text.AsSpan(start).IndexOf(secret, StringComparison.OrdinalIgnoreCase) is >= 0 and var index; start += index + secret.Length)
+        {
+            text = string.Concat(text.AsSpan(0, start + index), new string('•', secret.Length), text.AsSpan(start + index + secret.Length));
+        }
+
+        return text;
     }
 
     private protected override TextInputKind GetKind() => TextInputKind.Secret;

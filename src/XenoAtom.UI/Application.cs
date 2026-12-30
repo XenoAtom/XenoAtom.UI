@@ -78,6 +78,10 @@ public sealed class Application
     /// <summary>Gets what the window system can do.</summary>
     public PlatformFeatures Features => _windowLoop.Features;
 
+    /// <summary>Gets the clipboard, or <see langword="null"/> when the window system has none.</summary>
+    /// <remarks>What a person has copied can be a secret. Read it only when somebody asks for it.</remarks>
+    public IPlatformClipboard? Clipboard => _windowLoop.Platform.Clipboard;
+
     /// <summary>Gets the only clock of the application.</summary>
     public TimeProvider TimeProvider => _windowLoop.TimeProvider;
 

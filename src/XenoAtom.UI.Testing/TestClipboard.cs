@@ -1,0 +1,78 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Testing;
+
+/// <summary>The clipboard of a <see cref="TestApplication"/>. It is only for this application, and not the one of the computer.</summary>
+public sealed class TestClipboard : IPlatformClipboard
+{
+    private readonly TestApplication _app;
+    private readonly List<TaskCompletionSource> _waiting = [];
+
+    internal TestClipboard(TestApplication app) => _app = app;
+
+    /// <summary>Gets or sets the text in it, or <see langword="null"/> when there is none.</summary>
+    public string? Text { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the answers wait, as when another program is slow. When it becomes <see langword="false"/>, all that wait get theirs, and the
+    /// application is quiet again.
+    /// </summary>
+    public bool IsBusy
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value)
+            {
+                return;
+            }
+
+            foreach (var waiting in _waiting)
+            {
+                waiting.SetResult();
+            }
+
+            _waiting.Clear();
+            _app.Turn();
+        }
+    }
+
+    /// <summary>Gets or sets whether the system refuses, as when another program holds the clipboard.</summary>
+    public bool Fails { get; set; }
+
+    /// <inheritdoc/>
+    public async ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
+    {
+        await Answer(cancellationToken).ConfigureAwait(false);
+        return Text;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask SetTextAsync(string text, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        await Answer(cancellationToken).ConfigureAwait(false);
+        Text = text;
+    }
+
+    private async ValueTask Answer(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsBusy)
+        {
+            var answer = new TaskCompletionSource();
+            _waiting.Add(answer);
+            await answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (Fails)
+        {
+            throw new InvalidOperationException("The clipboard refuses.");
+        }
+    }
+}

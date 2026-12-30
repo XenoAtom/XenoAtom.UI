@@ -41,6 +41,17 @@ public sealed class CommandCollection : IReadOnlyList<Command>, IKeyTable
 
             if (!command.Gesture.IsEmpty && !other.Gesture.IsEmpty && command.Gesture.Overlaps(other.Gesture))
             {
+                if (command.IsDefault)
+                {
+                    return;
+                }
+
+                if (other.IsDefault)
+                {
+                    _commands.RemoveAt(i--);
+                    continue;
+                }
+
                 throw new ArgumentException($"The commands \"{other}\" and \"{command}\" have the same keys: {other.Gesture} and {command.Gesture}.", nameof(command));
             }
         }

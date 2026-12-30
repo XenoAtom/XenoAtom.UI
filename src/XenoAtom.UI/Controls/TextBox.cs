@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
@@ -19,6 +20,8 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class TextBox : TextField
 {
     private static readonly DocumentAccessor s_document = new();
+
+    private Func<string, string?>? _check;
 
     // The last text of the app that the document knows.
     private string? _known;
@@ -46,23 +49,48 @@ public sealed partial class TextBox : TextField
     [Bindable]
     private partial int TextVersion { get; set; }
 
+    /// <inheritdoc/>
+    public override string? Error => _check?.Invoke(Text);
+
     private TextDocument Document => (TextDocument)Editor.Text;
 
     /// <inheritdoc/>
     private protected override bool CanWriteText
         => !Bind.Text.IsBound || IsOwnDocument() || ReactiveInspector.GetOrigin(Bind.Text).Kind is ValueOriginKind.Writable or ValueOriginKind.Override;
 
+    /// <summary>
+    /// Creates a field for a value that is no text, such as a number, a date or an address. It reads and writes it in the culture of the user, see
+    /// <see cref="CultureInfo.CurrentCulture"/>.
+    /// </summary>
+    /// <typeparam name="T">The type of the value.</typeparam>
+    /// <returns>The field, with the default value of the type.</returns>
+    public static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
+        => new(static (string text, out T value) => T.TryParse(text, CultureInfo.CurrentCulture, out value), static value => value.ToString(null, CultureInfo.CurrentCulture), default);
+
+    /// <summary>Sets what the text must be.</summary>
+    /// <param name="check">Gets the error of a text, or <see langword="null"/>. It says what is wrong and what works.</param>
+    /// <returns>This field.</returns>
+    /// <remarks>
+    /// The error is a value, <see cref="TextField.Error"/>. Nothing keeps the user from writing such a text, and nothing keeps the app from using it.
+    /// <code>
+    /// var host = new TextBox().Validate(text => text.Contains(' ') ? "A host name has no spaces." : null);
+    /// var save = new Command("Save", Save) { CanExecute = () => host.Error is null };
+    /// </code>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="check"/> is <see langword="null"/>.</exception>
+    public TextBox Validate(Func<string, string?> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        VerifyAccess();
+        _check = check;
+        return this;
+    }
+
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
         base.Describe(ref semantics);
-        semantics.Role = Role.TextBox;
-        semantics.Value = Text;
-        var selection = Editor.Selection;
-        if (IsFocused)
-        {
-            semantics.Selection = new SemanticSelection(selection.Start, selection.Length);
-        }
+        DescribeText(ref semantics);
     }
 
     /// <inheritdoc/>

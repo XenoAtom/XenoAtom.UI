@@ -34,6 +34,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public IPlatformLauncher Launcher => inner.Launcher;
 
+    public IPlatformClipboard Clipboard => inner.Clipboard;
+
     public void Start(IPlatformSink sink)
     {
         inner.Start(sink);
