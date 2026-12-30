@@ -17,7 +17,7 @@ public sealed partial class Lever : Pressable
     [Bindable]
     public partial bool IsOn { get; set; }
 
-    // What does not glide fades to its new color.
+    // With Theme.AnimatesControls, what does not glide fades to its new color.
     protected override int FadingStates => base.FadingStates | (IsOn ? 4 : 0);
 
     protected override ControlRenderer GetRenderer(Skin skin) => skin.GetLever(this);
@@ -45,7 +45,7 @@ public sealed partial class Lever : Pressable
 - **Properties** are `[Bindable]`. A type from outside, such as a list, is not copied.
 - **Who changes the value** also raises the event. A write from the app raises nothing.
 - **Parts that the app gives**, such as the content of a button, are children of the control. The renderer finds them through a property and gives them their place.
-- **`FadingStates`** has one bit for each state that fades. `IsHovered` has the 1 and `IsPressed` the 2.
+- **`FadingStates`** has one bit for each state that fades when an app wants [animated controls](motion.md). `IsHovered` has the 1 and `IsPressed` the 2.
 
 ## 2. The renderer in Timbre
 
@@ -160,12 +160,12 @@ A look that is an arrangement of other visuals is a [`ComposedRenderer`](looks.m
 
 ## 4. Motion
 
-A renderer draws the state of now, and the framework goes there.
+A renderer draws the state of now, and the next frame shows it. When the theme has [`AnimatesControls`](motion.md), the framework goes there softly. A control and its renderer do not ask for this, and never move something by themselves.
 
-- **A color fades** when its state has a bit in `FadingStates`. What begins, such as hover, is there at once.
-- **A part glides** with `context.Moving(part, offset, motion)`. Use the motions of the [table](motion.md#time-in-note-values), and a sixteenth when in doubt.
-- **What repeats** is a `Pulse` when it stays at its place, and a `context.Looping` when it goes somewhere. It is never a timer.
-- **A value that the machine tells in steps** glides evenly with `context.Following`.
+- **A color fades** then when its state has a bit in `FadingStates`. What begins, such as hover, is there at once.
+- **A part glides** then with `context.Moving(part, offset, motion)`. Use the motions of the [table](motion.md#time-in-note-values), and a sixteenth when in doubt.
+- **What repeats** is a `Pulse` when it stays at its place, and a `context.Looping` when it goes somewhere. It is never a timer, and does not need `AnimatesControls`.
+- **A value that the machine tells in steps** glides evenly with `context.Following`, also without `AnimatesControls`.
 - **With reduced motion** parts jump and colors still fade. There is nothing to do for this.
 
 ## 5. The tests

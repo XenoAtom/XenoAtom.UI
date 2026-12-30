@@ -321,13 +321,13 @@ internal sealed class LookEditor
 
         if (visual is not null)
         {
-            visual.Window?.FadeLook();
+            visual.Window?.FadeLook(scope);
             return;
         }
 
         foreach (var window in _application.Windows)
         {
-            window.FadeLook();
+            window.FadeLook(window.Scope);
         }
     }
 
