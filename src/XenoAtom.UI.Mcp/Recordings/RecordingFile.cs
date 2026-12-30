@@ -7,9 +7,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>Writes a <see cref="Recording"/> as JSON with gzip, and reads one that anybody can have made: it can be damaged, or made to do harm.</summary>
 internal static class RecordingFile

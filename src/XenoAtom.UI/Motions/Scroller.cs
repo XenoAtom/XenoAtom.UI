@@ -133,8 +133,8 @@ internal sealed class Scroller : Run
         Invalidate();
     }
 
-    /// <summary>Gets an offset that has counted from another place.</summary>
-    private PointF64 Move(PointF64 offset, double origin) => new(offset.X, offset.Y + _origin - origin);
+    /// <summary>Gets an offset that has counted from another place. When it is the same place, it is exactly the same offset.</summary>
+    private PointF64 Move(PointF64 offset, double origin) => new(offset.X, offset.Y + (_origin - origin));
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
     public void OnScrolled(in ToldScroll scroll)

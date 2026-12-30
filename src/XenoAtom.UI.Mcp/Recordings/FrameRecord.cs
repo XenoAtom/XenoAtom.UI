@@ -3,9 +3,8 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>A frame with all that is known of it. All times are whole microseconds on the clock of the app.</summary>
 /// <param name="Frame">What the window thread has done.</param>

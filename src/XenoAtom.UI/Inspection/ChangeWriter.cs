@@ -254,6 +254,11 @@ internal static class ChangeWriter
                 {
                     text.Append(": ").Append(old).Append(" → ").Append(entry.NewValue);
                 }
+                else if (entry.NewValue is null)
+                {
+                    // A recording can be without the values.
+                    text.Append(" has changed");
+                }
                 else
                 {
                     text.Append(" → ").Append(entry.NewValue);

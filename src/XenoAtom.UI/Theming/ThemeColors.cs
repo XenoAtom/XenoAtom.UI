@@ -19,7 +19,7 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
     private const double SmallestDistance = 40;
 
     // A little above what WCAG asks for, because a display rounds each color.
-    private const double Text = 4.55;
+    internal const double Text = 4.55;
     private const double Shape = 3.03;
 
     // OKLCH for the dark theme and for the light one. The palette of the design system Timbre, see artifacts/timbre.

@@ -8,7 +8,7 @@ using XenoAtom.UI.Inspector.Model;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Testing;
 using static XenoAtom.UI.Inspector.Tests.Frames;
-using Recording = XenoAtom.UI.Inspector.Model.Recording;
+using Recording = XenoAtom.UI.Mcp.Recordings.Recording;
 
 namespace XenoAtom.UI.Inspector.Tests;
 

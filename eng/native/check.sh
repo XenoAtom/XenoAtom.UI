@@ -75,6 +75,10 @@ unused_by_counter=(
   ItemsView
   ItemRow
   ItemHeights
+  ItemLayout
+  TileLines
+  TileView
+  TileRow
   ItemSelection
   ListView
   ListRow

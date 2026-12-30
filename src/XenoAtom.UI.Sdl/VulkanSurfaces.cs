@@ -102,7 +102,7 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         }
         catch (GraphicsException exception)
         {
-            var hint = OperatingSystem.IsMacOS() ? "macOS needs a driver for it, such as the one of the Vulkan SDK, whose setup-env.sh has to run in the same shell. " : "";
+            var hint = OperatingSystem.IsMacOS() ? "macOS needs a driver for it: libMoltenVK.dylib of the package XenoAtom.Interop.moltenvk has to be beside the app. " : "";
             throw new PlatformNotSupportedException($"Desktop.Vulkan has found no GPU with Vulkan 1.3. {hint}Desktop.Software draws without a GPU.", exception);
         }
     }
