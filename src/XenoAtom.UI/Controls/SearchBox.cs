@@ -23,8 +23,6 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class SearchBox : TextBox
 {
-    private static readonly WordAccessor s_search = new(static strings => strings.Search);
-
     private readonly Computed<string> _term;
     private readonly Computed<bool> _hasTerm;
     private readonly SearchCount _count;
@@ -44,7 +42,6 @@ public sealed partial class SearchBox : TextBox
         InsertChild(1, _count = new SearchCount(this));
         Prefix = new Icon(Icons.Search) { Color = ThemeColor.InkFaint }.Width(() => SmallIcon).Height(() => SmallIcon);
         IsClearable = true;
-        Bind.Placeholder.BindTo(s_search.For(this)!);
     }
 
     /// <summary>
@@ -69,6 +66,9 @@ public sealed partial class SearchBox : TextBox
 
     /// <summary>Gets or sets what shows the results, such as a <see cref="ListView{T,TKey}"/>. Down gives it the keyboard, and so does Escape when the field is empty.</summary>
     public Visual? Results { get; set; }
+
+    /// <inheritdoc/>
+    private protected override string? DefaultPlaceholder => UIStrings.Of(this).Search;
 
     /// <summary>Gets the text for the number of results, or <see langword="null"/>.</summary>
     internal string? CountText => _hasTerm.Value && ResultCount is { } count

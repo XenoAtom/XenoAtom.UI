@@ -149,7 +149,7 @@ internal sealed partial class TextView : Visual
 
     private TextLines? MakePlaceholder(TextLines? last)
     {
-        if (_field.Placeholder is not { Length: > 0 } text)
+        if (_field.ShownPlaceholder is not { Length: > 0 } text)
         {
             return null;
         }
