@@ -21,6 +21,7 @@ internal static class WindowChecks
         ("size", FollowsItsSize),
         ("scale", KeepsItsSizeWithAnotherScale),
         ("content", IsAsLargeAsItsContent),
+        ("sizes", FollowsManySizes),
         ("states", ChangesItsState),
         ("windows", OpensSeveral),
     ];
@@ -170,6 +171,46 @@ internal static class WindowChecks
             await run.Until(() => window.Size == first);
             await run.ShowsItsScene(window);
         });
+    }
+
+    /// <summary>A window that is on the screen gets many sizes, and each one before the last one is there.</summary>
+    private static void FollowsManySizes(CheckOptions options)
+    {
+        const int count = 20;
+        var size = new State<SizeF64>(new SizeF64(200, 100));
+        var plate = new Plate(new Button("Go")).Width(() => size.Value.Width).Height(() => size.Value.Height);
+        CheckRun.Start(options, () => new Window("Content") { SizeToContent = true, Content = plate }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            var updates = run.Platform.Get(window).Updates;
+            for (var i = 1; i <= count; i++)
+            {
+                size.Value = GetSize(i);
+
+                // The application asks for this size in its next turn. Nobody waits until the window has it.
+                await Task.Yield();
+            }
+
+            await run.Until(() => window.Size == GetSize(count));
+            await run.ShowsItsScene(window);
+            CheckRun.AreEqual(GetSize(count), window.Size);
+            CheckRun.AreEqual(updates + count, run.Platform.Get(window).Updates);
+        });
+
+        CheckRun.Start(options with { Name = $"{options.Name}-user" }, () => new Window("User") { Width = 200, Height = 100, Content = new Plate(new Button("Go")) }, async (run, window) =>
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                run.User.Resize(window, GetSize(i));
+            }
+
+            await run.Until(() => window.Size == GetSize(count));
+            await run.ShowsItsScene(window);
+            CheckRun.AreEqual(GetSize(count), window.Size);
+        });
+
+        // Larger and smaller in turn, as a list that opens and closes.
+        static SizeF64 GetSize(int i) => i % 2 == 0 ? new SizeF64(200 + (i * 8), 100 + (i * 5)) : new SizeF64(480 - (i * 8), 320 - (i * 5));
     }
 
     private static void ChangesItsState(CheckOptions options)

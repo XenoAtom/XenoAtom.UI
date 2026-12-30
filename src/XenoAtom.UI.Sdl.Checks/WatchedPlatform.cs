@@ -99,11 +99,15 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
     {
         private int _frames;
+        private int _updates;
 
         public SdlWindow Inner { get; set; } = null!;
 
         /// <summary>Gets the number of frames that the window has shown.</summary>
         public int Frames => Volatile.Read(ref _frames);
+
+        /// <summary>Gets how often the application has asked for another size, title or limit.</summary>
+        public int Updates => Volatile.Read(ref _updates);
 
         /// <summary>Gets the size of the first frame that the window has shown.</summary>
         public SizeF64? FirstFrame { get; private set; }
@@ -119,6 +123,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         {
             var start = Stopwatch.GetTimestamp();
             Inner.Update(request);
+            Interlocked.Increment(ref _updates);
             Count(details: $"{request.Size}, now {Inner.Metrics?.Size} after {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms");
         }
 
