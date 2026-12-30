@@ -23,6 +23,12 @@ internal sealed partial class SdlWindow
     private bool _isResizable;
     private WindowsFrame? _windowsFrame;
 
+    // Where SDL has asked last, and the presses on the title.
+    private (WindowPart Part, SDL.Point Point) _asked;
+    private TitleClicks _titleClicks;
+    private bool _isMacDoubleClick;
+    private bool _isMenuPressed;
+
     /// <summary>Gets the flags for a new window. On macOS the system keeps the frame, with its round corners and its three buttons.</summary>
     private static SDL.WindowFlags GetFrameFlags(WindowFrameKind frame) => frame switch
     {
@@ -54,7 +60,7 @@ internal sealed partial class SdlWindow
             case "cocoa":
                 ApplyMacFrame();
                 break;
-            case "windows":
+            case "windows" when OperatingSystem.IsWindows():
                 _windowsFrame = new WindowsFrame(this);
                 break;
         }
@@ -106,8 +112,117 @@ internal sealed partial class SdlWindow
         var position = new PointF64((point.X + .5) * units, (point.Y + .5) * units);
 
         // On macOS the system resizes a window with its own frame.
-        return GetResult(!OperatingSystem.IsMacOS() && FindOwnEdge(position) is var edge and not WindowPart.Content ? edge : FindPart(position));
+        var part = !OperatingSystem.IsMacOS() && FindOwnEdge(position) is var edge and not WindowPart.Content ? edge : FindPart(position);
+        if (part == WindowPart.Title && (_state & WindowState.FullScreen) != 0)
+        {
+            // Nobody moves a window that fills the display.
+            part = WindowPart.Content;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // SDL asks inside of the event, and tells the press later.
+            _isMacDoubleClick |= part == WindowPart.Title && MacFrame.IsDoubleClick();
+        }
+        else if (!OperatingSystem.IsWindows())
+        {
+            Asked(part, point);
+        }
+
+        return GetResult(part);
     }
+
+    /// <summary>Keeps where SDL has asked last. After a press this comes as an event, because the one of the press can still wait in the queue.</summary>
+    private void Asked(WindowPart part, SDL.Point point)
+    {
+        const uint Press = (uint)SDL.EventType.WindowHitTest;
+        if (!_titleClicks.IsHeld && !SDL.HasEvents(Press, Press))
+        {
+            _asked = (part, point);
+            return;
+        }
+
+        var e = default(SDL.Event);
+        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, WindowID = Id, Data1 = 1 + (int)part, Data2 = (point.X & 0xFFFF) | (point.Y << 16) };
+        SDL.PushEvent(ref e);
+    }
+
+    /// <summary>
+    /// The user has pressed where the system moves or resizes the window. The second click of two on the title makes the window large, or not any more. Windows does this
+    /// itself. SDL does not tell the count of the clicks.
+    /// </summary>
+    /// <param name="e">The event of SDL, or the one of <see cref="Asked"/>.</param>
+    private void OnFramePressed(in SDL.WindowEvent e)
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            if (_isMacDoubleClick)
+            {
+                _isMacDoubleClick = false;
+                MacFrame.UseDoubleClick(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
+            }
+
+            return;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            // There SDL also tells each move of the pointer over the title.
+            return;
+        }
+
+        if (e.Data1 == 0)
+        {
+            _titleClicks.Press(Now, _asked.Point, _asked.Part == WindowPart.Title);
+            return;
+        }
+
+        _asked = ((WindowPart)(e.Data1 - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
+        if (_titleClicks.Release(_asked.Point) && CanBeLarge)
+        {
+            SetState((_state & WindowState.Maximized) != 0 ? WindowState.None : WindowState.Maximized);
+        }
+    }
+
+    /// <summary>Shows the menu of the system for the window when the user releases the right button on the title. On macOS there is none.</summary>
+    /// <param name="isDown">Whether the button goes down.</param>
+    /// <param name="x">The place in the coordinates of SDL.</param>
+    /// <param name="y">The same from above.</param>
+    /// <returns>Whether the button was for the menu, so that the application does not hear of it.</returns>
+    public bool TakesMenuOfTitle(bool isDown, float x, float y)
+    {
+        if (_hitTest is null || OperatingSystem.IsMacOS())
+        {
+            return false;
+        }
+
+        var units = UnitsPerPoint;
+        var position = new PointF64(x * units, y * units);
+        var isOnTitle = FindOwnEdge(position) == WindowPart.Content && FindPart(position) == WindowPart.Title;
+        var wasPressed = _isMenuPressed;
+        _isMenuPressed = isDown && isOnTitle;
+        if (!isDown && wasPressed && isOnTitle)
+        {
+            SDL.ShowWindowSystemMenu(_handle, (int)x, (int)y);
+        }
+
+        return isDown ? isOnTitle : wasPressed;
+    }
+
+    /// <summary>Shows the menu of the system below the start of the title.</summary>
+    internal void ShowMenuBelowTitle()
+    {
+        var bottom = 0.0;
+        for (var i = 0; i < _partCount; i++)
+        {
+            bottom = _parts[i].Part == WindowPart.Title ? Math.Max(bottom, _parts[i].Bounds.Bottom) : bottom;
+        }
+
+        SDL.ShowWindowSystemMenu(_handle, 0, (int)(bottom / UnitsPerPoint));
+    }
+
+    /// <summary>Gets whether the user can make the window as large as the display: not one with a size of its own or with a limit.</summary>
+    private bool CanBeLarge => _isResizable && _request.MaxSize is { Width: <= 0, Height: <= 0 };
 
     /// <summary>Gets whether a place is on the button that makes the window large, and the window can become large.</summary>
     internal bool IsOnMaximizeButton(PointF64 position)

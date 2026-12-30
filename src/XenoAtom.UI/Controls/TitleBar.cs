@@ -10,35 +10,38 @@ using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>The title of a window whose frame the application draws: an icon, the title, controls, and the buttons of the window.</summary>
+/// <summary>The title of a window: an icon, the title, controls, and the buttons of the window.</summary>
 /// <remarks>
 /// <code>
-/// new Window("Letters")
-/// {
-///     FrameKind = WindowFrameKind.Content,
-///     Content = new DockLayout().Top(new TitleBar { Content = search }).Center(letters),
-/// }
+/// new Window("Letters") { TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }, Content = letters }
 /// </code>
 /// <para>
-/// It belongs at the upper edge of the window. The system moves the window with it, and what is on it, such as a button, is used as always. macOS draws its own three
-/// buttons, and the bar leaves their place free and is as high as they need. Elsewhere the bar has the buttons that the window can use. They are there only with
-/// <see cref="WindowFrameKind.Content"/>, and when the window system can do this: otherwise the system draws them in its own title.
+/// Each window makes one by itself. An application sets <see cref="Window.TitleBar"/> to have something on it. The system moves the window with the bar, and what is on
+/// it, such as a button, is used as always. macOS draws its own three buttons, and the bar leaves their place free and is as high as they need. Elsewhere the bar has
+/// the buttons that the window can use.
+/// </para>
+/// <para>
+/// Where the system draws the title, the bar has only its <see cref="Content"/> and the <see cref="Subtitle"/>, and without a content it is not there. One in the content
+/// of a window is the title of the window only when <see cref="Window.TitleBar"/> is <see langword="null"/>. Otherwise it is a picture of one.
 /// </para>
 /// </remarks>
 public sealed partial class TitleBar : Control
 {
-    private readonly PartFrame _icon;
+    private readonly TitleIcon _icon;
     private readonly TextBlock _title;
     private readonly TextBlock _subtitle;
     private readonly WindowButton[] _buttons;
+
+    // The visuals without the content.
+    private const int PartCount = 6;
 
     /// <summary>Initializes a new instance of the <see cref="TitleBar"/> class.</summary>
     public TitleBar()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_icon = new PartFrame().IsVisible(() => Icon is not null && !HasSystemButtons));
-        AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Host?.Title));
-        AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle));
+        AddChild(_icon = new TitleIcon().IsVisible(() => _icon!.HasPicture && !HasSystemButtons && !IsBesideSystemTitle));
+        AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Host?.Title).IsVisible(() => !IsBesideSystemTitle));
+        AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle).IsVisible(() => !string.IsNullOrEmpty(Subtitle)));
         _buttons =
         [
             new WindowButton(Hosting.WindowPart.Minimize).IsVisible(() => HasButtons && Host!.Owner is null),
@@ -60,8 +63,8 @@ public sealed partial class TitleBar : Control
     public partial string? Subtitle { get; set; }
 
     /// <summary>
-    /// Gets or sets what stands before the title, such as an <see cref="Controls.Icon"/> or an <see cref="Image"/>, or <see langword="null"/>. It is not shown where the
-    /// system draws the buttons: no window of macOS has an icon there.
+    /// Gets or sets what stands before the title, such as an <see cref="Controls.Icon"/> or an <see cref="Image"/>, or <see langword="null"/> for the
+    /// <see cref="Window.Icon"/>. It is not shown where the system draws the buttons: no window of macOS has an icon there.
     /// </summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Icon
@@ -100,8 +103,14 @@ public sealed partial class TitleBar : Control
     /// <summary>Gets whether the user works with the window. The title of another one is quieter.</summary>
     public bool IsWindowActive => Host is { IsActive: true };
 
-    /// <summary>Gets whether the system draws its buttons over the content of this window.</summary>
-    public bool HasSystemButtons => IsFrameOfApp && (Features & PlatformFeatures.SystemButtons) != 0;
+    /// <summary>Gets whether the system draws its buttons over this bar.</summary>
+    public bool HasSystemButtons => IsTitle && (Host!.Application!.Features & PlatformFeatures.SystemButtons) != 0;
+
+    /// <summary>Gets where the system draws its buttons, in units of the window. It is empty where there are none, such as in full screen, and where the bar has them.</summary>
+    public RectF64 SystemButtons => IsTitle ? Host!.SystemButtons : default;
+
+    /// <summary>Gets whether the bar has something to show in the place that the window has for it.</summary>
+    internal bool IsNeeded => !IsBesideSystemTitle || Children.Length > PartCount;
 
     /// <summary>Gets or sets a number that changes when the bar comes into a window or leaves it.</summary>
     [Bindable]
@@ -117,17 +126,22 @@ public sealed partial class TitleBar : Control
         }
     }
 
-    private bool HasButtons => IsFrameOfApp && (Features & PlatformFeatures.SystemButtons) == 0;
+    private bool HasButtons => IsTitle && (Host!.Application!.Features & PlatformFeatures.SystemButtons) == 0;
 
-    private bool IsFrameOfApp => Host is { FrameKind: WindowFrameKind.Content } && (Features & PlatformFeatures.WindowParts) != 0;
+    /// <summary>Gets the icon that the window has, for a bar without one of its own.</summary>
+    internal Bitmap? WindowIcon => Host?.Icon;
 
-    private PlatformFeatures Features => Host?.Application?.Features ?? PlatformFeatures.None;
+    /// <summary>Gets whether this is the title of a window whose frame the application draws, and not a second one in its content.</summary>
+    private bool IsTitle => Host is { HasOwnFrame: true, TitleBar: var bar } && (bar is null || ReferenceEquals(bar, this));
+
+    /// <summary>Gets whether this is the bar of the window, and the system draws the title above it.</summary>
+    private bool IsBesideSystemTitle => Host is { HasSystemTitle: true, TitleBar: { } bar } && ReferenceEquals(bar, this);
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
 
     /// <inheritdoc/>
-    protected internal override WindowPart? WindowPart => Hosting.WindowPart.Title;
+    protected internal override WindowPart? WindowPart => IsTitle ? Hosting.WindowPart.Title : Hosting.WindowPart.Content;
 
     /// <inheritdoc/>
     /// <remarks><see cref="IsWindowActive"/> has the bit 1.</remarks>

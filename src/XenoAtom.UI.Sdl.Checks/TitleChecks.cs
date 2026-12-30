@@ -11,13 +11,13 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A window that draws its own title.</summary>
 internal static class TitleChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork), ("title-default", ComesByItself)];
 
     private static void MovesWithItsTitle(CheckOptions options)
     {
         var clicks = 0;
         var button = new Button("Menu").Click(() => clicks++);
-        CheckRun.Start(options, () => new Window("Title") { Width = 320, Height = 160, FrameKind = WindowFrameKind.Content, Content = new VStack(new TitleBar { Content = button }) { HorizontalAlignment = HorizontalAlignment.Stretch } }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Title") { Width = 320, Height = 160, TitleBar = new TitleBar { Content = button } }, async (run, window) =>
         {
             var handle = run.Platform.Get(window).Inner.NativeWindow;
             CheckRun.IsTrue((window.Application!.Features & PlatformFeatures.WindowParts) != 0);
@@ -86,7 +86,7 @@ internal static class TitleChecks
         var bar = new TitleBar { Subtitle = "Check" };
         CheckRun.Start(options, () =>
         {
-            var window = new Window("Title") { Width = 320, Height = 160, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+            var window = new Window("Title") { Width = 320, Height = 160, TitleBar = bar };
             window.Closing += e =>
             {
                 closing++;
@@ -130,6 +130,64 @@ internal static class TitleChecks
                 run.User.Click(close);
                 await run.Until(() => closing == 1);
                 CheckRun.IsTrue(window.Application is not null, "The app has said no.");
+            }
+        });
+    }
+
+    /// <summary>A window about whose title the application says nothing, and one with the title of the system.</summary>
+    private static void ComesByItself(CheckOptions options)
+    {
+        CheckRun.Start(options, () => new Window("Default") { Width = 320, Height = 160, Content = new Button("Go") }, async (run, window) =>
+        {
+            CheckRun.AreEqual(new SizeF64(320, 160), window.Size);
+            CheckRun.IsTrue(window.TitleBar is { IsVisible: true });
+            await run.ShowsItsScene(window);
+            var other = new Window("System") { Width = 200, Height = 100, FrameKind = WindowFrameKind.System, Content = "Below the title of the system" };
+            Application.Current.Show(other);
+            await run.Until(() => run.Platform.GetFrames(other) > 0);
+            CheckRun.IsTrue(other.TitleBar is null);
+            CheckRun.AreEqual(new SizeF64(200, 100), other.Size);
+            await run.ShowsItsScene(other);
+            other.Close();
+            await run.Settle();
+            if (!run.User.CanActivate)
+            {
+                return;
+            }
+
+            // One press moves nothing and changes nothing. Two make the window large, and two bring it back.
+            var size = window.Size;
+            var title = new PointF64(150, 15);
+            run.User.Click(window, title);
+            await run.Settle();
+            await Task.Delay(600);
+            CheckRun.AreEqual(size, window.Size);
+            CheckRun.AreEqual(WindowState.Active, window.State);
+            await ClickTwice();
+            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
+            await run.ShowsItsScene(window);
+            await Task.Delay(600);
+            await ClickTwice();
+            await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
+            await run.ShowsItsScene(window);
+            if (OperatingSystem.IsMacOS())
+            {
+                return;
+            }
+
+            // The right button is for the menu of the system, and the application does not hear of it.
+            var watched = run.Platform.Get(window);
+            run.User.Move(window, title);
+            run.User.Click(PointerButton.Right);
+            await run.Settle();
+            CheckRun.IsTrue(!watched.Inputs.Any(static input => input.Button == PointerButton.Right));
+            CheckRun.AreEqual(size, window.Size);
+
+            async Task ClickTwice()
+            {
+                run.User.Click(window, title);
+                await Task.Delay(100);
+                run.User.Click(PointerButton.Left);
             }
         });
     }

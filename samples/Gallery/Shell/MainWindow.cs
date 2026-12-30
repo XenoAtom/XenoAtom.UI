@@ -17,7 +17,7 @@ internal static class MainWindow
     private const double RoomForLook = 940;
     private const double RoomForList = 620;
 
-    // Below, the bar above the page has only icons beside the name of the page.
+    // Below, the button for the look is only an icon.
     private const double RoomForNames = 360;
 
     public static Window Create(GalleryOptions options) => Create(options, PageList.All);
@@ -25,7 +25,7 @@ internal static class MainWindow
     /// <summary>Creates the window with some of the pages.</summary>
     public static Window Create(GalleryOptions options, GalleryPage[] pages)
     {
-        var window = new Window("Gallery") { Width = 1180, Height = 780, MinSize = new SizeF64(420, 360), PlacementKey = "main", Background = ThemeColor.Chassis };
+        var window = new Window("Gallery") { Width = 1180, Height = 780, MinSize = new SizeF64(420, 360), PlacementKey = "main", FrameKind = options.Frame, Background = ThemeColor.Chassis };
         var look = new GalleryLook(Application.Current, window, options);
         var page = new State<GalleryPage>(options.Page is { } name ? PageList.Find(name)! : pages[0]);
         var filter = new State<string>("");
@@ -47,10 +47,11 @@ internal static class MainWindow
         body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf))) { HorizontalAlignment = HorizontalAlignment.Stretch }
             .IsVisible(() => hasRoomForLook.Value || !showsLook.Value);
         var lookInstead = new If(() => showsLook.Value && !hasRoomForLook.Value, () => new ScrollViewer(LookPanel.Create(look)));
+        window.TitleBar = new TitleBar { Icon = new Icon(Icons.Grid), Content = CreateLookButton(window, look, toggleLook) };
         window.Content = new DockLayout()
             .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(0, 0, 3, 0) }.Width(() => 208 * look.TextScale)) { KeepsContent = true })
             .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Margin = new InsetsF64(3, 0, 0, 0) }.Width(() => 276 * look.TextScale)))
-            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, toggleLook, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Center(new Plate(new DockLayout().Top(CreateBar(window, look, pages, page, showsList, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
 
@@ -111,15 +112,19 @@ internal static class MainWindow
         return rows;
     }
 
-    /// <summary>Creates the bar above the page. In a narrow window it has the list too, as a popup.</summary>
-    private static Visual CreateBar(Window window, GalleryLook look, GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
+    /// <summary>Creates the button in the title of the window that shows the panel for the look. It is one button in both forms, so it keeps the keyboard when the window gets narrower.</summary>
+    private static Button CreateLookButton(Window window, GalleryLook look, Command toggleLook)
     {
-        // A long name of a page needs the room. It is one button in both forms, so it keeps the keyboard when the window gets narrower.
         var isNarrow = new Computed<bool>(() => window.Size.Width < RoomForNames * look.TextScale);
-        var showLook = Button.IconOnly(toggleLook).Kind(ButtonKind.Quiet);
-        showLook.Content = new HStack(new Icon(Icons.Palette), new TextBlock(() => toggleLook.Text).IsVisible(() => !isNarrow.Value)) { Spacing = 6 };
+        var button = Button.IconOnly(toggleLook).Kind(ButtonKind.Quiet);
+        button.Content = new HStack(new Icon(Icons.Palette), new TextBlock(() => toggleLook.Text).IsVisible(() => !isNarrow.Value)) { Spacing = 6 };
+        return button;
+    }
+
+    /// <summary>Creates the line above the page: its group, or in a narrow window the list as a popup.</summary>
+    private static Visual CreateBar(Window window, GalleryLook look, GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Action<GalleryPage> open)
+    {
         return new DockLayout()
-            .Right(showLook)
             .Center(new ZStack(
                 new TextBlock(() => page.Value.Group) { VerticalAlignment = VerticalAlignment.Center }.Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
                 new If(() => !showsList.Value, () =>

@@ -14,9 +14,9 @@ A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../..
 **Main window**
 
 - [ ] Drag each edge, quickly. The content follows without a white or black border, and never flickers.
-- [ ] The window does not get smaller than 420 × 560 units.
+- [ ] The window does not get smaller than 420 × 640 units.
 - [ ] Bring it to a display with another scale. The text is sharp, the size in units stays, and the buttons are where the pointer is.
-- [ ] *Large* and *Whole display*, twice each. The state in the window is right, also when you use the buttons of the system.
+- [ ] *Large* and *Whole display*, twice each. The state in the window is right, also when you use the buttons on the title.
 - [ ] Press *Move*, then *Hide for 3 seconds*. The processor has nothing to do while the window is hidden. The window comes back with its picture at once.
 - [ ] Press *Move* and cover the window with another one. Uncover it: no part is missing.
 - [ ] Close the app and start it again. The window is where it was, except with Wayland, where only its size comes back.
@@ -25,35 +25,32 @@ A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../..
 
 - [ ] *Above this one* stays above the main window, and closes with it.
 - [ ] *A question*: the main window takes no click until you answer. *More* and *Less* change the size of the window, and you cannot change it at the edge.
-- [ ] *That asks*: close it with the button of the system. *No* keeps it open.
+- [ ] *That asks*: close it with the button on its title. *No* keeps it open.
 - [ ] End the app with the command of the system (⌘Q on macOS). The window that asks can say no.
 
-**A title of the app:** *With its own title*
+**The title of the app:** each window but *Title of the system* has it. Try it with the main window, and the menu with *With a menu*.
 
-- [ ] Drag it by the title and by a free part of the bar, and click the title twice. On Windows, the right button on it opens the menu of the system.
+- [ ] Drag the window by the title and by a free part of the bar. Click the title twice: the window gets large and comes back, or does what the settings of macOS say.
+- [ ] Windows and Linux: the right button on the title opens the menu of the system. On Windows, Alt and the space bar do it too.
+- [ ] *Menu* in the title opens a menu, and does not move the window.
+- [ ] Drag each edge and corner. The window has the shadow and the round corners of the system, or a thin line around it on Linux.
 - [ ] macOS: the three round buttons are on one line with the title, and the app has none of its own. Go to the whole display and back: the title takes the place of the buttons, and gives it back.
 - [ ] Windows and Linux: the three buttons at the end do what they show. When the window is large, the corner of the display closes it.
-- [ ] Windows 11: the pointer on the middle button shows the layouts.
+- [ ] Windows 11: the pointer on the middle button shows the layouts, and the window snaps to the edges of the display.
+- [ ] Windows: let the task bar hide itself, and make the window large. The task bar comes when the pointer is at its edge.
 - [ ] Click into another window: the title gets quieter.
+- [ ] *Title of the system*: the system draws the title, and there is no second one.
 
 **Popups and pointers**
 
-- [ ] *Popup*, and *Menu* in the window *With its own title*, leave their window, with round corners and a soft shadow. The title of the window stays the one of an active window.
+- [ ] *Popup*, and *Menu* in the window *With a menu*, leave their window, with round corners and a soft shadow. The title of the window stays the one of an active window.
 - [ ] *Menu*, then *Recent*: the inner menu opens beside the outer one. Move the pointer into it on the direct way: it stays open.
-- [ ] Bring the window *With its own title* to the lower right corner of the display. Its menus open to the other side and stay on the display.
+- [ ] Bring the window *With a menu* to the lower right corner of the display. Its menus open to the other side and stay on the display.
 - [ ] Open *Popup* and drag the window by its title. The popup closes or comes along, and never stays behind.
 - [ ] Open a menu and click into another app. The menu closes.
 - [ ] With an open menu: Up, Down, Right, Left, Enter and Escape do what they say, and the button has the keyboard afterwards.
 - [ ] The right button on *Right button here* opens the menu at the pointer.
 - [ ] The four words below have the pointer of a link, a text, an edge and "not here". Beside them it is the arrow again.
 - [ ] With two displays of different scales: open a menu on each. It has the size and the sharpness of its display.
-
-**A title of its own**
-
-- [ ] Drag the title. Click it twice: the system makes the window large, or does what your settings say.
-- [ ] *Menu* in the title opens a menu, and does not move the window.
-- [ ] Drag the edges and corners. The window has the shadow and the round corners of the system.
-- [ ] macOS: the three round buttons work, and the text begins beside them. Go to the whole display and back.
-- [ ] Windows 11: the window snaps to the edges of the display.
 
 **Not in the sample yet:** tooltips (plan 6), and text with an input method (plan 7).

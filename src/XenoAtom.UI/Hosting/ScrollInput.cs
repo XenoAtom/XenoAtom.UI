@@ -153,15 +153,14 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         }
 
         // Fingers on a touch pad give many small parts of a step, and the content always follows them at once. A wheel jumps, so an app can give the content a way.
-        var hasSteps = delta.Source == ScrollSource.Wheel || (delta.Source == ScrollSource.Unknown && Math.Floor(x) == x && Math.Floor(y) == y);
         var way = new PointF64((scroll.IsRightToLeft ? -x : x) * scroll.Step, y * scroll.Step);
-        if (hasSteps && scroll.StepDuration > TimeSpan.Zero)
+        if (delta.HasSteps && scroll.StepDuration > TimeSpan.Zero)
         {
             Tell(scroll, ref place, ScrollPlaces.Go(ref place, scroll, new PointF64(place.X.Raw + way.X, place.Y.Raw + way.Y), scroll.StepDuration, clock.Time, GetEarliest(now)));
         }
         else
         {
-            Tell(scroll, ref place, ScrollPlaces.Move(ref place, scroll, way, isTouching));
+            Tell(scroll, ref place, ScrollPlaces.Move(ref place, scroll, way, isTouching, clock.Time));
         }
 
         return true;
@@ -333,7 +332,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
 
             _lastPlace = input.Position;
             ref var place = ref clock.Scrolls[index];
-            Tell(scroll, ref place, ScrollPlaces.Move(ref place, scroll, new PointF64(scroll.IsRightToLeft ? -x : x, y), isElastic: true));
+            Tell(scroll, ref place, ScrollPlaces.Move(ref place, scroll, new PointF64(scroll.IsRightToLeft ? -x : x, y), isElastic: true, clock.Time));
 
             double GetSpeed(double way) => Math.Clamp(way / seconds, -MaxSpeed, MaxSpeed);
         }

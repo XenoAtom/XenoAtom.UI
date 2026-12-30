@@ -42,7 +42,7 @@ internal static class TextChecks
         var (button, field) = (new Button("Open"), new TextBox().Width(200));
         var popup = new Popup(new VStack(new TextBlock("Name"), field, new Button("Ok")).Spacing(12)) { TakesKeyboard = true };
         button.Click(() => popup.Open(button));
-        CheckRun.Start(options, () => new Window("Popup") { Width = 240, Height = 60, Content = new VStack(button).Margin(12) }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Popup") { Width = 240, Height = 100, Content = new VStack(button).Margin(12) }, async (run, window) =>
         {
             await Activate(run, window);
             run.User.Click(button);

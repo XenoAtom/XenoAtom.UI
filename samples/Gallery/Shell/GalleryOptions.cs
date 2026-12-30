@@ -5,6 +5,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using XenoAtom.UI;
+using XenoAtom.UI.Hosting;
 
 namespace Gallery.Shell;
 
@@ -13,7 +14,8 @@ internal sealed record GalleryOptions
 {
     public const string Usage = """
         gallery [--page Button] [--theme System|Nocturne|Aubade|Marcato] [--accent Green] [--density Compact|Regular|Touch]
-                [--text 150] [--skin Timbre|Draft] [--tempo 90] [--animated] [--motion System|Full|Less] [--rtl] [--software]
+                [--text 150] [--skin Timbre|Draft] [--tempo 90] [--animated] [--motion System|Full|Less] [--rtl]
+                [--frame Content|System] [--software]
         """;
 
     /// <summary>Gets the first page, or <see langword="null"/> for the overview.</summary>
@@ -38,6 +40,9 @@ internal sealed record GalleryOptions
     public MotionChoice Motion { get; init; }
 
     public bool IsRightToLeft { get; init; }
+
+    /// <summary>Gets who draws the title and the edges of the window: the gallery, or the system.</summary>
+    public WindowFrameKind Frame { get; init; } = WindowFrameKind.Content;
 
     /// <summary>Gets whether the CPU draws, and not the GPU.</summary>
     public bool IsSoftware { get; init; }
@@ -74,6 +79,7 @@ internal sealed record GalleryOptions
                 "--density" => TryRead<Density>(value, out var density) ? options with { Density = density } : null,
                 "--skin" => TryRead<SkinChoice>(value, out var skin) ? options with { Skin = skin } : null,
                 "--motion" => TryRead<MotionChoice>(value, out var motion) ? options with { Motion = motion } : null,
+                "--frame" => TryRead<WindowFrameKind>(value, out var frame) && frame != WindowFrameKind.None ? options with { Frame = frame } : null,
                 "--text" => TryReadNumber(value, 50, 300, out var size) ? options with { TextSize = size } : null,
                 "--tempo" => TryReadNumber(value, 30, 300, out var tempo) ? options with { Tempo = tempo } : null,
                 _ => null,

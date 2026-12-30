@@ -13,8 +13,12 @@ namespace XenoAtom.UI;
 
 /// <summary>A window with one visual in it.</summary>
 /// <remarks>
+/// <para>
 /// <see cref="Visual.Width"/> and <see cref="Visual.Height"/> are the size with which it opens, 960 by 640 when they are not set. After this the user
-/// decides, and <see cref="Visual.Size"/> says how large it is.
+/// decides, and <see cref="Visual.Size"/> says how large it is. All sizes of a window are the one of what the application draws: the <see cref="TitleBar"/> is in it, and
+/// a frame of the system is not.
+/// </para>
+/// <para>It has a <see cref="TitleBar"/> without a line of code. <see cref="FrameKind"/> gives the frame back to the system.</para>
 /// </remarks>
 public sealed partial class Window : Visual
 {
@@ -58,8 +62,26 @@ public sealed partial class Window : Visual
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
-        get => GetOnlyChild();
-        set => SetOnlyChild(value);
+        get => Children is [.., var last] && !ReferenceEquals(last, _titlePlace) ? last : null;
+        set
+        {
+            VerifyAccess();
+            var old = UntrackedContent;
+            if (ReferenceEquals(value, old))
+            {
+                return;
+            }
+
+            if (old is not null)
+            {
+                RemoveChild(old);
+            }
+
+            if (value is not null)
+            {
+                AddChild(value);
+            }
+        }
     }
 
     /// <summary>Gets whether this is the window with which the user works.</summary>
@@ -163,7 +185,28 @@ public sealed partial class Window : Visual
     protected override void OnArrange(ArrangeContext context)
     {
         MeasureContent(context);
-        base.OnArrange(context);
+        var bounds = context.Bounds;
+        var top = MeasureTitle(context).Height;
+        if (_titlePlace is { } title)
+        {
+            top = Math.Min(top, bounds.Height);
+            context.Arrange(title, new RectF64(bounds.Left, bounds.Top, bounds.Right, bounds.Top + top), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (Content is { } content)
+        {
+            context.Arrange(content, new RectF64(bounds.Left, bounds.Top + top, bounds.Right, bounds.Bottom));
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawContext context)
+    {
+        base.OnRender(context);
+        if (HasPlainEdge)
+        {
+            context.Outline(context.Bounds, 0, 1, ThemeColor.LineStrong);
+        }
     }
 
     internal void Open(Application application, WindowView view)
@@ -179,6 +222,7 @@ public sealed partial class Window : Visual
 
         try
         {
+            MakeTitleBar();
             Attach(this, 0, application.Scope);
         }
         catch
@@ -244,10 +288,11 @@ public sealed partial class Window : Visual
     }
 
     /// <summary>The theme or the skin is another one, here or in a part of the window. With <see cref="Theme.AnimatesControls"/> the look from before fades.</summary>
+    /// <remarks>It fades over the whole window. So the window has to want it too: what answers at once beside the part would be covered.</remarks>
     /// <param name="scope">What has another one, or <see langword="null"/> when it is in no window.</param>
     internal void FadeLook(StyleScope? scope)
     {
-        if (scope?.Theme is { AnimatesControls: true } theme)
+        if (scope?.Theme is { AnimatesControls: true } theme && Scope is { Theme.AnimatesControls: true })
         {
             Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(theme.Tempo));
 
