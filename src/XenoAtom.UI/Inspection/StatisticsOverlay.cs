@@ -325,6 +325,9 @@ internal sealed class StatisticsOverlay : SceneOverlay
             throw;
         }
 
+        segment = _window.Segments.Fit(segment);
+        mark = mark is null ? null : _window.Segments.Fit(mark);
+
         // The scenes that show the old picture still use it.
         _segment?.Release();
         _mark?.Release();

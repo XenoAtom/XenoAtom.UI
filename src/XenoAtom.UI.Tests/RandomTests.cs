@@ -29,10 +29,12 @@ public sealed class RandomTests
         : (5000, 0);
 
     [TestMethod]
-    [DataRow(1, 1)]
-    [DataRow(2, 1.25)]
-    [DataRow(3, 1.5)]
-    public void RandomActions_EndAsANewWindow(int seed, double scale)
+    [DataRow(1, 1, false)]
+    [DataRow(2, 1.25, false)]
+    [DataRow(3, 1.5, false)]
+    [DataRow(4, 1, true)]
+    [DataRow(5, 1.25, true)]
+    public void RandomActions_EndAsANewWindow(int seed, double scale, bool hasPopups)
     {
         // Many short lives and not a single one: each starts with another tree, and a failure has a short list.
         const int ActionsPerLife = 200;
@@ -42,13 +44,13 @@ public sealed class RandomTests
             var random = new Random(unchecked((seed * 1_000_003) + life));
             var actions = Enumerable.Range(0, ActionsPerLife).Select(_ => new RandomAction(random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20), random.Next(1 << 20))).ToList();
             var start = random.Next(ActionsPerLife / 2);
-            if (FindFailure(start, actions, scale, StepsPerCheck) is not { } failure)
+            if (FindFailure(start, actions, scale, hasPopups, StepsPerCheck) is not { } failure)
             {
                 continue;
             }
 
-            actions = Shorten(ref start, actions[..failure.Actions], scale);
-            failure = FindFailure(start, actions, scale, actions.Count) ?? failure;
+            actions = Shorten(ref start, actions[..failure.Actions], scale, hasPopups);
+            failure = FindFailure(start, actions, scale, hasPopups, actions.Count) ?? failure;
             Assert.Fail($"Seed {seed}, scale {scale}, life {life}: {actions.Count} actions, the first {start} before the start.\n{Describe(start, actions)}\n{failure.Message}");
         }
     }
@@ -57,7 +59,7 @@ public sealed class RandomTests
 
     /// <summary>Plays the actions, and compares what is there after some of them with new applications.</summary>
     /// <returns>The number of actions after which something was different, or <see langword="null"/>.</returns>
-    private static (int Actions, string Message)? FindFailure(int start, List<RandomAction> actions, double scale, int stepsPerCheck)
+    private static (int Actions, string Message)? FindFailure(int start, List<RandomAction> actions, double scale, bool hasPopups, int stepsPerCheck)
     {
         var world = new RandomWorld { Scale = scale };
         foreach (var action in actions.Take(start))
@@ -66,33 +68,38 @@ public sealed class RandomTests
         }
 
         // A thread runs one application at a time, so the new ones come after this one.
-        var states = new List<(int Actions, RandomWorld World, Seen Seen)>();
+        var states = new List<(int Actions, RandomWorld World, Seen? Seen, SeenPopups? Popups)>();
         try
         {
-            using var app = CreateApplication(world);
+            using var app = CreateApplication(world, hasPopups);
             world.OpenLayers();
             app.Turn();
             for (var i = start; i < actions.Count; i++)
             {
                 world.Apply(actions[i], app);
                 app.Turn();
+                if (hasPopups)
+                {
+                    SeenPopups.Verify(app);
+                }
+
                 if (i == actions.Count - 1 || (i - start) % stepsPerCheck == stepsPerCheck - 1)
                 {
-                    states.Add((i + 1, world.Copy(), Seen.Create(app, world)));
+                    states.Add((i + 1, world.Copy(), hasPopups ? null : Seen.Create(app, world), hasPopups ? SeenPopups.Create(app, world) : null));
                 }
             }
         }
-        catch (Exception exception) when (exception is not UnitTestAssertException)
+        catch (Exception exception) when (hasPopups || exception is not UnitTestAssertException)
         {
             return (actions.Count, exception.ToString());
         }
 
-        foreach (var (count, copy, state) in states)
+        foreach (var (count, copy, state, popups) in states)
         {
-            using var app = CreateApplication(copy);
+            using var app = CreateApplication(copy, hasPopups);
             copy.OpenLayers();
             app.Turn();
-            if (Seen.Create(app, copy).Compare(state) is { } message)
+            if ((popups is null ? Seen.Create(app, copy).Compare(state!) : SeenPopups.Create(app, copy).Compare(popups)) is { } message)
             {
                 return (count, message);
             }
@@ -102,13 +109,14 @@ public sealed class RandomTests
     }
 
     /// <summary>
-    /// Starts an application whose layers all stay in its window. A layer that has once got a window of its own keeps it, so its place says what was before.
+    /// Starts an application. Without popups all layers stay in its window. A layer that has once got a window of its own keeps it, so its place says what
+    /// was before.
     /// </summary>
-    private static TestApplication CreateApplication(RandomWorld world)
-        => new(world.CreateWindow, new TestOptions { Scale = world.Scale, Features = new TestOptions().Features & ~PlatformFeatures.Popups });
+    private static TestApplication CreateApplication(RandomWorld world, bool hasPopups)
+        => new(world.CreateWindow, new TestOptions { Scale = world.Scale, Features = new TestOptions().Features & ~(hasPopups ? PlatformFeatures.None : PlatformFeatures.Popups) });
 
     /// <summary>Leaves out actions as long as the rest still fails, first many at once and then one by one.</summary>
-    private static List<RandomAction> Shorten(ref int start, List<RandomAction> actions, double scale)
+    private static List<RandomAction> Shorten(ref int start, List<RandomAction> actions, double scale, bool hasPopups)
     {
         for (var size = actions.Count / 2; size > 0; size /= 2)
         {
@@ -117,7 +125,7 @@ public sealed class RandomTests
                 var fewer = actions.ToList();
                 fewer.RemoveRange(i, size);
                 var newStart = start - Math.Clamp(start - i, 0, size);
-                if (FindFailure(newStart, fewer, scale, int.MaxValue) is null)
+                if (FindFailure(newStart, fewer, scale, hasPopups, int.MaxValue) is null)
                 {
                     i += size;
                     continue;

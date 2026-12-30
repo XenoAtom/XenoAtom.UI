@@ -233,7 +233,7 @@ public sealed class HotReloadEdgeTests
         app.Turn();
         Assert.IsFalse(popup.IsOpen);
         Assert.IsFalse(failing.IsOpen);
-        Assert.AreEqual(1, app.Platform.Log.Count(static line => line.StartsWith("Close", StringComparison.Ordinal)));
+        Assert.AreEqual(2, app.Platform.Log.Count(static line => line.StartsWith("Close", StringComparison.Ordinal)), "The second one lies over the first one, so both had a window.");
     }
 
     [TestMethod]

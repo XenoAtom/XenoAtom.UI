@@ -322,6 +322,7 @@ public sealed partial class Window : Visual
         }
 
         view.Publish();
+        _hasPublished = true;
         if (isNew)
         {
             foreach (var layer in _layers)

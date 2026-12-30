@@ -134,6 +134,37 @@ public sealed class SdlFrameTests
     }
 
     [TestMethod]
+    public void ContentThatIsTooLarge_DoesNotStopTheThread()
+    {
+        var request = new WindowRequest("Test", new SizeF64(100, 100)) { SizeToContent = true, MaxSize = new SizeF64(200.4, 200) };
+        using var test = new Setup(new ManualTime(), new ApplicationInfo(), request);
+        test.Window.Update(request with { Size = new SizeF64(500, 90) });
+        Assert.AreEqual(new SizeF64(200, 90), test.Window.Metrics!.Value.Size);
+        Assert.AreEqual(PresentResult.Later, test.Window.Present(new WindowFrame { Picture = new PictureRecorder(), Metrics = ScriptedMetrics(100, 100) }), "It is for the size before.");
+        Assert.AreEqual(PresentResult.Shown, test.Window.Present(new WindowFrame { Picture = new PictureRecorder(), Metrics = test.Window.Metrics!.Value }));
+
+        static WindowMetrics ScriptedMetrics(int width, int height) => new(new SizeF64(width, height), new Size32(width, height), 1);
+    }
+
+    [TestMethod]
+    public void PartsOfAFrameThatNobodySees_DoNotCount()
+    {
+        var request = new WindowRequest("Test", new SizeF64(100, 100)) { Frame = WindowFrameKind.Content };
+        using var test = new Setup(new ManualTime(), new ApplicationInfo(), request);
+        var window = (SdlWindow)test.Window;
+        WindowPartArea[] title = [new(RectF64.FromSize(0, 0, 50, 50), WindowPart.Title)];
+        Assert.AreEqual(PresentResult.Shown, Present([]));
+        SDL.HideWindow(window.NativeWindow);
+        Assert.AreEqual(PresentResult.Hidden, Present(title));
+        Assert.AreEqual(WindowPart.Content, window.FindPart(new PointF64(10, 10)));
+        SDL.ShowWindow(window.NativeWindow);
+        Assert.AreEqual(PresentResult.Shown, Present(title));
+        Assert.AreEqual(WindowPart.Title, window.FindPart(new PointF64(10, 10)));
+
+        PresentResult Present(WindowPartArea[] parts) => window.Present(new WindowFrame { Picture = new PictureRecorder(), Metrics = window.Metrics!.Value, Parts = parts });
+    }
+
+    [TestMethod]
     public void RaisingBothLimitsAtOnce()
     {
         using var test = new Setup();

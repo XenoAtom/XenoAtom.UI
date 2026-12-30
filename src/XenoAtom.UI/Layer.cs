@@ -145,8 +145,18 @@ internal sealed partial class Layer : Visual
         var owner = Parent;
         var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
         window.OnLayerClosing(this);
-        CloseWindow();
-        DetachLayer();
+        var view = TakeWindow();
+        try
+        {
+            DetachLayer();
+        }
+        finally
+        {
+            // The layers in this one have closed theirs, and they belong to it for the platform.
+            view?.Close();
+        }
+
+        _hasFailed = false;
         if (hadFocus && _lastFocused is { } last && !(ReferenceEquals(last.Window, window) && window.SetFocus(last)) && owner is not null)
         {
             // It has gone meanwhile.

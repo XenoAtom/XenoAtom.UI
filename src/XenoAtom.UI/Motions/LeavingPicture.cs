@@ -10,12 +10,15 @@ namespace XenoAtom.UI;
 /// The last picture of a visual that has left its window. It goes from scene to scene until it has faded, and then the window thread does not draw it any more.
 /// Nothing in it takes the pointer.
 /// </summary>
-internal sealed class LeavingPicture(WindowMotions motions, int number, int group, MovingPlace place, Transition transition, Motion motion, double tempo)
+internal sealed class LeavingPicture(WindowMotions motions, int number, long scene, int group, MovingPlace place, Transition transition, Motion motion, double tempo)
 {
     private readonly int _number = number;
     private MovingPlace _place = place;
     private int _group = group;
     private bool _hasStarted;
+
+    // The last scene that had it, in which it has the group.
+    private long _scene = scene;
 
     /// <summary>Takes the pictures out of a list whose visuals have come back, and tells those where they are seen.</summary>
     public static void HandBack(WindowMotions motions, List<LeavingPicture>? pictures)
@@ -48,7 +51,12 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, int grou
 
     private bool TryAddTo(Scene scene)
     {
-        // Another scene is only a copy of the last one for a picture.
+        // What is around it can have been hidden meanwhile. Then the last scene does not have it. Another scene is only a copy of the last one for a picture.
+        if (_scene != (motions.IsComposing ? motions.Scenes.Before : motions.Scenes.Last))
+        {
+            return false;
+        }
+
         if (motions.IsComposing)
         {
             if (motions.HasNoWays || (_hasStarted && _place.HasEnded(motions.Clock)))
@@ -76,7 +84,7 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, int grou
         ref readonly var old = ref last.Groups[index];
         if (motions.IsComposing)
         {
-            _group = scene.Groups.Length;
+            (_group, _scene) = (scene.Groups.Length, motions.Scenes.Last);
         }
 
         if (old.Clip is { } clip)

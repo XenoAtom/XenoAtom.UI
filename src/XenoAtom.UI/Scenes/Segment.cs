@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -21,7 +22,23 @@ internal sealed class Segment(SegmentPool pool)
     /// <summary>The places in the order in which they are drawn: the last one is on top.</summary>
     public UnsafeList<PointerArea> Areas = new();
 
+    /// <summary>Gets or sets the most bytes that it has held. Its memory has room for them. Only the pool sets it.</summary>
+    public long Room { get; set; }
+
+    /// <summary>Gets the bytes of the picture and its places.</summary>
+    public long RecordedBytes => Recorder.RecordedBytes + ((long)Unsafe.SizeOf<PointerArea>() * Areas.Count);
+
     public void AddUse() => _uses++;
+
+    /// <summary>Copies the content of another segment into this empty one.</summary>
+    public void CopyFrom(Segment other)
+    {
+        Recorder.Draw(other.Recorder, Matrix3x2F64.Identity);
+        foreach (ref readonly var area in other.Areas.AsSpan())
+        {
+            Areas.Add(area);
+        }
+    }
 
     /// <summary>Gets a rectangle outside of which the picture draws nothing.</summary>
     public RectF64 GetBounds()
@@ -43,9 +60,10 @@ internal sealed class Segment(SegmentPool pool)
     {
         if (--_uses == 0)
         {
+            var used = RecordedBytes;
             Recorder.Clear();
             Areas.Clear();
-            pool.Return(this);
+            pool.Return(this, used);
         }
     }
 }

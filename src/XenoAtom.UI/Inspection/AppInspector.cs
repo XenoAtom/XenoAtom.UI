@@ -202,6 +202,7 @@ public sealed class AppInspector
             throw new ArgumentException($"A value belongs to {nameof(SemanticActions.SetValue)}, and to no other action.", nameof(value));
         }
 
+        GetVisual(target)?.Window!.UpdateWatches();
         if (GetVisual(target) is not { } visual)
         {
             return false;
