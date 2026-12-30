@@ -135,8 +135,13 @@ internal static class SdlKeys
     public static Rune GetCharacter(in SDL_KeyboardEvent e, bool isMacOS)
     {
         var modifiers = FindAltGr(e);
-        var none = KeyModifiers.Control | KeyModifiers.System | (isMacOS ? 0 : KeyModifiers.Alt);
-        if ((GetModifiers(modifiers) & none) != 0)
+        if ((modifiers & SDL_Keymod.SDL_KMOD_MODE) != 0)
+        {
+            // Some systems tell the key itself too.
+            modifiers &= ~SDL_Keymod.SDL_KMOD_RALT;
+        }
+
+        if ((modifiers & (SDL_Keymod.SDL_KMOD_CTRL | SDL_Keymod.SDL_KMOD_GUI | (isMacOS ? 0 : SDL_Keymod.SDL_KMOD_ALT))) != 0)
         {
             return default;
         }
@@ -144,7 +149,7 @@ internal static class SdlKeys
         var key = SDL_GetKeyFromScancode(e.scancode, modifiers, false);
         return GetCharacter(key switch
         {
-            >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_PERIOD when !isMacOS && (modifiers & SDL_Keymod.SDL_KMOD_NUM) == 0 => 0,
+            >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_PERIOD when !isMacOS && (modifiers & (SDL_Keymod.SDL_KMOD_NUM | SDL_Keymod.SDL_KMOD_SHIFT)) != SDL_Keymod.SDL_KMOD_NUM => 0,
             >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_9 => '1' + (int)(key - SDL_Keycode.SDLK_KP_1),
             SDL_Keycode.SDLK_KP_0 => '0',
             SDL_Keycode.SDLK_KP_PERIOD => '.',

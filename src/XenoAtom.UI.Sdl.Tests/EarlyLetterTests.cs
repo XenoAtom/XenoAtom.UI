@@ -75,8 +75,10 @@ public sealed class EarlyLetterTests
     [DataRow(SDL_Scancode.SDL_SCANCODE_SPACE, SDL_Keymod.SDL_KMOD_NONE, ' ')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_KP_7, SDL_Keymod.SDL_KMOD_NUM, '7')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_KP_0, SDL_Keymod.SDL_KMOD_NUM, '0')]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_KP_4, SDL_Keymod.SDL_KMOD_NUM | SDL_Keymod.SDL_KMOD_LSHIFT, '\0')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_KP_PLUS, SDL_Keymod.SDL_KMOD_NONE, '+')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_A, SDL_Keymod.SDL_KMOD_LCTRL, '\0')]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_A, SDL_Keymod.SDL_KMOD_LCTRL | SDL_Keymod.SDL_KMOD_RALT, '\0')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_A, SDL_Keymod.SDL_KMOD_LGUI, '\0')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_RETURN, SDL_Keymod.SDL_KMOD_NONE, '\0')]
     [DataRow(SDL_Scancode.SDL_SCANCODE_TAB, SDL_Keymod.SDL_KMOD_NONE, '\0')]
@@ -94,6 +96,34 @@ public sealed class EarlyLetterTests
         (e.key.mod, e.key.reserved) = (modifiers, 12345);
         window.Push(e);
         Assert.AreEqual(character, window.TakeOne().MissedCharacter.Value);
+    }
+
+    [TestMethod]
+    public void AKeyThatIsHeld_GoesOn_WhenSdlRepeatsItWithoutAText()
+    {
+        var keys = new EarlyKeys();
+        Assert.AreEqual("a", Find(ref keys, SDL_Scancode.SDL_SCANCODE_A));
+
+        // The window takes texts from now on. Another key that goes up changes nothing.
+        Assert.AreEqual("a", Find(ref keys, SDL_Scancode.SDL_SCANCODE_A, isRepeat: true, takesText: true));
+        Find(ref keys, SDL_Scancode.SDL_SCANCODE_TAB, isDown: false, takesText: true);
+        Assert.AreEqual("a", Find(ref keys, SDL_Scancode.SDL_SCANCODE_A, isRepeat: true, takesText: true));
+
+        // With a modifier SDL finds the text again.
+        Find(ref keys, SDL_Scancode.SDL_SCANCODE_LSHIFT, takesText: true);
+        Assert.AreEqual("", Find(ref keys, SDL_Scancode.SDL_SCANCODE_A, isRepeat: true, takesText: true));
+
+        // The next key has its text from the beginning, and other systems ask the layout each time.
+        Assert.AreEqual("", Find(ref keys, SDL_Scancode.SDL_SCANCODE_B, takesText: true));
+        Assert.AreEqual("", Find(ref keys, SDL_Scancode.SDL_SCANCODE_B, isRepeat: true, takesText: true));
+        Assert.AreEqual("a", Find(ref keys, SDL_Scancode.SDL_SCANCODE_A, keepsText: false));
+        Assert.AreEqual("", Find(ref keys, SDL_Scancode.SDL_SCANCODE_A, isRepeat: true, takesText: true, keepsText: false));
+
+        static string Find(ref EarlyKeys keys, SDL_Scancode code, bool isDown = true, bool isRepeat = false, bool takesText = false, bool keepsText = true)
+        {
+            var e = new SDL_KeyboardEvent { scancode = code, down = isDown, repeat = isRepeat };
+            return keys.Find(e, takesText, keepsText, isMacOS: false) is { Value: > 0 } character ? character.ToString() : "";
+        }
     }
 
     private static void Type(PlayedPlatform platform, SDL_Scancode code, SDL_Keymod modifiers = SDL_Keymod.SDL_KMOD_NONE)

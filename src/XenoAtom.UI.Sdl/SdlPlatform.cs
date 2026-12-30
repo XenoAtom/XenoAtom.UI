@@ -30,6 +30,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     // Whether SDL looks for events now. Then nothing here is in the middle of its work.
     private bool _isPumping;
+    private EarlyKeys _earlyKeys;
     private TimeSpan _clockOffset = TimeSpan.MinValue;
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
@@ -616,20 +617,16 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
-    /// <summary>Gets the character of a key for which SDL gives no text, because the window does not take any yet.</summary>
-    private Rune FindMissedCharacter(in SDL_KeyboardEvent e)
-        => Environment.CurrentManagedThreadId == _threadId && SDL_GetWindowFromID(e.windowID) is var window && window != default && !SDL_TextInputActive(window)
-            ? SdlKeys.GetCharacter(e, IsCocoa) : default;
-
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static unsafe byte Watch(void* data, SDL_Event* e)
     {
         var platform = GCHandle<SdlPlatform>.FromIntPtr((nint)data).Target;
-        if (e->type == SDL_EventType.SDL_EVENT_KEY_DOWN)
+        if (e->type is SDL_EventType.SDL_EVENT_KEY_DOWN or SDL_EventType.SDL_EVENT_KEY_UP)
         {
             // SDL decides now whether a text follows, and by the time that the event is handled, the window can take texts or not take them any more. So the event
             // carries the answer itself, in a field that SDL does not use and does not clear.
-            e->key.reserved = (uint)platform.FindMissedCharacter(e->key).Value;
+            var isOurs = Environment.CurrentManagedThreadId == platform._threadId && SDL_GetWindowFromID(e->key.windowID) != default;
+            e->key.reserved = isOurs ? (uint)platform._earlyKeys.Find(e->key, SDL_TextInputActive(SDL_GetWindowFromID(e->key.windowID)), platform.IsWayland, platform.IsCocoa).Value : 0;
         }
 
         platform.Watch(*e);

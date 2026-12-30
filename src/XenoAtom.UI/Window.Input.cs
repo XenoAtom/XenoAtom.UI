@@ -47,10 +47,11 @@ public partial class Window
             application.Changes?.EndInput();
         }
 
-        if (writer is not null && ReferenceEquals(writer, _focused) && View is not null)
+        if (writer is not null && !_isKeyUsed && View is { } own)
         {
             // As the text that comes after a key. The key that has moved the keyboard itself writes nothing.
-            HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = input.MissedCharacter.ToString(), Time = input.Time, IsFromProgram = isFromProgram });
+            var text = input.MissedCharacter.ToString();
+            HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = input.Time, IsFromProgram = isFromProgram }, own.TextSession, writer);
         }
     }
 
@@ -65,6 +66,12 @@ public partial class Window
         {
             // What has just opened gets its content with a frame, and somebody already writes into it.
             FrameNow();
+            if (!CanFrame)
+            {
+                // Nobody sees it, and the old field must not get what is for the new one.
+                FrameUnseen();
+                FocusModal();
+            }
         }
 
         // A handler can hide the next one too, but not without an end.
@@ -127,6 +134,8 @@ public partial class Window
         }
         else if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
         {
+            // Its text is for nobody either.
+            _isKeyUsed = input.Kind == InputEventKind.KeyDown;
             return;
         }
 

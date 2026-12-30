@@ -26,13 +26,14 @@ public partial class Window
     /// <summary>Handles a text of the window system, and tells the logs that there is one. They do not get to know the text.</summary>
     /// <param name="input">The text.</param>
     /// <param name="session">The <see cref="WindowView.TextSession"/> in which it was written.</param>
-    internal void HandleText(in TextInputEvent input, int session)
+    /// <param name="writer">The only visual that may get it, or <see langword="null"/> for the one with the keyboard.</param>
+    internal void HandleText(in TextInputEvent input, int session, Visual? writer = null)
     {
         var application = Application!;
 
         // The focus can have been hidden since the last frame. This ends its text in work, so it comes before the question whose text this is, and before the logs
         // ask whether the text is a secret.
-        if (!SettleFocus())
+        if (!SettleFocus() || (writer is not null && !ReferenceEquals(writer, _focused)))
         {
             return;
         }
@@ -86,7 +87,8 @@ public partial class Window
     }
 
     /// <summary>Gets the visual that takes a letter now, or <see langword="null"/>. A field that has just come has no place yet, and so no request.</summary>
-    private Visual? FindWriter() => !_isComposing && _focused is { } focused && (focused.IsTextTarget || focused.GetTextInput() is not null) ? focused : null;
+    private Visual? FindWriter()
+        => !_isComposing && _focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null && (focused.IsTextTarget || focused.GetTextInput() is not null) ? focused : null;
 
     /// <summary>Gets whether a text that comes now can be the result of a text in work. Otherwise it is a letter of the keyboard.</summary>
     internal bool HasComposed => _hasComposed;

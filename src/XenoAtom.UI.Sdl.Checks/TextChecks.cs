@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Text that a person writes into a field, through the window system and its input method.</summary>
 internal static class TextChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("text-held", AKeyThatIsHeldWrites), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites)];
 
     private static void KeysWrite(CheckOptions options)
     {
@@ -83,6 +83,33 @@ internal static class TextChecks
         }
 
         static int Missed(CheckRun run, Window window) => run.Platform.Get(window).Inputs.Count(static input => input.MissedCharacter.Value != 0);
+    }
+
+    // The key goes down before the window takes text, and repeats long after it. With Wayland SDL repeats it without its text.
+    private static void AKeyThatIsHeldWrites(CheckOptions options)
+    {
+        var (button, box) = (new Button("Before"), new TextBox());
+        CheckRun.Start(options, () => CreateWindow(button, box), async (run, window) =>
+        {
+            await Activate(run, window);
+            button.Focus();
+            await run.Until(() => button.IsFocused);
+            await run.Settle();
+            run.User.Type(Key.Tab);
+            run.User.Hold(Key.A, isDown: true);
+            try
+            {
+                await run.Until(() => box.Text.Length >= 8);
+            }
+            finally
+            {
+                run.User.Hold(Key.A, isDown: false);
+            }
+
+            await run.Settle();
+            var keys = run.Platform.Get(window).Inputs.Count(static input => input is { Kind: InputEventKind.KeyDown, Key: Key.A });
+            CheckRun.AreEqual(new string('a', keys), box.Text);
+        });
     }
 
     // The popup is a window of its own, and the owner keeps the keyboard. eng/windows/with-ibus.sh runs this with an input method for Chinese too.
@@ -236,7 +263,7 @@ internal static class TextChecks
         });
     }
 
-    private static Window CreateWindow(TextBox first, TextBox second) => new("Text")
+    private static Window CreateWindow(Visual first, Visual second) => new("Text")
     {
         Size = new SizeF64(320, 160),
         Content = new VStack(first, second).Spacing(12).Margin(20),
