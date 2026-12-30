@@ -106,6 +106,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // The last move of the pointer, while a frame waits for the display. The next frame has the newest one, and none of those before it is seen.
     private InputEvent _heldMove;
 
+    // A tool moves something above the window, and the next refresh needs a frame because of it.
+    private bool _isToolMoving;
+
     // The application has got an input since the last frame, and has perhaps not answered yet.
     private bool _awaitsAnswer;
 
@@ -456,7 +459,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         // What a move changes comes with the next frame, so one that has waited for this refresh gets it.
         var isLeftOut = IsMoving && !_isStale && !_awaitsAnswer && !ReferenceEquals(windows.Holder, this) && CanLeaveOut(timing);
-        _isStale |= IsMoving && !isLeftOut;
+        _isStale |= _isToolMoving || (IsMoving && !isLeftOut);
         _isFrameOfApp |= IsMoving && !isLeftOut;
         ReleaseMove();
         if (_recorder?.FrameDue() == true || isLeftOut)
@@ -499,6 +502,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         GetFrames()?.Shown(frameId, timing.Time);
     }
+
+    /// <summary>A tool shows something else above the window. The frame of it is not one of the application.</summary>
+    public void DrawAgain() => _isStale = true;
 
     /// <summary>The user has scrolled something. As a change of the app, it does not wait for the time of a frame.</summary>
     public void OnScrolled() => _isScrolled = _isStale = _isFrameOfApp = true;
@@ -547,6 +553,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         if (!(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
         {
             // A driver can be wrong, and nothing can be at such a place.
+            return;
+        }
+
+        if (!input.IsFromProgram && windows.Tool?.Keeps(this, input) == true)
+        {
             return;
         }
 
@@ -786,7 +797,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
         var pointer = !isOver ? input with { Target = 0 } : IsDragging ? FindDropTarget(input) : input with { Target = FindTarget(input) };
-        if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved, PointerKind: PointerKind.Mouse, HeldButtons: not 0 } && IsDragging && DragOutContent is { } request && TryDragOut(request))
+        if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved, PointerKind: PointerKind.Mouse, HeldButtons: not 0, IsFromProgram: false } && IsDragging && DragOutContent is { } request && TryDragOut(request))
         {
             return;
         }
@@ -812,6 +823,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Finds the window of the application that is on top below the pointer, and what is there in it.</summary>
     private InputEvent FindDropTarget(in InputEvent input)
     {
+        if (input.IsFromProgram)
+        {
+            return FindDropTargetOfProgram(input);
+        }
+
         if (_platformWindow?.FindWindow(input.Position, out var position) is not { } found || windows.Find(found) is not { } view)
         {
             return input with { Target = 0, TargetWindow = -1 };
@@ -829,6 +845,27 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         return ReferenceEquals(root, GetPlace().Root)
             ? input with { Target = target, TargetWindow = 0 }
             : input with { Target = target, TargetWindow = root.Number, TargetPosition = inRoot };
+    }
+
+    /// <summary>
+    /// The system knows only where the mouse is, and not the pointer of a program. So a program says itself that this one is over another window, and it is never outside of all windows.
+    /// </summary>
+    private InputEvent FindDropTargetOfProgram(in InputEvent input)
+    {
+        var (own, place) = GetPlace();
+        var (root, position) = input.TargetWindow != 0 && windows.Find(input.TargetWindow) is { } other
+            ? (other, input.TargetPosition)
+            : (own, new PointF64(place.X + input.Position.X, place.Y + input.Position.Y));
+        var (view, inView) = windows.FindPointerView(root, position);
+        var target = view.FindTarget(input with { Position = inView });
+        if (target == 0 && !ReferenceEquals(view, root))
+        {
+            target = root.Scenes.Shown.HitTest(position);
+        }
+
+        return ReferenceEquals(root, own)
+            ? input with { Target = target, TargetWindow = 0 }
+            : input with { Target = target, TargetWindow = root.Number, TargetPosition = position };
     }
 
     /// <summary>The pointer has left all windows of the application: the system can go on with the drag, during the event of the pointer, as it wants.</summary>
@@ -1055,6 +1092,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         // It can be time for this frame before the display has told it. An urgent one has had its wait, for the new size.
         ReleaseMove();
+        if (windows.Tool is { } tool)
+        {
+            var now = ApplicationInfo.GetTime(windows.TimeProvider);
+            tool.BeginFrame(this, _due > now ? _due.Value : now);
+            if (!ReferenceEquals(platformWindow, _platformWindow))
+            {
+                return;
+            }
+        }
+
         if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
         {
             WaitForAnswer();
@@ -1100,6 +1147,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var isMoving = MoveTo(scene, frameTime);
             scene.DrawTo(_frame);
             isMoving |= _look.DrawTo(_frame, _clock.Time);
+            _isToolMoving = windows.Tool?.Draw(this, _frame, _clock.Time) == true;
             var isFrameOfApp = _isFrameOfApp;
 
             // What asks for a frame from here on wants another one than this.
@@ -1173,6 +1221,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 _isScrolled = hasMoved || isMoving;
                 _scrollCause = result == PresentResult.Hidden ? null : scrollCause;
                 Motions.Restore(_clock);
+            }
+
+            if (_isToolMoving && result == PresentResult.Shown)
+            {
+                RequestFrame();
             }
 
             WaitForPulse(result == PresentResult.Hidden || _isHidden ? TimeSpan.MaxValue : scene.NextPulse);
