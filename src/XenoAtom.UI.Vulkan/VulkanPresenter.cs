@@ -9,8 +9,8 @@ namespace XenoAtom.UI.Vulkan;
 
 /// <summary>Shows the frames of one window. It draws only the pixels that have changed, and does nothing for a frame that is the same as the last one.</summary>
 /// <remarks>
-/// When frames come faster than the display shows them, <see cref="Present"/> waits for the next image of a window, but not long: then it answers
-/// <see cref="PresentResult.Later"/>. For a swapchain from outside it never waits.
+/// When frames come faster than the display shows them and no image is free, <see cref="Present"/> answers <see cref="PresentResult.Later"/> at once. A window that waited
+/// for an image would take no input meanwhile, and then show a frame that is old. <see cref="Patience"/> changes this.
 /// </remarks>
 public sealed class VulkanPresenter : IDisposable
 {
@@ -21,12 +21,8 @@ public sealed class VulkanPresenter : IDisposable
     private const int MaxWrongSizes = 20;
     private const int MaxLostSurfaces = 2;
 
-    // An image is free after one or two refreshes. When none is, something is wrong, and the other windows must not wait for it.
-    private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(100);
-
     private readonly VulkanGraphics _graphics;
     private readonly Func<GraphicsDevice, Size32, Swapchain> _createSwapchain;
-    private readonly TimeSpan _patience;
     private CommandBuffer? _commands;
     private readonly RedrawHistory _history = new();
     private Swapchain? _swapchain;
@@ -68,7 +64,6 @@ public sealed class VulkanPresenter : IDisposable
         ArgumentNullException.ThrowIfNull(graphics);
         ArgumentNullException.ThrowIfNull(source);
         _graphics = graphics;
-        _patience = s_patience;
         _ownsSize = true;
 
         // With a depth, the GPU skips what an opaque shape hides. With sRGB, transparent colors are mixed in linear light.
@@ -100,9 +95,26 @@ public sealed class VulkanPresenter : IDisposable
         ArgumentNullException.ThrowIfNull(createSwapchain);
         _graphics = graphics;
         _createSwapchain = createSwapchain;
-        _patience = TimeSpan.Zero;
         graphics.Add(this);
     }
+
+    /// <summary>
+    /// Gets or sets how long <see cref="Present"/> waits for an image when none is free. It is zero, except where the system waits for a frame, such as while the user drags
+    /// the edge of a window.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public TimeSpan Patience
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, TimeSpan.Zero);
+            field = value;
+        }
+    }
+
+    /// <summary>Gets how many frames the window system has got. One that is the same as the last one is not given to it.</summary>
+    public long FrameCount { get; private set; }
 
     /// <summary>
     /// Gets whether what is behind the window is seen through a transparent part of a frame, or <see langword="null"/> before the first frame. A driver can
@@ -173,7 +185,7 @@ public sealed class VulkanPresenter : IDisposable
             return PresentResult.Shown;
         }
 
-        var acquired = swapchain.Acquire(_patience);
+        var acquired = swapchain.Acquire(Patience);
         if (acquired == SwapchainStatus.Timeout)
         {
             return PresentResult.Later;
@@ -199,6 +211,7 @@ public sealed class VulkanPresenter : IDisposable
             if (status is SwapchainStatus.Success or SwapchainStatus.Suboptimal)
             {
                 _history.EndFrame(result);
+                FrameCount++;
             }
         }
 

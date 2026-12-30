@@ -76,8 +76,13 @@ public sealed partial class VulkanTests
         Assert.AreEqual(PresentResult.Shown, window.Present());
         window.Swapchain.AcquireStatus = SwapchainStatus.Timeout;
         window.Color = Color.Parse("#ff0000");
+        var frames = window.Presenter.FrameCount;
         Assert.AreEqual(PresentResult.Later, window.Present());
-        Assert.AreEqual(TimeSpan.Zero, window.Swapchain.LastTimeout);
+        Assert.AreEqual((TimeSpan.Zero, frames), (window.Swapchain.LastTimeout, window.Presenter.FrameCount));
+        window.Presenter.Patience = TimeSpan.FromMilliseconds(50);
+        Assert.AreEqual(PresentResult.Later, window.Present());
+        Assert.AreEqual(TimeSpan.FromMilliseconds(50), window.Swapchain.LastTimeout);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => window.Presenter.Patience = TimeSpan.FromTicks(-1));
         window.Swapchain.AcquireStatus = SwapchainStatus.Success;
         Assert.AreEqual(PresentResult.Shown, window.Present());
         Assert.AreEqual(2, window.Swapchain.Presents);
@@ -246,6 +251,8 @@ public sealed partial class VulkanTests
         public int Created { get; private set; }
 
         public FakeSwapchain Swapchain { get; private set; } = null!;
+
+        public VulkanPresenter Presenter => _presenter;
 
         public IFrameMeter Meter => _presenter.Meter;
 

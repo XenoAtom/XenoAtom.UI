@@ -217,6 +217,14 @@ internal static class PixelChecks
         {
             public override bool? IsTransparent => inner.IsTransparent;
 
+            public override long FrameCount => inner.FrameCount;
+
+            public override bool IsUrgent
+            {
+                get => inner.IsUrgent;
+                set => inner.IsUrgent = value;
+            }
+
             public override IFrameMeter Meter => inner.Meter;
 
             public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)

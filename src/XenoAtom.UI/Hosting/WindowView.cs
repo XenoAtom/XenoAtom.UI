@@ -22,6 +22,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // How long a window that is resized waits for its content. This is the time of a frame at 60 Hz.
     private static readonly TimeSpan s_resizePatience = TimeSpan.FromMilliseconds(16);
 
+    // For how many frames nobody waits for an application that was too slow for the last one.
+    private const int FramesWithoutWait = 15;
+
     private readonly LookChange _look = new();
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
@@ -81,6 +84,22 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     // The user has scrolled since the last frame.
     private bool _isScrolled;
+
+    // What has scrolled it, for the log. The application does not get these inputs.
+    private FrameInput? _scrollCause;
+
+    // The last move of the pointer, while a frame waits for the display. The next frame has the newest one, and none of those before it is seen.
+    private InputEvent _heldMove;
+
+    // The application has got an input since the last frame, and has perhaps not answered yet.
+    private bool _awaitsAnswer;
+
+    // The numbers of the newest input that it has got, that it has handled, and whose scene is there. The UI thread writes the last two.
+    private long _sentInput;
+    private long _handledInput;
+    private long _answeredInput;
+    private Func<bool>? _isAnswered;
+    private int _framesWithoutWait;
 
     // The scene from which on the UI thread wants to know that one was seen, or 0. The UI thread writes it.
     private long _watchedScene;
@@ -219,6 +238,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             _recorder?.End();
             (_platformWindow, _recorder) = (null, null);
+            windows.Holder = ReferenceEquals(windows.Holder, this) ? null : windows.Holder;
             windows.Remove(this);
             platformWindow.Dispose();
         }
@@ -256,15 +276,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void Publish()
     {
         Scenes.Publish();
-        try
-        {
-            _published.Set();
-        }
-        catch (ObjectDisposedException)
-        {
-            // The window system has failed. The application hears of it soon.
-        }
-
+        OnAnswered();
         windows.Platform.Wake();
     }
 
@@ -336,6 +348,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void StateChanged(WindowState state)
     {
+        windows.Holder?.ReleaseMove();
         ui.Post(new UIMessage(this, UIMessageKind.StateChanged) { State = state });
         var isHidden = (state & WindowState.Hidden) != 0;
         if (isHidden || _isHidden)
@@ -370,6 +383,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _due = timing.Time;
         _isStale |= IsMoving;
         _isFrameOfApp |= IsMoving;
+        ReleaseMove();
         if (_recorder?.FrameDue() == true)
         {
             RequestFrame();
@@ -437,10 +451,113 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void Input(in InputEvent input)
     {
-        if (!input.IsPointer || IsPointerFrom(hint: null, input.Kind))
+        if (input.IsPointer && !IsPointerFrom(hint: null, input.Kind))
         {
-            HandleInput(input);
+            return;
         }
+
+        TakeInput(input);
+    }
+
+    /// <summary>Handles an event, or keeps a move until the next frame.</summary>
+    private void TakeInput(in InputEvent input)
+    {
+        if (!ReferenceEquals(windows.Holder, this) || !input.Replaces(_heldMove))
+        {
+            // The order stays, also between two windows.
+            windows.Holder?.ReleaseMove();
+        }
+
+        // The frame that was asked for with the first one brings all of them.
+        var isHolding = ReferenceEquals(windows.Holder, this);
+        var newest = isHolding ? input.Replace(_heldMove) : input;
+        if (isHolding || CanHold(input))
+        {
+            (_heldMove, windows.Holder) = (newest, this);
+            RequestFrame();
+            return;
+        }
+
+        windows.Holder = null;
+        HandleInput(newest);
+    }
+
+    /// <summary>
+    /// Gets whether a move waits for the next frame: while the last one waits for the display, nobody would see it. A pen can draw, and then each of its points counts. A tool
+    /// waits for an answer. A hint gives what it gets to its owner, which can keep it.
+    /// </summary>
+    private bool CanHold(in InputEvent input)
+        => input is { Kind: InputEventKind.PointerMoved, PointerKind: not PointerKind.Pen, IsFromProgram: false } && popup is not { IsPassive: true } && CanShowFrames && !_isDrawing && _platformWindow is { CanPresent: false };
+
+    /// <summary>Gives the move that waits to who wants it.</summary>
+    private void ReleaseMove()
+    {
+        if (ReferenceEquals(windows.Holder, this))
+        {
+            windows.Holder = null;
+            HandleInput(_heldMove);
+        }
+    }
+
+    /// <summary>Gives something that the user has done to the application, which can change the next frame.</summary>
+    private void PostInput(in UIMessage message)
+    {
+        _awaitsAnswer = true;
+        ui.Post(message with { InputNumber = ++_sentInput });
+    }
+
+    /// <summary>Called on the UI thread after it has handled an input, and before it makes a scene of it.</summary>
+    public void OnHandled(long input) => _handledInput = input;
+
+    /// <summary>Called on the UI thread when all that it has handled is in a scene, or has changed nothing.</summary>
+    public void OnAnswered()
+    {
+        Volatile.Write(ref _answeredInput, _handledInput);
+        try
+        {
+            _published.Set();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The window is closed, or the window system has failed. The application hears of it soon.
+        }
+    }
+
+    /// <summary>
+    /// Waits a moment for the scene with the newest input. Otherwise a window in which something else moves would show it one refresh later. An application that is slow
+    /// does not hold up what moves.
+    /// </summary>
+    private void WaitForAnswer()
+    {
+        if (_framesWithoutWait > 0)
+        {
+            _framesWithoutWait--;
+            return;
+        }
+
+        // A scene alone is no answer: it can be the one of an input before this.
+        _isAnswered ??= () => Volatile.Read(ref _answeredInput) >= _sentInput || !ui.IsBusy;
+        var patience = FrameInterval / 2;
+        ui.Awaiting = this;
+        if (windows.Waiting is { } waiting)
+        {
+            waiting(_isAnswered, patience);
+        }
+        else
+        {
+            var start = windows.TimeProvider.GetTimestamp();
+            while (!_isAnswered())
+            {
+                var rest = patience - windows.TimeProvider.GetElapsedTime(start);
+                if (rest <= TimeSpan.Zero || !_published.WaitOne(rest))
+                {
+                    break;
+                }
+            }
+        }
+
+        ui.Awaiting = null;
+        _framesWithoutWait = _isAnswered() ? 0 : FramesWithoutWait;
     }
 
     /// <summary>
@@ -474,7 +591,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         if (!input.IsPointer)
         {
-            ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = input });
+            PostInput(new UIMessage(this, UIMessageKind.Input) { Input = input });
             return;
         }
 
@@ -488,7 +605,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             if (owner!.IsPointerFrom(this, input.Kind))
             {
-                owner.HandleInput(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
+                owner.TakeInput(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
             }
 
             return;
@@ -506,12 +623,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         else if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
         {
+            _scrollCause = !_isScrolled ? null : _scrollCause is { } cause ? cause with { Newest = input.Time } : new FrameInput(input.Kind, input.FirstTime ?? input.Time, input.Time);
             return;
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
         var pointer = input with { Target = isOver ? Scenes.Shown.HitTest(input.Position, input.PointerKind == PointerKind.Touch) : 0 };
-        ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
+        PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
             (_hasPointer, _pointer) = (isOver, pointer);
@@ -520,6 +638,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void TextInput(in TextInputEvent input)
     {
+        windows.Holder?.ReleaseMove();
         var message = new UIMessage(this, UIMessageKind.TextInput) { Text = input, TextSession = _shownTextSession };
         if (_isDrawing)
         {
@@ -527,7 +646,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         else
         {
-            ui.Post(message);
+            PostInput(message);
         }
     }
 
@@ -544,7 +663,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
             else
             {
-                ui.Post(message);
+                PostInput(message);
             }
         }
 
@@ -590,6 +709,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        ReleaseMove();
         if (windows.SingleThreadLoop is { } loop)
         {
             loop.Turn();
@@ -609,7 +729,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         // The system waits for this frame, so it is worth a try also when there was no image before.
         _waitsForFrame = false;
-        Draw();
+        Draw(isUrgent: true);
     }
 
     public IDisposable Read(Action<SemanticUpdate> reader)
@@ -645,7 +765,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     }
 
     /// <summary>Shows the newest scene when the window does not show it yet.</summary>
-    public void Draw()
+    /// <param name="isUrgent">Whether the system waits for the frame.</param>
+    public void Draw(bool isUrgent = false)
     {
         if (_platformWindow is not { } platformWindow || _isDrawing)
         {
@@ -658,6 +779,24 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (!isUrgent && !platformWindow.CanPresent)
+        {
+            // It would wait behind the last one. The newest scene of then is drawn instead.
+            _waitsForFrame = true;
+            RequestFrame();
+            return;
+        }
+
+        // It can be time for this frame before the display has told it.
+        ReleaseMove();
+        if (_awaitsAnswer && windows.SingleThreadLoop is null)
+        {
+            WaitForAnswer();
+            TakeScene();
+        }
+
+        _awaitsAnswer = false;
+
         // The driver can send another event while it shows the frame.
         _isDrawing = true;
         try
@@ -668,8 +807,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var frames = GetFrames();
             frames?.BeginFrame(
                 platformWindow, scene.Number, !_isFrameOfApp ? OverlayPart.All : scene.OverlayVersion != _shownOverlay ? OverlayPart.Some : OverlayPart.None, Timing.Interval);
+            if (_scrollCause is { } cause)
+            {
+                frames?.AddInput(cause);
+            }
+
             var hasMoved = IsMoving || _isScrolled;
-            _isScrolled = false;
+            (_isScrolled, _scrollCause) = (false, null);
             var frameTime = GetFrameTime();
             _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
             _look.Begin(scene, ref _frame, frameTime - FrameInterval, _frameBackground);
@@ -881,6 +1025,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 _isStale = true;
                 _isRefused = !_hasNews;
                 _isFrameRequested = _isSecondTry = false;
+
+                // No frame comes that would take it.
+                ReleaseMove();
                 TellUnseen();
                 break;
         }
@@ -928,7 +1075,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now. No person has moved it.</summary>
     private void OnShown(bool hasMoved)
     {
-        if ((Scenes.SetShown() | hasMoved) && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
+        // While a button is down, the events go to who has taken the press, also when it moves with the pointer. The next event looks again.
+        if ((Scenes.SetShown() | hasMoved) && _hasPointer && _pointer.HeldButtons == 0 && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
             _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Time = ApplicationInfo.GetTime(windows.TimeProvider), Button = PointerButton.None, Scroll = default, Target = target, IsFromProgram = true };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });

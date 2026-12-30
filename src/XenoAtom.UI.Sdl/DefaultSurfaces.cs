@@ -108,6 +108,8 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         private bool _isTransparent;
         private WindowSurface _inner;
 
+        private long _earlierFrames;
+
         // The last frame has failed.
         private bool _hasFailed;
         private bool _isMeasuring;
@@ -119,6 +121,15 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         }
 
         public override bool? IsTransparent => _inner.IsTransparent;
+
+        // The count of the renderer before this one stays.
+        public override long FrameCount => _earlierFrames + _inner.FrameCount;
+
+        public override bool IsUrgent
+        {
+            get => _inner.IsUrgent;
+            set => _inner.IsUrgent = value;
+        }
 
         public override IFrameMeter Meter => this;
 
@@ -163,8 +174,11 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
 
         public void Replace()
         {
+            var isUrgent = _inner.IsUrgent;
+            _earlierFrames += _inner.FrameCount;
             Release(_inner);
             _inner = _surfaces._cpu!.Create(_window, _isTransparent);
+            _inner.IsUrgent = isUrgent;
             if (_isMeasuring)
             {
                 _inner.Meter.IsOn = true;

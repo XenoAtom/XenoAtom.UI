@@ -33,11 +33,14 @@ internal sealed class SceneBuffers
         Back = Interlocked.Exchange(ref _middle, Back);
     }
 
+    /// <summary>Gets whether the UI thread has a newer scene than <see cref="Front"/>.</summary>
+    public bool HasNext => Volatile.Read(ref _middle).IsFresh;
+
     /// <summary>Takes the newest scene into <see cref="Front"/>. Only the window thread calls this.</summary>
     /// <returns>Whether there was a new one.</returns>
     public bool TryTake()
     {
-        if (!Volatile.Read(ref _middle).IsFresh)
+        if (!HasNext)
         {
             return false;
         }
