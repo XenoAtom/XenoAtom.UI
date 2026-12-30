@@ -47,25 +47,16 @@ internal static class HotReload
     /// <summary>Runs the function that creates the first window. What it has added to the commands of the application the time before goes first.</summary>
     private static Window Create(Application application, HashSet<Command> added)
     {
-        var before = GetCommands(application);
         foreach (var command in added)
         {
             application.Commands.Remove(command);
         }
 
         var kept = GetCommands(application);
-        try
-        {
-            var window = application.Loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
-            added.Clear();
-            added.UnionWith(GetCommands(application).Except(kept));
-            return window;
-        }
-        catch
-        {
-            Restore(application, before);
-            throw;
-        }
+        var window = application.Loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
+        added.Clear();
+        added.UnionWith(GetCommands(application).Except(kept));
+        return window;
     }
 
     private static Command[] GetCommands(Application application) => application.OwnCommands is CommandCollection commands ? [.. commands] : [];
@@ -106,9 +97,11 @@ internal static class HotReload
             return false;
         }
 
+        var added = s_commands.GetOrCreateValue(application);
+        var (commands, addedBefore) = (GetCommands(application), added.ToArray());
         try
         {
-            var window = Create(application, s_commands.GetOrCreateValue(application));
+            var window = Create(application, added);
             if (ReferenceEquals(window, old))
             {
                 return false;
@@ -119,6 +112,9 @@ internal static class HotReload
         }
         catch (Exception exception)
         {
+            Restore(application, commands);
+            added.Clear();
+            added.UnionWith(addedBefore);
             Report("The window stays as it was, because the new one has failed.", exception);
             return false;
         }
