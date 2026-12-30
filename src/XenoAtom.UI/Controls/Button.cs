@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class Button : Pressable
 {
-    private ButtonRepeat? _repeat;
+    private HoldRepeat? _repeat;
 
     /// <summary>Initializes a new instance of the <see cref="Button"/> class.</summary>
     public Button()
@@ -98,7 +98,7 @@ public sealed partial class Button : Pressable
             {
                 // A press that has begun ends with nothing: it was one of the other kind.
                 CancelPress();
-                _repeat = value ? new ButtonRepeat(this) : null;
+                _repeat = value ? new HoldRepeat(ActWhileHeld) : null;
             }
         }
     }
@@ -146,4 +146,13 @@ public sealed partial class Button : Pressable
     private protected override void OnHoldStarted() => _repeat?.Start();
 
     private protected override void OnHoldEnded() => _repeat?.Stop();
+
+    private void ActWhileHeld()
+    {
+        // A pointer that has left the button can come back.
+        if (IsPressed)
+        {
+            Act();
+        }
+    }
 }

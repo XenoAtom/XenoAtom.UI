@@ -80,6 +80,98 @@ public sealed class ValuesPageTests
         Assert.AreEqual(Update.Never, update.Value);
     }
 
+    private enum View
+    {
+        List,
+        Grid,
+        Details,
+    }
+
+    [TestMethod]
+    public void Views()
+    {
+        var view = new State<View>(View.List);
+
+        var views = new SegmentedControl<View>(view, View.List, View.Grid, View.Details);
+        var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
+        {
+            View.List => Icons.List,
+            View.Grid => Icons.Grid,
+            _ => Icons.Sidebar,
+        }).Name($"{view}"), View.List, View.Grid, View.Details);
+
+        var hasDetails = new State<bool>(false);
+        views.Segments[2].IsEnabled(() => hasDetails.Value);
+        using var app = TestApplication.Show(new VStack(views.Name("Text"), icons.Name("Icons")));
+        app.Find(Role.RadioGroup, "Icons").Find(Role.RadioButton, "Grid").Click();
+        Assert.AreEqual(View.Grid, view.Value);
+        Assert.IsTrue(app.Find(Role.RadioGroup, "Text").Find(Role.RadioButton, "Grid").IsSelected);
+        app.Window.FocusedVisual!.Focus();
+        app.PressKey(Input.Key.Right);
+        Assert.AreEqual(View.Details, view.Value);
+    }
+
+    [TestMethod]
+    public void Rates()
+    {
+        var (file, names) = (new State<string>(""), new BindableList<string> { "a.txt" });
+        var rate = new State<int>(48000);
+
+        var rates = new Select<int>(rate, static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000, 192000) { Name = "Sample rate" };
+        var files = new Select<string>(file) { Choices = names, Placeholder = "No file" };
+
+        using var app = TestApplication.Show(new VStack(rates, files.Name("File")));
+        Assert.AreEqual("48 kHz", app.Find(Role.ComboBox, "Sample rate").Value);
+        app.Find(Role.ComboBox, "Sample rate").Expand();
+        app.Find(Role.ListItem, "44.1 kHz").Click();
+        Assert.AreEqual(44100, rate.Value);
+        app.Run(() => names.Add("b.txt"));
+        app.Find(Role.ComboBox, "File").Expand();
+        app.Find(Role.ListItem, "b.txt").Select();
+        Assert.AreEqual("b.txt", file.Value);
+    }
+
+    [TestMethod]
+    public void Gain()
+    {
+        var saved = new List<double>();
+        void Save(double value) => saved.Add(value);
+
+        var gain = new State<double>(-6);
+
+        var fader = new Slider(gain)
+        {
+            Name = "Gain",
+            Minimum = -60,
+            Maximum = 12,
+            Step = .5,
+            DefaultValue = 0,
+            Format = static value => $"{value:0.0} dB",
+        };
+        fader.ValueCommitted += (_, _) => Save(gain.Value);
+
+        using var app = TestApplication.Show(fader);
+        app.PressKey(Input.Key.Tab);
+        app.PressKey(Input.Key.Up);
+        app.PressKey(Input.Key.PageUp);
+        CollectionAssert.AreEqual(new[] { -5.5, -.5 }, saved);
+    }
+
+    [TestMethod]
+    public void Memory()
+    {
+        var memory = new State<int>(512);
+
+        var box = new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 64, Maximum = 65536, Step = 64 };
+
+        using var app = TestApplication.Show(box);
+        app.PressKey(Input.Key.Tab);
+        app.PressKey(Input.Key.Up);
+        Assert.AreEqual(576, memory.Value);
+        app.Type("1024/3");
+        Assert.AreEqual(341, memory.Value);
+    }
+
     [TestMethod]
     public void Page_HasThisCode()
     {

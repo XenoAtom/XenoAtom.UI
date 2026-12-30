@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -45,7 +46,7 @@ public sealed class MenuTests
         app.PressKey(Key.Home);
         app.PressKey(Key.Right);
         Assert.AreEqual("New", GetChosen(app), "It has no menu.");
-        app.PressKey(Key.R);
+        app.Type("r");
         Assert.AreEqual("Recent", GetChosen(app));
         app.PressKey(Key.Right);
         app.Turn();
@@ -94,6 +95,24 @@ public sealed class MenuTests
         app.Find(Role.MenuItem, "Three").Click();
         Assert.AreEqual("three", string.Join(", ", _log));
         Assert.IsEmpty(app.Window.Layers);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PointerThatRestsBelowTheMenu_LeavesTheChoiceToTheKeyboard(bool hasWindows)
+    {
+        using var app = Show(hasWindows);
+        _button.Focus();
+        app.PressKey(Key.Enter);
+        app.PressKey(Key.End);
+
+        // Another popup has just closed below the pointer, so the window did not know where it is.
+        var recent = GetCenter(app, "Recent");
+        app.MovePointer(recent);
+        Assert.AreEqual("Quit", GetChosen(app));
+        app.MovePointer(new PointF64(recent.X + 1, recent.Y));
+        Assert.AreEqual("Recent", GetChosen(app), "Now somebody moves it.");
     }
 
     [TestMethod]
@@ -307,7 +326,7 @@ public sealed class MenuTests
         Assert.IsTrue(item.IsChecked);
         files.Add("b.txt");
         app.Turn();
-        app.PressKey(Key.B);
+        app.Type("b");
         Assert.AreEqual("b.txt", GetChosen(app));
         canRun.Value = false;
         app.Turn();
@@ -333,7 +352,7 @@ public sealed class MenuTests
         _menu.Closed += (_, _) => closed++;
         _button.Focus();
         app.PressKey(Key.Enter);
-        app.PressKey(Key.R);
+        app.Type("r");
         app.PressKey(Key.Right);
         Assert.HasCount(2, app.Window.Layers);
         switch (how)
@@ -393,8 +412,11 @@ public sealed class MenuTests
         app.PressKey(Key.Enter);
         app.Turn();
         Assert.IsLessThanOrEqualTo(app.Window.Size.Height, _menu.GetPositionInWindow().Y + _menu.Size.Height);
+        app.PressKey(Key.Down);
+        Assert.AreEqual("Item 2", GetChosen(app), "The key moves the choice, and does not only scroll.");
         app.PressKey(Key.End);
         app.FinishMotion();
+        Assert.AreEqual("Item 40", GetChosen(app));
         var last = app.Find(Role.MenuItem, "Item 40");
         Assert.IsTrue(last.IsVisible);
         last.Click();
@@ -402,10 +424,31 @@ public sealed class MenuTests
     }
 
     [TestMethod]
+    public void Letters_OfAnotherScript_FindAnItem()
+    {
+        _menu = new Menu(new MenuItem("Open", static () => { }), new MenuItem("Закрыть", static () => { }), new MenuItem("Записать", static () => { }), new MenuItem("New window", static () => { }));
+        using var app = Show(hasWindows: false);
+        _button.Focus();
+        app.PressKey(Key.Enter);
+
+        // The key has the name of a Latin letter.
+        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.P });
+        app.Type("з");
+        Assert.AreEqual("Закрыть", GetChosen(app));
+        app.Type("ап");
+        Assert.AreEqual("Записать", GetChosen(app));
+        app.Advance(TimeSpan.FromSeconds(2));
+        app.Type("new w");
+        Assert.AreEqual("New window", GetChosen(app));
+        Assert.HasCount(1, app.Window.Layers, "The space was a part of the name.");
+    }
+
+    [TestMethod]
     [DataRow("Nocturne")]
     [DataRow("Aubade")]
     [DataRow("Marcato")]
-    public void Menu_LooksLikeTimbre(string name)
+    [DataRow("Draft")]
+    public void Menu_LooksRight(string name)
     {
         _menu = new Menu(
             new MenuItem(new Command("Show the grid", static () => { }) { CheckedWhen = static () => true, Gesture = KeyGesture.Primary(Key.G) }),
@@ -414,10 +457,18 @@ public sealed class MenuTests
             new MenuItem("Permissions", new MenuItem("Read", static () => { }), new MenuItem(new Command("Write", static () => { }) { Gesture = new KeyGesture(Key.F2) })) { Icon = Icons.Key },
             new MenuItem("Remove\u2026", static () => { }) { Icon = Icons.Close, IsDanger = true });
         using var app = Show(hasWindows: false);
-        app.Window.Use(new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name));
+        if (name == "Draft")
+        {
+            app.Window.Use(new DraftSkin());
+        }
+        else
+        {
+            app.Window.Use(new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name));
+        }
+
         _button.Focus();
         app.PressKey(Key.Enter);
-        app.PressKey(Key.P);
+        app.Type("p");
         app.PressKey(Key.Right);
         app.FinishMotion();
         app.Verify(name);

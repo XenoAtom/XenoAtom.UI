@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
+
 namespace XenoAtom.UI;
 
 /// <summary>How a text looks, without its color.</summary>
@@ -16,6 +18,9 @@ public readonly record struct ThemeText(double Size, double LineHeight, int Weig
 
     /// <summary>Gets whether the text is written in capitals.</summary>
     public bool IsCapitals { get; init; }
+
+    /// <summary>Gets the language of the words, which decides about their capitals. Without <see cref="IsCapitals"/> it is <see langword="null"/>.</summary>
+    internal CultureInfo? Language { get; init; }
 
     /// <summary>Gets the fonts, or <see langword="null"/> for those of <see cref="ThemeFonts.Default"/>.</summary>
     public ThemeFonts? Fonts { get; init; }

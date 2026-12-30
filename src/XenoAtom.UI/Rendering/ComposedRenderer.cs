@@ -29,7 +29,7 @@ namespace XenoAtom.UI.Rendering;
 ///
 ///     protected override Visual Build(Button button) => new HStack(
 ///         new Dot().Bind(static dot => dot.IsLit, () => button.IsHovered),
-///         Part(button, () => button.Content)).Spacing(6).Margin(8, 4);
+///         Part(button, () => button.Content)) { Spacing = 6, Margin = new InsetsF64(8, 4) };
 /// }
 /// </code>
 /// </remarks>

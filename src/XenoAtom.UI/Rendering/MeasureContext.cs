@@ -99,6 +99,15 @@ public readonly ref struct MeasureContext
         return _visual.Scope!.GetStyle(get);
     }
 
+    /// <summary>Gets where the letters of a line would stand that is in the middle of a height. A control without a text needs it, so that a text beside it is in its middle.</summary>
+    /// <param name="height">The height of the control.</param>
+    /// <returns>The <see cref="SizeHints.Baseline"/> for the control.</returns>
+    public double GetBaseline(double height)
+    {
+        var line = Sizes.GetText(TextKind.Body);
+        return ((height - line.LineHeight) / 2) + Application.Texts.GetBaseline(line);
+    }
+
     internal SizeHints MeasureChildren(in LayoutConstraints constraints, TextKind textKind)
     {
         var result = default(SizeHints);

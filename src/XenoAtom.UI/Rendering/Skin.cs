@@ -46,9 +46,12 @@ public class Skin
         where TPart : SkinPart
     {
         ArgumentNullException.ThrowIfNull(fallback);
-        foreach (var part in Parts)
+
+        // Each frame asks, and an enumerator of a list that is only known as an interface is an object.
+        var parts = Parts;
+        for (var i = 0; i < parts.Count; i++)
         {
-            if (part is TPart found)
+            if (parts[i] is TPart found)
             {
                 return found;
             }
@@ -67,15 +70,30 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => TimbreCheckBox.Default;
 
+    /// <summary>Gets what draws a field: a label with its control.</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Field> GetField(Field field) => TimbreField.Default;
+
     /// <summary>Gets what draws a group.</summary>
     /// <param name="group">The group.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Group> GetGroup(Group group) => TimbreGroup.Default;
 
+    /// <summary>Gets what draws an image.</summary>
+    /// <param name="image">The image.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Image> GetImage(Image image) => TimbreImage.Default;
+
     /// <summary>Gets what draws a lamp.</summary>
     /// <param name="lamp">The lamp.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Lamp> GetLamp(Lamp lamp) => TimbreLamp.Default;
+
+    /// <summary>Gets what draws a link.</summary>
+    /// <param name="link">The link.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Link> GetLink(Link link) => TimbreLink.Default;
 
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
@@ -97,10 +115,40 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Rule> GetRule(Rule rule) => TimbreRule.Default;
 
+    /// <summary>Gets what draws a segment of a <see cref="SegmentedControl"/>.</summary>
+    /// <param name="segment">The segment.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment) => TimbreSegmentButton.Default;
+
+    /// <summary>Gets what draws a segmented control, below its segments.</summary>
+    /// <param name="control">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => TimbreSegmentedControl.Default;
+
+    /// <summary>Gets what draws a closed select.</summary>
+    /// <param name="select">The select.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Select> GetSelect(Select select) => TimbreSelect.Default;
+
+    /// <summary>Gets what draws a row in the list of a <see cref="Select"/>.</summary>
+    /// <param name="item">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SelectItem> GetSelectItem(SelectItem item) => TimbreSelectItem.Default;
+
+    /// <summary>Gets what draws a slider.</summary>
+    /// <param name="slider">The slider.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Slider> GetSlider(Slider slider) => TimbreSlider.Default;
+
     /// <summary>Gets what draws a spinner.</summary>
     /// <param name="spinner">The spinner.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => TimbreSpinner.Default;
+
+    /// <summary>Gets what draws the seam of a splitter.</summary>
+    /// <param name="handle">What the user takes.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => TimbreSplitterHandle.Default;
 
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>

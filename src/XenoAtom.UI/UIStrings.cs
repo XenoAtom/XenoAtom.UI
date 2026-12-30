@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -23,6 +24,13 @@ public class UIStrings
 {
     /// <summary>Gets the English words.</summary>
     public static UIStrings English { get; } = new();
+
+    /// <summary>
+    /// Gets the language of all words, also of those that the app writes itself. It decides about capitals, and which letters are the same: in Turkish, the
+    /// capital of <c>i</c> is <c>İ</c>. By default it is <see cref="CultureInfo.InvariantCulture"/>, which has the capitals of English and of most other languages.
+    /// </summary>
+    /// <remarks>It has nothing to do with numbers and dates, which come from <see cref="Hosting.ApplicationInfo.Culture"/>.</remarks>
+    public virtual CultureInfo Language => CultureInfo.InvariantCulture;
 
     /// <summary>Gets the command that takes back the last change.</summary>
     public virtual string Undo => "Undo";
@@ -47,6 +55,30 @@ public class UIStrings
 
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
+
+    /// <summary>Gets what a field for a number says while its text is none.</summary>
+    public virtual string InvalidNumber => "Use a number.";
+
+    /// <summary>Gets what a field for a number says while the number is too small or too large.</summary>
+    /// <param name="minimum">The smallest number, as it is written, or <see langword="null"/> when there is none.</param>
+    /// <param name="maximum">The largest one, or <see langword="null"/>.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetNumberRange(string? minimum, string? maximum) => (minimum, maximum) switch
+    {
+        (null, null) => InvalidNumber,
+        (null, _) => $"Use {maximum} or less.",
+        (_, null) => $"Use {minimum} or more.",
+        _ => $"Use a number from {minimum} to {maximum}.",
+    };
+
+    /// <summary>Gets what a <see cref="Controls.Link"/> says when no application opens its address. The address stands below.</summary>
+    public virtual string NothingOpensLink => "No app opens this address.";
+
+    /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
+    public virtual string ImageHasFailed => "This image cannot be shown.";
+
+    /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
+    public virtual string ResizeParts => "Resize";
 
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
@@ -76,7 +108,7 @@ public class UIStrings
     public virtual string Close => "Close";
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
-    /// <param name="visual">The visual. One that is in no window yet has the English words.</param>
+    /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>
     /// <returns>The words.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
     public static UIStrings Of(Visual visual)

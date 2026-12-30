@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "link",
+  "name": "Link",
+  "category": "Act",
+  "description": "A text that leads somewhere: to a page of the web, to a mail, or to another place of the app. It is the only text with a line below. The line is 1, and 2 under the pointer. The hint has the address, so a person knows where it goes.",
+  "states": [
+    "rest",
+    "hover",
+    "focus",
+    "disabled"
+  ],
+  "variants": [
+    {
+      "id": "states",
+      "label": "States",
+      "root": {
+        "tag": "div",
+        "className": "line",
+        "children": [
+          {
+            "tag": "span",
+            "className": "link",
+            "text": "Read the guide"
+          },
+          {
+            "tag": "span",
+            "className": "link is-hover",
+            "text": "Under the pointer"
+          },
+          {
+            "tag": "span",
+            "className": "link is-focus",
+            "text": "With the keyboard"
+          },
+          {
+            "tag": "span",
+            "className": "link is-off",
+            "text": "Off"
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .line{display:flex;flex-wrap:wrap;gap:var(--ds-space-lg);min-width:0;} .link{color:var(--ds-color-accent-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;cursor:pointer;} .link:hover,.link.is-hover{text-decoration-thickness:2px;} .link:active{color:var(--ds-color-ink);} .link.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;border-radius:2px;} .link.is-off{color:var(--ds-color-ink-off);text-decoration:none;cursor:default;}"
+}

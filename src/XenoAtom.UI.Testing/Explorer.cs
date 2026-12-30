@@ -404,6 +404,12 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         }
 
         var old = last is { Window: not null } && !last.IsSelfOrAround(visual) && !visual.IsSelfOrAround(last) ? SnapshotBuilder.GetVisibleBounds(last).Inflate(PictureRequest.DefaultPadding) : default;
+        if (old.Contains(bounds.TopLeft) && old.Contains(new PointF64(bounds.Right - .5, bounds.Bottom - .5)))
+        {
+            // The new one lies over the last one. The mark of that one is at its edge, and far from here.
+            old = default;
+        }
+
         var bytesPerPixel = after.Pixels.Length / (after.Size.Width * after.Size.Height);
         for (var y = Math.Max(0, (int)(bounds.Top * window.Scale)); y < Math.Min(after.Size.Height, bounds.Bottom * window.Scale); y++)
         {

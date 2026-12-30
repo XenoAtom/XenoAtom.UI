@@ -38,6 +38,7 @@ public sealed class ExploreControlsTests
         var next = 12;
         var log = new TextBlock();
         var isOn = new State<bool>(false);
+        var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
@@ -62,13 +63,24 @@ public sealed class ExploreControlsTests
                 new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
+
+                // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
+                new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
+                new HStack(new Link("Page", new Uri("https://example.com")), new Link("File", new Uri("file:///nothing")), new Link().Text(() => $"Link {count.Value}").Click(() => count.Value++)) { Spacing = 6 },
+                new Splitter(new Plate("Left") { MinWidth = 60 }, new Plate(new Button("Right").Click(() => count.Value++)) { MinWidth = 60 }) { Height = 70 }.IsVertical(() => count.Value % 7 == 6),
+                new Form(
+                    new Field("Own", new TextBox().Validate(static text => text.Length > 1 ? "Too long" : null)) { Help = "One letter" },
+                    new If(() => count.Value % 3 == 1, static () => new Field("Comes and goes", new CheckBox("In a field")))),
                 new TextBox { Name = "Host", IsClearable = true },
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
+                new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
                 new TextBlock(() => $"Count {count.Value}") { IsSelectable = true },
                 log,
                 new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },
                 new RadioGroup<int>(count, new RadioButton<int>(1, "One"), new If(() => isOn.Value, static () => new RadioButton<int>(2, "Two", "Comes and goes")), new HStack(new RadioButton<int>(3, "Three"), new TextBox { Name = "Of three" })),
+                new HStack(new SegmentedControl<int>(count, 1, 2, 3, 4), new Select<int>(count, 0, 1, 2, 3, 4, 5) { Name = "One of six", Filter = static number => number != 3 }, new Select<int>(count, static number => $"Row {number}") { Name = "Row", Choices = rows, Placeholder = "No row" }),
+                new HStack(new Slider(level) { Step = .1, DefaultValue = .5, MarkDistance = .5, Name = "Level" }, new Slider(level) { IsVertical = true, Height = 60, Name = "Fader" }, new TextBlock(() => $"{level.Value:0.00}")),
                 new WrapStack(new Button("Insert").Click(() => rows.Insert(count.Value % (rows.Count + 1), next++)), new Button("Remove").Click(() =>
                 {
                     if (rows.Count > 0)

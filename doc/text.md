@@ -41,16 +41,33 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
 
 ```csharp
 var host = new TextBox().Name("Host").Validate(text => text.Contains(' ') ? "A host name has no spaces." : null);
-var port = TextBox.For<int>().Name("Port").Value(settings.Bind.Port).InvalidText("Use a number.")
-    .Validate(port => port is > 0 and < 65536 ? null : "Use a number from 1 to 65535.");
-var save = new Command("Save", Save) { CanExecute = () => host.Error is null && port.Error is null };
+var start = TextBox.For<DateOnly>().Name("Start").Value(settings.Bind.Start).InvalidText("Use a day, such as 2027-01-07.")
+    .Validate(start => start.Year >= 2027 ? null : "Use a day from 2027 on.");
+var save = new Command("Save", Save) { CanExecute = () => host.Error is null && start.Error is null };
 ```
 
 - **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
-- **`TextBox<T>`** is a field for a value that is no text. `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
-- **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`, or a general word of [`UIStrings`](languages.md). When the user has finished, the text is written again as the value is: `007` becomes `7`.
+- **`TextBox<T>`** is a field for a value that is no text. For a number there is a [`NumberBox<T>`](values.md#a-number-that-is-written). `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. A date that the calendar of the user does not have is shown in the one of .NET. Give the constructor your own functions for another type.
+- **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`, or a general word of [`UIStrings`](languages.md). When the user has finished, the text is written again as the value is: `7/1/27` becomes `07/01/2027`.
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
+
+### Forms
+
+```csharp
+var form = new Form(
+    new Field("Name", new TextBox().Text(name)) { Help = "Other machines see this name" },
+    new Field("Port", TextBox.For<int>().Value(port).Validate(IsPort)) { Help = "The server listens here" },
+    new Field("Network", new CheckBox("Share the library").IsOn(isShared)));
+```
+
+A `Field` has a label, any control, and a text below it. A `Form` stands for a `VStack`, and gives all labels in it one width, also those of fields in a `Group`.
+
+- **One thing for a screen reader and a test:** the control has the label as its name, and the help and the error too. So `app.Find(Role.TextBox, "Port")` finds it, and it needs no `Name`. A check box keeps its own text, and is in a group with the name of the label. So are several controls in one field.
+- **The error** of a text field is shown without any code, in the place of the help. Give a `Help` to a field that can be wrong, and the form does not move. `Error` is for a control that does not know its error itself.
+- **The control** fills the rest of the line, unless it has a `Width` or an alignment. A form as wide as a large window is hard to read: give it a `MaxWidth`.
+- **In a narrow form**, or with large text, the labels stand above their controls.
+- **A click on the label** goes to the control.
 
 ### Keys
 

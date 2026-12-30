@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Numerics;
+
 namespace XenoAtom.UI;
 
 /// <summary>The colors of a theme, by role.</summary>
@@ -200,7 +202,7 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
         Move([ColorRole.Accent, ColorRole.AccentHover, ColorRole.AccentDown, ColorRole.CapValue], [(ColorRole.OnAccent, Text), (ColorRole.Plate, Shape), (ColorRole.Well, Shape), (ColorRole.Chassis, Shape)]);
         Move([ColorRole.AccentInk], [(ColorRole.Plate, Text), (ColorRole.PlateLow, Text), (ColorRole.Float, Text), (ColorRole.AccentSoft, Text)]);
         Move([ColorRole.Signal], [(ColorRole.Plate, Shape), (ColorRole.Well, Shape)]);
-        Move([ColorRole.SignalInk], [(ColorRole.Plate, Text), (ColorRole.SignalSoft, Text), (ColorRole.OnSignal, Text)]);
+        Move([ColorRole.SignalInk], [(ColorRole.Plate, Text), (ColorRole.PlateLow, Text), (ColorRole.Float, Text), (ColorRole.SignalSoft, Text), (ColorRole.OnSignal, Text)]);
         return new ThemeColors(colors, signalOfApp);
 
         // The first role is the one that has to be seen on all these, or below them.
@@ -226,7 +228,10 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
             foreach (var (other, contrast) in others)
             {
                 var (color, ground) = (colors[(int)role - FirstRole], colors[(int)other - FirstRole]);
-                if (GetContrast(color, ground) < contrast || (role == ColorRole.AccentInk && GetContrast(color, Over(hover, ground)) < contrast))
+
+                // A row can have the pointer over it. A chosen one has only the text of the accent.
+                var isRow = role == ColorRole.AccentInk || (role == ColorRole.SignalInk && other is ColorRole.Plate or ColorRole.PlateLow or ColorRole.Float);
+                if (GetContrast(color, ground) < contrast || (isRow && GetContrast(color, Over(hover, ground)) < contrast))
                 {
                     return false;
                 }
@@ -268,8 +273,22 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
             return new Seed(hue, 1);
         }
 
+        VerifyIsFinite(value);
         var (_, chroma, newHue) = value.ToOklch();
-        return double.IsFinite(chroma) && double.IsFinite(newHue) ? new Seed(newHue, chroma < .005 ? 0 : Math.Min(1, chroma / 0.1)) : throw new ArgumentException("A color of a theme has only finite numbers.", nameof(color));
+        return new Seed(newHue, chroma < .005 ? 0 : Math.Min(1, chroma / 0.1));
+    }
+
+    /// <summary>Gets whether a color has only finite numbers.</summary>
+    public static bool IsFinite(Color color) => Vector4.AllWhereAllBitsSet(Vector4.IsFinite(color.ToLinear()));
+
+    /// <summary>Refuses a color that is none.</summary>
+    /// <exception cref="ArgumentException">The color has a number that is not finite.</exception>
+    public static void VerifyIsFinite(Color color)
+    {
+        if (!IsFinite(color))
+        {
+            throw new ArgumentException("A color of a theme has only finite numbers.", nameof(color));
+        }
     }
 
     /// <summary>What counts of a color that an app gives.</summary>

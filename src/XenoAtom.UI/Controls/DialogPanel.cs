@@ -109,11 +109,23 @@ internal sealed class DialogPanel : Visual
         return hints with { Natural = new SizeF64(Math.Max(hints.Natural.Width, Math.Min(UsualWidth, context.Constraints.MaxWidth)), hints.Natural.Height) };
     }
 
+    /// <summary>The dialog can open again in a part of the app with another language.</summary>
+    protected override void OnAttached()
+    {
+        for (var i = 0; i < _keys.Length; i++)
+        {
+            if (_answers[i] is { HasWord: true } answer)
+            {
+                ((TextBlock)_keys[i].Content!).Text(() => answer.GetText(this));
+            }
+        }
+    }
+
     protected override void OnDetached() => Left?.Invoke();
 
     private Button CreateKey(DialogButton answer)
     {
-        var key = new Button(answer.HasWord ? new TextBlock().Text(() => answer.GetText(this)) : answer.Text) { Kind = answer.Kind, MinWidth = 82 };
+        var key = new Button(answer.Text) { Kind = answer.Kind, MinWidth = 82 };
         key.Clicked += (_, e) => _choose(answer, !e.IsFromProgram);
         if (answer.CanChoose is { } canChoose && !ReferenceEquals(answer, _safe))
         {

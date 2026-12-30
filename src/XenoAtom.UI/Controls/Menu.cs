@@ -26,7 +26,7 @@ namespace XenoAtom.UI.Controls;
 /// what is behind it. All menus have closed when the command runs, so the keyboard is where it was before, and the command can open a dialog.
 /// </para>
 /// </remarks>
-public sealed partial class Menu : Visual
+public sealed partial class Menu : Visual, IItemList
 {
     // Long enough to cross an item on the way to another one, and short enough to feel like an answer.
     private static readonly TimeSpan s_delay = TimeSpan.FromMilliseconds(250);
@@ -34,6 +34,7 @@ public sealed partial class Menu : Visual
     private readonly VStack _items;
     private readonly BindableList<MenuItem> _attached = [];
     private readonly Computed<bool> _hasMarks;
+    private readonly TypeToFind _typed = new();
     private Layer? _layer;
 
     // The item that has opened this menu, and its menu. Both can have left the window when this one hears that it has closed.
@@ -69,7 +70,7 @@ public sealed partial class Menu : Visual
 
             return false;
         });
-        SetOnlyChild(new FloatPlate(new ScrollViewer(_items)) { Padding = new InsetsF64(4) });
+        SetOnlyChild(new FloatPlate(new ScrollViewer(_items) { LeavesKeys = true }) { Padding = new InsetsF64(4) });
     }
 
     /// <summary>Called when the menu has closed, whatever the reason was. The command of the chosen item runs after it.</summary>
@@ -80,6 +81,9 @@ public sealed partial class Menu : Visual
 
     /// <summary>Gets whether one of the items has an icon, or shows whether it is on. Then all of them leave room for it, and the texts begin at the same place.</summary>
     public bool HasMarks => _hasMarks.Value;
+
+    /// <summary>Gets or sets the visual whose language the menu has, when it does not stand at it.</summary>
+    internal Visual? WordsOf { get; set; }
 
     /// <inheritdoc/>
     /// <remarks>It has the keyboard while no item is chosen.</remarks>
@@ -216,9 +220,16 @@ public sealed partial class Menu : Visual
     protected internal override void OnPointerMoved(ref PointerEvent e)
     {
         e.IsHandled = true;
-        if (e.Position == _pointer || e.Kind == PointerKind.Touch)
+        if (e.Kind == PointerKind.Touch)
         {
-            // The menu has opened below a pointer that stays where it is. The user may use the keyboard.
+            return;
+        }
+
+        if (e.Position == _pointer || (_pointer is null && Window!.IsFocusVisible))
+        {
+            // The menu has opened below a pointer that stays where it is, and the user may use the keyboard. Where it was is not known when another popup has
+            // just closed below it. Then the first event only tells the place.
+            _pointer = e.Position;
             return;
         }
 
@@ -272,8 +283,15 @@ public sealed partial class Menu : Visual
             case Key.End:
                 Move(null, -1);
                 break;
-            case Key.Enter or Key.Space when !e.IsRepeat && focused is not null:
-                Use(focused);
+            case Key.Space when _typed.IsTyping(e.Time):
+                e.IsHandled = false;
+                break;
+            case Key.Enter or Key.Space:
+                if (!e.IsRepeat && focused is not null)
+                {
+                    Use(focused);
+                }
+
                 break;
             case Key.Escape:
                 Close();
@@ -284,14 +302,37 @@ public sealed partial class Menu : Visual
             case var key when key == back && _outer is not null:
                 Close();
                 break;
-            case >= Key.A and <= Key.Z:
-                Find(focused, (char)('A' + (e.Key - Key.A)));
-                break;
-            case >= Key.D0 and <= Key.D9:
-                Find(focused, (char)('0' + (e.Key - Key.D0)));
+            default:
+                e.IsHandled = false;
+                GoTo(_typed.OnKey(ref e, this, GetIndex(focused)));
                 break;
         }
     }
+
+    /// <inheritdoc/>
+    protected internal override TextInputRequest? GetTextInput() => GetTextInput(this);
+
+    /// <inheritdoc/>
+    protected internal override void OnTextInput(in TextInputEvent e)
+    {
+        if (IsOpen)
+        {
+            Forget();
+            GoTo(_typed.OnText(e, this, GetIndex(Window!.FocusedVisual as MenuItem)));
+        }
+    }
+
+    /// <summary>Asks for the letters by which an item is found.</summary>
+    /// <param name="visual">The visual with the keyboard: an item, or the menu.</param>
+    internal TextInputRequest? GetTextInput(Visual visual) => IsOpen ? _typed.GetRequest(visual) : null;
+
+    CultureInfo IItemList.Language => UIStrings.Of(WordsOf ?? this).Language;
+
+    int IItemList.ItemCount => ItemTree.Count<MenuItem>(_items, null).Count;
+
+    bool IItemList.CanUse(int index) => true;
+
+    string IItemList.GetText(int index) => ItemTree.Get<MenuItem>(_items, index)?.Text ?? "";
 
     private void Open(Visual owner, in FloatPlace place)
     {
@@ -325,6 +366,7 @@ public sealed partial class Menu : Visual
             return;
         }
 
+        _typed.Start(Window!);
         Focus();
         if (choosesFirst && ItemTree.Get<MenuItem>(_items, 0) is { } first)
         {
@@ -471,18 +513,14 @@ public sealed partial class Menu : Visual
         }
     }
 
-    /// <summary>Chooses the next item that begins with a letter.</summary>
-    private void Find(MenuItem? from, char letter)
+    /// <summary>Gets the number of an item among those that can be used, or -1.</summary>
+    private int GetIndex(MenuItem? item) => ItemTree.Count(_items, item).Index;
+
+    private void GoTo(int index)
     {
-        var (count, index) = ItemTree.Count(_items, from);
-        for (var i = 1; i <= count; i++)
+        if (index >= 0 && ItemTree.Get<MenuItem>(_items, index) is { } item)
         {
-            var item = ItemTree.Get<MenuItem>(_items, (index + i) % count)!;
-            if (CultureInfo.CurrentCulture.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
-            {
-                ChooseWithKey(item);
-                return;
-            }
+            ChooseWithKey(item);
         }
     }
 

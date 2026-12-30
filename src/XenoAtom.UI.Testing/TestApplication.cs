@@ -57,7 +57,6 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private bool _isDisposed;
 
     // The one of the test, which comes back at the end.
-    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
 
     // What the application has allocated. The code of a test can run in the one of the application and the other way around, and each byte counts once.
     private ThreadAllocations _allocated;
@@ -656,7 +655,6 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
         finally
         {
-            CultureInfo.CurrentCulture = _culture;
             SynchronizationContext.SetSynchronizationContext(outer);
         }
     }

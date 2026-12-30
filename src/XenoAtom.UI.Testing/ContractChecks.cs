@@ -109,7 +109,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Role.ToggleButton or Role.CheckBox or Role.Switch => (SemanticActions.Toggle, true, false),
             Role.RadioButton or Role.Tab => (SemanticActions.Select, false, false),
             Role.TextBox or Role.PasswordBox or Role.SearchBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.SetValue : SemanticActions.None, false, false),
-            Role.Slider or Role.NumberBox => (SemanticActions.Increase | SemanticActions.Decrease, false, true),
+            Role.Slider or Role.NumberBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.Increase | SemanticActions.Decrease : SemanticActions.None, false, true),
             Role.Meter => (SemanticActions.None, false, true),
             _ => (SemanticActions.None, false, false),
         };
@@ -141,7 +141,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         for (var visual = over; visual is not null && visual != stage.Holder; visual = visual.Parent)
         {
             var semantics = SnapshotBuilder.Describe(visual);
-            if ((semantics.Actions & Uses) != 0 || (semantics.Role != Role.None && (semantics.States & (SemanticStates.ReadOnly | SemanticStates.Disabled)) != 0))
+            // The press can have opened it.
+            if ((semantics.Actions & (Uses | SemanticActions.Collapse)) != 0 || (semantics.Role != Role.None && (semantics.States & (SemanticStates.ReadOnly | SemanticStates.Disabled)) != 0))
             {
                 return null;
             }
@@ -298,10 +299,32 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             stage.Subject.Expand();
             Expect((stage.Node.States & SemanticStates.Expanded) != 0, "After Expand of a screen reader it does not say that it is open.");
             stage.Subject.Collapse();
-            Expect((stage.Node.States & SemanticStates.Expanded) == 0, "After Collapse of a screen reader it says that it is open.");
+            Expect(!IsOpen(), "After Collapse of a screen reader it says that it is open.");
+            Expect(stage.FocusByTab(), "No key can open it, because it cannot have the keyboard.");
+            foreach (var key in new[] { Key.Enter, Key.Space, Key.Down, Key.Right })
+            {
+                if (!IsOpen())
+                {
+                    app.PressKey(key);
+                }
+            }
+
+            Expect(IsOpen(), "Neither Enter nor Space nor an arrow opens it.");
+            app.PressKey(Key.Escape);
+            if (IsOpen())
+            {
+                app.PressKey(Key.Left);
+            }
+
+            Expect(!IsOpen(), "Neither Escape nor the arrow to the left closes it.");
+            Expect(stage.Control.IsSelfOrAround(app.Window.FocusedVisual), "The keyboard does not come back to it when it closes.");
+            Expect(probe.Count == 0 || stage.CanCount, "It acts when it only opens and closes.");
+            VerifyList(stage);
         }
 
         VerifyChoices(stage);
+
+        bool IsOpen() => (stage.Node.States & SemanticStates.Expanded) != 0;
 
         void Send(InputEventKind kind, Key key, bool isRepeat) => app.Send(new InputEvent { Kind = kind, Key = key, IsRepeat = isRepeat });
 
@@ -330,6 +353,48 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         }
     }
 
+    /// <summary>One of several can be chosen in a list that opens.</summary>
+    private void VerifyList(Stage stage)
+    {
+        var (app, probe) = (stage.App, stage.Probe);
+        if (stage.Node.Role != Role.ComboBox)
+        {
+            return;
+        }
+
+        stage.Subject.Expand();
+        Expect(stage.GetChoices().Count >= 2, "Nobody can choose something in its list. Create it with two choices or more that have the action Select.");
+        foreach (var choice in stage.GetChoices())
+        {
+            Expect(!string.IsNullOrWhiteSpace(choice.Name), $"{choice} can be chosen and has no name, so nobody who hears it knows what it is.");
+        }
+
+        ExpectChoice("Select of a screen reader", isFromProgram: true, other => ((ITestDriver)app).Perform(other.Target, SemanticActions.Select, value: null));
+        ExpectChoice("a click", isFromProgram: false, stage.Click);
+        ExpectChoice("an arrow and Enter", isFromProgram: false, other =>
+        {
+            app.PressKey(stage.GetChoices() is [var first, ..] && first.Target == stage.GetChosen() ? Key.Down : Key.Up);
+            app.PressKey(Key.Enter);
+        });
+
+        void ExpectChoice(string what, bool isFromProgram, Action<UINode> act)
+        {
+            if ((stage.Node.States & SemanticStates.Expanded) == 0)
+            {
+                stage.Subject.Expand();
+            }
+
+            app.FinishMotion();
+            var (value, count, chosen) = (stage.Node.Value, probe.Count, stage.GetChosen());
+            act(stage.GetChoices().First(choice => choice.Target != chosen));
+            Expect(stage.Node.Value != value, $"After {what} it has the same value.");
+            Expect((stage.Node.States & SemanticStates.Expanded) == 0, $"After {what} its list is still open.");
+            Expect(stage.Control.IsSelfOrAround(app.Window.FocusedVisual), $"After {what} the keyboard does not come back to it.");
+            Expect(!hasProbe || probe.Count == count + 1, $"After {what} it has acted {probe.Count - count} times, and not once.");
+            Expect(probe.IsFromProgram is not { } isProgram || isProgram == isFromProgram, $"After {what} its event says that a {(isFromProgram ? "person" : "program")} has acted.");
+        }
+    }
+
     /// <summary>One of several can be chosen, such as in a group of radio buttons or in a list.</summary>
     private void VerifyChoices(Stage stage)
     {
@@ -337,6 +402,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         if (stage.GetChoices() is not [var first, var second, ..])
         {
             return;
+        }
+
+        foreach (var choice in stage.GetChoices())
+        {
+            Expect(!string.IsNullOrWhiteSpace(choice.Name), $"{choice} can be chosen and has no name, so nobody who hears it knows what it is.");
         }
 
         // Each begins at another one, because what is chosen already does not have to act.
@@ -541,13 +611,17 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     {
         using var stage = Open();
         var size = stage.Control.Size;
+        var wasSeen = !stage.IsBlank();
+
+        // Each of several choices goes to whole pixels for itself.
+        var parts = Math.Max(1, stage.GetChoices().Count);
         foreach (var scale in s_scales)
         {
             stage.App.SetScale(scale);
-            Expect(IsNear(stage.Control.Size, size), Invariant($"It is {size} large at the scale 1, and {stage.Control.Size} at {scale}."));
+            Expect(IsNear(stage.Control.Size, size, parts), Invariant($"It is {size} large at the scale 1, and {stage.Control.Size} at {scale}."));
             if (stage.CanSee)
             {
-                Expect(stage.Capture() is not null, Invariant($"There is nothing to see of it at the scale {scale}."));
+                Expect(!wasSeen || !stage.IsBlank(), Invariant($"There is nothing to see of it at the scale {scale}."));
             }
         }
     }
@@ -559,6 +633,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         {
             using var stage = Open();
             var app = stage.App;
+            var wasSeen = !stage.IsBlank();
             var look = $"{(ReferenceEquals(skin, s_draft) ? "the Draft skin" : "the skin of Timbre")} with {theme.Name} and texts of {Math.Round(theme.TextScale * 100)} %";
             app.Run(() => app.Application.Use(skin).Use(theme));
             app.Turn();
@@ -570,7 +645,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             }
 
             var usual = stage.Capture();
-            Expect(usual is not null, $"There is nothing to see of it in {look}.");
+            Expect(!wasSeen || !stage.IsBlank(), $"There is nothing to see of it in {look}.");
             if (!options.Has(ContractCheck.FocusIsSeen) || !stage.FocusByTab())
             {
                 continue;
@@ -600,6 +675,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                     Expect(
                         child is not TextBlock || (child.Position.X >= -1 && child.Position.Y >= -1 && child.Position.X + child.Size.Width <= control.Size.Width + 1 && child.Position.Y + child.Size.Height <= control.Size.Height + 1),
                         Invariant($"{child} is {child.Size} large at {child.Position}, and {control} around it only {control.Size}, in {look}."));
+                    Expect(
+                        child is not TextBlock { Shown: { Text.IsEmpty: false } lines } || (lines.Width <= child.Size.Width + 1 && lines.Height <= child.Size.Height + 1),
+                        Invariant($"{child} is cut: it has {child.Size} for its text, in {look}."));
                     VerifyTexts(child, look);
                 }
             }
@@ -623,11 +701,12 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 app.MovePointer(center);
                 app.LeavePointer();
             });
-            ExpectNone("A press", () =>
+
+            // What opens makes what is in it.
+            if ((stage.Node.Actions & SemanticActions.Expand) == 0)
             {
-                app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
-                app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = center, Button = PointerButton.Left });
-            });
+                ExpectNone("A press", () => Click(center));
+            }
         }
 
         // From its neighbor, so that the keyboard comes to it each time.
@@ -644,6 +723,12 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             // What the property itself allocates counts too.
             Action set = () => change(control);
             ExpectNone("A new value", () => app.Run(set));
+        }
+
+        void Click(PointF64 center)
+        {
+            app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+            app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = center, Button = PointerButton.Left });
         }
 
         void ExpectNone(string what, Action action, int allowed = 0)
@@ -792,6 +877,10 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         {
             button.Clicked += (_, e) => probe.Acted(e);
         }
+        else if (!hasProbe && control is Link link)
+        {
+            link.Clicked += (_, e) => probe.Acted(e);
+        }
 
         return new Window("Contract")
         {
@@ -807,7 +896,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     /// <summary>Gets the node of the control, which is the first one in its place.</summary>
     private static TestNode GetSubject(TestApplication app) => app.Find<Visual>(static visual => visual.Parent is { Id: HolderId });
 
-    private static bool IsNear(SizeF64 one, SizeF64 other) => Math.Abs(one.Width - other.Width) <= 1.01 && Math.Abs(one.Height - other.Height) <= 1.01;
+    private static bool IsNear(SizeF64 one, SizeF64 other, int parts = 1) => Math.Abs(one.Width - other.Width) <= 1.01 * parts && Math.Abs(one.Height - other.Height) <= 1.01 * parts;
 
     private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
 
@@ -867,7 +956,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         /// <summary>Gets whether a press was not used by the control.</summary>
         public bool HasHeardPress { get; private set; }
 
-        public bool CanCount => _hasProbe || _control is Button;
+        public bool CanCount => _hasProbe || _control is Button or Link;
 
         public bool CanSee => Control.Size is { Width: > 0, Height: > 0 };
 
@@ -911,6 +1000,30 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         private IEnumerable<UINode> GetNodes() => App.Inspector.Capture(new SnapshotOptions { Target = Subject.Target }).Nodes;
 
         public Bitmap? Capture() => CanSee ? Subject.Capture(new CaptureOptions { ShowSecrets = true }) : null;
+
+        /// <summary>Gets whether the control shows nothing but the ground of the window.</summary>
+        public bool IsBlank()
+        {
+            if (Capture() is not { } picture)
+            {
+                return true;
+            }
+
+            // The window has a padding of 20, so no control is at 10.
+            var window = App.Capture();
+            var size = picture.Pixels.Length / (picture.Size.Width * picture.Size.Height);
+            var place = window.Size.Width * 10 / 600;
+            var ground = window.Pixels.Slice(((place * window.Size.Width) + place) * size, size);
+            for (var i = 0; i < picture.Pixels.Length; i += size)
+            {
+                if (!picture.Pixels.Slice(i, size).SequenceEqual(ground))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         public void OpenDialog()
         {

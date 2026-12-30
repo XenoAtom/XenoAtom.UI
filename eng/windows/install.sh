@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs on Ubuntu what the checks of real windows need: X11 and Wayland without a screen, Vulkan with the CPU, the programs that play the user and
-# another program with the clipboard, and an input method for Chinese.
+# another program with the clipboard, an input method for Chinese, and the portal with the settings of a desktop.
 set -euo pipefail
 sudo=$([ "$(id -u)" = 0 ] || echo sudo)
 packages=(
@@ -8,6 +8,7 @@ packages=(
   mesa-vulkan-drivers libvulkan1
   libxkbcommon0 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxext6 libwayland-client0 libwayland-cursor0 libwayland-egl1
   ibus ibus-libpinyin dbus locales fonts-noto-cjk xclip
+  xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend libglib2.0-bin
 )
 
 # The first mirror of the computers of GitHub is sometimes so slow that ten minutes are not enough for what takes 40 seconds. apt changes to the next one

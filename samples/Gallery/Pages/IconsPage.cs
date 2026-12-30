@@ -19,7 +19,7 @@ internal static class IconsPage
         foreach (var (name, icon) in IconList.All)
         {
             var button = new Button(new Icon(icon) { Width = 20, Height = 20 }) { Name = name }.Kind(ButtonKind.Quiet).Tooltip(name).IsVisible(() => Matches(name));
-            icons.Add(button.Click(() => _ = CopyAsync(button, $"Icons.{name}")));
+            icons.Add(button.Click(() => _ = ClipboardCopy.CopyAsync(button, $"Icons.{name}", $"Icons.{name} is in the clipboard")));
         }
 
         var count = new Computed<int>(() => IconList.All.Count(icon => Matches(icon.Name)));
@@ -30,21 +30,5 @@ internal static class IconsPage
             icons) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
 
         bool Matches(string name) => name.Contains(filter.Value, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static async Task CopyAsync(Visual owner, string text)
-    {
-        if (Application.Current.Clipboard is { } clipboard)
-        {
-            try
-            {
-                await clipboard.SetTextAsync(text);
-                Toast.Show(owner, $"{text} is in the clipboard");
-            }
-            catch (InvalidOperationException)
-            {
-                Toast.Show(owner, "Another app holds the clipboard. Copy again");
-            }
-        }
     }
 }

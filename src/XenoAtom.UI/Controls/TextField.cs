@@ -12,7 +12,7 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A control in which somebody writes one line: <see cref="TextBox"/> and <see cref="PasswordBox"/>.</summary>
+/// <summary>A control in which somebody writes one line: <see cref="TextBox"/>, <see cref="NumberBox{T}"/> and <see cref="PasswordBox"/>.</summary>
 /// <remarks>
 /// It has the keys of the system on which it runs, shows the text in work of an input method, and scrolls to the side when the text is longer than the field.
 /// </remarks>
@@ -117,6 +117,12 @@ public abstract partial class TextField : Control
 
     /// <summary>Gets whether there is a text that somebody can delete.</summary>
     internal bool CanClear => CanEdit && _view.Shown.HasText;
+
+    /// <summary>Gets whether the text is a number: its digits have one width, and it stands at the end of the field.</summary>
+    internal virtual bool IsNumeric => false;
+
+    /// <summary>Gets the last visual that belongs to the text. The <see cref="Suffix"/> comes after it.</summary>
+    private protected virtual Visual LastTextPart => _view;
 
     /// <summary>Gets whether the caret is shown. In a text that cannot be changed, it says where a selection begins.</summary>
     internal bool ShowsCaret => IsEffectivelyEnabled;
@@ -267,7 +273,8 @@ public abstract partial class TextField : Control
     /// <inheritdoc/>
     protected internal override TextInputRequest? GetTextInput()
     {
-        if (!CanEdit || Editor.Look.Texts is null)
+        // Without a renderer that shows the text there is no place for a list of candidates.
+        if (!CanEdit || Editor.Look.Texts is null || _view.Window is null)
         {
             return null;
         }
@@ -478,10 +485,16 @@ public abstract partial class TextField : Control
     }
 
     /// <summary>Brings the editor to the text of the app. A change from there can wait for the next frame.</summary>
-    private void BeginEdit()
+    private protected void BeginEdit()
     {
         using (Run.Untracked())
         {
+            if (Editor.Look.Texts is null && Scope is { } scope)
+            {
+                // Its renderer does not show the text.
+                _view.SetLook(this, scope.Sizes);
+            }
+
             ReadText();
             Editor.MaxLength = MaxLength;
         }
@@ -508,7 +521,26 @@ public abstract partial class TextField : Control
         }
     }
 
-    private void Commit(bool isEnter)
+    /// <summary>Writes another text in the place of the whole one, as an act of the user. It can be undone.</summary>
+    private protected void ReplaceText(string text)
+    {
+        // A limit is for what somebody writes.
+        Editor.MaxLength = 0;
+        Editor.SelectAll();
+        if (Editor.Insert(text, EditKind.Other, GetTime()))
+        {
+            _isEdited = _wasEdited = true;
+        }
+
+        Editor.SelectAll();
+        Edit(hasNewText: false);
+    }
+
+    /// <summary>Lets nobody hear of a change that was taken back.</summary>
+    private protected void ForgetEdit() => _isEdited = false;
+
+    /// <summary>Tells the app that somebody has finished.</summary>
+    private protected void Commit(bool isEnter)
     {
         if (_isEdited || isEnter)
         {
@@ -548,7 +580,7 @@ public abstract partial class TextField : Control
 
         if (value is not null)
         {
-            InsertChild(isFirst ? 0 : Children.Length - (_clear is null ? 0 : 1), value);
+            InsertChild(isFirst ? 0 : Children.IndexOf(LastTextPart) + 1, value);
             part = value;
         }
     }

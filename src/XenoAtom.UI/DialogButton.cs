@@ -11,6 +11,10 @@ namespace XenoAtom.UI;
 /// <param name="Text">What a user reads.</param>
 public sealed record DialogButton(string Text)
 {
+    /// <summary>Gets what a user reads.</summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public string Text { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = Text ?? throw new ArgumentNullException(nameof(Text));
+
     /// <summary>Gets "OK", the main answer.</summary>
     public static DialogButton OK { get; } = new("OK") { Word = static strings => strings.OK, IsMain = true };
 

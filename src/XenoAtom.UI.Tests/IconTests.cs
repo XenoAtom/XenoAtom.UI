@@ -91,18 +91,48 @@ public sealed partial class IconTests
     }
 
     [TestMethod]
-    public void IconWithADirection_IsMirrored()
+    [DataRow(16, 1)]
+    [DataRow(14, 1.25)]
+    [DataRow(14, 1.5)]
+    [DataRow(20, 1.75)]
+    public void IconWithADirection_IsMirrored(double size, double scale)
     {
         Assert.IsTrue(Icons.ChevronRight.IsDirectional);
         Assert.IsFalse(Icons.Check.IsDirectional);
-        AssertSame(Draw(Icons.ChevronLeft, FlowDirection.LeftToRight), Draw(Icons.ChevronRight, FlowDirection.RightToLeft));
-        AssertSame(Draw(Icons.Check, FlowDirection.LeftToRight), Draw(Icons.Check, FlowDirection.RightToLeft));
 
-        static void AssertSame(Bitmap one, Bitmap other) => Assert.IsTrue(BitmapComparison.Compare(one, other, tolerance: 2).IsEqual);
-
-        static Bitmap Draw(IconData icon, FlowDirection direction)
+        // A 1 and a check mark look the same in each language.
+        Assert.IsFalse(Icons.ListNumbered.IsDirectional || Icons.Checklist.IsDirectional);
+        // The picture is the same in a mirror, to each pixel. The edge of a curve can differ by a shade.
+        AssertSame(Flip(Draw(Icons.ChevronRight, FlowDirection.LeftToRight)), Draw(Icons.ChevronRight, FlowDirection.RightToLeft));
+        AssertSame(Flip(Draw(Icons.Undo, FlowDirection.LeftToRight)), Draw(Icons.Undo, FlowDirection.RightToLeft));
+        if (double.IsInteger(size * scale))
         {
-            using var app = new TestApplication(() => new Window("Icon") { Width = 16, Height = 16, MinSize = default, FlowDirection = direction, Content = new Icon(icon) });
+            AssertSame(Draw(Icons.Check, FlowDirection.LeftToRight), Draw(Icons.Check, FlowDirection.RightToLeft));
+        }
+
+        static void AssertSame(Bitmap one, Bitmap other) => Assert.IsTrue(BitmapComparison.Compare(one, other, tolerance: 20).IsEqual);
+
+        static Bitmap Flip(Bitmap bitmap)
+        {
+            var (width, pixels) = (bitmap.Width, bitmap.Pixels.ToArray());
+            var stride = pixels.Length / bitmap.Height;
+            var size = stride / width;
+            for (var y = 0; y < bitmap.Height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    bitmap.Pixels.Slice((y * stride) + (x * size), size).CopyTo(pixels.AsSpan((y * stride) + ((width - 1 - x) * size)));
+                }
+            }
+
+            return new Bitmap(bitmap.Size, bitmap.Format, bitmap.Alpha, pixels);
+        }
+
+        Bitmap Draw(IconData icon, FlowDirection direction)
+        {
+            using var app = new TestApplication(
+                () => new Window("Icon") { Width = size, Height = size, MinSize = default, FlowDirection = direction, Content = new Icon(icon) { Width = size, Height = size } },
+                new TestOptions { Scale = scale });
             return app.Capture();
         }
     }

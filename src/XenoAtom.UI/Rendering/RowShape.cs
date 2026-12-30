@@ -1,0 +1,25 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Rendering;
+
+/// <summary>What the rows of all lists that float have in common: a mark or an icon, and a text.</summary>
+internal static class RowShape
+{
+    public const double Side = 8;
+    public const double Gap = 9;
+
+    /// <summary>Gets where the text begins when there is a mark before it.</summary>
+    public static double GetTextStart(ThemeSizes sizes) => Side + sizes.SmallIcon + Gap;
+
+    /// <summary>Gets where an icon stands, at the left or the right side.</summary>
+    public static RectF64 GetIconPlace(DrawContext context, bool isRight)
+    {
+        var (bounds, side) = (context.Bounds, context.Theme.Sizes.SmallIcon);
+        return RectF64.FromSize(isRight ? bounds.Width - Side - side : Side, (bounds.Height - side) / 2, side, side);
+    }
+
+    /// <summary>Draws what is behind the row to which somebody has gone.</summary>
+    public static void DrawCurrent(DrawContext context) => context.Surface(context.Bounds, context.Theme.Sizes.ChoiceRadius, ThemeColor.Accent, Relief.Selection);
+}

@@ -85,7 +85,7 @@ public sealed class GalleryTests
     public void EachControl_HasAPage()
     {
         // What stands for a type of its own on another page, or is only a part of one.
-        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(MenuSeparator)];
+        HashSet<string> others = [nameof(ScrollBar), nameof(FloatPlate), nameof(MenuItem), nameof(MenuSeparator), nameof(SelectItem)];
         var shown = new HashSet<string>(others);
         foreach (var page in PageList.All)
         {
@@ -181,6 +181,96 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
+    public void AFoundPage_BeginsAtItsTop()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Icons" }));
+        var body = app.Find<ScrollViewer>(static viewer => viewer.Content is ComputedVisual).Visual;
+        app.Run(() => body.Offset = new PointF64(0, 300));
+        app.PressKey(Key.F, KeyModifiers.Control);
+        app.Type("button");
+        app.PressKey(Key.Enter);
+        app.FinishMotion();
+        Assert.AreEqual(default, body.Offset);
+    }
+
+    /// <summary>What cannot be a size is not given to the control. The field says what works.</summary>
+    [TestMethod]
+    [DataRow("Text box", "Width")]
+    [DataRow("Stacks", "Spacing")]
+    [DataRow("Radio group", "Spacing")]
+    public void ANumberThatIsNoSize_ChangesNothing(string page, string property)
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page }));
+        var box = app.Find<TextBox<double>>(box => box.Name == property).Visual;
+        var before = box.Value;
+        foreach (var text in new[] { "Infinity", "NaN", "-4", "100000", "x" })
+        {
+            app.Find(Role.TextBox, property).Fill(text);
+            Assert.IsNotNull(box.Error, text);
+            Assert.AreEqual(text, box.Editor.Text.ToString());
+        }
+
+        app.Find(Role.TextBox, property).Fill("40");
+        Assert.AreEqual((40, null), (box.Value, box.Error));
+        Assert.AreNotEqual(40, before);
+    }
+
+    [TestMethod]
+    [DataRow("Text box", "Copy the code", false)]
+    [DataRow("Text box", "Copy the code", true)]
+    [DataRow("Icons", "Copy", false)]
+    [DataRow("Icons", "Copy", true)]
+    public void ACopyThatEndsAfterItsPage_SaysNothing(string page, string button, bool fails)
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page }));
+        app.System.Clipboard.IsBusy = true;
+        app.Find(Role.Button, button).Click();
+        app.Find(Role.ToggleButton, "Colors").Click();
+        app.FinishMotion();
+        app.System.Clipboard.Fails = fails;
+        app.System.Clipboard.IsBusy = false;
+        Assert.IsFalse(app.Exists<ToastPanel>());
+
+        // On a page that is still there it says it.
+        app.Find(Role.ToggleButton, page).Click();
+        app.Find(Role.Button, button).Click();
+        Assert.IsTrue(app.Exists<ToastPanel>());
+    }
+
+    [TestMethod]
+    public void ALookInDraft_KeepsTheSkin()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Skin = SkinChoice.Draft }));
+        var skin = GetSkin();
+        app.Find(Role.ToggleButton, "Touch").Click();
+        Assert.AreSame(skin, GetSkin());
+
+        DraftSkin GetSkin() => app.Application.Scope.GetOwnParts().OfType<DraftSkin>().Single();
+    }
+
+    /// <summary>A row with another accent or density keeps the theme that the person has chosen.</summary>
+    [TestMethod]
+    public void RowsOfThePage_KeepTheMode()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Looks", Theme = ThemeChoice.Aubade }));
+        foreach (var title in new[] { "Another accent", "Another density" })
+        {
+            app.Find(Role.ToggleButton, $"Use it: {title}").Click();
+        }
+
+        AssertMode(ThemeMode.Light);
+        app.Find(Role.ToggleButton, "Nocturne").Click();
+        AssertMode(ThemeMode.Dark);
+
+        void AssertMode(ThemeMode mode)
+        {
+            var buttons = app.FindAll<Button>().Select(static node => node.Visual).Where(static button => button.Content is TextBlock { Text: "Save" }).ToArray();
+            Assert.HasCount(7, buttons);
+            Assert.IsTrue(Array.TrueForAll(buttons, button => button.Scope!.Theme.Mode == mode));
+        }
+    }
+
+    [TestMethod]
     public void ANarrowWindow_HasTheListInAPopup()
     {
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Button" }));
@@ -201,6 +291,9 @@ public sealed class GalleryTests
     [DataRow("Button", "Button is no option.")]
     [DataRow("--page Nothing", "--page Nothing is not known.")]
     [DataRow("--theme 1", "--theme 1 is not known.")]
+    [DataRow("--theme +1", "--theme +1 is not known.")]
+    [DataRow("--skin -0", "--skin -0 is not known.")]
+    [DataRow("--theme System,Nocturne", "--theme System,Nocturne is not known.")]
     [DataRow("--text 5000", "--text 5000 is not known.")]
     [DataRow("--color red", "--color red is not known.")]
     public void WrongOptions_AreSaid(string args, string expected)

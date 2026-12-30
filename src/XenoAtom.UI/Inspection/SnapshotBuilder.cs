@@ -4,6 +4,7 @@
 
 using System.Collections.Immutable;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
@@ -76,6 +77,13 @@ internal sealed class SnapshotBuilder
             return default;
         }
 
+        if (visual.Parent is Field label && (ReferenceEquals(visual, label.LabelPart) || ReferenceEquals(visual, label.NotePart)))
+        {
+            // The control says it. A tool must not see a text that quotes a password, also not in a picture.
+            return ReferenceEquals(visual, label.NotePart) && (label.ShownError ?? label.Help) is { } note && label.Control?.IsQuotedIn(note) == true ? new Semantics { Role = Role.Group, IsSecret = true } : default;
+        }
+
+        AddField(visual, ref semantics);
         if (visual.Name is { } name)
         {
             semantics.Name = name;
@@ -138,6 +146,30 @@ internal sealed class SnapshotBuilder
         }
 
         return semantics;
+    }
+
+    /// <summary>Adds what a field says about its control: to the control, or to the field when it has several controls, or one that is named by the text in it.</summary>
+    private static void AddField(Visual visual, ref Semantics semantics)
+    {
+        if (visual is Field own)
+        {
+            var control = default(Semantics);
+            own.Control?.Describe(ref control);
+            if (!IsOneWithLabel(control.Role) && (own.Label ?? own.Help ?? own.Error) is not null)
+            {
+                (semantics.Role, semantics.Name, semantics.Help, semantics.Error) = (Role.Group, own.Label, own.Help, own.Error);
+            }
+        }
+        else if (IsOneWithLabel(semantics.Role) && Field.FindAround(visual) is { } field)
+        {
+            semantics.Name ??= field.Label;
+            semantics.Help ??= Hide(field.Help);
+            semantics.Error ??= Hide(field.Error);
+        }
+
+        string? Hide(string? text) => text is not null && visual.IsQuotedIn(text) ? "•••" : text;
+
+        static bool IsOneWithLabel(Role role) => role == Role.ComboBox || (role != Role.None && !IsNamedByContent(role));
     }
 
     private static bool IsScrolled(Visual visual)
@@ -390,7 +422,8 @@ internal sealed class SnapshotBuilder
             var node = _nodes[read];
             if (node.Parent == parent)
             {
-                isTaken = node is { Role: Role.Text, IsSecret: false };
+                // The name of a picture is there for the same reason as a text: a button with only an icon.
+                isTaken = node is { Role: Role.Text, IsSecret: false } or { Role: Role.Image, IsSecret: false, Name.Length: > 0, Actions: SemanticActions.None };
                 if (isTaken && !string.IsNullOrEmpty(node.Name))
                 {
                     (texts ??= []).Add(node.Name);

@@ -65,6 +65,6 @@ public class DraftToggleButton : ControlRenderer<ToggleButton>
     protected virtual ThemeColor GetInk(ToggleButton control)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.IsOn ? ThemeColor.AccentInk : ThemeColor.Ink;
+        return control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff;
     }
 }

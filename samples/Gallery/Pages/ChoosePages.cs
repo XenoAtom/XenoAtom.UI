@@ -84,5 +84,62 @@ internal static class ChoosePages
             Keys = [("Arrows", "Choose the next one"), ("Tab", "Goes to the one that is chosen"), ("Space", "Chooses, when none is chosen yet")],
             Doc = Doc,
         },
+        new("Segmented control", Group, Icons.Columns, "One of two to five words or icons, such as the view of a list. It counts at once.")
+        {
+            Stage = static () =>
+            {
+                var control = new SegmentedControl<string>("Day", "Day", "Week", "Month") { Name = "Range" };
+                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Value("ChosenIndex", () => $"{control.ChosenIndex}"), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Only icons", "Each one needs a name for a screen reader.", static () => new SegmentedControl<int>(1, static view => view == 1 ? new Icon(Icons.List) { Name = "List" } : new Icon(Icons.Grid) { Name = "Grid" }, 1, 2) { Name = "View" }),
+            ],
+            Sample = ("SegmentedSample.cs", SegmentedSample.Create),
+            Keys = [("Arrows", "Choose the next one"), ("Home, End", "Choose the first and the last one")],
+            Doc = Doc,
+        },
+        new("Select", Group, Icons.UpDown, "One of many. The list opens over the control, so the present choice does not move.")
+        {
+            Stage = static () =>
+            {
+                var control = new Select<string>("48 kHz", "44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz", "192 kHz") { Name = "Sample rate", Placeholder = "No choice" };
+                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Value("ChosenIndex", () => $"{control.ChosenIndex}"), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Forms", null, static () => new WrapStack(
+                    new Select<string>("", "Built-in speakers", "Headphones") { Name = "Nothing chosen", Placeholder = "Choose an output" },
+                    new Select<int>(24, static bits => $"{bits} bits", 16, 24, 32) { Name = "One is off", Filter = static bits => bits != 32 },
+                    new Select<string>("Off", "Off") { Name = "Off", IsEnabled = false }).Spacing(12)),
+                new("Many", "It shows twelve rows, and scrolls. Letters go to a row.", static () => new Select<int>(120, static tempo => $"{tempo} bpm") { Name = "Tempo", Choices = [.. Enumerable.Range(40, 201)] }),
+            ],
+            Sample = ("SelectSample.cs", SelectSample.Create),
+            Keys = [("Enter, Space, Up, Down", "Open the list"), ("Arrows, Page Up, Page Down, Home, End", "Go to a row"), ("Letters", "Go to the next row that begins with them"), ("Enter, Space", "Choose"), ("Esc", "Closes the list")],
+            Doc = Doc,
+        },
+        new("Slider", Group, Icons.Faders, "A number that is set by its place, when the hand and the ear or the eye find it, and not its digits.")
+        {
+            Stage = static () =>
+            {
+                var slider = new Slider { Name = "Mix", Value = .62, DefaultValue = .5, Width = 240 };
+                return new Stage(
+                    slider,
+                    Knob.Number("Value", slider.Bind.Value, 0, 1),
+                    Knob.Number("Step", slider.Bind.Step, 0, 1),
+                    Knob.Number("MarkDistance", slider.Bind.MarkDistance, 0, 1),
+                    Knob.Switch("IsEnabled", slider.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Upright", "The largest value is at the top. A longer mark is the usual one.", static () => new HStack(
+                    new Slider { Name = "Bass", Value = .4, IsVertical = true, DefaultValue = .5, Height = 104 },
+                    new Slider { Name = "Middle", Value = .5, IsVertical = true, DefaultValue = .5, Height = 104 },
+                    new Slider { Name = "Treble", Value = .7, IsVertical = true, MarkDistance = .25, Height = 104 }).Spacing(16)),
+            ],
+            Sample = ("SliderSample.cs", SliderSample.Create),
+            Keys = [("Arrows", "One step"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
+            Doc = Doc,
+        },
     ];
 }

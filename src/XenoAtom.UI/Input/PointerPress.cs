@@ -36,6 +36,8 @@ internal struct PointerPress
     /// <summary>Gets or sets the visual that was pressed, or <see langword="null"/> when nothing will be clicked.</summary>
     public Visual? Source { get; set; }
 
+    public readonly PointerKind Kind => _kind;
+
     public PointF64 Position { get; }
 
     public PointerButton Button { get; }

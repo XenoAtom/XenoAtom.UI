@@ -2,41 +2,31 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Reactive.Inspection;
-using XenoAtom.UI.Accessibility;
+using System.Diagnostics.CodeAnalysis;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>A line of text that stands for a value, such as a number or a date.</summary>
+/// <summary>A line of text that stands for a value, such as a date or an address. For a number there is the <see cref="NumberBox{T}"/>.</summary>
 /// <typeparam name="T">The type of the value.</typeparam>
 /// <remarks>
 /// <code>
-/// var port = new State&lt;int&gt;(5432);
-/// TextBox.For&lt;int&gt;().Name("Port").Value(port).Validate(port => port is > 0 and &lt; 65536 ? null : "Use a number from 1 to 65535.")
+/// var start = new State&lt;DateOnly&gt;(new DateOnly(2027, 1, 7));
+/// TextBox.For&lt;DateOnly&gt;().Name("Start").Value(start).Validate(date => date.Year >= 2027 ? null : "Use a day from 2027 on.")
 /// </code>
-/// <para>
-/// The value changes with each key that makes a valid text. Otherwise it stays what it was, and <see cref="TextField.Error"/> says so. When somebody has
-/// finished, a valid text is written as the value is: <c>007</c> becomes <c>7</c>.
-/// </para>
 /// </remarks>
-public sealed partial class TextBox<T> : TextField
+public sealed partial class TextBox<T> : ValueField<T>
 {
     private readonly TextParser<T> _parse;
     private readonly Func<T, string> _format;
-    private Func<T, string?>? _check;
-
-    // The last value of the app that the text stands for.
-    private T? _known;
-    private bool _isKnown;
 
     /// <summary>Initializes a new instance of the <see cref="TextBox{T}"/> class. <see cref="TextBox.For{T}"/> makes one for numbers, dates and the like.</summary>
     /// <param name="parse">Makes the value of a text.</param>
     /// <param name="format">Makes the text of a value.</param>
     /// <param name="value">The value at the start.</param>
     /// <exception cref="ArgumentNullException"><paramref name="parse"/> or <paramref name="format"/> is <see langword="null"/>.</exception>
-    public TextBox(TextParser<T> parse, Func<T, string> format, T value) : base(new TextDocument(), isSecret: false)
+    public TextBox(TextParser<T> parse, Func<T, string> format, T value)
     {
         ArgumentNullException.ThrowIfNull(parse);
         ArgumentNullException.ThrowIfNull(format);
@@ -53,32 +43,13 @@ public sealed partial class TextBox<T> : TextField
 
     /// <summary>
     /// Gets or sets what <see cref="TextField.Error"/> says while the text stands for no value, or <see langword="null"/> for
-    /// <see cref="UIStrings.InvalidValue"/>. A text of your own can say what works: "Use a number from 1 to 65535."
+    /// <see cref="UIStrings.InvalidValue"/>. A text of your own can say what works: "Use a day, such as 2027-01-07."
     /// </summary>
     [Bindable]
     public partial string? InvalidText { get; set; }
 
     /// <inheritdoc/>
-    public override string? Error => !IsValid ? InvalidText ?? UIStrings.Of(this).InvalidValue : _check?.Invoke(Value);
-
-    /// <summary>Gets or sets whether the text stands for a value.</summary>
-    [Bindable]
-    private partial bool IsValid { get; set; } = true;
-
-    /// <inheritdoc/>
-    private protected override bool CanWriteText
-    {
-        get
-        {
-            if (!Bind.Value.IsBound)
-            {
-                return true;
-            }
-
-            using var untracked = Run.Untracked();
-            return ReactiveInspector.GetOrigin(Bind.Value).Kind is ValueOriginKind.Writable or ValueOriginKind.Override;
-        }
-    }
+    private protected override Binding<T> ValueProperty => Bind.Value;
 
     /// <summary>Sets what a value must be, beside being one.</summary>
     /// <param name="check">Gets the error of a value, or <see langword="null"/>. It says what is wrong and what works. The value stays as it is written.</param>
@@ -86,87 +57,19 @@ public sealed partial class TextBox<T> : TextField
     /// <exception cref="ArgumentNullException"><paramref name="check"/> is <see langword="null"/>.</exception>
     public TextBox<T> Validate(Func<T, string?> check)
     {
-        ArgumentNullException.ThrowIfNull(check);
-        VerifyAccess();
-        _check = check;
+        SetCheck(check);
         return this;
-    }
-
-    /// <inheritdoc/>
-    protected internal override void Describe(ref Semantics semantics)
-    {
-        base.Describe(ref semantics);
-        DescribeText(ref semantics);
     }
 
     /// <inheritdoc/>
     private protected override TextInputKind GetKind() => InputKind == TextInputKind.Secret ? TextInputKind.Text : InputKind;
 
     /// <inheritdoc/>
-    internal override void ReadText()
-    {
-        var value = Value;
-        if (!_isKnown || !EqualityComparer<T>.Default.Equals(value, _known))
-        {
-            Show(value);
-        }
-    }
+    private protected override bool TryRead(string text, [MaybeNullWhen(false)] out T value) => _parse(text, out value);
 
     /// <inheritdoc/>
-    private protected override void TellText()
-    {
-        if (!_parse(Editor.Text.ToString()!, out var value))
-        {
-            IsValid = false;
-            return;
-        }
-
-        Take(value);
-    }
+    private protected override string Write(T value) => _format(value);
 
     /// <inheritdoc/>
-    private protected override void FinishText()
-    {
-        using var untracked = Run.Untracked();
-        if (IsValid)
-        {
-            Show(Value);
-            ShowText();
-        }
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>The text can say less than the value, such as a time without its seconds.</remarks>
-    private protected override void TakeText(TextField old)
-    {
-        if (old is not TextBox<T> { IsValid: true } box)
-        {
-            base.TakeText(old);
-            return;
-        }
-
-        Editor.Load(box.Editor.Text.ToString()!);
-        Take(box.Value);
-    }
-
-    /// <summary>Gives the value to the app, for the text that is there.</summary>
-    private void Take(T value)
-    {
-        IsValid = true;
-        Value = value;
-
-        // The source can have made another one of it. The text stays what somebody writes until they have finished.
-        (_known, _isKnown) = (Bind.Value.Peek(), true);
-    }
-
-    private void Show(T value)
-    {
-        (_known, _isKnown) = (value, true);
-        IsValid = true;
-        var text = _format(value) ?? "";
-        if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
-        {
-            Editor.Load(text);
-        }
-    }
+    private protected override string GetInvalidText() => InvalidText ?? UIStrings.Of(this).InvalidValue;
 }

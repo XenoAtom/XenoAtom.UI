@@ -19,6 +19,8 @@ var services = new Plate(new VStack(
 | `Lamp` | A state, as a light and a word |
 | `ProgressBar` | How far something is, or that nobody knows |
 | `Spinner` | That something goes on |
+| `Image` | A file with an image, or one that the app has made |
+| `Link` | A text that leads somewhere |
 
 ## Plate and group
 
@@ -58,3 +60,32 @@ var packages = new If(() => isLoading.Value, () => new HStack(new Spinner(), "Re
 ```
 
 Both move in steps and on the window thread: the app draws nothing again for them. They cost no frame while they are hidden or scrolled away. With reduced motion they stand still.
+
+## Image
+
+```csharp
+var alps = new Image("photos/alps.jpg") { Name = "The Alps", Width = 240, Height = 160, Fit = ImageFit.Cover };
+```
+
+- **Files:** PNG, JPEG, WebP, GIF, BMP and ICO. A path that is not complete begins in the folder of the app. For an image in memory, such as a `Bitmap`, use `Source`.
+- **Size:** set `Width` and `Height` when you know them, and nothing moves when the file is there. With one of them, the other one follows. `Fit` says what happens when the shapes differ.
+- **Loading:** other threads read and decode the file, for the size in which it is shown: a small image of a large photo needs little memory. A cache of 64 MB keeps the last ones, so an image that comes again is there in the same frame. A hidden image loads nothing.
+- **Errors:** a file that is missing or damaged leaves a quiet field with an icon, and `Error` says why. A file with more than 64 million pixels is refused, and so is one that promises far more pixels than its length can have.
+- **Changes of the file:** `Reload` reads it again. An image that comes back into the window looks at the file by itself.
+- **Name:** a screen reader says it. An image that is only decoration has none.
+
+It loads no address of the web.
+
+## Link
+
+```csharp
+var links = new VStack(
+    new Link("Read the guide", new Uri("https://xenoatom.github.io")),
+    new Link("Show the log").Click(() => isLogShown.Value = true)) { Spacing = 4 };
+```
+
+- **What it opens:** `http`, `https` and `mailto`, with the app that the user has chosen for it. It never opens another address, such as a file, so an address from outside of your app cannot start a program.
+- **When nothing opens it,** the link shows its address, with a button that copies it.
+- **What your app does instead:** `Click`, or a handler of `Clicked` that sets `IsHandled`.
+- **Hint:** the address is the hint of the link, so a user sees where it goes before they press it.
+- **For something else,** `Application.Launcher` opens each link and each file that the system knows. Give it only what your app has made itself.
