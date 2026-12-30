@@ -28,6 +28,12 @@ public partial class Window
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 
+    /// <summary>Gets whether the mouse is still where it was at the event before. An event says so when something else has come below it.</summary>
+    internal bool IsPointerResting { get; private set; }
+
+    /// <summary>Gets whether the last press has given the keyboard to another visual, before anybody has heard of the press.</summary>
+    internal bool HasPressMovedFocus { get; private set; }
+
     /// <summary>Gives all events of the pointer to a visual until its button goes up. Who had them before gets no click.</summary>
     internal void Capture(Visual visual)
     {
@@ -98,6 +104,7 @@ public partial class Window
             CancelPress();
         }
 
+        HasPressMovedFocus = false;
         var isFirst = !_press.IsDown;
         if (isFirst)
         {
@@ -106,7 +113,9 @@ public partial class Window
                 return;
             }
 
+            var focused = _focused;
             FocusFrom(target);
+            HasPressMovedFocus = !ReferenceEquals(_focused, focused);
 
             // The focus can have changed what is there.
             target = CanHavePointer(target) ? target : null;

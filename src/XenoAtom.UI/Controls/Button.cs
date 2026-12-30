@@ -98,7 +98,7 @@ public sealed partial class Button : Pressable
             {
                 // A press that has begun ends with nothing: it was one of the other kind.
                 CancelPress();
-                _repeat = value ? new HoldRepeat(ActWhileHeld) : null;
+                _repeat = value ? new HoldRepeat(this, ActWhileHeld) : null;
             }
         }
     }

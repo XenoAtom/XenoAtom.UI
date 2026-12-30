@@ -21,8 +21,14 @@ public sealed partial class Slider : Control
 {
     private const int LargeStep = 10;
 
-    // The value before a change that has not ended, or NaN.
-    private double _before = double.NaN;
+    // A change that has not ended: the value before it, whether the hand or a key has moved the cap, and whether a program has a part in it.
+    private bool _isChanging;
+    private double _before;
+    private bool _isMoved;
+    private bool _isOfProgram;
+
+    // The key that changes the value while it is down.
+    private HeldKey _key;
 
     // Where the hand holds the cap, from its center.
     private double _grip;
@@ -61,7 +67,7 @@ public sealed partial class Slider : Control
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double Maximum { get; set; } = 1;
 
-    /// <summary>Gets or sets the distance between two values, from <see cref="Minimum"/> on. By default 0: the hand reaches each value, and an arrow goes a hundredth of the range.</summary>
+    /// <summary>Gets or sets the distance between two values, from <see cref="Minimum"/> on. By default 0: the hand reaches each value, and an arrow goes to the next hundredth of the range.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double Step { get; set; }
 
@@ -111,7 +117,7 @@ public sealed partial class Slider : Control
     /// <remarks><see cref="IsPressed"/> has the bit 2.</remarks>
     protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
 
-    private double KeyStep => Step > 0 ? Step : (Maximum - Minimum) / 100;
+    private double KeyStep => Step > 0 ? Step : Math.Max(0, (Maximum / 100) - (Minimum / 100));
 
     private bool CanWrite => IsEffectivelyEnabled && ((Binding)Bind.Value).CanBeWritten();
 
@@ -139,13 +145,16 @@ public sealed partial class Slider : Control
         semantics.Role = Role.Slider;
         semantics.Range = new SemanticRange(value, Minimum, Maximum, KeyStep);
         semantics.Value = Format?.Invoke(value);
-        semantics.Actions |= SemanticActions.Increase | SemanticActions.Decrease | SemanticActions.SetValue;
         if (IsPressed)
         {
             semantics.States |= SemanticStates.Pressed;
         }
 
-        if (!((Binding)Bind.Value).CanBeWritten())
+        if (((Binding)Bind.Value).CanBeWritten())
+        {
+            semantics.Actions |= SemanticActions.Increase | SemanticActions.Decrease | SemanticActions.SetValue;
+        }
+        else
         {
             semantics.States |= SemanticStates.ReadOnly;
         }
@@ -207,7 +216,7 @@ public sealed partial class Slider : Control
         }
 
         IsPressed = true;
-        _before = Value;
+        Begin();
         var position = e.GetPosition(this);
         var place = IsVertical ? position.Y : position.X;
         var isOnCap = Cap.Contains(position);
@@ -285,7 +294,7 @@ public sealed partial class Slider : Control
         };
         if (steps is { } way && CanWrite)
         {
-            e.IsHandled = true;
+            (e.IsHandled, _key) = (true, new HeldKey(e));
             Change(way == 0 ? e.Key == Key.Home ? Minimum : Math.Max(Minimum, Maximum) : RangeMath.StepBy(Value, way, Minimum, Maximum, KeyStep));
         }
     }
@@ -293,8 +302,8 @@ public sealed partial class Slider : Control
     /// <inheritdoc/>
     protected internal override void OnKeyUp(ref KeyEvent e)
     {
-        // A key that is held changes the value again and again, and this is one change.
-        if (!IsPressed && !double.IsNaN(_before))
+        // A key that is held changes the value again and again, and this is one change. Another key does not end it.
+        if (!IsPressed && _isChanging && _key.IsOf(e))
         {
             e.IsHandled = true;
             Commit();
@@ -308,7 +317,7 @@ public sealed partial class Slider : Control
     protected internal override void OnFocusLost() => CommitKeys();
 
     /// <inheritdoc/>
-    protected override void OnDetached() => (_before, IsPressed) = (double.NaN, false);
+    protected override void OnDetached() => (_isChanging, IsPressed) = (false, false);
 
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
@@ -344,27 +353,31 @@ public sealed partial class Slider : Control
         Change(RangeMath.GetValue(IsVertical || IsRightToLeft ? 1 - fraction : fraction, Minimum, Maximum, Step));
     }
 
+    private void Begin()
+    {
+        if (!_isChanging)
+        {
+            (_isChanging, _before, _isMoved, _isOfProgram) = (true, Value, false, false);
+        }
+    }
+
     private void Change(double value)
     {
-        if (double.IsNaN(_before))
+        Begin();
+        if (!value.Equals(Value))
         {
-            _before = Value;
-        }
-
-        if (value != Value)
-        {
-            _isUsed = true;
+            _isMoved = _isUsed = true;
+            _isOfProgram |= Window?.PersonActedAt is null;
             Write(value);
         }
     }
 
-    /// <summary>Ends a change. The app hears of it when there is another value than before.</summary>
+    /// <summary>Ends a change. The app hears of it when there is another value than before, and somebody has moved the cap.</summary>
     private void Commit()
     {
-        var before = _before;
-        (_before, IsPressed) = (double.NaN, false);
-        if (!double.IsNaN(before) && Value != before)
+        if (End() && !Value.Equals(_before))
         {
+            using var act = ProgramAct.BeginIf(_isOfProgram);
             Raise(ValueCommittedEvent);
         }
     }
@@ -380,12 +393,19 @@ public sealed partial class Slider : Control
     /// <summary>Ends a change, and the value is the one before it.</summary>
     private void GoBack()
     {
-        var before = _before;
-        (_before, IsPressed) = (double.NaN, false);
-        if (!double.IsNaN(before))
+        if (End())
         {
-            Write(before);
+            Write(_before);
         }
+    }
+
+    /// <summary>Ends a change.</summary>
+    /// <returns>Whether there was one, and somebody has moved the cap.</returns>
+    private bool End()
+    {
+        var isMoved = _isChanging && _isMoved;
+        (_isChanging, IsPressed) = (false, false);
+        return isMoved;
     }
 
     private void Write(double value)

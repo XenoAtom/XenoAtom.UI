@@ -11,24 +11,19 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One choice out of a few. <see cref="RadioGroup{T}"/> has the value.</summary>
-public abstract partial class RadioGroup : Panel
+public abstract partial class RadioGroup : Panel, IItemGroup
 {
     // Whether somebody has chosen something. Only then the value outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
 
     private protected RadioGroup(ReadOnlySpan<Visual> children) : base(children) => FocusScope = FocusScope.Group;
 
-    /// <summary>Called when somebody has chosen another value with the pointer, with a key or with a screen reader, and not when the app sets it.</summary>
-    [RoutedEvent]
-    public partial event EventHandler<RoutedEventArgs>? Chosen;
-
     /// <summary>Gets or sets the distance between two visuals.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial double Spacing { get; set; }
 
-    /// <inheritdoc/>
-    /// <remarks>It is the button that is chosen.</remarks>
-    internal override Visual? FocusEntry
+    /// <summary>Gets the button that is chosen.</summary>
+    Visual? IItemGroup.Entry
     {
         get
         {
@@ -43,6 +38,19 @@ public abstract partial class RadioGroup : Panel
 
             return null;
         }
+    }
+
+    bool IItemGroup.HasItem(Visual visual)
+    {
+        for (var around = visual; around is not null && around != this; around = around.PlaceParent)
+        {
+            if (around is RadioButton button)
+            {
+                return ReferenceEquals(button.RadioGroup, this);
+            }
+        }
+
+        return false;
     }
 
     /// <inheritdoc/>
@@ -97,12 +105,8 @@ public abstract partial class RadioGroup : Panel
         }
     }
 
-    /// <summary>Tells the app that somebody has chosen another value.</summary>
-    internal void OnChosen()
-    {
-        _isUsed = true;
-        Raise(ChosenEvent);
-    }
+    /// <summary>Somebody has chosen something, so its value outlives a hot reload.</summary>
+    private protected void OnUsed() => _isUsed = true;
 
     /// <summary>Takes over the value of the group that was here before hot reload.</summary>
     private protected abstract void TakeValue(RadioGroup old);

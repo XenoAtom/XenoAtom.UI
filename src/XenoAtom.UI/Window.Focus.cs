@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -264,8 +265,11 @@ public partial class Window
         for (var ends = 0; ends < 2;)
         {
             var group = FindGroup(visual, root);
-            visual = group ?? visual;
-            if (!isStart && (group is not null ? FindIn(group) : CanStopAt(visual) ? visual : null) is { } stop)
+
+            // The items of a group are a stop where the group begins. Between them can be stops that are not items.
+            var isPassed = group is IItemGroup && !ReferenceEquals(group, visual);
+            visual = isPassed ? visual : group ?? visual;
+            if (!isStart && !isPassed && (group is not null ? FindIn(group) : CanStopAt(visual) ? visual : null) is { } stop)
             {
                 if (SetFocus(stop))
                 {
@@ -277,7 +281,7 @@ public partial class Window
             }
 
             isStart = false;
-            var next = isBackwards ? GetPrevious(visual, root) : GetNext(visual, root, skipsChildren: group is not null);
+            var next = isBackwards ? GetPrevious(visual, root) : GetNext(visual, root, skipsChildren: group is not null and not IItemGroup);
             if (next is null)
             {
                 ends++;
@@ -291,25 +295,29 @@ public partial class Window
     /// <summary>Finds the control in a scope to which the keyboard comes back, or the first one.</summary>
     private Visual? FindIn(Visual scope)
     {
-        if (scope.FocusEntry is { } entry && CanFocus(entry))
+        // A group in a group can have items that belong to the one around it.
+        var (isGroup, root) = (HasScope(scope, FocusScope.Group), GetFocusRoot());
+        if (scope is IItemGroup { Entry: { } entry } && CanFocus(entry))
         {
             return entry;
         }
 
-        if (scope.Input?.LastFocused is { } last && IsInPlace(scope, last) && CanFocus(last))
+        if (scope.Input?.LastFocused is { } last && IsInPlace(scope, last) && CanFocus(last) && Belongs(last))
         {
             return last;
         }
 
         for (var visual = scope; visual is not null; visual = GetNext(visual, scope))
         {
-            if (CanStopAt(visual))
+            if (CanStopAt(visual) && Belongs(visual))
             {
                 return visual;
             }
         }
 
         return null;
+
+        bool Belongs(Visual visual) => !isGroup || ReferenceEquals(FindGroup(visual, root), scope);
     }
 
     /// <summary>Finds the outer group around a visual. What is in it is one stop.</summary>
@@ -318,7 +326,7 @@ public partial class Window
         Visual? group = null;
         for (var around = visual; around is not null; around = ReferenceEquals(around, root) ? null : around.PlaceParent)
         {
-            if (HasScope(around, FocusScope.Group))
+            if (HasScope(around, FocusScope.Group) && (around is not IItemGroup items || ReferenceEquals(around, visual) || items.HasItem(visual)))
             {
                 group = around;
             }

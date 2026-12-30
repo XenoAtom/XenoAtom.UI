@@ -225,9 +225,9 @@ public sealed partial class Menu : Visual, IItemList
             return;
         }
 
-        if (e.Position == _pointer || (_pointer is null && Window!.IsFocusVisible))
+        if (e.Position == _pointer || Window!.IsPointerResting || (_pointer is null && Window.IsFocusVisible))
         {
-            // The menu has opened below a pointer that stays where it is, and the user may use the keyboard. Where it was is not known when another popup has
+            // The menu has come below a pointer that stays where it is, and the user may use the keyboard. Where it was is not known when another popup has
             // just closed below it. Then the first event only tells the place.
             _pointer = e.Position;
             return;
@@ -263,6 +263,8 @@ public sealed partial class Menu : Visual, IItemList
         e.IsHandled = true;
         if (e.Modifiers is not (KeyModifiers.None or KeyModifiers.Shift))
         {
+            // With AltGr a key writes a letter, and this comes as text.
+            e.IsHandled = !TypeToFind.CanWrite(e.Modifiers, Window!);
             return;
         }
 
@@ -304,7 +306,7 @@ public sealed partial class Menu : Visual, IItemList
                 break;
             default:
                 e.IsHandled = false;
-                GoTo(_typed.OnKey(ref e, this, GetIndex(focused)));
+                GoTo(_typed.OnKey(ref e, Window!, this, GetIndex(focused)));
                 break;
         }
     }
