@@ -118,6 +118,19 @@ public sealed class ProcessEndTests
         Assert.IsEmpty(await apps.ListAsync(TestContext.CancellationToken));
     }
 
+    /// <summary>When the tool ends, its connections hear of it a moment before the start does. This is not the time limit of the start.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public Task AStartWhoseConnectionIsCanceledFirstIsCanceled()
+        => Assert.ThrowsAsync<OperationCanceledException>(() => AppProcess.StartAsync(
+            _folder,
+            s_app,
+            [],
+            configuration: null,
+            TimeSpan.FromSeconds(30),
+            static (_, _) => throw new OperationCanceledException(),
+            TestContext.CancellationToken));
+
     /// <summary>One app ends and another one starts between two questions of the tool.</summary>
     [TestMethod]
     public async Task TheMessagesAreOfOneApp()
