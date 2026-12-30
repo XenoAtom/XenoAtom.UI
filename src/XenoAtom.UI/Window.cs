@@ -243,12 +243,13 @@ public sealed partial class Window : Visual
         InvalidateScene();
     }
 
-    /// <summary>The theme or the skin is another one, here or in a part of the window. The look from before fades.</summary>
-    internal void FadeLook()
+    /// <summary>The theme or the skin is another one, here or in a part of the window. With <see cref="Theme.AnimatesControls"/> the look from before fades.</summary>
+    /// <param name="scope">What has another one, or <see langword="null"/> when it is in no window.</param>
+    internal void FadeLook(StyleScope? scope)
     {
-        if (Scope is { } scope)
+        if (scope?.Theme is { AnimatesControls: true } theme)
         {
-            Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(scope.Theme.Tempo));
+            Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(theme.Tempo));
 
             // Perhaps nothing in the window reads it. Only a frame can tell.
             Application?.Loop.RequestFrame();
