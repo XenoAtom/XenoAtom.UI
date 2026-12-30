@@ -50,6 +50,9 @@ internal sealed class LineChartFrame(LineChart chart)
     /// <summary>Gets the first and the last place of all points.</summary>
     public (double From, double To) Whole { get; private set; }
 
+    /// <summary>Gets the place of the first point.</summary>
+    public double First { get; private set; }
+
     /// <summary>Gets the place of the last point.</summary>
     public double Last { get; private set; }
 
@@ -92,7 +95,8 @@ internal sealed class LineChartFrame(LineChart chart)
     /// <summary>Gives everything its place.</summary>
     /// <param name="context">The chart that gets its places.</param>
     /// <param name="area">The room for the plot with its axes.</param>
-    public void Update(ArrangeContext context, RectF64 area)
+    /// <param name="corner">The lower side of the button at the upper right corner, where no name can stand.</param>
+    public void Update(ArrangeContext context, RectF64 area, double corner)
     {
         var (texts, zone, sizes) = (chart.Texts, chart.TimeZone, context.Sizes);
         texts.Count = 0;
@@ -144,12 +148,12 @@ internal sealed class LineChartFrame(LineChart chart)
         _endCount = 0;
         if (hasEnds)
         {
-            PlaceEnds(name.Height);
+            PlaceEnds(name.Height, corner);
         }
     }
 
     /// <summary>Gets whether the names can stand at the ends of the lines.</summary>
-    public bool HasRoomForEnds(double width, double height, int count, double nameHeight) => chart.Legend switch
+    public bool HasRoomForEnds(double width, double height, int count, double nameHeight) => !chart.ShowsTable && chart.Legend switch
     {
         ChartLegend.Ends => true,
         ChartLegend.Auto => count is > 1 and <= ChartSeries.ColorCount && width >= MinWidthForEnds && count * nameHeight <= height,
@@ -174,7 +178,7 @@ internal sealed class LineChartFrame(LineChart chart)
         }
 
         HasPoints = to >= from;
-        Last = to;
+        (First, Last) = (from, to);
         (from, to) = HasPoints ? (from, to) : (0, 1);
         var ends = chart.XAxis.Ends;
         (from, to) = (double.IsFinite(ends.Minimum) ? ends.Minimum : from, double.IsFinite(ends.Maximum) ? ends.Maximum : to);
@@ -329,7 +333,7 @@ internal sealed class LineChartFrame(LineChart chart)
     }
 
     /// <summary>Puts each name beside the end of its line. Names that would touch each other move apart, and those of hidden series are at the lower end.</summary>
-    private void PlaceEnds(double height)
+    private void PlaceEnds(double height, double corner)
     {
         var count = chart.Series.Count;
         if (_ends.Length < count)
@@ -365,7 +369,7 @@ internal sealed class LineChartFrame(LineChart chart)
         }
 
         // Down until none touches the one above, and then up from the lower end.
-        var next = double.NegativeInfinity;
+        var next = corner + (height / 2);
         foreach (var i in order)
         {
             _ends[i] = Math.Max(next, double.IsFinite(_ends[i]) ? _ends[i] : Math.Max(next, Plot.Bottom));

@@ -21,6 +21,7 @@ public sealed class LineChartTests
             new("Moment", static (app, _) => { app.Find<LineChart>().Visual.CurrentX = 6; }),
             new("Part", static (app, _) => { app.Find<LineChart>().Visual.VisibleRange = ChartRange.Between(2, 7); }),
             new("Hidden", static (app, _) => { app.Find<LineChart>().Visual.Series[0].IsShown = false; }),
+            new("Table", static (app, _) => { var chart = app.Find<LineChart>().Visual; (chart.ShowsTable, chart.CurrentX) = (true, 3); chart.Focus(); }),
             ControlState.Focused,
             ControlState.Disabled,
         ],
@@ -29,6 +30,28 @@ public sealed class LineChartTests
     [TestMethod]
     public void LineChart_KeepsTheContract()
         => ControlContract.Verify(static () => Create(), new ContractOptions { Change = static chart => ((LineChart)chart).CurrentX = ((LineChart)chart).CurrentX is null ? 4 : null });
+
+    /// <summary>With names at the ends of the lines, which stay at the right side in each language, and as a table.</summary>
+    [TestMethod]
+    public void AWideChart_AndATable_KeepTheContract()
+    {
+        ControlContract.Verify(static () => CreateWide(), new ContractOptions { Change = static chart => ((LineChart)chart).VisibleRange = new ChartRange(((LineChart)chart).VisibleRange is { Length: 4 } ? 3 : 4) });
+        ControlContract.Verify(
+            static () =>
+            {
+                var chart = CreateWide();
+                chart.ShowsTable = true;
+                return chart;
+            },
+            new ContractOptions { Change = static chart => ((LineChart)chart).CurrentX = ((LineChart)chart).CurrentX is 2 ? 3 : 2 });
+
+        static LineChart CreateWide()
+        {
+            var chart = Create();
+            (chart.Width, chart.Height, chart.VisibleRange) = (640, 260, new ChartRange(3));
+            return chart;
+        }
+    }
 
     [TestMethod]
     public void LineChart_LooksLikeTimbre() => StateSheet.Capture(static () => Create(), s_sheet).Verify();
@@ -235,6 +258,56 @@ public sealed class LineChartTests
         data.Fill([new(1, double.NaN)]);
         app.Advance(TimeSpan.FromMilliseconds(20));
         Assert.AreEqual("1, load \u2014", app.Find(Role.Chart, "Load").Value);
+    }
+
+    /// <summary>The values as rows: for somebody who does not see the picture, and for exact numbers.</summary>
+    [TestMethod]
+    public void TheTable_HasAllValues()
+    {
+        using var app = Show(Create(), out var chart);
+        app.Find(Role.Chart, "Load").Focus();
+        app.PressKey(Key.T);
+        var table = app.Find(Role.Grid, "Load");
+        var rows = table.FindAll(Role.Row);
+        Assert.AreEqual("0, steady 40 ms, busy 0 ms", rows[0].Name);
+        Assert.AreEqual(new SemanticPosition(1, 11), rows[1].Node.Position);
+        Assert.IsFalse(app.Exists(Role.Row, "10, steady 40 ms, busy 60 ms"));
+
+        // The keys go from row to row, and the table follows.
+        app.PressKey(Key.Down);
+        app.PressKey(Key.Down);
+        Assert.AreEqual(1, chart.CurrentX);
+        app.PressKey(Key.End);
+        Assert.AreEqual(10, chart.CurrentX);
+        app.Find(Role.Row, "10, steady 40 ms, busy 60 ms");
+        app.PressKey(Key.PageUp);
+        app.PressKey(Key.PageUp);
+        app.PressKey(Key.PageUp);
+        Assert.AreEqual(0, chart.CurrentX);
+        app.Find(Role.Row, "0, steady 40 ms, busy 0 ms").Select();
+        app.Find(Role.Grid, "Load").Wheel(0, -1);
+        Assert.AreEqual(0, chart.CurrentX);
+        Assert.IsFalse(app.Exists(Role.Row, "0, steady 40 ms, busy 0 ms"));
+
+        // A hidden series has no column. The picture shows the same place.
+        app.Find(Role.ToggleButton, "steady").Toggle();
+        app.Find(Role.Row, "5, busy \u2014").Select();
+        app.Find(Role.Grid, "Load").Focus();
+        app.PressKey(Key.T);
+        Assert.AreEqual("5, busy \u2014", app.Find(Role.Chart, "Load").Value);
+    }
+
+    /// <summary>Series with points at other places: each place is a row, and a series without a point there has no value.</summary>
+    [TestMethod]
+    public void TheTable_JoinsSeriesWithOtherPlaces()
+    {
+        var (first, second) = (new ChartData([new(0, 1), new(2, 3)]), new ChartData([new(1, 7), new(2, 8), new(9, 9)]));
+        using var app = Show(new LineChart { Name = "Load", Width = 400, Height = 300, ShowsTable = true, Series = { new LineSeries("a", first), new LineSeries("b", second) } }, out _);
+        CollectionAssert.AreEqual(new[] { "0, a 1", "1, b 7", "2, a 3, b 8", "9, b 9" }, app.Find(Role.Grid, "Load").FindAll(Role.Row).Select(static row => row.Name).ToArray());
+        Assert.IsNull(app.Find(Role.Row, "1, b 7").Node.Position);
+        second.Add(10, 1);
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        app.Find(Role.Row, "10, b 1");
     }
 
     private static LineChart Create()

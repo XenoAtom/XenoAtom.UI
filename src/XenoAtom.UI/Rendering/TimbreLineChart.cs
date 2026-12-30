@@ -28,6 +28,7 @@ public class TimbreLineChart : ControlRenderer<LineChart>
         context.Measure(control.KeysPart, room);
         context.Measure(control.ResetPart, room);
         context.Measure(control.PlotPart, room);
+        context.Measure(control.TablePart, room);
         context.Measure(control.CursorPart, room);
         return new SizeHints(context.RoundUp(new SizeF64(560, 280))) { Min = new SizeF64(120, 100), ShrinkX = 1, ShrinkY = 1 };
     }
@@ -73,6 +74,6 @@ public class TimbreLineChart : ControlRenderer<LineChart>
     {
         ArgumentNullException.ThrowIfNull(control);
         _ = control.FrameVersion;
-        context.FocusRing(control.Frame.Plot, context.Theme.Sizes.CapRadius);
+        context.FocusRing(control.ShowsTable ? control.PlaceOfTable : control.Frame.Plot, context.Theme.Sizes.CapRadius);
     }
 }

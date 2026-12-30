@@ -2,8 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
-using System.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
@@ -28,7 +26,7 @@ namespace XenoAtom.UI.Controls;
 /// <para>
 /// The pointer shows the values of one moment, and so do Left and Right. Up and Down go to another series, and Home and End to the ends. A wheel, <c>+</c> and <c>-</c> or a double click
 /// zoom. In a page that scrolls, the wheel needs Ctrl, or Cmd on a Mac. A drag over a part of the whole chart shows only this part, and later a drag moves what is seen. With Shift it always
-/// chooses a part. <c>0</c> shows all again.
+/// chooses a part. <c>0</c> shows all again, and <c>T</c> shows the values in a table.
 /// </para>
 /// <para>
 /// While the newest point is seen, the chart goes on with new points. When somebody looks at something older, it stands still.
@@ -37,6 +35,7 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class LineChart : Chart
 {
     private const double WheelZoom = 1.25;
+    private const int RowsForWheel = 3;
 
     private readonly LineChartFrame _frame;
     private readonly LinePlot _plot;
@@ -55,11 +54,12 @@ public sealed partial class LineChart : Chart
     {
         Series = new ChartSeriesCollection<LineSeries>(this);
         _frame = new LineChartFrame(this);
-        AddChild(_plot = new LinePlot(this));
-        AddChild(_cursorPart = new LineCursor(this));
+        AddChild(_plot = new LinePlot(this).IsVisible(() => !ShowsTable));
+        AddChild(_cursorPart = new LineCursor(this).IsVisible(() => !ShowsTable));
+        AddChild(TablePart);
         AddChild(Keys);
-        _reset = new Button(new Icon(Icons.ZoomOut)) { Kind = ButtonKind.Quiet, IsTool = true }
-            .Name(() => UIStrings.Of(this).ShowAll).Tooltip(() => UIStrings.Of(this).ShowAll).IsVisible(() => VisibleRange is not null);
+        _reset = new Button(new Icon(Icons.ZoomOut)) { IsTool = true }
+            .Name(() => UIStrings.Of(this).ShowAll).Tooltip(() => UIStrings.Of(this).ShowAll).IsVisible(() => VisibleRange is not null && !ShowsTable);
         _reset.Clicked += (_, _) => VisibleRange = null;
         AddChild(_reset);
     }
@@ -129,15 +129,17 @@ public sealed partial class LineChart : Chart
     /// <param name="area">The room for the lines with their axes and with the names at their ends.</param>
     public void ArrangePlot(ArrangeContext context, RectF64 area)
     {
-        _frame.Update(context, area);
+        var reset = _reset.IsCollapsed ? 0 : context.Measure(_reset, new LayoutConstraints(area.Width, double.PositiveInfinity)).Natural.Height;
+        _frame.Update(context, area, area.Top < reset ? reset : double.NegativeInfinity);
         FrameVersion = Bind.FrameVersion.Peek() + 1;
+        context.Arrange(TablePart, area, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         context.Arrange(_plot, context.Bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         context.Arrange(_cursorPart, context.Bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        HasEnds = _frame.Ends.Length > 0;
         if (_frame.Ends.Length > 0)
         {
-            // Lines end at the right side in each language.
-            var place = new RectF64(_frame.Plot.Right + 6, 0, area.Right, context.Bounds.Bottom);
-            context.Arrange(Keys, IsRightToLeft ? RectF64.FromSize(context.Bounds.Right - place.Right, 0, place.Width, place.Height) : place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            // Over all of it, because the names have places of their own there.
+            context.Arrange(Keys, context.Bounds, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 
@@ -152,6 +154,9 @@ public sealed partial class LineChart : Chart
         _ = FrameVersion;
         return _frame.Ends;
     }
+
+    /// <inheritdoc/>
+    internal override double EndsLeft => _frame.Plot.Right + 6;
 
     /// <summary>Zooms around a place.</summary>
     /// <param name="factor">How much larger everything becomes, or smaller with less than 1.</param>
@@ -199,8 +204,13 @@ public sealed partial class LineChart : Chart
     protected internal override void Describe(ref Semantics semantics)
     {
         _ = FrameVersion;
+        if (DescribeTable(ref semantics))
+        {
+            return;
+        }
+
         semantics.Role = Role.Chart;
-        semantics.Value = GetText();
+        semantics.Value = _frame.HasPoints ? GetRowText(CurrentX ?? _frame.Last, CurrentSeries) : UIStrings.Of(this).NoData;
         if (_frame.HasPoints && IsEffectivelyEnabled)
         {
             semantics.Actions |= SemanticActions.Increase | SemanticActions.Decrease;
@@ -216,7 +226,16 @@ public sealed partial class LineChart : Chart
             return base.OnAction(request);
         }
 
-        GoBy(request.Action == SemanticActions.Increase ? 1 : -1);
+        var step = request.Action == SemanticActions.Increase ? 1 : -1;
+        if (ShowsTable)
+        {
+            Table?.GoBy(step);
+        }
+        else
+        {
+            GoBy(step);
+        }
+
         return true;
     }
 
@@ -224,6 +243,7 @@ public sealed partial class LineChart : Chart
     protected internal override void OnReloaded(Visual old)
     {
         var chart = (LineChart)old;
+        ShowsTable = chart.ShowsTable;
         (VisibleRange, CurrentX, CurrentSeries) = (chart.VisibleRange, chart.CurrentX, chart.CurrentSeries);
         for (var i = 0; i < Series.Count && i < chart.Series.Count; i++)
         {
@@ -243,7 +263,13 @@ public sealed partial class LineChart : Chart
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        if (e.Button != PointerButton.Left || !_frame.HasPoints || !IsInPlot(e.GetPosition(this)))
+        if (e.Button == PointerButton.Left && ShowsTable && Table is { } table && table.FindRow(e.GetPosition(table).Y) is { } row)
+        {
+            (CurrentRow, e.IsHandled) = (row, true);
+            return;
+        }
+
+        if (e.Button != PointerButton.Left || ShowsTable || !_frame.HasPoints || !IsInPlot(e.GetPosition(this)))
         {
             return;
         }
@@ -266,6 +292,11 @@ public sealed partial class LineChart : Chart
         var position = e.GetPosition(this);
         if (_drag == Drag.None)
         {
+            if (ShowsTable)
+            {
+                return;
+            }
+
             if (IsInPlot(position))
             {
                 Look(position.X);
@@ -327,6 +358,12 @@ public sealed partial class LineChart : Chart
     /// <inheritdoc/>
     protected internal override void OnPointerScrolled(ref PointerEvent e)
     {
+        if (ShowsTable)
+        {
+            e.IsHandled = Table?.Scroll(-(int)Math.Round(e.Scroll.Y * RowsForWheel)) == true;
+            return;
+        }
+
         var position = e.GetPosition(this);
         if (!_frame.HasPoints || _drag != Drag.None || !IsInPlot(position))
         {
@@ -349,7 +386,7 @@ public sealed partial class LineChart : Chart
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (!IsFocused || !_frame.HasPoints || (e.Modifiers & ~KeyModifiers.Shift) != 0)
+        if (!IsFocused || !_frame.HasPoints || (e.Modifiers & ~KeyModifiers.Shift) != 0 || UseTableKey(ref e))
         {
             return;
         }
@@ -527,49 +564,84 @@ public sealed partial class LineChart : Chart
         return -1;
     }
 
-    /// <summary>Gets the values as a sentence. The series to which the keys have gone is the only one.</summary>
-    private string GetText()
-    {
-        if (!_frame.HasPoints)
-        {
-            return UIStrings.Of(this).NoData;
-        }
+    /// <summary>Gets what a pixel to the side is.</summary>
+    internal double GetResolution() => (_frame.Range.To - _frame.Range.From) / Math.Max(1, _frame.Plot.Width);
 
-        var text = new StringBuilder();
-        Span<char> buffer = stackalloc char[ChartAxis.MaxLength];
-        var x = CurrentX ?? _frame.Last;
-        text.Append(buffer[..XAxis.WriteValue(x, GetResolution(), TimeZone, buffer)]);
+    /// <inheritdoc/>
+    internal override double GetValueResolution() => (_frame.Values.To - _frame.Values.From) / Math.Max(1, _frame.Plot.Height);
+
+    /// <inheritdoc/>
+    internal override int SeriesCount => Series.Count;
+
+    /// <inheritdoc/>
+    internal override double? CurrentRow
+    {
+        get => CurrentX;
+        set => (CurrentX, _isCursorOfPointer) = (value, false);
+    }
+
+    /// <inheritdoc/>
+    internal override double FirstSeenRow => _frame.Range.From;
+
+    /// <inheritdoc/>
+    internal override (double From, double To) RowRange => _frame.HasPoints ? (_frame.First, _frame.Last) : (0, 0);
+
+    /// <inheritdoc/>
+    internal override ChartSeries GetSeries(int index) => Series[index];
+
+    /// <inheritdoc/>
+    internal override double GetRow(double from, int step)
+    {
+        var row = double.NaN;
+        Span<ChartPoint> point = stackalloc ChartPoint[1];
         for (var i = 0; i < Series.Count; i++)
         {
-            if ((CurrentSeries >= 0 && i != CurrentSeries) || FindPoint(i, x, out var point) < 0)
+            var (span, data) = (_frame.GetSpan(i), Series[i].Data);
+            var next = step > 0 ? data.Find(span, Math.BitIncrement(from)) : data.Find(span, from) - 1;
+            if (next >= span.First && next < span.End && data.Read(new ChartSpan(next, next + 1), point) > 0)
+            {
+                row = step > 0 ? double.MinNumber(row, point[0].X) : double.MaxNumber(row, point[0].X);
+            }
+        }
+
+        return row;
+    }
+
+    /// <inheritdoc/>
+    internal override SemanticPosition? GetRowPosition(double row)
+    {
+        SemanticPosition? position = null;
+        for (var i = 0; i < Series.Count; i++)
+        {
+            var span = _frame.GetSpan(i);
+            if (span.Count == 0)
             {
                 continue;
             }
 
-            text.Append(CultureInfo.CurrentCulture.TextInfo.ListSeparator).Append(' ').Append(Series[i].Name).Append(' ');
-            text.Append(buffer[..WriteValue(point.Y, buffer)]);
-            if (ValueAxis.Unit is { } unit && !double.IsNaN(point.Y))
+            // Series that were measured at other places have other rows.
+            var here = new SemanticPosition((int)(Series[i].Data.Find(span, row) - span.First), span.Count);
+            if (position is { } other && other != here)
             {
-                text.Append(' ').Append(unit);
+                return null;
             }
+
+            position = here;
         }
 
-        return text.ToString();
+        return position;
     }
 
-    /// <summary>Gets what a pixel to the side is.</summary>
-    internal double GetResolution() => (_frame.Range.To - _frame.Range.From) / Math.Max(1, _frame.Plot.Width);
+    /// <inheritdoc/>
+    internal override ReadOnlySpan<char> GetRowName(double row, double distance, Span<char> buffer)
+        => buffer[..XAxis.WriteValue(row, distance > 0 ? Math.Min(distance, GetResolution()) : GetResolution(), TimeZone, buffer)];
 
-    /// <summary>Writes a value, with a dash for none.</summary>
-    internal int WriteValue(double value, Span<char> text)
+    /// <inheritdoc/>
+    internal override bool TryGetValue(int series, double row, out double value)
     {
-        if (double.IsNaN(value))
-        {
-            text[0] = '\u2014';
-            return 1;
-        }
-
-        return ValueAxis.WriteValue(value, (_frame.Values.To - _frame.Values.From) / Math.Max(1, _frame.Plot.Height), TimeZone, text);
+        var isHere = FindPoint(series, row, out var point) >= 0 && (point.X.Equals(row) || !ShowsTable);
+        value = point.Y;
+        return isHere;
     }
 }
 

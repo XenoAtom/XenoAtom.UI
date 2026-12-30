@@ -103,13 +103,6 @@ public class TimbreLineCursor : ControlRenderer<LineCursor>
             {
                 var name = texts[texts.Add(chart, chart.Series[i].Name, i == chart.CurrentSeries ? TextKind.LabelStrong : TextKind.BodySmall, most)];
                 var length = chart.WriteValue(point.Y, text);
-                if (chart.ValueAxis.Unit is { } unit && !double.IsNaN(point.Y) && length + unit.Length < text.Length)
-                {
-                    text[length++] = '\u00a0';
-                    unit.CopyTo(text[length..]);
-                    length += unit.Length;
-                }
-
                 (names, values) = (Math.Max(names, name.Width), Math.Max(values, texts[texts.Add(chart, text[..length], TextKind.Numeric)].Width));
             }
         }
@@ -151,7 +144,7 @@ public class TimbreLineCursor : ControlRenderer<LineCursor>
         for (var i = 0; i < 6; i++)
         {
             var left = (i < 3) == isRight ? line + Gap : line - Gap - size.Width;
-            if (left < 0 || left + size.Width > plot.Right + Gap)
+            if (left < plot.Left - Ring || left + size.Width > plot.Right + Gap)
             {
                 continue;
             }

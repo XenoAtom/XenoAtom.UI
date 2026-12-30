@@ -205,5 +205,8 @@ public class DraftSkin : Skin
     public override ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => DraftLineCursor.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ChartTable> GetChartTable(ChartTable table) => DraftChartTable.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ChartKey> GetChartKey(ChartKey key) => DraftChartKey.Default;
 }

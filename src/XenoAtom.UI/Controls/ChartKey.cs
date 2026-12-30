@@ -48,6 +48,9 @@ internal sealed class ChartKeys : Visual
     {
         _chart = chart;
         FocusScope = FocusScope.Group;
+
+        // Lines end at the right side in each language, and the names beside them.
+        this.FlowDirection(() => chart.HasEnds ? XenoAtom.UI.FlowDirection.LeftToRight : XenoAtom.UI.FlowDirection.Inherited);
         this.IsVisible(() => chart.Legend != ChartLegend.None && (chart.Legend != ChartLegend.Auto || Count > 1));
     }
 
@@ -100,14 +103,15 @@ internal sealed class ChartKeys : Visual
     {
         var (room, x, y, line) = (context.Bounds.Width, 0d, 0d, 0d);
         var ends = _chart.GetEnds();
+        var left = ends.Length > 0 ? _chart.EndsLeft : 0;
         for (var i = 0; i < Children.Length; i++)
         {
             var child = Children[i];
             var size = context.Measure(child, new LayoutConstraints(room, double.PositiveInfinity)).Natural;
-            size = new SizeF64(Math.Min(size.Width, room), size.Height);
+            size = new SizeF64(Math.Min(size.Width, i < ends.Length ? room - left : room), size.Height);
             if (i < ends.Length)
             {
-                context.Arrange(child, RectF64.FromSize(0, context.Round(ends[i] - (size.Height / 2)), size.Width, size.Height));
+                context.Arrange(child, RectF64.FromSize(left, context.Round(ends[i] - (size.Height / 2)), size.Width, size.Height));
                 continue;
             }
 

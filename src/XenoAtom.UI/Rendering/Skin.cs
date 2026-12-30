@@ -440,6 +440,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => TimbreLineCursor.Default;
 
+    /// <summary>Gets what draws the values of a chart as a table.</summary>
+    /// <param name="table">The table.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ChartTable> GetChartTable(ChartTable table) => TimbreChartTable.Default;
+
     /// <summary>Gets what draws the name of a series in the legend of a chart.</summary>
     /// <param name="key">The name.</param>
     /// <returns>The renderer.</returns>
