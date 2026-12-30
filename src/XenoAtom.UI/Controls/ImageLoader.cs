@@ -63,7 +63,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         {
             if (_work is not null && !image.IsEffectivelyVisible)
             {
-                // Nobody sees it. When it comes back, the load begins again.
+                // Nobody sees it. When it comes back, the load begins again. An answer that was here before this run stays, because its work is done.
                 Cancel();
             }
 
@@ -94,6 +94,10 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         try
         {
             loaded = await cache.LoadAsync(path, fit, room, _isAgain, work.Token);
+            if (cache.Answering is { } answering)
+            {
+                await answering(path);
+            }
         }
         catch (OperationCanceledException)
         {

@@ -30,6 +30,9 @@ internal sealed class ImageCache
     private long _byteCount;
     private long _lastLook;
 
+    /// <summary>For a test: holds each answer until this task has ended, just before the image gets it. So the test decides what happens first.</summary>
+    internal Func<string, Task>? Answering { get; set; }
+
     /// <summary>Gets the memory of all pixels in it.</summary>
     public long ByteCount
     {
