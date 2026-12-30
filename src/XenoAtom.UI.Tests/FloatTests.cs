@@ -180,6 +180,24 @@ public sealed class FloatTests
         Assert.IsFalse(popup.IsOpen);
     }
 
+    /// <summary>A layout can move the owner away as well as a scroll, such as when the window gets another width and its lines wrap in another way.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Popup_ClosesWhenTheLayoutMovesItsOwnerOutOfSight(bool hasWindows)
+    {
+        var popup = new Popup(new Probe(60, hasWindows ? 200 : 20));
+        _button.Click(() => popup.Open(_button));
+        var before = new Probe(20, 10);
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 150, Content = new ScrollViewer(new VStack(before, _button, new Probe(20, 600))) });
+        _button.Press();
+        app.Turn();
+        Assert.IsTrue(popup.IsOpen);
+        before.Wanted = new SizeF64(20, 400);
+        app.Turn();
+        Assert.IsFalse(popup.IsOpen);
+    }
+
     private TestApplication Show(bool hasWindows, Popup popup)
     {
         _button.Click(() =>

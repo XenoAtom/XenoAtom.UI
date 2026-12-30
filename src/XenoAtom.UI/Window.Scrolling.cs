@@ -24,7 +24,6 @@ public partial class Window
         _hasScrolledTooltip |= IsTooltipIn(viewer);
         if (_layers.Count > 0 || _hasScrolledTooltip)
         {
-            _hasScrolled = true;
             Application?.Loop.RequestFrame();
         }
     }
