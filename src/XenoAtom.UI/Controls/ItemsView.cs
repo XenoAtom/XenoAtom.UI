@@ -93,7 +93,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
     public Visual EmptyPart { get; }
 
-    /// <summary>Gets whether the list has the keyboard, or something in it.</summary>
+    /// <summary>Gets whether the list itself has the keyboard, and not a control in a row. It keeps it while a menu of it is open.</summary>
     [Bindable]
     internal partial bool HasKeyboard { get; private set; }
 
@@ -313,13 +313,15 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Goes to the row in which somebody works. The keys go on from there.</summary>
     internal void FollowFocus()
     {
-        // The visual with the keyboard is in the list, or in a menu of it.
+        // The visual with the keyboard is the list, in a row, or in a menu of one of them. A control in a row shows by itself that it has the keyboard, and the color of the list would hide when
+        // the list gets it back. A menu changes nothing.
         var focused = Window!.FocusedVisual;
-        HasKeyboard = focused is not null && IsSelfOrAround(focused);
+        var isInside = focused is not null && IsSelfOrAround(focused);
+        HasKeyboard = ReferenceEquals(focused, this) || (isInside && Bind.HasKeyboard.Peek() && !Window.IsInPlace(this, focused));
         if (!ReferenceEquals(focused, _lastFocused))
         {
             _lastFocused = focused;
-            if (Bind.HasKeyboard.Peek() && FindRow(focused)?.Bind.Index.Peek() is >= 0 and var index)
+            if (isInside && FindRow(focused)?.Bind.Index.Peek() is >= 0 and var index)
             {
                 SetCurrent(index, motion: null);
             }

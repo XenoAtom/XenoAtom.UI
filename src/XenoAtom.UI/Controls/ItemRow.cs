@@ -36,7 +36,7 @@ public abstract partial class ItemRow : Control
     [Bindable]
     public partial bool IsCurrent { get; internal set; }
 
-    /// <summary>Gets whether the list has the keyboard, or something in it.</summary>
+    /// <summary>Gets whether the list itself has the keyboard, and not a control in one of its rows.</summary>
     public bool IsListFocused => Owner.HasKeyboard;
 
     /// <summary>
