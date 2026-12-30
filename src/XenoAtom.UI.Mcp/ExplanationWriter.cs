@@ -66,10 +66,10 @@ internal static class ExplanationWriter
     {
         var frames = inspector.Frames.GetStatistics(window, span);
         Add($"In the last {span.TotalSeconds:0.###} seconds:");
-        Add($"{frames.Frames} frames shown, {frames.HiddenFrames} hidden, each {Write(frames.FrameTime)}, {frames.AllocatedByFrames} bytes allocated by all");
+        Add($"{frames.Frames} frames shown, {frames.HiddenFrames} hidden: {Write(frames.FrameTime)}, {frames.AllocatedByFrames} bytes allocated by all");
         if (frames.Frames > 0)
         {
-            Add($"  of this, to draw {Write(frames.DrawTime)}, in the window system {Write(frames.PresentTime)}");
+            Add($"  to draw: {Write(frames.DrawTime)}. In the window system: {Write(frames.PresentTime)}");
         }
 
         if (frames.RefreshInterval is { } interval)
@@ -82,7 +82,7 @@ internal static class ExplanationWriter
             }
         }
 
-        Add($"{frames.Scenes} updates, {frames.ReplacedScenes} never drawn, each {Write(frames.UpdateTime)}, {frames.AllocatedByUpdates} bytes allocated by all, with what this log itself needs");
+        Add($"{frames.Scenes} updates, {frames.ReplacedScenes} never drawn: {Write(frames.UpdateTime)}, {frames.AllocatedByUpdates} bytes allocated by all, with what this log itself needs");
         if (frames.LastUpdate is { } update)
         {
             var repeats = update.Rounds > 1 ? $", in {update.Rounds.ToString(s_culture)} rounds, so the layout has changed itself" : "";
@@ -91,7 +91,7 @@ internal static class ExplanationWriter
 
         if (frames.SlowestGroup is { } group)
         {
-            Add($"  the slowest group: {inspector.GetVisual(group.Target)?.ToString() ?? "gone"} [{group.Target}] with {group.Visuals} visuals in {Write(group.Time)}");
+            Add($"  the slowest group of all of them to draw again: {inspector.GetVisual(group.Target)?.ToString() ?? "gone"} [{group.Target}] with {group.Visuals} visuals in {Write(group.Time)}");
         }
 
         if (frames.LastInput is { } input)
@@ -113,7 +113,7 @@ internal static class ExplanationWriter
     }
 
     /// <summary>Writes the newest scenes that have a place, because the newest one is what somebody asks about.</summary>
-    private static void WriteChanges(List<string> lines, string title, ImmutableArray<ChangeEntry> entries, int maxLines)
+    internal static void WriteChanges(List<string> lines, string title, ImmutableArray<ChangeEntry> entries, int maxLines)
     {
         lines.Add("");
         if (entries.IsEmpty)
@@ -122,8 +122,9 @@ internal static class ExplanationWriter
             return;
         }
 
-        lines.Add(title);
         var all = Split(ChangeLog.Write(entries));
+        maxLines = WriteSlowest(lines, all, entries, maxLines);
+        lines.Add(title);
         var start = all.Length;
         for (var i = all.Length - 1; i >= 0 && all.Length - i <= maxLines; i--)
         {
@@ -153,9 +154,39 @@ internal static class ExplanationWriter
         }
     }
 
+    /// <summary>
+    /// Writes the scene that took longest when it is much slower than the newest one, and when not all of them have a place. The newest ones are often only those of the pointer, which goes over
+    /// other controls while a list scrolls.
+    /// </summary>
+    /// <returns>The lines that are left for the newest scenes.</returns>
+    private static int WriteSlowest(List<string> lines, string[] all, ImmutableArray<ChangeEntry> entries, int maxLines)
+    {
+        var scenes = entries.Where(static entry => entry.Kind == ChangeKind.Scene).ToArray();
+        if (all.Length <= maxLines || scenes.Length < 2 || scenes.MaxBy(static scene => scene.Time) is var slowest && slowest.Time <= 2 * scenes[^1].Time)
+        {
+            return maxLines;
+        }
+
+        // The scenes are written in their order, and each one begins at the start of a line.
+        var starts = Enumerable.Range(0, all.Length).Where(i => all[i] is not [' ', ..]).ToArray();
+        var index = Array.IndexOf(scenes, slowest);
+        var start = starts[index];
+        var length = (index + 1 < starts.Length ? starts[index + 1] : all.Length) - start;
+        var count = Math.Min(length, Math.Max(1, maxLines / 2));
+        lines.Add("What has led to the slowest frame that the log still has:");
+        lines.AddRange(all.AsSpan(start, count));
+        if (count < length)
+        {
+            lines.Add(string.Create(s_culture, $"… {length - count} more lines"));
+        }
+
+        lines.Add("");
+        return Math.Max(1, maxLines - count);
+    }
+
     private static string[] Split(string text) => text.Split('\n');
 
     private static string Write(TimeSpan time) => string.Create(s_culture, $"{time.TotalMilliseconds:0.###} ms");
 
-    private static string Write(TimeDistribution time) => string.Create(s_culture, $"{Write(time.P50)} (99 of 100 in {time.P99.TotalMilliseconds:0.###}, the worst {time.Worst.TotalMilliseconds:0.###})");
+    private static string Write(TimeDistribution time) => string.Create(s_culture, $"a usual one {Write(time.P50)}, 99 of 100 within {Write(time.P99)}, the worst {Write(time.Worst)}");
 }

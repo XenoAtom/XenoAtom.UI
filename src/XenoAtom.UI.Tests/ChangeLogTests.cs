@@ -45,6 +45,36 @@ public sealed partial class ChangeLogTests
     }
 
     [TestMethod]
+    public void VisualsThatRunAgainForTheSameReason_AreOneLine()
+    {
+        var write = new ChangeEntry { Number = 1, Kind = ChangeKind.Write, Subject = "List", Name = "Offset", OldValue = "0", NewValue = "40" };
+        var rows = Enumerable.Range(10, 7).Select(static i => new ChangeEntry
+        {
+            Number = i, Cause = 1, Kind = ChangeKind.Run, Run = RunKind.Record, Subject = "Row", Target = new NodeRef(i, 0), Visuals = 4,
+        }).ToArray();
+        var scene = new ChangeEntry { Number = 99, Kind = ChangeKind.Scene, Subject = "Window", Target = new NodeRef(1, 0), Scene = 2 };
+
+        Assert.AreEqual("    Record of 7 × Row, 4 visuals each: [10], [11], [12], [13], [14] … [16]", Join(rows));
+        Assert.AreEqual("    Record of 4 × Row, 4 visuals each: [10], [11], [12], [13]", Join(rows[..4]));
+        Assert.HasCount(3, Join(rows[..3]).Split('\n'), "A few keep their lines.");
+
+        // What is different has a line of its own, and so has a row that has caused something.
+        rows[4] = rows[4] with { Id = "own" };
+        Assert.HasCount(4, Join(rows).Split('\n'));
+        rows[4] = rows[4] with { Id = null };
+        var withEffect = Join([.. rows, rows[5] with { Number = 50, Cause = 15, Subject = "Text" }]);
+        Assert.StartsWith("    Record of 5 × Row", withEffect);
+        Assert.Contains("\n      Record of Text [15]", withEffect);
+
+        string Join(ChangeEntry[] runs)
+        {
+            var log = ChangeWriter.Write([write, .. runs, scene]).TrimEnd().ReplaceLineEndings("\n").Split('\n');
+            Assert.Contains("Offset: 0 → 40", log[1]);
+            return string.Join('\n', log[2..]);
+        }
+    }
+
+    [TestMethod]
     public void NobodyListens_NothingIsWritten()
     {
         using var app = Create(new Button("Go"));

@@ -79,12 +79,18 @@ ui_act { node: 4, action: "press" }
 - **`ui_set` writes to the state** when the property follows one. A `reset` does not undo this, only an `override`.
 - **`ui_look` waits until the old look has faded away**, so the next picture has the new one. A system can refuse a size, so the answer has the one that the window got. Its `reset` gives back what was there before. What the app has changed itself since then stays.
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.
+- **`ui_explain` tells the newest frames, and first the slowest one** when it took more than twice as long and not all have a place. While a list scrolls, the last frames are often those of the pointer that goes over a row.
+- **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. It also says when a text is cut off, which the tree does not show.
 - **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
 - **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.
 - **What an agent has done becomes a test** with `ui_test`, for [XenoAtom.UI.Testing](testing.md). It finds nodes by role and name. By default it starts the [program that runs now](testing.md#an-app-that-runs-elsewhere). With `window: "new MainWindow()"` it runs the app in the test, without a window and without waiting. `expect` names the nodes that must be there at the end with their value as it is now. What cannot be written as code is a comment, and so is the text for a secret.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
+
+## Try it
+
+The sample [Faults](../samples/Faults) has six faults of the kind that people write, such as a label that does not update and a list that scrolls slowly. Give an agent the program and the tools, and ask what is wrong. The skill [`xenoatom-ui`](../skills/xenoatom-ui/SKILL.md) tells an agent how to look at an app, and how to write a view and a test.
 
 ## Another MCP server
 
