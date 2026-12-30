@@ -24,7 +24,6 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private readonly PictureRecorder _frame = new();
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
-    private volatile ViewMotions _motions = new();
     private PointerFilter? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
@@ -106,14 +105,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public SceneBuffers Scenes { get; } = new();
 
     /// <summary>
-    /// Gets or sets what the two threads tell each other about what moves in this window. It belongs to this side, so an event that comes late, after the
-    /// window was closed and opened again, does not reach the new one. Only hot reload changes it, together with <see cref="Window"/>.
+    /// Gets what the two threads tell each other about what moves in this window. It belongs to the window of the system: hot reload keeps it, and an event
+    /// that comes late, after the window was closed and opened again, does not reach the new one.
     /// </summary>
-    public ViewMotions Motions
-    {
-        get => _motions;
-        set => _motions = value;
-    }
+    public ViewMotions Motions { get; } = new();
 
     /// <summary>Gets or sets the number of the metrics that the UI thread knows. Only the UI thread uses it.</summary>
     public long MetricsVersion { get; set; }
@@ -432,8 +427,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             var scene = Scenes.Front;
 
-            // Another window can have come into the place of this one, or comes while the frame is drawn. It is still a frame of this one.
-            var motions = scene.Motions!;
+            // Another window can come into the place of this one while the frame is drawn. It is still a frame of this one.
             var frames = GetFrames();
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
@@ -487,13 +481,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                     TellSeen(watched, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
                 }
 
-                motions.Share(_clock);
+                Motions.Share(_clock, scene.Number);
             }
             else
             {
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
                 _isScrolled = hasMoved || isMoving;
-                motions.Restore(_clock);
+                Motions.Restore(_clock);
             }
 
             WaitForPulse(result == PresentResult.Hidden ? TimeSpan.MaxValue : scene.NextPulse);

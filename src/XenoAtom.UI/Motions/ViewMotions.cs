@@ -17,10 +17,10 @@ internal sealed class ViewMotions
     // What the user sees now. The window thread writes it.
     private readonly Lock _lock = new();
     private readonly MotionClock _shared = new();
-    private bool _isSharedShown;
 
-    // The one that has come into the place of this one.
-    private ViewMotions? _next;
+    // The last scene that the user has seen, and the first one of the window that is here now.
+    private long _shownScene;
+    private long _firstScene = 1;
 
     // Where the user has scrolled what, for the UI thread. While it works, only the last place counts.
     private UnsafeList<(int Number, long Version, PointF64 Offset)> _told = new();
@@ -42,17 +42,17 @@ internal sealed class ViewMotions
     public List<LeavingPicture> Leaving { get; } = [];
 
     /// <summary>
-    /// Takes the place of another window. The clock on the window thread goes on, also when the first frame of this window is not shown.
+    /// Another window of the application comes into the place of the one before. The clock goes on, also with a frame of the old one that is drawn at this
+    /// moment, but nobody has seen the new one yet.
     /// </summary>
-    public void GoOnFrom(ViewMotions other)
+    /// <param name="firstScene">The number of the first scene of the new window.</param>
+    public void Begin(long firstScene)
     {
-        (Scenes, MetricsVersion) = (other.Scenes, other.MetricsVersion);
-        lock (other._lock)
+        (LastScene, Scenes) = (null, (0, -1));
+        Leaving.Clear();
+        lock (_lock)
         {
-            _shared.CopyFrom(other._shared);
-
-            // The window thread can be in the middle of a frame of the other one.
-            other._next = this;
+            _firstScene = firstScene;
         }
     }
 
@@ -63,41 +63,31 @@ internal sealed class ViewMotions
         Leaving.Clear();
         lock (_lock)
         {
-            _isSharedShown = false;
+            _shownScene = 0;
             _told.Clear();
         }
     }
 
     /// <summary>Asks what the user sees now. Called on the UI thread.</summary>
-    /// <returns>Whether the user has seen a frame.</returns>
+    /// <returns>Whether the user has seen a frame of this window.</returns>
     public bool Refresh()
     {
         lock (_lock)
         {
             Clock.CopyFrom(_shared);
-            return _isSharedShown;
+            return _shownScene >= _firstScene;
         }
     }
 
     /// <summary>Called on the window thread when the user sees a frame.</summary>
-    public void Share(MotionClock clock)
-    {
-        ViewMotions? next;
-        lock (_lock)
-        {
-            _shared.CopyFrom(clock);
-            _isSharedShown = true;
-            next = _next;
-        }
-
-        next?.GoOnAt(clock);
-    }
-
-    private void GoOnAt(MotionClock clock)
+    /// <param name="clock">Its time.</param>
+    /// <param name="scene">The number of its scene.</param>
+    public void Share(MotionClock clock, long scene)
     {
         lock (_lock)
         {
             _shared.CopyFrom(clock);
+            _shownScene = scene;
         }
     }
 

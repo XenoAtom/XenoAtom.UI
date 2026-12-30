@@ -95,15 +95,20 @@ internal sealed class WindowMotions(Window window)
         }
     }
 
-    /// <summary>Takes the place of another window. The numbers of its motions are still known on the window thread.</summary>
-    public void GoOnFrom(WindowMotions other)
+    /// <summary>Counts on from another window, whose place this one takes. The numbers of its motions are still known on the window thread.</summary>
+    public void GoOnFrom(WindowMotions other) => (_batch, _scene) = (other._batch + 1, other._scene);
+
+    /// <summary>Takes what the two threads share from the window whose place this one has now.</summary>
+    /// <param name="other">Those of the other window. What leaves with it does not come here.</param>
+    /// <param name="firstScene">The number of the first scene of this window.</param>
+    public void TakeFrom(WindowMotions other, long firstScene)
     {
-        (_batch, _scene) = (other._batch + 1, other._scene);
-        Main.GoOnFrom(other.Main);
+        (Main, other.Main) = (other.Main, new ViewMotions());
+        Main.Begin(firstScene);
     }
 
     /// <summary>Called on the UI thread when everything of the app is in the scene.</summary>
-    public void EndScene(Scene scene) => (IsComposing, _view.LastScene, scene.Motions) = (false, scene, _view);
+    public void EndScene(Scene scene) => (IsComposing, _view.LastScene) = (false, scene);
 
     /// <summary>The window closes. It can open again, and then nobody has seen it.</summary>
     public void Leave()

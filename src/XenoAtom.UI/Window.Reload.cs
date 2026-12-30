@@ -51,7 +51,8 @@ public partial class Window
     /// <summary>The other window is no longer the one of the application. From here on nothing can fail.</summary>
     internal void TakePlaceOf(Window old)
     {
-        (View!.Window, View.Motions) = (this, Motions.Main);
+        View!.Window = this;
+        Motions.TakeFrom(old.Motions, SceneNumber + 1);
         if (_wantedState != old._wantedState)
         {
             View.SetState(_wantedState);
