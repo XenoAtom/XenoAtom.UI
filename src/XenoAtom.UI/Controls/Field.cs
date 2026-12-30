@@ -26,6 +26,8 @@ public sealed partial class Field : Control
 {
     private readonly TextBlock _label;
     private readonly TextBlock _note;
+    private Visual? _content;
+    private Visual? _action;
     private Form? _form;
 
     // The last error and the last help text that have quoted a password. They stay secrets when the password is another one already.
@@ -61,25 +63,17 @@ public sealed partial class Field : Control
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content
     {
-        get => Children is [_, _, var content] ? content : null;
-        set
-        {
-            var old = Content;
-            if (ReferenceEquals(value, old))
-            {
-                return;
-            }
+        get => _content;
+        set => Replace(ref _content, value, 2);
+    }
 
-            if (old is not null)
-            {
-                RemoveChild(old);
-            }
-
-            if (value is not null)
-            {
-                AddChild(value);
-            }
-        }
+    /// <summary>Gets or sets what somebody can do with the value, such as a button that brings the default back. It stands beside the control, and comes after it with Tab.</summary>
+    /// <remarks>It is no part of the control: the label, the help and the error belong to the <see cref="Content"/> alone. While it is not visible, the control has its room.</remarks>
+    /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+    public Visual? Action
+    {
+        get => _action;
+        set => Replace(ref _action, value, _content is null ? 2 : 3);
     }
 
     /// <summary>Gets what is wrong, as it is shown: the <see cref="Error"/>, or the one that the control has found itself.</summary>
@@ -169,6 +163,27 @@ public sealed partial class Field : Control
         }
 
         return around is Field field && ReferenceEquals(field.Control, control) ? field : null;
+    }
+
+    private void Replace(ref Visual? place, Visual? value, int index)
+    {
+        if (ReferenceEquals(value, place))
+        {
+            return;
+        }
+
+        if (place is { } old)
+        {
+            // Code of the app that runs because of it sees that it is gone.
+            place = null;
+            RemoveChild(old);
+        }
+
+        if (value is not null)
+        {
+            InsertChild(index, value);
+            place = value;
+        }
     }
 
     private string? GetNote()

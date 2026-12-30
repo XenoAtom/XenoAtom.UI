@@ -1,0 +1,35 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  Button "כל הדפים"
+  Text ""
+  Button "מחיקת השינויים" (Disabled)
+  Button "שמירה" (Disabled)
+  ScrollArea
+    Text "רשת"
+    Text "איך מגיעים למחשב. ערך שגוי מנתק את החיבור, ולכן הערכים הישנים חוזרים אם לא מאשרים את החדשים."
+    Text "שינויים חלים אחרי שמירה"
+    TextBox "כתובת" = "192.168.1.50/24" help "עם אורך הרשת, למשל ‎192.168.1.50/24"
+    Button "חזרה לברירת המחדל: כתובת" (Disabled)
+    TextBox "שער" = "192.168.1.1" help "הדרך לרשתות אחרות"
+    Button "חזרה לברירת המחדל: שער" (Disabled)
+    Group "שרתי שמות" help "לפי הסדר. הראשון שעונה קובע."
+      TextBox "שרתי שמות 1" = "192.168.1.1"
+      Button "הזזה למעלה" (Disabled)
+      Button "הזזה למטה" (Disabled)
+      Button "הסרה"
+      Button "הוספה"
+      Button "חזרה לברירת המחדל: שרתי שמות"
+    Group "כרטיסי רשת"
+      Text "כרטיסי רשת"
+      Text "כרטיסים עם הגדרות משלהם"
+      Text "52:54:00:12:34:56"
+      Button "הסרה 52:54:00:12:34:56"
+      TextBox "כתובת" = "10.0.0.2/24" help ""
+      Switch "פעיל" = on
+      Button "חזרה לברירת המחדל: פעיל"
+      Button "הוספה"
+    ScrollBar = 0 in 0..106

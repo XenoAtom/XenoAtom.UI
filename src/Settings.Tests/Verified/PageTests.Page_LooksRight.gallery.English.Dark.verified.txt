@@ -1,0 +1,50 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  TextBox "Find a setting" = "" help "Find a setting"
+  ScrollArea
+    Text "THIS COMPUTER"
+    ToggleButton "Look" = off
+    ToggleButton "Gallery" = on
+    Text "PRACTICE MACHINE"
+    ToggleButton "Machine" = off
+    ToggleButton "Network" = off
+    ToggleButton "Display" = off
+    ToggleButton "Backup" = off
+  ScrollArea
+    Text "Gallery"
+    Text "How the gallery looks when it opens the next time."
+    Text "Changes count at once"
+    Button "Save"
+    Button "Cancel"
+    Switch "Switch" = on
+    Slider "Slider" = 0.6 in 0..1
+    ComboBox "Theme" = "System" (Collapsed) help "Not set"
+    Button "Bring the default back: Theme" (Disabled)
+    ComboBox "Accent" = "Default" (Collapsed) help "Not set"
+    Button "Bring the default back: Accent" (Disabled)
+    RadioGroup "Skin"
+      RadioButton "Timbre", 1 of 2 (Selected)
+      RadioButton "Draft", 2 of 2
+    Button "Bring the default back: Skin" (Disabled)
+    RadioGroup "Density"
+      RadioButton "Compact", 1 of 3
+      RadioButton "Regular", 2 of 3 (Selected)
+      RadioButton "Touch", 3 of 3
+    Button "Bring the default back: Density" (Disabled)
+    NumberBox "Size of texts" = "100 %" = 100 in 50..200
+      Text "%"
+    Button "Bring the default back: Size of texts" (Disabled)
+    NumberBox "Tempo" = "120" = 120 in 30..300 help "Beats in a minute, for all motion"
+    Button "Bring the default back: Tempo" (Disabled)
+    RadioGroup "Motion"
+      RadioButton "System", 1 of 3 (Selected)
+      RadioButton "Full", 2 of 3
+      RadioButton "Less", 3 of 3
+    Button "Bring the default back: Motion" (Disabled)
+    Switch "Right to left" = off
+    Button "Bring the default back: Right to left" (Disabled)
+  Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

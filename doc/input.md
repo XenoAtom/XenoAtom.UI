@@ -56,7 +56,7 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 
 ## The keyboard goes through a window
 
-One visual has the keyboard: `window.FocusedVisual`, which a binding can read. `visual.Focus()` gives it the keyboard.
+One visual has the keyboard: `window.FocusedVisual`, which a binding can read. `visual.Focus()` gives it the keyboard, and `visual.FocusFirst()` gives it to the first control in a visual, such as a field or a page.
 
 | Key | Does |
 | :--- | :--- |

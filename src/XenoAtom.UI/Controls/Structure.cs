@@ -12,7 +12,8 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <para>
 /// For the layout it is as if the content stood there itself: its alignment and its share of the room count for the panel around. Without a
-/// content it takes no room and no spacing. What is set on the structure itself, such as a margin, comes around this.
+/// content it takes no room and no spacing. What is set on the structure itself, such as a margin, comes around this. A structure
+/// that stretches is filled by its content, unless the content has an alignment of its own.
 /// </para>
 /// <para>The content is there from the first frame on, and not before the structure is in a window.</para>
 /// </remarks>
@@ -43,7 +44,10 @@ public abstract class Structure : Visual
     {
         if (Content is { } content)
         {
-            context.Arrange(content, context.Bounds, _horizontal, _vertical);
+            // Who aligns the structure itself has meant what is in it, which has the size of the content or, with Stretch, the whole room.
+            var horizontal = HorizontalAlignment == HorizontalAlignment.Auto ? _horizontal : HorizontalAlignment.Stretch;
+            var vertical = VerticalAlignment == VerticalAlignment.Auto ? _vertical : VerticalAlignment.Stretch;
+            context.Arrange(content, context.Bounds, horizontal, vertical);
         }
     }
 

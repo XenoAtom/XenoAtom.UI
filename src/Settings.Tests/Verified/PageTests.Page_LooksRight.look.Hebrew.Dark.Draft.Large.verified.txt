@@ -1,0 +1,32 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  Button "כל הדפים"
+  ScrollArea
+    Text "מראה"
+    Text "איך האפליקציה הזאת נראית."
+    Text "שינויים חלים מיד"
+    RadioGroup "שפה"
+      RadioButton "English", 1 of 2
+      RadioButton "עברית", 2 of 2 (Selected)
+    Button "חזרה לברירת המחדל: שפה"
+    ComboBox "ערכת צבעים" = "כהה" (Collapsed) help "לא הוגדר"
+    Button "חזרה לברירת המחדל: ערכת צבעים"
+    RadioGroup "סגנון"
+      RadioButton "Timbre", 1 of 2
+      RadioButton "Draft", 2 of 2 (Selected)
+    Button "חזרה לברירת המחדל: סגנון"
+    RadioGroup "צפיפות"
+      RadioButton "צפוף", 1 of 3
+      RadioButton "רגיל", 2 of 3 (Selected)
+      RadioButton "מגע", 3 of 3
+    Button "חזרה לברירת המחדל: צפיפות" (Disabled)
+    Group "גודל הטקסט" help "ביחס לגודל שבחרת במערכת"
+      Slider "גודל הטקסט" = "200 %" = 200 in 80..200
+      Text "200 %"
+      Button "חזרה לברירת המחדל: גודל הטקסט"
+    Switch "פחות תנועה" = off help "תנועות הופכות למעבר עדין"
+    Button "חזרה לברירת המחדל: פחות תנועה" (Disabled)
