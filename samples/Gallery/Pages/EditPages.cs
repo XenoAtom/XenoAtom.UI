@@ -106,6 +106,36 @@ internal static class EditPages
             Sample = ("FieldSample.cs", FieldSample.Create),
             Doc = "doc/text.md",
         },
+        new("Property grid", Group, Icons.Settings, "Names and values, each with the editor that fits its type. A dot brings the default back.")
+        {
+            Stage = static () =>
+            {
+                var (memory, processor, restarts, level) = (new State<int>(80), new State<int>(62), new State<bool>(true), new State<string>("Info"));
+                var control = new PropertyGrid(
+                    new TextProperty("Title", new State<string>("Mixer")) { Default = "Mixer" },
+                    new NumberProperty<int>("Memory", memory) { Group = "Limits", Unit = "MiB", Minimum = 16, Default = 64, Help = "Above it the service ends." },
+                    new NumberProperty<int>("Processor", processor) { Group = "Limits", Unit = "%", Minimum = 1, Maximum = 100, Default = 62 },
+                    new SwitchProperty("Restart", restarts) { Group = "Start", Default = true },
+                    new ChoiceProperty<string>("Log level", level, "Error", "Info", "Debug") { Group = "Start", Default = "Info" },
+                    new Property<string>("Process", new Computed<string>(() => restarts.Value ? "4182" : "None"), static _ => new TextBlock()) { Group = "Start" }) { Width = 300, Height = 300 };
+                return new Stage(
+                    control,
+                    Knob.Switch("ShowsSearch", control.Bind.ShowsSearch),
+                    Knob.Value("NameShare", () => $"{control.NameShare:P0}"),
+                    Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Of a control", "PropertyList.Of has the public properties of any visual, in a group for each class. The button changes while you write.", static () =>
+                {
+                    var button = new Button("Save") { Kind = ButtonKind.Primary };
+                    return new VStack(button, new PropertyGrid(PropertyList.Of(button)) { ShowsSearch = true, Width = 320, Height = 320 }) { Spacing = 12 };
+                }),
+            ],
+            Sample = ("PropertyGridSample.cs", PropertyGridSample.Create),
+            Keys = [("Tab", "Goes to the next value, and to the dot of a changed one"), ("Enter, Space", "Open and close a group. On a dot, they bring the default back"), ("Left, Right", "On the line between names and values, move it")],
+            Doc = Doc,
+        },
         new("Password box", Group, Icons.Key, "A text that nobody sees, and that is never a string in memory. Screen readers and tools hear only that it is a password.")
         {
             Stage = static () =>

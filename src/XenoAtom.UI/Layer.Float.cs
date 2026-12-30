@@ -38,6 +38,7 @@ internal sealed partial class Layer
             KeepsKeys = kind is FloatKind.Menu or FloatKind.Submenu or FloatKind.List,
             IsInner = kind == FloatKind.Submenu,
             IsPassive = kind == FloatKind.Tooltip,
+            PassesPress = kind == FloatKind.Suggestions,
             HasFloatShadow = true,
             ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
@@ -123,6 +124,9 @@ internal enum FloatKind
 
     /// <summary>The choices of a control. It keeps all keys.</summary>
     List,
+
+    /// <summary>Choices that help somebody who writes in a field, which keeps the keyboard. A press beside them closes them, and does what it does there.</summary>
+    Suggestions,
 
     /// <summary>A hint. The pointer goes through it.</summary>
     Tooltip,

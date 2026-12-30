@@ -483,6 +483,7 @@ internal sealed partial class ItemRows : Visual
             (_scale, _fixedHeight, _sizes) = (scale, fixedHeight, sizes);
             _heights.Items.Reset(Count, fixedHeight);
             _others.Items.Reset(Count, fixedHeight);
+            ForgetWidth();
             OnRowsChanged();
         }
 
@@ -1072,7 +1073,7 @@ internal sealed partial class ItemRows : Visual
         _way = (index, motion, double.NaN);
     }
 
-    /// <summary>Forgets how wide the rows were, because all of them show something else.</summary>
+    /// <summary>Forgets how wide the rows were, because all of them show something else, or in another size.</summary>
     internal void ForgetWidth() => (_heights.Widest, _others.Widest, Viewer.NeededWidth) = (0, 0, 0);
 
     /// <summary>Gets the heights for a width. Those for the width that nobody wants any more are forgotten.</summary>

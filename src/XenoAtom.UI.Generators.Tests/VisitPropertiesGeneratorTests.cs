@@ -151,6 +151,38 @@ public sealed class VisitPropertiesGeneratorTests
     }
 
     [TestMethod]
+    public void EachClass_TellsItsNameBeforeItsProperties()
+        => Assert.AreEqual(
+            "Knob Steps Dial Gain",
+            new TestProject("""
+                public partial class Knob : Visual
+                {
+                    [Bindable] public partial int Steps { get; set; }
+                }
+                public class Between : Knob;
+                public sealed partial class Dial<T> : Between
+                {
+                    [Bindable] public partial T? Gain { get; set; }
+                    public void Read(XenoAtom.UI.Inspection.PropertyVisitor visitor) => VisitProperties(visitor);
+                }
+                public sealed class Names : XenoAtom.UI.Inspection.PropertyVisitor
+                {
+                    public System.Collections.Generic.List<string> All { get; } = [];
+                    public override void VisitType(string name) => All.Add(name);
+                    public override void Visit<T>(Binding<T> property, XenoAtom.UI.Inspection.PropertyText<T> text) => All.Add(property.Accessor.Name);
+                }
+                public static class Program
+                {
+                    public static string Run()
+                    {
+                        var names = new Names();
+                        new Dial<int>().Read(names);
+                        return string.Join(" ", names.All[names.All.IndexOf("Knob")..]);
+                    }
+                }
+                """).Run());
+
+    [TestMethod]
     public void GenericAndNestedClasses_AreShown()
     {
         Assert.AreEqual(

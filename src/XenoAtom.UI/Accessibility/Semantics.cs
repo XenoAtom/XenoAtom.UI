@@ -31,6 +31,9 @@ public struct Semantics
     /// <summary>Gets or sets its place in a list, or <see langword="null"/>.</summary>
     public SemanticPosition? Position { get; set; }
 
+    /// <summary>Gets or sets how deep an item of a tree is in others, or <see langword="null"/>. It is 0 for those that are in no other one.</summary>
+    public int? Level { get; set; }
+
     /// <summary>Gets or sets how many items it has, also those without a visual, or <see langword="null"/> when it is not a list.</summary>
     public int? ItemCount { get; set; }
 

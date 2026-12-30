@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Buffers;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
@@ -20,10 +19,8 @@ namespace XenoAtom.UI.Controls;
 /// It opens an <see cref="Address"/> with <c>http</c>, <c>https</c> or <c>mailto</c> with the application that the user has chosen for it, and no other address: not a
 /// file, and not a program. When nothing opens it, the link shows the address, with a button that copies it.
 /// </remarks>
-public sealed partial class Link : Pressable
+public sealed partial class Link : Pressable, IOpenedLink
 {
-    private static readonly SearchValues<char> s_unsafe = SearchValues.Create("\"<>\\^`{|}\u007F");
-
     private readonly TextBlock _label;
 
     // The last press. The answer of an older one says nothing any more.
@@ -72,7 +69,7 @@ public sealed partial class Link : Pressable
     /// <summary>Gets the distance from the top of the label to the line on which the letters stand.</summary>
     internal double LabelBaseline => _label.Shown is { Lines: [var line, ..] } ? line.Baseline : _label.Size.Height;
 
-    private string? AddressText => Address is { } address ? GetText(address) : null;
+    private string? AddressText => Address is { } address ? LinkOpener.GetText(address) : null;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
@@ -94,66 +91,18 @@ public sealed partial class Link : Pressable
         _opened++;
         if (!Raise(ClickedEvent) && Address is { } address)
         {
-            Open(address);
+            LinkOpener.Open(this, address, _opened);
         }
     }
+
+    /// <inheritdoc/>
+    /// <remarks>Two addresses that differ only after the # are equal for .NET.</remarks>
+    bool IOpenedLink.IsCurrent(Uri address, int number) => number == _opened && Bind.Address.Peek() is { } now && LinkOpener.GetText(address) == LinkOpener.GetText(now);
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
         _opened++;
         base.OnDetached();
-    }
-
-    private static bool CanOpen(Uri address)
-        => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeMailto) && IsEscaped(address.AbsoluteUri);
-
-    // An app can create an address that .NET leaves as it is. A quote or a space in it could end the argument of the program that gets it, and begin another one.
-    private static bool IsEscaped(string address) => !address.AsSpan().ContainsAny(s_unsafe) && !address.AsSpan().ContainsAnyInRange('\0', ' ');
-
-    private static string GetText(Uri address) => address.IsAbsoluteUri ? address.AbsoluteUri : address.OriginalString;
-
-    // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
-    private async void Open(Uri address)
-    {
-        var number = _opened;
-        if (CanOpen(address) && Window?.Application?.Launcher is { } launcher)
-        {
-            try
-            {
-                if (await launcher.OpenAsync(address))
-                {
-                    return;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-
-        // The answer can come late, when the link leads somewhere else. Two addresses that differ only after the # are equal for .NET.
-        if (number == _opened && Window is not null && IsEffectivelyVisible && Bind.Address.Peek() is { } now && GetText(address) == GetText(now))
-        {
-            ShowAddress(GetText(address));
-        }
-    }
-
-    private void ShowAddress(string address)
-    {
-        var message = new TextBlock { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft };
-        message.Text(() => UIStrings.Of(message).NothingOpensLink);
-        var word = new TextBlock();
-        var copy = new Button(word.Text(() => UIStrings.Of(word).Copy));
-        // The address is not selectable: that would bring the menus and the editing keys into each app with a link, and the button copies it whole.
-        var popup = new Popup(new VStack(message, new TextBlock(address) { MaxWidth = 360 }, copy) { Spacing = 8 }) { TakesKeyboard = IsFocused };
-        var clipboard = Window!.Application!.Clipboard;
-        copy.IsVisible = clipboard is not null;
-        copy.Click(() =>
-        {
-            ClipboardWriter.Write(clipboard, address);
-            popup.Close();
-        });
-        popup.Open(this);
     }
 }

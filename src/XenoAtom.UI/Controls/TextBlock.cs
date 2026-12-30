@@ -21,21 +21,9 @@ namespace XenoAtom.UI.Controls;
 /// Such a text is made again when a value in it changes. A text that changes for the second time gets memory that it uses again and again, so a live value
 /// allocates nothing.
 /// </remarks>
-public sealed partial class TextBlock : Visual
+public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
 {
-    // More questions than a grid in a stack has open at the same time.
-    private const int MaxQuestions = 4;
-
-    // From this change of the text on, its lines use their memory again. A text that is set once more, such as after loading, still stays.
-    private const int ChangesOfALiveText = 2;
-
-    private static readonly EventHandler<ContextRequestedEventArgs> s_openMenu = OpenMenu;
-
-    // The lines for the last questions, the newest first: a panel asks first without a limit, and then with the width that it can give.
-    private TextLines? _lines;
-    private int _version;
-    private TextSelection? _selection;
-    private byte _changes;
+    private TextLineCache _lines;
 
     /// <summary>Initializes a new instance of the <see cref="TextBlock"/> class.</summary>
     public TextBlock()
@@ -102,44 +90,60 @@ public sealed partial class TextBlock : Visual
     /// <inheritdoc/>
     internal override bool UsesDrag => IsSelectable;
 
+    /// <inheritdoc/>
+    internal override TextSelector? TextSelector => Selection?.Own;
+
+    /// <inheritdoc/>
+    Visual ISelectableText.Host => this;
+
+    /// <inheritdoc/>
+    RectF64 ISelectableText.Place => RectF64.FromSize(0, 0, Bind.Size.Peek().Width, Bind.Size.Peek().Height);
+
+    /// <inheritdoc/>
+    void ITextRegion.AddTexts(TextOrder order)
+    {
+        if (Shown is not null)
+        {
+            order.Add(this);
+        }
+    }
+
+    /// <inheritdoc/>
+    bool ITextRegion.TakesPointerOf(Visual visual) => true;
+
     /// <summary>
     /// Gets or sets whether the user can select the text with the pointer, and copy it with the keys of the system or a menu. The keyboard does not stop at such a text.
     /// </summary>
     public bool IsSelectable
     {
-        get => _selection is not null;
+        get => Selection?.Own is not null;
         set
         {
             VerifyAccess();
-            if (value && _selection is null)
-            {
-                // With a cursor, the pointer finds the text.
-                _selection = new TextSelection(this);
-                Cursor = CursorShape.Text;
-                ContextRequested += s_openMenu;
-            }
-            else if (!value && _selection is { } selection)
-            {
-                selection.End();
-                _selection = null;
-                Cursor = null;
-                ContextRequested -= s_openMenu;
-                if (IsFocused)
-                {
-                    Window!.SetFocus(null);
-                }
-            }
+            TextSelector.SetSelectable(this, value);
         }
     }
 
     /// <summary>Gets whether a part of the text is not shown. A function that reads it runs again when it changes, such as one for a tooltip.</summary>
     public bool IsTrimmed => Shown is { IsTrimmed: true };
 
-    /// <summary>Gets what the user has selected, or <see langword="null"/> when nobody can select.</summary>
-    internal TextSelection? Selection => _selection;
+    /// <summary>Gets what the user has selected, or <see langword="null"/> when nobody can select or has done so.</summary>
+    /// <remarks>An area looks here whether the text selects alone, and then selects in it.</remarks>
+    [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
+    internal partial SelectedText? Selection { get; set; }
 
     /// <inheritdoc/>
-    protected internal override bool IsFocusable => _selection is not null;
+    SelectedText? ISelectableText.Selection
+    {
+        get => Selection;
+        set => Selection = value;
+    }
+
+    /// <inheritdoc/>
+    TextLines? ISelectableText.Shown => Shown;
+
+    /// <inheritdoc/>
+    protected internal override bool IsFocusable => Selection?.Own is not null;
 
     /// <inheritdoc/>
     internal override bool IsFocusStop => false;
@@ -170,8 +174,8 @@ public sealed partial class TextBlock : Visual
         // this style was there from before. The function of the text runs only then a second time.
         var style = GetStyle(context.TextKind, context.Sizes);
         var width = context.Bounds.Width;
-        var lines = _lines is { } newest && newest.Style == style ? GetLines(newest, width) : ReadLines(style, width);
-        Layout = new ShownText(lines, lines.Version, GetSide(IsRightToLeft));
+        var lines = _lines.Newest is { } newest && newest.Style == style ? _lines.Get(Window!.Application!, newest, GetLook(style), GetRoom(width)) : ReadLines(style, width);
+        Layout = new ShownText(lines, lines.Version, TextSides.Get(TextAlign, IsRightToLeft));
     }
 
     /// <inheritdoc/>
@@ -180,7 +184,7 @@ public sealed partial class TextBlock : Visual
         if (Shown is { } lines)
         {
             var position = new PointF64(GetLeft(lines), 0);
-            _selection?.Draw(context, lines, position);
+            Selection?.Draw(context, lines, position);
             lines.Draw(context, position, Color);
         }
     }
@@ -193,49 +197,32 @@ public sealed partial class TextBlock : Visual
     }
 
     /// <inheritdoc/>
-    protected internal override void OnPointerPressed(ref PointerEvent e) => _selection?.Press(ref e);
+    protected internal override void OnPointerPressed(ref PointerEvent e) => Selection?.Own?.Press(ref e);
 
     /// <inheritdoc/>
-    protected internal override void OnPointerMoved(ref PointerEvent e) => _selection?.Move(ref e);
+    protected internal override void OnPointerMoved(ref PointerEvent e) => Selection?.Own?.Move(ref e);
 
     /// <inheritdoc/>
-    protected internal override void OnPointerReleased(ref PointerEvent e) => _selection?.Release(ref e);
+    protected internal override void OnPointerReleased(ref PointerEvent e) => Selection?.Own?.Release(ref e);
 
     /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => _selection?.Cancel();
+    protected internal override void OnPointerCanceled() => Selection?.Own?.Cancel();
 
     /// <inheritdoc/>
-    protected internal override void OnFocusLost() => _selection?.LoseFocus();
+    protected internal override void OnKeyDown(ref KeyEvent e) => Selection?.Own?.KeyDown(ref e);
 
     /// <inheritdoc/>
-    protected override void OnDetached() => _selection?.End();
+    protected internal override void OnFocusLost() => Selection?.Own?.LoseFocus();
 
-    internal override void OnFocusGot() => _selection?.GetFocus();
+    /// <inheritdoc/>
+    protected override void OnDetached() => Selection?.Leave();
 
-    /// <summary>Shows the menu of the text, except when the app has a handler of its own here.</summary>
-    private static void OpenMenu(object? sender, ContextRequestedEventArgs e)
-    {
-        var text = (TextBlock)sender!;
-        if (ReferenceEquals(text.Input!.Find(ContextRequestedEvent), s_openMenu))
-        {
-            text._selection?.OpenMenu(e);
-        }
-    }
+    internal override void OnFocusGot() => Selection?.Own?.GetFocus();
 
-    /// <summary>Gets where the lines start, from the left edge.</summary>
-    internal double GetLeft(TextLines lines)
-    {
-        var side = Layout.Side;
-        if (side == TextSide.Left || lines.Lines is not [var line, ..])
-        {
-            return 0;
-        }
+    /// <inheritdoc/>
+    double ISelectableText.GetLeft(TextLines lines) => GetLeft(lines);
 
-        // Several lines meet at their side already, so all of them move by the same. What is wider than its place goes on at the end of the line.
-        var room = Size.Width - line.Width;
-        var left = room < 0 ? (IsRightToLeft ? room : 0) : side == TextSide.Center ? room / 2 : room;
-        return left - line.Left;
-    }
+    internal double GetLeft(TextLines lines) => TextSides.GetLeft(lines, Layout.Side, Size.Width, IsRightToLeft);
 
     private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes)
     {
@@ -257,124 +244,15 @@ public sealed partial class TextBlock : Visual
         }
     }
 
-    /// <summary>Gets the lines of a text that others have already, for another width.</summary>
-    private TextLines GetLines(TextLines same, double maxWidth)
-    {
-        // New lines can use the memory of the old ones, where the text is.
-        var text = same.Text;
-        using var copy = new PooledBuffer<char>(text.Length);
-        text.CopyTo(copy.Span);
-        return GetLines(copy.Span[..text.Length], same.Style, maxWidth);
-    }
+    private TextLines GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth) => _lines.Get(Window!.Application!, text, GetLook(style), GetRoom(maxWidth));
 
-    private TextLines GetLines(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
-    {
-        // A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.
-        maxWidth += RoundingTolerance / Window!.Scale;
+    /// <summary>A size ends on a pixel, and there a text can lose the last bits of its width. It must not get a second line for this.</summary>
+    private double GetRoom(double maxWidth) => maxWidth + (RoundingTolerance / Window!.Scale);
 
+    private TextLook GetLook(in ThemeText style) => new(style)
+    {
         // The side is only read when the text gets its place, which measures nothing again.
-        var look = new TextLook(style)
-        {
-            Rules = new TextRules { Side = GetSide(Bind.IsRightToLeft.Peek()), Wrapping = Wrapping, MaxLines = Math.Max(0, MaxLines), Trimming = Trimming },
-            Spans = Spans,
-        };
-        for (TextLines? before = null, lines = _lines; lines is not null; (before, lines) = (lines, lines.Next))
-        {
-            if (lines.AreFor(text, look, maxWidth))
-            {
-                MakeNewest(lines, before);
-                return lines;
-            }
-        }
-
-        if (_lines is { } newest && !newest.Has(text) && _changes < ChangesOfALiveText)
-        {
-            _changes++;
-        }
-
-        var application = Window.Application!;
-        var free = TakeFree(text);
-        if (free is null || application.Changes is not null)
-        {
-            // The change log tells also the text from before, so its lines have to stay as they are.
-            free = new TextLines(isReusable: _changes == ChangesOfALiveText);
-        }
-
-        free.Fill(application.Texts, text, look, maxWidth, ++_version);
-        (free.Next, _lines) = (_lines, free);
-        return free;
-    }
-
-    private TextSide GetSide(bool isRightToLeft) => TextAlign switch
-    {
-        TextAlign.Center => TextSide.Center,
-        TextAlign.End => isRightToLeft ? TextSide.Left : TextSide.Right,
-        _ => isRightToLeft ? TextSide.Right : TextSide.Left,
+        Rules = new TextRules { Side = TextSides.Get(TextAlign, Bind.IsRightToLeft.Peek()), Wrapping = Wrapping, MaxLines = Math.Max(0, MaxLines), Trimming = Trimming },
+        Spans = Spans,
     };
-
-    /// <summary>Takes lines out of the list whose memory a text can use, and those that nobody needs any more.</summary>
-    private TextLines? TakeFree(ReadOnlySpan<char> text)
-    {
-        TextLines? best = null, beforeBest = null, before = null;
-        var count = 0;
-        for (var lines = _lines; lines is not null; lines = lines.Next)
-        {
-            count++;
-            var isOld = !lines.Has(text);
-            if (isOld && !lines.IsReusable)
-            {
-                // Nobody asks for this text again.
-                Remove(lines, before);
-                count--;
-                continue;
-            }
-
-            if (isOld && best is null)
-            {
-                (best, beforeBest) = (lines, before);
-            }
-
-            before = lines;
-        }
-
-        if (best is not null)
-        {
-            Remove(best, beforeBest);
-        }
-        else if (count == MaxQuestions)
-        {
-            // All have the text of now, for more widths than anybody asks for. The last one was not used for the longest time.
-            TextLines last = _lines!, beforeLast = null!;
-            while (last.Next is { } next)
-            {
-                (beforeLast, last) = (last, next);
-            }
-
-            Remove(last, beforeLast);
-            best = last.IsReusable ? last : null;
-        }
-
-        return best;
-    }
-
-    private void MakeNewest(TextLines lines, TextLines? before)
-    {
-        if (before is not null)
-        {
-            Remove(lines, before);
-            (lines.Next, _lines) = (_lines, lines);
-        }
-    }
-
-    private void Remove(TextLines lines, TextLines? before)
-    {
-        if (before is null)
-        {
-            _lines = lines.Next;
-        }
-        else
-        {
-            before.Next = lines.Next;
-        }
-    }
 }

@@ -20,7 +20,7 @@ internal readonly record struct ShownText(TextLines? Lines, int Version, TextSid
 /// A text that stays has a <see cref="TextLayout"/>, which a renderer draws faster. One that changes has a <see cref="ReusableTextLayout"/>, whose memory is
 /// used again for the next text.
 /// </remarks>
-internal sealed class TextLines
+internal sealed class TextLines : IWordSource
 {
     private readonly ReusableTextLayout? _reusable;
     private TextLayout? _layout;
@@ -169,6 +169,45 @@ internal sealed class TextLines
     /// <summary>Finds the place in <see cref="LaidOutText"/> at a point.</summary>
     public TextHit HitTest(PointF64 point) => _reusable?.HitTest(point) ?? _layout!.HitTest(point);
 
+    /// <inheritdoc/>
+    TextRange IWordSource.GetWord(int index) => GetWholeWord(GetLaidOutIndex(index));
+
+    /// <summary>Gets the line of a place of <see cref="Text"/>. A place between two lines is in the second one.</summary>
+    public int GetLineIndex(int index)
+    {
+        var lines = Lines;
+        var place = GetLaidOutIndex(index);
+        var (first, end) = (0, lines.Length);
+        while (end - first > 1)
+        {
+            var middle = (first + end) / 2;
+            (first, end) = lines[middle].Range.Start <= place ? (middle, end) : (first, middle);
+        }
+
+        return first;
+    }
+
+    /// <summary>Gets the line at a distance from the top. Above and below the text it is the first and the last one.</summary>
+    public int FindLine(double y)
+    {
+        var lines = Lines;
+        var (first, end) = (0, lines.Length);
+        while (end - first > 1)
+        {
+            var middle = (first + end) / 2;
+            (first, end) = lines[middle].Top <= y ? (middle, end) : (first, middle);
+        }
+
+        return first;
+    }
+
+    /// <summary>Gets the caret at a place of <see cref="Text"/>.</summary>
+    public RectF64 GetCaret(int index)
+    {
+        var position = new TextPosition(GetLaidOutIndex(index));
+        return _reusable?.GetCaret(position) ?? _layout!.GetCaret(position);
+    }
+
     /// <summary>Gets the word in <see cref="Text"/> at a place in <see cref="LaidOutText"/>. An ellipsis in the middle can hide a part of it.</summary>
     public TextRange GetWholeWord(int index)
     {
@@ -202,6 +241,10 @@ internal sealed class TextLines
 
     /// <summary>Gets the place in <see cref="Text"/> of one in <see cref="LaidOutText"/>.</summary>
     public int GetWholeIndex(int index) => _wholeLength < 0 || index <= _hidden.Start ? index : index - TextService.Ellipsis.Length + _hidden.Length;
+
+    /// <summary>Gets the place in <see cref="LaidOutText"/> of one in <see cref="Text"/>. For what is hidden it is the ellipsis.</summary>
+    private int GetLaidOutIndex(int index)
+        => _wholeLength < 0 || index <= _hidden.Start ? index : index < _hidden.End ? _hidden.Start : index - _hidden.Length + TextService.Ellipsis.Length;
 
     /// <summary>Gets the start of the character in which a place of <see cref="Text"/> is. A place beyond the end is the end.</summary>
     public int FindCharacterStart(int index)
@@ -271,7 +314,7 @@ internal sealed class TextLines
     }
 
     /// <summary>Gets where a part of <see cref="LaidOutText"/> stands. A line that changes its direction has several areas.</summary>
-    private PooledBuffer<RectF64> GetAreas(TextRange range, out int count)
+    internal PooledBuffer<RectF64> GetAreas(TextRange range, out int count)
     {
         var areas = new PooledBuffer<RectF64>(16);
         count = GetAreas(range, areas.Span);
@@ -303,12 +346,13 @@ internal sealed class TextLines
     /// <param name="context">What draws them.</param>
     /// <param name="position">The upper left corner.</param>
     /// <param name="color">The color of what has no color of its own.</param>
-    public void Draw(Rendering.DrawContext context, PointF64 position, ThemeColor color)
+    /// <param name="isPlain">Whether all of it has this color.</param>
+    public void Draw(Rendering.DrawContext context, PointF64 position, ThemeColor color, bool isPlain = false)
     {
         if (_hasColors && _colors is { } colors)
         {
             var place = context.PlaceText(Lines, position);
-            colors.Begin(context.Recorder, context.Theme, color.IsInherited ? context.Ink : color);
+            colors.Begin(context.Recorder, context.Theme, color.IsInherited ? context.Ink : color, isPlain);
             if (_reusable is not null)
             {
                 _reusable.Draw(colors, place);

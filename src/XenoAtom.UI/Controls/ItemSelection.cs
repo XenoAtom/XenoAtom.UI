@@ -142,6 +142,18 @@ public sealed class ItemSelection<TKey>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public bool Remove(TKey key) => Change(Put(key, isSelected: false));
 
+    /// <summary>Does not select some items any more. This is one change.</summary>
+    internal void Remove(IEnumerable<TKey> keys)
+    {
+        var hasChanged = false;
+        foreach (var key in keys)
+        {
+            hasChanged |= Put(key, isSelected: false);
+        }
+
+        Change(hasChanged);
+    }
+
     /// <summary>Selects one item and no other one.</summary>
     /// <param name="key">The key of the item.</param>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>

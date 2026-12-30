@@ -49,7 +49,7 @@ public sealed partial class Button : Pressable
         }
         else
         {
-            Content = new HStack(icon.IsVisible(() => command.Icon is not null), new TextBlock().Text(() => command.Text)) { Spacing = 6 };
+            Content = CreateContent(command, icon);
         }
 
         this.IsEnabled(() => command.IsEnabled);
@@ -113,6 +113,9 @@ public sealed partial class Button : Pressable
         ArgumentNullException.ThrowIfNull(command);
         return command.Bind.Icon.Peek() is null ? throw new ArgumentException($"The command \"{command}\" has no icon.", nameof(command)) : new Button(command, isIconOnly: true);
     }
+
+    /// <summary>Makes what is on a button for a command: its icon, when it has one, and its text.</summary>
+    internal static HStack CreateContent(Command command, Icon icon) => new(icon.IsVisible(() => command.Icon is not null), new TextBlock().Text(() => command.Text)) { Spacing = 6 };
 
     /// <summary>Gets or sets whether a press leaves the keyboard where it is, because the button is in a bar and acts on what somebody works with.</summary>
     internal bool IsTool { get; set; }

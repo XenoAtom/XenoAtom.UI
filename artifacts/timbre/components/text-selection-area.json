@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "id": "text-selection-area",
+  "name": "Text selection area",
+  "category": "Show",
+  "description": "Lets somebody select over several texts. It has no look of its own, and is as large as what is in it. With the keyboard it has the ring. The selection has the color of the accent while the keyboard is here, and lies only behind letters: not in the gap between two texts, and not behind what is left out, such as line numbers.",
+  "states": [
+    "normal",
+    "focus",
+    "selected"
+  ],
+  "variants": [
+    {
+      "id": "selected",
+      "label": "Selected over several texts",
+      "root": {
+        "tag": "div",
+        "className": "area is-focus",
+        "children": [
+          {
+            "tag": "p",
+            "children": [
+              {
+                "tag": "span",
+                "text": "The first line "
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "ends here."
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cells",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "Bass"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "80 Hz"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cells",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "Treble"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "8 kHz"
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "And the selection"
+              },
+              {
+                "tag": "span",
+                "text": " goes on."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "left-out",
+      "label": "With a part that is left out",
+      "root": {
+        "tag": "div",
+        "className": "area",
+        "children": [
+          {
+            "tag": "div",
+            "className": "cells",
+            "children": [
+              {
+                "tag": "span",
+                "className": "faint",
+                "text": "1"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "dotnet restore"
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "cells",
+            "children": [
+              {
+                "tag": "span",
+                "className": "faint",
+                "text": "2"
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "dotnet build"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .area{display:flex;flex-direction:column;gap:var(--ds-space-xs);max-width:320px;} .area.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:2px;border-radius:2px;} .cells{display:grid;grid-template-columns:72px 1fr;justify-items:start;} .chosen{background:var(--ds-color-accent-soft);} .faint{color:var(--ds-color-ink-faint);}"
+}

@@ -120,6 +120,12 @@ internal static class SnapshotWriter
             text.Append(CultureInfo.InvariantCulture, $", {position.Index + 1L} of {position.Count}");
         }
 
+        if (node.Level is { } level)
+        {
+            // As a person counts and a screen reader says it.
+            text.Append(CultureInfo.InvariantCulture, $", level {level + 1L}");
+        }
+
         if (node.ItemCount is { } count)
         {
             text.Append(CultureInfo.InvariantCulture, $", {count} items");

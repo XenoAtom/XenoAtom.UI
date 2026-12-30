@@ -56,6 +56,69 @@ internal static class ShowPages
             Sample = ("LampSample.cs", LampSample.Create),
             Doc = Doc,
         },
+        new("Paragraph", Group, Icons.Text, "A text to read whose parts have different looks: strong, struck, code, a color, a link. All of it wraps as one text.")
+        {
+            Stage = static () =>
+            {
+                var paragraph = new Paragraph(
+                    "Install the ",
+                    new TextRun("SDK") { IsStrong = true },
+                    " and run ",
+                    new TextRun("dotnet build") { IsCode = true },
+                    " once. The ",
+                    new TextRun("guide") { Link = new Uri("https://xenoatom.github.io") },
+                    " says what to do when it ",
+                    new TextRun("fails") { Color = ThemeColor.Fault },
+                    ".")
+                {
+                    Width = 260,
+                    IsSelectable = true,
+                };
+                return new Stage(
+                    paragraph,
+                    Knob.Choice("Kind", paragraph.Bind.Kind),
+                    Knob.Choice("TextAlign", paragraph.Bind.TextAlign),
+                    Knob.Number("Width", paragraph.Bind.Width, 120, 360),
+                    Knob.Switch("IsEnabled", paragraph.Bind.IsEnabled));
+            },
+            Sample = ("ParagraphSample.cs", ParagraphSample.Create),
+            Keys = [("Tab", "Goes from link to link, and to a text that can be selected"), ("Enter, Space", "Opens the link"), ("Shift+arrows", "Selects"), ("Shift+Home, End", "Selects to the start or the end of the line"), ("Esc", "Selects nothing")],
+            Doc = "doc/text.md",
+        },
+        new("Text selection area", Group, Icons.Text, "Lets the user select from any text in it to any other, as in a browser, and copy them.")
+        {
+            Stage = static () =>
+            {
+                var numbers = new VStack(new TextBlock("1"), new TextBlock("2")).SelectsText(false);
+                var lines = new VStack(new TextBlock("dotnet restore"), new TextBlock("dotnet build"));
+                var area = new TextSelectionArea(new VStack(
+                    new Paragraph("Run both lines. The ", new TextRun("guide") { Link = new Uri("https://xenoatom.github.io") }, " says what they do."),
+                    new HStack(numbers, lines) { Spacing = 12 }) { Spacing = 8 }) { Width = 260 };
+                return new Stage(
+                    area,
+                    Knob.Number("Width", area.Bind.Width, 160, 360),
+                    Knob.Switch("IsEnabled", area.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Cells of a grid", "A tab stands between the texts of a row, so the copy fits into a spreadsheet.", static () => new TextSelectionArea(
+                    new Grid { ColumnSpacing = 16, RowSpacing = 4 }
+                        .Columns(Track.Auto, Track.Auto)
+                        .Cell(0, 0, new TextBlock("Bass"))
+                        .Cell(0, 1, new TextBlock("80 Hz"))
+                        .Cell(1, 0, new TextBlock("Treble"))
+                        .Cell(1, 1, new TextBlock("8 kHz")))),
+                new("What uses the pointer keeps it", "The label of the button is not selected, and the text in the field alone.", static () => new TextSelectionArea(
+                    new VStack(
+                        new TextBlock("Before the button"),
+                        new Button("Try it"),
+                        new TextBox { Text = "A field", Name = "Name" },
+                        new TextBlock("After the field")) { Spacing = 8, Width = 200 })),
+            ],
+            Sample = ("TextSelectionAreaSample.cs", TextSelectionAreaSample.Create),
+            Keys = [("Tab", "Goes to the area, and to the links in it"), ("Shift+arrows", "Selects, from text to text"), ("Shift+Page up, Page down", "Selects by pages"), ("Esc", "Selects nothing")],
+            Doc = "doc/text.md",
+        },
         new("Key cap", Group, Icons.Keyboard, "Keys as a person finds them on the keyboard. A Mac shows signs, and the others words.")
         {
             Stage = static () => new Stage(new KeyCap(KeyGesture.Primary(Key.F, KeyModifiers.Alt))),

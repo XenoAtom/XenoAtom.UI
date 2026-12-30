@@ -36,6 +36,9 @@ switch (args)
     case ["lists", "pixels"]:
         Lists.RunPixels();
         return;
+    case ["trees"]:
+        Trees.Run();
+        return;
 }
 
 Memory.Run();
