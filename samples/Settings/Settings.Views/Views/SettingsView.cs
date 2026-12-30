@@ -59,7 +59,11 @@ public sealed partial class SettingsView : Component
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         _search = CreateSearch(_filter);
-        SaveCommand = CreateCommand(Icons.Save, static words => words.Save, SaveAsync, () => Page is { SavesAtOnce: false, IsChanged: true, IsSaving: false }, KeyGesture.Primary(Key.S));
+        SaveCommand = CreateCommand(Icons.Save, static words => words.Save, () =>
+        {
+            Save(Page);
+            return Task.CompletedTask;
+        }, () => Page is { IsChanged: true } and ({ IsSaving: false } or { Progress: SaveProgress.NeedsConfirmation }), KeyGesture.Primary(Key.S));
         UndoCommand = CreateCommand(Icons.Undo, static words => words.Undo, () => StepAsync(isUndo: true), () => session.NextUndo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z));
         RedoCommand = CreateCommand(Icons.Redo, static words => words.Redo, () => StepAsync(isUndo: false), () => session.NextRedo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z, KeyModifiers.Shift));
         FindCommand = CreateCommand(Icons.Search, static words => words.FindSetting, () =>
@@ -237,7 +241,18 @@ public sealed partial class SettingsView : Component
         }
     }
 
-    private Task SaveAsync() => Page?.SaveAsync() ?? Task.CompletedTask;
+    private void Save(GroupEditor? page)
+    {
+        if (page is { Progress: SaveProgress.NeedsConfirmation })
+        {
+            // The old values come back soon, and with Tab the way to the question can be long.
+            _pages.GetValueOrDefault(page)?.FocusQuestion();
+            return;
+        }
+
+        // The command does not wait for the end, or its key would not lead to the question. The group knows by itself whether it saves.
+        _ = page?.SaveAsync();
+    }
 
     private async Task StepAsync(bool isUndo)
     {
@@ -272,7 +287,14 @@ public sealed partial class SettingsView : Component
     private void OnNoticeGiven(GroupEditor group, string text)
     {
         Window?.Announce(text, isUrgent: true);
-        _pages.GetValueOrDefault(group)?.ShowMessages();
+        var page = _pages.GetValueOrDefault(group);
+        page?.ShowMessages();
+
+        // Save cannot be used while the question is asked, so nobody needs the keyboard there. A field keeps it, because somebody can be writing.
+        if (group == Page && group.Progress == SaveProgress.NeedsConfirmation && Window?.FocusedVisual is { IsEffectivelyEnabled: false })
+        {
+            page?.FocusQuestion();
+        }
     }
 
     /// <summary>The search, and below it the pages or what the search has found.</summary>

@@ -532,14 +532,15 @@ public sealed partial class GroupEditor : IDisposable
                         break;
                     case SaveStage.NeedsConfirmation:
                         _confirmId = request.Id;
-                        IsAnswerRejected &= Progress == SaveProgress.NeedsConfirmation;
-                        if (Progress != SaveProgress.NeedsConfirmation)
+                        var isNew = Progress != SaveProgress.NeedsConfirmation;
+                        IsAnswerRejected &= !isNew;
+                        SecondsLeft = (int)Math.Ceiling(step.Left.TotalSeconds / SecondsStep) * SecondsStep;
+                        Progress = SaveProgress.NeedsConfirmation;
+                        if (isNew)
                         {
                             _session.Tell(this, $"{Words.TrialQuestion} {Words.KeepSettings}");
                         }
 
-                        SecondsLeft = (int)Math.Ceiling(step.Left.TotalSeconds / SecondsStep) * SecondsStep;
-                        Progress = SaveProgress.NeedsConfirmation;
                         break;
                     case SaveStage.Saved:
                         // The next change, and undo, are made on what this one has left.
