@@ -18,9 +18,11 @@ public partial class Window
     internal Func<UILoop, WindowView, MotionClock, PointerFilter>? CreateScrollInput { get; set; }
 
     /// <summary>The content of a scroll viewer goes somewhere else.</summary>
-    internal void OnScrolled()
+    internal void OnScrolled(Visual viewer)
     {
-        if (_layers.Count > 0)
+        // The window thread keeps the wheel for itself, so this is how the window hears of it.
+        _hasScrolledTooltip |= IsTooltipIn(viewer);
+        if (_layers.Count > 0 || _hasScrolledTooltip)
         {
             _hasScrolled = true;
             Application?.Loop.RequestFrame();

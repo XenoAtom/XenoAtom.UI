@@ -169,17 +169,24 @@ public partial class Window
         return count;
     }
 
-    /// <summary>Closes the layers whose anchor the user has scrolled away.</summary>
+    /// <summary>Closes the layers whose anchor the user has scrolled away, and the hint of what has moved under the mouse.</summary>
     /// <returns>Whether there was one.</returns>
     private bool CloseScrolledLayers()
     {
-        var isClosed = false;
         if (!_hasScrolled)
         {
             return false;
         }
 
         _hasScrolled = false;
+        var count = _layers.Count;
+        if (_hasScrolledTooltip)
+        {
+            _hasScrolledTooltip = false;
+            HideTooltip();
+        }
+
+        var isClosed = _layers.Count != count;
         while (_layers.FindLast(IsScrolledAway) is { } layer)
         {
             layer.Close(CloseReason.Dismissed);

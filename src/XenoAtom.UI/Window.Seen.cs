@@ -26,6 +26,7 @@ public partial class Window
     public SeenWatch WatchSeen()
     {
         VerifyAccess();
+        HideTooltip();
         var watch = new SeenWatch(this);
         (_watches ??= []).Add(watch);
         _getContent ??= GetContent;
