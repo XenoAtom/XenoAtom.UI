@@ -46,7 +46,7 @@ public sealed partial class MenuBarItem : Control
     [Bindable]
     public partial char? Letter { get; set; }
 
-    /// <summary>Gets the menu.</summary>
+    /// <summary>Gets the menu. While the bar is <see cref="MenuBar.IsInSystemMenu"/>, the system opens it, and the app cannot open it somewhere else.</summary>
     public Menu Menu { get; }
 
     /// <summary>Gets whether the menu is open.</summary>
@@ -86,6 +86,16 @@ public sealed partial class MenuBarItem : Control
     /// <summary>Gets the bar in which it is, or <see langword="null"/>.</summary>
     [Bindable]
     internal partial MenuBar? Bar { get; private set; }
+
+    /// <summary>Takes <see cref="Menu"/> into the tree, so that what makes items in it runs. This is for a menu that the system shows, which never opens here.</summary>
+    internal void HoldMenu()
+    {
+        using var untracked = Reactive.Run.Untracked();
+        if (Menu.Parent is null)
+        {
+            AddChild(Menu);
+        }
+    }
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;

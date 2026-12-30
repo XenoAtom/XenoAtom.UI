@@ -60,6 +60,11 @@ public sealed class ExploreControlsTests
             new MenuSeparator(),
             new MenuItem(new Command("Off", static () => { }) { CanExecute = static () => false }));
         menuOwner.Click(() => menu.Open(menuOwner));
+        var menuBar = new MenuBar(
+            new MenuBarItem("File", new MenuItem(toggle), new MenuItem("Recent", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value))), new MenuSeparator(), new MenuItem("Add", () => count.Value++)),
+            new MenuBarItem("Edit", new MenuItem("Remove", () => count.Value--)).IsVisible(() => count.Value % 3 != 2),
+            new MenuBarItem("Off", new MenuItem("Never", static () => { })).IsEnabled(() => isOpen.Value),
+            new MenuBarItem("", new MenuItem("Ask", () => _ = new Dialog("Really?", "It cannot be undone.").ShowAsync(owner))).Text(() => $"View {count.Value}"));
         var ask = new Button("Ask");
         ask.Click(async () => log.Text = $"{(await new Dialog("Really?", "It cannot be undone.").ShowAsync(ask))?.GetType().Name}");
         var window = new Window("Everything")
@@ -70,6 +75,7 @@ public sealed class ExploreControlsTests
             // In less room, a popup and a dialog in the window have to cut something off.
             MinSize = new SizeF64(300, 240),
             Content = new ScrollViewer(new VStack(
+                new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),

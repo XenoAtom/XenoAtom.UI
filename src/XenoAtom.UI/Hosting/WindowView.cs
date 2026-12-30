@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Accessibility;
@@ -340,6 +341,17 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         windows.Post(_applyText ??= ApplyTextInput);
+    }
+
+    /// <summary>Called on the UI thread, for the menus that the system shows.</summary>
+    public void SetMenu(ImmutableArray<SystemMenuItem> menus) => windows.Post(() => _platformWindow?.SetMenu(menus));
+
+    public void MenuChosen(SystemMenuItem item)
+    {
+        if (item.Chosen is { } chosen)
+        {
+            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Action = chosen });
+        }
     }
 
     /// <summary>Called on the UI thread.</summary>

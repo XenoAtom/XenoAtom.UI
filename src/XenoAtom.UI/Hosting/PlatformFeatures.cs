@@ -49,4 +49,7 @@ public enum PlatformFeatures
     /// Linux. Then the window draws a thin line at its edges, or nobody would see where it ends.
     /// </summary>
     PlainEdges = 1024,
+
+    /// <summary>The system shows the menus of a <see cref="Controls.MenuBar"/> itself, see <see cref="IPlatformWindow.SetMenu"/>, as macOS does at the top of the screen.</summary>
+    SystemMenu = 2048,
 }

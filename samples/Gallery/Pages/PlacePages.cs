@@ -104,6 +104,22 @@ internal static class PlacePages
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),
             Doc = "doc/window-systems.md",
         },
+        new("Menu bar", Group, Icons.Menu, "The menus of an app beside each other. On macOS they are in the menu bar of the system.")
+        {
+            Stage = static () =>
+            {
+                var bar = new MenuBar(
+                    new MenuBarItem("File", new MenuItem("New", static () => { }), new MenuItem("Open…", static () => { }), new MenuSeparator(), new MenuItem("Quit", static () => { })),
+                    new MenuBarItem("Edit", new MenuItem("Undo", static () => { }), new MenuItem("Redo", static () => { })),
+                    new MenuBarItem("View", new MenuItem("Zoom", new MenuItem("Larger", static () => { }), new MenuItem("Smaller", static () => { }))),
+                    new MenuBarItem("Help", new MenuItem("About", static () => { }))) { UsesSystemMenu = false };
+                var place = new HStack(bar) { Width = 280 };
+                return new Stage(place, Knob.Number("Width", place.Bind.Width, 60, 360), Knob.Switch("IsEnabled", bar.Bind.IsEnabled));
+            },
+            Sample = ("MenuBarSample.cs", MenuBarSample.Create),
+            Keys = [("F10, Alt", "Goes to the bar and back"), ("Alt + letter", "Opens a menu"), ("Left, Right", "Goes to the menu beside it"), ("Down, Enter", "Opens the menu"), ("Esc", "Closes the menu, then goes back")],
+            Doc = "doc/popups.md",
+        },
         new("Scroll area", Group, Icons.Swap, "Shows a part of something larger. It follows the wheel, the finger and the keys, and the bar says where you are.")
         {
             Examples =

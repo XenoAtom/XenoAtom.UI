@@ -16,7 +16,7 @@ public class TimbreMenuBar : ControlRenderer<MenuBar>
     public override SizeHints Measure(MenuBar control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return context.Content(control, GetPadding(control), TextKind.Body);
+        return control.IsInSystemMenu ? default : context.Content(control, GetPadding(control), TextKind.Body);
     }
 
     /// <inheritdoc/>
@@ -30,6 +30,11 @@ public class TimbreMenuBar : ControlRenderer<MenuBar>
     public override void Render(MenuBar control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
+        if (control.IsInSystemMenu)
+        {
+            return;
+        }
+
         if (!control.IsInTitleBar)
         {
             DrawFace(control, context);

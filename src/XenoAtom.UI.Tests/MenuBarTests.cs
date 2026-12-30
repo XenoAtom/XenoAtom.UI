@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -282,6 +283,29 @@ public sealed class MenuBarTests
         Assert.IsNull(GetOpen());
         Assert.IsTrue(_box.IsFocused);
     }
+
+    [TestMethod]
+    public void Bar_KeepsTheContract() => ControlContract.Verify(static () => new MenuBar(new MenuBarItem("File", new MenuItem("New", static () => { }))),
+        new ContractOptions().Skip(ContractCheck.Allocations, "A press opens a menu, and the visuals of its layer are new."));
+
+    [TestMethod]
+    public void Bar_LooksLikeTimbre() => StateSheet.Capture(
+        static () => new MenuBar(new MenuBarItem("File", new MenuItem("New", static () => { })), new MenuBarItem("Edit"), new MenuBarItem("Off") { IsEnabled = false }, new MenuBarItem("Help")),
+        new StateSheetOptions
+        {
+            Scale = 1,
+            Skins = [Skin.Default, new DraftSkin()],
+            States =
+            [
+                ControlState.Normal,
+                new("Hovered", static (app, _) => app.MovePointer(app.Find(Role.MenuItem, "Edit").Bounds.Center)),
+                new("With the keyboard", static (app, _) => app.PressKey(Key.F10)),
+                new("Open", static (app, _) => app.Find(Role.MenuItem, "File").Click()),
+                ControlState.Disabled,
+                new("Narrow", static (_, control) => control.As<MenuBar>().Visual.Width = 120),
+                new("From right to left", static (app, _) => app.Window.FlowDirection = FlowDirection.RightToLeft),
+            ],
+        }).Verify();
 
     private static PointF64 GetCenter(Visual visual)
     {

@@ -4,7 +4,9 @@
 
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -19,6 +21,9 @@ namespace XenoAtom.UI.Controls;
 /// <para>
 /// F10 or Alt alone gives it the keyboard, and Alt with a letter opens a menu. Then the arrows go from one menu to the next. A command runs for the visual that had the
 /// keyboard before, which has it again. When the bar is too narrow, the last menus are in one at its end.
+/// </para>
+/// <para>
+/// On macOS the menus are in the menu bar of the system while the user works with the window, and the bar itself is not there, see <see cref="UsesSystemMenu"/>.
 /// </para>
 /// </remarks>
 public sealed partial class MenuBar : Control, IMenuHost
@@ -36,6 +41,8 @@ public sealed partial class MenuBar : Control, IMenuHost
     // Alt is down, and whether nothing else has happened since.
     private bool _isAltDown;
     private bool _isAltAlone;
+
+    private SystemMenuRun? _systemMenu;
 
     /// <summary>Initializes a new instance of the <see cref="MenuBar"/> class.</summary>
     /// <param name="items">The menus.</param>
@@ -58,6 +65,17 @@ public sealed partial class MenuBar : Control, IMenuHost
     [Bindable]
     public partial bool IsInTitleBar { get; private set; }
 
+    /// <summary>
+    /// Gets or sets whether the menus go to the menu bar of the system, where there is one, as on macOS. It is <see langword="true"/> by default. Set it to
+    /// <see langword="false"/> for menus that belong to a part of a window. It counts when the bar comes into a window.
+    /// </summary>
+    [Bindable]
+    public partial bool UsesSystemMenu { get; set; } = true;
+
+    /// <summary>Gets whether the system shows the menus. Then the bar takes no room.</summary>
+    [Bindable(Kind = PropertyKind.Visibility)]
+    public partial bool IsInSystemMenu { get; private set; }
+
     /// <summary>Gets whether one of its menus is open.</summary>
     public bool IsOpen => _opened is not null;
 
@@ -70,6 +88,11 @@ public sealed partial class MenuBar : Control, IMenuHost
     /// <exception cref="ArgumentNullException"><paramref name="item"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException"><paramref name="item"/> is in a visual already.</exception>
     public void Add(MenuBarItem item) => _row.Add(item);
+
+    /// <summary>Gets the items, also those that have no room.</summary>
+    internal ReadOnlySpan<Visual> Items => _row.Items;
+
+    private protected override bool IsEmpty => IsInSystemMenu;
 
     private bool HasLetters => Window?.Application is { KeyboardStyle: not KeyboardStyle.Mac };
 
@@ -98,6 +121,13 @@ public sealed partial class MenuBar : Control, IMenuHost
             IsInTitleBar = visual is TitleBar;
         }
 
+        IsInSystemMenu = UsesSystemMenu && (window.Application!.Features & PlatformFeatures.SystemMenu) != 0;
+        if (IsInSystemMenu)
+        {
+            _systemMenu = new SystemMenuRun(this).Start();
+            return;
+        }
+
         // The window is the first to hear of a key and the last, so a control and a command come before the letters.
         window.PreviewKeyDown += OnPreviewKey;
         window.KeyDown += OnWindowKey;
@@ -110,6 +140,13 @@ public sealed partial class MenuBar : Control, IMenuHost
     protected override void OnDetached()
     {
         var window = Window!;
+        if (_systemMenu is { } systemMenu)
+        {
+            systemMenu.Dispose();
+            _systemMenu = null;
+            window.View?.SetMenu([]);
+        }
+
         window.PreviewKeyDown -= OnPreviewKey;
         window.KeyDown -= OnWindowKey;
         window.KeyUp -= OnWindowKeyUp;
@@ -168,6 +205,27 @@ public sealed partial class MenuBar : Control, IMenuHost
         if (hidden is not null && shown.Menu.IsOpen)
         {
             shown.Menu.OpenSubmenu(hidden.Menu, isByKey);
+        }
+    }
+
+    /// <summary>Runs the command of an item that the user has chosen in the menu of the system.</summary>
+    internal void UseFromSystem(MenuItem item)
+    {
+        // What the user saw can have changed meanwhile, and nobody goes past a dialog.
+        if (Window is not { Application: { } application } window || !ReferenceEquals(item.Window, window) || !item.IsVisible || !item.IsEffectivelyEnabled || !window.CanUse(this))
+        {
+            return;
+        }
+
+        var actedAt = window.PersonActedAt;
+        window.PersonActedAt = ApplicationInfo.GetTime(application.TimeProvider);
+        try
+        {
+            item.Command!.Run(window.FocusedVisual ?? this, isFromProgram: false);
+        }
+        finally
+        {
+            window.PersonActedAt = actedAt;
         }
     }
 
@@ -293,6 +351,9 @@ public sealed partial class MenuBar : Control, IMenuHost
         GoBack();
         return Window?.FocusedVisual;
     }
+
+    /// <inheritdoc/>
+    internal override bool ShowsChild(Visual child) => !IsInSystemMenu;
 
     private static bool IsAlt(in KeyEvent e) => e.PhysicalKey == PhysicalKey.AltLeft && (e.Modifiers & ~KeyModifiers.Alt) == 0;
 

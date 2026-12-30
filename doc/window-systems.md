@@ -182,6 +182,10 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
 
+### A menu bar of the system
+
+With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. It gives each key to the window too. When the system chooses an item because of its shortcut, the platform says nothing, or the command would run twice.
+
 ### Screen readers
 
 `UseScreenReaders` gives a platform an `IScreenReaderBridge`, before `Start`. A platform without it throws a `NotSupportedException`. The platform does four things with it:

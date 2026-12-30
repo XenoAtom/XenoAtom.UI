@@ -110,6 +110,16 @@ public sealed partial class MenuItem : Control
     [Bindable]
     public partial bool IsSubmenuOpen { get; internal set; }
 
+    /// <summary>Takes <see cref="Submenu"/> into the tree, so that what makes items in it runs. This is for a menu that the system shows, which never opens here.</summary>
+    internal void HoldSubmenu()
+    {
+        using var untracked = Reactive.Run.Untracked();
+        if (Submenu is { Parent: null } submenu)
+        {
+            AddChild(submenu);
+        }
+    }
+
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
 
