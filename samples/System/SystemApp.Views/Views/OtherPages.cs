@@ -30,7 +30,7 @@ internal static class OtherPages
                 EntryLook.CreateReading("Processor", () => Units.GetLoad(session.Snapshot?.Load ?? double.NaN), "%", "60 s"),
                 new Scope { Name = "Processor", Maximum = 100, Unit = "%", Format = "0.0", History = session.Loads, Height = 120 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
             new VStack(
-                EntryLook.CreateReading("Memory", () => session.Snapshot is { } now ? Units.GetSize(now.MemoryUsed).Value : Units.Nothing, "GiB", "60 s"),
+                EntryLook.CreateReading("Memory", () => Units.GetGibibytes(session.Snapshot?.MemoryUsed), "GiB", "60 s"),
                 new Scope { Name = "Memory over time", Unit = "GiB", Format = "0.0", History = session.Memory, Height = 72 }.Maximum(() => GetGibibytes(session.Snapshot?.MemoryTotal)),
                 CreateMeter("Memory", () => session.Snapshot?.MemoryUsed ?? 0, () => session.Snapshot?.MemoryTotal ?? 0)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch },
             new Group("Most at work", new ForEach<Entry, EntryKey>(() => busiest.Value, static entry => entry.Key, entry => new HStack(

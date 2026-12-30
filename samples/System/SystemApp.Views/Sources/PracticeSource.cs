@@ -26,6 +26,7 @@ public sealed class PracticeSource : ISystemSource
     private readonly TimeProvider _time;
     private readonly DateTimeOffset _begin;
     private readonly List<Service> _services = [];
+    private readonly List<Service> _removed = [];
     private readonly List<EntryMessage> _messages = [];
     private int _nextId = 200;
 
@@ -61,6 +62,9 @@ public sealed class PracticeSource : ISystemSource
 
     /// <inheritdoc/>
     public string Name => "CEDAR";
+
+    /// <inheritdoc/>
+    public bool HasServices => true;
 
     /// <inheritdoc/>
     public TimeSpan Interval => TimeSpan.FromSeconds(1);
@@ -144,7 +148,21 @@ public sealed class PracticeSource : ISystemSource
     {
         lock (_lock)
         {
-            _services.Remove(Find(name));
+            _removed.Add(Find(name));
+            _services.Remove(_removed[^1]);
+        }
+    }
+
+    /// <summary>Brings a service back, as another run.</summary>
+    /// <param name="name">Its name.</param>
+    public void Return(string name)
+    {
+        lock (_lock)
+        {
+            var service = _removed.Find(service => service.Name == name) ?? throw new ArgumentException($"No service with the name {name} has gone.", nameof(name));
+            _removed.Remove(service);
+            _services.Add(service);
+            Run(service, _time.GetLocalNow());
         }
     }
 

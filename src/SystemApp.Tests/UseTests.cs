@@ -156,6 +156,91 @@ public class UseTests
         Assert.IsTrue(bench.CanEnd);
     }
 
+    /// <summary>The connection goes while the question is open. It works again when the answer comes, but nobody has seen the values of now.</summary>
+    [TestMethod]
+    public void AnAnswerWithoutAConnection_DoesNothing()
+    {
+        using var bench = new SystemBench();
+        bench.Row("melody.audio").Click();
+        bench.App.PressKey(Key.E, KeyModifiers.Control);
+        bench.Source.IsAway = true;
+        bench.Pass(2);
+        Assert.IsNotNull(bench.Session.LostSince);
+        bench.Source.IsAway = false;
+        bench.App.Find(Role.Button, "End it").Click();
+        bench.App.FinishMotion();
+        Assert.IsEmpty(bench.Source.Done);
+        Assert.Contains("does not answer", bench.App.GetTree());
+    }
+
+    [TestMethod]
+    public void AnActionThatGetsNoAnswer_SaysThatTheConnectionIsLost()
+    {
+        using var bench = new SystemBench();
+        bench.Row("melody.audio").Click();
+        bench.App.PressKey(Key.E, KeyModifiers.Control);
+        bench.Source.IsAway = true;
+        bench.App.Find(Role.Button, "End it").Click();
+        Assert.IsNotNull(bench.Session.LostSince);
+        Assert.IsFalse(bench.CanEnd);
+        bench.Source.IsAway = false;
+        bench.Pass(2);
+        Assert.IsNull(bench.Session.LostSince);
+    }
+
+    [TestMethod]
+    public void AWindowOfAService_SaysSinceWhenThereIsNoAnswer()
+    {
+        using var bench = new SystemBench();
+        bench.Row("melody.audio").DoubleClick();
+        bench.Source.IsAway = true;
+        bench.Pass(2);
+        Assert.Contains("No answer since", bench.App.FindWindow("melody.audio").GetTree());
+    }
+
+    [TestMethod]
+    public void AServiceThatComesBack_IsTheSameInEachView()
+    {
+        using var bench = new SystemBench();
+        bench.Row("melody.audio").Click();
+        bench.App.PressKey(Key.O, KeyModifiers.Control);
+        bench.App.FindWindow("System").Activate();
+        bench.Source.Remove("melody.audio");
+        bench.Pass(2);
+        Assert.Contains("It ended at", bench.App.GetTree());
+        bench.Source.Return("melody.audio");
+        bench.Pass(2);
+        Assert.DoesNotContain("It ended at", bench.App.GetTree());
+        Assert.DoesNotContain("It ended at", bench.App.FindWindow("melody.audio").GetTree());
+        Assert.AreEqual(bench.Entry("melody.audio").Key, bench.System.Grid.Selection.Keys.Single());
+        Assert.IsTrue(bench.App.FindWindow("melody.audio").Find(Role.Button, "End…").IsEnabled);
+        Assert.HasCount(48, bench.Session.Entries);
+    }
+
+    [TestMethod]
+    public void AServiceThatStarts_LeavesThoseThatHaveStopped()
+    {
+        using var bench = new SystemBench();
+        bench.App.Find(Role.RadioButton, "Stopped").Click();
+        Assert.IsNotNull(bench.Row("melody.bluetooth"));
+        bench.App.LeavePointer();
+        bench.Source.Restart("melody.bluetooth");
+        bench.Pass(2);
+        Assert.IsEmpty(bench.App.FindAll(Role.Row, static row => row.Name?.StartsWith("melody.bluetooth", StringComparison.Ordinal) == true));
+    }
+
+    [TestMethod]
+    public void ThePalette_ShowsAServiceThatTheFilterHides()
+    {
+        using var bench = new SystemBench();
+        bench.App.Find(Role.RadioButton, "Running").Click();
+        bench.App.PressKey(Key.K, KeyModifiers.Control);
+        bench.App.Type("show melody.blue");
+        bench.App.PressKey(Key.Enter);
+        bench.App.FinishMotion();
+        Assert.IsTrue(bench.Row("melody.bluetooth").IsSelected);
+    }
+
     [TestMethod]
     public void OneThatHasEnded_KeepsItsLastValues()
     {

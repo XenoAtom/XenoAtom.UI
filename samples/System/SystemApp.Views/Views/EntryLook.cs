@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using SystemApp.Model;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -26,6 +27,9 @@ internal static class EntryLook
         EntryState.Failed => "Failed",
         _ => "Stopped",
     };
+
+    /// <summary>Since when the computer does not answer.</summary>
+    public static string GetLost(SystemSession session) => session.LostSince is { } since ? $"No answer since {since.ToString("T", CultureInfo.CurrentCulture)}" : "";
 
     /// <summary>A name at the start of a line, and a value at its end.</summary>
     public static Visual CreateLine(string name, Func<string> getValue) => new HStack(

@@ -28,6 +28,9 @@ public sealed partial class ComputerSource : ISystemSource
     public string Name { get; } = Environment.MachineName;
 
     /// <inheritdoc/>
+    public bool HasServices => false;
+
+    /// <inheritdoc/>
     public TimeSpan Interval => TimeSpan.FromSeconds(2);
 
     /// <inheritdoc/>

@@ -15,6 +15,9 @@ public sealed class SystemSession : IDisposable
     private readonly CancellationTokenSource _end = new();
     private readonly Dictionary<EntryKey, Entry> _byKey = [];
     private readonly HashSet<EntryKey> _seen = [];
+
+    // A service that comes back is the same one for whoever looks at it. A process never does.
+    private readonly Dictionary<EntryKey, Entry> _gone = [];
     private readonly List<Entry> _new = [];
     private readonly State<SystemSnapshot?> _snapshot = new(null);
     private readonly State<DateTimeOffset?> _lostSince = new(null);
@@ -133,6 +136,12 @@ public sealed class SystemSession : IDisposable
         catch (IOException exception)
         {
             Write(entry, LogSeverity.Error, $"{what}: {exception.Message}");
+            Lose(exception);
+            return null;
+        }
+        catch (OperationCanceledException) when (_end.IsCancellationRequested)
+        {
+            // The window has closed meanwhile.
             return null;
         }
     }
@@ -200,7 +209,15 @@ public sealed class SystemSession : IDisposable
             }
             else
             {
-                entry = new Entry(sample, Source.Interval, _time);
+                if (_gone.Remove(sample.Key, out entry))
+                {
+                    entry.Return();
+                }
+                else
+                {
+                    entry = new Entry(sample, Source.Interval, _time);
+                }
+
                 _byKey.Add(sample.Key, entry);
                 _new.Add(entry);
                 if (!isFirst)
@@ -220,6 +237,11 @@ public sealed class SystemSession : IDisposable
                 entry.End(now);
                 Write(entry, LogSeverity.Info, "Ended");
                 _byKey.Remove(entry.Key);
+                if (entry.Key.Service is not null)
+                {
+                    _gone.Add(entry.Key, entry);
+                }
+
                 Entries.RemoveAt(i);
             }
         }

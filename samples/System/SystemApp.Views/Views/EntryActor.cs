@@ -60,13 +60,13 @@ internal sealed class EntryActor
 
     private async Task ActAsync(CommandContext context, EntryActions action)
     {
-        if (_get() is not { } entry)
+        if (_get() is not { } entry || context.Source?.Window?.Content is not { } owner)
         {
             return;
         }
 
         // The run that the user sees now. While the question is open, its id can go to another program.
-        var (run, owner) = (entry.Sample.Run, context.Source!.Window!.Content!);
+        var run = entry.Sample.Run;
         if (action != EntryActions.Start)
         {
             var details = action == EntryActions.Stop ? "It is asked to end, and can save its work before." : "What it has not saved is lost.";
@@ -77,7 +77,8 @@ internal sealed class EntryActor
             }
         }
 
-        var result = await _session.ActAsync(entry, run, action);
+        // The connection can go meanwhile. Then nobody knows what the answer is about, also when the computer answers again.
+        var result = _session.LostSince is null ? await _session.ActAsync(entry, run, action) : null;
         if (result != ActionResult.Done && owner.Window is not null)
         {
             Toast.Show(owner, $"{entry.Sample.Name}: {(result is { } known ? SystemSession.GetText(known) : "The computer does not answer.")}");

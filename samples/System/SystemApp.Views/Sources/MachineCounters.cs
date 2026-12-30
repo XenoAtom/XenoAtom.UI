@@ -13,15 +13,22 @@ internal sealed partial class MachineCounters
 {
     private (ulong Busy, ulong All) _last;
 
+    // It stays when the system has not counted since the last call. macOS does so only a few times in a second.
+    private double _load = double.NaN;
+
     /// <summary>Measures.</summary>
-    /// <returns>The load since the last call from 0 to 100, or <see cref="double.NaN"/> the first time, and the bytes of memory.</returns>
+    /// <returns>The load since the last call from 0 to 100, or <see cref="double.NaN"/> as long as nobody knows it, and the bytes of memory.</returns>
     public (double Load, long MemoryUsed, long MemoryTotal) Read()
     {
         var (times, used, total) = OperatingSystem.IsMacOS() ? ReadMac() : OperatingSystem.IsWindows() ? ReadWindows() : OperatingSystem.IsLinux() ? ReadLinux() : default;
         var (busy, all) = (times.Busy - _last.Busy, times.All - _last.All);
-        var isKnown = _last.All > 0 && times.All > _last.All && times.Busy >= _last.Busy;
+        if (_last.All > 0 && times.All > _last.All && times.Busy >= _last.Busy)
+        {
+            _load = Math.Min(100, 100.0 * busy / all);
+        }
+
         _last = times;
-        return (isKnown ? Math.Min(100, 100.0 * busy / all) : double.NaN, used, total);
+        return (_load, used, total);
     }
 
     /// <summary>Reads <c>/proc/stat</c> and <c>/proc/meminfo</c>.</summary>

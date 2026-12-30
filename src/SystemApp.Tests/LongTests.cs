@@ -30,7 +30,7 @@ public class LongTests
         using var bench = new SystemBench();
         bench.Row("melody.network").Click();
         var random = new Random(14);
-        var times = new List<double>();
+        var (times, medians) = (new List<double>(), new List<double>());
         Play(Warmup);
         var (first, handles, visuals) = (GetMemory(), GetHandles(), bench.App.Inspector.CountTree().Visuals);
         for (var hour = 0.0; hour < Hours; hour += Math.Min(1, Hours))
@@ -38,13 +38,15 @@ public class LongTests
             times.Clear();
             Play(Math.Min(1, Hours));
             times.Sort();
+            medians.Add(times[times.Count / 2]);
             var lines = bench.Session.Log.Count + bench.Session.Entries.Sum(static entry => entry.Log.Count);
-            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{hour + Math.Min(1, Hours):0.0} h: {(GetMemory() - first) / 1024.0:0} KiB more, {GetHandles()} handles, {lines} lines, a second takes {times[times.Count / 2]:0.00} ms, and {times[times.Count * 99 / 100]:0.00} ms at p99"));
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{hour + Math.Min(1, Hours):0.0} h: {(GetMemory() - first) / 1024.0:0} KiB more, {GetHandles()} handles, {lines} lines, a second takes {medians[^1]:0.00} ms, and {times[times.Count * 99 / 100]:0.00} ms at p99"));
         }
 
         Assert.AreEqual(visuals, bench.App.Inspector.CountTree().Visuals);
-        // The logs grow until they have the number of lines that they keep.
-        Assert.IsLessThan(8L << 20, GetMemory() - first);
+        // It rises a little for hours: a window draws into the pictures of its last scenes again, and each of them keeps the largest one that it has had.
+        Assert.IsLessThan(4L << 20, GetMemory() - first);
+        Assert.IsLessThan(2 * medians[0], medians[^1], "A second at the end takes as long as one at the beginning.");
         Assert.IsInRange(handles - 20, handles + 20, GetHandles());
 
         // The same trace each time: a service that starts again, one that goes, a machine that is away, other pages, a window that is hidden.

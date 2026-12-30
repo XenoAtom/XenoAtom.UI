@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using SystemApp.Model;
 using SystemApp.Views;
 using XenoAtom.Reactive;
@@ -68,7 +67,7 @@ public sealed class SystemWindow
         var places = new NavigationList<Place>(_place, Enum.GetValues<Place>())
         {
             Name = "Places",
-            ItemText = place => place == Place.Entries && _session.Snapshot is not { Entries: [{ Key.Service: not null }, ..] } ? "Processes" : GetName(place),
+            ItemText = GetName,
             ItemIcon = static place => place switch { Place.Overview => Icons.Overview, Place.Entries => Icons.Services, Place.Storage => Icons.Storage, _ => Icons.Log },
             ItemGroup = static place => place == Place.Log ? "Care" : "Machine",
             ItemNumber = place => place switch
@@ -136,7 +135,7 @@ public sealed class SystemWindow
         return system._window;
     }
 
-    private static string GetName(Place place) => place switch { Place.Overview => "Overview", Place.Entries => "Services", Place.Storage => "Storage", _ => "Log" };
+    private string GetName(Place place) => place switch { Place.Overview => "Overview", Place.Entries => _session.Source.HasServices ? "Services" : "Processes", Place.Storage => "Storage", _ => "Log" };
 
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
     private async void Run() => await _session.RunAsync();
@@ -188,13 +187,13 @@ public sealed class SystemWindow
         new Scope { Name = "Processor", Maximum = 100, Unit = "%", Format = "0.0", History = _session.Loads, Height = 130 }) { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch }) { Padding = default, Margin = new InsetsF64(0, 3, 0, 0) };
 
     private StatusBar CreateStatus() => new StatusBar(
-        new StatusItem("").Text(() => _session.LostSince is { } since ? $"No answer since {since.ToString("T", CultureInfo.CurrentCulture)}" : "").Lamp(LampState.Fault).IsVisible(() => _session.LostSince is not null),
+        new StatusItem("").Text(() => EntryLook.GetLost(_session)).Lamp(LampState.Fault).IsVisible(() => _session.LostSince is not null),
         CreateCount(EntryState.Running, "running"),
         CreateCount(EntryState.Changing, "starting"),
         CreateCount(EntryState.Failed, "failed")) { ShowsKeys = true }
         .End(
             new StatusItem("CPU") { Unit = "%" }.Value(() => Units.GetLoad(_session.Snapshot?.Load ?? double.NaN)),
-            new StatusItem("MEM") { Unit = "GiB" }.Value(() => _session.Snapshot is { } now ? (now.MemoryUsed / (double)(1L << 30)).ToString("0.0", CultureInfo.CurrentCulture) : Units.Nothing));
+            new StatusItem("MEM") { Unit = "GiB" }.Value(() => Units.GetGibibytes(_session.Snapshot?.MemoryUsed)));
 
     private StatusItem CreateCount(EntryState state, string text)
     {
@@ -216,7 +215,7 @@ public sealed class SystemWindow
     {
         _place.Value = Place.Entries;
         _isInline.Value = false;
-        _entries.Search.Text = "";
+        _entries.ClearFilter();
         _entries.Grid.Selection.Set(entry.Key);
         _selected.Value = entry;
         _application.Dispatcher.Post(() =>
@@ -244,7 +243,9 @@ public sealed class SystemWindow
             window.Commands.Add(command);
         }
 
-        window.Content = new Plate(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity)) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) };
+        window.Content = new Plate(new DockLayout()
+            .Bottom(new TextBlock(() => EntryLook.GetLost(_session)).Color(ThemeColor.CautionInk).Margin(new InsetsF64(0, 8, 0, 0)).IsVisible(() => _session.LostSince is not null))
+            .Center(EntryDetails.Create(entry, actor, hasLog: true).Opacity(GetOpacity))) { Margin = new InsetsF64(3, 0, 3, 3), Padding = new InsetsF64(16) };
         window.Closing += e =>
         {
             _details.Remove(entry);

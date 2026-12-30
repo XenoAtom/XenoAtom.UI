@@ -19,12 +19,17 @@ public class SourceTests
         var source = new ComputerSource();
         await source.ReadAsync();
 
-        // The load is that since the last time.
-        for (var watch = Stopwatch.StartNew(); watch.ElapsedMilliseconds < 200;)
+        // The load is that since the last time, and the system does not count all the time.
+        SystemSnapshot snapshot;
+        var watch = Stopwatch.StartNew();
+        do
         {
+            Assert.IsLessThan(20_000, watch.ElapsedMilliseconds);
+            await Task.Delay(100);
+            snapshot = await source.ReadAsync();
         }
+        while (double.IsNaN(snapshot.Load));
 
-        var snapshot = await source.ReadAsync();
         using var own = Process.GetCurrentProcess();
         var sample = snapshot.Entries.Single(static entry => entry.Key.Run.Id == Environment.ProcessId);
         Assert.AreEqual(new RunKey(own.Id, ComputerSource.GetStart(own)), sample.Run);

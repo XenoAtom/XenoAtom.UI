@@ -20,7 +20,7 @@ The first one shows the processes of this computer. `--practice` plays a machine
 - **`ISystemSource`** gives a snapshot when somebody asks, and does what the user has chosen. `ComputerSource` reads this computer, and `PracticeSource` plays one. Another one can ask a machine in the network.
 - **`SystemSession`** asks again and again, and keeps one `Entry` for each process or service. A snapshot changes only the values of an entry, so its row, its curve and its window stay the same.
 - **Hidden, it rests:** when nobody can see a window of the app, nothing is measured and no timer runs.
-- **Without an answer** the last values stay. They are fainter, the status bar says since when, and nothing can be done.
+- **Without an answer** the last values stay. They are fainter, each window says since when, and nothing can be done, also with a question that was open before.
 - **A row does not go away below the pointer:** the grid is sorted again with new values, but not while the pointer is over it.
 
 ## Ending a process

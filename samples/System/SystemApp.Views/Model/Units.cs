@@ -35,6 +35,11 @@ public static class Units
         return $"{value} {unit}";
     }
 
+    /// <summary>Gets bytes for a place where the unit is always GiB.</summary>
+    /// <param name="bytes">The bytes, or <see langword="null"/> when nobody knows them.</param>
+    /// <returns>The number without its unit.</returns>
+    public static string GetGibibytes(long? bytes) => bytes is { } known ? (known / (double)(1L << 30)).ToString("0.0", CultureInfo.CurrentCulture) : Nothing;
+
     /// <summary>Gets a load as a number.</summary>
     /// <param name="load">The load from 0 to 100, or <see cref="double.NaN"/>.</param>
     /// <returns>The text without a unit.</returns>

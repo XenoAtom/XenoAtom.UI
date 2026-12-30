@@ -60,4 +60,6 @@ public sealed class Entry
     }
 
     internal void End(DateTimeOffset time) => _ended.Value = time;
+
+    internal void Return() => _ended.Value = null;
 }

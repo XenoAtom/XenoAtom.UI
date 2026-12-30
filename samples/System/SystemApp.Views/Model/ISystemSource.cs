@@ -10,6 +10,9 @@ public interface ISystemSource
     /// <summary>Gets the name of the computer.</summary>
     string Name { get; }
 
+    /// <summary>Gets whether its entries are services, and not processes.</summary>
+    bool HasServices { get; }
+
     /// <summary>Gets how much time is between two snapshots.</summary>
     TimeSpan Interval { get; }
 

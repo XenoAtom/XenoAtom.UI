@@ -59,7 +59,7 @@
     RadioButton "Running", 2 of 3
     RadioButton "Stopped", 3 of 3
   SearchBox "Filter" = ""
-  Grid "Processes", 48 items (Focused)
+  Grid "Services", 48 items (Focused)
     ScrollArea
       Row "melody.display, Running, 0.7, 14.1, 4 d 07 h", 1 of 48
         Chart "Load of melody.display" = "0.7 %, falling"
