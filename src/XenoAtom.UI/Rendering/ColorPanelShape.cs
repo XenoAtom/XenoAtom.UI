@@ -6,109 +6,119 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>The size and the places of a <see cref="ColorPanel"/> for all skins: the swatch beside the text and the contrasts, and a row for each fader.</summary>
+/// <summary>
+/// The size and the places of a <see cref="ColorPanel"/> for all skins, from the top to the bottom: the text with its label, the area with the strip for the hue, the color of now
+/// and from before with the contrasts, the models, the rows of a model, and the colors of the app.
+/// </summary>
 internal static class ColorPanelShape
 {
     // For the usual size of texts.
-    private const double UsualWidth = 256;
-    private const double LeastFader = 60;
-    private const double LabelWidth = 12;
-    private const double ValueWidth = 62;
+    private const double UsualWidth = 292;
+    private const double NowWidth = 48;
+    private const double BeforeWidth = 28;
 
+    private const double AreaHeight = 136;
+    private const double LeastArea = 80;
     private const double Gap = 8;
-    private const double SwatchGap = 12;
-    private const double ContrastTop = 6;
-    private const double ContrastGap = 10;
+    private const double LabelGap = 6;
+    private const double SwatchGap = 3;
     private const double IconGap = 5;
-    private const double ValuePadding = 8;
 
     public static SizeHints Measure(ColorPanel control, MeasureContext context)
     {
-        var (top, line) = GetTop(control, context);
-        var (row, labels, values) = GetRow(control, context);
-        var (black, white) = control.GetContrastWidth(context);
         var scale = context.Sizes.TextScale;
-        var side = top + context.Round(SwatchGap);
-        var contrasts = (2 * (GetIcon(context.Sizes) + IconGap)) + ContrastGap + black + white + 2;
-        var field = context.Measure(control.Field, LayoutConstraints.Unbounded);
-        _ = line;
-        var height = top + (control.Faders.Length * (row + context.Round(Gap)));
-        var least = Math.Max(side + field.Min.Width, labels + values + (2 * Gap) + (LeastFader * scale));
+        var usual = UsualWidth * scale;
+        var width = Math.Min(usual, context.Constraints.MaxWidth);
+        var gap = context.Round(Gap);
+        var (label, field) = (MeasureAll(context, control.FormatPart), MeasureAll(context, control.Field));
+        var top = Math.Max(label.Natural.Height, field.Natural.Height);
+        var strip = context.Measure(control.HueStrip, LayoutConstraints.Unbounded).Natural.Width;
+        _ = context.Measure(control.Area, LayoutConstraints.Unbounded);
+        var line = context.Measure(control.BlackText, LayoutConstraints.Unbounded).Natural.Height;
+        _ = context.Measure(control.WhiteText, LayoutConstraints.Unbounded);
+        var pair = context.Round(GetPairHeight(line, context.Sizes));
+        var (black, white) = control.GetContrastWidth(context);
+        var contrasts = ((NowWidth + BeforeWidth) * scale) + SwatchGap + gap + GetIcon(context.Sizes) + IconGap + Math.Max(black, white);
+        var height = top + gap + context.Round(AreaHeight) + gap + pair;
+        var least = Math.Max(contrasts, label.Natural.Width + LabelGap + field.Min.Width);
+        least = Math.Max(least, LeastArea + gap + strip);
+        for (var i = -1; i <= 4; i++)
+        {
+            var hints = context.Measure(GetPart(control, i), new LayoutConstraints(width, double.PositiveInfinity));
+            if (hints.Natural.Height > 0)
+            {
+                height += gap + context.Round(hints.Natural.Height);
+                least = Math.Max(least, i is -1 or 4 ? 0 : hints.Min.Width);
+            }
+        }
+
         return new SizeHints
         {
             Min = context.RoundUp(new SizeF64(least, height)),
-            Natural = context.RoundUp(new SizeF64(Math.Max(UsualWidth * scale, side + contrasts), height)),
+            Natural = context.RoundUp(new SizeF64(Math.Max(least, usual), height)),
             GrowX = 1,
             ShrinkX = 1,
-            Baseline = field.Baseline,
         };
+
+        static SizeHints MeasureAll(MeasureContext context, Visual part) => context.Measure(part, LayoutConstraints.Unbounded);
     }
 
     public static void Arrange(ColorPanel control, ArrangeContext context)
     {
         var bounds = context.Bounds;
-        var field = context.Measure(control.Field, new LayoutConstraints(bounds.Size)).Natural.Height;
-        var line = context.Measure(control.BlackText, new LayoutConstraints(bounds.Size)).Natural.Height;
-        var top = field + context.Round(ContrastTop) + line;
-        var left = Math.Min(bounds.Right, top + context.Round(SwatchGap));
-        context.Arrange(control.Field, new RectF64(left, 0, bounds.Right, field), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        var (scale, gap) = (context.Sizes.TextScale, context.Round(Gap));
+        var room = new LayoutConstraints(bounds.Width, double.PositiveInfinity);
 
-        var icon = context.Round(GetIcon(context.Sizes) + IconGap);
-        var start = Math.Min(bounds.Right, left + icon);
-        var black = context.Measure(control.BlackText, new LayoutConstraints(bounds.Size)).Natural.Width;
+        var label = context.Measure(control.FormatPart, LayoutConstraints.Unbounded).Natural;
+        var field = context.Measure(control.Field, LayoutConstraints.Unbounded).Natural.Height;
+        var y = context.Round(Math.Max(label.Height, field));
+        var from = Math.Min(bounds.Right, context.Round(label.Width + LabelGap));
+        context.Arrange(control.FormatPart, new RectF64(0, 0, Math.Min(bounds.Right, label.Width), y), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+        context.Arrange(control.Field, new RectF64(from, 0, bounds.Right, y), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+
+        y += gap;
+        var (area, strip) = (context.Round(AreaHeight), context.Measure(control.HueStrip, LayoutConstraints.Unbounded).Natural.Width);
+        var left = Math.Max(0, bounds.Right - strip);
+        context.Arrange(control.Area, new RectF64(0, y, Math.Max(0, left - gap), y + area), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        context.Arrange(control.HueStrip, new RectF64(left, y, bounds.Right, y + area), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+
+        y += area + gap;
+        var line = context.Measure(control.BlackText, LayoutConstraints.Unbounded).Natural.Height;
+        var pair = context.Round(GetPairHeight(line, context.Sizes));
+        var now = context.Round(NowWidth * scale) + SwatchGap;
+        var before = Math.Min(bounds.Right, now + context.Round(BeforeWidth * scale));
+        context.Arrange(control.BeforePart, new RectF64(Math.Min(now, before), y, before, y + pair), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        var text = Math.Min(bounds.Right, before + gap);
         if (control.IsTranslucent)
         {
-            context.Arrange(control.BlackText, new RectF64(left, top - line, bounds.Right, top), HorizontalAlignment.Start, VerticalAlignment.Center);
+            context.Arrange(control.BlackText, new RectF64(text, y, bounds.Right, y + pair), HorizontalAlignment.Start, VerticalAlignment.Center);
         }
         else
         {
-            var end = Math.Min(bounds.Right, start + black);
-            var second = Math.Min(bounds.Right, end + context.Round(ContrastGap) + icon);
-            context.Arrange(control.BlackText, new RectF64(start, top - line, end, top), HorizontalAlignment.Start, VerticalAlignment.Center);
-            context.Arrange(control.WhiteText, new RectF64(second, top - line, bounds.Right, top), HorizontalAlignment.Start, VerticalAlignment.Center);
+            var start = Math.Min(bounds.Right, text + context.Round(GetIcon(context.Sizes) + IconGap));
+            var first = y + context.Round((pair - (2 * line)) / 2);
+            context.Arrange(control.BlackText, new RectF64(start, first, bounds.Right, first + line), HorizontalAlignment.Start, VerticalAlignment.Center);
+            context.Arrange(control.WhiteText, new RectF64(start, first + line, bounds.Right, first + (2 * line)), HorizontalAlignment.Start, VerticalAlignment.Center);
         }
 
-        var row = 0d;
-        var labels = LabelWidth * context.Sizes.TextScale;
-        for (var i = 0; i < control.Faders.Length; i++)
+        y += pair;
+        for (var i = -1; i <= 4; i++)
         {
-            row = Math.Max(row, context.Measure(control.Faders[i], new LayoutConstraints(bounds.Size)).Natural.Height);
-            labels = Math.Max(labels, context.Measure(control.Labels[i], new LayoutConstraints(bounds.Size)).Natural.Width);
-        }
-
-        row = Math.Max(row, GetWellHeight(context.Sizes));
-        row = context.Round(row);
-        labels = context.Round(labels);
-        var values = Math.Min(bounds.Width, context.Round(ValueWidth * context.Sizes.TextScale));
-        var y = top;
-        for (var i = 0; i < control.Faders.Length; i++)
-        {
-            y += context.Round(Gap);
-            context.Arrange(control.Labels[i], new RectF64(0, y, labels, y + row), HorizontalAlignment.Start, VerticalAlignment.Center);
-            var (from, to) = (labels + context.Round(Gap), bounds.Right - values - context.Round(Gap));
-            context.Arrange(control.Faders[i], new RectF64(from, y, Math.Max(from, to), y + row), HorizontalAlignment.Stretch, VerticalAlignment.Center);
-            context.Arrange(control.Values[i], new RectF64(bounds.Right - values, y, bounds.Right - context.Round(ValuePadding), y + row), HorizontalAlignment.End, VerticalAlignment.Center);
-            y += row;
+            var part = GetPart(control, i);
+            var height = context.Round(context.Measure(part, room).Natural.Height);
+            y += height > 0 ? gap : 0;
+            context.Arrange(part, new RectF64(0, y, bounds.Right, y + height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            y += height;
         }
     }
 
-    /// <summary>Gets the place of the swatch, a square beside the text.</summary>
-    public static RectF64 GetSwatch(ColorPanel control, DrawContext context)
+    /// <summary>Gets the place of the color of now, beside the one from before.</summary>
+    public static RectF64 GetSwatch(ColorPanel control)
     {
-        var field = control.Field;
-        var side = Math.Max(0, control.IsRightToLeft ? context.Bounds.Right - field.Position.X - field.Size.Width - SwatchGap : field.Position.X - SwatchGap);
-        return RectF64.FromSize(control.IsRightToLeft ? context.Bounds.Right - side : 0, 0, side, side);
-    }
-
-    /// <summary>Gets the place of what is behind the number of a fader.</summary>
-    public static RectF64 GetWell(ColorPanel control, DrawContext context, int index)
-    {
-        var fader = control.Faders[index];
-        var (sizes, scale) = (context.Theme.Sizes, control.Window!.Scale);
-        var height = Visual.Round(GetWellHeight(sizes), scale);
-        var width = Math.Min(context.Bounds.Width, Visual.Round(ValueWidth * sizes.TextScale, scale));
-        var y = Visual.Round(fader.Position.Y + ((fader.Size.Height - height) / 2), scale);
-        return RectF64.FromSize(control.IsRightToLeft ? 0 : context.Bounds.Right - width, y, width, height);
+        var before = control.BeforePart;
+        return control.IsRightToLeft
+            ? new RectF64(before.Position.X + before.Size.Width + SwatchGap, before.Position.Y, control.Size.Width, before.Position.Y + before.Size.Height)
+            : new RectF64(0, before.Position.Y, Math.Max(0, before.Position.X - SwatchGap), before.Position.Y + before.Size.Height);
     }
 
     /// <summary>Draws the sign before a contrast that says whether the text can be read.</summary>
@@ -124,28 +134,12 @@ internal static class ColorPanelShape
     public static ThemeColor GetInk(ColorPanel control, double contrast)
         => !control.IsEffectivelyEnabled ? ThemeColor.InkOff : double.IsNaN(contrast) ? ThemeColor.InkSoft : contrast >= ColorPanel.ReadableContrast ? ThemeColor.OkInk : ThemeColor.CautionInk;
 
+    // Below the contrasts: the models, the rows of each of them, of which all but one are empty, and the colors of the app.
+    private static Visual GetPart(ColorPanel control, int index)
+        => index < 0 ? control.ModelsPart : index < 4 ? control.GetRowsPart((ColorModel)index) : control.SwatchesPart;
+
     private static double GetIcon(ThemeSizes sizes) => sizes.SmallIcon - 1;
 
-    private static double GetWellHeight(ThemeSizes sizes) => sizes.Control - 4;
-
-    private static (double Top, double Line) GetTop(ColorPanel control, MeasureContext context)
-    {
-        var line = context.Measure(control.BlackText, LayoutConstraints.Unbounded).Natural.Height;
-        _ = control.WhiteText.IsVisible ? context.Measure(control.WhiteText, LayoutConstraints.Unbounded) : default;
-        return (context.Measure(control.Field, LayoutConstraints.Unbounded).Natural.Height + context.Round(ContrastTop) + line, line);
-    }
-
-    private static (double Height, double Labels, double Values) GetRow(ColorPanel control, MeasureContext context)
-    {
-        var scale = context.Sizes.TextScale;
-        var (height, labels, values) = (GetWellHeight(context.Sizes), LabelWidth * scale, ValueWidth * scale);
-        for (var i = 0; i < control.Faders.Length; i++)
-        {
-            labels = Math.Max(labels, context.Measure(control.Labels[i], LayoutConstraints.Unbounded).Natural.Width);
-            height = Math.Max(height, context.Measure(control.Faders[i], LayoutConstraints.Unbounded).Natural.Height);
-            _ = context.Measure(control.Values[i], LayoutConstraints.Unbounded);
-        }
-
-        return (context.Round(height), context.Round(labels), context.Round(values));
-    }
+    // The colors are as high as the two lines beside them.
+    private static double GetPairHeight(double line, ThemeSizes sizes) => Math.Max(2 * line, sizes.Control);
 }

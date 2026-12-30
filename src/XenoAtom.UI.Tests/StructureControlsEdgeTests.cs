@@ -243,7 +243,7 @@ public sealed class StructureControlsEdgeTests
     public void AWrittenColor_KeepsTheAlphaOfTheApp()
     {
         var color = new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF, 0x80));
-        using var app = Show(new ColorPanel(color) { Name = "Accent" });
+        using var app = Show(new ColorPanel(color) { Name = "Accent", HasAlpha = false });
         Write(app, "#FF0000");
         Assert.AreEqual(Color.FromSrgb(0xFF, 0, 0, 0x80), color.Value);
     }
@@ -263,7 +263,7 @@ public sealed class StructureControlsEdgeTests
     [TestMethod]
     public void ADatePicker_WithNothingToChoose_DoesNotOpen()
     {
-        using var app = Show(new DatePicker { Name = "Day", Maximum = new DateOnly(1800, 1, 1) }, CultureInfo.GetCultureInfo("ar-SA"));
+        using var app = Show(new DatePicker { Name = "Day", Maximum = new DateOnly(1800, 1, 1) }, TestCultures.Get("ar-SA", typeof(UmAlQuraCalendar)));
         var picker = app.Find<DatePicker>().Visual;
         app.PressKey(Key.Tab);
         app.PressKey(Key.Down, KeyModifiers.Alt);

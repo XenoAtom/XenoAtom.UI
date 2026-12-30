@@ -23,7 +23,7 @@ internal static class PickerChecks
         var (day, time, color, commits) = (new State<DateOnly>(new DateOnly(2027, 1, 7)), new State<TimeOnly>(new TimeOnly(9, 30)), new State<Color>(Color.FromSrgb(0x4B, 0xB6, 0xFF)), 0);
         var date = new DatePicker(day) { Name = "Day" };
         var start = new TimePicker(time) { Name = "Start", Minimum = new TimeOnly(8, 0), Maximum = new TimeOnly(18, 0) };
-        var accent = new ColorPicker(color) { Name = "Accent" }.OnValueCommitted(_ => commits++);
+        var accent = new ColorPicker(color) { Name = "Accent", Model = ColorModel.Hsl }.OnValueCommitted(_ => commits++);
         CheckRun.Start(options, () => new Window("Pickers") { Width = 520, Height = 100, Content = new HStack(date, start, accent) { Padding = new InsetsF64(24), Spacing = 12 } }, async (run, window) =>
         {
             PopupChecks.RequirePopups(window);
@@ -40,6 +40,9 @@ internal static class PickerChecks
                 var last = color.Value;
                 await Act(FindHue(window), SemanticActions.SetValue, 120.0.ToString(CultureInfo.InvariantCulture), layers: 1);
                 CheckRun.IsTrue(color.Value != last && commits == 1);
+                await Act(Find<ColorArea>(window.Layers[0].Content), SemanticActions.SetValue, "50", layers: 1);
+                await Act(Find<ColorField>(window.Layers[0].Content), SemanticActions.SetValue, "#C25B3F", layers: 1);
+                CheckRun.AreEqual((ColorRgba8)Color.FromSrgb(0xC2, 0x5B, 0x3F), (ColorRgba8)color.Value);
                 await Act(accent, SemanticActions.Collapse);
                 return;
             }
@@ -83,12 +86,59 @@ internal static class PickerChecks
             run.User.Release(PointerButton.Left);
             await run.Until(() => !fader.IsPressed);
             CheckRun.AreEqual(1, commits);
-            var chosen = color.Value;
+
+            // The handle of the area does so to both sides.
+            var area = Find<ColorArea>(window.Layers[0].Content);
+            run.User.Move(window, GetAreaPlace(area, .5, .5));
+            await run.Until(() => area.IsHovered);
+            run.User.Press(PointerButton.Left);
+            await run.Until(() => area.IsPressed);
+            foreach (var part in new[] { .3, .6, .8 })
+            {
+                var (before, place) = (color.Value, GetAreaPlace(area, part, part));
+                run.User.Move(window, place);
+                await run.Until(() => IsNear(area, place), $"The handle comes to {part}.");
+                CheckRun.IsTrue(color.Value != before && commits == 1, "The color is there while the handle moves.");
+                await MenuChecks.IsShown(run, window, 1);
+            }
+
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => !area.IsPressed);
+            CheckRun.AreEqual(2, commits);
+
+            // Another model shows the same color, and its numbers can be written.
+            var same = color.Value;
+            run.User.Click(Find<SegmentButton>(window.Layers[0].Content));
+            await run.Until(() => accent.Model == ColorModel.Rgb);
+            CheckRun.AreEqual(same, color.Value);
+            var red = Find<NumberBox<double>>(window.Layers[0].Content);
+            run.User.Click(red);
+            await run.Until(() => red.IsFocused);
+            var up = Math.Min(255, ((ColorRgba8)color.Value).R + 1);
+            run.User.Type(Key.Up);
+            await run.Until(() => ((ColorRgba8)color.Value).R == up, "The key changes the number.");
+
+            // A web color from another program, with the keyboard on the area.
+            await window.Application!.Clipboard!.SetTextAsync("color: #c25b3f;");
+            run.User.Click(area);
+            await run.Until(() => area.IsFocused);
+            if (run.User is MacUser mac)
+            {
+                mac.TypeShortcut(window, "v", 9);
+            }
+            else
+            {
+                run.User.Type(Key.V, KeyModifiers.Control);
+            }
+
+            var pasted = Color.FromSrgb(0xC2, 0x5B, 0x3F);
+            await run.Until(() => color.Value.Equals(pasted), "The color is pasted.");
+            var (chosen, count) = (color.Value, commits);
             run.User.Type(Key.Escape);
             await IsClosed(run, window);
             CheckRun.IsTrue(!accent.IsOpen && accent.IsFocused, "The keyboard is on the button again.");
             CheckRun.AreEqual(chosen, color.Value, "Escape closes the panel, and the color stays.");
-            CheckRun.AreEqual(1, commits);
+            CheckRun.AreEqual(count, commits);
 
             async Task Act(Visual visual, SemanticActions action, string? value = null, int? layers = null)
             {
@@ -127,6 +177,19 @@ internal static class PickerChecks
         return new PointF64(position.X + fader.GetPlace(value), position.Y + (fader.Size.Height / 2));
     }
 
+    /// <summary>Gets a place in the area, from its side and its top.</summary>
+    private static PointF64 GetAreaPlace(ColorArea area, double x, double y)
+    {
+        var position = area.GetPositionInWindow();
+        return new PointF64(position.X + (area.Size.Width * x), position.Y + (area.Size.Height * y));
+    }
+
+    private static bool IsNear(ColorArea area, PointF64 place)
+    {
+        var (position, center) = (area.GetPositionInWindow(), area.Handle.Center);
+        return Math.Abs(position.X + center.X - place.X) < 2 && Math.Abs(position.Y + center.Y - place.Y) < 2;
+    }
+
     private static CalendarDay FindDay(Window window) => Find<CalendarDay>(window.Layers[0].Content, static day => day.Date == s_day);
 
     private static ItemRow FindTime(Window window, TimePicker picker)
@@ -135,7 +198,7 @@ internal static class PickerChecks
         return Find<ItemRow>(window.Layers[0].Content, row => row.Index == index);
     }
 
-    private static ColorFader FindHue(Window window) => Find<ColorFader>(window.Layers[0].Content, static fader => fader.Kind == ColorFaderKind.Hue);
+    private static ColorFader FindHue(Window window) => Find<ColorFader>(window.Layers[0].Content, static fader => fader is { Kind: ColorFaderKind.Hue, IsStrip: false });
 
     private static T Find<T>(Visual visual, Func<T, bool>? isWanted = null) where T : Visual => Search(visual, isWanted) ?? throw new CheckFailedException($"There is no {typeof(T).Name}.");
 
