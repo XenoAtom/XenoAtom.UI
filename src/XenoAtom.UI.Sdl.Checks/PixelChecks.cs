@@ -26,7 +26,7 @@ internal static class PixelChecks
         var content = new VStack(new TextBlock(() => text.Value).Margin(() => new InsetsF64(margin.Value, 0, 0, 0)), new Button("Go")).Padding(16);
         CheckRun.Start(options, () => new Window("Screen") { Width = 401, Height = 233, Content = content }, async (run, window) =>
         {
-            RequireWayland(run);
+            RequireWeston(run);
             await IsOnTheScreen(run, window, window, "first");
 
             // Each frame changes another place, and the images are used in turns.
@@ -60,7 +60,7 @@ internal static class PixelChecks
         var button = new Button("Menu");
         CheckRun.Start(options, () => new Window("Popup") { Width = 300, Height = 300, Content = new VStack(button).Padding(16) }, async (run, window) =>
         {
-            RequireWayland(run);
+            RequireWeston(run);
             PopupChecks.RequirePopups(window);
 
             // The popup and its shadow are then over the desktop, and still on the screen.
@@ -112,11 +112,19 @@ internal static class PixelChecks
         });
     }
 
-    private static void RequireWayland(CheckRun run)
+    /// <summary>Gets whether the program of Weston can take a picture, when the window system is Wayland.</summary>
+    internal static bool HasWeston => Environment.GetEnvironmentVariable("CHECK_PLACE") is null;
+
+    private static void RequireWeston(CheckRun run)
     {
         if (run.Platform.Driver != "wayland")
         {
             throw new CheckSkippedException("This one is about Wayland. The others compare each window with the screen.");
+        }
+
+        if (!HasWeston)
+        {
+            throw new CheckSkippedException("Only Weston has the program that takes this picture. Here each window is compared with the screen.");
         }
     }
 

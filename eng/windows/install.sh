@@ -7,7 +7,7 @@ packages=(
   xvfb x11-utils x11-xserver-utils openbox picom hsetroot xsettingsd procps xdotool wmctrl imagemagick weston labwc sway grim
   mesa-vulkan-drivers libvulkan1
   libxkbcommon0 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxext6 libwayland-client0 libwayland-cursor0 libwayland-egl1
-  ibus ibus-libpinyin dbus locales fonts-noto-cjk xclip
+  ibus ibus-libpinyin dbus locales fonts-noto-cjk xclip wl-clipboard
   at-spi2-core python3-gi gir1.2-atspi-2.0
   xdg-desktop-portal-gtk gsettings-desktop-schemas dconf-gsettings-backend libglib2.0-bin
 )

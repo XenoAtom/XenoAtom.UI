@@ -211,15 +211,14 @@ internal static class WindowChecks
             await run.Until(() => window.Size == GetSize(count));
             await run.ShowsItsScene(window);
             CheckRun.AreEqual(GetSize(count), window.Size);
-            CheckRun.AreEqual(updates + count, run.Platform.Get(window).Updates);
+
+            // Not all of them have to come to the window. When it is behind, the application leaves some out.
+            CheckRun.IsTrue(run.Platform.Get(window).Updates - updates is > count / 2 and <= count, "The application asks for many sizes.");
         });
 
         CheckRun.Start(options with { Name = $"{options.Name}-user" }, () => new Window("User") { Width = 200, Height = 100, Content = new Plate(new Button("Go")) }, async (run, window) =>
         {
-            for (var i = 1; i <= count; i++)
-            {
-                run.User.Resize(window, GetSize(i));
-            }
+            run.User.Resize(window, [.. Enumerable.Range(1, count).Select(GetSize)]);
 
             await run.Until(() => window.Size == GetSize(count));
             await run.ShowsItsScene(window);
@@ -298,6 +297,7 @@ internal static class WindowChecks
             await run.Until(() => second.Application is null);
             await run.Settle();
             run.User.Close(window);
+            run.End();
             await run.Until(() => window.Application is null);
         });
 }
