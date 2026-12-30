@@ -428,6 +428,7 @@ public sealed class ChangeLog
             if (run is RecordRun group && _secrets.AddGroup(group.Root))
             {
                 HideSecrets();
+                HideKeys();
             }
         }
 
@@ -447,6 +448,7 @@ public sealed class ChangeLog
             if (writer is null && SecretValues.CanTell(value) && _secrets.AddKnown())
             {
                 HideSecrets();
+                HideKeys();
             }
 
             _hasOld = ReactiveInspector.TryGetValue(value, out _old);
@@ -562,7 +564,11 @@ public sealed class ChangeLog
         {
             // What a secret has begun to follow since the last look.
             DropWrite();
-            _secrets.Find(application);
+            if (_secrets.Find(application))
+            {
+                HideKeys();
+            }
+
             HideSecrets();
             var first = Math.Max(Math.Max(after, 0), _last - Capacity) + 1;
             if (first > _last)
@@ -718,6 +724,7 @@ public sealed class ChangeLog
             if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
             {
                 HideSecrets();
+                HideKeys();
             }
         }
 
@@ -730,6 +737,20 @@ public sealed class ChangeLog
                 if (!entry.IsSecret && entry.Behind is { } behind && IsAnySecret(behind))
                 {
                     (entry.Old, entry.New, entry.HasOld, entry.IsSecret) = (null, null, false, true);
+                }
+            }
+        }
+
+        /// <summary>Takes the keys out of the log that went to a visual whose value has become a secret. When the visual is gone, nobody knows what was typed there.</summary>
+        private void HideKeys()
+        {
+            for (var number = Math.Max(1, _last - Capacity + 1); number <= _last; number++)
+            {
+                ref var entry = ref _entries[number % Capacity];
+                if (entry.Kind == ChangeKind.Input && entry.Name?.IndexOf(' ', StringComparison.Ordinal) is > 0 and var end
+                    && (AppInspector.Get(application).GetVisual(entry.Target) is not { } visual || _secrets.IsMadeFromOne(visual)))
+                {
+                    entry.Name = entry.Name[..end];
                 }
             }
         }
