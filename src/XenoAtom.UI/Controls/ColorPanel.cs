@@ -42,8 +42,9 @@ public sealed partial class ColorPanel : Control
     private ColorPoint _point;
     private ColorPoint _start;
 
-    // Whether the text has changed the color since it was committed.
+    // Whether the text has changed the color since it was committed, and whether a fader has.
     private bool _isWritten;
+    private bool _isMoved;
 
     // The width of the longest contrast, with what it was made from.
     private (UIStrings? Strings, ThemeText Style, CultureInfo? Culture, double Black, double White) _contrastWidth;
@@ -52,14 +53,14 @@ public sealed partial class ColorPanel : Control
     public ColorPanel()
     {
         AddChild(_field = new ColorField(this));
-        _field.Name(() => UIStrings.Of(this).ColorText).OnCommitted(_ => CommitText());
+        _field.Name(() => UIStrings.Of(this).ColorText).OnCommitted(_ => Commit(ref _isWritten));
         AddChild(BlackText = CreateText(TextKind.BodySmall, () => WriteContrast(isWhite: false)));
         AddChild(WhiteText = CreateText(TextKind.BodySmall, () => WriteContrast(isWhite: true)));
         for (var i = 0; i < _faders.Length; i++)
         {
             var kind = (ColorFaderKind)i;
             _labels[i] = new TextBlock(kind switch { ColorFaderKind.Lightness => "L", ColorFaderKind.Chroma => "C", ColorFaderKind.Hue => "H", _ => "A" }) { Kind = TextKind.Overline, Color = ThemeColor.InkFaint };
-            _faders[i] = new ColorFader(this, kind).OnValueCommitted(_ => Raise(ValueCommittedEvent));
+            _faders[i] = new ColorFader(this, kind).OnValueCommitted(_ => Commit(ref _isMoved));
             _values[i] = CreateText(TextKind.Numeric, kind switch
             {
                 ColorFaderKind.Lightness => () => $"{Point.Lightness:0.000}",
@@ -154,8 +155,13 @@ public sealed partial class ColorPanel : Control
         // Who goes back to the color of the app gets this one, and not the nearest one with 8 bits.
         _point = point.IsAt(_start) ? _start : point;
         Moves++;
-        _isWritten |= isWritten && !Bind.Value.Peek().Equals(_point.Color);
-        Value = _point.Color;
+        var (before, color) = (Bind.Value.Peek(), _point.Color);
+        Value = color;
+
+        // The app can refuse it. A fader can move without another color, such as the hue of a gray.
+        var after = Bind.Value.Peek();
+        _isWritten |= isWritten && !after.Equals(before);
+        _isMoved |= !isWritten && (after.Equals(color) || !after.Equals(before));
     }
 
     /// <summary>Reads what somebody has written.</summary>
@@ -166,6 +172,12 @@ public sealed partial class ColorPanel : Control
         if (!ColorText.TryRead(text, point.Hue, out value) || (value.Alpha < 1 && value.Alpha != point.Alpha && value.Rgba.A != point.Rgba.A && !HasAlpha))
         {
             return false;
+        }
+
+        if (!HasAlpha && value.Alpha != point.Alpha)
+        {
+            // Nobody can choose it here, so it stays as the app has set it.
+            value = value with { Alpha = point.Alpha, Color = (ColorRgba8)value.Color.WithAlpha(point.Alpha) };
         }
 
         if (value.Rgba == point.Rgba && !text.Contains('('))
@@ -186,7 +198,7 @@ public sealed partial class ColorPanel : Control
         }
 
         Set(value, isWritten: true);
-        CommitText();
+        Commit(ref _isWritten);
         return true;
     }
 
@@ -249,11 +261,11 @@ public sealed partial class ColorPanel : Control
         return IsTranslucent ? isWhite ? "" : strings.ContrastDepends : UIText.Fill(isWhite ? strings.WhiteTextContrast : strings.BlackTextContrast, GetContrast(isWhite), "0.0");
     }
 
-    private void CommitText()
+    private void Commit(ref bool hasChanged)
     {
-        if (_isWritten)
+        if (hasChanged)
         {
-            _isWritten = false;
+            hasChanged = false;
             Raise(ValueCommittedEvent);
         }
     }
