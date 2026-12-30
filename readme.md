@@ -32,6 +32,7 @@ Application.Run(Desktop.Vulkan, static () =>
 
 - **Built once.** The tree of visuals stays. A change of a value runs only the code that has read it, with [XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive).
 - **[Looks from outside](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/looks.md).** Change the colors, one renderer or all of them, for an app or for a part of a window. The controls do not know it.
+- **[One look up to the edge](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#the-title-bar).** Each window has the title bar of the framework, on Windows, macOS and Linux, or the frame of the system when an app wants it.
 - **[Two threads](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md).** A slow handler never blocks the window.
 - **Quiet.** No allocation while a user moves the pointer, and no frame while nothing changes.
 - **[Any window system](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#your-own).** SDL on the desktop, or your own behind three small interfaces.
