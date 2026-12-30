@@ -337,8 +337,12 @@ public partial class Visual
     private static double GetMin(double value) => value > 0 && double.IsFinite(value) ? value : 0;
 
     /// <summary>Gets the length that the app has asked for, so that it wins over the room: the fixed one, or else the smallest one.</summary>
-    private static double GetFixed(double length, double min, double max)
-        => double.IsNaN(length) ? GetMin(min) : Math.Clamp(length, GetMin(min), GetMax(max, GetMin(min)));
+    private double GetFixedWidth(double width)
+        => GetMin(MinWidth) is var min && double.IsNaN(width) ? min : Math.Clamp(width, min, GetMax(MaxWidth, min));
+
+    /// <inheritdoc cref="GetFixedWidth"/>
+    private double GetFixedHeight(double height)
+        => GetMin(MinHeight) is var min && double.IsNaN(height) ? min : Math.Clamp(height, min, GetMax(MaxHeight, min));
 
     private static double GetMax(double value, double min) => double.IsNaN(value) ? double.PositiveInfinity : Math.Max(value, min);
 
@@ -401,13 +405,14 @@ public partial class Visual
         // A structure takes the whole place, and its content stands in there as it would without the structure.
         SetDefaultAlignment(defaultHorizontal, defaultVertical);
         var margin = Round(Margin, scale);
-        var fillsWidth = HasContentOnly && HorizontalAlignment == HorizontalAlignment.Auto;
-        var fillsHeight = HasContentOnly && VerticalAlignment == VerticalAlignment.Auto;
-        var horizontal = HorizontalAlignment is var h and not HorizontalAlignment.Auto ? h
+        var (horizontal, vertical, fixedWidth, fixedHeight) = (HorizontalAlignment, VerticalAlignment, Width, Height);
+        var fillsWidth = HasContentOnly && horizontal == HorizontalAlignment.Auto;
+        var fillsHeight = HasContentOnly && vertical == VerticalAlignment.Auto;
+        horizontal = horizontal != HorizontalAlignment.Auto ? horizontal
             : fillsWidth ? HorizontalAlignment.Stretch
             : hints.GrowX > 0 ? HorizontalAlignment.Stretch
             : defaultHorizontal;
-        var vertical = VerticalAlignment is var v and not VerticalAlignment.Auto ? v
+        vertical = vertical != VerticalAlignment.Auto ? vertical
             : fillsHeight ? VerticalAlignment.Stretch
             : hints.GrowY > 0 ? VerticalAlignment.Stretch
             : defaultVertical;
@@ -416,28 +421,28 @@ public partial class Visual
             room.Width - margin.Size.Width,
             hints.Natural.Width - margin.Size.Width,
             fillsWidth ? RoundUp(GetMax(MaxWidth, 0), scale) : hints.Max.Width - margin.Size.Width,
-            GetFixed(Width, MinWidth, MaxWidth),
+            GetFixedWidth(fixedWidth),
             horizontal switch
             {
                 HorizontalAlignment.Center => .5,
                 HorizontalAlignment.End => 1,
                 _ => 0,
             },
-            horizontal == HorizontalAlignment.Stretch && double.IsNaN(Width),
+            horizontal == HorizontalAlignment.Stretch && double.IsNaN(fixedWidth),
             scale);
         var (y, height) = Place(
             top + margin.Top,
             room.Height - margin.Size.Height,
             hints.Natural.Height - margin.Size.Height,
             fillsHeight ? RoundUp(GetMax(MaxHeight, 0), scale) : hints.Max.Height - margin.Size.Height,
-            GetFixed(Height, MinHeight, MaxHeight),
+            GetFixedHeight(fixedHeight),
             vertical switch
             {
                 VerticalAlignment.Center => .5,
                 VerticalAlignment.Bottom => 1,
                 _ => 0,
             },
-            vertical == VerticalAlignment.Stretch && double.IsNaN(Height),
+            vertical == VerticalAlignment.Stretch && double.IsNaN(fixedHeight),
             scale);
         Position = Parent!.Mirror(x, y, width);
         Size = new SizeF64(width, height);

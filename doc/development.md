@@ -57,14 +57,14 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
 | :--- | ---: | ---: | ---: | ---: |
-| One text, same size | 3 µs | 8 µs | 35 µs | 0 |
-| One text, another height | 508 µs | 8 µs | 536 µs | 0 |
-| Another width of the window | 481 µs | 7 µs | 527 µs | 0 |
-| Another theme | 3.0 ms | 9 µs | 3.7 ms | 0 |
-| 1,000 rows of 4 visuals come and go, in two frames | | | 9.0 ms | 8 MB |
-| One row of 1,000 moves | 0.6 ms | 7 µs | 0.6 ms | 0 |
+| One text, same size | 3 µs | 7 µs | 34 µs | 0 |
+| One text, another height | 451 µs | 8 µs | 476 µs | 0 |
+| Another width of the window | 419 µs | 7 µs | 462 µs | 0 |
+| Another theme | 2.8 ms | 8 µs | 3.3 ms | 0 |
+| 1,000 rows of 4 visuals come and go, in two frames | | | 8.3 ms | 8 MB |
+| One row of 1,000 moves | 0.5 ms | 6 µs | 0.6 ms | 0 |
 
-Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 125 µs, and then 19 µs for each frame.
+Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame.
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 5.2 KB for a button with a text.
 
