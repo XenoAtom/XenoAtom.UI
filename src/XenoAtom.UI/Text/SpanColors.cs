@@ -16,6 +16,7 @@ internal sealed class SpanColors : ITextTarget
     private PictureRecorder? _recorder;
     private Theme? _theme;
     private ThemeColor _ink;
+    private bool _isPlain;
 
     /// <summary>Forgets the colors, before the text gets others.</summary>
     public void Clear() => _colors.RemoveRange(1, _colors.Count - 1);
@@ -39,7 +40,8 @@ internal sealed class SpanColors : ITextTarget
     /// <param name="recorder">What gets the glyphs.</param>
     /// <param name="theme">The theme.</param>
     /// <param name="ink">The color of the text itself.</param>
-    public void Begin(PictureRecorder recorder, Theme theme, ThemeColor ink) => (_recorder, _theme, _ink) = (recorder, theme, ink);
+    /// <param name="isPlain">Whether all of it has this color, as in a text that is disabled.</param>
+    public void Begin(PictureRecorder recorder, Theme theme, ThemeColor ink, bool isPlain) => (_recorder, _theme, _ink, _isPlain) = (recorder, theme, ink, isPlain);
 
     public void End() => (_recorder, _theme) = (null, null);
 
@@ -49,5 +51,5 @@ internal sealed class SpanColors : ITextTarget
 
     public void FillRect(RectF64 rect, Color color, in Matrix3x2F64 transform) => _recorder!.FillRect(rect, GetColor(color), transform);
 
-    private Color GetColor(Color number) => _theme![_colors[(int)number.R] is { IsInherited: false } color ? color : _ink];
+    private Color GetColor(Color number) => _theme![!_isPlain && _colors[(int)number.R] is { IsInherited: false } color ? color : _ink];
 }

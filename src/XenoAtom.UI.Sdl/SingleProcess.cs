@@ -51,7 +51,7 @@ internal sealed class SingleProcess : IDisposable
     {
         // A user can have several sessions on Windows, and a window comes only in its own.
         var name = OperatingSystem.IsWindows() ? $"start-{GetSession()}" : "start";
-        var pipe = OperatingSystem.IsWindows() ? $"{Path.GetFileName(folder)}-{Environment.UserName}-{name}" : Path.Combine(folder, name);
+        var pipe = OperatingSystem.IsWindows() ? GetWindowsPipe(folder, name) : Path.Combine(folder, name);
         var start = Environment.TickCount64;
         while (true)
         {
@@ -76,6 +76,15 @@ internal sealed class SingleProcess : IDisposable
             // The other one begins or ends just now.
             Thread.Sleep(20);
         }
+    }
+
+    /// <summary>Gets the name of the pipe on Windows, where all programs of the computer share the names. The folder has the user and the application in it.</summary>
+    internal static string GetWindowsPipe(string folder, string name)
+    {
+        // It has at most 256 characters, and no separator.
+        const int longest = 200;
+        var place = folder.Replace('\\', '-').Replace('/', '-').Replace(':', '-');
+        return $"{(place.Length > longest ? place[^longest..] : place)}-{name}";
     }
 
     public void Dispose()

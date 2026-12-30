@@ -390,43 +390,7 @@ internal sealed class TextEditor(EditorText text)
             return isForward ? text.Length : 0;
         }
 
-        var layout = Layout;
-        var seen = layout.Text;
-        if (isForward)
-        {
-            if (!stopsAtWordEnd && index < seen.Length && IsWord(seen, layout.GetWord(index), stopsAtWordEnd))
-            {
-                index = layout.GetWord(index).End;
-            }
-
-            while (index < seen.Length && !IsWord(seen, layout.GetWord(index), stopsAtWordEnd))
-            {
-                index = layout.GetWord(index).End;
-            }
-
-            return stopsAtWordEnd && index < seen.Length ? layout.GetWord(index).End : index;
-        }
-
-        while (index > 0 && !IsWord(seen, layout.GetWord(index - 1), stopsAtWordEnd))
-        {
-            index = layout.GetWord(index - 1).Start;
-        }
-
-        return index > 0 ? layout.GetWord(index - 1).Start : 0;
-    }
-
-    /// <summary>Gets whether a move by word stops here. Signs such as a comma are a word on Windows, and are passed over elsewhere.</summary>
-    private static bool IsWord(ReadOnlySpan<char> text, TextRange word, bool skipsSigns)
-    {
-        foreach (var rune in text[word.Start..word.End].EnumerateRunes())
-        {
-            if (skipsSigns ? Rune.IsLetterOrDigit(rune) || Rune.GetUnicodeCategory(rune) == UnicodeCategory.OtherSymbol : !Rune.IsWhiteSpace(rune))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return WordMove.Find(new LayoutWords(Layout), index, isForward, stopsAtWordEnd);
     }
 
     private void SetSelection(EditorSelection selection)
@@ -897,4 +861,12 @@ internal sealed class TextEditor(EditorText text)
             SecretText.Wipe(characters);
         }
     }
+}
+
+/// <summary>The words of a layout.</summary>
+internal readonly struct LayoutWords(ReusableTextLayout layout) : IWordSource
+{
+    public ReadOnlySpan<char> Text => layout.Text;
+
+    public TextRange GetWord(int index) => layout.GetWord(index);
 }

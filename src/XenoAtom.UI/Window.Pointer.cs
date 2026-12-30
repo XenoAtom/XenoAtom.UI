@@ -458,9 +458,10 @@ public partial class Window
     private void UpdateCursor()
     {
         var cursor = CursorShape.Default;
-        for (var visual = _captured ?? _hovered; visual is not null; visual = visual.PlaceParent)
+        var hovered = _captured ?? _hovered;
+        for (var visual = hovered; visual is not null; visual = visual.PlaceParent)
         {
-            if (visual.Input?.Bind.Cursor.Peek() is { } own)
+            if ((visual.Input?.Bind.Cursor.Peek() ?? (PointerPosition is { } position ? visual.FindCursor(hovered!, position) : null)) is { } own)
             {
                 cursor = own;
                 break;

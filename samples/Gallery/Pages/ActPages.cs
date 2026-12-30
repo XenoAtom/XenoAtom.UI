@@ -127,6 +127,16 @@ internal static class ActPages
         {
             Examples =
             [
+                new("With the right button", "It opens at the pointer. Shift+F10 opens it too, and so does a finger that stays.", static () =>
+                {
+                    var said = new State<string>("Click here with the right button");
+                    return new Plate(new TextBlock(() => said.Value)) { Padding = new InsetsF64(16), MinHeight = 64 }.ContextMenu(new Menu(
+                        new MenuItem("Cut", () => said.Value = "Cut").Icon(Icons.Cut),
+                        new MenuItem("Copy", () => said.Value = "Copy").Icon(Icons.Copy),
+                        new MenuItem("Paste", () => said.Value = "Paste").Icon(Icons.Paste),
+                        new MenuSeparator(),
+                        new MenuItem("Remove", () => said.Value = "Remove") { IsDanger = true, Icon = Icons.Trash }));
+                }),
                 new("Icons, keys, marks", null, static () =>
                 {
                     var isShown = new State<bool>(true);
