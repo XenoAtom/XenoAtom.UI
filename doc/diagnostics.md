@@ -55,6 +55,7 @@ Scene 4 of Window [1], 0.42 ms after the first change
 
 - **Read it from the scene down:** the input, what its handler has written, and what had to run again because of it. `Explain(node)` has only what led to one visual.
 - **`Again:`** is before a run that comes a second time for the same scene, because something later has written a value that it reads. This is a layout that repeats, and the line above tells the value and who has written it.
+- **`Record of 59 × Row, 4 visuals each: [10], [11] …`** is one line for visuals of one type that ran one after the other for the same reason and have caused nothing else. `GetEntries` has each of them.
 - **Several windows:** a scene has only what led to it. A write that only another window reads is told with the scene of that one.
 - **Names help:** `new State<int>(0) { Name = "count" }`.
 - **`GetEntries`** has the same as values, for a tool. The log keeps the last 1,000 while somebody listens.

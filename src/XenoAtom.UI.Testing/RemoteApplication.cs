@@ -489,7 +489,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
         }
 
         Wait(() => AppProcess.WaitForEndAsync(_process.App.ProcessId, CancellationToken.None));
-        return _process.GetExitCode();
+        return Wait(() => _process.FindExitCodeAsync(CancellationToken.None));
     }
 
     private TestFailedException CreateEnded(Exception? innerException)
