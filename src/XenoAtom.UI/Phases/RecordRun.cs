@@ -437,9 +437,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
     private void ReleaseCovered()
     {
-        foreach (var covered in _covered ?? [])
+        if (_covered is { } groups)
         {
-            covered.ReleaseCovered();
+            foreach (var covered in groups)
+            {
+                covered.ReleaseCovered();
+            }
         }
 
         ReleaseSegments();
