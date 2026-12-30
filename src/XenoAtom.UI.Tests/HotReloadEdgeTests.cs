@@ -264,8 +264,190 @@ public sealed class HotReloadEdgeTests
         }
     }
 
+    [TestMethod]
+    public void AWindowThatBelongsToAChildOfTheOldOne_CannotTakeItsPlace()
+    {
+        using var app = new Reloaded(static () => new Window("Before"));
+        var old = app.Window;
+        var child = new Window("Child") { Owner = old };
+        app.Application.Show(child);
+        app.Create = () => new Window("After") { Owner = child };
+        Assert.IsFalse(app.Reload(), "Each would belong to the other one.");
+        Assert.AreSame(old, app.Window);
+        Assert.AreSame(old, child.Owner);
+    }
+
+    [TestMethod]
+    public void AWindowThatClosesItselfAndFails_IsClosed()
+    {
+        using var app = new Reloaded(static () => new Window("Before"));
+        app.Create = static () =>
+        {
+            var window = new Window("After");
+            window.Content = new Hooked { Attached = _ => window.Close(), Detached = static () => throw new InvalidOperationException("Failed") };
+            return window;
+        };
+        Assert.IsTrue(app.Reload());
+        Assert.IsEmpty(app.Application.Windows);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AStateThatIsChosenWhileAWindowOpens_IsOnlyForThatWindow(bool fails)
+    {
+        using var app = new Reloaded(static () => new Window("Before"));
+        app.Create = () =>
+        {
+            var window = new Window("After");
+            window.Content = new Hooked
+            {
+                Attached = _ =>
+                {
+                    window.State = WindowState.Hidden;
+                    if (fails)
+                    {
+                        throw new InvalidOperationException("Failed");
+                    }
+                },
+            };
+            return window;
+        };
+        Assert.AreEqual(!fails, app.Reload());
+        app.Turn();
+        Assert.AreEqual(fails ? 0 : 1, app.Platform.Log.Count(static line => line == "State Hidden"));
+    }
+
+    [TestMethod]
+    public void AListenerThatEndsWhileAWindowOpens_IsGone()
+    {
+        using var app = new Reloaded(static () => new Window("Before"));
+        var log = AppInspector.Get(app.Application).Frames;
+        var listening = log.Listen();
+        app.Create = () => new Window("After") { Content = new Hooked { Attached = _ => listening.Dispose() } };
+        Assert.IsTrue(app.Reload());
+        Assert.ThrowsExactly<InvalidOperationException>(() => log.GetStatistics(app.Window, TimeSpan.FromSeconds(1)));
+    }
+
+    [TestMethod]
+    public void AVisualWithAnotherId_IsNotTheSame()
+    {
+        using var app = new Reloaded(static () => new Window("Test") { Content = new VStack(Create("a"), Create("b")) });
+        SetOffset(0, 120);
+        SetOffset(1, 240);
+        app.Turn();
+        app.Create = static () => new Window("Test") { Content = new VStack(Create("other"), Create("a")) };
+        Assert.IsTrue(app.Reload());
+        Assert.AreEqual((0, 120), (Get(0).Offset.Y, Get(1).Offset.Y));
+
+        ScrollViewer Get(int index) => (ScrollViewer)app.Window.Content!.Children[index];
+
+        void SetOffset(int index, double offset) => Get(index).Offset = new PointF64(0, offset);
+
+        static ScrollViewer Create(string id) => new ScrollViewer(new Probe(20, 1000)) { Height = 100 }.Id(id);
+    }
+
+    [TestMethod]
+    public void AScrollThatIsOnItsWay_IsNotLost()
+    {
+        using var app = new Reloaded(static () => new Window("Test") { Content = new ScrollViewer(new Probe(20, 1000)) { Height = 100 } });
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(10, 10), Scroll = new ScrollDelta(0, 1) });
+        Assert.AreEqual(0, ((ScrollViewer)app.Window.Content!).Offset.Y, "The UI thread has not heard of it.");
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        Assert.IsGreaterThan(0, ((ScrollViewer)app.Window.Content!).Offset.Y);
+    }
+
+    [TestMethod]
+    public void AFrameOfTheOldWindowAfterTheChange_DoesNotShowTheNewOne()
+    {
+        using var app = new Reloaded(static () => new Window("Before") { Content = new Probe(20, 20) });
+        app.Create = static () => new Window("After") { Content = new Probe(20, 20) };
+        Assert.IsTrue(app.Reload());
+
+        // The new window has made no scene yet.
+        app.Screen.Sink.Exposed();
+        app.Window.View!.Draw();
+        Assert.IsFalse(app.Window.Motions.Main.Refresh(), "Nobody has seen anything of it.");
+        app.Turn();
+        Assert.IsTrue(app.Window.Motions.Main.Refresh());
+    }
+
+    [TestMethod]
+    public void TheTimeOfAFrameDuringTheChange_IsNotLost()
+    {
+        var clock = new TestClock();
+        using var app = new Reloaded(static () => new Window("Before") { Content = new Probe(20, 20) }, clock);
+        clock.MoveTo(TimeSpan.FromSeconds(5));
+        app.Window.InvalidateScene();
+        app.Turn();
+        app.Turn();
+        app.Create = static () => new Window("After") { Content = new Probe(20, 20) };
+        app.Screen.Presenting = () =>
+        {
+            app.Screen.Presenting = null;
+            Assert.IsTrue(app.Reload());
+        };
+        clock.MoveTo(TimeSpan.FromSeconds(10));
+        app.Screen.Sink.Exposed();
+        app.Window.View!.Draw();
+
+        // The first frame of the new window is not shown, and then the clock is that of the last one that was.
+        app.Screen.Answers.Enqueue(PresentResult.Later);
+        app.Turn();
+        var shown = new MotionClock();
+        app.Window.Motions.Main.Restore(shown);
+        Assert.AreEqual(TimeSpan.FromSeconds(10), shown.Time);
+    }
+
+    [TestMethod]
+    public void AListenerThatEndsWhileTheWindowIsHidden_IsNotKept()
+    {
+        using var app = new Reloaded(static () => new Window("Before") { Content = new Probe(20, 20) });
+        app.Screen.Sink.StateChanged(WindowState.Hidden);
+        app.Turn();
+        app.Create = static () => new Window("After") { Content = new Probe(20, 20) };
+        var recorder = Listen(app);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.IsFalse(recorder.IsAlive);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference Listen(Reloaded app)
+        {
+            using var listening = AppInspector.Get(app.Application).Frames.Listen();
+            Assert.IsTrue(app.Reload());
+            app.Turn();
+            return new WeakReference(app.Window.Frames);
+        }
+    }
+
+    [TestMethod]
+    public void TheTimeInWhichAWindowIsHidden_IsNoWork()
+    {
+        var clock = new TestClock();
+        using var app = new Reloaded(static () => new Window("Before") { Content = new Probe(20, 20) }, clock);
+        var log = AppInspector.Get(app.Application).Frames;
+        using var listening = log.Listen();
+        app.Screen.Sink.StateChanged(WindowState.Hidden);
+        app.Turn();
+        app.Create = static () => new Window("After") { Content = new Probe(20, 20) };
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        clock.MoveTo(clock.Now + TimeSpan.FromMinutes(1));
+        app.Screen.Sink.StateChanged(WindowState.None);
+        app.Turn();
+        var update = log.GetStatistics(app.Window, TimeSpan.FromSeconds(1)).LastUpdate!.Value;
+        Assert.AreEqual((TimeSpan.Zero, TimeSpan.Zero), (update.Time, update.RecordTime));
+    }
+
     private sealed class Hooked : Visual
     {
+        public Action? Detached { get; init; }
+
+        protected override void OnDetached() => Detached?.Invoke();
+
         public Action<Visual>? Attached { get; init; }
 
         public Action? FocusLost { get; init; }

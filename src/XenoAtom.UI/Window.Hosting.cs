@@ -45,7 +45,8 @@ public partial class Window
             VerifyAccess();
             _wantedState = value & Choices;
             ShownState = _wantedState | (Bind.ShownState.Peek() & ~Choices);
-            if (View is { } view)
+            // While this one comes into the place of another one, the system does not hear of it.
+            if (View is { } view && ReferenceEquals(view.Window, this))
             {
                 view.SetState(_wantedState);
             }

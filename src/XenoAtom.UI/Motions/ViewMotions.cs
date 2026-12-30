@@ -19,6 +19,9 @@ internal sealed class ViewMotions
     private readonly MotionClock _shared = new();
     private bool _isSharedShown;
 
+    // The one that has come into the place of this one.
+    private ViewMotions? _next;
+
     // Where the user has scrolled what, for the UI thread. While it works, only the last place counts.
     private UnsafeList<(int Number, long Version, PointF64 Offset)> _told = new();
     private UnsafeList<(int Number, long Version, PointF64 Offset)> _heard = new();
@@ -47,6 +50,9 @@ internal sealed class ViewMotions
         lock (other._lock)
         {
             _shared.CopyFrom(other._shared);
+
+            // The window thread can be in the middle of a frame of the other one.
+            other._next = this;
         }
     }
 
@@ -76,10 +82,22 @@ internal sealed class ViewMotions
     /// <summary>Called on the window thread when the user sees a frame.</summary>
     public void Share(MotionClock clock)
     {
+        ViewMotions? next;
         lock (_lock)
         {
             _shared.CopyFrom(clock);
             _isSharedShown = true;
+            next = _next;
+        }
+
+        next?.GoOnAt(clock);
+    }
+
+    private void GoOnAt(MotionClock clock)
+    {
+        lock (_lock)
+        {
+            _shared.CopyFrom(clock);
         }
     }
 

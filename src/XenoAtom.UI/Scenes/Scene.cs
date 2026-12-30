@@ -48,6 +48,9 @@ internal sealed class Scene
     /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
     public long Number { get; private set; }
 
+    /// <summary>Gets or sets who hears on the UI thread that the user has seen this scene. Hot reload can bring another window before it is drawn.</summary>
+    public ViewMotions? Motions { get; set; }
+
     /// <summary>
     /// Gets or sets the same scene without what is in secrets, or <see langword="null"/> when there are none. Only a copy for pictures has one.
     /// </summary>
