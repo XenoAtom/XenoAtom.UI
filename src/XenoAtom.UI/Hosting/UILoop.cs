@@ -41,6 +41,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private bool _hasRun;
     private WakeReasons _messageReasons;
     private bool _isDone;
+    private volatile bool _isInTurn;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
 
@@ -108,7 +109,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 ref var last = ref _messages.UnsafeGetRefAt(_messages.Count - 1);
                 if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind == UIMessageKind.Input && message.Input.Replaces(last.Input))))
                 {
-                    last = message;
+                    last = message.Kind == UIMessageKind.Input ? message with { Input = message.Input.Replace(last.Input) } : message;
                     return;
                 }
             }
@@ -192,8 +193,35 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>
+    /// Gets or sets the window that waits for the answer to an input. It hears of the end of the turn, because not each input changes something. Only the window thread writes it.
+    /// </summary>
+    public WindowView? Awaiting
+    {
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
+    /// <summary>Gets whether the application has not answered yet all that was posted before this call.</summary>
+    public bool IsBusy => HasMessages || _isInTurn;
+
     /// <summary>Does what is there to do, without waiting.</summary>
     public void Turn()
+    {
+        // Before the messages are taken, so that one of the two always tells of them.
+        _isInTurn = true;
+        try
+        {
+            RunTurn();
+        }
+        finally
+        {
+            _isInTurn = false;
+            Awaiting?.OnAnswered();
+        }
+    }
+
+    private void RunTurn()
     {
         if (_isDone)
         {
@@ -568,6 +596,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         {
             TakeMessage();
             Try(static loop => loop.Handle(loop._handled[loop._next]));
+            if (_handled[_next] is { InputNumber: > 0 and var number } message)
+            {
+                message.View.OnHandled(number);
+            }
         }
 
         lock (_lock)

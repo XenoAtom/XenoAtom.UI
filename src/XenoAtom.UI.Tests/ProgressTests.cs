@@ -211,6 +211,228 @@ public sealed class ProgressTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhatRepeats_RestsBesideTheEdgeOfWhatIsSeen(bool isDraft)
+    {
+        // The window ends at 200, and a bar has a height of 8.
+        var far = new ProgressBar { Width = 80, Margin = new InsetsF64(0, 1000, 0, 0) };
+        using (var app = Show(far, isDraft: isDraft))
+        {
+            AssertRests(app);
+        }
+
+        var viewer = new ScrollViewer(new VStack(new ProgressBar { Width = 80 }, new Probe(20, 1000))) { Height = 100 };
+        using (var app = Show(viewer, isDraft: isDraft))
+        {
+            foreach (var offset in new[] { 8, 9, 10, 11 })
+            {
+                app.Run(() => viewer.Offset = new PointF64(0, offset));
+                app.FinishMotion();
+                AssertRests(app);
+            }
+
+            app.Run(() => viewer.Offset = new PointF64(0, 4));
+            app.FinishMotion();
+            Assert.IsGreaterThan(100, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(2))).Frames);
+        }
+    }
+
+    [TestMethod]
+    public void LoopsInEachOther_GoOn_WhenOnlyBothTogetherBringItIntoView()
+    {
+        // At the ends of both ways it is out of sight, and in the middle it is seen.
+        using var app = Show(new Track(static context =>
+        {
+            var outer = context.Looping(new PointF64(-300, 0), new PointF64(300, 0), Motion.Quarter);
+            _ = context.Looping(new PointF64(0, -20), new PointF64(0, 20), Motion.Quarter);
+            return outer;
+        }, parts: 2));
+        Assert.IsGreaterThan(100, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(2))).Frames);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ABarWithAnotherSize_IsRightAtOnce(bool isDraft)
+    {
+        var bar = new ProgressBar { Width = 103, Value = 0 };
+        using var app = Show(bar, isDraft: isDraft);
+        app.Advance(TimeSpan.FromSeconds(1));
+        bar.Width = 303;
+        app.Turn();
+        Assert.AreEqual(0, CountSignal(app));
+        AssertRests(app);
+        bar.Value = .5;
+        app.Turn();
+        app.FinishMotion();
+        app.Window.FlowDirection = FlowDirection.RightToLeft;
+        app.Turn();
+        Assert.AreEqual(isDraft ? 151.5 : 150, GetPlace(app, bar, PiecePart), 1e-9);
+        AssertRests(app);
+    }
+
+    [TestMethod]
+    public void ABarWithAnotherSkin_IsRightAtOnce()
+    {
+        var bar = new ProgressBar { Width = 303, Value = 0 };
+        using var app = Show(bar);
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Window.Use(new DraftSkin());
+        app.Turn();
+        Assert.AreEqual(-304, GetPlace(app, bar, PiecePart), 1e-9);
+
+        // Only the old look fades, for a sixteenth.
+        Assert.IsTrue(Follow(app, bar, PiecePart, 9).All(static place => Math.Abs(place + 304) < 1e-9));
+        AssertRests(app);
+    }
+
+    [TestMethod]
+    public void TheLight_GoesWithTheFront_FromTheFirstStepOn()
+    {
+        var bar = new ProgressBar { Width = 303, Value = 0 };
+        using var app = Show(bar);
+        app.Advance(TimeSpan.FromSeconds(1));
+        bar.Value = .8;
+        app.Turn();
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.AreEqual(GetPlace(app, bar, PiecePart), GetPlace(app, bar, ProgressShape.Light), 1e-9);
+            app.Advance(s_refresh);
+        }
+    }
+
+    [TestMethod]
+    public void ABarBesideOneWhoseStepNobodyHasSeen_TakesNoLonger()
+    {
+        var time = new ManualTime();
+        var (first, second) = (new ProgressBar { Width = 303, Value = .2 }, new ProgressBar { Width = 303, Value = .2 });
+        using var run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Width = 400, Height = 100, Content = new VStack(first, second) }, time);
+        run.Turn();
+        time.Advance(TimeSpan.FromSeconds(1));
+        run.Window.Answers.Enqueue(PresentResult.Later);
+        first.Value = .5;
+        run.Turn();
+        time.Advance(TimeSpan.FromMilliseconds(300));
+        (first.Value, second.Value) = (.8, .8);
+        run.Runner.Turn();
+        run.Window.TellFrame(ApplicationInfo.GetTime(time).TotalMilliseconds);
+        run.Turn();
+        var frames = 0;
+        while (run.Window.IsFrameWanted)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(8));
+            run.Window.TellFrame(ApplicationInfo.GetTime(time).TotalMilliseconds);
+            run.Turn();
+            Assert.IsLessThanOrEqualTo(34, ++frames, "An eighth has 250 ms.");
+        }
+
+        Assert.IsGreaterThan(25, frames);
+        Assert.AreEqual(-60, GetPlace(first.Window!, second, PiecePart), 1e-9);
+    }
+
+    [TestMethod]
+    public void ALoopInWhichNothingIsSeen_Rests()
+    {
+        var content = new Probe(100, 16) { Opacity = 0 };
+        using (var app = Show(new Runner(content)))
+        {
+            AssertRests(app);
+            app.Run(() => content.Opacity = 1);
+            Assert.IsGreaterThan(100, app.CountWork(() => app.Advance(TimeSpan.FromSeconds(2))).Frames);
+        }
+
+        // A way that goes nowhere.
+        using (var app = Show(new Track(static context => context.Looping(new PointF64(5, 0), new PointF64(5, 0), Motion.Quarter))))
+        {
+            AssertRests(app);
+        }
+    }
+
+    [TestMethod]
+    public void TheFirstStep_TakesAnEighth_AlsoAtTheStart_AndAfterThePauseOfAHiddenWindow()
+    {
+        var bar = new ProgressBar { Width = 303, Value = .2 };
+        using var app = Show(bar);
+        bar.Value = .5;
+        AssertGlides(-150);
+        app.Run(() => bar.Value = .51);
+        app.Advance(TimeSpan.FromMilliseconds(16));
+        app.Run(() => bar.Value = .52);
+        app.ChangeState(WindowState.Hidden);
+        app.Run(() => bar.Value = .2);
+        app.ChangeState(WindowState.None);
+        app.Turn();
+        Assert.AreEqual(-240, GetPlace(app, bar, PiecePart), 1e-9);
+        app.Advance(TimeSpan.FromMilliseconds(16));
+        bar.Value = .8;
+        AssertGlides(-60);
+
+        void AssertGlides(double target)
+        {
+            app.Turn();
+            app.Advance(TimeSpan.FromMilliseconds(200));
+            Assert.IsLessThan(target - 5, GetPlace(app, bar, PiecePart));
+            app.Advance(TimeSpan.FromMilliseconds(80));
+            Assert.AreEqual(target, GetPlace(app, bar, PiecePart), 1e-9);
+        }
+    }
+
+    [TestMethod]
+    public void AStepInTwoDirections_ArrivesInBothTogether()
+    {
+        var target = new State<PointF64>(default);
+        var track = new Track(context => context.Following(PiecePart, target.Value, Motion.Eighth));
+        using var app = Show(track);
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Run(() => target.Value = new PointF64(100, 0));
+        app.Advance(TimeSpan.FromMilliseconds(5));
+        app.Run(() => target.Value = new PointF64(110, 100));
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        var place = GetOffset(app.Window, track, PiecePart);
+        Assert.IsLessThan(70, place.X);
+        Assert.IsLessThan(70, place.Y);
+        app.FinishMotion();
+        Assert.AreEqual(new PointF64(110, 100), GetOffset(app.Window, track, PiecePart));
+    }
+
+    [TestMethod]
+    public void AStepThatNoFrameHadYet_IsAMotion()
+    {
+        var bar = new ProgressBar { Width = 100, Value = .2 };
+        using var run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Width = 400, Height = 100, Content = new VStack(new ProgressBar(), bar) }, new ManualTime());
+        run.Turn();
+        Task<bool>? isMoving = null;
+        Application.Current.SceneIsReady += () => isMoving ??= Application.Current.IsMovingAsync();
+        bar.Value = .8;
+        run.Turn();
+        Assert.IsTrue(isMoving!.Result);
+    }
+
+    [TestMethod]
+    public void APictureWithAPopup_ShowsWhatRunsInIt()
+    {
+        var owner = new Button("Owner");
+        var popup = new Popup(new VStack(new ProgressBar { Width = 100 }, new Probe(20, 400)));
+        using var app = Show(owner);
+        popup.Open(owner);
+        app.Turn();
+        Assert.HasCount(1, app.Platform.Popups);
+        app.Advance(TimeSpan.FromSeconds(1));
+        var last = Draw();
+        for (var i = 0; i < 4; i++)
+        {
+            app.Advance(TimeSpan.FromMilliseconds(250));
+            var picture = Draw();
+            Assert.IsFalse(BitmapComparison.Compare(picture, last).IsEqual, $"Picture {i}");
+            last = picture;
+        }
+
+        // The picture of an agent has the popups too.
+        Bitmap Draw() => app.Inspector.Render(new PictureRequest()).Bitmap!;
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void ARunningBar_DrawsOnlyItself_AndTheAppDoesNothing()
     {
@@ -389,14 +611,18 @@ public sealed class ProgressTests
         return places;
     }
 
-    private static double GetPlace(TestApplication app, Visual visual, int part)
+    private static double GetPlace(TestApplication app, Visual visual, int part) => GetPlace(app.Window, visual, part);
+
+    private static double GetPlace(Window window, Visual visual, int part) => GetOffset(window, visual, part).X;
+
+    private static PointF64 GetOffset(Window window, Visual visual, int part)
     {
-        var scene = app.Window.View!.Scenes.Shown;
+        var scene = window.View!.Scenes.Shown;
         for (var i = 0; i < scene.Groups.Length; i++)
         {
             if (scene.Groups[i] is var group && group.Number == visual.Number && group.Part == part)
             {
-                return scene.GetShownPlace(i).Offset.X;
+                return scene.GetShownPlace(i).Offset;
             }
         }
 
@@ -425,10 +651,28 @@ public sealed class ProgressTests
         static double ToLinear(double value) => value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
     }
 
+    /// <summary>Lets another visual run.</summary>
+    private sealed class Runner : Visual
+    {
+        public Runner(Visual content) => AddChild(content);
+
+        protected override SizeHints OnMeasure(MeasureContext context) => context.Measure(Children[0], context.Constraints);
+
+        protected override void OnArrange(ArrangeContext context) => context.Arrange(Children[0], context.Bounds);
+
+        protected override void OnRender(DrawContext context)
+        {
+            using (context.Looping(new PointF64(-50, 0), new PointF64(50, 0), Motion.Quarter))
+            {
+                base.OnRender(context);
+            }
+        }
+    }
+
     private delegate PartScope Part(DrawContext context);
 
     /// <summary>A white piece of 100 in a black track of 200, which can lean.</summary>
-    private sealed class Track(Part part, double lean = double.NaN) : Visual
+    private sealed class Track(Part part, double lean = double.NaN, int parts = 1) : Visual
     {
         public new const int Height = 16;
 
@@ -438,9 +682,13 @@ public sealed class ProgressTests
         {
             context.Fill(context.Bounds, Color.Parse("#000000"));
             using (double.IsNaN(lean) ? context.Clipping(context.Bounds) : context.Clipping(RectF64.FromSize(50, 0, 100, Height), lean))
-            using (part(context))
             {
+                var scope = part(context);
                 context.Fill(RectF64.FromSize(0, 0, double.IsNaN(lean) ? 100 : 200, Height), Color.Parse("#FFFFFF"));
+                for (var i = 0; i < parts; i++)
+                {
+                    scope.Dispose();
+                }
             }
         }
     }

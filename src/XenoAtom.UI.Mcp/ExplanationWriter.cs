@@ -123,6 +123,7 @@ internal static class ExplanationWriter
             var display = input.Display is { } time ? $", {Write(time)} until the display showed it" : "";
             var onGpu = input.Gpu is { } gpuTime ? $". The GPU worked for {Write(gpuTime)}" : "";
             Add($"From an input to its picture: {Write(frames.InputTime)}");
+            Add($"  from the newest one that a picture answers, which is how old the place of a drag is: {Write(frames.NewestInputTime)}");
             Add($"  the newest one, {input.Kind?.ToString() ?? "a text"}, made frame {input.Scene} in {Write(input.Total)}: {Write(input.Queue)} in the queue, {Write(input.Handler)} in handlers, {Write(input.Update)} to update, {Write(input.Wait)} until the frame began, {Write(input.Draw)} to draw, {Write(input.Present)} in the window system{display}{onGpu}");
         }
 

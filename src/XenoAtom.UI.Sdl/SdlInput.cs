@@ -295,5 +295,13 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
         return new PointF64(x * scale, y * scale);
     }
 
-    private void Send(in InputEvent input) => window.Sink.Input(input);
+    private void Send(in InputEvent input)
+    {
+        if (input.Kind == InputEventKind.PointerMoved)
+        {
+            window.OnPointerMoved();
+        }
+
+        window.Sink.Input(input);
+    }
 }

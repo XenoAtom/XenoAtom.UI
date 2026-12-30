@@ -11,6 +11,9 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>Windows and events of SDL.</summary>
 internal sealed partial class SdlPlatform : IWindowPlatform
 {
+    // How long the window thread sleeps at first, in milliseconds.
+    private const int SecondLook = 50;
+
     private readonly List<SdlWindow> _windows = [];
 
     // SDL keeps only a pointer to it.
@@ -244,7 +247,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
         if (due is not { } time)
         {
-            SdlException.Check(SDL.WaitEvent(out var e));
+            // SDL sleeps through an event that another thread pushes after its last look at the queue, and before it notes which window to wake. The application
+            // answers soon after an event, so a second look finds such an answer. Without it, the window would not show it until the user moves the pointer.
+            if (!SDL.WaitEventTimeout(out var e, SecondLook))
+            {
+                SdlException.Check(SDL.WaitEvent(out e));
+            }
+
             TakeWake();
             Handle(e);
         }
