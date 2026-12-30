@@ -63,6 +63,23 @@ internal static class Texts
         Measure("Undo", 5_000, _ => document.Undo());
         Measure("Redo", 5_000, _ => document.Redo());
         Measure("Look at each line for a word", 5, _ => Search(document.CurrentSnapshot));
+        foreach (var (name, search) in new[]
+        {
+            ("a word", new TextSearch("nowhere", TextSearchOptions.MatchesCase)),
+            ("a word, large or small", new TextSearch("nowhere", TextSearchOptions.None)),
+            ("a pattern", new TextSearch(@"nowhere\d+", TextSearchOptions.Pattern)),
+        })
+        {
+            Measure($"Search for {name}", 5, _ => search.FindNext(document.CurrentSnapshot, 0));
+        }
+
+        var many = new TextSearch("value", TextSearchOptions.MatchesCase);
+        var matches = new List<TextRange>(100_000);
+        Measure("Find 100,000 matches", 5, _ =>
+        {
+            matches.Clear();
+            many.FindAll(document.CurrentSnapshot, 0, document.Length, matches, 100_000);
+        });
         Measure("Save the file", 5, _ =>
         {
             using var stream = File.Create(path);
