@@ -633,7 +633,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
             {
                 var missed = statistics.MissedFrames is > 0 and { } count ? Text($" · {count} missed") : "";
                 var last = late > 0 && _log.GetLateFrames(_window, s_span) is [.., { } frame] ? $" · {GetSlowest(frame)} ms" : "";
-                Add("Late", dropsFirst: false, Text($"{late} of {statistics.Frames} frames{missed}{last}"), $"{Ms(interval)} ms each");
+                Add("Late", dropsFirst: false, Text($"{late} of {Count(statistics.Frames, "frame")}{missed}{last}"), $"{Ms(interval)} ms each");
             }
 
             if (statistics.GpuTime is { } gpu)
@@ -643,10 +643,10 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
             if (statistics.LastDrawing is { } drawing)
             {
-                var drawn = drawing.DrawnPixels == drawing.ChangedPixels ? "" : Text($", {Percent(drawing.DrawnPixels)} drawn");
+                // Not the drawn pixels: an older image of the window also needs the last changes of this panel, which are not from the app.
                 var made = drawing.NewGlyphs + drawing.NewShapes == 0 ? "" : $" · new: {Count(drawing.NewGlyphs, "glyph")}, {Count(drawing.NewShapes, "shape")}";
                 var layers = drawing.Layers == 0 ? "" : $" · {Count(drawing.Layers, "layer")}";
-                Add("Pixels", dropsFirst: false, $"{Percent(drawing.ChangedPixels)} changed{drawn}", $"{Count(drawing.DrawCalls, "draw call")}{layers}{made}");
+                Add("Pixels", dropsFirst: false, $"{Percent(drawing.ChangedPixels)} changed", $"{Count(drawing.DrawCalls, "draw call")}{layers}{made}");
 
                 string Percent(long pixels) => Text($"{pixels * 100.0 / drawing.WindowPixels:0.#} %");
             }
@@ -695,7 +695,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
             }
 
             var state = !_isAtRest ? "at work" : _wakes == 0 ? "at rest" : Text($"at rest, but woken {_wakes} × by code");
-            Add("App", dropsFirst: false, state, Text($"{statistics.Frames} frames in {s_span.TotalSeconds} s"));
+            Add("App", dropsFirst: false, state, Text($"{Count(statistics.Frames, "frame")} in {s_span.TotalSeconds} s"));
         }
 
         // What does not fit goes, one part after the other.

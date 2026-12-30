@@ -17,7 +17,7 @@ AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 | `Frame` | The time of a frame on the window thread as p50, p95 and p99 of the last 2 seconds, with a bar for each of the last frames |
 | `Late` | Frames that took longer than the display waits, the step that took the time, and pictures that a motion has missed. It is only there when the interval is known, and then the bars have a line for it |
 | `GPU` | How long the GPU took for a frame, as p50, p95 and p99. It works while the window thread goes on, so this is not in `Frame` |
-| `Pixels` | How much of the window the last frame that has drawn something has changed, how much was drawn for it when this is more, and the draw calls, layers, new glyphs and new shapes. Without a GPU, each shape, image and glyph is a draw call |
+| `Pixels` | How much of the window the last frame that has drawn something has changed, and the draw calls, layers, new glyphs and new shapes. The draw calls can include some for this panel, when the image of the window is an older one. Without a GPU, each shape, image and glyph is a draw call |
 | `Input` | From the last input that changed something to its picture, step by step |
 | `Update` | The time of an update on the UI thread |
 | `Last` | What the last update did: rounds of layout, visuals measured, groups recorded |
