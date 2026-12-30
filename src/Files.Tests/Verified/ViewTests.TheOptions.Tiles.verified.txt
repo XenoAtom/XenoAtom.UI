@@ -25,21 +25,6 @@
       Heading "DISKS"
       ListItem "154 GB free Practice disk", 8 of 9
       ListItem "5.7 GB free Stick", 9 of 9
-  ScrollArea "Preview"
-    Text "Pictures"
-    Text "In it"
-    Text "21 items"
-    Text "Size"
-    Text "560 MB"
-    Text "Newest"
-    Text "Today 12:07"
-    Text "Free"
-    Text "154 GB of 250 GB"
-    Text "WHAT TAKES THE ROOM"
-    Text "Films"
-    Text "508 MB"
-    Text "Pictures"
-    Text "52.2 MB"
   TabPanel "Pictures"
     Button "Back"
     Button "Forward" (Disabled)
@@ -51,6 +36,7 @@
     Text "21 items   560 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
+    SearchBox "Search" = "" help "Search Pictures"
     RadioGroup "View"
       RadioButton "Tiles", 1 of 3 (Selected)
       RadioButton "Wall", 2 of 3
@@ -87,7 +73,6 @@
         Text "Preview"
         Switch "Hidden files" = off
         Text "Hidden files"
-    SearchBox "Search" = "" help "Search Pictures"
     Group "Filters"
       ToggleButton "All" = on = "21 items"
       ToggleButton "Folders" = off = "2 items"
@@ -116,3 +101,18 @@
         ListItem "Night over the hut.png 2.2 MB", 13 of 21
         ListItem "Rain on the window.png 3.3 MB", 14 of 21
         ScrollBar = 0 in 0..1013
+  ScrollArea "Preview"
+    Text "Pictures"
+    Text "In it"
+    Text "21 items"
+    Text "Size"
+    Text "560 MB"
+    Text "Newest"
+    Text "Today 12:07"
+    Text "Free"
+    Text "154 GB of 250 GB"
+    Text "WHAT TAKES THE ROOM"
+    Text "Films"
+    Text "508 MB"
+    Text "Pictures"
+    Text "52.2 MB"

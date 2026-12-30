@@ -9,7 +9,7 @@
     Button "Minimize"
     Button "Maximize"
     Button "Close"
-  Button "Back to the files" (Focused)
+  Button "Back to the files"
   ScrollArea "Preview"
     Text "Wallpaper.png"
     Text "Size"
@@ -23,7 +23,7 @@
     Text "Place"
     Text "Downloads"
     Text "COLORS IN IT"
-    Button "Open"
+    Button "Open" (Focused)
     Button "Copy" help "Copy"
     Button "Copy path" help "Copy path"
     Button "Move to trash" help "Move to trash"

@@ -31,8 +31,8 @@
       Link "Downloads" (Selected)
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
-    Button "View options"
     SearchBox "Search" = ""
+    Button "View options"
     Group "Filters"
       ToggleButton "All" = on = "9 items"
       ToggleButton "Pictures" = off = "1 item"
@@ -42,14 +42,6 @@
       ToggleButton "Other files" = off = "1 item"
       ToggleButton "Last 7 days" = off = "6 items"
       ToggleButton "Above 1 MB" = off = "8 items"
-    Group "Selected"
-      ToggleButton "Show preview" = off
-      Button "Copy" help "Copy"
-      Button "Rename" help "Rename"
-      Button "Move to trash" help "Move to trash"
-      Button "Select nothing"
-      Text "1 selected"
-      Text "84.2 MB"
     Grid "Files", 9 items (Focused)
       ScrollArea
         Heading "Today 2"
@@ -61,11 +53,17 @@
         Heading "This week 1"
         Row "Talk on type.mp4, Film, MP4, 734 MB, July 05", 5 of 9
         Heading "This month 1"
-        Row "Sheet music.pdf, Document, PDF, 2.5 MB, July 04", 6 of 9
-        Heading "This year 3"
         ScrollBar = 0 in 0..774
       Row
         ColumnHeader "Picture", 1 of 4
         ColumnHeader "Name", 2 of 4
         ColumnHeader "Size", 3 of 4
         ColumnHeader "Changed" = "Sorted descending", 4 of 4
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy" help "Copy"
+      Button "Rename" help "Rename"
+      Button "Move to trash" help "Move to trash"
+      Button "Select nothing"
+      Text "1 selected"
+      Text "84.2 MB"

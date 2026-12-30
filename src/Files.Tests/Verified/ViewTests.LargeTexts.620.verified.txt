@@ -18,15 +18,8 @@
       Link "Downloads" (Selected)
     Button "New folder"
     Button "Sort: Newest first"
-    Button "View options"
     SearchBox "Search" = ""
-    Group "Selected"
-      ToggleButton "Show preview" = off
-      Button "Copy"
-      Button "Rename"
-      Button "Move to trash"
-      Button "Select nothing"
-      Text "1 selected"
+    Button "View options"
     Grid "Files", 9 items (Focused)
       ScrollArea
         Heading "Today 2"
@@ -36,8 +29,14 @@
         Row "Wallpaper.png, 1600 × 1000", 3 of 9
         Row "Fonts for the poster.zip, Archive, ZIP", 4 of 9
         Heading "This week 1"
-        Row "Talk on type.mp4, Film, MP4", 5 of 9
         ScrollBar = 0 in 0..868
       Row
         ColumnHeader "Picture", 1 of 2
         ColumnHeader "Name", 2 of 2
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy"
+      Button "Rename"
+      Button "Move to trash"
+      Button "Select nothing"
+      Text "1 selected"

@@ -302,6 +302,31 @@ public sealed class PaneTests
         Assert.HasCount(1, GetTabs(bench));
     }
 
+    [TestMethod]
+    public void TheLastChange_IsWritten_WhenTheWindowHasGone()
+    {
+        using var isOpen = new ManualResetEventSlim(true);
+        using var isWriting = new ManualResetEventSlim();
+        var store = new Store { Gate = isOpen, IsWriting = isWriting };
+        using (var bench = new FilesBench(store: store))
+        {
+            bench.Open("Letters");
+            isOpen.Reset();
+            bench.PassUntil(() => isWriting.IsSet);
+            bench.Open("Sound");
+
+            // The disk is slow with the first write when the second one begins.
+            _ = Task.Run(() =>
+            {
+                Thread.Sleep(20);
+                isOpen.Set();
+            });
+        }
+
+        StringAssert.Contains(store.Text!, "Sound");
+        Assert.AreEqual(1, store.MostAtOnce);
+    }
+
     private static string[] GetTabs(FilesBench bench) => [.. bench.App.FindAll(Role.Tab).Select(static tab => tab.Name!)];
 
     private static void Press(FilesBench bench, TestNode node)
@@ -315,12 +340,27 @@ public sealed class PaneTests
     /// <summary>Keeps the memory of the app for the next one.</summary>
     private sealed class Store : IFilesStore
     {
+        private int _atOnce;
+
         public string? Text { get; set; }
 
         public int Writes { get; private set; }
 
+        public int MostAtOnce { get; private set; }
+
+        public ManualResetEventSlim? Gate { get; init; }
+
+        public ManualResetEventSlim? IsWriting { get; init; }
+
         public string? Read() => Text;
 
-        public void Write(string text) => (Text, Writes) = (text, Writes + 1);
+        public void Write(string text)
+        {
+            MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _atOnce));
+            IsWriting?.Set();
+            Gate?.Wait();
+            (Text, Writes) = (text, Writes + 1);
+            Interlocked.Decrement(ref _atOnce);
+        }
     }
 }

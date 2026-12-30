@@ -16,21 +16,6 @@
     ScrollArea
       Heading "DISKS"
       ListItem "Practice disk", 1 of 1
-  ScrollArea "Preview"
-    Text "Code"
-    Text "In it"
-    Text "6 items"
-    Text "Size"
-    Text "48.3 KB"
-    Text "Newest"
-    Text "Today 16:20"
-    Text "WHAT TAKES THE ROOM"
-    Text "Archives"
-    Text "48.1 KB"
-    Text "Code"
-    Text "78 B"
-    Text "Documents"
-    Text "72 B"
   TabPanel "Code"
     Button "Back"
     Button "Forward" (Disabled)
@@ -43,8 +28,8 @@
     Text "6 items   48.3 KB   newest: Today 16:20"
     Button "New folder" help "New folder"
     Button "Sort: By name"
-    Button "View options"
     SearchBox "Search" = ""
+    Button "View options"
     Group "Filters"
       ToggleButton "All" = on = "6 items"
       ToggleButton "Folders" = off = "1 item"
@@ -65,6 +50,21 @@
         ColumnHeader "Name" = "Sorted ascending", 2 of 4
         ColumnHeader "Size", 3 of 4
         ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Code"
+    Text "In it"
+    Text "6 items"
+    Text "Size"
+    Text "48.3 KB"
+    Text "Newest"
+    Text "Today 16:20"
+    Text "WHAT TAKES THE ROOM"
+    Text "Archives"
+    Text "48.1 KB"
+    Text "Code"
+    Text "78 B"
+    Text "Documents"
+    Text "72 B"
   Dialog "Contract.pdf is in Code already" (Modal)
     ScrollArea
       Text "Contract.pdf is in Code already"

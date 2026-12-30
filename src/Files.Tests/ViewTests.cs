@@ -86,8 +86,9 @@ public class ViewTests
         using var bench = Create(width, height, Theme.Nocturne);
         bench.Open("Pictures");
         bench.Show(view);
-        bench.App.Find(Role.Button, "View options").Click();
         Settle(bench);
+        bench.App.Find(Role.Button, "View options").Click();
+        Settle(bench, hasMenu: true);
         bench.App.Verify($"{view}");
     }
 
@@ -184,7 +185,7 @@ public class ViewTests
     private static FilesBench Create(int width, int height, Theme theme) => new(new SizeF64(width, height), theme, PracticeFiles.CreateSample);
 
     /// <summary>Waits for the small pictures and for what the preview reads.</summary>
-    private static void Settle(FilesBench bench)
+    private static void Settle(FilesBench bench, bool hasMenu = false)
     {
         // A picture that has come can make room for the next one, which is asked for when it is drawn.
         for (var i = 0; i < 5; i++)
@@ -192,6 +193,14 @@ public class ViewTests
             bench.App.FinishMotion();
             bench.PassUntil(() => bench.Files.Context.Contents.Waiting == 0 && !bench.View.IsReading && (bench.Files.Preview.Entry is null || bench.Files.Preview.Content is not null));
             bench.Pass(.1);
+        }
+
+        // A list keeps some of the rows that it needed when it was higher, and the disk decides what was there first. After a moment in a low window it has those that it needs.
+        if (!hasMenu)
+        {
+            var size = bench.App.FindWindow("Files").Size;
+            bench.App.Resize(new SizeF64(size.Width, 320));
+            bench.App.Resize(size);
         }
 
         bench.App.FinishMotion();

@@ -28,9 +28,9 @@
     Text "0 items"
     Button "New folder" help "New folder"
     Button "Sort: By name"
-    Button "View options"
     SearchBox "Search" = ""
-    Grid "Files", 0 items
+    Button "View options"
+    Grid "Files", 0 items (Focused)
       ScrollArea
       Text "This folder is empty"
       Text "Drop files here, or make a folder."

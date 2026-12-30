@@ -176,17 +176,17 @@ internal sealed class PreviewPane
 
         protected override SizeHints OnMeasure(MeasureContext context)
         {
-            var width = double.IsFinite(context.Constraints.MaxWidth) ? context.Constraints.MaxWidth : 300;
+            var width = GetArtWidth(context);
             if (HasText)
             {
                 var text = context.Measure(_text, new LayoutConstraints(Math.Max(0, width - 32), double.PositiveInfinity)).Natural.Height;
-                return new SizeHints(context.RoundUp(new SizeF64(width, Math.Min(text + 28, width * 1.4))));
+                return MeasureArt(context, width, Math.Min(text + 28, width * 1.4));
             }
 
             // Known before the picture is there, so nothing moves when it comes.
             var shape = Picture is { } picture ? (double)picture.Width / picture.Height
                 : _pane.Known?.PixelSize is { Height: > 0 } size ? (double)size.Width / size.Height : 1.6;
-            return new SizeHints(context.RoundUp(new SizeF64(width, width / Math.Clamp(shape, .8, 2.2))));
+            return MeasureArt(context, width, width / Math.Clamp(shape, .8, 2.2));
         }
 
         protected override void OnArrange(ArrangeContext context)
@@ -265,7 +265,7 @@ internal sealed class PreviewPane
     /// <summary>The selected files on top of each other.</summary>
     private sealed class Stack(PreviewPane pane) : Visual
     {
-        protected override SizeHints OnMeasure(MeasureContext context) => MeasureArt(context);
+        protected override SizeHints OnMeasure(MeasureContext context) => MeasureArt(context, GetArtWidth(context), GetArtWidth(context) / 1.6);
 
         protected override void OnRender(DrawContext context)
         {
@@ -291,7 +291,7 @@ internal sealed class PreviewPane
     /// <summary>The open folder: some of its pictures, or its shape.</summary>
     private sealed class FolderArt(PreviewPane pane) : Visual
     {
-        protected override SizeHints OnMeasure(MeasureContext context) => MeasureArt(context);
+        protected override SizeHints OnMeasure(MeasureContext context) => MeasureArt(context, GetArtWidth(context), GetArtWidth(context) / 1.6);
 
         protected override void OnRender(DrawContext context)
         {
@@ -310,11 +310,11 @@ internal sealed class PreviewPane
         }
     }
 
-    private static SizeHints MeasureArt(MeasureContext context)
-    {
-        var width = double.IsFinite(context.Constraints.MaxWidth) ? context.Constraints.MaxWidth : 300;
-        return new SizeHints(context.RoundUp(new SizeF64(width, width / 1.6))) { GrowX = 1 };
-    }
+    // It is as wide as its place. An answer for endless room would count for each place in which it fits, so it fits in none.
+    private static double GetArtWidth(MeasureContext context) => double.IsFinite(context.Constraints.MaxWidth) ? context.Constraints.MaxWidth : 10_000;
+
+    private static SizeHints MeasureArt(MeasureContext context, double width, double height)
+        => new(context.RoundUp(new SizeF64(width, height))) { GrowX = 1, ShrinkX = 1 };
 
     private static void DrawCollage(DrawContext context, RectF64 place, ImmutableArray<FileEntry> pictures, FileContents contents)
     {

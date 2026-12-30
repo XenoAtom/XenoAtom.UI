@@ -23,19 +23,6 @@
       TreeItem "Pictures", 6 of 6, level 2 (Collapsed)
       TreeItem "Practice disk", 2 of 3, level 1 (Collapsed)
       TreeItem "Stick", 3 of 3, level 1 (Collapsed)
-  ScrollArea "Preview"
-    Text "Documents"
-    Text "In it"
-    Text "10 items"
-    Text "Size"
-    Text "41.6 MB"
-    Text "Newest"
-    Text "Yesterday 21:18"
-    Text "Free"
-    Text "154 GB of 250 GB"
-    Text "WHAT TAKES THE ROOM"
-    Text "Documents"
-    Text "41.6 MB"
   TabPanel "Documents"
     Button "Back"
     Button "Forward" (Disabled)
@@ -47,8 +34,8 @@
     Text "10 items   41.6 MB   newest: Yesterday 21:18"
     Button "New folder" help "New folder"
     Button "Sort: By name"
-    Button "View options"
     SearchBox "Search" = ""
+    Button "View options"
     Group "Filters"
       ToggleButton "All" = on = "10 items"
       ToggleButton "Folders" = off = "3 items"
@@ -73,3 +60,16 @@
         ColumnHeader "Name" = "Sorted ascending", 2 of 4
         ColumnHeader "Size", 3 of 4
         ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Documents"
+    Text "In it"
+    Text "10 items"
+    Text "Size"
+    Text "41.6 MB"
+    Text "Newest"
+    Text "Yesterday 21:18"
+    Text "Free"
+    Text "154 GB of 250 GB"
+    Text "WHAT TAKES THE ROOM"
+    Text "Documents"
+    Text "41.6 MB"

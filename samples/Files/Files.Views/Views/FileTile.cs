@@ -41,14 +41,7 @@ internal sealed class FileTile : Visual
         (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         if (!isWall)
         {
-            var name = new TextBlock { Kind = TextKind.Label, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.Middle }.Text(() => item.Value.Name).Color(() => (item.Value.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink);
-            var size = new TextBlock(() =>
-            {
-                Span<char> buffer = stackalloc char[FileTexts.Longest];
-                return $"{(item.Value.Kind == FileKind.File ? FileTexts.WriteSize(item.Value.Size, buffer) : default)}";
-            }) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, Margin = new InsetsF64(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            size.IsVisible(() => context.Session.Options.TileWidth >= RoomForSize && item.Value.Kind == FileKind.File);
-            _label = new If(() => renamed.Value == item.Value.Id, () => createEditor(item.Value), () => new Grid { HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Share(1), Track.Auto).Cell(0, 0, name).Cell(0, 1, size)) { HorizontalAlignment = HorizontalAlignment.Stretch };
+            _label = new If(() => renamed.Value == item.Value.Id, () => createEditor(item.Value), () => CreateLabel(context, item)) { HorizontalAlignment = HorizontalAlignment.Stretch };
             AddChild(_label);
         }
         else
@@ -58,6 +51,18 @@ internal sealed class FileTile : Visual
     }
 
     private bool HasPicture => !_item.Value.IsFolder && _context.Contents.GetKnown(_item.Value)?.Picture is not null;
+
+    private static Grid CreateLabel(FilesContext context, State<FileEntry> item)
+    {
+        var name = new TextBlock { Kind = TextKind.Label, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.Middle }.Text(() => item.Value.Name).Color(() => (item.Value.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink);
+        var size = new TextBlock(() =>
+        {
+            Span<char> buffer = stackalloc char[FileTexts.Longest];
+            return $"{(item.Value.Kind == FileKind.File ? FileTexts.WriteSize(item.Value.Size, buffer) : default)}";
+        }) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, Margin = new InsetsF64(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        size.IsVisible(() => context.Session.Options.TileWidth >= RoomForSize && item.Value.Kind == FileKind.File);
+        return new Grid { HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Share(1), Track.Auto).Cell(0, 0, name).Cell(0, 1, size);
+    }
 
     protected override SizeHints OnMeasure(MeasureContext context)
     {

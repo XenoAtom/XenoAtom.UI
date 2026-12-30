@@ -76,12 +76,12 @@ internal sealed class FolderHead
         var top = new DockLayout()
             .Left(new HStack(Button.IconOnly(back).Kind(ButtonKind.Quiet), Button.IconOnly(forward).Kind(ButtonKind.Quiet), Button.IconOnly(up).Kind(ButtonKind.Quiet)) { Spacing = 1, Margin = new InsetsF64(-4, 0, 6, 0) })
             .Center(Way.MaxWidth(() => ShowsPictures && !isSmall.Value ? Math.Max(80, width() - GetPicturesWidth() - 130) : double.PositiveInfinity).HorizontalAlignment(HorizontalAlignment.Start));
-        var tools = new DockLayout()
-            .Left(new HStack(create, options.CreateSortButton(() => _room.Value >= RoomForTexts)) { Spacing = 6, Margin = new InsetsF64(0, 0, 8, 0) })
-            .Right(new HStack(
+        var tools = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1), Track.Auto)
+            .Cell(0, 0, new HStack(create, options.CreateSortButton(() => _room.Value >= RoomForTexts)) { Spacing = 6, Margin = new InsetsF64(0, 0, 8, 0) })
+            .Cell(0, 1, Search)
+            .Cell(0, 2, new HStack(
                 new If(() => _room.Value >= RoomForSegments, options.CreateSegments),
-                options.CreateButton(() => _room.Value >= RoomForSegments)) { Spacing = 6, Margin = new InsetsF64(8, 0, 0, 0) })
-            .Center(Search);
+                options.CreateButton(() => _room.Value >= RoomForSegments)) { Spacing = 6, Margin = new InsetsF64(8, 0, 0, 0) });
         var chips = new If(() => _room.Value >= RoomForChips && (pane.View.Summary.Count > 0 || pane.View.Filter.HasChoice), () => FilterChip.CreateRow(pane.View).Margin(new InsetsF64(0, 12, 0, 0))) { HorizontalAlignment = HorizontalAlignment.Stretch };
         var content = new VStack(top, Title, tools.Margin(() => new InsetsF64(0, isSmall.Value ? SmallGap : 0, 0, 0)), chips) { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(16, 10, 12, 10) };
         Visual = new Ground(this, content, () => ShowsPictures && !isSmall.Value, () => tools.Position.Y - 16, isJoined, isActive);

@@ -245,7 +245,7 @@ internal sealed class FilesList
             _renamed.Value = -1;
             if (takesKeyboard)
             {
-                Current.FocusFirst();
+                Current.Focus();
             }
 
             if (keeps && name.Value != entry.Name && FileNames.Check(name.Value) is null)

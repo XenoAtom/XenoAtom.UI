@@ -18,15 +18,8 @@
       Link "Letters" (Selected)
     Button "New folder"
     Button "Sort: By name"
-    Button "View options"
     SearchBox "Search" = ""
-    Group "Selected"
-      ToggleButton "Show preview" = off
-      Button "Copy"
-      Button "Rename"
-      Button "Move to trash"
-      Button "Select nothing"
-      Text "1 selected"
+    Button "View options"
     Grid "Files", 3 items
       ScrollArea
         Row "Contract.pdf, Document, PDF, 184 KB", 1 of 3
@@ -37,3 +30,10 @@
         ColumnHeader "Picture", 1 of 3
         ColumnHeader "Name" = "Sorted ascending", 2 of 3
         ColumnHeader "Size", 3 of 3
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy"
+      Button "Rename"
+      Button "Move to trash"
+      Button "Select nothing"
+      Text "1 selected"

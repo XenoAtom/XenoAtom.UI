@@ -16,17 +16,6 @@
     ScrollArea
       Heading "DISKS"
       ListItem "Practice disk", 1 of 1
-  ScrollArea "Preview"
-    Text "Letters"
-    Text "In it"
-    Text "2 items"
-    Text "Size"
-    Text "184 KB"
-    Text "Newest"
-    Text "March 14"
-    Text "WHAT TAKES THE ROOM"
-    Text "Documents"
-    Text "184 KB"
   TabPanel "Letters"
     Button "Back"
     Button "Forward" (Disabled)
@@ -39,12 +28,12 @@
     Text "2 documents   184 KB   newest: March 14"
     Button "New folder" help "New folder"
     Button "Sort: By name"
+    SearchBox "Search" = "" help "Search Letters"
     RadioGroup "View"
       RadioButton "Tiles", 1 of 3
       RadioButton "Wall", 2 of 3
       RadioButton "List", 3 of 3 (Selected)
     Button "View options"
-    SearchBox "Search" = "" help "Search Letters"
     Group "Filters"
       ToggleButton "All" = on = "2 items"
       ToggleButton "Documents" = off = "2 items"
@@ -57,5 +46,16 @@
         ColumnHeader "Name" = "Sorted ascending", 2 of 4
         ColumnHeader "Size", 3 of 4
         ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Letters"
+    Text "In it"
+    Text "2 items"
+    Text "Size"
+    Text "184 KB"
+    Text "Newest"
+    Text "March 14"
+    Text "WHAT TAKES THE ROOM"
+    Text "Documents"
+    Text "184 KB"
   Status "1 item is in the trash" (Live)
     Button "Undo: Delete Garden.txt"

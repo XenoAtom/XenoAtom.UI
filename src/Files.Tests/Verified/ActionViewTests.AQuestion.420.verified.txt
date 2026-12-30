@@ -18,8 +18,8 @@
       Link "Code" (Selected)
     Button "New folder"
     Button "Sort: By name"
-    Button "View options"
     SearchBox "Search" = ""
+    Button "View options"
     Grid "Files", 6 items
       ScrollArea
         Row "data, Folder", 1 of 6

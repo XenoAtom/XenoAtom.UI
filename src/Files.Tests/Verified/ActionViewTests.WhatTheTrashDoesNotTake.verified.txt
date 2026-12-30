@@ -16,16 +16,6 @@
     ScrollArea
       Heading "DISKS"
       ListItem "Practice disk", 1 of 1
-  ScrollArea "Preview"
-    Text "2 items"
-    Text "Size"
-    Text "161 B"
-    Text "Kind"
-    Text "Documents"
-    Text "Newest"
-    Text "March 11"
-    Text "Oldest"
-    Text "March 08"
   TabPanel "Letters"
     Button "Back"
     Button "Forward" (Disabled)
@@ -38,21 +28,15 @@
     Text "3 documents   184 KB   newest: March 14"
     Button "New folder" help "New folder"
     Button "Sort: By name"
+    SearchBox "Search" = "" help "Search Letters"
     RadioGroup "View"
       RadioButton "Tiles", 1 of 3
       RadioButton "Wall", 2 of 3
       RadioButton "List", 3 of 3 (Selected)
     Button "View options"
-    SearchBox "Search" = "" help "Search Letters"
     Group "Filters"
       ToggleButton "All" = on = "3 items"
       ToggleButton "Documents" = off = "3 items"
-    Group "Selected"
-      Button "Copy" help "Copy"
-      Button "Move to trash" help "Move to trash"
-      Button "Select nothing"
-      Text "2 selected"
-      Text "161 B"
     Grid "Files", 3 items
       ScrollArea
         Row "Contract.pdf, Document, PDF, 184 KB, March 14", 1 of 3
@@ -63,6 +47,22 @@
         ColumnHeader "Name" = "Sorted ascending", 2 of 4
         ColumnHeader "Size", 3 of 4
         ColumnHeader "Changed", 4 of 4
+    Group "Selected"
+      Button "Copy" help "Copy"
+      Button "Move to trash" help "Move to trash"
+      Button "Select nothing"
+      Text "2 selected"
+      Text "161 B"
+  ScrollArea "Preview"
+    Text "2 items"
+    Text "Size"
+    Text "161 B"
+    Text "Kind"
+    Text "Documents"
+    Text "Newest"
+    Text "March 11"
+    Text "Oldest"
+    Text "March 08"
   Dialog "Delete 2 items for good?" (Modal)
     ScrollArea
       Text "Delete 2 items for good?"

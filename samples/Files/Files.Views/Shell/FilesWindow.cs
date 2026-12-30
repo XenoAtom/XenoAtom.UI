@@ -25,6 +25,7 @@ public sealed class FilesWindow
     private const double Seam = 3;
 
     private static readonly TimeSpan s_saveDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan s_lastSave = TimeSpan.FromSeconds(2);
 
     private readonly Application _application = Application.Current;
     private readonly FilesSession _session;
@@ -43,6 +44,7 @@ public sealed class FilesWindow
     private Command _places = null!;
     private readonly CommandPalette _palette = new();
     private string? _saved;
+    private Task _write = Task.CompletedTask;
     private bool _isSaving;
     private bool _isReady;
 
@@ -68,13 +70,16 @@ public sealed class FilesWindow
         var back = new Command("Back to the files", () => _shown.Value = Side.None) { Icon = Icons.Left };
         var side = new ContentSlot(_side.Visual);
         var preview = new ContentSlot(_preview.Visual);
-        var body = new DockLayout()
-            .Left(new If(() => HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, Seam, 0) }.Width(() => SideRoom)))
-            .Right(new If(() => HasPreview, () => new Plate(preview.Take()) { Padding = default, Margin = new InsetsF64(Seam, 0, 0, 0) }.Width(() => Math.Clamp(_window.Size.Width * .23, 260 * _context.TextScale, 360 * _context.TextScale))))
-            .Center(new ZStack(
+
+        // The files stand between the two others, and are read there, too.
+        var body = new Grid().Columns(Track.Auto, Track.Share(1), Track.Auto).Rows(Track.Share(1))
+            .Cell(0, 0, new If(() => HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default, Margin = new InsetsF64(0, 0, Seam, 0) }.Width(() => SideRoom)))
+            .Cell(0, 1, new ZStack(
                 _tabs.ContentPart.IsVisible(() => Front == Side.None || (Front == Side.Places && HasSide)),
                 new If(() => Front == Side.Places && !HasSide, () => new Plate(side.Take()) { IsQuiet = true, Padding = default }),
-                new If(() => Front == Side.Preview, () => new Plate(new DockLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })));
+                new If(() => Front == Side.Preview, () => new Plate(new DockLayout().Top(new Button(back) { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(8) }).Center(preview.Take())) { Padding = default })) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Cell(0, 2, new If(() => HasPreview, () => new Plate(preview.Take()) { Padding = default, Margin = new InsetsF64(Seam, 0, 0, 0) }.Width(() => Math.Clamp(_window.Size.Width * .23, 260 * _context.TextScale, 360 * _context.TextScale))));
+        (body.HorizontalAlignment, body.VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
 
         // The tabs begin where the open folder does, so the open one is a piece of it.
         var bar = new TitleBar { Title = "", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -89,6 +94,18 @@ public sealed class FilesWindow
         _window.Content = new FilesContent(body.Margin(new InsetsF64(Seam, 0, Seam, Seam)), End);
         _session.Told += text => Toast.Show(_window, text);
         _window.StateChanged += (_, _) => Watch();
+
+        // The keys work in the files whenever they work nowhere else: at the start, in a new tab, and when the list becomes tiles. What a small window shows in their place gets the keys, too.
+        var last = Side.None;
+        _ = new Follower<(bool IsFree, Visual Main, bool IsThere, Side Front)>(() => (_window.FocusedVisual is null, Main, Main.Size.Height > 0, Front), state =>
+        {
+            var isNew = state.Front != last || (state.Front == Side.None && Active.IsNew);
+            if (state.IsThere && (isNew || _window.FocusedVisual is null) && (state.Main is ItemsView ? state.Main.Focus() : state.Main.FocusFirst()))
+            {
+                last = state.Front;
+                Active.IsNew &= state.Front != Side.None;
+            }
+        }).Start();
         Watch();
         Start(folder);
     }
@@ -133,6 +150,14 @@ public sealed class FilesWindow
         Side.Places when _room.Value < RoomForNames => Side.Places,
         Side.Preview when !HasPreview => Side.Preview,
         _ => Side.None,
+    };
+
+    /// <summary>Gets what fills the middle of the window.</summary>
+    private Visual Main => Front switch
+    {
+        Side.Places => _side.Visual,
+        Side.Preview => _preview.Visual,
+        _ => Active.List.Current,
     };
 
     /// <summary>Creates the window.</summary>
@@ -277,7 +302,7 @@ public sealed class FilesWindow
         {
             var tab = _open.First(static tab => tab.Tab.IsSelected);
             tab.SetActive(tab.Active == tab.First ? tab.Second! : tab.First);
-            tab.Active.List.Current.FocusFirst();
+            tab.Active.List.Current.Focus();
         }) { Gesture = new KeyGesture(Key.F6), CanExecute = () => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null) };
         var back = new Command("Back", () => Active.Pane.GoBack()) { Icon = Icons.Left, Gesture = new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoBack };
         var forward = new Command("Forward", () => Active.Pane.GoForward()) { Icon = Icons.Right, Gesture = new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoForward };
@@ -392,17 +417,19 @@ public sealed class FilesWindow
         _isSaving = true;
         await Task.Delay(s_saveDelay, _application.TimeProvider);
         _isSaving = false;
-        await WriteAsync();
+        await Write();
     }
 
-    private async Task WriteAsync()
+    /// <summary>Writes what the app knows, when it is something new. One write comes after the other, so the newest is the one that stays.</summary>
+    private Task Write()
     {
-        using var untracked = Run.Untracked();
-        if (_isReady && _store is { } store && GetMemory().Write() is var text && text != _saved)
+        if (_isReady && _store is { } store && GetText() is var text && text != _saved)
         {
             _saved = text;
-            await DiskThread.Run(() =>
+            var before = _write;
+            _write = DiskThread.Run(() =>
             {
+                before.Wait();
                 try
                 {
                     store.Write(text);
@@ -415,6 +442,14 @@ public sealed class FilesWindow
                 return true;
             });
         }
+
+        return _write;
+    }
+
+    private string GetText()
+    {
+        using var untracked = Run.Untracked();
+        return GetMemory().Write();
     }
 
     /// <summary>Looks for changes only while somebody can see the window.</summary>
@@ -422,7 +457,8 @@ public sealed class FilesWindow
 
     private void End()
     {
-        _ = WriteAsync();
+        // The program may end right after its window. A disk that does not answer holds it for a moment only.
+        Write().Wait(s_lastSave);
         _session.Dispose();
         _context.Contents.Dispose();
     }

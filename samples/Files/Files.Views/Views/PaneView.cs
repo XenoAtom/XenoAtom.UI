@@ -35,13 +35,14 @@ internal sealed class PaneView
         Head = new FolderHead(context, pane, actions.NewFolder, () => Visual!.Size.Width, () => _isScrolled.Value || Visual!.Size.Height < LowHeight * context.TextScale, isJoined, isActive);
         var selected = new Computed<int>(() => pane.View.GetSelected().Count);
         var hasBar = new Computed<bool>(() => selected.Value > 1 || (selected.Value == 1 && !hasPreview()));
-        Visual = new Plate(new DockLayout()
-            .Top(Head.Visual)
-            .Bottom(new If(hasBar, () => CreateBar(context, actions, hasPreview)))
-            .Center(List.Visual)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        Visual = new Plate(new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Share(1)).Rows(Track.Auto, Track.Share(1), Track.Auto)
+            .Cell(0, 0, Head.Visual)
+            .Cell(1, 0, List.Visual)
+            .Cell(2, 0, new If(hasBar, () => CreateBar(context, actions, hasPreview)) { HorizontalAlignment = HorizontalAlignment.Center })) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         Visual.PreviewPointerPressed += (Visual _, ref PointerEvent _) => activate();
         Visual.PreviewKeyDown += (Visual _, ref KeyEvent _) => activate();
         actions.Attach(this);
+        _ = new Follower<Visual>(() => List.Current, list => Head.Search.Results = list).Start();
         _ = new Follower<bool>(() => hasBar.Value, _ => ShowCurrent()).Start();
         _ = new Follower<(double Offset, double Title)>(() => (List.Current.ScrollPart.Offset.Y, Head.TitleRoom), state => FollowScroll(state.Offset, state.Title)).Start();
     }
@@ -54,6 +55,9 @@ internal sealed class PaneView
 
     /// <summary>Gets the head.</summary>
     public FolderHead Head { get; }
+
+    /// <summary>Gets or sets whether nobody has worked in it.</summary>
+    public bool IsNew { get; set; } = true;
 
     /// <summary>Gets the visual.</summary>
     public Visual Visual { get; }

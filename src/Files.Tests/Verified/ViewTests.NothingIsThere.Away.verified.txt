@@ -28,9 +28,9 @@
     Text "Nobody can read it now"
     Button "New folder" help "New folder"
     Button "Sort: By name"
-    Button "View options"
     SearchBox "Search" = ""
-    Grid "Files", 0 items
+    Button "View options"
+    Grid "Files", 0 items (Focused)
       ScrollArea
       Text "The disk does not answer."
       Button "Try again"

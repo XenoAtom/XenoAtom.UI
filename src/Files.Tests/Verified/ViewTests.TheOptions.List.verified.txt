@@ -36,6 +36,7 @@
     Text "21 items   560 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
+    SearchBox "Search" = ""
     Button "View options"
       ScrollArea
         RadioButton "Tiles" (Focused)
@@ -74,7 +75,6 @@
         Text "Preview"
         Switch "Hidden files" = off
         Text "Hidden files"
-    SearchBox "Search" = ""
     Group "Filters"
       ToggleButton "All" = on = "21 items"
       ToggleButton "Folders" = off = "2 items"

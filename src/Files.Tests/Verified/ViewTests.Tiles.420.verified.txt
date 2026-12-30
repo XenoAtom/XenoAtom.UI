@@ -20,15 +20,8 @@
     Text "21 items   560 MB   newest: Today 12:07"
     Button "New folder"
     Button "Sort: Newest first"
-    Button "View options"
     SearchBox "Search" = ""
-    Group "Selected"
-      ToggleButton "Show preview" = off
-      Button "Copy"
-      Button "Rename"
-      Button "Move to trash"
-      Button "Select nothing"
-      Text "1 selected"
+    Button "View options"
     List "Files", 21 items (Focused)
       ScrollArea
         Heading "Folders 2"
@@ -42,3 +35,10 @@
         ListItem "City at ten.png 2.9 MB", 7 of 21
         ListItem "Fog in the forest.png 2.4 MB", 8 of 21
         ScrollBar = 5 in 0..1819
+    Group "Selected"
+      ToggleButton "Show preview" = off
+      Button "Copy"
+      Button "Rename"
+      Button "Move to trash"
+      Button "Select nothing"
+      Text "1 selected"
