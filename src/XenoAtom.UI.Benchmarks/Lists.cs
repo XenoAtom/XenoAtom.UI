@@ -16,8 +16,7 @@ internal static class Lists
 
     public static void Run()
     {
-        Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
-        Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        WriteTitles();
         foreach (var isGrid in new[] { false, true })
         {
             var name = isGrid ? "Grid" : "List";
@@ -70,7 +69,26 @@ internal static class Lists
         });
     }
 
-    private static void RunScroll(string name, bool isGrid, double step) => Benchmark.Run(name, 1000, s_size, () =>
+    /// <summary>The same scrolls when each frame is drawn with the CPU, as in a window without a GPU.</summary>
+    public static void RunPixels()
+    {
+        WriteTitles();
+        foreach (var isGrid in new[] { false, true })
+        {
+            var name = isGrid ? "Grid" : "List";
+            RunScroll($"{name}: one row further", isGrid, RowHeight, drawsPixels: true);
+            RunScroll($"{name}: ten rows further", isGrid, 10 * RowHeight, drawsPixels: true);
+            RunScroll($"{name}: somewhere else", isGrid, 777_777, drawsPixels: true);
+        }
+    }
+
+    private static void WriteTitles()
+    {
+        Console.WriteLine("| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
+        Console.WriteLine("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+    }
+
+    private static void RunScroll(string name, bool isGrid, double step, bool drawsPixels = false) => Benchmark.Run(name, drawsPixels ? 500 : 1000, s_size, () =>
     {
         var (view, _) = Create(isGrid);
         var offset = 0.0;
@@ -79,7 +97,7 @@ internal static class Lists
             offset = (offset + step) % ((Count * RowHeight) - 2000);
             view.ScrollPart.ScrollTo(new PointF64(0, offset), Motion.None);
         });
-    });
+    }, drawsPixels);
 
     private static (ItemsView<Service, int> View, BindableList<Service> Items) Create(bool isGrid, int columns = 0)
     {
