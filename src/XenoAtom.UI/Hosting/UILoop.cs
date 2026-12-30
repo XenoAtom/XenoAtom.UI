@@ -399,6 +399,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             case UIMessageKind.Tick:
                 Application!.FrameClock.Tick(message.Time);
                 break;
+            case UIMessageKind.Scrolled:
+                message.View.Motions.Hear(window);
+                break;
             case UIMessageKind.SceneSeen:
                 window.OnSceneSeen(message.SceneNumber, message.Time);
                 break;

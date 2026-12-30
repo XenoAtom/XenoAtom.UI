@@ -242,6 +242,11 @@ public sealed partial class Window : Visual
                 Queue.Flush();
             }
 
+            if (ScrollNow() | CloseScrolledLayers())
+            {
+                Queue.Flush();
+            }
+
             if (UpdatePopups())
             {
                 Queue.Flush();
@@ -274,11 +279,16 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
-        Motions.BeginScene(view.MetricsVersion);
+        Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
         Motions.EndScene(scene);
         if (isNew)
         {
+            foreach (var layer in _layers)
+            {
+                layer.MakeScene(SceneNumber);
+            }
+
             Application!.SceneIsMade?.Invoke(this, scene);
         }
 
@@ -293,7 +303,7 @@ public sealed partial class Window : Visual
         {
             foreach (var layer in _layers)
             {
-                layer.PublishWindow(SceneNumber);
+                layer.PublishScene();
             }
 
             Frames?.Published(SceneNumber);

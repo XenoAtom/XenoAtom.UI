@@ -25,6 +25,9 @@ internal sealed class MotionClock
     // The time of the frame before.
     private TimeSpan _lastTime;
 
+    /// <summary>Gets how far everything is scrolled.</summary>
+    public ScrollPlaces Scrolls { get; } = new();
+
     /// <summary>Gets when the frame is seen, on the clock of the application.</summary>
     public TimeSpan Time { get; private set; }
 
@@ -49,6 +52,24 @@ internal sealed class MotionClock
     public bool IsNew(long batch) => batch > _lastBatch;
 
     public void CopyFrom(MotionClock other)
+    {
+        CopyTimeFrom(other);
+        Scrolls.CopyFrom(other.Scrolls);
+    }
+
+    /// <summary>Adds what moves in another window, for a picture with both.</summary>
+    public void Join(MotionClock other)
+    {
+        foreach (ref readonly var delay in other._delays.AsSpan())
+        {
+            _delays.Add(delay with { Delay = Time - other.Time + delay.Delay });
+        }
+
+        Scrolls.Join(other.Scrolls);
+    }
+
+    /// <summary>Goes back to the time of another one. What the user has scrolled meanwhile stays.</summary>
+    public void CopyTimeFrom(MotionClock other)
     {
         (Time, _lastBatch) = (other.Time, other._lastBatch);
         _delays.Clear();

@@ -27,7 +27,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     {
         if (motions.IsComposing)
         {
-            if (_scene != motions.Scene - 1 || motions.HasNoWays || motions.IsReduced)
+            if (_scene != motions.Scenes.Before || motions.HasNoWays || motions.IsReduced)
             {
                 _place = new MovingPlace(_target);
             }
@@ -36,7 +36,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
                 motions.Go(ref _place, _target, _motion, _tempo);
             }
 
-            _scene = motions.Scene;
+            _scene = motions.Scenes.Last;
         }
 
         scene.BeginGroup(new SceneGroup { Number = number, Part = part, Offset = _target, Opacity = 1 });

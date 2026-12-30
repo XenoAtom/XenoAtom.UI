@@ -91,6 +91,7 @@ internal static class HotReload
             }
 
             old.Leave();
+            HandOver(old, next);
         }
         catch (Exception exception)
         {
@@ -98,6 +99,16 @@ internal static class HotReload
         }
 
         return true;
+    }
+
+    /// <summary>Gives each visual that is still there what the user has done with the one before.</summary>
+    private static void HandOver(Visual old, Window window)
+    {
+        FindSame(old, window)?.OnReloaded(old);
+        foreach (var child in old.UntrackedChildren)
+        {
+            HandOver(child, window);
+        }
     }
 
     /// <summary>Finds the visual that has the place of another one: the one with its <see cref="Visual.Id"/>, else the one at the same place in the tree.</summary>
