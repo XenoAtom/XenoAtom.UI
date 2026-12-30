@@ -124,7 +124,7 @@ internal sealed partial class TextView : Visual
     }
 
     private void SetLook(ThemeSizes sizes)
-        => Editor.Look = new EditorLook(Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity, IsAtRight: false);
+        => Editor.Look = new EditorLook(Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
     private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window!.Scale);
@@ -137,13 +137,13 @@ internal sealed partial class TextView : Visual
         }
 
         var look = Editor.Look;
-        if (last?.AreFor(text, look.Style, double.PositiveInfinity, isAtRight: false) == true)
+        if (last?.AreFor(text, look.Style, double.PositiveInfinity, default) == true)
         {
             return last;
         }
 
         var lines = new TextLines(isReusable: false);
-        lines.Fill(look.Texts, text, look.Style, double.PositiveInfinity, isAtRight: false, version: 0);
+        lines.Fill(look.Texts, text, look.Style, double.PositiveInfinity, default, version: 0);
         return lines;
     }
 

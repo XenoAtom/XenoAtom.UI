@@ -457,7 +457,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
             var color = theme[isNew ? ThemeColor.Caution : ThemeColor.InkSoft];
             recorder.StrokeRect(bounds.Deflate(1), new Stroke(2), color);
-            var text = _application.Texts.Create(count.ToString(CultureInfo.InvariantCulture), s_style, double.PositiveInfinity, isAtRight: false);
+            var text = _application.Texts.Create(count.ToString(CultureInfo.InvariantCulture), s_style);
             var label = RectF64.FromSize(bounds.Left, bounds.Top, text.Width + 6, LineHeight);
             recorder.FillRect(label, theme[ThemeColor.Float]);
             recorder.StrokeRect(label.Deflate(.5), new Stroke(1), color);
@@ -554,7 +554,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         for (var i = 0; i < lines.Count; i++)
         {
             var (label, text) = lines[i];
-            _application.Texts.Create(label, s_style, double.PositiveInfinity, isAtRight: false).Draw(recorder, new PointF64(Padding, y), theme[ThemeColor.InkSoft]);
+            _application.Texts.Create(label, s_style).Draw(recorder, new PointF64(Padding, y), theme[ThemeColor.InkSoft]);
             var isState = i == lines.Count - 1 && Shows(OverlayContent.Statistics);
             text.Draw(recorder, new PointF64(Padding + LabelWidth, y), theme[isState ? (_isAtRest ? ThemeColor.OkInk : ThemeColor.SignalInk) : ThemeColor.Ink]);
             y += LineHeight;
@@ -624,7 +624,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         {
             while (true)
             {
-                var text = _application.Texts.Create(string.Join(" · ", parts), s_style, double.PositiveInfinity, isAtRight: false);
+                var text = _application.Texts.Create(string.Join(" · ", parts), s_style);
                 if (text.Width <= maxText || maxText <= 0)
                 {
                     lines.Add((label, text));
@@ -635,7 +635,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
                 {
                     // All characters have the same width.
                     var length = Math.Max(0, (int)(parts[0].Length * maxText / text.Width) - 1);
-                    lines.Add((label, _application.Texts.Create($"{parts[0].AsSpan(0, length)}…", s_style, double.PositiveInfinity, isAtRight: false)));
+                    lines.Add((label, _application.Texts.Create($"{parts[0].AsSpan(0, length)}…", s_style)));
                     return;
                 }
 

@@ -22,7 +22,7 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class TextBlock : Visual
 {
     // More questions than a grid in a stack has open at the same time.
-    private const int MaxLines = 4;
+    private const int MaxQuestions = 4;
 
     // From this change of the text on, its lines use their memory again. A text that is set once more, such as after loading, still stays.
     private const int ChangesOfALiveText = 2;
@@ -65,6 +65,28 @@ public sealed partial class TextBlock : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     public partial ThemeColor Color { get; set; }
 
+    /// <summary>Gets or sets what happens to a line that is longer than its place. By default it goes on in the next line.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial TextWrapping Wrapping { get; set; }
+
+    /// <summary>Gets or sets the largest number of lines, or 0 for no limit.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial int MaxLines { get; set; }
+
+    /// <summary>Gets or sets what is shown when the text does not fit, because of <see cref="MaxLines"/> or <see cref="Wrapping"/>. By default <c>…</c> at the end.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial TextTrimming Trimming { get; set; }
+
+    /// <summary>
+    /// Gets or sets where the lines stand when the text has more width than it needs. A text in a panel often has only its own width, and then
+    /// <see cref="Visual.HorizontalAlignment"/> gives its place.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial TextAlign TextAlign { get; set; }
+
+    /// <summary>Gets whether a part of the text is not shown. A function that reads it runs again when it changes, such as one for a tooltip.</summary>
+    public bool IsTrimmed => Shown is { IsTrimmed: true };
+
     /// <summary>Gets the lines that are drawn, or <see langword="null"/> before the text has got its size.</summary>
     internal TextLines? Shown => Layout.Lines;
 
@@ -101,9 +123,7 @@ public sealed partial class TextBlock : Visual
     {
         if (Shown is { } lines)
         {
-            // From right to left, all lines end at the same place, which is the right edge.
-            var left = IsRightToLeft && lines.Lines is [var line, ..] ? Size.Width - line.Left - line.Width : 0;
-            lines.Draw(context, new PointF64(left, 0), Color);
+            lines.Draw(context, new PointF64(GetLeft(lines), 0), Color);
         }
     }
 
@@ -112,6 +132,22 @@ public sealed partial class TextBlock : Visual
     {
         semantics.Role = Role.Text;
         semantics.Name = Source is null ? Text : Shown?.Text.ToString();
+    }
+
+    /// <summary>Gets where the lines start, from the left edge.</summary>
+    private double GetLeft(TextLines lines)
+    {
+        // One line can come from a time with another side.
+        var side = GetSide(IsRightToLeft);
+        if (side == TextSide.Left || lines.Lines is not [var line, ..])
+        {
+            return 0;
+        }
+
+        // Several lines meet at their side already, so all of them move by the same. What is wider than its place goes on at the end of the line.
+        var room = Size.Width - line.Width;
+        var left = room < 0 ? (IsRightToLeft ? room : 0) : side == TextSide.Center ? room / 2 : room;
+        return left - line.Left;
     }
 
     private ThemeText GetStyle(TextKind inherited, ThemeSizes sizes) => sizes.GetText(Kind is var own and not TextKind.Inherited ? own : inherited);
@@ -146,10 +182,10 @@ public sealed partial class TextBlock : Visual
         maxWidth += RoundingTolerance / Window!.Scale;
 
         // The side is only read when the text gets its place, which measures nothing again.
-        var isAtRight = Bind.IsRightToLeft.Peek();
+        var rules = new TextRules { Side = GetSide(Bind.IsRightToLeft.Peek()), Wrapping = Wrapping, MaxLines = Math.Max(0, MaxLines), Trimming = Trimming };
         for (TextLines? before = null, lines = _lines; lines is not null; (before, lines) = (lines, lines.Next))
         {
-            if (lines.AreFor(text, style, maxWidth, isAtRight))
+            if (lines.AreFor(text, style, maxWidth, rules))
             {
                 MakeNewest(lines, before);
                 return lines;
@@ -169,10 +205,17 @@ public sealed partial class TextBlock : Visual
             free = new TextLines(isReusable: _changes == ChangesOfALiveText);
         }
 
-        free.Fill(application.Texts, text, style, maxWidth, isAtRight, ++_version);
+        free.Fill(application.Texts, text, style, maxWidth, rules, ++_version);
         (free.Next, _lines) = (_lines, free);
         return free;
     }
+
+    private TextSide GetSide(bool isRightToLeft) => TextAlign switch
+    {
+        TextAlign.Center => TextSide.Center,
+        TextAlign.End => isRightToLeft ? TextSide.Left : TextSide.Right,
+        _ => isRightToLeft ? TextSide.Right : TextSide.Left,
+    };
 
     /// <summary>Takes lines out of the list whose memory a text can use, and those that nobody needs any more.</summary>
     private TextLines? TakeFree(ReadOnlySpan<char> text)
@@ -203,7 +246,7 @@ public sealed partial class TextBlock : Visual
         {
             Remove(best, beforeBest);
         }
-        else if (count == MaxLines)
+        else if (count == MaxQuestions)
         {
             // All have the text of now, for more widths than anybody asks for. The last one was not used for the longest time.
             TextLines last = _lines!, beforeLast = null!;

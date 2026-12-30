@@ -2,7 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
+using System.Numerics;
 using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
@@ -23,7 +26,12 @@ internal sealed class TextLines
 
     private ThemeText _style;
     private double _maxWidth;
-    private bool _isAtRight;
+    private TextRules _rules;
+
+    // Only for a text with an ellipsis in the middle, whose lines are made from another text: all of it, and the part that is not shown.
+    private char[]? _whole;
+    private int _wholeLength = -1;
+    private TextRange _hidden;
 
     /// <param name="isReusable">Whether other texts come later.</param>
     public TextLines(bool isReusable) => _reusable = isReusable ? new ReusableTextLayout() : null;
@@ -38,7 +46,14 @@ internal sealed class TextLines
 
     public ref readonly ThemeText Style => ref _style;
 
-    public ReadOnlySpan<char> Text => _reusable is not null ? _reusable.Text : _layout!.Text;
+    /// <summary>Gets the whole text, also what is not shown.</summary>
+    public ReadOnlySpan<char> Text => _wholeLength >= 0 ? _whole.AsSpan(0, _wholeLength) : LaidOutText;
+
+    /// <summary>Gets the text from which the lines are made. It has the ellipsis when that one is in the middle.</summary>
+    public ReadOnlySpan<char> LaidOutText => _reusable is not null ? _reusable.Text : _layout!.Text;
+
+    /// <summary>Gets whether a part of the text is not shown.</summary>
+    public bool IsTrimmed => _wholeLength >= 0 || (_reusable?.IsTruncated ?? _layout!.IsTruncated);
 
     public double Width => _reusable?.Width ?? _layout!.Width;
 
@@ -50,11 +65,12 @@ internal sealed class TextLines
     public bool Has(ReadOnlySpan<char> text) => TextService.IsSame(text, Text, _style);
 
     /// <summary>Gets whether a text would get the same lines at the same places.</summary>
-    public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight)
+    public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, in TextRules rules)
     {
         var isOneLine = Lines.Length <= 1;
-        return (maxWidth == _maxWidth || (Width <= maxWidth && (isOneLine || (maxWidth < _maxWidth && !isAtRight))))
-            && (isOneLine || isAtRight == _isAtRight)
+        var hasRoom = isOneLine ? maxWidth < _maxWidth || !IsTrimmed : maxWidth < _maxWidth && rules.Side == TextSide.Left;
+        return (maxWidth == _maxWidth || (Width <= maxWidth && hasRoom))
+            && (rules == _rules || (isOneLine && rules == _rules with { Side = rules.Side }))
             && style == _style
             && Has(text);
     }
@@ -64,17 +80,73 @@ internal sealed class TextLines
     /// <param name="text">The text. It must not be the one of these lines.</param>
     /// <param name="style">How it looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
-    /// <param name="isAtRight">Whether several lines end at the same place. One line always starts at 0, and is moved as a whole.</param>
+    /// <param name="rules">The rules for the lines.</param>
     /// <param name="version">The next number.</param>
-    public void Fill(TextService texts, ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight, int version)
+    public void Fill(TextService texts, ReadOnlySpan<char> text, in ThemeText style, double maxWidth, in TextRules rules, int version)
     {
-        Build(texts, text, style, texts.GetOptions(style, maxWidth, isAtRight: false));
-        if (isAtRight && Lines.Length > 1)
+        _wholeLength = -1;
+        Build(texts, text, style, texts.GetOptions(style, maxWidth, rules with { Side = TextSide.Left }));
+        if (rules.CanTrimMiddle && IsTrimmed && text.IndexOfAny("\n\r\f\v\u0085\u2028\u2029") < 0)
         {
-            Build(texts, text, style, texts.GetOptions(style, maxWidth, isAtRight: true));
+            TrimMiddle(texts, text, style, maxWidth);
+        }
+        else if (rules.Side != TextSide.Left && Lines.Length > 1)
+        {
+            Build(texts, text, style, texts.GetOptions(style, maxWidth, rules));
         }
 
-        (_style, _maxWidth, _isAtRight, Version) = (style, maxWidth, isAtRight, version);
+        (_style, _maxWidth, _rules, Version) = (style, maxWidth, rules, version);
+    }
+
+    /// <summary>Shows as much of the start and of the end as there is room for.</summary>
+    private void TrimMiddle(TextService texts, ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    {
+        // Where each character starts, as a person counts them.
+        using var starts = new PooledBuffer<int>(text.Length + 1);
+        var count = 0;
+        for (var start = 0; start < text.Length; start += StringInfo.GetNextTextElementLength(text[start..]))
+        {
+            starts.Span[count++] = start;
+        }
+
+        starts.Span[count] = text.Length;
+
+        // More characters are nearly always wider, so half of the numbers go away with each question.
+        using var buffer = new PooledBuffer<char>(text.Length + 1);
+        var (least, most) = (0, count - 1);
+        while (least < most)
+        {
+            var middle = (least + most + 1) / 2;
+            if (texts.Measure(Join(middle, text, starts.Span, buffer.Span), style) <= maxWidth)
+            {
+                least = middle;
+            }
+            else
+            {
+                most = middle - 1;
+            }
+        }
+
+        var shown = Join(least, text, starts.Span, buffer.Span);
+        Build(texts, shown, style, texts.GetOptions(style, double.PositiveInfinity, default));
+        if (_whole is null || _whole.Length < text.Length)
+        {
+            _whole = new char[_reusable is null ? text.Length : (int)BitOperations.RoundUpToPowerOf2((uint)text.Length)];
+        }
+
+        text.CopyTo(_whole);
+        _wholeLength = text.Length;
+
+        // The start gets one more when the number is odd.
+        ReadOnlySpan<char> Join(int kept, ReadOnlySpan<char> text, ReadOnlySpan<int> starts, Span<char> buffer)
+        {
+            var (start, end) = (starts[(kept + 1) / 2], starts[count - (kept / 2)]);
+            text[..start].CopyTo(buffer);
+            TextService.Ellipsis.CopyTo(buffer[start..]);
+            text[end..].CopyTo(buffer[(start + TextService.Ellipsis.Length)..]);
+            _hidden = new TextRange(start, end);
+            return buffer[..(start + TextService.Ellipsis.Length + text.Length - end)];
+        }
     }
 
     private void Build(TextService texts, ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options)

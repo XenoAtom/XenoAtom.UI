@@ -41,7 +41,7 @@ internal sealed class TextMark(TextRange range)
 }
 
 /// <summary>How a text to edit looks.</summary>
-internal readonly record struct EditorLook(TextService Texts, ThemeText Style, double MaxWidth, bool IsAtRight);
+internal readonly record struct EditorLook(TextService Texts, ThemeText Style, double MaxWidth);
 
 /// <summary>
 /// The caret, the selection and the text in work of an input method, over an <see cref="EditorText"/>. All controls in which somebody writes share it, and differ
@@ -244,7 +244,7 @@ internal sealed class TextEditor(EditorText text)
             }
         }
 
-        _look.Texts.BuildEdited(seen, _look.Style, _look.MaxWidth, _look.IsAtRight, _layout);
+        _look.Texts.BuildEdited(seen, _look.Style, _look.MaxWidth, _layout);
     }
 
     // ---- Caret and selection

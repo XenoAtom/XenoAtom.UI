@@ -50,7 +50,7 @@ public sealed class ThemeFontsTests
             Assert.AreEqual(eights, ones, .001);
             Assert.IsTrue(GetWidth("iiii") < ones, "The letters keep their widths.");
 
-            double GetWidth(string text) => texts.Create(text, style, double.PositiveInfinity, isAtRight: false).Width;
+            double GetWidth(string text) => texts.Create(text, style).Width;
         }
     }
 
@@ -86,7 +86,7 @@ public sealed class ThemeFontsTests
     private static string GetFamilies(Theme theme, TextKind kind, string text)
     {
         using var texts = new TextService();
-        var layout = texts.Create(text, theme.Sizes.GetText(kind), double.PositiveInfinity, isAtRight: false);
+        var layout = texts.Create(text, theme.Sizes.GetText(kind));
         return string.Join(", ", layout.Runs.ToArray().Select(static run => run.Font.Face.FamilyName).Distinct());
     }
 

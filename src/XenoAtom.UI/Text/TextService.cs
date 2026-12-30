@@ -24,24 +24,25 @@ internal sealed class TextService : IDisposable
     private readonly Dictionary<ThemeFonts, Builders> _buildersOfFonts = [];
     private readonly Dictionary<ThemeText, (TextStyle Style, TextLayoutOptions Options)> _styles = [];
 
+    /// <summary>What stands for a part that is not shown.</summary>
+    public const string Ellipsis = "\u2026";
+
     // Many texts have the same width, and one that changes in a column of its own size comes back to the same few.
     private const int MaxOptions = 256;
-    private readonly Dictionary<(ThemeText Style, double MaxWidth, bool IsAtRight), TextLayoutOptions> _options = [];
+    private readonly Dictionary<(ThemeText Style, double MaxWidth, TextRules Rules), TextLayoutOptions> _options = [];
 
     /// <summary>Gets how a text is broken into lines.</summary>
     /// <param name="style">How the text looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
-    /// <param name="isAtRight">
-    /// Whether the lines end at the same place. Otherwise they start at 0, also those of a text from right to left: the visual around decides on the side.
-    /// </param>
-    public TextLayoutOptions GetOptions(in ThemeText style, double maxWidth, bool isAtRight)
+    /// <param name="rules">The rules for the lines.</param>
+    public TextLayoutOptions GetOptions(in ThemeText style, double maxWidth, in TextRules rules)
     {
-        if (double.IsPositiveInfinity(maxWidth) && !isAtRight)
+        if (double.IsPositiveInfinity(maxWidth) && rules == default)
         {
             return GetStyle(style).Options;
         }
 
-        if (!_options.TryGetValue((style, maxWidth, isAtRight), out var options))
+        if (!_options.TryGetValue((style, maxWidth, rules), out var options))
         {
             // A window whose size changes leaves widths behind that nobody needs again.
             if (_options.Count == MaxOptions)
@@ -49,15 +50,30 @@ internal sealed class TextService : IDisposable
                 _options.Clear();
             }
 
-            options = GetStyle(style).Options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left };
-            _options.Add((style, maxWidth, isAtRight), options);
+            options = GetStyle(style).Options with
+            {
+                MaxWidth = maxWidth,
+                Alignment = rules.Side switch
+                {
+                    TextSide.Left => TextAlignment.Left,
+                    TextSide.Center => TextAlignment.Center,
+                    _ => TextAlignment.Right,
+                },
+                Wrapping = rules.Wrapping,
+                MaxLines = rules.MaxLines > 0 ? rules.MaxLines : int.MaxValue,
+                Ellipsis = rules.CanTrim ? Ellipsis : null,
+            };
+            _options.Add((style, maxWidth, rules), options);
         }
 
         return options;
     }
 
-    /// <summary>Makes the glyphs of a text that stays.</summary>
-    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight) => Build(text, style, GetOptions(style, maxWidth, isAtRight));
+    /// <summary>Makes the glyphs of a text in one line that stays.</summary>
+    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style) => Build(text, style, GetStyle(style).Options);
+
+    /// <summary>Gets how wide a text is in one line.</summary>
+    public double Measure(ReadOnlySpan<char> text, in ThemeText style) => Append(GetBuilders(style.Fonts).OfChanges, text, style).Measure(GetStyle(style).Options).Width;
 
     /// <summary>Makes the glyphs of a text that stays, with options that are there already.</summary>
     public TextLayout Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options) => Append(GetBuilders(style.Fonts).OfTexts, text, style).Build(options);
@@ -69,8 +85,8 @@ internal sealed class TextService : IDisposable
     /// <summary>
     /// Makes the glyphs of a text that somebody writes, in the memory of the last ones. It is never in capitals, because the caret would stand in another text.
     /// </summary>
-    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight, ReusableTextLayout layout)
-        => GetBuilders(style.Fonts).OfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, isAtRight), layout);
+    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, ReusableTextLayout layout)
+        => GetBuilders(style.Fonts).OfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, default), layout);
 
     /// <summary>Gets whether a layout has been made from a text.</summary>
     public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
