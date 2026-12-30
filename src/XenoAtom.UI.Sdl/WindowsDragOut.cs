@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.Versioning;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl;
 
@@ -33,6 +34,9 @@ internal static unsafe partial class WindowsDragOut
     private const uint LeftButton = 1;
     private const uint RightButton = 2;
     private const uint MiddleButton = 16;
+    private const uint ShiftKey = 4;
+    private const uint ControlKey = 8;
+    private const uint AltKey = 32;
 
     // DROPEFFECT.
     private const uint Copy = 1;
@@ -49,18 +53,16 @@ internal static unsafe partial class WindowsDragOut
 
     // One drag runs at a time. The timer is a function without an object.
     private static bool s_isRunning;
-    private static Func<bool>? s_turn;
+    private static SystemDrag? s_drag;
 
     /// <summary>Makes all that a drag needs, so that it can begin.</summary>
     /// <param name="window">The <c>HWND</c> of the press.</param>
     /// <param name="content">What goes out.</param>
     /// <param name="sink">What hears of the end.</param>
-    /// <param name="released">Hears that the button goes up, before the system tells the target.</param>
     /// <returns>
-    /// What drags until the drop. It gets a function that lets the windows of the application live meanwhile, and handles what comes over them. It is <see langword="null"/> when the system
-    /// cannot drag this, and then the drag stays in the application.
+    /// What drags until the drop, and lets the windows of the application live meanwhile. It is <see langword="null"/> when the system cannot drag this, and then the drag stays in the application.
     /// </returns>
-    public static Action<Func<bool>>? Prepare(nint window, DropContent content, IWindowSink sink, Action released)
+    public static Action<SystemDrag>? Prepare(nint window, DropContent content, IWindowSink sink)
     {
         // OLE needs the single apartment of WindowsApartment.
         if (s_isRunning || window == 0 || CreateContent(content) is not { } data || OleInitialize(0) < 0)
@@ -69,15 +71,15 @@ internal static unsafe partial class WindowsDragOut
         }
 
         s_isRunning = true;
-        return turn =>
+        return drag =>
         {
             DropEffect done;
             try
             {
-                done = Run(window, data, content.Allowed, turn, released);
+                done = Run(window, data, content.Allowed, drag);
 
                 // What was dropped on a window of the application comes before the end.
-                turn();
+                drag.Turn();
             }
             finally
             {
@@ -91,14 +93,14 @@ internal static unsafe partial class WindowsDragOut
 
     /// <summary>Drags until the drop.</summary>
     /// <returns>What the other application has done.</returns>
-    private static DropEffect Run(nint window, Data data, DropEffect allowed, Func<bool> turn, Action released)
+    private static DropEffect Run(nint window, Data data, DropEffect allowed, SystemDrag drag)
     {
         nint dataInterface = 0, sourceInterface = 0, timer = 0;
-        s_turn = turn;
+        s_drag = drag;
         try
         {
             dataInterface = GetInterface(data, s_dataObject);
-            sourceInterface = GetInterface(new DropSource(turn, released), s_dropSource);
+            sourceInterface = GetInterface(new DropSource(drag), s_dropSource);
             timer = SetTimer(0, 0, TurnTime, &OnTimer);
             uint effect = 0;
             var result = SHDoDragDrop(window, dataInterface, sourceInterface, ToEffects(allowed), &effect);
@@ -106,7 +108,7 @@ internal static unsafe partial class WindowsDragOut
         }
         finally
         {
-            s_turn = null;
+            s_drag = null;
             if (timer != 0)
             {
                 KillTimer(0, timer);
@@ -128,7 +130,7 @@ internal static unsafe partial class WindowsDragOut
 
     /// <summary>The loop of the drag calls it, also while the pointer rests: then a list still scrolls near its edge.</summary>
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static void OnTimer(nint window, uint message, nint id, uint time) => s_turn?.Invoke();
+    private static void OnTimer(nint window, uint message, nint id, uint time) => s_drag?.Turn();
 
     /// <summary>Creates the data as the system gets it, for a check.</summary>
     /// <returns>The <c>IDataObject</c>, or 0 when there is nothing.</returns>
@@ -182,9 +184,12 @@ internal static unsafe partial class WindowsDragOut
     /// </summary>
     /// <param name="effect">What DoDragDrop gives back.</param>
     /// <param name="performed">"Performed DropEffect" in the data.</param>
-    /// <param name="logical">"Logical Performed DropEffect" in the data: what it was for the user.</param>
+    /// <param name="logical">"Logical Performed DropEffect" in the data: what it was for the user. When it is there, it alone counts.</param>
     internal static DropEffect ToEffect(uint effect, uint performed, uint logical)
-        => ((effect | logical) & Move) != 0 || (effect == 0 && (performed & Move) != 0) ? DropEffect.Move : (effect & Copy) != 0 ? DropEffect.Copy : (effect & Link) != 0 ? DropEffect.Link : DropEffect.None;
+    {
+        var done = logical != 0 ? logical : effect != 0 ? effect : performed & Move;
+        return (done & Move) != 0 ? DropEffect.Move : (done & Copy) != 0 ? DropEffect.Copy : (done & Link) != 0 ? DropEffect.Link : DropEffect.None;
+    }
 
     /// <summary>Gets the text in the data, for a check.</summary>
     internal static string? ReadText(nint data)
@@ -424,16 +429,14 @@ internal static unsafe partial class WindowsDragOut
     }
 
     /// <summary>Says when the drag ends: Escape or another button cancels, as in the application, and the left button that goes up drops.</summary>
-    /// <param name="turn">Lets the windows of the application live, and says whether the drag can go on.</param>
-    /// <param name="released">Hears that the button goes up.</param>
+    /// <param name="drag">What hears of the keys and the button, before the system tells the target.</param>
     [GeneratedComClass]
-    internal sealed partial class DropSource(Func<bool> turn, Action released) : IDropSource
+    internal sealed partial class DropSource(SystemDrag drag) : IDropSource
     {
-        private bool _canGoOn = true;
-
         public int QueryContinueDrag(int escapePressed, uint keys)
         {
-            if (escapePressed != 0 || !_canGoOn || (keys & (RightButton | MiddleButton)) != 0)
+            drag.SetModifiers(((keys & ShiftKey) != 0 ? KeyModifiers.Shift : 0) | ((keys & ControlKey) != 0 ? KeyModifiers.Control : 0) | ((keys & AltKey) != 0 ? KeyModifiers.Alt : 0));
+            if (escapePressed != 0 || !drag.CanGoOn || (keys & (RightButton | MiddleButton)) != 0)
             {
                 return DragDropCancel;
             }
@@ -443,14 +446,14 @@ internal static unsafe partial class WindowsDragOut
                 return 0;
             }
 
-            released();
+            drag.Release();
             return DragDropDrop;
         }
 
         public int GiveFeedback(uint effect)
         {
             // Windows calls it after each move, when the target has heard of the new place. So this place is in the next frame.
-            _canGoOn &= turn();
+            drag.Turn();
             return UseDefaultCursors;
         }
     }

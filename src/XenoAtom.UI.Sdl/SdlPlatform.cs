@@ -38,8 +38,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private WaylandPresses? _presses;
     private MacLoop? _macLoop;
 
-    // A drag of the system on Windows that begins at the end of this turn, because it has a loop of its own.
-    private Action<Func<bool>>? _drag;
+    // What a drag of the system has to do at the end of this turn.
+    private Action? _afterDrops;
+
+    // The windows that have closed during a drag of the system with a loop of its own, or null without one. The system can still call their targets until its end.
+    private List<Action>? _closedInDrag;
 
     // Whether SDL or the system looks for events now. Then nothing here is in the middle of its work.
     private bool _isPumping;
@@ -297,19 +300,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         TellFrames();
-        if (_drag is { } drag)
+        if (_afterDrops is { } afterDrops)
         {
-            _drag = null;
-            _isPumping = true;
-            try
-            {
-                drag(TurnInDrag);
-            }
-            finally
-            {
-                _isPumping = false;
-                _drops?.IsReleased = false;
-            }
+            _afterDrops = null;
+            HandleDrops();
+            afterDrops();
         }
 
         if (_nativeFailure is { } failure)
@@ -373,15 +368,64 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         return rest;
     }
 
-    /// <summary>Lets the drag of the system run at the end of this turn, with a function for its turns that says whether it can go on.</summary>
-    public void DragLater(Action<Func<bool>> drag) => _drag = drag;
+    /// <summary>Gets what handles the drops, or <see langword="null"/> while no window has wanted any.</summary>
+    public SdlDrops? Drops => _drops;
 
-    /// <summary>The user lets go of what the system drags for the application. What comes over its windows after this is the end.</summary>
-    public void ReleaseDrag() => _drops?.IsReleased = true;
+    /// <summary>Does something at the end of this turn, when the windows have heard of all that was dragged over them or dropped there.</summary>
+    public void AfterDrops(Action action)
+    {
+        _afterDrops = action;
 
-    /// <summary>A turn while Windows has a loop of its own for a drag. SDL has put into its queue what is over the windows of the application, or was dropped there.</summary>
+        // The system can call this while SDL waits for an event.
+        Wake();
+    }
+
+    /// <summary>Lets a drag of the system with a loop of its own run at the end of this turn.</summary>
+    public void DragLater(Action<SystemDrag> drag) => AfterDrops(() =>
+    {
+        var closed = _closedInDrag = [];
+        _isPumping = true;
+        try
+        {
+            drag(new SystemDrag(this));
+        }
+        finally
+        {
+            _isPumping = false;
+            _closedInDrag = null;
+            _drops?.EndOwn();
+            foreach (var destroy in closed)
+            {
+                destroy();
+            }
+        }
+    });
+
+    /// <summary>Destroys the native window of a window that closes, but not during a drag of the system with a loop of its own.</summary>
+    /// <returns>Whether it waits for the end of the drag.</returns>
+    public bool DestroyAfterDrag(Action destroy)
+    {
+        _closedInDrag?.Add(destroy);
+        return _closedInDrag is not null;
+    }
+
+    /// <summary>Finds the window of the application that is on top below the pointer, wherever the pointer is.</summary>
+    public SdlWindow? FindWindowBelowPointer()
+    {
+        if (_windows.Count == 0)
+        {
+            return null;
+        }
+
+        var from = _windows[0];
+        SDL_GetGlobalMouseState(out var x, out var y);
+        var (left, top) = from.GetOrigin();
+        return WindowsOnTop.Find(_windows, from.NativeWindow, x - left, y - top);
+    }
+
+    /// <summary>A turn while Windows has a loop of its own for a drag.</summary>
     /// <returns>Whether the drag can go on.</returns>
-    private bool TurnInDrag()
+    public bool TurnInDrag()
     {
         if (!_isPumping)
         {
@@ -392,11 +436,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _isPumping = false;
         try
         {
-            SDL_Event e = default;
-            while (SDL_PeepEvents(new Span<SDL_Event>(ref e), SDL_EventAction.SDL_GETEVENT, SDL_EventType.SDL_EVENT_DROP_FILE, SDL_EventType.SDL_EVENT_DROP_POSITION) > 0)
-            {
-                Handle(e);
-            }
+            HandleDrops();
         }
         catch (Exception exception)
         {
@@ -408,6 +448,16 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         return TryTurnInside(out _);
+    }
+
+    /// <summary>Handles what SDL has put into its queue about drags over the windows and drops, and leaves the other events there.</summary>
+    private void HandleDrops()
+    {
+        SDL_Event e = default;
+        while (SDL_PeepEvents(new Span<SDL_Event>(ref e), SDL_EventAction.SDL_GETEVENT, SDL_EventType.SDL_EVENT_DROP_FILE, SDL_EventType.SDL_EVENT_DROP_POSITION) > 0)
+        {
+            Handle(e);
+        }
     }
 
     /// <summary>
@@ -699,7 +749,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 TellSettings();
                 break;
             case >= SDL_EventType.SDL_EVENT_WINDOW_FIRST and <= SDL_EventType.SDL_EVENT_WINDOW_LAST:
-                Find(e.window.windowID)?.Handle(e.window);
+                FindWindow(e.window.windowID)?.Handle(e.window);
                 break;
             case >= SDL_EventType.SDL_EVENT_DROP_FILE and <= SDL_EventType.SDL_EVENT_DROP_POSITION:
                 if (e.drop.windowID == 0)
@@ -708,7 +758,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 }
                 else
                 {
-                    _drops?.Handle(Find(e.drop.windowID), e.drop);
+                    _drops?.Handle(FindWindow(e.drop.windowID), e.drop);
                 }
 
                 break;
@@ -716,7 +766,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 if (SdlInput.GetWindowId(e) is var id and not 0)
                 {
                     // Keys and text belong to the owner of a popup, also where the system gives them to the popup.
-                    var window = Find(id);
+                    var window = FindWindow(id);
                     (SdlInput.IsKeyboard(e) ? window?.Root : window)?.Input.Handle(e);
                 }
 
@@ -754,7 +804,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
-    private SdlWindow? Find(uint id)
+    /// <summary>Finds a window that is open by its number in SDL.</summary>
+    public SdlWindow? FindWindow(uint id)
     {
         foreach (var window in _windows)
         {
@@ -782,7 +833,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _isPumping = false;
             try
             {
-                Find(e.window.windowID)?.DrawInEvent(isNewSize);
+                FindWindow(e.window.windowID)?.DrawInEvent(isNewSize);
             }
             catch (Exception exception)
             {

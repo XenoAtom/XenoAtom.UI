@@ -228,12 +228,30 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place) => _platform.FindWindow(this, position, out place);
 
     public bool DragOut(DropContent content)
-        => _platform.IsCocoa ? MacDragOut.Start(GetPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), content, Sink) : OperatingSystem.IsWindows() && DragOutOfWindows(content);
+        => _platform.IsCocoa ? DragOutOfMacOS(content) : OperatingSystem.IsWindows() && DragOutOfWindows(content);
+
+    private bool DragOutOfMacOS(DropContent content)
+    {
+        if (!MacDragOut.Start(GetPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), content, OnEnded))
+        {
+            return false;
+        }
+
+        _platform.Drops?.ReadModifiers = static () => MacDragOut.GetModifiers();
+        return true;
+
+        // AppKit can tell the end before SDL has told what was dropped on a window of the application, and that is the same drag.
+        void OnEnded(DropEffect effect) => _platform.AfterDrops(() =>
+        {
+            _platform.Drops?.EndOwn();
+            Sink.DragOutEnded(effect);
+        });
+    }
 
     [SupportedOSPlatform("windows")]
     private bool DragOutOfWindows(DropContent content)
     {
-        if (WindowsDragOut.Prepare(GetPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER), content, Sink, _platform.ReleaseDrag) is not { } drag)
+        if (WindowsDragOut.Prepare(GetPointer(_handle, SDL_PROP_WINDOW_WIN32_HWND_POINTER), content, Sink) is not { } drag)
         {
             return false;
         }
@@ -633,6 +651,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (hasDialog)
             {
                 // SDL writes into the window when the dialog ends. The window that nobody sees is lost, and this is better than a crash.
+                SDL_HideWindow(_handle);
+            }
+            else if (_platform.DestroyAfterDrag(DestroyNativeWindow))
+            {
                 SDL_HideWindow(_handle);
             }
             else

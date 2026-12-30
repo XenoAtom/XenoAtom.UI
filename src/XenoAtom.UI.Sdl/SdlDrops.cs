@@ -23,10 +23,16 @@ internal sealed class SdlDrops(SdlPlatform platform)
     private InputEvent _last;
 
     /// <summary>
-    /// Gets or sets whether the user has let go of a drag of the application itself. The system tells its end over a window of the application as if it had left, when the drag allows no copy, because SDL
+    /// Gets or sets the window over which the user has let go of a drag of the application itself. The system tells its end there as if it had left, when the drag allows no copy, because SDL
     /// takes nothing else. It is a drop, and the application knows what it drags.
     /// </summary>
-    public bool IsReleased { get; set; }
+    public SdlWindow? ReleasedOver { get; set; }
+
+    /// <summary>Gets or sets what reads the keys during a drag of the application itself, because the system does not tell SDL of them. Without an answer, SDL knows them.</summary>
+    public Func<KeyModifiers?>? ReadModifiers { get; set; }
+
+    /// <summary>The drag of the application has ended.</summary>
+    public void EndOwn() => (ReleasedOver, ReadModifiers) = (null, null);
 
     /// <summary>Lets the system offer the windows of the application for a drop, or not. SDL knows only all windows or none.</summary>
     public static void SetEnabled(bool isEnabled)
@@ -104,7 +110,7 @@ internal sealed class SdlDrops(SdlPlatform platform)
         }
         else if (hasEntered)
         {
-            window.Sink.Drag(Create(IsReleased ? InputEventKind.Dropped : InputEventKind.DragLeft, window, e), null);
+            window.Sink.Drag(Create(ReferenceEquals(window, ReleasedOver) ? InputEventKind.Dropped : InputEventKind.DragLeft, window, e), null);
         }
     }
 
@@ -117,7 +123,7 @@ internal sealed class SdlDrops(SdlPlatform platform)
             Kind = kind,
             Time = platform.GetTime(e.timestamp),
             Position = new PointF64(e.x * units, e.y * units),
-            Modifiers = SdlKeys.GetModifiers(modifiers),
+            Modifiers = ReadModifiers?.Invoke() ?? SdlKeys.GetModifiers(modifiers),
             Locks = SdlKeys.GetLocks(modifiers),
         };
     }

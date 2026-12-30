@@ -74,13 +74,6 @@ internal static class DragOutChecks
             System.Runtime.InteropServices.Marshal.Release(data);
             CheckRun.AreEqual((nint)0, WindowsDragOut.CreateData(new DropContent()));
             CheckRun.AreEqual("", WindowsDragOut.CheckMedia());
-
-            // What the Explorer says after a move on one disk, and after other ones.
-            CheckRun.AreEqual(DropEffect.Move, WindowsDragOut.ToEffect(0, 0, 2));
-            CheckRun.AreEqual(DropEffect.Move, WindowsDragOut.ToEffect(1, 0, 2));
-            CheckRun.AreEqual(DropEffect.Move, WindowsDragOut.ToEffect(2, 2, 0));
-            CheckRun.AreEqual(DropEffect.Copy, WindowsDragOut.ToEffect(1, 1, 1));
-            CheckRun.AreEqual(DropEffect.None, WindowsDragOut.ToEffect(0, 0, 0));
         }
         finally
         {

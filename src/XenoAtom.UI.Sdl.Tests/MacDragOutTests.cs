@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Tests;
 
@@ -21,7 +22,7 @@ public sealed class MacDragOutTests
     public void TheSource_AllowsWhatTheAppAllows(DropEffect allowed, uint expected)
     {
         RequireMacOS();
-        MacDragOut.Expect(new Sink(), allowed);
+        MacDragOut.Expect(static _ => { }, allowed);
         try
         {
             Assert.AreEqual((nuint)expected, MacDragOut.AskOperations(isWithinApplication: false));
@@ -44,14 +45,14 @@ public sealed class MacDragOutTests
     public void TheEnd_GoesToTheWindow(uint operation, DropEffect allowed, string expected)
     {
         RequireMacOS();
-        var sink = new Sink();
-        MacDragOut.Expect(sink, allowed);
+        var ended = new List<DropEffect>();
+        MacDragOut.Expect(ended.Add, allowed);
         MacDragOut.TellEnded(operation);
-        Assert.AreEqual(expected, string.Join(", ", sink.Ended));
+        Assert.AreEqual(expected, string.Join(", ", ended));
 
         // Only the drag that runs hears of it.
         MacDragOut.TellEnded(operation);
-        Assert.AreEqual(expected, string.Join(", ", sink.Ended));
+        Assert.AreEqual(expected, string.Join(", ", ended));
     }
 
     [TestMethod]
@@ -76,10 +77,21 @@ public sealed class MacDragOutTests
     public void WithoutAnEventOfTheMouse_NoDragBegins()
     {
         RequireMacOS();
-        var sink = new Sink();
-        Assert.IsFalse(MacDragOut.Start(0, new DropContent { Text = "two" }, sink));
+        var ended = new List<DropEffect>();
+        Assert.IsFalse(MacDragOut.Start(0, new DropContent { Text = "two" }, ended.Add));
         MacDragOut.TellEnded(1);
-        Assert.AreEqual("", string.Join(", ", sink.Ended));
+        Assert.AreEqual("", string.Join(", ", ended));
+    }
+
+    [TestMethod]
+    public void TheKeys_AreRead()
+    {
+        RequireMacOS();
+        MacDragOut.DescribeItems(new DropContent { Text = "loads AppKit" });
+
+        // Somebody can hold any key now, but no other one than these.
+        const KeyModifiers all = KeyModifiers.Shift | KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.System;
+        Assert.AreEqual(KeyModifiers.None, MacDragOut.GetModifiers() & ~all);
     }
 
     private static void RequireMacOS()
@@ -92,47 +104,4 @@ public sealed class MacDragOutTests
 
     /// <summary>A file without a path.</summary>
     private sealed class Token() : FileGrant("token", null);
-
-    private sealed class Sink : IWindowSink
-    {
-        public List<DropEffect> Ended { get; } = [];
-
-        public void DragOutEnded(DropEffect effect) => Ended.Add(effect);
-
-        public void Resized(in WindowMetrics metrics)
-        {
-        }
-
-        public void StateChanged(WindowState state)
-        {
-        }
-
-        public void FrameDue(in FrameTiming timing)
-        {
-        }
-
-        public void FrameShown(long frameId, in FrameTiming timing)
-        {
-        }
-
-        public void Input(in Input.InputEvent input)
-        {
-        }
-
-        public void TextInput(in Input.TextInputEvent input)
-        {
-        }
-
-        public void CloseRequested(CloseReason reason)
-        {
-        }
-
-        public void Exposed()
-        {
-        }
-
-        public void DrawNow()
-        {
-        }
-    }
 }

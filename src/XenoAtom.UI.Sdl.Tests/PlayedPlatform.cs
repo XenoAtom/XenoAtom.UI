@@ -143,6 +143,9 @@ internal sealed class PlayedPlatform : IWindowPlatform
             if (!_script.MoveNext())
             {
                 _isAtEnd = true;
+
+                // A window can have gone later than its application has closed it.
+                Windows = SDL_GetWindows()!;
                 PushWindowEvent(SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED);
             }
         }

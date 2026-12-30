@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl;
 
@@ -28,19 +29,19 @@ internal static unsafe partial class MacDragOut
     // The size of a picture of a file, in points.
     private const double IconSize = 32;
 
-    // What a source of AppKit calls. It is made once, and has no object of .NET: one drag runs at a time, so the window and what it allows are here.
+    // What a source of AppKit calls. It is made once, and has no object of .NET: one drag runs at a time, so who hears of the end and what it allows are here.
     private static nint s_source;
-    private static IWindowSink? s_sink;
+    private static Action<DropEffect>? s_ended;
     private static DropEffect s_allowed;
 
     /// <summary>Begins the drag, during the event of the pointer that has left the windows.</summary>
     /// <param name="window">The <c>NSWindow</c> of the press.</param>
     /// <param name="content">What goes out.</param>
-    /// <param name="sink">What hears of the end.</param>
+    /// <param name="ended">Hears of the end, while AppKit is in the middle of its work.</param>
     /// <returns>Whether it has begun.</returns>
-    public static bool Start(nint window, DropContent content, IWindowSink sink)
+    public static bool Start(nint window, DropContent content, Action<DropEffect> ended)
     {
-        if (s_sink is not null || window == 0)
+        if (s_ended is not null || window == 0)
         {
             return false;
         }
@@ -64,10 +65,10 @@ internal static unsafe partial class MacDragOut
                 return false;
             }
 
-            Expect(sink, content.Allowed);
+            Expect(ended, content.Allowed);
             if (SendThree(view, "beginDraggingSessionWithItems:event:source:", items, e, GetSource()) == 0)
             {
-                (s_sink, s_allowed) = (null, DropEffect.None);
+                (s_ended, s_allowed) = (null, DropEffect.None);
                 return false;
             }
 
@@ -80,7 +81,17 @@ internal static unsafe partial class MacDragOut
     }
 
     /// <summary>Keeps who hears of the end of the drag that begins now, and what it allows.</summary>
-    internal static void Expect(IWindowSink sink, DropEffect allowed) => (s_sink, s_allowed) = (sink, allowed);
+    internal static void Expect(Action<DropEffect> ended, DropEffect allowed) => (s_ended, s_allowed) = (ended, allowed);
+
+    /// <summary>Gets the keys that are down now. A drag of the system tells no window of them.</summary>
+    internal static KeyModifiers GetModifiers()
+    {
+        var flags = Send(objc_getClass("NSEvent"), "modifierFlags");
+        return ((flags & (1 << 17)) != 0 ? KeyModifiers.Shift : 0)
+            | ((flags & (1 << 18)) != 0 ? KeyModifiers.Control : 0)
+            | ((flags & (1 << 19)) != 0 ? KeyModifiers.Alt : 0)
+            | ((flags & (1 << 20)) != 0 ? KeyModifiers.System : 0);
+    }
 
     /// <summary>Asks the source what AppKit may do, as AppKit asks it.</summary>
     /// <param name="isWithinApplication">Whether the pointer is over a window of the application.</param>
@@ -206,10 +217,10 @@ internal static unsafe partial class MacDragOut
     [UnmanagedCallersOnly]
     private static void OnEnded(nint source, nint selector, nint session, CGPoint point, nuint operation)
     {
-        var (sink, allowed) = (s_sink, s_allowed);
-        (s_sink, s_allowed) = (null, DropEffect.None);
+        var (ended, allowed) = (s_ended, s_allowed);
+        (s_ended, s_allowed) = (null, DropEffect.None);
         var effect = ToEffect(operation);
-        sink?.DragOutEnded((effect & allowed) != 0 ? effect : DropEffect.None);
+        ended?.Invoke((effect & allowed) != 0 ? effect : DropEffect.None);
     }
 
     private static nint CreateString(string text)
