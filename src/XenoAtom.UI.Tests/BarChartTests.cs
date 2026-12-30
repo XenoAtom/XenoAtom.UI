@@ -209,6 +209,22 @@ public sealed class BarChartTests
         Assert.AreEqual(chart.Frame.MaxScroll, chart.Frame.Scroll, 1e-9);
     }
 
+    /// <summary>A fast wheel sends several steps before the next frame. Each one goes on from the one before.</summary>
+    [TestMethod]
+    public void StepsBeforeTheNextFrame_AllCount()
+    {
+        using var app = Show(CreateMany(true), out var chart);
+        var place = app.Find(Role.Chart, "Many").Bounds.Center;
+        app.MovePointer(place);
+        for (var i = 0; i < 3; i++)
+        {
+            app.Platform.Send(app.Platform.Windows[0], new InputEvent { Kind = InputEventKind.PointerScrolled, Position = place, Scroll = new ScrollDelta(0, 1) { Source = ScrollSource.Wheel } });
+        }
+
+        app.Turn();
+        Assert.AreEqual(9, chart.Frame.Scroll);
+    }
+
     /// <summary>At the end the page around it goes on.</summary>
     [TestMethod]
     public void AWheelAtTheEnd_ScrollsThePage()

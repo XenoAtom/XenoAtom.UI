@@ -73,6 +73,9 @@ public abstract partial class BarChart : Chart
     /// <summary>Gets where everything is.</summary>
     internal BarChartFrame Frame => _frame;
 
+    /// <summary>Gets the item with which the next frame begins. Several steps of a wheel can come before it, and each of them goes on from the one before.</summary>
+    private double WantedScroll => Math.Clamp(Scroll, 0, _frame.MaxScroll);
+
     /// <summary>Gets the current item when it is there.</summary>
     internal int Current => CurrentIndex is { } index && index >= 0 && index < _frame.Count ? index : -1;
 
@@ -188,7 +191,7 @@ public abstract partial class BarChart : Chart
 
         if (_frame.FindItem(e.GetPosition(this)) >= 0)
         {
-            (_isPressed, _pressedScroll, e.IsHandled) = (true, _frame.Scroll, true);
+            (_isPressed, _pressedScroll, e.IsHandled) = (true, WantedScroll, true);
             Look(e.GetPosition(this));
         }
     }
@@ -251,7 +254,7 @@ public abstract partial class BarChart : Chart
         if (way != 0 && !_isPressed && _frame.CanScroll)
         {
             // Another item is below the pointer then, and the next move of it says which.
-            e.IsHandled = ScrollTo(_frame.Scroll + (way * RowsForWheel));
+            e.IsHandled = ScrollTo(WantedScroll + (way * RowsForWheel));
         }
     }
 
@@ -334,7 +337,7 @@ public abstract partial class BarChart : Chart
     {
         item = Math.Clamp(item, 0, _frame.Count - 1);
         (CurrentIndex, _isCurrentOfPointer) = (item, false);
-        ScrollTo(Math.Clamp(_frame.Scroll, item + 1 - _frame.Seen, item));
+        ScrollTo(Math.Clamp(WantedScroll, item + 1 - _frame.Seen, item));
     }
 
     private void GoToSeries(int step)
@@ -358,7 +361,7 @@ public abstract partial class BarChart : Chart
     /// <returns>Whether other bars are seen.</returns>
     private bool ScrollTo(double item)
     {
-        var before = _frame.Scroll;
+        var before = WantedScroll;
         Scroll = Math.Clamp(item, 0, _frame.MaxScroll);
         return Scroll != before;
     }
