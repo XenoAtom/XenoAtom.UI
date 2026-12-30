@@ -3,8 +3,10 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.IO.Pipes;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using XenoAtom.JsonRpc;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -26,6 +28,8 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
 
     // It has a name and two paths.
     private const int MaxFileBytes = 256 * 1024;
+
+    private static readonly TimeSpan s_connectTime = TimeSpan.FromSeconds(5);
 
     /// <summary>Gets the folder with the files of the running applications of this user.</summary>
     public static string DefaultFolder => Environment.GetEnvironmentVariable(FolderVariable) is { Length: > 0 } folder
@@ -76,6 +80,44 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
 
         apps.Sort(static (one, two) => one.ProcessStart.CompareTo(two.ProcessStart));
         return apps;
+    }
+
+    /// <summary>Connects to the application.</summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>The connection, which the caller disposes. Its client is an <see cref="IInspectedApp"/>.</returns>
+    /// <exception cref="IOException">It takes no connection, or another application answers.</exception>
+    /// <exception cref="JsonRpcException">It does not answer.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    public async Task<JsonRpcConnection> ConnectAsync(CancellationToken cancellationToken = default)
+    {
+        var pipe = new NamedPipeClientStream(".", Pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        try
+        {
+            await pipe.ConnectAsync(s_connectTime, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw new IOException($"{Name} ({ProcessId}) does not take a connection: {exception.Message}", exception);
+        }
+        catch
+        {
+            await pipe.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        var connection = new JsonRpcConnection(new JsonRpcStreamTransport(pipe, pipe, JsonRpcFraming.ContentLength));
+        try
+        {
+            connection.Start();
+            var info = await connection.GetClient<IInspectedApp>().GetInfoAsync(cancellationToken).ConfigureAwait(false);
+            return info.Instance == Instance ? connection : throw new IOException($"Another app answers for {Name} ({ProcessId}). Look for the running apps again.");
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     internal string Write(string folder)
