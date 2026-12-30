@@ -93,4 +93,25 @@ public sealed class TextEditorEdgeTests
         editor.DeleteAround(before, after, default);
         Assert.AreEqual(rest, editor.Text.ToString());
     }
+
+    [TestMethod]
+    [DataRow(32)]
+    [DataRow(128)]
+    [DataRow(256)]
+    [DataRow(512)]
+    [DataRow(1024)]
+    public void PairAtTheEndOfALook_BelongsToItsCharacter(int look)
+    {
+        // The last sign of the character is a pair, and only its first half is in the part that is looked at first.
+        var character = "a" + new string('\u0301', look - 2) + "\U000E0100";
+        var editor = new TextEditor(new TextDocument(character + "b"));
+        editor.Select(0, new TextPosition(0));
+        editor.Delete(CaretMove.Right, default);
+        Assert.AreEqual("b", editor.Text.ToString());
+
+        editor = new TextEditor(new TextDocument("x")) { MaxLength = look - 1 };
+        editor.SelectAll();
+        Assert.IsFalse(editor.Insert(character, EditKind.Other, default));
+        Assert.AreEqual("x", editor.Text.ToString());
+    }
 }
