@@ -9,12 +9,13 @@ using XenoAtom.UI.Vulkan;
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>Draws the frames with the GPU.</summary>
-internal sealed class VulkanSurfaces : WindowSurfaces
+/// <param name="acceptsCpu">Whether a driver that draws with the CPU, such as Lavapipe of Mesa, is good enough. It is slower than the renderer of <see cref="SoftwareSurfaces"/>.</param>
+internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 {
     private Task<VulkanGraphics>? _starting;
     private VulkanGraphics? _graphics;
 
-    public override SDL.WindowFlags WindowFlags => OperatingSystem.IsMacOS() ? SDL.WindowFlags.Metal : 0;
+    public override SDL.WindowFlags WindowFlags => SDL.GetCurrentVideoDriver() == "cocoa" ? SDL.WindowFlags.Metal : 0;
 
     /// <summary>
     /// Finds the GPU and compiles the first pipelines while SDL opens the window and the application makes its visuals. Together they take some tenths of a
@@ -26,6 +27,12 @@ internal sealed class VulkanSurfaces : WindowSurfaces
         _starting = Task.Run(() =>
         {
             var graphics = new VulkanGraphics(path);
+            if (!acceptsCpu && graphics.Device.Adapter is { Kind: GraphicsAdapterKind.Cpu, DeviceName: var name })
+            {
+                graphics.Dispose();
+                throw new GraphicsException($"The only driver for Vulkan draws with the CPU: {name}.");
+            }
+
             try
             {
                 graphics.Prepare();
@@ -70,6 +77,7 @@ internal sealed class VulkanSurfaces : WindowSurfaces
             // From here on only the window thread uses it.
             _graphics = _starting!.GetAwaiter().GetResult();
             _graphics.Restarted += OnLost;
+            Graphics = new GraphicsInfo(_graphics.Device.Adapter.DeviceName, IsCpu: false);
             return _graphics;
         }
         catch (GraphicsException exception)

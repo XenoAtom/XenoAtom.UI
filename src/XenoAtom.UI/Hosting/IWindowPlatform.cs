@@ -30,6 +30,9 @@ public interface IWindowPlatform : IDisposable
     /// </summary>
     AppIdentity? Identity => null;
 
+    /// <summary>Gets what draws the frames, or <see langword="null"/> while nobody knows it. It can change while the application runs. Any thread can read it.</summary>
+    GraphicsInfo? Graphics => null;
+
     /// <summary>Starts the window system on the window thread. It is called once, before the first window and before the application runs.</summary>
     /// <param name="sink">What the platform tells about the application. It can be called from here on.</param>
     void Start(IPlatformSink sink);

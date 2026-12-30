@@ -14,6 +14,8 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
     // How many windows measure their frames.
     private int _meters;
 
+    public SoftwareSurfaces() => Graphics = new GraphicsInfo("CPU", IsCpu: true);
+
     public override SDL.WindowFlags WindowFlags => 0;
 
     public override WindowSurface Create(nint window, bool isTransparent)

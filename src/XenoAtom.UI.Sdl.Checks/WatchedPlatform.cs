@@ -32,6 +32,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public AppIdentity? Identity => inner.Identity;
 
+    public GraphicsInfo? Graphics => inner.Graphics;
+
     public IPlatformLauncher Launcher => inner.Launcher;
 
     public IPlatformClipboard Clipboard => inner.Clipboard;

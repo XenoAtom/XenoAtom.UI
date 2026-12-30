@@ -89,6 +89,10 @@ public sealed class Application
     /// <summary>Gets what the window system can do.</summary>
     public PlatformFeatures Features => _windowLoop.Features;
 
+    /// <summary>Gets what draws the frames, for a page about the application or its log. It is <see langword="null"/> before the first window is there, or when the window system does not tell.</summary>
+    /// <remarks>It changes when the driver of the GPU stops working and something else goes on, as with <c>Desktop.Default</c>.</remarks>
+    public GraphicsInfo? Graphics => _windowLoop.Platform.Graphics;
+
     /// <summary>Gets the clipboard, or <see langword="null"/> when the window system has none.</summary>
     /// <remarks>What a person has copied can be a secret. Read it only when somebody asks for it.</remarks>
     public IPlatformClipboard? Clipboard => _windowLoop.Platform.Clipboard;

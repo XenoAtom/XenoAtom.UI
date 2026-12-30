@@ -60,6 +60,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public WindowSurfaces Surfaces { get; }
 
+    public GraphicsInfo? Graphics => Surfaces.Graphics;
+
     public SdlCursors Cursors { get; } = new();
 
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>

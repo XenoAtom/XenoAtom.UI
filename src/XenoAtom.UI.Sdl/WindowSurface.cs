@@ -9,6 +9,15 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>What draws the frames of all windows.</summary>
 internal abstract class WindowSurfaces : IDisposable
 {
+    private volatile GraphicsInfo? _graphics;
+
+    /// <summary>Gets what draws the frames, or <see langword="null"/> while nobody knows it. Any thread can read it.</summary>
+    public GraphicsInfo? Graphics
+    {
+        get => _graphics;
+        protected set => _graphics = value;
+    }
+
     /// <summary>Called once at the start, before the application runs. What takes long can begin on another thread here.</summary>
     /// <param name="cacheFolder">The folder for what can be made again, or <see langword="null"/>.</param>
     public virtual void Start(string? cacheFolder)
