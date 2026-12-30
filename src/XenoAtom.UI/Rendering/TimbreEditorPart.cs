@@ -14,16 +14,7 @@ public class TimbreEditorPart : EditorPartRenderer
     public static TimbreEditorPart Default { get; } = new();
 
     /// <inheritdoc/>
-    /// <remarks>Code has four colors, and all names have the one of the text. More of them would only be louder.</remarks>
-    protected internal override ThemeColor GetTextColor(TextColorKind kind) => kind switch
-    {
-        TextColorKind.Keyword => ThemeColor.AccentInk,
-        TextColorKind.String => ThemeColor.OkInk,
-        TextColorKind.Number => ThemeColor.CautionInk,
-        TextColorKind.Comment or TextColorKind.Directive => ThemeColor.InkFaint,
-        TextColorKind.Error => ThemeColor.FaultInk,
-        _ => ThemeColor.Inherited,
-    };
+    protected internal override ThemeColor GetTextColor(TextColorKind kind) => CodeInks.Get(kind);
 
     /// <inheritdoc/>
     protected internal override void DrawCurrentLine(EditorPart control, DrawContext context, RectF64 place, bool isUsed) => context.Fill(place, ThemeColor.Hover);

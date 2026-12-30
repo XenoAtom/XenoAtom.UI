@@ -63,6 +63,10 @@ public sealed class ExploreControlsTests
         owner.Click(() => popup.Open(owner));
         Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
         nodes[2].Clicked += (_, _) => count.Value++;
+        var (changingText, changingCode) = (new TextPart(), new CodePart("var a = 1;\nvar b = 2;"));
+        changingText.Bind.Runs.BindTo(new Computed<IReadOnlyList<TextRun>?>(() => [$"Text {count.Value} with a ", new TextRun("link") { Link = new Uri("https://example.com") }]));
+        changingText.Bind.Marker.BindTo(new Computed<string?>(() => count.Value % 3 == 0 ? "•" : null));
+        changingCode.Bind.Title.BindTo(new Computed<string?>(() => count.Value % 2 == 0 ? "Code" : null));
         var serial = new State<string>("12");
         var menuOwner = new Button("Menu");
         var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar, Importance = CommandImportance.High };
@@ -227,6 +231,20 @@ public sealed class ExploreControlsTests
                     Ground = context => context.Line(nodes[0].Area.Center, nodes[1].Area.Center, 2, ThemeColor.InkFaint),
                     Nodes = { nodes[0], nodes[1], nodes[2] },
                 }.Grid(() => count.Value % 3 * 10).ShowsAll(() => isOn.Value).MaxWidth(() => 60 + (count.Value * 61 % 400)).Height(() => 60 + (count.Value * 37 % 160)),
+
+                // All parts fit: the height of one that nobody has seen is an estimate, and a new window would have another one.
+                new DocumentFlow
+                {
+                    Name = "Page",
+                    Width = 300,
+                    Parts =
+                    {
+                        new TextPart("A page") { Kind = TextKind.Heading },
+                        changingText,
+                        changingCode,
+                        new VisualPart(() => new Button("In the page").Click(() => count.Value++)),
+                    },
+                }.Height(() => 620 + (count.Value % 3 * 20)).ContentWidth(() => 200 + (count.Value * 31 % 100)),
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),

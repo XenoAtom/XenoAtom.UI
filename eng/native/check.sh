@@ -322,6 +322,10 @@ unused_by_counter=(
   ReusableTexts
   MaskedInput
   InputMask
+  DocumentFlow
+  FlowRow
+  FlowPart
+  CodePart
 )
 lacks Counter "${unused_by_counter[@]}"
 

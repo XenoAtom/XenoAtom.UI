@@ -77,7 +77,10 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     public bool IsDragging => _dragUnit != 0;
 
     /// <summary>Gets whether there is something between both ends. It can be empty for a while, such as when the texts there are hidden.</summary>
-    private bool HasRange => _anchor != _active;
+    public bool HasRange => _anchor != _active;
+
+    /// <summary>Gets the texts with both ends, when there is a selection or somebody begins one.</summary>
+    public (ISelectableText? Anchor, ISelectableText? Active) Ends => (_anchor?.Text, _active?.Text);
 
     private bool HasSelection => owner is ISelectableText { Selection: var own } ? own?.Range.Length > 0 : _hasSelection.Value;
 

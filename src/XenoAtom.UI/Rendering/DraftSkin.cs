@@ -58,6 +58,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<LogBar> GetLogBar(LogBar bar) => DraftLogBar.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<FlowRow> GetFlowRow(FlowRow row) => DraftFlowRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<LogRow> GetLogRow(LogRow row) => DraftLogRow.Default;
 
     /// <inheritdoc/>
