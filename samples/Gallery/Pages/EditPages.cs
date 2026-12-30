@@ -4,6 +4,7 @@
 
 using Gallery.Samples;
 using Gallery.Shell;
+using XenoAtom.Drawing;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
@@ -133,6 +134,26 @@ internal static class EditPages
             ],
             Sample = ("TimeSample.cs", TimeSample.Create),
             Keys = [("Up, Down", "Changes the hour or the minute with the caret"), ("Alt+Down", "Opens the list"), ("Digits", "Go to a time in the list"), ("Enter", "Chooses the time"), ("Esc", "Closes the list")],
+            Doc = "doc/pickers.md",
+        },
+        new("Color picker", Group, Icons.Palette, "A color from faders for lightness, chroma and hue, or from its text. It shows what the screen cannot, and which text can be read on it.")
+        {
+            Stage = static () =>
+            {
+                var picker = new ColorPicker { Name = "Accent", Value = Color.FromSrgb(0x4B, 0xB6, 0xFF) };
+                return new Stage(
+                    picker,
+                    Knob.Value("Value", () => $"{picker.Value}"),
+                    Knob.Switch("HasAlpha", picker.Bind.HasAlpha),
+                    Knob.Value("IsOpen", () => picker.IsOpen),
+                    Knob.Switch("IsEnabled", picker.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Panel", "The same without the button, for a window with room.", static () => new ColorPanel { Name = "Ground", Value = Color.FromSrgb(0xC2, 0x5B, 0x3F, 0xCC), HasAlpha = true }),
+            ],
+            Sample = ("ColorSample.cs", ColorSample.Create),
+            Keys = [("Enter, Space, Down", "Opens the panel"), ("Tab", "Goes from the text to the faders"), ("Left, Right", "Moves the fader a little"), ("Page Up, Page Down", "Moves it ten times as far"), ("Esc", "Takes a drag back, else closes the panel")],
             Doc = "doc/pickers.md",
         },
         new("Field", Group, Icons.List, "A label, a control, and below it what helps or what is wrong. In a form all labels have one width.")
