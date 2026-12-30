@@ -1,0 +1,20 @@
+{
+  "title": "practice.network", "x-title": "Network", "description": "How others reach the machine. A wrong value cuts the connection, so the old ones come back when nobody keeps the new ones.", "type": "object",
+  "properties": {
+    "address": { "title": "Address", "description": "With the length of its network, such as 192.168.1.50/24", "type": "string", "x-format": "IPv4Prefix", "default": "192.168.1.50/24" },
+    "gateway": { "title": "Gateway", "description": "The way to other networks", "type": ["string", "null"], "x-format": "IPv4Address", "default": "192.168.1.1" },
+    "nameServers": { "title": "Name servers", "description": "In this order. The first one that answers counts.", "type": "array", "maxItems": 3, "items": { "type": "string", "x-format": "IPAddress" }, "default": [] },
+    "cards": {
+      "title": "Network cards", "description": "Cards with settings of their own", "type": "object", "x-key-format": "HardwareAddress", "maxProperties": 4, "default": {},
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "address": { "title": "Address", "type": "string", "x-format": "IPv4Prefix" },
+          "isOn": { "title": "On", "type": "boolean", "default": true }
+        },
+        "required": ["address"]
+      }
+    }
+  },
+  "x-risk": "LosesConnection"
+}

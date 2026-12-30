@@ -621,6 +621,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin)
         => PostToApplication(() => SemanticReading.Perform(ui.Application!, target, actions, value, origin));
 
+    public void SetNumber(NodeRef target, double value, ActionOrigin origin) => PostToApplication(() => SemanticReading.SetNumber(ui.Application!, target, value, origin));
+
     public void SelectText(NodeRef target, SemanticSelection selection) => PostToApplication(() => SemanticReading.SelectText(ui.Application!, target, selection));
 
     /// <summary>Runs something for a tool on the UI thread, unless the application has ended. Any thread can call it.</summary>

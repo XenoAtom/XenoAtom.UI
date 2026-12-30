@@ -9,11 +9,22 @@ using XenoAtom.UI.Vulkan;
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>Draws the frames with the GPU.</summary>
-/// <param name="acceptsCpu">Whether a driver that draws with the CPU, such as Lavapipe of Mesa, is good enough. It is slower than the renderer of <see cref="SoftwareSurfaces"/>.</param>
+/// <param name="acceptsCpu">The first value of <see cref="AcceptsCpu"/>.</param>
 internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 {
     private Task<VulkanGraphics>? _starting;
     private VulkanGraphics? _graphics;
+
+    // The device was lost, and nobody has looked at the next one yet.
+    private bool _isRestarted;
+
+    /// <summary>
+    /// Gets or sets whether a driver that draws with the CPU, such as Lavapipe of Mesa, is good enough. It is slower than the renderer of <see cref="SoftwareSurfaces"/>.
+    /// </summary>
+    public bool AcceptsCpu { get; set; } = acceptsCpu;
+
+    /// <summary>Gets the GPU, or <see langword="null"/> before the first window.</summary>
+    public VulkanGraphics? Gpu => _graphics;
 
     public override SDL.WindowFlags WindowFlags => SDL.GetCurrentVideoDriver() == "cocoa" ? SDL.WindowFlags.Metal : 0;
 
@@ -27,10 +38,14 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         _starting = Task.Run(() =>
         {
             var graphics = new VulkanGraphics(path);
-            if (!acceptsCpu && graphics.Device.Adapter is { Kind: GraphicsAdapterKind.Cpu, DeviceName: var name })
+            try
+            {
+                CheckAdapter(graphics);
+            }
+            catch
             {
                 graphics.Dispose();
-                throw new GraphicsException($"The only driver for Vulkan draws with the CPU: {name}.");
+                throw;
             }
 
             try
@@ -46,7 +61,7 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         });
     }
 
-    public override WindowSurface Create(nint window, bool isTransparent) => new Surface(GetGraphics(), window, isTransparent);
+    public override WindowSurface Create(nint window, bool isTransparent) => new Surface(this, window, isTransparent);
 
     public override void Dispose()
     {
@@ -76,8 +91,12 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         {
             // From here on only the window thread uses it.
             _graphics = _starting!.GetAwaiter().GetResult();
-            _graphics.Restarted += OnLost;
-            Graphics = new GraphicsInfo(_graphics.Device.Adapter.DeviceName, IsCpu: false);
+            _graphics.Restarted += () =>
+            {
+                _isRestarted = true;
+                OnLost();
+            };
+            Graphics = CheckAdapter(_graphics);
             return _graphics;
         }
         catch (GraphicsException exception)
@@ -87,13 +106,25 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         }
     }
 
+    /// <summary>Tells what draws.</summary>
+    /// <exception cref="GraphicsException">There is no GPU, or only a driver that is not good enough.</exception>
+    private GraphicsInfo CheckAdapter(VulkanGraphics graphics)
+    {
+        var adapter = graphics.Device.Adapter;
+        var isCpu = adapter.Kind == GraphicsAdapterKind.Cpu;
+        return !isCpu || AcceptsCpu ? new GraphicsInfo(adapter.DeviceName, isCpu) : throw new GraphicsException($"The only driver for Vulkan draws with the CPU: {adapter.DeviceName}.");
+    }
+
     private sealed class Surface : WindowSurface
     {
+        private readonly VulkanSurfaces _surfaces;
         private readonly VulkanPresenter _presenter;
         private nint _metalView;
 
-        public Surface(VulkanGraphics graphics, nint window, bool isTransparent)
+        public Surface(VulkanSurfaces surfaces, nint window, bool isTransparent)
         {
+            _surfaces = surfaces;
+            var graphics = surfaces.GetGraphics();
             try
             {
                 _presenter = new VulkanPresenter(graphics, GetSource(window), isTransparent);
@@ -105,7 +136,17 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
             }
         }
 
-        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics) => _presenter.Present(frame, metrics);
+        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+        {
+            if (_surfaces._isRestarted)
+            {
+                // After a loss, the best GPU can be another one. While it is not good enough, each frame fails.
+                _surfaces.Graphics = _surfaces.CheckAdapter(_surfaces._graphics!);
+                _surfaces._isRestarted = false;
+            }
+
+            return _presenter.Present(frame, metrics);
+        }
 
         public override bool? IsTransparent => _presenter.IsTransparent;
 
@@ -115,8 +156,14 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 
         public override void Dispose()
         {
-            _presenter.Dispose();
-            DestroyView();
+            try
+            {
+                _presenter.Dispose();
+            }
+            finally
+            {
+                DestroyView();
+            }
         }
 
         private void DestroyView()

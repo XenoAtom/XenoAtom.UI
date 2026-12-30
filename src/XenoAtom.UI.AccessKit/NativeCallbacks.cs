@@ -18,12 +18,12 @@ internal static unsafe class NativeCallbacks
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     public static accesskit_tree_update OnActivation(void* number)
     {
-        ReaderWindow.Find((nint)number)?.Activate();
+        Do((nint)number, static window => window.Activate());
         return default;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    public static void OnDeactivation(void* number) => ReaderWindow.Find((nint)number)?.Deactivate();
+    public static void OnDeactivation(void* number) => Do((nint)number, static window => window.Deactivate());
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     public static void OnAction(accesskit_action_request* request, void* number)
@@ -56,6 +56,23 @@ internal static unsafe class NativeCallbacks
             // AccessKit wants an update now. This one has only the window.
             window.Fail(exception);
             return NodeWriter.Write(AccessUpdate.Empty);
+        }
+    }
+
+    private static void Do(nint number, Action<ReaderWindow> action)
+    {
+        if (ReaderWindow.Find(number) is not { } window)
+        {
+            return;
+        }
+
+        try
+        {
+            action(window);
+        }
+        catch (Exception exception)
+        {
+            window.Fail(exception);
         }
     }
 }

@@ -28,7 +28,14 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class PasswordBox : TextField
 {
+    /// <summary>From this number of characters on, a password that is a word of a message is no accident.</summary>
+    private const int QuoteLength = 4;
+
     private Func<ReadOnlySpan<char>, string?>? _check;
+
+    // The last two messages that have quoted the password, such as an error and a help text. They still have it when the password is another one, or is wiped.
+    private string? _lastQuote;
+    private string? _otherQuote;
 
     /// <summary>Initializes a new instance of the <see cref="PasswordBox"/> class.</summary>
     public PasswordBox() : base(new SecretText(), isSecret: true)
@@ -111,15 +118,39 @@ public sealed partial class PasswordBox : TextField
         semantics.Value = new string('•', Editor.SeenLength);
 
         // An error of the app can quote the password. Whoever hides it elsewhere does not know it, because the value above has only bullets.
-        semantics.Error = SecretText.HideQuote(semantics.Error, Secret.Characters);
-        semantics.Help = SecretText.HideQuote(semantics.Help, Secret.Characters);
+        semantics.Error = IsQuoting(semantics.Error) ? SecretText.Hidden : semantics.Error;
+        semantics.Help = IsQuoting(semantics.Help) ? SecretText.Hidden : semantics.Help;
     }
 
     /// <inheritdoc/>
     internal override bool IsQuotedIn(string text)
     {
         _ = SecretVersion;
-        return !Secret.Characters.IsEmpty && text.AsSpan().Contains(Secret.Characters, StringComparison.OrdinalIgnoreCase);
+        return IsQuoting(text);
+    }
+
+    /// <summary>
+    /// Gets whether a message quotes the password, or has quoted another one before. The first letters are in many messages, and "pass" is in "password", so only a whole
+    /// word counts for later.
+    /// </summary>
+    private bool IsQuoting(string? message)
+    {
+        if (message is null)
+        {
+            return false;
+        }
+
+        if (!SecretText.IsQuotedIn(message, Secret.Characters))
+        {
+            return message == _lastQuote || message == _otherQuote;
+        }
+
+        if (message != _lastQuote && Secret.Length >= QuoteLength && SecretText.IsWordOf(message, Secret.Characters))
+        {
+            (_lastQuote, _otherQuote) = (message, _lastQuote);
+        }
+
+        return true;
     }
 
     private protected override TextInputKind GetKind() => TextInputKind.Secret;

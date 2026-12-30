@@ -19,6 +19,7 @@ public sealed class VulkanPresenter : IDisposable
     internal const PixelFormat DepthFormat = PixelFormat.R32_Float;
 
     private const int MaxWrongSizes = 20;
+    private const int MaxLostSurfaces = 2;
 
     // An image is free after one or two refreshes. When none is, something is wrong, and the other windows must not wait for it.
     private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(100);
@@ -34,6 +35,9 @@ public sealed class VulkanPresenter : IDisposable
     private Size32 _size;
     private bool _isSuboptimal;
 
+    // How often the window system has taken the surface since the last frame that was shown
+    private int _lostSurfaces;
+
     // The device was lost, and this window has shown nothing on the new one yet.
     private bool _isRetry;
 
@@ -42,6 +46,9 @@ public sealed class VulkanPresenter : IDisposable
     private int _wrongSizes;
     private VulkanMeter.WindowMeter? _meter;
     private bool _isDisposed;
+
+    /// <summary>Gets what tells whether Vulkan still uses the window of a swapchain that is disposed. A test has other swapchains.</summary>
+    internal Func<Swapchain, bool> IsWindowInUse { get; init; } = static swapchain => swapchain is SurfaceSwapchain { IsWindowInUse: true };
 
     /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class.</summary>
     /// <param name="graphics">The GPU.</param>
@@ -126,7 +133,7 @@ public sealed class VulkanPresenter : IDisposable
             var result = PresentOnDevice(frame, metrics);
             if (result == PresentResult.Shown)
             {
-                _isRetry = false;
+                (_isRetry, _lostSurfaces) = (false, 0);
             }
 
             return result;
@@ -195,8 +202,12 @@ public sealed class VulkanPresenter : IDisposable
 
         if (status == SwapchainStatus.SurfaceLost)
         {
-            swapchain.Dispose();
-            _swapchain = null;
+            ReleaseWindow();
+            if (++_lostSurfaces > MaxLostSurfaces)
+            {
+                throw new GraphicsException($"The surface of the window was lost {_lostSurfaces} times without a frame between.");
+            }
+
             return PresentResult.Again;
         }
 
@@ -223,7 +234,11 @@ public sealed class VulkanPresenter : IDisposable
     /// <summary>Makes the next frame a complete one, because the window has lost its pixels.</summary>
     public void Invalidate() => _history.Invalidate();
 
-    /// <summary>Lets the window go.</summary>
+    /// <summary>Lets the window go. The platform can then destroy it.</summary>
+    /// <remarks>
+    /// After an error of the driver, Vulkan can use the window until the end of the device. Then the device of a <see cref="VulkanGraphics"/> that has made it itself ends here, and
+    /// <see cref="VulkanGraphics.Restarted"/> asks for the frames of the other windows again. The owner of another device disposes it before the window.
+    /// </remarks>
     public void Dispose()
     {
         if (!_isDisposed)
@@ -231,7 +246,18 @@ public sealed class VulkanPresenter : IDisposable
             _isDisposed = true;
             _meter?.IsOn = false;
             _graphics.Remove(this);
-            Release();
+            ReleaseWindow();
+        }
+    }
+
+    /// <summary>Lets all go that is on the device, and the device too when the window would still be in use without this.</summary>
+    private void ReleaseWindow()
+    {
+        var swapchain = _swapchain;
+        Release();
+        if (swapchain is not null && IsWindowInUse(swapchain))
+        {
+            _graphics.Restart();
         }
     }
 

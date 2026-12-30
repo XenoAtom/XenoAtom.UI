@@ -156,7 +156,7 @@ public abstract partial class Select : ChoiceControl
     {
         semantics.Role = Role.ComboBox;
         semantics.Value = ChosenText;
-        semantics.Help = Placeholder;
+        semantics.Help = semantics.Value is null ? Placeholder : null;
         semantics.States |= IsOpen ? SemanticStates.Expanded : SemanticStates.Collapsed;
         semantics.Actions |= IsOpen ? SemanticActions.Collapse : SemanticActions.Expand;
         if (IsPressed)

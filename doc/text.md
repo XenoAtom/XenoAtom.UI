@@ -65,6 +65,7 @@ A `Field` has a label, any control, and a text below it. A `Form` stands for a `
 
 - **One thing for a screen reader and a test:** the control has the label as its name, and the help and the error too. So `app.Find(Role.TextBox, "Port")` finds it, and it needs no `Name`. A check box keeps its own text, and is in a group with the name of the label. So are several controls in one field.
 - **The error** of a text field is shown without any code, in the place of the help. Give a `Help` to a field that can be wrong, and the form does not move. `Error` is for a control that does not know its error itself.
+- **`Action`** is what somebody can do with the value, such as a button with an icon that brings the default back. It stands beside the control, and keeps its own name.
 - **The control** fills the rest of the line, unless it has a `Width` or an alignment. A form as wide as a large window is hard to read: give it a `MaxWidth`.
 - **In a narrow form**, or with large text, the labels stand above their controls.
 - **A click on the label** goes to the control.

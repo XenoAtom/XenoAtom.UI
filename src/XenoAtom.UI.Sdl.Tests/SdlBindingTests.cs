@@ -29,7 +29,9 @@ public sealed class SdlBindingTests
             Assert.AreEqual(Enum.GetUnderlyingType(other), Enum.GetUnderlyingType(type), type.Name);
             foreach (var name in Enum.GetNames(type))
             {
-                Assert.AreEqual(Convert.ToDecimal(Enum.Parse(other, name)), Convert.ToDecimal(Enum.Parse(type, name)), $"{type.Name}.{name}");
+                // SDL3-CS has one event of a window more than the header of SDL, which ends with the change of the HDR state.
+                var expected = (type, name) == (typeof(SDL.EventType), "WindowLast") ? "WindowHDRStateChanged" : name;
+                Assert.AreEqual(Convert.ToDecimal(Enum.Parse(other, expected)), Convert.ToDecimal(Enum.Parse(type, name)), $"{type.Name}.{name}");
                 count++;
             }
         }

@@ -203,8 +203,12 @@ public sealed class AppInspector
     /// <returns>Whether it was done. It is not when the visual has left its window, is behind a dialog, cannot be used now, or refuses, for example because of the value.</returns>
     /// <exception cref="ArgumentException">The visual does not have this action, or the value is missing or not expected.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin)
+    public bool Perform(NodeRef target, SemanticActions action, string? value, in ActionOrigin origin) => Perform(target, new SemanticRequest(action, value, origin));
+
+    /// <summary>Does what is asked for, also with a number.</summary>
+    internal bool Perform(NodeRef target, in SemanticRequest request)
     {
+        var (action, value, origin) = request;
         if (action == SemanticActions.None || (action & (action - 1)) != 0)
         {
             throw new ArgumentException($"{action} is not one action.", nameof(action));
@@ -227,7 +231,9 @@ public sealed class AppInspector
             throw new ArgumentException($"{visual.GetType().Name} does not have the action {action}.", nameof(action));
         }
 
-        if ((semantics.States & SemanticStates.Disabled) != 0 || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || visual.Window!.IsBehindModalLayer(visual))
+        // What cannot be used can still be looked at.
+        var isEnabled = (semantics.States & SemanticStates.Disabled) == 0 && visual.IsEffectivelyEnabled;
+        if ((!isEnabled && action != SemanticActions.ScrollIntoView) || !visual.IsEffectivelyVisible || !visual.Window!.CanUse(visual))
         {
             return false;
         }
@@ -239,7 +245,7 @@ public sealed class AppInspector
         try
         {
             visual.MarkUsed();
-            return visual.OnAction(new SemanticRequest(action, value, origin));
+            return visual.OnAction(request);
         }
         finally
         {

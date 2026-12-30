@@ -21,20 +21,22 @@ internal sealed class ReaderWindow : IScreenReaderWindow
     private readonly nint _number = Interlocked.Increment(ref s_lastNumber);
     private readonly IWindowSemantics _semantics;
     private readonly SystemAdapter _adapter;
-    private readonly AccessTree _tree = new();
+    private readonly AccessTree _tree;
 
     // Any thread changes these.
     private readonly Lock _lock = new();
     private IDisposable? _reading;
     private bool _hasEnded;
-    private volatile bool _needsWhole;
+    private bool _needsWhole;
     private volatile Exception? _failure;
 
     /// <summary>Initializes a new instance of the <see cref="ReaderWindow"/> class.</summary>
     /// <param name="semantics">What is in the window.</param>
     /// <param name="createAdapter">Creates the adapter from the number of this window. A reader can ask before it returns.</param>
-    public ReaderWindow(IWindowSemantics semantics, Func<nint, SystemAdapter> createAdapter)
+    /// <param name="isForLinux">Whether the reader is one of Linux. See <see cref="AccessTree"/>.</param>
+    public ReaderWindow(IWindowSemantics semantics, Func<nint, SystemAdapter> createAdapter, bool isForLinux = false)
     {
+        _tree = new AccessTree(isForLinux);
         _semantics = semantics;
         s_windows[_number] = this;
         try
@@ -93,6 +95,10 @@ internal sealed class ReaderWindow : IScreenReaderWindow
                 _semantics.SelectText(target, part);
             }
         }
+        else if (action.Number is { } number)
+        {
+            _semantics.SetNumber(target, number, ActionOrigin.ScreenReader);
+        }
         else if (action.Actions != SemanticActions.None && !target.IsNone)
         {
             _semantics.Perform(target, action.Actions, action.Value, ActionOrigin.ScreenReader);
@@ -105,9 +111,7 @@ internal sealed class ReaderWindow : IScreenReaderWindow
     /// <summary>Gets what the adapter does not have yet.</summary>
     public AccessUpdate TakeUpdate()
     {
-        var isWhole = _needsWhole;
-        _needsWhole = false;
-        return _tree.Take(isWhole);
+        return _tree.Take(Interlocked.Exchange(ref _needsWhole, false));
     }
 
     /// <summary>Gets the tree as it is now, for a test.</summary>
@@ -121,6 +125,11 @@ internal sealed class ReaderWindow : IScreenReaderWindow
     {
         lock (_lock)
         {
+            if (_hasEnded)
+            {
+                return;
+            }
+
             _hasEnded = true;
             _reading?.Dispose();
             _reading = null;
@@ -139,7 +148,12 @@ internal sealed class ReaderWindow : IScreenReaderWindow
         }
 
         // After hot reload there is another window in the place of this one.
-        _needsWhole |= update.IsWhole;
+        if (update.IsWhole)
+        {
+            // Without a change it writes nothing: a reader that comes back meanwhile sets it on another thread.
+            _needsWhole = true;
+        }
+
         _tree.Apply(update, Environment.TickCount64);
         _adapter.Update();
         if (Interlocked.Exchange(ref _failure, null) is { } failure)

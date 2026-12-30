@@ -23,8 +23,11 @@
     <Project Path="../samples/Gallery/Gallery.csproj" />
     <Project Path="../samples/Looks/Looks.csproj" />
     <Project Path="../samples/Motion/Motion.csproj" />
+    <Project Path="../samples/Settings/Settings.Desktop/Settings.Desktop.csproj" />
+    <Project Path="../samples/Settings/Settings.Views/Settings.Views.csproj" />
     <Project Path="../samples/Windows/Windows.csproj" />
   </Folder>
+  <Project Path="Settings.Tests/Settings.Tests.csproj" />
   <Project Path="XenoAtom.UI.AccessKit.Tests/XenoAtom.UI.AccessKit.Tests.csproj" />
   <Project Path="XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" />
   <Project Path="XenoAtom.UI.Benchmarks/XenoAtom.UI.Benchmarks.csproj" />

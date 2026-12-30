@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using static XenoAtom.Interop.accesskit;
@@ -13,8 +12,9 @@ namespace XenoAtom.UI.AccessKit;
 /// <param name="Target">The node.</param>
 /// <param name="Actions">What counts as an answer. It is none for a selection, and for what the framework does not know.</param>
 /// <param name="Value">The value, or <see langword="null"/>.</param>
+/// <param name="Number">The value of what has a number, or <see langword="null"/>.</param>
 /// <param name="Selection">The part of a text that the reader selects, or <see langword="null"/>.</param>
-internal readonly record struct ReaderAction(ulong Target, SemanticActions Actions, string? Value = null, accesskit_text_selection? Selection = null)
+internal readonly record struct ReaderAction(ulong Target, SemanticActions Actions, string? Value = null, double? Number = null, accesskit_text_selection? Selection = null)
 {
     public static unsafe ReaderAction Create(in accesskit_action_request request)
     {
@@ -37,7 +37,7 @@ internal readonly record struct ReaderAction(ulong Target, SemanticActions Actio
             accesskit_action.ACCESSKIT_ACTION_SET_VALUE when tag == accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_VALUE => new ReaderAction(
                 target, SemanticActions.SetValue, Marshal.PtrToStringUTF8((nint)data.accesskit_action_data__union_0__field_1.value) ?? ""),
             accesskit_action.ACCESSKIT_ACTION_SET_VALUE when tag == accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_NUMERIC_VALUE => new ReaderAction(
-                target, SemanticActions.SetValue, data.accesskit_action_data__union_0__field_2.numeric_value.ToString(CultureInfo.InvariantCulture)),
+                target, SemanticActions.SetValue, Number: data.accesskit_action_data__union_0__field_2.numeric_value),
             accesskit_action.ACCESSKIT_ACTION_SET_TEXT_SELECTION when tag == accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_SET_TEXT_SELECTION => new ReaderAction(
                 target, SemanticActions.None, Selection: data.accesskit_action_data__union_0__field_7.set_text_selection),
             _ => new ReaderAction(target, SemanticActions.None),
