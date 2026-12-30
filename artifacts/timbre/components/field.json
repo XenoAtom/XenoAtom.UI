@@ -3,7 +3,7 @@
   "id": "field",
   "name": "Field",
   "category": "Edit",
-  "description": "A label, a control, a help text and an error: one thing for a screen reader. The error takes the place of the help text, so the form does not move. It says what is wrong and what works.",
+  "description": "A label, a control, a help text and an error: one thing for a screen reader. The error takes the place of the help text, so the form does not move. It says what is wrong and what works. All labels of a form have one width. When less than 8 lines of text in width is left for the controls, the labels stand above them.",
   "states": [
     "rest",
     "error",

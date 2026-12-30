@@ -53,6 +53,28 @@ internal static class EditPages
             Sample = ("NumberSample.cs", NumberSample.Create),
             Doc = "doc/text.md",
         },
+        new("Field", Group, Icons.List, "A label, a control, and below it what helps or what is wrong. In a form all labels have one width.")
+        {
+            Stage = static () =>
+            {
+                var field = new Field("Host", new TextBox { Text = "melody.local" }) { Help = "A name or an address", Width = 360 };
+                return new Stage(
+                    field,
+                    Knob.Text("Label", field.Bind.Label!),
+                    Knob.Choice("Help", field.Bind.Help, ("null", null), ("A name or an address", "A name or an address")),
+                    Knob.Choice("Error", field.Bind.Error, ("null", null), ("Nobody answers there.", "Nobody answers there.")),
+                    Knob.Number("Width", field.Bind.Width, 100, 600),
+                    Knob.Switch("IsEnabled", field.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("In a narrow form", "The labels stand above their controls.", static () => new Form(
+                    new Field("Name", new TextBox { Text = "cedar" }),
+                    new Field("Password", new PasswordBox())) { Width = 180 }),
+            ],
+            Sample = ("FieldSample.cs", FieldSample.Create),
+            Doc = "doc/text.md",
+        },
         new("Password box", Group, Icons.Key, "A text that nobody sees, and that is never a string in memory. Screen readers and tools hear only that it is a password.")
         {
             Stage = static () =>

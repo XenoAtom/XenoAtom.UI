@@ -67,6 +67,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => TimbreCheckBox.Default;
 
+    /// <summary>Gets what draws a field: a label with its control.</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Field> GetField(Field field) => TimbreField.Default;
+
     /// <summary>Gets what draws a group.</summary>
     /// <param name="group">The group.</param>
     /// <returns>The renderer.</returns>

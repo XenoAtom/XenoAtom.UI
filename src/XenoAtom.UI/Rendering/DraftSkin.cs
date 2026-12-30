@@ -16,6 +16,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => DraftCheckBox.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Field> GetField(Field field) => DraftField.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Group> GetGroup(Group group) => DraftGroup.Default;
 
     /// <inheritdoc/>
