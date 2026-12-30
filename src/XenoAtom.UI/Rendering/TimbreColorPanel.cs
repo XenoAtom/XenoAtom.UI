@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws a <see cref="ColorPanel"/>: a swatch, and a well for the number of each fader.</summary>
+/// <summary>Draws a <see cref="ColorPanel"/>: the color of now and the contrasts. What is in it draws itself.</summary>
 public class TimbreColorPanel : ControlRenderer<ColorPanel>
 {
     /// <summary>Gets the renderer.</summary>
@@ -30,14 +30,7 @@ public class TimbreColorPanel : ControlRenderer<ColorPanel>
     public override void Render(ColorPanel control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        DrawSwatch(control, context, ColorPanelShape.GetSwatch(control, context));
-        for (var i = 0; i < control.Faders.Length; i++)
-        {
-            DrawWell(control, context, ColorPanelShape.GetWell(control, context, i));
-            context.Draw(control.Labels[i]);
-            context.Draw(control.Values[i], control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
-        }
-
+        DrawSwatch(control, context, ColorPanelShape.GetSwatch(control));
         var (black, white) = (control.BlackTextContrast, control.WhiteTextContrast);
         context.Draw(control.BlackText, ColorPanelShape.GetInk(control, black));
         if (!control.IsTranslucent)
@@ -47,14 +40,16 @@ public class TimbreColorPanel : ControlRenderer<ColorPanel>
             context.Draw(control.WhiteText, ColorPanelShape.GetInk(control, white));
         }
 
-        context.Draw(control.Field);
-        foreach (var fader in control.Faders)
+        foreach (var child in control.Children)
         {
-            context.Draw(fader);
+            if (!ReferenceEquals(child, control.BlackText) && !ReferenceEquals(child, control.WhiteText))
+            {
+                context.Draw(child);
+            }
         }
     }
 
-    /// <summary>Draws the color.</summary>
+    /// <summary>Draws the color of now.</summary>
     /// <param name="control">The panel.</param>
     /// <param name="context">What it draws with.</param>
     /// <param name="place">The place.</param>
@@ -64,22 +59,5 @@ public class TimbreColorPanel : ControlRenderer<ColorPanel>
         var radius = context.Theme.Sizes.ControlRadius;
         ColorShape.DrawSwatch(context, place, radius, control.Value);
         context.Surface(place, radius, ColorShape.None, Relief.KeyDown);
-    }
-
-    /// <summary>Draws what is behind the number of a fader.</summary>
-    /// <param name="control">The panel.</param>
-    /// <param name="context">What it draws with.</param>
-    /// <param name="place">The place.</param>
-    protected virtual void DrawWell(ColorPanel control, DrawContext context, RectF64 place)
-    {
-        ArgumentNullException.ThrowIfNull(control);
-        if (control.IsEffectivelyEnabled)
-        {
-            context.Surface(place, context.Theme.Sizes.ControlRadius, ThemeColor.Well, Relief.Well);
-        }
-        else
-        {
-            context.Outline(place, context.Theme.Sizes.ControlRadius, 1, ThemeColor.Line);
-        }
     }
 }

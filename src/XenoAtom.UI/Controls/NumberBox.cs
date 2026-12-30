@@ -307,6 +307,9 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         base.ReadText();
     }
 
+    /// <summary>Gets whether a text is a number that the field takes.</summary>
+    internal bool CanRead(string text) => TryRead(text, out _);
+
     /// <inheritdoc/>
     private protected override TextInputKind GetKind() => TextInputKind.Number;
 
@@ -315,6 +318,9 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
 
     /// <inheritdoc/>
     private protected override string Write(T value) => value.ToString(Format, CultureInfo.CurrentCulture);
+
+    /// <inheritdoc/>
+    private protected override int WriteShort(T value, Span<char> destination) => value.TryFormat(destination, out var length, Format, CultureInfo.CurrentCulture) ? length : -1;
 
     /// <inheritdoc/>
     private protected override string GetInvalidText()

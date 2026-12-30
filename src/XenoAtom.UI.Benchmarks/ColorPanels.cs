@@ -7,18 +7,23 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Benchmarks;
 
-/// <summary>What a color panel costs for each move of a fader. All tracks have other colors then, one for each pixel.</summary>
+/// <summary>What a color panel costs for each move of the hue. The area and all tracks have other colors then.</summary>
 internal static class ColorPanels
 {
     public static void Run()
     {
         Console.WriteLine("| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
         Console.WriteLine("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-        foreach (var chroma in new[] { .05, .3 })
+        foreach (var (name, model, chroma) in new[]
         {
-            Benchmark.Run(chroma < .1 ? "Another hue of a color that each screen shows" : "Another hue of one that no screen shows", 1000, () =>
+            ("Another hue in RGB", ColorModel.Rgb, .05),
+            ("Another hue in OKLCH", ColorModel.Oklch, .05),
+            ("Another hue in OKLCH that no screen shows", ColorModel.Oklch, .3),
+        })
+        {
+            Benchmark.Run(name, 1000, () =>
             {
-                var (panel, hue) = (new ColorPanel { HasAlpha = true, Width = 256 }, 0);
+                var (panel, hue) = (new ColorPanel { Model = model, Width = 292 }, 0);
                 panel.Value = Color.FromOklch(.75, chroma, 0);
                 return (panel, _ => panel.Value = Color.FromOklch(.75, chroma, ++hue % 360));
             });

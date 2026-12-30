@@ -22,6 +22,8 @@ internal static class ColorShape
     private const double LineDistance = 5;
     private const double LineWidth = 1.5;
     private const double LineOpacity = .45;
+    private const double AreaLineDistance = 7;
+    private const double AreaLineOpacity = .3;
     private static readonly Color s_black = Color.FromSrgb(0, 0, 0);
     private static readonly Color s_white = Color.FromSrgb(255, 255, 255);
 
@@ -53,25 +55,26 @@ internal static class ColorShape
 
         // The first and the last color go on to the ends, because the cap stays inside.
         var pixel = 1 / fader.Window!.Scale;
-        var count = (int)Math.Round(place.Width / pixel);
+        var isVertical = fader.IsVertical;
+        var count = (int)Math.Round((isVertical ? place.Height : place.Width) / pixel);
         var (start, lines) = (0, -1);
         var (shown, isKnown) = (default(ColorRgba8), false);
         for (var i = 0; i < count; i++)
         {
-            var isOfScreen = fader.TryGetColor(GetValue(fader, place.Left + ((i + .5) * pixel)), out var color);
+            var isOfScreen = fader.TryGetColor(GetValue(fader, (isVertical ? place.Top : place.Left) + ((i + .5) * pixel)), out var color);
             var next = (ColorRgba8)color;
             if (isKnown && next != shown)
             {
-                Fill(context, GetPart(place, pixel, start, i), shown);
+                Fill(context, GetPart(place, isVertical, pixel, start, i), shown);
                 start = i;
             }
 
             (shown, isKnown) = (next, true);
             if (isOfScreen && lines >= 0)
             {
-                Fill(context, GetPart(place, pixel, start, i), shown);
+                Fill(context, GetPart(place, isVertical, pixel, start, i), shown);
                 start = i;
-                DrawLines(fader, context, place, GetPart(place, pixel, lines, i));
+                DrawLines(fader, context, place, GetPart(place, isVertical, pixel, lines, i));
                 lines = -1;
             }
             else if (!isOfScreen && lines < 0)
@@ -82,14 +85,48 @@ internal static class ColorShape
 
         if (isKnown)
         {
-            Fill(context, GetPart(place, pixel, start, count), shown);
+            Fill(context, GetPart(place, isVertical, pixel, start, count), shown);
         }
 
         if (lines >= 0)
         {
-            DrawLines(fader, context, place, GetPart(place, pixel, lines, count));
+            DrawLines(fader, context, place, GetPart(place, isVertical, pixel, lines, count));
         }
     }
+
+    /// <summary>Draws the colors of an area, with lines over those that the screen cannot show.</summary>
+    public static void DrawArea(ColorArea area, DrawContext context, double radius)
+    {
+        var (bounds, picture) = (context.Bounds, area.Picture);
+        using var clip = context.Recorder.Clip(GetShape(bounds, radius), context.Transform);
+        context.Recorder.DrawImage(picture.Get(area), bounds, context.Transform);
+        if (picture.Beyond.IsEmpty)
+        {
+            return;
+        }
+
+        // A line goes over dark and light colors, so each is a dark and a light one.
+        using var beyond = context.Recorder.Clip(picture.Beyond, context.Transform);
+        var lean = LeaningMarks.GetLean(bounds.Height);
+        for (var x = -lean; x < bounds.Width; x += AreaLineDistance)
+        {
+            LeaningMarks.Fill(context, RectF64.FromSize(x, 0, 1, bounds.Height), isRightToLeft: false, s_black.WithAlpha(AreaLineOpacity));
+            LeaningMarks.Fill(context, RectF64.FromSize(x + 1, 0, 1, bounds.Height), isRightToLeft: false, s_white.WithAlpha(AreaLineOpacity));
+        }
+    }
+
+    /// <summary>Draws the handle of an area: the color of now in a white and a dark ring, so that it is seen on each color.</summary>
+    public static void DrawHandle(DrawContext context, RectF64 place, double radius, Color color)
+    {
+        Fill(context, place, s_black.WithAlpha(.55));
+        Fill(context, place.Inflate(-1), s_white);
+        Fill(context, place.Inflate(-3), color);
+
+        void Fill(DrawContext context, RectF64 part, Color fill) => context.Fill(part, radius > 0 ? part.Width / 2 : 0, fill);
+    }
+
+    /// <summary>Gets black or white, whatever is seen better on a color.</summary>
+    public static Color GetInk(Color color) => ThemeColors.GetContrast(color, s_black) > ThemeColors.GetContrast(color, s_white) ? s_black : s_white;
 
     /// <summary>Gets the value at a place of the track. Beyond the way of the cap it is the first or the last one.</summary>
     private static double GetValue(ColorFader fader, double x)
@@ -101,11 +138,14 @@ internal static class ColorShape
 
     private static RoundedRectF64 GetShape(RectF64 place, double radius) => new(place, radius);
 
-    private static RectF64 GetPart(RectF64 place, double pixel, int from, int to) => new(place.Left + (from * pixel), place.Top, place.Left + (to * pixel), place.Bottom);
+    private static RectF64 GetPart(RectF64 place, bool isVertical, double pixel, int from, int to)
+        => isVertical
+            ? new(place.Left, place.Top + (from * pixel), place.Right, place.Top + (to * pixel))
+            : new(place.Left + (from * pixel), place.Top, place.Left + (to * pixel), place.Bottom);
 
     private static void Fill(DrawContext context, RectF64 part, ColorRgba8 color)
     {
-        if (part.Width > 0)
+        if (part is { Width: > 0, Height: > 0 })
         {
             context.Recorder.FillRect(part, (Color)color, context.Transform);
         }
@@ -133,7 +173,7 @@ internal static class ColorShape
         {
             var left = track.Left + (i * LineDistance);
             fader.TryGetColor(GetValue(fader, left + (lean / 2)), out var color);
-            var ink = ThemeColors.GetContrast(color, s_black) > ThemeColors.GetContrast(color, s_white) ? s_black : s_white;
+            var ink = GetInk(color);
             LeaningMarks.Fill(context, RectF64.FromSize(left, track.Top, LineWidth, track.Height), isRightToLeft: false, ink.WithAlpha(LineOpacity));
         }
     }

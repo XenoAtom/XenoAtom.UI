@@ -103,6 +103,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<ColorPanel> GetColorPanel(ColorPanel panel) => DraftColorPanel.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ColorArea> GetColorArea(ColorArea area) => DraftColorArea.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ColorSwatch> GetColorSwatch(ColorSwatch swatch) => DraftColorSwatch.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Slider> GetColorFader(ColorFader fader) => DraftColorFader.Default;
 
     /// <inheritdoc/>
