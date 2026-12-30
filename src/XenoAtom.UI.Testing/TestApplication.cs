@@ -46,6 +46,10 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly ITestRunner _runner;
     private readonly SynchronizationContext? _context;
     private readonly SecretWatch _secrets;
+    private readonly AppInspector? _inspector;
+
+    // An application in the catch of another exception has not failed because of it.
+    private readonly nint _outerException = Marshal.GetExceptionPointers();
     private readonly TestRecorder? _recorder;
     private readonly string? _recordFolder;
     private readonly Action _turn;
@@ -98,6 +102,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             SynchronizationContext.SetSynchronizationContext(outer);
             Application = Application.Current;
             _secrets = new SecretWatch(Application);
+            _inspector = Inspector;
             _recordFolder = options.RecordFolder;
             _recorder = new TestRecorder(this, _platform, _clock, options.RecordsChanges);
             Turn();
@@ -168,7 +173,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <remarks>
     /// It clicks, drags, scrolls, writes, presses keys, acts as a screen reader, changes the window and lets time go by. After it, no exception has come, the
     /// application rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something fails, the message
-    /// has the shortest list of actions that still shows it.
+    /// has a short list of actions that still shows it: none of them can be left out.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
@@ -179,7 +184,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <param name="create">Creates the window, each time with a new model. Give it one without real files or a real network.</param>
     /// <param name="seed">Chooses the actions. The same number gives the same ones.</param>
     /// <param name="actions">The number of actions.</param>
-    /// <param name="options">How it runs. With <see cref="TestOptions.RecordFolder"/>, the shortest list leaves a record.</param>
+    /// <param name="options">How it runs. With <see cref="TestOptions.RecordFolder"/>, the short list leaves a record.</param>
     /// <inheritdoc cref="Explore(Func{Window}, int, int)" path="/remarks"/>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="actions"/> is negative.</exception>
@@ -189,7 +194,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfNegative(actions);
-        Explorer.Run(create, options, seed, actions);
+        Explorer.Run(create, options, seed, actions, looksAtFocus: true);
     }
 
     /// <summary>Finds the only window with a title.</summary>
@@ -403,6 +408,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     /// <summary>Writes a text with the keyboard, one character after the other.</summary>
     /// <param name="text">The text. A letter without a key of its own comes alone, as from an input method.</param>
+    /// <remarks>When a key itself moves the keyboard to a control that takes no text, its character goes nowhere.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
     /// <exception cref="TestFailedException">No control takes text now.</exception>
     public void Type(string text)
@@ -414,15 +420,23 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             var character = characters.GetTextElement();
             var key = character is [var c] ? FindKey(c) : Key.None;
             var modifiers = character is [>= 'A' and <= 'Z'] ? KeyModifiers.Shift : KeyModifiers.None;
-            if (key != Key.None)
+            var commit = new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length };
+            if (key == Key.None)
             {
-                Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
+                Send(commit);
+                continue;
             }
 
-            Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length });
-            if (key != Key.None)
+            _ = FindTextWindow();
+            Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
+            if (IsRunning && TextInput is not null)
             {
-                Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+                Send(commit);
+            }
+
+            if (IsRunning && GetKeyWindow() is { } window)
+            {
+                Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
             }
         }
 
@@ -441,14 +455,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">No control takes text now, so the system would send none.</exception>
     public void Send(in TextInputEvent text)
     {
-        Turn();
-        SyncWindows();
-        var window = GetKeyWindow() ?? throw CreateNoKeyWindow();
-        if (window.TextInput is null)
-        {
-            throw new TestFailedException($"Nobody can write now: the control with the keyboard takes no text. The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}");
-        }
-
+        var window = FindTextWindow();
         if (!_isCounting)
         {
             _recorder?.Add(text);
@@ -456,6 +463,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
         _platform.Send(window, text.Time == default ? text with { Time = _clock.Now } : text);
         Turn();
+    }
+
+    private TestPlatform.PlatformWindow FindTextWindow()
+    {
+        Turn();
+        SyncWindows();
+        var window = GetKeyWindow() ?? throw CreateNoKeyWindow();
+        return window.TextInput is not null
+            ? window
+            : throw new TestFailedException($"Nobody can write now: the control with the keyboard takes no text. The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}");
     }
 
     /// <summary>Changes the size of the window, as a user does. It works while one window is open.</summary>
@@ -661,9 +678,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return _recorder!.Write(folder, "The test has asked for it.");
     }
 
-    /// <summary>Gets whether something of a secret can be seen in a window.</summary>
-    internal bool HasSecret(Window window)
-        => _secrets.HasSecret(window) || NodeQuery.Capture(this, Inspector.GetNode(window), SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret);
+    /// <summary>Gets the last frame of a window, or <see langword="null"/> when something of a secret can be in it.</summary>
+    /// <remarks>It makes no turn, so the answer is for this frame. A visual can also have become a secret since it was drawn.</remarks>
+    internal Bitmap? CaptureFrame(TestPlatform.PlatformWindow window)
+    {
+        var hasSecret = window.HasSecret
+            || (window.Window is { Application: not null } open && NodeQuery.Capture(this, Inspector.GetNode(open), SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret));
+        return hasSecret ? null : window.Capture();
+    }
 
     internal override NodeRef GetTarget() => default;
 
@@ -765,9 +787,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Turn();
     }
 
-    Bitmap ITestDriver.Capture(NodeRef window) => FindPlatformWindow(window).Capture();
-
-    bool ITestDriver.HasSecret(NodeRef window) => HasSecret((Window)Inspector.GetVisual(window)!);
+    Bitmap? ITestDriver.Capture(NodeRef window) => CaptureFrame(FindPlatformWindow(window));
 
     PictureResult ITestDriver.Render(in PictureRequest request)
     {
@@ -778,7 +798,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <summary>When an exception leaves the using statement of the application, the test has failed.</summary>
     private void SaveRecordOfFailure()
     {
-        if (_recorder is null || _recordFolder is null || Marshal.GetExceptionPointers() == 0)
+        // What the window thread does now can fail too.
+        var exception = Marshal.GetExceptionPointers();
+        _platform.CanLook(TimeSpan.FromSeconds(1));
+        var hasFailed = (exception != 0 && exception != _outerException) || _runner.HasFailed;
+        if (_recorder is null || _recordFolder is null || !hasFailed)
         {
             return;
         }
@@ -788,10 +812,10 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             // The message of the exception can have a secret in it, and the output of the test has it anyway.
             Console.WriteLine($"XenoAtom.UI: the record of the failure is in {_recorder.Write(_recordFolder, "An exception has ended the test. The output of the test has its message.")}");
         }
-        catch (Exception exception)
+        catch (Exception failure)
         {
-            // The failure of the test is more important.
-            Console.WriteLine($"XenoAtom.UI: there is no record of the failure: {exception.Message}");
+            // The one of the test is more important.
+            Console.WriteLine($"XenoAtom.UI: there is no record of the failure: {failure.Message}");
         }
     }
 
@@ -845,9 +869,12 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             var least = default(ThreadAllocations);
             for (var i = 0; i < mostRuns; i++)
             {
+                // The window thread begins with an event before the turn that follows, and nothing of the test runs there. So all that it does counts.
                 _allocated = default;
+                var before = _runner.AllocatedByWindowThread;
                 action();
                 Turn();
+                _allocated = new ThreadAllocations(_allocated.UIThread, _runner.AllocatedByWindowThread - before);
                 if (_allocated.Total != 0)
                 {
                     // Something else can allocate once, so it is the smallest of the last runs, but never one without any.
@@ -868,23 +895,22 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
     }
 
-    private ThreadAllocations BeginCount()
+    private long BeginCount()
     {
         _countDepth++;
         return GetAllocated();
     }
 
-    private void EndCount(ThreadAllocations before)
+    private void EndCount(long before)
     {
         if (--_countDepth == 0)
         {
-            var now = GetAllocated();
-            _allocated = new ThreadAllocations(_allocated.UIThread + now.UIThread - before.UIThread, _allocated.WindowThread + now.WindowThread - before.WindowThread);
+            _allocated = _allocated with { UIThread = _allocated.UIThread + GetAllocated() - before };
         }
     }
 
-    /// <summary>The window thread tells its bytes each time it rests, and it does at the start and at the end of a turn.</summary>
-    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0), _runner.AllocatedByWindowThread);
+    /// <summary>Gets the bytes of this thread without those of the tools.</summary>
+    private long GetAllocated() => GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0) - (_inspector?.AllocatedForScenes ?? 0);
 
     private TimeSpan? GetNextDeadline()
     {

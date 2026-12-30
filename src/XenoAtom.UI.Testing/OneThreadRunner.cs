@@ -15,6 +15,8 @@ internal sealed class OneThreadRunner(TestPlatform platform, ApplicationInfo inf
 
     public bool HasWork => platform.HasWork || _runner.HasWork;
 
+    public bool HasFailed => false;
+
     public long AllocatedByWindowThread => 0;
 
     public bool IsRestless { get; set; }

@@ -76,26 +76,16 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     {
         get
         {
-            TimeSpan? next = null;
-            foreach (var window in _windows)
+            lock (_lock)
             {
-                if (window.FrameDue is { } due && !(due >= next))
-                {
-                    next = due;
-                }
+                return GetNextFrame();
             }
-
-            foreach (var popup in _popups)
-            {
-                if (popup.FrameDue is { } due && !(due >= next))
-                {
-                    next = due;
-                }
-            }
-
-            return next;
         }
     }
+
+    /// <summary>Gets whether a window of the application, or a popup of it, has asked for a frame that comes later.</summary>
+    public bool IsMoving(Window window)
+        => _windows.Exists(screen => screen.Window == window && screen.FrameDue is not null) || _popups.Exists(screen => screen.Window == window && screen.FrameDue is not null);
 
     /// <summary>Gets the picture of the pointer in the window that has it.</summary>
     public CursorShape Cursor => _pointerWindow?.Cursor ?? CursorShape.Default;
@@ -130,7 +120,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlatformWindow(this, request, sink);
-        (request.Kind == WindowKind.Popup ? _popups : _windows).Add(window);
+        lock (_lock)
+        {
+            (request.Kind == WindowKind.Popup ? _popups : _windows).Add(window);
+        }
+
         return window;
     }
 
@@ -188,9 +182,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         {
             while (mayBlock && !HasWorkNow())
             {
-                _isWaiting = true;
-                AllocatedByItsThread = GC.GetAllocatedBytesForCurrentThread();
-                Rests?.Invoke();
+                if (!_isWaiting)
+                {
+                    // Only once, and not each time when it looks again and finds nothing.
+                    _isWaiting = true;
+                    AllocatedByItsThread = GC.GetAllocatedBytesForCurrentThread();
+                    Rests?.Invoke();
+                }
+
                 Monitor.Wait(_lock);
             }
 
@@ -226,6 +225,28 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         {
             return _events.TryDequeue(out var item) ? item : null;
         }
+    }
+
+    private TimeSpan? GetNextFrame()
+    {
+        TimeSpan? next = null;
+        foreach (var window in _windows)
+        {
+            if (window.FrameDue is { } due && !(due >= next))
+            {
+                next = due;
+            }
+        }
+
+        foreach (var popup in _popups)
+        {
+            if (popup.FrameDue is { } due && !(due >= next))
+            {
+                next = due;
+            }
+        }
+
+        return next;
     }
 
     /// <summary>The windows belong to the thread in <see cref="Wait"/>. Another one asks only while it waits there.</summary>
@@ -336,9 +357,26 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         }
 
         /// <summary>Gets when the frame comes that the window has asked for.</summary>
-        public TimeSpan? FrameDue { get; private set; }
+        public TimeSpan? FrameDue
+        {
+            get;
+            private set
+            {
+                // The test asks for the next frame, also while this thread works.
+                lock (platform._lock)
+                {
+                    field = value;
+                }
+            }
+        }
 
         public int FrameCount { get; private set; }
+
+        /// <summary>Gets whether something of a secret can be in the last frame.</summary>
+        public bool HasSecret { get; private set; }
+
+        /// <summary>Gets the window of the application, which hot reload can replace, or <see langword="null"/> in a test of this platform.</summary>
+        public Window? Window => (sink as WindowView)?.Window;
 
         public bool HasNews => _shownFrame != 0 || FrameDue <= platform.Clock.Now;
 
@@ -427,6 +465,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             _frame.Clear();
             _frame.Draw(frame.Picture);
             _background = frame.Background;
+            HasSecret = (sink as WindowView)?.Scenes.Front.HasSecret == true;
             _frameMetrics = frame.Metrics;
             return PresentResult.Shown;
         }
@@ -455,8 +494,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void Dispose()
         {
-            platform._windows.Remove(this);
-            platform._popups.Remove(this);
+            lock (platform._lock)
+            {
+                platform._windows.Remove(this);
+                platform._popups.Remove(this);
+            }
             if (platform._pointerWindow == this)
             {
                 (platform._pointerWindow, platform._isHeld) = (null, false);

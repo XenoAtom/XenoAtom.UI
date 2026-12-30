@@ -26,7 +26,13 @@ public abstract partial class TextField
     /// <summary>Gets whether somebody is at this field: it has the keyboard, or its menu has it for a while. It is not observed.</summary>
     internal bool IsUsed => Bind.IsFocused.Peek() || _menu is not null;
 
-    internal override void OnFocusGot() => GetEditCommands();
+    internal override void OnFocusGot()
+    {
+        GetEditCommands();
+
+        // The caret of a long text can be far from its start, which was seen until now.
+        _view.InvalidateArrange();
+    }
 
     /// <summary>Shows the menu of the field, except when the app has a handler of its own here.</summary>
     private static void OpenMenu(object? sender, ContextRequestedEventArgs e)

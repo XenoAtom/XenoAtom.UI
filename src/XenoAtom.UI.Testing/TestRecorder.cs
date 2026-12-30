@@ -25,11 +25,24 @@ internal sealed class TestRecorder(TestApplication app, TestPlatform platform, T
 
     private readonly Queue<(TimeSpan Time, string? Text, InputEvent Input, bool IsSecret)> _actions = new();
     private readonly IDisposable? _listening = recordsChanges ? app.Inspector.Changes.Listen() : null;
+    private readonly HashSet<Key> _secretKeys = [];
     private int _count;
     private string? _before;
 
     /// <summary>Adds an event, before the application gets it.</summary>
-    public void Add(in InputEvent input) => Add(null, input, input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && WritesSecret());
+    public void Add(in InputEvent input)
+    {
+        var isSecret = false;
+        if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp)
+        {
+            // Another control can get the keyboard before the key goes up.
+            var wasSecret = _secretKeys.Contains(input.Key) && (input.Kind == InputEventKind.KeyUp || input.IsRepeat);
+            isSecret = wasSecret || WritesSecret();
+            _ = isSecret && input.Kind == InputEventKind.KeyDown ? _secretKeys.Add(input.Key) : _secretKeys.Remove(input.Key);
+        }
+
+        Add(null, input, isSecret);
+    }
 
     /// <summary>Adds a text that the user writes.</summary>
     public void Add(in TextInputEvent text)
@@ -124,12 +137,18 @@ internal sealed class TestRecorder(TestApplication app, TestPlatform platform, T
             throw new InvalidOperationException("The window thread still works.");
         }
 
-        var windows = app.Application.Windows;
-        for (var i = 0; i < windows.Count && i < platform.Windows.Count; i++)
+        var count = 0;
+        foreach (var screen in platform.Windows)
         {
-            // No turn before it: the application could change once more.
-            var picture = app.HasSecret(windows[i]) ? app.Inspector.Render(new PictureRequest { Target = app.Inspector.GetNode(windows[i]) }).Bitmap : platform.Windows[i].Capture();
-            picture?.Save(Path.Combine(path, string.Create(CultureInfo.InvariantCulture, $"window-{i + 1}.png")));
+            // No turn before it: the application could change once more. So a window can have closed, and is still on the screen of the test.
+            if (screen.Window is not { Application: not null } window)
+            {
+                continue;
+            }
+
+            count++;
+            var picture = app.CaptureFrame(screen) ?? app.Inspector.Render(new PictureRequest { Target = app.Inspector.GetNode(window) }).Bitmap;
+            picture?.Save(Path.Combine(path, string.Create(CultureInfo.InvariantCulture, $"window-{count}.png")));
         }
     }
 
