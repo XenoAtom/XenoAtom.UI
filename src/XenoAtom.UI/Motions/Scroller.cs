@@ -95,7 +95,7 @@ internal sealed class Scroller : Run
         _told = scroll.Offset;
         _known = _read = ScrollPlaces.Clamp(scroll.Offset, _viewer.PeekMaxOffset());
         _viewer.Offset = _known;
-        _window.OnScrolled();
+        _window.OnScrolled(_viewer);
     }
 
     /// <summary>Scrolls as little as necessary to show a part of the content.</summary>
@@ -150,7 +150,7 @@ internal sealed class Scroller : Run
         if (_isRefused || _scroll.Number == 0 || wanted != GetOffset(_known, max, scale))
         {
             _viewer.ScrollVersion++;
-            _window.OnScrolled();
+            _window.OnScrolled(_viewer);
 
             // Nobody can see the way in a window that is hidden.
             duration = _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(theme.Tempo);
