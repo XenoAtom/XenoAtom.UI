@@ -28,6 +28,7 @@ internal struct PointerPress
         // A person who presses once after a program has not pressed twice.
         var isNext = last.IsDown && last.IsFromProgram == IsFromProgram && last.Button == Button && last._kind == _kind && _time - last._time <= (doubleClickTime ?? s_doubleClickTime) && !IsFar(last.Position, Position, _kind);
         ClickCount = isNext ? last.ClickCount + 1 : 1;
+        Buttons = GetFlag(input.Button);
     }
 
     /// <summary>Gets or sets whether all have heard of it.</summary>
@@ -51,10 +52,15 @@ internal struct PointerPress
 
     public readonly bool IsDown => ClickCount > 0;
 
+    /// <summary>Gets or sets the buttons that are down and whose press somebody has got. One that has only closed a menu is not among them.</summary>
+    public PointerButtons Buttons { get; set; }
+
     /// <summary>Gets whether an event comes from the same mouse, finger or pen.</summary>
     public readonly bool IsOf(in InputEvent input) => IsDown && (input.PointerKind, input.PointerId) == (_kind, _id);
 
     public void MoveTo(PointF64 position) => IsDragging |= IsFar(Position, position, _kind);
+
+    public static PointerButtons GetFlag(PointerButton button) => button == PointerButton.None ? PointerButtons.None : (PointerButtons)(1 << ((int)button - 1));
 
     private static bool IsFar(PointF64 from, PointF64 to, PointerKind kind)
     {

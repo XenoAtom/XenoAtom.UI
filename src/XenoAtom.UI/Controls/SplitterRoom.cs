@@ -10,4 +10,11 @@ namespace XenoAtom.UI.Controls;
 /// <param name="Min">The shortest length of the first part.</param>
 /// <param name="Max">The longest length of the first part.</param>
 /// <param name="Seam">The thickness of the seam.</param>
-internal readonly record struct SplitterRoom(double Length, double Total, double Min, double Max, double Seam);
+internal readonly record struct SplitterRoom(double Length, double Total, double Min, double Max, double Seam)
+{
+    /// <summary>Gets whether the parts need more than there is, so they are cut off.</summary>
+    public bool IsTooSmall { get; init; }
+
+    /// <summary>Gets whether there is another place for the seam.</summary>
+    public bool CanMove => Max > Min;
+}

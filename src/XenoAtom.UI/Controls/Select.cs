@@ -171,6 +171,8 @@ public abstract partial class Select : ChoiceControl
         switch (request.Action)
         {
             case SemanticActions.Expand:
+                // A list does not stay open while its control is out of sight.
+                ScrollIntoView(Motion.None);
                 Open();
                 return IsOpen;
             case SemanticActions.Collapse:

@@ -350,7 +350,18 @@ internal sealed class AccessTree
             return accesskit_live.ACCESSKIT_LIVE_ASSERTIVE;
         }
 
-        return _tree.TryGet(node.Parent, out var around) && around.Role == Role.Alert && (around.Name is not null || node.Role != Role.Text) ? accesskit_live.ACCESSKIT_LIVE_OFF : null;
+        if ((node.States & SemanticStates.Live) != 0)
+        {
+            return node.IsSecret ? null : accesskit_live.ACCESSKIT_LIVE_POLITE;
+        }
+
+        if (!_tree.TryGet(node.Parent, out var around) || (around.Role != Role.Alert && (around.States & SemanticStates.Live) == 0))
+        {
+            return null;
+        }
+
+        // Without a name of its own, the message is the text or the lamp in it, and never its button.
+        return around.Name is not null || node.Role is not (Role.Text or Role.Status) ? accesskit_live.ACCESSKIT_LIVE_OFF : null;
     }
 
     private static bool IsField(Role role) => role is Role.TextBox or Role.PasswordBox or Role.SearchBox or Role.NumberBox;

@@ -539,7 +539,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var message = _waiting[i];
             if (message.Kind == UIMessageKind.Input)
             {
-                Input(message.Input);
+                // From which window it comes was clear when it came.
+                HandleInput(message.Input);
             }
             else
             {

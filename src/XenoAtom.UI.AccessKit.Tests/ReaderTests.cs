@@ -334,6 +334,48 @@ public class ReaderTests
     }
 
     [TestMethod]
+    public void AToast_SaysWhatChangesInIt()
+    {
+        var bridge = new ModelBridge();
+        var isCopying = new State<bool>(true);
+        var owner = new Button("Go");
+        using var app = Create(bridge, () => owner);
+        app.Turn();
+        var lamp = new Lamp().Text(() => isCopying.Value ? "Copying 12 takes" : "12 takes are copied").State(() => isCopying.Value ? LampState.Busy : LampState.Ok);
+        Toast.Show(owner, lamp, new Command("Show", static () => { })).StaysOpen = true;
+        app.Turn();
+        CollectionAssert.AreEqual(new[] { "Copying 12 takes" }, bridge.Window.Model.Said);
+        isCopying.Value = false;
+        app.Turn();
+        CollectionAssert.AreEqual(new[] { "Copying 12 takes", "12 takes are copied" }, bridge.Window.Model.Said);
+    }
+
+    [TestMethod]
+    public void AToastWithAButton_SaysOnlyItsText()
+    {
+        var bridge = new ModelBridge();
+        var owner = new Button("Go");
+        using var app = Create(bridge, () => owner);
+        app.Turn();
+        Toast.Show(owner, "3 files are in the trash", new Command("Undo", static () => { }));
+        app.Turn();
+        CollectionAssert.AreEqual(new[] { "3 files are in the trash" }, bridge.Window.Model.Said);
+    }
+
+    [TestMethod]
+    public void AToastOfASecret_IsNotSaid()
+    {
+        var bridge = new ModelBridge();
+        var owner = new PasswordBox { Name = "Password" };
+        using var app = Create(bridge, () => owner);
+        app.Turn();
+        Toast.Show(owner, "hunter2 is too short");
+        app.Turn();
+        Assert.IsEmpty(bridge.Window.Model.Said);
+        Assert.IsFalse(bridge.Window.Model.Nodes.Any(static node => (node.Label ?? node.Value)?.Contains("hunter2", StringComparison.Ordinal) == true));
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void APopup_IsInItsWindow(bool hasWindow)

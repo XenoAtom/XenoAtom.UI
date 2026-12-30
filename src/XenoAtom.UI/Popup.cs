@@ -67,7 +67,7 @@ public sealed class Popup
     public bool IsOpen => _layer?.IsOpen == true;
 
     /// <summary>Opens the popup at a visual. One that is open there stays, and one that is open at another visual closes first.</summary>
-    /// <param name="owner">The visual.</param>
+    /// <param name="owner">The visual. While nobody can see it, nothing opens.</param>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
     public void Open(Visual owner)
@@ -88,16 +88,25 @@ public sealed class Popup
             }
         }
 
-        Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
+        try
         {
-            _layer = layer;
-            layer.Closed += _ =>
+            Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
             {
-                // It knows its window, which this must not keep.
-                _layer = null;
-                Closed?.Invoke(this, EventArgs.Empty);
-            };
-        });
+                _layer = layer;
+                layer.Closed += _ =>
+                {
+                    // It knows its window, which this must not keep.
+                    _layer = null;
+                    Closed?.Invoke(this, EventArgs.Empty);
+                };
+            });
+        }
+        catch when (!IsOpen)
+        {
+            _layer = null;
+            throw;
+        }
+
         if (TakesKeyboard && IsOpen)
         {
             owner.Window?.FocusIn(_layer!);

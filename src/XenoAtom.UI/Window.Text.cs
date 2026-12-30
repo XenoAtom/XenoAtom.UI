@@ -29,18 +29,21 @@ public partial class Window
     internal void HandleText(in TextInputEvent input, int session)
     {
         var application = Application!;
+
+        // The focus can have been hidden since the last frame. This ends its text in work, so it comes before the question whose text this is, and before the logs
+        // ask whether the text is a secret.
+        if (!SettleFocus())
+        {
+            return;
+        }
+
         application.Changes?.BeginText(this);
         Frames?.BeginInput(kind: null, input.Time);
         var actedAt = PersonActedAt;
         PersonActedAt = input.IsFromProgram ? null : input.Time;
         try
         {
-            // The focus can have been hidden since the last frame. This ends its text in work, so it comes before the question whose text this is.
-            ReleaseHidden();
-            FocusNeighbor();
-
-            // A handler of the lost focus can close the window.
-            if (View is { } view && (session == view.TextSession || !IsOfOldComposition(input, session)))
+            if (session == View!.TextSession || !IsOfOldComposition(input, session))
             {
                 Dispatch(input);
             }

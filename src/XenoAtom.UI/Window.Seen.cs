@@ -168,7 +168,7 @@ public partial class Window
 
     private void WatchState()
     {
-        if (_watches is not { } watches)
+        if (_watches is not { } watches || Application is null)
         {
             return;
         }

@@ -50,7 +50,7 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 - `visual.IsHitTestVisible(false)` lets the pointer through to what is behind.
 - A control overrides `PointerRadius` when its corners are round.
 - After a canceled press, such as a long press that has opened a menu, letting go does nothing. No control gets a release without its press.
-- `OnKeyCanceled` comes instead of `OnKeyUp` while a control is off. A control that waits for a key to go up ends its press there.
+- `OnKeyCanceled` comes instead of `OnKeyUp` while a control is off, and when a key has moved the keyboard to another control. A control that waits for a key to go up ends its press there.
 - A control that a finger moves overrides `TouchDrag` with its directions, such as `DragDirections.Horizontal` for a level slider. In the other direction the finger scrolls what is around it.
 - A finger finds a small control up to 22 units from its center, when no other control is there.
 
@@ -76,7 +76,7 @@ var side = new VStack(search, files).FocusScope(FocusScope.Pane);
 - **A control that goes** or is hidden gives the keyboard to its neighbor, before the next frame: to the one after it, else to the one before it, in the same group or pane. When nobody is left there, keys go to the group or pane, and Tab goes on from there.
 - **A disabled control** keeps the keyboard, but gets no keys. So a button that is off while it works has it again afterwards.
 - **The ring** around the control is there after a key such as Tab, not after a click, and not after a shortcut such as Ctrl+S.
-- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it. [Text](text.md) has the rest.
+- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it. Tab goes on after it, or after the group that it is in. [Text](text.md) has the rest.
 
 ## Commands
 

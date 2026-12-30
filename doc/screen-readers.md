@@ -30,7 +30,7 @@ window.Announce("Saved");
 window.Announce("The connection is lost", isUrgent: true);
 ```
 
-The second one interrupts what the reader says now, so it is only for what cannot wait. The framework announces a [toast](popups.md#toasts), a new error of a field, and what has `Role.Alert`. It does not announce a `Lamp`: twenty of them in a table would never stop talking.
+The second one interrupts what the reader says now, so it is only for what cannot wait. The framework announces a [toast](popups.md#toasts), also when its text changes, a new error of a field, and what has `Role.Alert`. A visual of your own that has to be said in the same way sets `SemanticStates.Live` in `Describe`. It does not announce a `Lamp`: twenty of them in a table would never stop talking.
 
 ## What a screen reader gets
 

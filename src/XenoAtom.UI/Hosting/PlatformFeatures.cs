@@ -37,4 +37,10 @@ public enum PlatformFeatures
 
     /// <summary>The platform tells when a window is covered by others, with <see cref="WindowState.Covered"/>.</summary>
     Covered = 256,
+
+    /// <summary>
+    /// With <see cref="WindowParts"/>: the system draws the buttons of a window over the content, at <see cref="WindowMetrics.SystemButtons"/>, as macOS does. Without it,
+    /// the title bar of the application has them.
+    /// </summary>
+    SystemButtons = 512,
 }

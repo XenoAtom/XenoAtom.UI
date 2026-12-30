@@ -18,7 +18,9 @@ public class DraftSpinner : TimbreSpinner
         ArgumentNullException.ThrowIfNull(control);
         var side = Math.Round(4 * GetScale(context.Theme.Sizes));
         var bounds = context.Bounds;
-        var left = mark * side * 1.5;
+
+        // Three squares and two halves are four of them.
+        var left = mark * Math.Min(side * 1.5, (bounds.Width - side) / 2);
         context.Fill(RectF64.FromSize(control.IsRightToLeft ? bounds.Right - left - side : left, (bounds.Height - side) / 2, side, side), color);
     }
 }

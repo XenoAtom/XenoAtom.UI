@@ -76,5 +76,11 @@ public class DraftSkin : Skin
     public override ControlRenderer<TextField> GetTextField(TextField field) => DraftTextField.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<TitleBar> GetTitleBar(TitleBar bar) => DraftTitleBar.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => DraftToggleButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<WindowButton> GetWindowButton(WindowButton button) => DraftWindowButton.Default;
 }

@@ -22,10 +22,12 @@ public sealed partial class SplitterHandle : Control
 
     // Where the pointer has taken the seam, from its start.
     private double _taken;
+    private (double Share, bool IsUsed) _before;
 
     internal SplitterHandle(Splitter splitter)
     {
         _splitter = splitter;
+        this.IsVisible(() => splitter.HasSeam);
         this.Cursor(() => !splitter.CanMove ? null : splitter.IsVertical ? CursorShape.ResizeVertical : CursorShape.ResizeHorizontal);
     }
 
@@ -114,7 +116,8 @@ public sealed partial class SplitterHandle : Control
     {
         if (e.Button == PointerButton.Left && _splitter.CanMove)
         {
-            (_taken, IsPressed, e.IsHandled) = (GetPlace(e) - _splitter.Bind.Room.Peek().Length, true, true);
+            (_taken, _before) = (GetPlace(e) - _splitter.Bind.Room.Peek().Length, _splitter.Peek());
+            (IsPressed, e.IsHandled) = (true, true);
         }
     }
 
@@ -138,7 +141,14 @@ public sealed partial class SplitterHandle : Control
     }
 
     /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => IsPressed = false;
+    protected internal override void OnPointerCanceled()
+    {
+        if (IsPressed)
+        {
+            IsPressed = false;
+            _splitter.GoBack(_before);
+        }
+    }
 
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)

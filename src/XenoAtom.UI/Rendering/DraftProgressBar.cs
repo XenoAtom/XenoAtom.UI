@@ -24,10 +24,11 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
         ArgumentNullException.ThrowIfNull(control);
         var width = context.Bounds.Width;
         DrawPart(control, context, 0, 1, 1, ThemeColor.Line);
+        var top = GetTop(context);
         for (var i = 0; i <= Parts; i++)
         {
             var place = i * (width - 1) / Parts;
-            context.Fill(RectF64.FromSize(place, 0, 1, Height), ThemeColor.Line);
+            context.Fill(RectF64.FromSize(place, top, 1, Height), ThemeColor.Line);
         }
 
         if (control.Done is { } done)
@@ -58,6 +59,10 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
     {
         var width = context.Bounds.Width;
         var (left, right) = control.IsRightToLeft ? (1 - to, 1 - from) : (from, to);
-        context.Fill(new RectF64(left * width, (Height - height) / 2, right * width, (Height + height) / 2), color);
+        var top = GetTop(context) + ((Height - height) / 2);
+        context.Fill(new RectF64(left * width, top, right * width, top + height), color);
     }
+
+    // In a place that is higher, it is in the middle.
+    private static double GetTop(DrawContext context) => Math.Floor((context.Bounds.Height - Height) / 2);
 }
