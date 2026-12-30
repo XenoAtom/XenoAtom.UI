@@ -26,11 +26,11 @@ public sealed class TextFieldAllocationTests
         using var app = TextFieldTests.Start(field, s_options);
         app.Run(() => field.Focus());
         app.PressKey(Key.End);
-        Assert.AreEqual(0, app.Allocations(() =>
+        AssertNoAllocation(app, () =>
         {
             app.Type("x");
             app.PressKey(Key.Backspace);
-        }));
+        });
     }
 
     [TestMethod]
@@ -42,13 +42,13 @@ public sealed class TextFieldAllocationTests
         using var app = TextFieldTests.Start(field, s_options);
         app.Run(() => field.Focus());
         app.Run(() => field.Editor.Select(50, new TextPosition(50)));
-        Assert.AreEqual(0, app.Allocations(() =>
+        AssertNoAllocation(app, () =>
         {
             app.PressKey(Key.Left);
             app.PressKey(Key.Right, KeyModifiers.Control);
-        }));
+        });
         app.PressKey(Key.Home);
-        Assert.AreEqual(0, app.Allocations(() => app.PressKey(Key.Right, KeyModifiers.Shift)));
+        AssertNoAllocation(app, () => app.PressKey(Key.Right, KeyModifiers.Shift));
         Assert.IsGreaterThan(5, field.Editor.Selection.Length);
     }
 
@@ -68,6 +68,13 @@ public sealed class TextFieldAllocationTests
         }));
         app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(90, 14), HeldButtons = PointerButtons.Left });
         Assert.IsGreaterThan(1, field.Editor.Selection.Length);
+    }
+
+    /// <summary>Says which thread it was, when there are two.</summary>
+    private static void AssertNoAllocation(TestApplication app, Action action)
+    {
+        var bytes = s_options.Threads == TestThreads.Two ? app.AllocationsByThread(action) : new ThreadAllocations(app.Allocations(action), 0);
+        Assert.AreEqual(default, bytes);
     }
 
     private static TextField Create(bool isSecret)

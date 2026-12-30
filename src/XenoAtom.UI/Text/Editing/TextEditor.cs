@@ -4,6 +4,7 @@
 
 using System.Buffers;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Helpers;
@@ -71,6 +72,9 @@ internal sealed class TextEditor(EditorText text)
 
     // In the order in which they were asked for.
     private List<TextMark>? _marks;
+
+    // An empty list in the place of null would be a new object with each key, except where the compiler finds out that nobody needs it.
+    private ReadOnlySpan<TextMark> Marks => CollectionsMarshal.AsSpan(_marks);
 
     public EditorText Text => text;
 
@@ -430,7 +434,7 @@ internal sealed class TextEditor(EditorText text)
         _selection = new EditorSelection(Clamp(_selection.Anchor), new TextPosition(Clamp(_selection.Caret.Index)));
         _column = double.NaN;
         Version++;
-        foreach (var mark in _marks ?? [])
+        foreach (var mark in Marks)
         {
             mark.Range = new TextRange(_selection.Start, _selection.End);
         }
@@ -469,7 +473,7 @@ internal sealed class TextEditor(EditorText text)
         }
 
         // Who has asked later gets the place behind it.
-        foreach (var later in _marks ?? [])
+        foreach (var later in Marks)
         {
             if (later.Range.Start == start)
             {
@@ -610,7 +614,7 @@ internal sealed class TextEditor(EditorText text)
         _selection = selection;
         _column = double.NaN;
         Version++;
-        foreach (var mark in _marks ?? [])
+        foreach (var mark in Marks)
         {
             mark.IsLost = true;
         }
@@ -639,7 +643,7 @@ internal sealed class TextEditor(EditorText text)
             after = new EditorSelection(Move(_selection.Anchor), _selection.Caret with { Index = Move(_selection.Caret.Index) });
         }
 
-        foreach (var mark in _marks ?? [])
+        foreach (var mark in Marks)
         {
             var range = mark.Range;
             if (range.End > start)
