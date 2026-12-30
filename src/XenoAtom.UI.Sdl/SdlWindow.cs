@@ -308,7 +308,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
         // The driver for tests has no menu bar, also on a Mac.
         if (OperatingSystem.IsMacOS() && SDL.GetCurrentVideoDriver() == "cocoa")
         {
-            (_platform.Menu ??= new MacMenu()).Set(Sink, menus, (_state & WindowState.Active) != 0);
+            if (_platform.Menu is not { } menu)
+            {
+                _platform.Menu = menu = new MacMenu();
+                _platform.MenuOwnerChanged = menu.OnOwnerChanged;
+            }
+
+            menu.Set(Sink, menus, (_state & WindowState.Active) != 0);
         }
     }
 
@@ -449,7 +455,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _isDisposed = true;
             _platform.Remove(this);
-            _platform.Menu?.Set(Sink, [], isActive: false);
+            _platform.MenuOwnerChanged?.Invoke(Sink, false);
             KeepPlacement();
             _screenReader?.Dispose();
             _windowsFrame?.Dispose();
@@ -531,7 +537,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         _state = state;
         if (e.Type == SDL.EventType.WindowFocusGained)
         {
-            _platform.Menu?.Activate(Sink);
+            _platform.MenuOwnerChanged?.Invoke(Sink, true);
         }
 
         if ((state & WindowState.Hidden) != 0)

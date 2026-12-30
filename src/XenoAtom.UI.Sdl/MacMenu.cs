@@ -68,10 +68,14 @@ internal sealed unsafe partial class MacMenu
         }
     }
 
-    /// <summary>The user works with a window now.</summary>
-    public void Activate(IWindowSink window)
+    /// <summary>The user works with a window now, or it has gone.</summary>
+    public void OnOwnerChanged(IWindowSink window, bool isActive)
     {
-        if (!ReferenceEquals(window, _shown) && _menus.ContainsKey(window))
+        if (!isActive)
+        {
+            Set(window, [], isActive: false);
+        }
+        else if (!ReferenceEquals(window, _shown) && _menus.ContainsKey(window))
         {
             Show(window);
         }
