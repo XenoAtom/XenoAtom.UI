@@ -16,7 +16,7 @@ public class WindowTests
     [TestMethod]
     public void TheOnlyAppIsOpenedAndItsTreeFollows()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         Assert.IsTrue(bench.HasRow("Button #save"));
         Assert.IsFalse(bench.HasRow("TextBlock Save"));
@@ -31,7 +31,7 @@ public class WindowTests
     [TestMethod]
     public void APropertyIsChangedAndSetBack()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.Select("TextBlock #total");
         var box = bench.App.Find(Role.TextBox, "Text");
@@ -45,7 +45,7 @@ public class WindowTests
     [TestMethod]
     public void AValueThatTheAppRefusesSaysWhy()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.Select("Button #save");
         var box = bench.App.Find(Role.TextBox, "MinWidth");
@@ -58,7 +58,7 @@ public class WindowTests
     [TestMethod]
     public void AReadOnlyAppIsOnlyLookedAt()
     {
-        using var app = new WatchedApp("Shop", CreateShop, isReadOnly: true);
+        using var app = new WatchedApp("Shop", Shop.Create, isReadOnly: true);
         using var bench = new InspectorBench(app);
         bench.Select("TextBlock #total");
         Assert.IsTrue(bench.App.Exists(Role.Text, "The app is read-only, so its values can only be looked at."));
@@ -68,7 +68,7 @@ public class WindowTests
     [TestMethod]
     public void ASecretIsNeverShown()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         app.Do(static app => app.Find("code").Fill("swordfish"));
         bench.Select("PasswordBox #code");
@@ -83,7 +83,7 @@ public class WindowTests
     [TestMethod]
     public void AnAppThatHangsSaysSoAndComesBack()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.Select("Button #save");
         using (app.Hang())
@@ -103,8 +103,8 @@ public class WindowTests
     [TestMethod]
     public void AnAppThatEndsLeavesItsStateAndIsFoundAgain()
     {
-        using var second = new WatchedApp("Shop", CreateShop);
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var second = new WatchedApp("Shop", Shop.Create);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.Select("Button #save");
         app.Dispose();
@@ -130,7 +130,7 @@ public class WindowTests
     public void AnAppAtRestStaysAtRest(string name)
     {
         var tab = Enum.Parse<DetailTab>(name);
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.Select("Button #save");
         bench.App.PressKey(Key.D1 + (int)tab, KeyModifiers.Control);
@@ -150,7 +150,7 @@ public class WindowTests
     [TestMethod]
     public void OneOfSeveralAppsIsChosen()
     {
-        using var shop = new WatchedApp("Shop", CreateShop);
+        using var shop = new WatchedApp("Shop", Shop.Create);
         using var other = new WatchedApp("Other", static () => new Window("Other") { Content = new Button("Only here") });
         using var bench = new InspectorBench(shop, other);
         Assert.IsNull(bench.Session.App);
@@ -161,7 +161,7 @@ public class WindowTests
     [TestMethod]
     public void TheNodeOnWhichThePointerRestsIsPicked()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.App.PressKey(Key.P, KeyModifiers.Control);
         Assert.IsTrue(bench.Session.IsPicking);
@@ -173,7 +173,7 @@ public class WindowTests
     [TestMethod]
     public void AClickIntoThePictureChoosesANode()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.App.PressKey(Key.D4, KeyModifiers.Control);
         bench.WaitUntil(() => bench.Session.Picture is not null);
@@ -190,28 +190,11 @@ public class WindowTests
     [TestMethod]
     public void ANodeIsFoundByItsText()
     {
-        using var app = new WatchedApp("Shop", CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(app);
         bench.App.PressKey(Key.F, KeyModifiers.Control);
         bench.App.Type("pieces");
         bench.App.PressKey(Key.Enter);
         bench.WaitUntil(() => bench.Session.Details?.Node.Id == "total");
-    }
-
-    internal static Window CreateShop()
-    {
-        var pieces = new State<int>(12);
-        return new Window("Shop")
-        {
-            Width = 420,
-            Height = 300,
-            Content = new VStack(
-                new TextBlock("Your basket") { Kind = TextKind.Title },
-                new TextBlock("12 pieces").Id("total"),
-                new TextBlock(() => $"{pieces.Value * 3} €").Id("price"),
-                new PasswordBox { Name = "Code" }.Id("code"),
-                new Button("Save").Id("save").Click(() => pieces.Value++),
-                new Button("Empty").Id("empty").IsEnabled(false)) { Spacing = 8, Padding = new InsetsF64(16) },
-        };
     }
 }

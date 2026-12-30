@@ -28,7 +28,7 @@ public class ViewTests
     [DataRow(400, false, nameof(DetailTab.Picture))]
     public void Views(int width, bool isDark, string view)
     {
-        using var app = new WatchedApp("Shop", WindowTests.CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(new SizeF64(width, 560), isDark ? Theme.Nocturne : Theme.Aubade, app);
         bench.Select("TextBlock #price");
         if (Enum.TryParse<DetailTab>(view, out var tab))
@@ -42,7 +42,7 @@ public class ViewTests
     [TestMethod]
     public void LargeTexts()
     {
-        using var app = new WatchedApp("Shop", WindowTests.CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(new SizeF64(1100, 560), Theme.Aubade with { TextScale = 1.5 }, app);
         bench.Select("TextBlock #price");
         bench.App.Verify();
@@ -51,7 +51,7 @@ public class ViewTests
     [TestMethod]
     public void AnAppThatHasEnded()
     {
-        using var app = new WatchedApp("Shop", WindowTests.CreateShop, isReadOnly: true);
+        using var app = new WatchedApp("Shop", Shop.Create, isReadOnly: true);
         using var bench = new InspectorBench(new SizeF64(760, 420), Theme.Nocturne, app);
         bench.Select("TextBlock #price");
         app.Dispose();
@@ -62,8 +62,8 @@ public class ViewTests
     [TestMethod]
     public void TheListOfApps()
     {
-        using var app = new WatchedApp("Shop", WindowTests.CreateShop);
-        using var other = new WatchedApp("Other", WindowTests.CreateShop);
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var other = new WatchedApp("Other", Shop.Create);
         using var bench = new InspectorBench(new SizeF64(760, 320), Theme.Nocturne, app, other);
         bench.App.FindAll(Role.ListItem)[0].Click();
         bench.App.Verify();

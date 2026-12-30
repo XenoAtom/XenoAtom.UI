@@ -49,7 +49,7 @@
           Group "Follow a value"
             Button "Follow a value" (Expanded)
             Text "Not set" help "This value cannot be changed here."
-            Text "function in WindowTests.cs:186" help "This value cannot be changed here."
+            Text "function in Shop.cs:22" help "This value cannot be changed here."
           Group "By default"
             Button "By default" (Expanded)
             Text "Not set" help "This value cannot be changed here."
