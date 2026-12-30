@@ -131,6 +131,53 @@ public sealed class NestedPopupTests
         }
     }
 
+    [TestMethod]
+    public void OuterPopupThatGetsAWindowLater_IsTheOwnerOfTheInnerOne()
+    {
+        var anchor = new Button("Menu");
+        var window = new Window("Test") { Width = 200, Height = 100, Content = new VStack(anchor) };
+        var platform = new ScriptedPlatform { Features = PlatformFeatures.Popups };
+        using var test = HostingTests.Start(platform, window);
+        test.Turn();
+        var size = new Probe(80, 20);
+        var outer = new Layer { Anchor = anchor, Content = size };
+        outer.Open(anchor);
+        test.Turn();
+        var inner = new Layer { Anchor = size, Side = PopupSide.Right, Content = new Probe(60, 200) };
+        inner.Open(size);
+        test.Turn();
+        Assert.IsFalse(outer.HasWindow);
+        Assert.IsTrue(inner.HasWindow);
+        size.Wanted = new SizeF64(80, 300);
+        test.Turn();
+        Assert.IsTrue(outer.HasWindow);
+        Assert.HasCount(3, platform.Windows, "The old one of the inner popup has gone.");
+        Assert.AreSame(platform.Windows[1], platform.Windows[2].Request.Owner);
+        Assert.IsTrue(inner.HasWindow);
+    }
+
+    [TestMethod]
+    public void PlaceInAPopupThatGetsAWindowLater_IsRight()
+    {
+        var anchor = new Button("Menu");
+        var window = new Window("Test") { Width = 200, Height = 100, Content = new VStack(anchor) };
+        using var test = new TestApplication(() => window);
+        var size = new Probe(80, 20);
+        var outer = new Layer { Anchor = anchor, Content = size };
+        outer.Open(anchor);
+        test.Turn();
+        var inner = new Layer { Anchor = size, Side = PopupSide.Right, Content = new Probe(60, 200) };
+        inner.Open(size);
+        test.Turn();
+        Assert.IsFalse(outer.HasWindow);
+        Assert.IsTrue(inner.HasWindow);
+        size.Wanted = new SizeF64(80, 300);
+        test.Turn();
+        Assert.IsTrue(outer.HasWindow);
+        Assert.AreEqual(new PointF64(80, 0), inner.View!.Metrics.PlaceInOwner);
+        Assert.AreEqual((outer.WindowPlace!.Value.Right, outer.WindowPlace.Value.Top), (inner.WindowPlace!.Value.Left, inner.WindowPlace.Value.Top));
+    }
+
     private Window CreateWindow() => new("Test") { Width = 200, Height = 100, Content = new VStack(_before, _button) };
 
     private (Layer Outer, Layer Inner) Open(Action turn)

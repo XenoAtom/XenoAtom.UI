@@ -73,20 +73,27 @@ internal sealed partial class Layer
             return false;
         }
 
-        if (View is { } view)
+        // The menu in a menu belongs to the window of that one, when it has one.
+        var owner = FindOuter()?.View ?? ownerView;
+        if (View is { } view && !ReferenceEquals(view.Owner, owner))
+        {
+            // The menu around it has got a window later. No window system gives a window to another owner.
+            CloseWindow();
+            _wantsWindow = true;
+        }
+        else if (View is not null)
         {
             if (_request != _sentRequest)
             {
                 _sentRequest = _request;
-                view.Update(_request);
+                View.Update(_request);
             }
 
             return false;
         }
 
-        // The menu in a menu belongs to the window of that one, when it has one.
         _sentRequest = _request;
-        View = new WindowView(window, application.Loop, application.WindowLoop, _request, FindOuter()?.View ?? ownerView, this);
+        View = new WindowView(window, application.Loop, application.WindowLoop, _request, owner, this);
         HasWindow = true;
         application.WindowLoop.Post(View.Create);
         window.InvalidateGroups();
