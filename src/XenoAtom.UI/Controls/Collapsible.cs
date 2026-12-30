@@ -67,6 +67,10 @@ public sealed partial class Collapsible : Control
     [Bindable]
     public partial bool IsExpanded { get; set; }
 
+    /// <summary>Gets or sets whether the content begins below the text of the title. Otherwise it begins below the arrow, and has the whole width.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial bool IndentsContent { get; set; } = true;
+
     /// <summary>Gets or sets what it shows while it is open. It is <see langword="null"/> as long as nobody has made it.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Content

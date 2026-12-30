@@ -86,6 +86,20 @@ public class UIStrings
     /// <summary>Gets what a <see cref="Controls.ComboBox{T}"/> says while no choice has what somebody has written.</summary>
     public virtual string NoSuchChoice => "No choice has this text.";
 
+    /// <summary>Gets what stands in the place of a value that there is not.</summary>
+    public virtual string NotSet => "Not set";
+
+    /// <summary>Gets what a <see cref="Controls.PropertyGrid"/> says of a value that nobody can change.</summary>
+    public virtual string ValueIsReadOnly => "This value cannot be changed here.";
+
+    /// <summary>Gets what a <see cref="Controls.PropertyGrid"/> says when no property has the text that somebody searches.</summary>
+    public virtual string NoPropertyFound => "No property has this name.";
+
+    /// <summary>Gets what brings the default of a property back.</summary>
+    /// <param name="name">The name of the property.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetResetName(string name) => $"Reset {name}";
+
     /// <summary>Gets what a field for a number says while its text is none.</summary>
     public virtual string InvalidNumber => "Use a number.";
 

@@ -14,6 +14,52 @@ namespace XenoAtom.UI.Tests;
 public sealed class ValuesPageTests
 {
     [TestMethod]
+    public void ManyValues()
+    {
+        var (memory, restarts, level) = (new State<int>(80), new State<bool>(true), new State<string>("Info"));
+
+        var limits = new PropertyGrid(
+            new NumberProperty<int>("Memory", memory) { Group = "Limits", Unit = "MiB", Default = 64 },
+            new SwitchProperty("Restart", restarts) { Group = "Start", Default = true },
+            new ChoiceProperty<string>("Log level", level, "Error", "Info", "Debug") { Group = "Start" });
+
+        using var app = TestApplication.Show(limits);
+        app.Find(Role.Button, "Reset Memory").Click();
+        Assert.AreEqual(64, memory.Value);
+    }
+
+    [TestMethod]
+    public void ValuesOfAControl()
+    {
+        var button = new Button("Save");
+        var grid = new PropertyGrid(PropertyList.Of(button)) { ShowsSearch = true };
+
+        using var app = TestApplication.Show(grid);
+        app.Find(Role.SearchBox).Fill("IsEnabled");
+        app.Find(Role.Switch, "IsEnabled").Click();
+        Assert.IsFalse(button.IsEnabled);
+    }
+
+    [TestMethod]
+    public void AValueOfAnotherProcess()
+    {
+        var values = new State<Dictionary<string, string?>>(new() { ["Width"] = "120" });
+
+        var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
+
+        using var app = TestApplication.Show(new PropertyGrid(width));
+        app.Find(Role.Button, "Reset Width").Click();
+        app.Turn();
+        Assert.AreEqual("100", app.Find(Role.TextBox, "Width").Value);
+
+        Task<string?> WriteAsync(string name, string? text)
+        {
+            values.Value = new(values.Value) { [name] = text };
+            return Task.FromResult<string?>(null);
+        }
+    }
+
+    [TestMethod]
     public void Settings()
     {
         var keepsLog = new State<bool>(false);

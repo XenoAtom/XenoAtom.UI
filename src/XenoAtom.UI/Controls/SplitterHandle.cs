@@ -18,7 +18,8 @@ public sealed partial class SplitterHandle : Control
     // How far an arrow key goes.
     private const double Step = 16;
 
-    private readonly Splitter _splitter;
+    private readonly Visual _owner;
+    private readonly ISplit _splitter;
 
     // Where the pointer has taken the seam, from its start.
     private double _taken;
@@ -28,9 +29,11 @@ public sealed partial class SplitterHandle : Control
     // The share that the pointer has made since it holds the seam, or NaN.
     private double _moved;
 
-    internal SplitterHandle(Splitter splitter)
+    /// <param name="owner">The visual with both parts.</param>
+    /// <param name="splitter">The same one.</param>
+    internal SplitterHandle(Visual owner, ISplit splitter)
     {
-        _splitter = splitter;
+        (_owner, _splitter) = (owner, splitter);
         this.IsVisible(() => splitter.HasSeam);
         this.Cursor(() => !splitter.CanMove ? null : splitter.IsVertical ? CursorShape.ResizeVertical : CursorShape.ResizeHorizontal);
     }
@@ -101,7 +104,7 @@ public sealed partial class SplitterHandle : Control
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request)
     {
-        var room = _splitter.Bind.Room.Peek();
+        var room = PeekRoom();
         switch (request.Action)
         {
             case SemanticActions.Increase or SemanticActions.Decrease when _splitter.CanMove:
@@ -121,7 +124,7 @@ public sealed partial class SplitterHandle : Control
         if (e.Button == PointerButton.Left && _splitter.CanMove)
         {
             _pointer = GetPlace(e);
-            (_taken, _before, _moved) = (_pointer - _splitter.Bind.Room.Peek().Length, _splitter.Peek(), double.NaN);
+            (_taken, _before, _moved) = (_pointer - PeekRoom().Length, _splitter.Peek(), double.NaN);
             (IsPressed, e.IsHandled) = (true, true);
         }
     }
@@ -183,15 +186,21 @@ public sealed partial class SplitterHandle : Control
         };
         if (way is { } distance)
         {
-            _splitter.MoveTo(_splitter.Bind.Room.Peek().Length + distance);
+            _splitter.MoveTo(PeekRoom().Length + distance);
             e.IsHandled = true;
         }
+    }
+
+    private SplitterRoom PeekRoom()
+    {
+        using var untracked = Run.Untracked();
+        return _splitter.Room;
     }
 
     /// <summary>Gets how far the pointer is from the start of the first part.</summary>
     private double GetPlace(in PointerEvent e)
     {
-        var place = e.GetPosition(_splitter);
-        return IsVertical ? place.Y : IsRightToLeft ? _splitter.Size.Width - place.X : place.X;
+        var place = e.GetPosition(_owner);
+        return IsVertical ? place.Y : IsRightToLeft ? _owner.Size.Width - place.X : place.X;
     }
 }

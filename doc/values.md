@@ -169,3 +169,39 @@ var box = new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 
 - **Event:** `Committed` comes when a change has ended: with Enter, when the keyboard goes, or when the key or the button of a step goes up.
 - **`Format`** is a format of .NET, such as `0.00` or `N0`. A step keeps the digits that it hides.
 - **Room:** 112 units, or what the layout gives it. A number that is longer shows its start. Set a `Width` for long ones.
+
+## Many values
+
+A `PropertyGrid` has a row for each value, with the editor that fits its type. For a form that people fill in, with help and errors in sight, use a [`Form`](text.md#forms).
+
+```csharp
+var (memory, restarts, level) = (new State<int>(80), new State<bool>(true), new State<string>("Info"));
+
+var limits = new PropertyGrid(
+    new NumberProperty<int>("Memory", memory) { Group = "Limits", Unit = "MiB", Default = 64 },
+    new SwitchProperty("Restart", restarts) { Group = "Start", Default = true },
+    new ChoiceProperty<string>("Log level", level, "Error", "Info", "Debug") { Group = "Start" });
+```
+
+- **Rows:** `NumberProperty<T>`, `TextProperty`, `SwitchProperty` and `ChoiceProperty<T>`. A `Property<T>` has any control: `new Property<double>("Share", share, static share => new Slider(share))`.
+- **Default:** a dot says that the value is another one than its `Default`. A press on the dot brings it back.
+- **Read-only:** a value that follows a function is shown as a text. `Format` makes it. No value is shown as "Not set".
+- **Groups** stand in the order of their first property, and what has no `Group` comes first. `ClosedGroups` has the names of the closed ones, so that an app can save it.
+- **Search:** `ShowsSearch` has a field for the names. While somebody searches, all groups are open.
+- **Line:** the user moves the line between names and values. `NameShare` is its place.
+- **Another list:** `Properties` can be a `BindableList<Property>`. A row stays while its `Property` is in the list.
+
+`PropertyList.Of` has the public properties of a visual, in a group for each class:
+
+```csharp
+var button = new Button("Save");
+var grid = new PropertyGrid(PropertyList.Of(button)) { ShowsSearch = true };
+```
+
+It needs no reflection, but an app that calls it contains the editors of all types. A visual with a secret, such as a `PasswordBox`, has no properties there.
+
+A `RemoteProperty` is for a value in another process. It reads a text, and writes it when somebody has finished it. The answer says what is wrong, or `null`:
+
+```csharp
+var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
+```

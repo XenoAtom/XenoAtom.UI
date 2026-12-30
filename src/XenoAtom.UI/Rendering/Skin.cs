@@ -315,6 +315,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => TimbreTreeFailureRow.Default;
 
+    /// <summary>Gets what draws a row of a grid of properties: a name with its value.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row) => TimbrePropertyRow.Default;
+
+    /// <summary>Gets what draws the dot of a property that is not the default.</summary>
+    /// <param name="reset">The dot.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<PropertyReset> GetPropertyReset(PropertyReset reset) => TimbrePropertyReset.Default;
+
     /// <summary>Gets what draws a title that opens and closes what is below it.</summary>
     /// <param name="collapsible">The control.</param>
     /// <returns>The renderer.</returns>

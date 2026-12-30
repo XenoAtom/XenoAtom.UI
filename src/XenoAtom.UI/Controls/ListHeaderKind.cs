@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What the header of a group looks like. The list says it, because it knows what is below it.</summary>
+/// <summary>What the header of a group looks like. The list says it, because it knows what is below it. One that is more than half as high as the list never stays at the top.</summary>
 public enum ListHeaderKind
 {
     /// <summary>A quiet surface of its own. It stays at the top while its items are scrolled, and hides what goes on below it.</summary>
