@@ -604,7 +604,12 @@ public abstract partial class TextField : Control
         if (_isEdited || isEnter)
         {
             using var act = ProgramAct.BeginIf(_isOfProgram);
-            ForgetEdit();
+            if (!IsLeaving)
+            {
+                // Nobody hears a field that leaves the window. The one that hot reload puts in its place tells it later.
+                ForgetEdit();
+            }
+
             FinishText();
             Raise(CommittedEvent);
         }
