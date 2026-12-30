@@ -24,7 +24,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private readonly PictureRecorder _frame = new();
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
-    private readonly ViewMotions? _popupMotions = popup is null ? null : new ViewMotions();
+    private volatile ViewMotions _motions = new();
     private PointerFilter? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
@@ -102,8 +102,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public SceneBuffers Scenes { get; } = new();
 
-    /// <summary>Gets what the two threads tell each other about what moves in this window.</summary>
-    public ViewMotions Motions => _popupMotions ?? _window.Motions.Main;
+    /// <summary>
+    /// Gets or sets what the two threads tell each other about what moves in this window. It belongs to this side, so an event that comes late, after the
+    /// window was closed and opened again, does not reach the new one. Only hot reload changes it, together with <see cref="Window"/>.
+    /// </summary>
+    public ViewMotions Motions
+    {
+        get => _motions;
+        set => _motions = value;
+    }
 
     /// <summary>Gets or sets the number of the metrics that the UI thread knows. Only the UI thread uses it.</summary>
     public long MetricsVersion { get; set; }
@@ -140,7 +147,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         if (owner is { _platformWindow: null })
         {
-            // The system could not create the owner. The UI thread hears of it, and closes this window too.
+            // The system could not create the owner. The UI thread hears of it, and closes this window too. A popup stays in the window of all, as the
+            // one around it does.
+            if (popup is not null)
+            {
+                ui.Post(() => popup.OnWindowFailed(this, new InvalidOperationException("The popup around it has no window.")));
+            }
+
             return;
         }
 
@@ -267,9 +280,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _scrollInput?.Cancel();
         }
 
+        // What blinks has rested while nobody could see it.
+        _isStale |= _isHidden && !isHidden && Scenes.Front.NextPulse < TimeSpan.MaxValue;
         (_isHidden, _isRefused, _hasNews) = (isHidden, false, true);
         if (isHidden)
         {
+            WaitForPulse(TimeSpan.MaxValue);
             GetFrames()?.Pause();
         }
 
@@ -473,7 +489,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 motions.Restore(_clock);
             }
 
-            WaitForPulse(scene.NextPulse);
+            WaitForPulse(result == PresentResult.Hidden ? TimeSpan.MaxValue : scene.NextPulse);
             Handle(result, hasMoved || isMoving);
         }
         finally
@@ -525,9 +541,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         };
         _pulseTimer ??= windows.TimeProvider.CreateTimer(static view => ((WindowView)view!).OnPulse(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
-        // A timer can be a little early, and then the frame would show nothing new.
+        // A timer can be a little early, and then the frame would show nothing new. It cannot wait for more than some weeks.
         var rest = next - ApplicationInfo.GetTime(windows.TimeProvider);
-        _pulseTimer.Change(TimeSpan.FromMilliseconds(Math.Max(0, Math.Ceiling(rest.TotalMilliseconds))), Timeout.InfiniteTimeSpan);
+        _pulseTimer.Change(TimeSpan.FromMilliseconds(Math.Clamp(Math.Ceiling(rest.TotalMilliseconds), 0, int.MaxValue)), Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Called on any thread.</summary>

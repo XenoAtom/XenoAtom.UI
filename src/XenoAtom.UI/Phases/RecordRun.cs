@@ -109,7 +109,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (_isCovered?.Invoke(visual) == true)
         {
             // A layer is as large as the window, and only its content is seen.
-            var covered = visual is Layer { Content: var content } ? new RectF64(content.Position, content.Size) : visual.Bounds;
+            var covered = visual is Layer { Content: var content, Frame.Position: var frame } ? new RectF64(content.Position, content.Size).Offset(new SizeF64(frame.X, frame.Y)) : visual.Bounds;
             Recorder.FillRect(covered.Offset(new SizeF64(offset.X, offset.Y)), window.Scope!.Theme[ThemeColor.InkOff]);
             return;
         }

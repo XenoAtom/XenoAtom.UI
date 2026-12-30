@@ -364,7 +364,7 @@ public sealed class Application
         }
 
         _windows[index] = window;
-        window.View!.Window = window;
+        (window.View!.Window, window.View.Motions) = (window, window.Motions.Main);
         if (ReferenceEquals(window.Owner, old))
         {
             window.ChangeOwner(old.Owner);

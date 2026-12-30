@@ -23,15 +23,17 @@ internal sealed class ScrollPlaces
     public void CopyFrom(ScrollPlaces other)
     {
         _places.Clear();
-        Join(other);
+        Join(other, TimeSpan.Zero);
     }
 
     /// <summary>Adds the places of another window.</summary>
-    public void Join(ScrollPlaces other)
+    /// <param name="other">Those of the other window.</param>
+    /// <param name="delay">How much later the time of this one is.</param>
+    public void Join(ScrollPlaces other, TimeSpan delay)
     {
         foreach (ref readonly var place in other._places.AsSpan())
         {
-            _places.Add(place);
+            _places.Add(place with { X = place.X.Delay(delay), Y = place.Y.Delay(delay) });
         }
     }
 
@@ -74,11 +76,12 @@ internal sealed class ScrollPlaces
     /// <summary>Gets how far the content is scrolled in the last frame that the user has seen, also when there is a newer scene.</summary>
     /// <param name="index">The index of the scroll viewer.</param>
     /// <param name="time">The time of that frame.</param>
-    public PointF64 GetSeenOffset(int index, TimeSpan time)
+    /// <param name="isElastic">Whether it can be beyond its end.</param>
+    public PointF64 GetSeenOffset(int index, TimeSpan time, bool isElastic)
     {
         ref readonly var place = ref this[index];
         var offset = new PointF64(place.X.GetPoint(time).Position, place.Y.GetPoint(time).Position);
-        return place.IsElastic ? offset : Clamp(offset, place.Max);
+        return place.IsElastic && isElastic ? offset : Clamp(offset, place.Max);
     }
 
     /// <summary>Gets an offset between the ends.</summary>

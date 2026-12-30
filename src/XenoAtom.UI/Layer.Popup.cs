@@ -83,10 +83,24 @@ internal sealed partial class Layer
     internal void OnWindowResized(in WindowMetrics metrics, long version)
     {
         (View!.Metrics, View.MetricsVersion) = (metrics, version);
-        var origin = FindOuter()?.WindowPlace is { } outer ? new PointF64(outer.Left, outer.Top) : default;
         WindowMetrics = metrics;
-        WindowPlace = RectF64.FromSize(origin.X + metrics.PlaceInOwner.X, origin.Y + metrics.PlaceInOwner.Y, metrics.Size.Width, metrics.Size.Height);
+        FindWindowPlace();
         Window!.InvalidateScene();
+    }
+
+    /// <summary>Finds where the window is, and those that belong to it. The platform says it in the window of the owner, which it can move.</summary>
+    private void FindWindowPlace()
+    {
+        var metrics = Bind.WindowMetrics.Peek();
+        var origin = FindOuter()?.WindowPlace is { } outer ? new PointF64(outer.Left, outer.Top) : default;
+        WindowPlace = RectF64.FromSize(origin.X + metrics.PlaceInOwner.X, origin.Y + metrics.PlaceInOwner.Y, metrics.Size.Width, metrics.Size.Height);
+        foreach (var layer in Window!.Layers)
+        {
+            if (layer is { HasWindow: true, WindowPlace: not null } && ReferenceEquals(layer.FindOuter(), this))
+            {
+                layer.FindWindowPlace();
+            }
+        }
     }
 
     /// <summary>The platform cannot open the window. The content stays in the one of the owner, and gets smaller when it has to.</summary>

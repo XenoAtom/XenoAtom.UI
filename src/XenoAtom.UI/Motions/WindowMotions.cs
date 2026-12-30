@@ -38,7 +38,7 @@ internal sealed class WindowMotions(Window window)
     public bool IsEmpty => _movers.Count == 0;
 
     /// <summary>Gets what the two threads share about the window itself. A popup with a window of its own has another one.</summary>
-    public ViewMotions Main { get; } = new();
+    public ViewMotions Main { get; set; } = new();
 
     /// <summary>Gets what the scene that is made now goes to.</summary>
     public ViewMotions View => _view;

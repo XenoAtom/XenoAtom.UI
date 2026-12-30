@@ -77,6 +77,9 @@ internal static class HotReload
         }
 
         var next = loop.FirstWindow;
+
+        // The user can have scrolled something of which the old window has not heard yet.
+        Go(static (_, old, _) => old.Motions.Main.Hear(old));
         Go(static (application, old, next) => MoveOverlay(application, old, next));
         Go(static (_, old, next) => MoveFocus(old, next));
         Go(static (_, old, _) => old.Leave());

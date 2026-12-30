@@ -107,7 +107,17 @@ internal sealed class Mover(Window window, Visual visual) : Run
             return;
         }
 
-        var picture = new LeavingPicture(_motions, visual.Number, _scene, _group, _place, _transition, _leaving, _tempo);
+        var place = _place;
+        if (visual is Layer layer)
+        {
+            // Its anchor can still be on its way, or gone. The last picture stays where the user sees it.
+            _view.Refresh();
+            var shift = layer.GetSeenShift(_view.Clock);
+            place.X.MoveTo(place.X.Curve.Target + shift.Width);
+            place.Y.MoveTo(place.Y.Curve.Target + shift.Height);
+        }
+
+        var picture = new LeavingPicture(_motions, visual.Number, _scene, _group, place, _transition, _leaving, _tempo);
         if (_around is null)
         {
             _view.Leaving.Add(picture);

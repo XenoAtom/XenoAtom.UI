@@ -57,7 +57,10 @@ internal sealed class Scroller : Run
     public SizeF64 PeekShift() => GetShift(_viewer.Bind.Offset.Peek());
 
     /// <summary>Gets how far the content is moved in the last frame that the user has seen.</summary>
-    public SizeF64 GetSeenShift(MotionClock clock) => GetShift(clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? clock.Scrolls.GetSeenOffset(index, clock.Time) : _viewer.Bind.Offset.Peek());
+    /// <param name="clock">The time of that frame.</param>
+    /// <param name="isElastic">Whether it can be beyond its end. What stands at something in the content does not go there.</param>
+    public SizeF64 GetSeenShift(MotionClock clock, bool isElastic)
+        => GetShift(clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic) : _viewer.Bind.Offset.Peek());
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
     /// <param name="version">The last write of the app that it knew.</param>
