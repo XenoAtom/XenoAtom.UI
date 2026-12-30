@@ -51,12 +51,14 @@ internal sealed class FramePace
 
     // When the display has shown the last frame that somebody has told about, and the frames that said that it is slow, with the shortest time of them.
     private TimeSpan? _shown;
-    private TimeSpan _shownPresented;
     private int _slowFrames;
     private TimeSpan _slowest;
 
-    // When a refresh was left out because nobody needed it.
-    private TimeSpan _leftOut;
+    // How many refreshes have come since the last frame. With something slow this can be more than one, because the window leaves out what nobody needs.
+    private int _refreshes;
+
+    // Frames that are further apart than one refresh say that the display is slower when it needs a little more time than there is between them.
+    private const double MinSlownessOfFew = 1.05;
 
     // What a frame needs that waits for no other one. With a compositor this can be more than one refresh.
     private TimeSpan _usual;
@@ -94,18 +96,20 @@ internal sealed class FramePace
     public TimeSpan GetNext(TimeSpan requested)
         => _lateSince is not null ? Max(_retryAt, _next) : Max(Max(requested, _next), _last is { } last ? last + Interval : requested);
 
-    /// <summary>Begins a frame that was due at a time. After a long pause the rhythm starts again.</summary>
+    /// <summary>Gets how many refreshes the last frame that was presented came after the one before.</summary>
+    public int Refreshes { get; private set; } = 1;
+
+    /// <summary>Begins a frame that was due at a time, also when the window then needs none. After a long pause the rhythm starts again.</summary>
     /// <returns>When the frame begins in the rhythm.</returns>
     public TimeSpan Begin(TimeSpan due, TimeSpan now)
     {
         var start = now - due < Interval ? due : now;
         _last = start;
+
+        // A new try for a frame that got no image belongs to the same refresh.
+        _refreshes += _lateSince is null ? 1 : 0;
         return start;
     }
-
-    /// <summary>A frame that was due was not needed, because all that moves is slow. The time between the frames before and after it tells nothing about the display.</summary>
-    /// <param name="now">The time now.</param>
-    public void OnLeftOut(TimeSpan now) => (_lastWaited, _leftOut) = (null, now);
 
     /// <summary>The pointer has moved. The next frames follow it.</summary>
     public void OnPointerMoved() => _isFollowingPointer = true;
@@ -116,6 +120,7 @@ internal sealed class FramePace
     public void OnPresented(TimeSpan now, TimeSpan wait)
     {
         var hasWaited = wait > Interval * LongWait;
+        (Refreshes, _refreshes) = (Math.Max(1, _refreshes), 0);
         var start = _last is { } last && now >= last && now - last < Interval ? last : now;
         var interval = GetInterval(now);
         var next = _isFollowingPointer ? interval * (1 + Slack) : interval;
@@ -131,7 +136,7 @@ internal sealed class FramePace
 
             if (_lastWaited is { } waited && now - waited is var time && time > Interval * (2 - MinSlowness) && time < Interval * MaxSlowness && now >= _nextCatchUp)
             {
-                if (time > Interval * MinSlowness)
+                if (time > GetSlowTime(Refreshes))
                 {
                     (_slowInterval, _slowUntil) = (time, now + s_slowTime);
                 }
@@ -189,12 +194,13 @@ internal sealed class FramePace
     /// wait.
     /// </summary>
     /// <param name="presented">When the window system got the frame.</param>
+    /// <param name="refreshes">The <see cref="Refreshes"/> of the frame.</param>
     /// <param name="shown">When the display showed it.</param>
     /// <param name="now">The time now.</param>
-    public void OnShown(TimeSpan presented, TimeSpan shown, TimeSpan now)
+    public void OnShown(TimeSpan presented, int refreshes, TimeSpan shown, TimeSpan now)
     {
-        var (last, delay, hasLeftOut) = (_shown, shown - presented, _leftOut > _shownPresented);
-        (_shown, _shownPresented) = (shown, presented);
+        var (last, delay) = (_shown, shown - presented);
+        _shown = shown;
         if (last is not { } before || presented - before > Interval * 1.5)
         {
             // After a rest nothing waits.
@@ -204,7 +210,10 @@ internal sealed class FramePace
 
         _usual = delay < _usual ? delay : _usual;
         var time = shown - before;
-        if (hasLeftOut || presented >= before || time < Interval * MinSlowness || time > Interval * MaxSlowness)
+
+        // Frames that are further apart are always that far apart on the display too. They wait when it needs longer for them than at first.
+        var isSlow = refreshes == 1 ? time >= Interval * MinSlowness : delay - _usual > Interval;
+        if (presented >= before || !isSlow || time > Interval * MaxSlowness)
         {
             _slowFrames = 0;
             return;
@@ -221,10 +230,15 @@ internal sealed class FramePace
         {
             // It was not known. Some refreshes without a new frame, and nothing waits any more.
             _next = Max(_next, (_last ?? now) + (_slowest * (1 + Math.Clamp((int)Math.Round((delay - _usual) / _slowest), 0, 3))));
+
+            // When only the way to the display has become longer, it stays so.
+            _usual = refreshes == 1 ? _usual : delay;
         }
 
         (_slowInterval, _slowUntil, _slowFrames) = (_slowest, now + s_slowTime, 0);
     }
+
+    private TimeSpan GetSlowTime(int refreshes) => Interval * (refreshes == 1 ? MinSlowness : refreshes * MinSlownessOfFew);
 
     private TimeSpan GetInterval(TimeSpan now) => now < _slowUntil ? _slowInterval : Interval;
 

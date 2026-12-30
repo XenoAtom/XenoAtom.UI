@@ -35,7 +35,7 @@ public sealed class FramePaceTests
         pace.OnLate(Ms(50));
         for (var i = 0; i < 4; i++)
         {
-            pace.OnShown(Ms(i * 10), Ms((i + 1) * 20), Ms(82));
+            pace.OnShown(Ms(i * 10), 1, Ms((i + 1) * 20), Ms(82));
         }
 
         Assert.IsFalse(pace.CanPresent(Ms(82)));
@@ -61,22 +61,37 @@ public sealed class FramePaceTests
     [DataRow(true, DisplayName = "The display tells when it has shown a frame")]
     public void RefreshesThatNobodyNeeds_DoNotMakeTheDisplaySlow(bool tellsShown)
     {
-        // Something slow takes every second refresh. When something fast begins, it gets each of them.
+        // Something slow takes every second refresh for ten seconds, and then something fast needs each of them for one.
         var pace = new FramePace { Interval = s_interval };
-        for (var time = 0; time < 1000; time += 20)
+        var (now, slow, fast, shown) = (TimeSpan.Zero, 0, 0, new Queue<(TimeSpan Time, int Refreshes)>());
+        while (now < Ms(11_000))
         {
-            pace.Begin(Ms(time), Ms(time));
-            pace.OnPresented(Ms(time + 4), Ms(tellsShown ? 0 : 4));
-            if (tellsShown)
+            var due = pace.GetNext(now);
+            now = due > now ? due : now;
+            pace.Begin(due, now);
+            if (tellsShown && shown.TryPeek(out var first) && first.Time + Ms(25) <= now)
             {
-                pace.OnShown(Ms(time), Ms(time + 25), Ms(time + 5));
+                shown.Dequeue();
+                pace.OnShown(first.Time, first.Refreshes, first.Time + Ms(25), now);
             }
 
-            Assert.AreEqual(Ms(time + 10), pace.GetNext(Ms(time + 4)), "After this frame another one has room.");
-            pace.Begin(Ms(time + 10), Ms(time + 10));
-            pace.OnLeftOut(Ms(time + 10));
+            var isFast = now >= Ms(10_000);
+            var needsFrame = isFast || !_isSecond;
+            _isSecond = !_isSecond;
+            if (needsFrame)
+            {
+                var wait = Ms(tellsShown ? 0 : 4);
+                pace.OnPresented(now + wait, wait);
+                shown.Enqueue((now, pace.Refreshes));
+                (slow, fast) = isFast ? (slow, fast + 1) : (slow + 1, fast);
+            }
         }
+
+        Assert.IsInRange(490, 501, slow);
+        Assert.IsInRange(95, 101, fast);
     }
+
+    private bool _isSecond;
 
     private static TimeSpan Ms(double time) => TimeSpan.FromMilliseconds(time);
 

@@ -86,6 +86,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isDestroyed;
     private Action? _changePulse;
 
+    // How late a frame can be for this, as a part of the time between two refreshes. A display with "120 Hz" can have 119.88.
+    private const double Slack = .02;
+
     // Until when the next frame has to be there while something moves. The refreshes of the display before it need none.
     private TimeSpan _nextStep;
 
@@ -446,6 +449,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _isStale |= IsMoving && !isLeftOut;
         _isFrameOfApp |= IsMoving && !isLeftOut;
         ReleaseMove();
+        if (isLeftOut)
+        {
+            _recorder?.LeaveOut();
+        }
+
         if (_recorder?.FrameDue() == true || isLeftOut)
         {
             RequestFrame();
@@ -466,7 +474,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// Gets whether what moves can wait for the next refresh of the display. A timer would drift against the display, so the window asks for each refresh, and draws nothing in this one.
     /// </summary>
     private bool CanLeaveOut(in FrameTiming timing)
-        => timing.Interval > TimeSpan.Zero && Scenes.Front.NextPulse > timing.Time && timing.Time + (timing.Interval * (1 - FrameTiming.Slack)) <= _nextStep;
+        => timing.Interval > TimeSpan.Zero && Scenes.Front.NextPulse > timing.Time && timing.Time + (timing.Interval * (1 - Slack)) <= _nextStep;
 
     public void FrameShown(long frameId, in FrameTiming timing)
     {
@@ -1032,7 +1040,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 RequestFrame();
             }
 
-            frames?.BeginPresent(_frameId + 1, time, IsMoving ? _nextStep : null, scene.MissesRows(_clock));
+            frames?.BeginPresent(_frameId + 1, time, IsMoving, scene.MissesRows(_clock));
             var watched = Volatile.Read(ref _watchedScene);
             var isAwaited = watched != 0 && watched != _toldScene && scene.Number >= watched && !isMoving;
             var canTellShown = (windows.Features & PlatformFeatures.FrameShown) != 0;

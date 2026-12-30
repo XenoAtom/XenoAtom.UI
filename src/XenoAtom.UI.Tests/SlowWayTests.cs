@@ -20,13 +20,18 @@ public sealed class SlowWayTests
     [DataRow(24, 60, 1, DisplayName = "0.4 pixels in a refresh of 60 Hz")]
     [DataRow(12, 60, 1, DisplayName = "0.2 pixels in a refresh of 60 Hz")]
     [DataRow(12, 75, 1, DisplayName = "0.16 pixels in a refresh of 75 Hz")]
+    [DataRow(24, 105, 1, DisplayName = "0.23 pixels in a refresh of 105 Hz")]
+    [DataRow(24, 110, 1, DisplayName = "0.22 pixels in a refresh of 110 Hz")]
+    [DataRow(24, 119.88, 2, DisplayName = "0.2 pixels in a refresh of 119.88 Hz")]
     [DataRow(24, 120, 2, DisplayName = "0.2 pixels in a refresh of 120 Hz")]
+    [DataRow(33, 120, 1, DisplayName = "0.28 pixels in a refresh of 120 Hz")]
     [DataRow(48, 120, 1, DisplayName = "0.4 pixels in a refresh of 120 Hz")]
     [DataRow(240, 120, 1, DisplayName = "2 pixels in a refresh of 120 Hz")]
     [DataRow(24, 144, 2, DisplayName = "0.17 pixels in a refresh of 144 Hz")]
+    [DataRow(24, 165, 2, DisplayName = "0.15 pixels in a refresh of 165 Hz")]
     [DataRow(24, 240, 4, DisplayName = "0.1 pixels in a refresh of 240 Hz")]
     [DataRow(48, 240, 2, DisplayName = "0.2 pixels in a refresh of 240 Hz")]
-    public void ASlowWay_TakesTheRefreshesThatItNeeds(double speed, int rate, int refreshes)
+    public void ASlowWay_TakesTheRefreshesThatItNeeds(double speed, double rate, int refreshes)
     {
         using var display = new Display(rate, new Track(speed));
         display.Refresh(10);
@@ -134,6 +139,101 @@ public sealed class SlowWayTests
     }
 
     [TestMethod]
+    public void APulseThatComesTooLate_IsMissed()
+    {
+        // It changes with each ninth refresh. The way has had a frame directly before and needs none there, but the lamp does.
+        var lamp = new Lamp(Pulse.Blink(new Motion(TimeSpan.FromMilliseconds(150))));
+        using var display = new Display(120, new Track(24), lamp);
+        display.Refresh(10);
+        while (display.IsDark(lamp) == lamp.IsDarkAt(display.Now + display.Interval))
+        {
+            display.Refresh();
+        }
+
+        Assert.AreEqual(0, display.MissedFrames);
+        display.Skip(1);
+        display.Refresh();
+        Assert.AreEqual(1, display.MissedFrames);
+    }
+
+    [TestMethod]
+    public void AChangeWithoutAnImage_IsMissed()
+    {
+        var track = new Track(24);
+        using var display = new Display(120, track);
+        display.Refresh(10);
+        for (var frames = display.Frames; display.Frames == frames;)
+        {
+            display.Refresh();
+        }
+
+        // Neither at once nor at the next refresh.
+        display.Screen.Answers.Enqueue(PresentResult.Later);
+        display.Screen.Answers.Enqueue(PresentResult.Later);
+        track.Look.Value++;
+        display.Turn();
+        display.Refresh(6);
+        Assert.AreEqual(1, display.MissedFrames);
+    }
+
+    [TestMethod]
+    [DataRow(.2)]
+    [DataRow(.9)]
+    public void AnOverlayWithAFrameOfItsOwn_MissesNothing(double part)
+    {
+        // The frame does not count, because it is not one of the app. The way goes on in it all the same.
+        using var display = new Display(120, new Track(24));
+        display.ShowOverlay();
+        display.Refresh(10);
+        for (var i = 0; i < 12; i++)
+        {
+            display.Refresh(i % 3);
+            display.Wait(part);
+            var frames = display.Frames;
+            display.ChangeOverlay();
+            display.Turn();
+            Assert.AreEqual(frames + 1, display.Frames);
+            display.Refresh(3);
+        }
+
+        Assert.AreEqual(0, display.MissedFrames);
+    }
+
+    [TestMethod]
+    public void AnotherRate_MissesNothing()
+    {
+        using var display = new Display(120, new Track(24));
+        display.Refresh(10);
+        for (var i = 0; i < 4; i++)
+        {
+            display.Refresh();
+            display.Interval *= 2;
+            display.Refresh(5);
+            display.Interval /= 2;
+            display.Refresh(5 + i);
+        }
+
+        Assert.AreEqual(0, display.MissedFrames);
+    }
+
+    [TestMethod]
+    [DataRow(10)]
+    [DataRow(11)]
+    public void AWayThatGetsFaster_HasShortSteps(int refreshes)
+    {
+        // From 24 to 150 units in a second, between two refreshes. The picture after it has more of the slow speed than of the fast one.
+        var turn = TimeSpan.FromMilliseconds(1115);
+        using var display = new Display(120, new Track(24) { Turn = turn, NextSpeed = 150 });
+        display.Refresh(refreshes);
+        while (display.Now < turn)
+        {
+            var place = display.Place;
+            display.Refresh();
+            Assert.IsLessThan(.5, display.Place - place);
+        }
+    }
+
+    [TestMethod]
     public void AWindowThatIsShownAgain_GoesOn()
     {
         using var display = new Display(120, new Track(24));
@@ -170,18 +270,16 @@ public sealed class SlowWayTests
         private readonly ApplicationRunner _runner;
         private readonly ScriptedPlatform _platform;
         private readonly Track _track;
-        private readonly double _interval;
         private readonly IDisposable _listening;
         private readonly FrameLog _log;
         private Window _window = null!;
-        private long _refresh;
+        private TimeSpan _refresh = TimeSpan.FromSeconds(1);
 
-        public Display(int rate, Track track, Visual? other = null, double scale = 1)
+        public Display(double rate, Track track, Visual? other = null, double scale = 1)
         {
-            (_track, _interval) = (track, 1000d / rate);
+            (_track, Interval) = (track, TimeSpan.FromSeconds(1) / rate);
             _platform = new ScriptedPlatform { GetMetrics = request => new WindowMetrics(request.Size, new Size32((int)(request.Size.Width * scale), (int)(request.Size.Height * scale)), scale) };
-            _refresh = rate;
-            _clock.MoveTo(TimeSpan.FromSeconds(1));
+            _clock.MoveTo(_refresh);
             var content = other is null ? new VStack(track) : new VStack(track, other);
             _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _clock }, () => _window = new Window("Test") { Width = 400, Height = 100, Content = content });
             Turn();
@@ -195,6 +293,8 @@ public sealed class SlowWayTests
         public int Frames => Screen.Frames.Count;
 
         public TimeSpan Now => _clock.Now;
+
+        public TimeSpan Interval { get; set; }
 
         public int MissedFrames => _log.GetStatistics(_window, TimeSpan.FromHours(1)).MissedFrames!.Value;
 
@@ -215,6 +315,10 @@ public sealed class SlowWayTests
                 throw new AssertFailedException("There is no way.");
             }
         }
+
+        public void ShowOverlay() => AppInspector.Get(Application.Current).ShowOverlay(_window);
+
+        public void ChangeOverlay() => _window.InvalidateOverlay();
 
         public bool IsDark(Visual visual)
         {
@@ -245,7 +349,7 @@ public sealed class SlowWayTests
             Skip(1);
             if (Screen.IsFrameWanted)
             {
-                Screen.TellFrame(_clock.Now.TotalMilliseconds, _interval);
+                Screen.TellFrame(_clock.Now.TotalMilliseconds, Interval.TotalMilliseconds);
             }
 
             Turn();
@@ -254,12 +358,12 @@ public sealed class SlowWayTests
         /// <summary>The display goes on, and nobody tells the window.</summary>
         public void Skip(int count)
         {
-            _refresh += count;
-            _clock.MoveTo(TimeSpan.FromMilliseconds(_refresh * _interval));
+            _refresh += Interval * count;
+            _clock.MoveTo(_refresh);
         }
 
         /// <summary>Waits for a part of the time between two refreshes.</summary>
-        public void Wait(double part) => _clock.MoveTo(TimeSpan.FromMilliseconds((_refresh + part) * _interval));
+        public void Wait(double part) => _clock.MoveTo(_refresh + (Interval * part));
 
         public void Dispose()
         {
@@ -273,11 +377,16 @@ public sealed class SlowWayTests
     {
         public State<int> Look { get; } = new(0);
 
+        public TimeSpan Turn { get; init; } = TimeSpan.FromSeconds(50);
+
+        public double? NextSpeed { get; init; }
+
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(380, 16));
 
         protected override void OnRender(DrawContext context)
         {
-            using (context.Passing(new WayPoint(default, default), new(TimeSpan.FromSeconds(100), new PointF64(100 * speed, 0))))
+            var turn = Turn.TotalSeconds * speed;
+            using (context.Passing(new WayPoint(default, default), new(Turn, new PointF64(turn, 0)), new(Turn + TimeSpan.FromSeconds(50), new PointF64(turn + (50 * (NextSpeed ?? speed)), 0))))
             {
                 context.Fill(RectF64.FromSize(-10_000, 0, 20_000, 16), Look.Value % 2 == 0 ? ThemeColor.Signal : ThemeColor.Accent);
             }

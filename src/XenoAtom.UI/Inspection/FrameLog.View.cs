@@ -20,9 +20,12 @@ partial class FrameLog
 
         public bool IsOfPopup => View != 0;
 
-        // When it will be seen, and until when another one should follow, when something moves.
+        // When it will be seen, and whether another one should follow directly.
         public TimeSpan Time { get; init; }
-        public TimeSpan? NextStep { get; init; }
+        public bool IsMoving { get; init; }
+
+        // How many refreshes since the frame before needed none.
+        public int LeftOut { get; init; }
 
         // Whether a list was scrolled to where it had no rows yet.
         public bool MissesRows { get; init; }
@@ -129,13 +132,10 @@ partial class FrameLog
                     if (frame.IsShown)
                     {
                         var seen = FindTime(shown, frame.Frame);
-                        if (last.NextStep is { } next && frame.Interval > TimeSpan.Zero && !isAfterPause)
+                        if (last.IsMoving && frame.Interval > TimeSpan.Zero && !isAfterPause)
                         {
                             var time = seen is { } to && lastSeen is { } from ? to - from : frame.Time - last.Time;
-
-                            // Something slow does not need each refresh.
-                            var needed = Math.Max(1, (int)(((next - last.Time) / frame.Interval) + FrameTiming.Slack));
-                            missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - needed);
+                            missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1 - frame.LeftOut);
                         }
 
                         (last, lastSeen, isAfterPause) = (frame, seen, false);
@@ -188,7 +188,10 @@ partial class FrameLog
             // For each of the last 64 frames, the newest one in the lowest bit, whether it was only for the overlay. The times of these do not count.
             private ulong _framesOfOverlay;
             private TimeSpan _time;
-            private TimeSpan? _nextStep;
+            private bool _isMoving;
+
+            // The refreshes that needed no frame, since the last one that was shown.
+            private int _leftOut;
             private bool _missesRows;
 
             // Whether nobody has seen the window since the last frame, and before the one that is drawn.
@@ -224,11 +227,11 @@ partial class FrameLog
 
             public override void AddInput(in FrameInput input) => _input = input;
 
-            public override void BeginPresent(long frame, TimeSpan time, TimeSpan? nextStep, bool missesRows)
+            public override void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows)
             {
                 var passed = frame - _frame;
                 _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
-                (_frame, _time, _nextStep, _missesRows) = (frame, time, nextStep, missesRows);
+                (_frame, _time, _isMoving, _missesRows) = (frame, time, isMoving, missesRows);
                 _presentStart = _clock.GetTimestamp();
             }
 
@@ -243,7 +246,8 @@ partial class FrameLog
                     {
                         Frame = GetKey(_frame),
                         Time = _time,
-                        NextStep = _nextStep,
+                        IsMoving = _isMoving,
+                        LeftOut = _leftOut,
                         MissesRows = _missesRows,
                         IsAfterPause = _startsAfterPause,
                         IsFirstOfScene = _scene != _shownScene,
@@ -252,7 +256,7 @@ partial class FrameLog
                         HasNewOverlay = _overlay != OverlayPart.None,
                         Input = _input,
                     });
-                    _shownScene = isShown ? _scene : _shownScene;
+                    (_shownScene, _leftOut) = isShown ? (_scene, 0) : (_shownScene, _leftOut);
                     if (Volatile.Read(ref owner._frameCame) is not null)
                     {
                         Interlocked.Exchange(ref owner._frameCame, null)?.Invoke();
@@ -279,6 +283,8 @@ partial class FrameLog
                 ReadGpuTimes();
                 return meter.AwaitsGpuTimes && ++_tries < MaxTries;
             }
+
+            public override void LeaveOut() => _leftOut++;
 
             public override void Pause() => _isAfterPause = true;
 

@@ -51,7 +51,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private readonly FramePace _pace = new();
 
     // The last frames, by their number in the surface: what the display shows comes later.
-    private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
+    private readonly (long Frame, long Id, TimeSpan Time, int Refreshes)[] _presented = new (long, long, TimeSpan, int)[8];
 
     // Only for a window that is not transparent.
     private WindowBackground? _background;
@@ -356,11 +356,6 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
         Sink.FrameDue(new FrameTiming(start + _pace.Interval, _pace.Interval) { IsEstimated = true });
-        if (_frameRequest is not null)
-        {
-            // It asks again at once when it needs no frame now.
-            _pace.OnLeftOut(now);
-        }
     }
 
     public void SetCursor(CursorShape cursor) => Input.SetCursor(cursor);
@@ -446,7 +441,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
             _pace.OnPresented(now, _surface.LastWait);
-            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
+            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now, _pace.Refreshes);
         }
         else if (result != PresentResult.Later)
         {
@@ -482,7 +477,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (number > 0 && _presented[number % _presented.Length] is var frame && frame.Frame == number)
             {
                 var now = Now;
-                _pace.OnShown(frame.Time, now - age, now);
+                _pace.OnShown(frame.Time, frame.Refreshes, now - age, now);
                 Sink.FrameShown(frame.Id, new FrameTiming(now - age, _pace.Interval));
             }
         }

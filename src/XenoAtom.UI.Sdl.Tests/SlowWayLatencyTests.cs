@@ -47,15 +47,55 @@ public sealed class SlowWayLatencyTests
     {
         var result = Run(new LatencyModel { Rate = rate, RealRate = realRate, Moves = 0, HasSlowWay = true, TellsShown = true, Length = TimeSpan.FromSeconds(6), Lateness = TimeSpan.FromMilliseconds(.5) });
 
-        // A display that is slower than the system says has a frame for nearly each refresh.
-        var expected = realRate == 60 ? 0 : result.Refreshes / 2.0;
-        Assert.AreEqual(expected, result.Repeats, result.Refreshes * .05);
+        // A display that is much slower than the system says has a frame for most refreshes. Now and then one is left out, so that no other one waits.
+        var (expected, part) = realRate == 60 ? (0, .15) : (result.Refreshes / 2.0, .05);
+        Assert.AreEqual(expected, result.Repeats, result.Refreshes * part);
+    }
+
+    [TestMethod]
+    [DataRow(120, 120)]
+    [DataRow(120, 119.8)]
+    [DataRow(144, 60)]
+    [DataRow(120, 60)]
+    [DataRow(200, 60)]
+    [DataRow(240, 60)]
+    public void ADragAfterALongTime_IsAsFastAsAlone(int rate, double realRate)
+    {
+        // The frames of something slow are far apart, and still too many for a display that is slower than the system says. They must not hide that from the drag.
+        foreach (var (waits, tells) in new[] { (false, false), (true, false), (false, true), (true, true) })
+        {
+            foreach (var (skipped, end) in new[] { (50, 150), (200, 1200) })
+            {
+                var (alone, after) = (GetMiddle(false), GetMiddle(true));
+                Assert.IsLessThanOrEqualTo(alone + (500 / realRate), after);
+
+                // The drag begins at different times between two refreshes.
+                double GetMiddle(bool hasSlowWay) => new[] { .1, .5, .9 }.Average(phase => Run(new LatencyModel
+                {
+                    Rate = rate, RealRate = realRate, HasSlowWay = hasSlowWay, WaitsInPresent = waits, TellsShown = tells, Rest = TimeSpan.FromSeconds(3 + phase), Phase = phase,
+                    Skipped = TimeSpan.FromMilliseconds(skipped), Length = TimeSpan.FromMilliseconds(end),
+                }).Middle);
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SomebodyWhoReadsTheLog_ChangesNothing(bool waits)
+    {
+        // The log asks for refreshes too, until the GPU has told its times. A window that draws in each of them leaves none out.
+        var (alone, read) = (Run(Create(false)), Run(Create(true)));
+        Assert.AreEqual(alone.P95, read.P95, 1);
+        Assert.AreEqual(alone.Repeats, read.Repeats, 5);
+
+        LatencyModel Create(bool hasLog) => new() { Rate = 120, RealRate = 60, HasMotion = true, HasLog = hasLog, WaitsInPresent = waits, TellsShown = !waits, Length = TimeSpan.FromSeconds(6) };
     }
 
     private static LatencyResult Run(LatencyModel model)
     {
         var result = model.Run();
-        Console.WriteLine(FormattableString.Invariant($"slow {model.HasSlowWay} {model.Rate} Hz (really {model.RealRate}), {model.Images} images, waits {model.WaitsInPresent}, tells {model.TellsShown}: middle {result.Middle:0.0}, worst {result.Worst:0.0} ms, repeats {result.Repeats}/{result.Refreshes}"));
+        Console.WriteLine(FormattableString.Invariant($"slow {model.HasSlowWay} {model.Rate} Hz (really {model.RealRate}), {model.Images} images, waits {model.WaitsInPresent}, tells {model.TellsShown}: log {model.HasLog}, rest {model.Rest.TotalSeconds} s: in present {model.TimeInPresent.TotalMilliseconds:0} ms, middle {result.Middle:0.0}, P95 {result.P95:0.0}, worst {result.Worst:0.0} ms, repeats {result.Repeats}/{result.Refreshes}"));
         return result;
     }
 }
