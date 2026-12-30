@@ -23,7 +23,7 @@ From a project to what users start: one native program for each system, with its
 
 ## macOS
 
-macOS has no Vulkan, so the driver goes into the app. [`eng/ship/macos.sh`](../eng/ship/macos.sh) makes the `.app`. It is one file without other parts: copy it into your project.
+macOS has no Vulkan, so the packages bring a driver, and `dotnet publish` puts it beside your program. [`eng/ship/macos.sh`](../eng/ship/macos.sh) makes the `.app`. It is one file without other parts: copy it into your project.
 
 ```sh
 dotnet publish samples/Gallery -c Release -r osx-arm64
@@ -32,13 +32,13 @@ eng/ship/macos.sh samples/Gallery/bin/Release/net11.0/osx-arm64/publish out \
   --license license.txt --license samples/Gallery/Svg/fluent-license.txt --license eng/fonts/OFL.txt
 ```
 
-- **The driver** is MoltenVK, from its official release. The script checks its hash and puts its license into the app. `--driver` takes another one.
+- **The driver** is MoltenVK. The script puts its license into the app. `--driver` takes another one. An app that never draws with the GPU can leave it out: `<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>` in its project.
 - **The menu** has "About" with the name, the icon and the version, and "Quit", which closes the windows as a user does. They come from the system.
 - **A signature** needs a certificate of Apple: `--sign "Developer ID Application: …"`. Without one, macOS warns everybody who downloads the app. To [notarize](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) it is a step of its own, which the script does not do.
 
 ### Why MoltenVK
 
-The Vulkan SDK also has another driver, KosmicKrisp of Mesa. With MoltenVK 1.4.2, 2,603 of the 2,606 GPU tests of XenoAtom.Drawing pass, and the other three fail at random only because the measured GPU times come late, not because of anything that is drawn. MoltenVK starts much faster:
+The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
 
 | `Counter`, from the start of the process to its first picture | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
 | :--- | ---: | ---: |
@@ -107,7 +107,7 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 | `Desktop.Vulkan` | 7,659,032 |
 | `Desktop.Default`, with both | 8,172,776 |
 
-Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.3 MB, and the archive of the gallery for Linux on Arm 10.4 MB.
+Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 26.3 MB, and the archive of the gallery for Linux on Arm 11.2 MB.
 
 This is in the program with `Desktop.Vulkan`:
 

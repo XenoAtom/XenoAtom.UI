@@ -1,0 +1,34 @@
+﻿Window "Inspector"
+  TitleBar
+    Text ""
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  Button "Details"
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 8 items (Focused)
+    ScrollArea
+      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+      TreeItem "VStack", 1 of 1, level 2 (Expanded)
+      TreeItem "TextBlock Your basket", 1 of 6, level 3
+      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+      TreeItem "TextBlock #price 36 €", 3 of 6, level 3 (Selected)
+      TreeItem "PasswordBox #code Code", 4 of 6, level 3
+      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)

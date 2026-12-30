@@ -1,0 +1,104 @@
+﻿Window "Inspector"
+  TitleBar
+    Text ""
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2
+      RadioButton "Time line", 2 of 2 (Selected)
+    Button "Run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Recorded"
+      Status
+    Status "Window 420 × 300"
+  Text "Frames"
+  Text "40"
+  Text "Late"
+  Text "1"
+  Text "UI thread"
+  Text "2.45"
+  Text "ms"
+  Text "Window"
+  Text "1.80"
+  Text "ms"
+  Text "GPU"
+  Text "2.50"
+  Text "ms"
+  Text "Input to display"
+  Text "9.70"
+  Text "ms"
+  ToggleButton "Follow the newest frame" = off
+  ToggleButton "Only late" = off
+  Button "Show more time"
+  Button "Show less time"
+  Image "All frames"
+  Text "UI thread"
+  Text "Window"
+  Text "GPU"
+  Text "Display"
+  Image "Time line"
+  Text "Handlers"
+  Text "Measure"
+  Text "Arrange"
+  Text "Record"
+  Text "Draw"
+  Text "Present"
+  Text "GPU"
+  Grid "Frames", 40 items
+    ScrollArea
+      Row "1.404, Motion, 1.80", 32 of 40
+      Row "1.421, Motion, 1.95", 33 of 40
+      Row "1.438, Update, 2.71, 19.70", 34 of 40 (Selected)
+      Row "1.454, Motion, 1.50", 35 of 40
+      ScrollBar = 901 in 0..1073
+    Row
+      ColumnHeader "Time", 1 of 4
+      ColumnHeader "Reason", 2 of 4
+      ColumnHeader "UI thread", 3 of 4
+      ColumnHeader "Window", 4 of 4
+  ScrollArea
+    Text "Scene 12, Update"
+    Text "Late: the drawing took 19.40 ms, and the display shows a picture every 16.67 ms."
+    Text "Measure"
+    Text "0.40 ms"
+    Text "12 visuals"
+    Text "Arrange"
+    Text "0.20 ms"
+    Text "5 visuals"
+    Text "Record"
+    Text "1.96 ms"
+    Text "2 of 9 groups"
+    Text "Draw"
+    Text "19.40 ms"
+    Text "10 % of the window, 7 calls"
+    Text "Present"
+    Text "0.30 ms"
+    Text ""
+    Text "GPU"
+    Text "6.20 ms"
+    Text "beside the rest"
+    Text "On the display"
+    Text "5.00 ms"
+    Text "after the present"
+    Text "Allocated"
+    Text "1,480 bytes"
+    Text "Groups drawn again"
+    Paragraph "TextBlock #price [12], 3 visuals, the slowest one with 0.38 ms" (ReadOnly)
+      Link "[12]" help "node:12"
+    Paragraph "VStack #rows [9], 8 visuals" (ReadOnly)
+      Link "[9]" help "node:9"
+    Text "What has led to it"
+    Paragraph "Scene 12 of Window [1], 0.00 ms after the first change" (ReadOnly)
+      Link "[1]" help "node:1"
+    Paragraph "  PointerPressed on Button #add [14]" (ReadOnly)
+      Link "[14]" help "node:14"
+    Text "    Count.Count: 3 → 4" (ReadOnly)
+    Paragraph "      Record of TextBlock #price [12], 3 visuals" (ReadOnly)
+      Link "[12]" help "node:12"
+    Paragraph "      Record of VStack #rows [9], 8 visuals" (ReadOnly)
+      Link "[9]" help "node:9"
+    ScrollBar = 0 in 0..492
+  Splitter "Resize" = 0.5029940119760479 in 0..0.9041916167664671

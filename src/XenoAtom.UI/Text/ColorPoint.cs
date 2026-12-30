@@ -33,6 +33,9 @@ internal readonly record struct ColorPoint(ColorModel Model, double First, doubl
     /// <summary>Gets the color with 8 bits for each part, as its text has it.</summary>
     public ColorRgba8 Rgba => (ColorRgba8)Color.FitTo(ColorSpace.EncodedSrgb);
 
+    /// <summary>Gets whether the color is a gray, black or white with 8 bits for each part. It has no hue of its own.</summary>
+    public bool IsGray => Rgba is var (red, green, blue, _) && red == green && green == blue;
+
     /// <summary>Gets the hue, or <see cref="double.NaN"/> for RGB.</summary>
     public double Hue => Model switch { ColorModel.Rgb => double.NaN, ColorModel.Oklch => Third, _ => First };
 
@@ -113,6 +116,18 @@ internal readonly record struct ColorPoint(ColorModel Model, double First, doubl
     public bool IsAt(in ColorPoint other)
         => Model == other.Model && First == other.First && Second == other.Second && Third == other.Third && Alpha == other.Alpha;
 
+    /// <summary>Gets the place of the color in a model.</summary>
+    /// <param name="model">The model.</param>
+    /// <param name="hues">The hues for a gray, which has none.</param>
+    public ColorPoint In(ColorModel model, in ColorHues hues)
+        => model == Model ? this
+            // HSL and HSV say the same with other numbers, so nothing is lost between them, also not in black.
+            : (Model, model) is (ColorModel.Hsl, ColorModel.Hsv) or (ColorModel.Hsv, ColorModel.Hsl) ? ToOther()
+            : Of(Color, model, hues);
+
+    /// <summary>Gets the same color with exactly the alpha of another one.</summary>
+    public ColorPoint WithAlphaOf(in ColorPoint other) => this with { Alpha = other.Alpha, Color = Color.WithAlpha(other.Color.A) };
+
     /// <summary>Gets the same place of HSL in HSV, or the other way around. Black and white keep the saturation that they come from.</summary>
     public ColorPoint ToOther()
     {
@@ -131,11 +146,14 @@ internal readonly record struct ColorPoint(ColorModel Model, double First, doubl
 
     /// <summary>Gets the hues that a gray has after this point.</summary>
     /// <param name="hues">Those from before.</param>
-    public ColorHues GetHues(in ColorHues hues)
+    /// <param name="wasGray">Whether they were those of a gray.</param>
+    public ColorHues GetHues(in ColorHues hues, bool wasGray)
     {
         var (red, green, blue, _) = Rgba;
-        var isGray = red == green && green == blue;
-        if (isGray && Model == ColorModel.Rgb)
+        var isGray = IsGray;
+
+        // Between two grays of one hue nothing changes. Making one hue of the other again would move it, because the circles are not the same.
+        if (isGray && (Model == ColorModel.Rgb || (wasGray && Hue == (Model == ColorModel.Oklch ? hues.Oklch : hues.Srgb))))
         {
             return hues;
         }

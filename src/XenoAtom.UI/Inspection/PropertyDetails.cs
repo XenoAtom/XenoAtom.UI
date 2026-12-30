@@ -42,6 +42,9 @@ public readonly record struct PropertyDetails(string Name, string Type, string? 
     /// </summary>
     public bool? IsDefault { get; init; }
 
+    /// <summary>Gets the texts of all values, when there are only a few, such as the names of an enum. Otherwise it is <see langword="null"/>.</summary>
+    public IReadOnlyList<string>? Choices { get; init; }
+
     /// <summary>Gets where the value comes from, or <see langword="null"/> for a value of its own.</summary>
     public ValueSource? Origin { get; init; }
 }

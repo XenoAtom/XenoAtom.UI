@@ -2,7 +2,7 @@
 
 What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Where the window system has none for it, or while it is behind a dialog, its content scrolls. Nothing in your code changes for this.
 
-In the window it keeps 8 units of space to each edge, as long as its content has room. When its owner is nearer to an edge, the distance of the owner counts. So a menu at the edge stays aligned with its title.
+In the window it keeps 8 units of space to each edge, as long as its content has room. The space gets smaller before the content does. When its owner is nearer to an edge, the distance of the owner counts. So a menu at the edge stays aligned with its title.
 
 ## Popups
 

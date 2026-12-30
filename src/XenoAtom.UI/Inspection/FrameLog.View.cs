@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Inspection;
 partial class FrameLog
 {
     /// <summary>What the window thread did for a frame.</summary>
-    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown)
+    internal readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown)
     {
         // In the frames of popups the upper bits have the number of the popup, because each window counts its frames itself.
         public const int ViewShift = 40;
@@ -46,7 +46,7 @@ partial class FrameLog
     }
 
     /// <summary>When the display has shown a frame, or how long the GPU took for it.</summary>
-    private readonly record struct TimeEntry(long Frame, TimeSpan Time);
+    internal readonly record struct TimeEntry(long Frame, TimeSpan Time);
 
     /// <summary>The part of the window thread. A window has one view, and one more for each popup with a window of its own.</summary>
     private sealed partial class WindowRecorder
@@ -69,6 +69,8 @@ partial class FrameLog
         public long FrameCount => _frames.Count;
 
         public override ViewFrameRecorder OpenView(WindowView view) => new ViewRecorder(this, ReferenceEquals(view, View) ? 0 : ++_popups);
+
+        private void TellFrame() => owner.TellFrame();
 
         private void AddDrawing(in DrawStatistics drawing)
         {
@@ -263,6 +265,8 @@ partial class FrameLog
                     {
                         Interlocked.Exchange(ref owner._frameCame, null)?.Invoke();
                     }
+
+                    owner.TellFrame();
                 }
 
                 if (_overlay == OverlayPart.All)

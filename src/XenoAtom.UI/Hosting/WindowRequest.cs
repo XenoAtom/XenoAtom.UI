@@ -198,7 +198,13 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
         var (top, bottom) = (Anchor.Top - Line, Anchor.Top - Line + size.Height);
         if (canShrink)
         {
+            // The margin gives way before the content gets smaller than it can be.
+            var least = Math.Min(smallest.Height, size.Height);
+            var (most, end) = (Math.Max(top, room.Top), Math.Min(bottom, room.Bottom));
             (top, bottom) = (Math.Max(top, room.Top + spaceTop), Math.Min(bottom, room.Bottom - spaceBottom));
+            bottom = Math.Min(end, Math.Max(bottom, top + least));
+            top = Math.Max(most, Math.Min(top, bottom - least));
+            (spaceTop, spaceBottom) = (Math.Clamp(top - room.Top, 0, spaceTop), Math.Clamp(room.Bottom - bottom, 0, spaceBottom));
         }
 
         if (canSlide)
@@ -212,11 +218,23 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
         return RectF64.FromSize(left, top, width, Math.Max(0, bottom - top));
     }
 
-    /// <summary>Gets a length that fits. What does not fit leaves the margin free too, unless it would be smaller than it can be.</summary>
-    private static double Shorten(double length, double room, double margin, double smallest)
+    /// <summary>
+    /// Gets a length that fits. What does not fit leaves the margin free too, unless it would be smaller than it can be. The margin comes with what is missing, so nothing jumps while the
+    /// room gets smaller.
+    /// </summary>
+    internal static double Shorten(double length, double room, double margin, double smallest)
     {
         room = Math.Max(0, room);
-        return length <= room ? length : Math.Max(room - margin, Math.Min(room, smallest));
+        return length <= room ? length : Math.Max(room - Math.Min(margin, length - room), Math.Min(room, smallest));
+    }
+
+    /// <summary>Gets whether a place has the space to each edge that <see cref="Find(SizeF64, RectF64, RectF64, double, SizeF64)"/> keeps when there is room for it.</summary>
+    internal static bool HasSpaces(RectF64 place, RectF64 room, RectF64 owner, double margin)
+    {
+        const double tolerance = .01;
+        var (left, top, right, bottom) = GetSpaces(room, owner, margin);
+        return place.Left - room.Left >= left - tolerance && place.Top - room.Top >= top - tolerance
+            && room.Right - place.Right >= right - tolerance && room.Bottom - place.Bottom >= bottom - tolerance;
     }
 
     /// <summary>Gets where a length begins that has to be between two edges. Without room for both spaces, what is there is shared between them.</summary>

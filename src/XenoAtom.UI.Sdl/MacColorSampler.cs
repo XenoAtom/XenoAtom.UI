@@ -25,9 +25,11 @@ internal sealed partial class MacColorSampler(WindowThreadRequests requests) : I
 
     public async ValueTask<Color?> PickAsync(CancellationToken cancellationToken = default)
     {
+        // AppKit does not say that the application ends while the pipette is there.
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, requests.Closing);
         var answer = new TaskCompletionSource<Color?>(TaskCreationOptions.RunContinuationsAsynchronously);
         await requests.Ask(() => Show(answer), cancellationToken).ConfigureAwait(false);
-        return await answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return await answer.Task.WaitAsync(end.Token).ConfigureAwait(false);
     }
 
     /// <summary>Gives a color to AppKit's way back, as the pipette does. A test uses it, because the pipette needs a person.</summary>

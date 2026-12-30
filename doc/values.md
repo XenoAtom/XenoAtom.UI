@@ -184,6 +184,7 @@ var limits = new PropertyGrid(
 ```
 
 - **Rows:** `NumberProperty<T>`, `TextProperty`, `SwitchProperty` and `ChoiceProperty<T>`. A `Property<T>` has any control, such as `new Property<double>("Share", share, static share => new Slider(share))` or a [picker](pickers.md): `new Property<Color>("Accent", accent, static accent => new ColorPicker(accent))`.
+- **Color:** `NameColor` gives a name a color, such as one for where the value comes from. Say the same in the `Group` or the `Help`, for whoever does not see it.
 - **Default:** a dot says that the value is another one than its `Default`. A press on the dot brings it back.
 - **Read-only:** a value that follows a function is shown as a text. `Format` makes it. No value is shown as "Not set".
 - **Groups** stand in the order of their first property, and what has no `Group` comes first. `ClosedGroups` has the names of the closed ones, so that an app can save it.
@@ -205,3 +206,5 @@ A `RemoteProperty` is for a value in another process. It reads a text, and write
 ```csharp
 var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
 ```
+
+With `Choices`, the row has a list of these texts and not a field. The dot writes the `Default` again, and the row says why when the other side refuses. When the way back is more than a write, such as the end of an override, `GoBack` is this way and `ChangedWhen` says when the dot is there.

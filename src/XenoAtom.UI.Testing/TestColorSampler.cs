@@ -18,6 +18,9 @@ public sealed class TestColorSampler : IPlatformColorSampler
     /// <summary>Gets or sets whether the system has one. By default it has. A control asks when it comes into the window.</summary>
     public bool IsThere { get; set; } = true;
 
+    /// <summary>Gets or sets the answer to whether the system has one, when it comes late. By default <see langword="null"/>: <see cref="IsThere"/> is the answer.</summary>
+    public TaskCompletionSource<bool>? Availability { get; set; }
+
     /// <summary>Gets whether the pipette is on the screen.</summary>
     public bool IsOpen
     {
@@ -59,7 +62,7 @@ public sealed class TestColorSampler : IPlatformColorSampler
         _app.Turn();
     }
 
-    ValueTask<bool> IPlatformColorSampler.CanPickAsync() => new(IsThere);
+    ValueTask<bool> IPlatformColorSampler.CanPickAsync() => Availability is { } answer ? new(answer.Task) : new(IsThere);
 
     ValueTask<Color?> IPlatformColorSampler.PickAsync(CancellationToken cancellationToken)
     {

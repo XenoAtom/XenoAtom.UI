@@ -214,9 +214,7 @@ public abstract partial class ValueField<T> : TextField
                 _exact?.Clear();
             }
 
-            // Whether the text says less would need a string.
-            ForgetExact();
-            (_exact ??= []).Add((Document.LastStep, value));
+            AddExact(value);
             return;
         }
 
@@ -244,6 +242,13 @@ public abstract partial class ValueField<T> : TextField
         {
             (_exact ??= []).Add((Document.LastStep, value));
         }
+    }
+
+    /// <summary>Keeps the value of the text that has just been written. Whether the text says less would need a string.</summary>
+    private void AddExact(T value)
+    {
+        ForgetExact();
+        (_exact ??= []).Add((Document.LastStep, value));
     }
 
     /// <summary>Forgets the value of the text that is there, and of those that cannot come again.</summary>

@@ -148,6 +148,33 @@ public sealed class KeyDropTests
         Assert.AreEqual("rows a", app.System.Clipboard.Data?.Text);
     }
 
+    [TestMethod]
+    public void Copy_TakesWhatIsSelected_AndNotTheCurrentRowBesideIt()
+    {
+        var items = new BindableList<string>(["a", "b", "c"]);
+        using var app = Show(KeyboardStyle.Windows, Create("List", items));
+        var list = Find<string>(app, "List");
+
+        // Without a current row.
+        app.Run(() => list.Focus());
+        app.PressKey(Key.A, KeyModifiers.Control);
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("a\nb\nc", app.System.Clipboard.Data?.Text);
+
+        // The user has taken the current one out.
+        app.Run(() =>
+        {
+            list.GoTo(1);
+            list.Selection.Clear();
+            list.Selection.Add(["a", "c"]);
+        });
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("a\nc", app.System.Clipboard.Data?.Text);
+        app.Run(() => list.Selection.Clear());
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("b", app.System.Clipboard.Data?.Text);
+    }
+
     private ListView<string, string> Create(string name, BindableList<string> items, DropEffect allowed = DropEffect.Move)
         => new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { Name = name, ItemText = static item => item, SelectionMode = SelectionMode.Several }
             .DragItems(rows => new DragData(new Rows(rows, items))

@@ -358,11 +358,11 @@ internal sealed partial class Layer : Visual
             else
             {
                 // A text that has to wrap does so before the margin.
-                var isWide = size.Width > room.Width;
+                var natural = size.Width;
                 size = Measure(context, room.Size, out var smallest);
-                if (isWide && (Changes & PopupChanges.Shrink) != 0)
+                if (natural > room.Width && (Changes & PopupChanges.Shrink) != 0)
                 {
-                    var width = Math.Max(room.Width - (2 * margin), Math.Min(room.Width, smallest.Width));
+                    var width = PopupPlacement.Shorten(natural, room.Width, 2 * margin, smallest.Width);
                     size = Measure(context, new SizeF64(width, room.Height), out smallest);
                 }
 
@@ -428,7 +428,7 @@ internal sealed partial class Layer : Visual
     {
         var insets = GetInsets().Size;
         var hints = context.Measure(Frame, new LayoutConstraints(room.Width + insets.Width, room.Height + insets.Height));
-        smallest = WithoutInsets(hints.Min);
+        smallest = WithoutInsets(hints.Smallest);
         return WithoutInsets(hints.Natural);
 
         SizeF64 WithoutInsets(SizeF64 size) => new(Math.Max(0, size.Width - insets.Width), Math.Max(0, size.Height - insets.Height));
