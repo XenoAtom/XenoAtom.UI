@@ -28,7 +28,7 @@ public class AgentDrawingTests
         scope.Call("ui_act", $$"""{ "node": "{{Find("File")}}", "action": "press" }""");
         scope.Call("ui_input", $$"""{ "kind": "hover", "node": "{{Find("Close")}}" }""");
         var popup = (WindowView)scope.App.Platform.Popups[0].Sink;
-        scope.App.Platform.Do(() =>
+        DoOnWindowThread(scope, () =>
         {
             var desk = AgentDesk.Get(scope.App.Application);
             var pointer = desk.GetPointer(desk.GetAgents()[0].Agent);
@@ -51,7 +51,7 @@ public class AgentDrawingTests
     {
         using var scope = new ToolScope(static () => new Window("Test") { Width = 300, Height = 200, Content = new Button("One").Id("one") }) { RunsClock = true };
         scope.Call("ui_input", """{ "kind": "click", "node": "#one" }""");
-        scope.App.Platform.Do(() =>
+        DoOnWindowThread(scope, () =>
         {
             var desk = AgentDesk.Get(scope.App.Application);
             var view = scope.App.Window.View!;
@@ -73,5 +73,24 @@ public class AgentDrawingTests
                 }
             }
         });
+    }
+
+    /// <summary>Runs something on the window thread, and waits for it.</summary>
+    private static void DoOnWindowThread(ToolScope scope, Action action)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        scope.App.Platform.Do(() =>
+        {
+            try
+            {
+                action();
+                done.SetResult(true);
+            }
+            catch (Exception exception)
+            {
+                done.SetException(exception);
+            }
+        });
+        Assert.IsTrue(scope.Wait(done.Task));
     }
 }
