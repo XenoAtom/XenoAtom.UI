@@ -73,6 +73,9 @@ internal sealed record AccessNode
 
     public int? ColumnCount { get; init; }
 
+    /// <summary>Gets the row that has the keyboard for a reader while the list around it has it, or <see langword="null"/>.</summary>
+    public ulong? ActiveDescendant { get; init; }
+
     public accesskit_text_selection? Selection { get; init; }
 
     /// <summary>Gets the part of the text of a field that this node is, or <see langword="null"/>.</summary>

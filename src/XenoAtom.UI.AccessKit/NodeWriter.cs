@@ -178,6 +178,11 @@ internal static class NodeWriter
             }
         }
 
+        if (node.ActiveDescendant is { } active)
+        {
+            accesskit_node_set_active_descendant(result, active);
+        }
+
         if (node.PositionInSet is { } position)
         {
             accesskit_node_set_position_in_set(result, (nuint)position);
