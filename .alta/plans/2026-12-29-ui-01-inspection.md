@@ -105,7 +105,7 @@ public readonly record struct PictureRequest
   - **Why does it look like this?** Its renderer, the styles that hold here and who has set them, each color with its role and its value.
   - **What does it have?** Its properties, as in section 2.
 - [x] A control or a region is cut out of the whole picture, with its focus ring and with what lies over it. The answer tells when a part of the control is outside of the window. Edges go outward to whole pixels. A request that is empty, not finite or too large fails before it takes memory. Only the part is drawn, so a large scale costs no memory for the rest. Because of this, single pixels can differ from the whole by one step of 255.
-- [ ] The answer also tells when something lies over the control, now that plan 3 has layers.
+- [x] The answer also tells when a popup or a dialog lies over the control, and so does `GetDetails`: `CoveredBy`. A visual of the same layer that is drawn over another one is not told, because only what is recorded knows the order.
 - [x] `BitmapComparison`: compare decoded sRGB RGBA bytes, ignoring RGB at zero alpha. Count unmasked pixels where any channel exceeds tolerance. Return bounds, regions and a marked image. Different sizes fail; exact by default.
 - [x] `ToString`: invariant text, one line per node. Escape quotes, newlines and backslashes. Omit runtime numbers by default; agents can include them:
 
@@ -150,9 +150,9 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [x] The generator writes `VisitProperties`, also for controls of an app and of a library.
 - [x] Text to value and back, with the invariant culture: numbers, `bool`, enums, `string`, `ThemeColor` by role, colors, sizes, insets, records with `IParsable<T>`. Another type is shown and cannot be set.
 - [x] `SetProperty` writes to the source of a property, as in code. A source that can only be read, and a setter that is not public, refuse it. It takes a text. `PropertyEdit` comes with the override, because one kind of edit needs no type.
-- [ ] A property of the type `T?` with `where T : IParsable<T>` alone cannot be set to `null` by name, because the generator does not know whether `T` is a class.
+- [x] A property of the type `T?` with `where T : IParsable<T>` alone can be set to `null` by name when `T` is a class. It is known when the code runs.
 - [x] "Can be set" is `false` for a source that can only be read.
-- [ ] `GetDetails` tells the range and the default of a property where the generator knows them.
+- [ ] `GetDetails` tells the range and the default of a property. The generator knows neither today: no property states them. A way to state them comes with the first controls that have a range, in plan 10.
 - [x] A popup that belongs to a secret field or stands at one, such as a list of suggestions, is as secret as the field: in both trees, in pictures, in details and in the overlay.
 - [x] An override is for a property that follows a function: `OverrideProperty` and `ResetProperty`. It ends when the app binds the property again or the visual goes. A type `PropertyEdit` was not needed.
 - [x] XenoAtom.Reactive tells which values a run has read, since 0.2.0, and the old value of a write, since 0.3.0. From 0.4.0 on it does not list the reads of layout properties, so `Reads` leaves them out already now.
@@ -246,8 +246,11 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 
 `dotnet watch` changes the code of a running app. Then the app runs the function that creates its window again, and gives the new visuals what the user had done in the old ones: focus, scroll offsets, and each property that was changed by input. It finds a visual by `Id`, else by its place in the tree. State that must survive belongs outside of the function that creates the window, and the docs say so.
 
-- [ ] `MetadataUpdateHandler` in development only. Post to the dispatcher. Match compatible types, skip bound and secret values. Keep the old tree on failure.
-- [ ] Test focus now; add scroll in plan 5 and edited text in plan 7.
+- [x] `MetadataUpdateHandler` in development only: `MetadataUpdater.IsSupported` guards it, and the native check looks for it. The new `Window` object takes the place of the old one on the same window of the system, so code that has the window in a variable is right, and nothing flashes. It is laid out before the old one goes, and when anything fails, the old one stays and the console has the error.
+- [x] The focus finds its visual by `Id`, else by its type and its place among the visuals of this type. The overlay and the frame log go on.
+- [x] Tried on 2026-12-30 with `dotnet watch` and a copy of `samples/Counter` in a window with Vulkan on macOS, driven through the MCP tool: another text, another title, a new visual, code that throws, a compile error, a click and F12 after it. Found on the way: MinVer gave a debug build another version than the design-time build, so Roslyn refused each change in this repository. A debug build has no MinVer now.
+- [ ] Each property that input has changed. No control has one today. The controls of plans 5 (scroll offset), 7 (text, except a secret) and 10 need a way to say which ones; skip those that follow a source.
+- [ ] Not tried: Visual Studio, Rider, Windows and Linux.
 
 ## Tests
 

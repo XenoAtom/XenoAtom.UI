@@ -24,6 +24,7 @@ internal static class DetailsReader
             Hints = visual.GetLastHints(),
             Margin = visual.Margin,
             VisibleBounds = visible.Width > 0 && visible.Height > 0 ? visible : default,
+            CoveredBy = SnapshotBuilder.FindOver(visual, visible)?.GetNodeRef() ?? default,
             DisabledBy = FindDisabled(visual)?.GetNodeRef() ?? default,
             Renderer = visual is Control control ? visual.Scope.GetRenderer(control).GetType().Name : null,
             Theme = theme.Name,

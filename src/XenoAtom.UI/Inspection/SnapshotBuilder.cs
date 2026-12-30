@@ -140,6 +140,29 @@ internal sealed class SnapshotBuilder
         return bounds;
     }
 
+    /// <summary>Finds what lies over a part of the window that shows a visual: a popup, or a dialog, which keeps everything behind it from being used.</summary>
+    /// <returns>The topmost one, or <see langword="null"/>. Visuals of the same layer that are drawn over each other are not looked at.</returns>
+    public static Layer? FindOver(Visual visual, RectF64 part)
+    {
+        var root = visual;
+        while (root is not Layer && root.Parent is { } parent)
+        {
+            root = parent;
+        }
+
+        var layers = visual.Window!.Layers;
+        for (var i = layers.Count - 1; i >= 0 && !ReferenceEquals(layers[i], root); i--)
+        {
+            var layer = layers[i];
+            if (layer.IsVisible && (layer.IsModal || RectF64.Intersect(GetBounds(layer.Content), part) is { Width: > 0, Height: > 0 }))
+            {
+                return layer;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>
     public static RectF64 GetBounds(Visual visual) => visual.GetSeenBounds();
 

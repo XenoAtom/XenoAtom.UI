@@ -46,7 +46,7 @@ if (picture.IsReady)
 }
 ```
 
-- **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window.
+- **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window, and `CoveredBy` which popup or dialog lies over it.
 - **Scale:** text and shapes are drawn again, so they are sharp with each scale.
 - **`ShowNumbers`** puts a frame and the number of its visual around each node.
 - **Secrets are not in it:** a plain area is in their place, because a password box can show its text for a moment. `ShowSecrets` turns this off, for a test of its look.
@@ -65,7 +65,7 @@ foreach (var property in details.Properties)
 inspector.SetProperty(target, "Kind", "Primary");
 ```
 
-- **`GetDetails`** tells the size that a visual wants, which visual turns it off, what draws it, which styles count and who has set them, and its properties.
+- **`GetDetails`** tells the size that a visual wants, which visual turns it off, which popup or dialog lies over it, what draws it, which styles count and who has set them, and its properties.
 - **`Origin`** tells where a value comes from, through each function up to the values that somebody has written:
 
   ```text
