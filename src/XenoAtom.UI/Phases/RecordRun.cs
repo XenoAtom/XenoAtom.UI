@@ -378,7 +378,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion, bool isEven)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo, isEven);
+        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo, isEven, visual);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
@@ -544,7 +544,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                 case ItemKind.Loop:
                     var loop = new SceneLoop(item.Offset, item.Way, item.Period);
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = LoopPart, Offset = loop.GetOffset(.5), Opacity = 1 });
-                    if (!window.Motions.IsReduced)
+                    if (!window.Motions.IsReduced && loop.Way != default)
                     {
                         scene.AddLoop(loop);
                     }
@@ -554,7 +554,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     break;
                 case ItemKind.Opening:
                     var opening = new SceneOpening(item.Clip.Offset(new SizeF64(offset.X, offset.Y)), item.Way.X);
-                    scene.PushClip(opening.Lean == 0 ? opening.Rect : opening.GetBounds());
+
+                    // The edges of the rectangle around it must not cut off what the leaning ones leave.
+                    scene.PushClip(opening.Lean == 0 ? opening.Rect : opening.GetBounds().Inflate(1));
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = OpeningPart, Opacity = 1 });
                     if (opening.Lean != 0)
                     {

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI;
@@ -15,25 +17,42 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     private double _tempo = Motion.NormalTempo;
     private long _scene = -1;
 
-    // Whether it follows a value that comes in steps, and when the last step came.
+    // Whether it follows a value that comes in steps, and when the last step came since it was at its place at once.
     private bool _isEven;
-    private TimeSpan _lastStep;
+    private TimeSpan? _lastStep;
+
+    // What decides, beside the value, where it is, and whether this is something else than in the scene before.
+    private (SizeF64 Size, bool IsRightToLeft, ControlRenderer? Renderer) _shape;
+    private bool _hasNewShape;
 
     public int Part => part;
 
     /// <summary>Gets another part of the same visual.</summary>
     public MovingPart? Next => next;
 
-    public void SetTarget(PointF64 target, Motion motion, double tempo, bool isEven) => (_target, _motion, _tempo, _isEven) = (target, motion, tempo, isEven);
+    public void SetTarget(PointF64 target, Motion motion, double tempo, bool isEven, Visual visual)
+    {
+        (_target, _motion, _tempo, _isEven) = (target, motion, tempo, isEven);
+        if (!isEven)
+        {
+            // The picture would be made again for each change of what is read here.
+            return;
+        }
+
+        var shape = (visual.Size, visual.IsRightToLeft, visual is Control control ? visual.Scope!.GetRenderer(control) : null);
+        _hasNewShape |= shape != _shape;
+        _shape = shape;
+    }
 
     /// <summary>Begins the group of the part in a scene. What is in it has its place in the group around, so only the way is added to it.</summary>
     public void BeginGroup(Scene scene)
     {
         if (motions.IsComposing)
         {
-            if (_scene != motions.Scenes.Before || motions.HasNoWays || motions.IsReduced)
+            // With another shape the same value is somewhere else, and that is no step.
+            if (_scene != motions.Scenes.Before || motions.HasNoWays || motions.IsReduced || _hasNewShape)
             {
-                _place = new MovingPlace(_target);
+                (_place, _lastStep) = (new MovingPlace(_target), null);
             }
             else if (_isEven)
             {
@@ -44,7 +63,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
                 motions.Go(ref _place, _target, _motion, _tempo);
             }
 
-            _scene = motions.Scenes.Last;
+            (_scene, _hasNewShape) = (motions.Scenes.Last, false);
         }
 
         scene.BeginGroup(new SceneGroup { Number = number, Part = part, Offset = _target, Opacity = 1 });
