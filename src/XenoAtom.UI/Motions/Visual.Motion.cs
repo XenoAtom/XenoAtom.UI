@@ -80,8 +80,11 @@ public partial class Visual
     internal bool HasMover(out Visual? owner)
     {
         owner = PlaceParent is { _movesChildren: true } parent ? (parent.HasContentOnly ? parent : parent.Parent) : null;
-        return _hasEffects || owner is not null || ScrolledBy is not null;
+        return _hasEffects || owner is not null || ScrolledBy is not null || HasGlided;
     }
+
+    /// <summary>Gets whether something has sent this visual on a way with <see cref="Mover.GlideFrom"/>.</summary>
+    internal virtual bool HasGlided => false;
 
     /// <summary>For a list: lets its rows glide too.</summary>
     private protected virtual void MoveRows()

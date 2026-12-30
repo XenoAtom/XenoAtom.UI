@@ -1,0 +1,74 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.Reactive;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+
+namespace Gallery.Pages;
+
+/// <summary>What shows many items.</summary>
+internal static class DataPages
+{
+    private const string Group = "Data";
+    private const string Doc = "doc/lists.md";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("List", Group, Icons.List, "Items from top to bottom, each one in a row with any content. A million of them cost no more than a few.")
+        {
+            Stage = static () =>
+            {
+                var list = CreateNumbers(100_000);
+                (list.Width, list.Height) = (280, 200);
+                return new Stage(
+                    list,
+                    Knob.Choice("SelectionMode", list.Bind.SelectionMode),
+                    Knob.Number("RowHeight", list.Bind.RowHeight, 20, 80),
+                    Knob.Value("CurrentIndex", () => $"{list.CurrentIndex}"),
+                    Knob.Switch("IsEnabled", list.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Rows of different heights", "A row is as high as its content. The list measures only the rows that it shows.", static () => new ListView<int, int>(
+                    new BindableList<int>(Enumerable.Range(1, 1000)),
+                    static number => number,
+                    static number => new VStack(
+                        new TextBlock(() => $"Note {number.Value}"),
+                        new TextBlock(() => string.Join(' ', Enumerable.Repeat("and more to say", 1 + (number.Value * 7 % 5)))).Color(ThemeColor.InkSoft)))
+                    { Name = "Notes", Width = 280, Height = 180, ItemText = static number => $"Note {number}" }),
+                new("Nothing there", "It says what is missing, and what to do about it.", static () => new ListView<string, string>(new BindableList<string>(), static text => text, static text => new TextBlock(() => text.Value))
+                {
+                    Name = "Projects",
+                    Width = 280,
+                    Height = 120,
+                    EmptyContent = static () => new VStack(new TextBlock("No projects yet").Color(ThemeColor.InkSoft), new Button("New project")) { Spacing = 8 },
+                }),
+            ],
+            Sample = ("ListSample.cs", ListSample.Create),
+            Keys =
+            [
+                ("Up, Down, Page Up, Page Down, Home, End", "Go to a row"),
+                ("Letters", "Go to the next row that begins with them"),
+                ("Space", "Selects the row"),
+                ("Shift, Ctrl or ⌘ with these", "Select more than one"),
+                ("Enter", "Opens the row, when it can be opened"),
+            ],
+            Doc = Doc,
+        },
+    ];
+
+    private static ListView<int, int> CreateNumbers(int count) => new(
+        new BindableList<int>(Enumerable.Range(1, count)),
+        static number => number,
+        static number => new TextBlock(() => $"{number.Value:N0}"))
+    {
+        Name = "Numbers",
+        RowHeight = 28,
+        ItemText = static number => number.ToString(CultureInfo.InvariantCulture),
+    };
+}

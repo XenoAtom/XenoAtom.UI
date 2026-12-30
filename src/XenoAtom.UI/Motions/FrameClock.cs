@@ -27,6 +27,13 @@ internal sealed class FrameClock(Application application)
         return _seconds.Value;
     }
 
+    /// <summary>Lets the current run go again in the next frame, also when the user wants less motion: for what follows a scroll of the hand.</summary>
+    public void Follow()
+    {
+        _isWanted = true;
+        _ = _seconds.Value;
+    }
+
     /// <summary>Called at the end of a turn.</summary>
     public void Update()
     {

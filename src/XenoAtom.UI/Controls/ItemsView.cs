@@ -1,0 +1,636 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>
+/// What all lists have in common: rows only for the items that can be seen, a current item to which the keys go, and items that are selected. <see cref="ListView{T, TKey}"/> shows
+/// any visual for an item.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The list has the keyboard itself, and its current row shows where the keys go. Controls in this row can be reached with Tab. A row that somebody has used, for example by writing
+/// in a field, is never given to another item.
+/// </para>
+/// <para>In a panel it takes the room that is left. Without a limit, such as in a scroll viewer, it is as high as its first ten rows.</para>
+/// </remarks>
+public abstract partial class ItemsView : Control, IItemList
+{
+    // How many rows it wants to show without a reason for more.
+    private const int NaturalRows = 10;
+
+    private readonly ItemRows _rows;
+    private readonly TypeToFind _typed = new();
+
+    // Where a selection with Shift begins, or -1.
+    private int _rangeStart = -1;
+
+    private Visual? _lastFocused;
+
+    // The item on which a press has begun with a finger, or -1. It is selected when the finger goes up, because it can scroll too.
+    private int _touched = -1;
+
+    private protected ItemsView()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+        _rows = new ItemRows(this);
+        ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true };
+        AddChild(ScrollPart);
+        EmptyPart = new If(() => ItemCount == 0 && EmptyContent is not null, () => EmptyContent!());
+        AddChild(EmptyPart);
+    }
+
+    /// <summary>Called when a person or a program has selected other items. A change that the app makes itself does not call it.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? SelectionChanged;
+
+    /// <summary>Gets or sets how many items can be selected. By default one.</summary>
+    [Bindable]
+    public partial SelectionMode SelectionMode { get; set; } = SelectionMode.One;
+
+    /// <summary>
+    /// Gets or sets the height of all rows, or <see cref="double.NaN"/>, the default, when each row is as high as its content. With a height, a row is never measured before it
+    /// is seen, so the scroll bar is exact.
+    /// </summary>
+    [Bindable, DefaultValue(double.NaN)]
+    public partial double RowHeight { get; set; } = double.NaN;
+
+    /// <summary>
+    /// Gets or sets how the rows that can be seen go to another place when a few items come, go or move. By default an eighth. After many changes at once, and while the list is scrolled,
+    /// they are there at once.
+    /// </summary>
+    [Bindable]
+    public partial Motion RowMotion { get; set; } = Motion.Eighth;
+
+    /// <summary>
+    /// Gets or sets what makes the visual that the list shows while it has no items, or <see langword="null"/>. It says what belongs here, and has the action that brings it.
+    /// </summary>
+    [Bindable]
+    public partial Func<Visual>? EmptyContent { get; set; }
+
+    /// <summary>Gets the index of the item to which the keys have gone, or -1.</summary>
+    [Bindable]
+    public partial int CurrentIndex { get; private set; } = -1;
+
+    /// <summary>Gets the number of items that the list shows, also of those without a row.</summary>
+    [Bindable]
+    public partial int ItemCount { get; private set; }
+
+    /// <summary>Gets what scrolls the rows. A renderer gives it its place.</summary>
+    public ScrollViewer ScrollPart { get; }
+
+    /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
+    public Visual EmptyPart { get; }
+
+    /// <summary>Gets whether the list has the keyboard, or something in it.</summary>
+    [Bindable]
+    internal partial bool HasKeyboard { get; private set; }
+
+    /// <summary>Gets the row of the current item.</summary>
+    [Bindable]
+    private partial ItemRow? CurrentRow { get; set; }
+
+    internal ItemRows Rows => _rows;
+
+    /// <inheritdoc/>
+    protected internal override bool IsPointerTarget => true;
+
+    /// <inheritdoc/>
+    protected internal override bool IsFocusable => true;
+
+    /// <inheritdoc/>
+    protected override int FadingStates => 0;
+
+    CultureInfo IItemList.Language => UIStrings.Of(this).Language;
+
+    /// <summary>Makes an item the current one, and scrolls to it. It is not selected by this.</summary>
+    /// <param name="index">The index.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in the list.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void GoTo(int index)
+    {
+        VerifyAccess();
+        Sync();
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)ItemCount, nameof(index));
+        SetCurrent(index, Motion.None);
+    }
+
+    /// <summary>Scrolls as little as necessary to show an item. The current item stays the same.</summary>
+    /// <param name="index">The index.</param>
+    /// <param name="motion">How long it takes. A long way is always made at once.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in the list.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ScrollTo(int index, Motion motion)
+    {
+        VerifyAccess();
+        Sync();
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)ItemCount, nameof(index));
+        _rows.GoTo(index, motion);
+    }
+
+    /// <summary>For a renderer: measures the rows.</summary>
+    /// <param name="context">The context of <see cref="Rendering.ControlRenderer{TControl}.Measure"/>.</param>
+    /// <param name="padding">The space around all rows. It scrolls with them.</param>
+    /// <returns>The size.</returns>
+    public SizeHints MeasureContent(Rendering.MeasureContext context, InsetsF64 padding)
+    {
+        _rows.Padding = padding;
+        var hints = context.Measure(ScrollPart, context.Constraints);
+        var height = hints.Natural.Height;
+        if (_rows.Count > NaturalRows)
+        {
+            height = Math.Min(height, context.RoundUp(new SizeF64(0, _rows.GetPlace(NaturalRows).Top + padding.Bottom)).Height);
+        }
+
+        return hints with { Natural = new SizeF64(hints.Natural.Width, height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
+    }
+
+    bool IItemList.CanUse(int index) => CanUse(index);
+
+    string IItemList.GetText(int index) => GetItemText(index) ?? "";
+
+    /// <summary>Takes the changes of the items. A run that calls this runs again after the next one.</summary>
+    internal abstract void SyncItems();
+
+    /// <summary>Makes a row for an item, with a visual in it.</summary>
+    internal abstract ItemRow CreateRow(int index);
+
+    /// <summary>Lets a row show another item. When it fails, the row can show anything.</summary>
+    internal abstract void SetItem(ItemRow row, int index);
+
+    /// <summary>Gets the text by which somebody finds an item.</summary>
+    private protected abstract string? GetItemText(int index);
+
+    /// <summary>Gets whether an item can be the current one.</summary>
+    private protected virtual bool CanUse(int index) => true;
+
+    private protected abstract bool IsItemSelected(int index);
+
+    /// <summary>Selects one item and no other one.</summary>
+    private protected abstract void SelectOnly(int index);
+
+    /// <summary>Selects an item that is not selected, or the other way around.</summary>
+    private protected abstract void Toggle(int index);
+
+    /// <summary>Selects all items between two.</summary>
+    /// <param name="from">One of them.</param>
+    /// <param name="to">The other one, which can be before it.</param>
+    /// <param name="keepsOthers">Whether the items that are selected already stay so.</param>
+    private protected abstract void SelectRange(int from, int to, bool keepsOthers);
+
+    private protected abstract void SelectAll();
+
+    /// <summary>Tells the app that somebody wants to use an item.</summary>
+    private protected abstract void Activate(int index);
+
+    /// <summary>Called when another item is the current one.</summary>
+    private protected virtual void OnCurrentChanged()
+    {
+    }
+
+    /// <summary>Takes one change of the items, in the order in which they have happened.</summary>
+    private protected void ApplyChange(in ListChange change)
+    {
+        ItemCount = Bind.ItemCount.Peek() + change.Kind switch
+        {
+            ListChangeKind.Insert => change.Count,
+            ListChangeKind.Remove => -change.Count,
+            _ => 0,
+        };
+        _rows.Apply(change);
+        if (change.Kind == ListChangeKind.Replace)
+        {
+            return;
+        }
+
+        _touched = ItemRows.MoveIndex(_touched, change);
+        _rangeStart = ItemRows.MoveIndex(_rangeStart, change);
+        var current = Bind.CurrentIndex.Peek();
+        if (current >= 0)
+        {
+            var next = ItemRows.MoveIndex(current, change);
+
+            // After an item that has gone comes the next one, or the last one.
+            CurrentIndex = next >= 0 ? next : FindUsable(Math.Min(change.Index, ItemCount - 1));
+            if (next < 0)
+            {
+                OnCurrentChanged();
+            }
+        }
+    }
+
+    /// <summary>All items can be other ones.</summary>
+    /// <param name="count">The number of items.</param>
+    /// <param name="current">The index of the current item now, or -1 when it has gone.</param>
+    /// <param name="rangeStart">The same for the item at which a selection with Shift begins.</param>
+    private protected void ResetItems(int count, int current, int rangeStart)
+    {
+        var old = Bind.CurrentIndex.Peek();
+        (int Index, double Top)? anchor = null;
+        if (old >= 0 && current >= 0 && ScrollPart.Scroller is { } scroller && old < _rows.Count)
+        {
+            // Who works with a row that can be seen finds it at the same place.
+            var ((top, height), offset) = (_rows.GetPlace(old), scroller.GetOffsetOnWay().Y);
+            if (top + height > offset && top < offset + ScrollPart.Bind.Viewport.Peek().Height)
+            {
+                anchor = (current, top);
+            }
+        }
+
+        ItemCount = count;
+        (_touched, _rangeStart) = (-1, rangeStart);
+        _rows.Reset(count, anchor);
+        CurrentIndex = old < 0 ? -1 : current >= 0 ? current : FindUsable(Math.Min(old, count - 1));
+        if (current < 0 && old >= 0)
+        {
+            OnCurrentChanged();
+        }
+    }
+
+    /// <summary>Makes an item the current one without scrolling to it.</summary>
+    private protected void SetCurrentIndex(int index)
+    {
+        CurrentIndex = index;
+        OnCurrentChanged();
+    }
+
+    private protected int RangeStart => _rangeStart;
+
+    /// <inheritdoc/>
+    protected override void OnDetached() => _lastFocused = null;
+
+    /// <summary>Goes to the row in which somebody works. The keys go on from there.</summary>
+    internal void FollowFocus()
+    {
+        // The visual with the keyboard is in the list, or in a menu of it.
+        var focused = Window!.FocusedVisual;
+        HasKeyboard = focused is not null && IsSelfOrAround(focused);
+        if (!ReferenceEquals(focused, _lastFocused))
+        {
+            _lastFocused = focused;
+            if (Bind.HasKeyboard.Peek() && FindRow(focused)?.Bind.Index.Peek() is >= 0 and var index)
+            {
+                SetCurrent(index, motion: null);
+            }
+        }
+    }
+
+    /// <summary>Called when each item that can be seen has its row.</summary>
+    internal void UpdateRows()
+    {
+
+        var current = CurrentIndex;
+        foreach (var row in _rows.Rows)
+        {
+            var index = row.Bind.Index.Peek();
+            row.IsCurrent = index == current;
+            row.IsSelected = SelectionMode != SelectionMode.None && IsItemSelected(index);
+        }
+
+        CurrentRow = current >= 0 ? _rows.Find(current) : null;
+    }
+
+    /// <summary>Gets whether Tab goes to the controls in a visual of this list. It does in the current row, and in one that has the keyboard already.</summary>
+    internal bool TakesTab(ItemRow row) => row.Bind.Index.Peek() == Bind.CurrentIndex.Peek();
+
+    internal bool SelectByTool(int index)
+    {
+        if (SelectionMode == SelectionMode.None || (uint)index >= (uint)ItemCount || !CanUse(index))
+        {
+            return false;
+        }
+
+        _rangeStart = index;
+        SetCurrent(index, Motion.None);
+        SelectOnly(index);
+        return true;
+    }
+
+    internal bool ActivateByTool(int index)
+    {
+        if ((uint)index >= (uint)ItemCount || !CanUse(index))
+        {
+            return false;
+        }
+
+        SetCurrent(index, Motion.None);
+        Activate(index);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.List;
+        semantics.ItemCount = ItemCount;
+        semantics.ActiveItem = CurrentRow;
+        if (ItemCount > 0)
+        {
+            semantics.Actions |= SemanticActions.GoToItem;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        if (request.Action != SemanticActions.GoToItem)
+        {
+            return base.OnAction(request);
+        }
+
+        Sync();
+        if (!int.TryParse(request.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= ItemCount || !CanUse(index))
+        {
+            return false;
+        }
+
+        SetCurrent(index, Motion.None);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override TextInputRequest? GetTextInput() => _typed.GetRequest(this);
+
+    /// <inheritdoc/>
+    protected internal override void OnTextInput(in TextInputEvent e)
+    {
+        Sync();
+        Go(_typed.OnText(e, this, Bind.CurrentIndex.Peek()), KeyModifiers.None);
+    }
+
+    /// <inheritdoc/>
+    internal override void OnFocusGot()
+    {
+        _typed.Start(Window!);
+        Sync();
+        if (ItemCount > 0 && Window!.IsFocusVisible)
+        {
+            // Who comes with the keyboard sees where the keys go: to the row where they were, or to the first one in view.
+            var current = Bind.CurrentIndex.Peek();
+            SetCurrent(current >= 0 ? current : FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), Motion.Eighth);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e)
+    {
+        Sync();
+        var index = FindRow(e.Source)?.Bind.Index.Peek() ?? -1;
+        if (index < 0 || !CanUse(index))
+        {
+            return;
+        }
+
+        if (e.Button == PointerButton.Right)
+        {
+            // The menu is about what is selected, or about the row that was pressed.
+            if (SelectionMode != SelectionMode.None && !IsSelectedNow(index))
+            {
+                SelectOnly(index);
+                _rangeStart = index;
+            }
+
+            SetCurrent(index, motion: null);
+            return;
+        }
+
+        if (e.Button != PointerButton.Left)
+        {
+            return;
+        }
+
+        e.IsHandled = true;
+        if (e.Kind == PointerKind.Touch)
+        {
+            _touched = index;
+            return;
+        }
+
+        Press(index, e.Modifiers, e.ClickCount);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerReleased(ref PointerEvent e)
+    {
+        var index = _touched;
+        _touched = -1;
+        if (index >= 0 && e.Button == PointerButton.Left && e.IsInside && !e.IsDragging)
+        {
+            Sync();
+            e.IsHandled = true;
+            Press(index, e.Modifiers, e.ClickCount);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerCanceled() => _touched = -1;
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        Sync();
+        var (current, modifiers) = (Bind.CurrentIndex.Peek(), e.Modifiers);
+        if ((modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0 && FindWithKey(current, e.Key) is >= 0 and var next)
+        {
+            e.IsHandled = true;
+            Go(next, modifiers);
+            return;
+        }
+
+        if (!IsFocused)
+        {
+            // A control in a row leaves only the ways to other rows to the list. A letter that it writes finds no item.
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.A when modifiers == PrimaryKey && SelectionMode == SelectionMode.Several:
+                e.IsHandled = true;
+                SelectAll();
+                break;
+            case Key.Enter when modifiers == KeyModifiers.None && current >= 0 && HasActivation:
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    Activate(current);
+                }
+
+                break;
+            case Key.Space when !_typed.IsTyping(e.Time) && current >= 0 && SelectionMode != SelectionMode.None && (modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0:
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    PressSpace(current, modifiers);
+                }
+
+                break;
+            case Key.Tab or Key.Escape or Key.Enter or Key.Menu:
+                break;
+            default:
+                if (TypeToFind.CanWrite(modifiers, Window!) && e.Key is not (>= Key.F1 and <= Key.F24))
+                {
+                    Go(_typed.OnKey(ref e, Window!, this, current), KeyModifiers.None);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
+    private protected abstract bool HasActivation { get; }
+
+    private KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+
+    /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
+    private void Sync()
+    {
+        using var untracked = Run.Untracked();
+        SyncItems();
+    }
+
+    private bool IsSelectedNow(int index)
+    {
+        using var untracked = Run.Untracked();
+        return IsItemSelected(index);
+    }
+
+    private ItemRow? FindRow(Visual? visual)
+    {
+        for (; visual is not null && !ReferenceEquals(visual, this); visual = visual.PlaceParent)
+        {
+            if (visual is ItemRow row && ReferenceEquals(row.Owner, this))
+            {
+                return row;
+            }
+        }
+
+        return null;
+    }
+
+    private int FindWithKey(int current, Key key)
+    {
+        // A page is as long as the rows at this place are high. One of them stays in view.
+        var page = 1;
+        if (key is Key.PageDown or Key.PageUp && ItemCount > 0)
+        {
+            var (from, viewport) = (Math.Max(current, 0), ScrollPart.Bind.Viewport.Peek().Height);
+            var (top, height) = _rows.GetPlace(from);
+            page = Math.Abs(_rows.FindIndex(key == Key.PageDown ? top + viewport - height : top + height - viewport) - from);
+        }
+
+        return ItemWay.Find(this, current, key, page);
+    }
+
+    private int FindUsable(int index)
+    {
+        if (index < 0)
+        {
+            return -1;
+        }
+
+        var found = ItemWay.Find(this, index, 1);
+        return found >= 0 ? found : ItemWay.Find(this, index, -1);
+    }
+
+    /// <summary>Goes to an item with a key.</summary>
+    private void Go(int index, KeyModifiers modifiers)
+    {
+        if (index < 0)
+        {
+            return;
+        }
+
+        var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
+        if (!IsFocused)
+        {
+            // The key comes from a control in a row, and the row is another one now.
+            Focus();
+        }
+
+        SetCurrent(index, Motion.Eighth);
+        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        {
+            _rangeStart = from >= 0 ? from : index;
+            SelectRange(_rangeStart, index, keepsOthers: (modifiers & PrimaryKey) != 0);
+        }
+        else if (SelectionMode != SelectionMode.None && (modifiers & PrimaryKey) == 0)
+        {
+            _rangeStart = index;
+            SelectOnly(index);
+        }
+    }
+
+    private void Press(int index, KeyModifiers modifiers, int clicks)
+    {
+        var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
+        SetCurrent(index, Motion.Eighth);
+        var isPrimary = (modifiers & PrimaryKey) != 0;
+        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        {
+            _rangeStart = from >= 0 ? from : index;
+            SelectRange(_rangeStart, index, isPrimary);
+        }
+        else if (SelectionMode != SelectionMode.None)
+        {
+            _rangeStart = index;
+            if (isPrimary && (SelectionMode == SelectionMode.Several || IsSelectedNow(index)))
+            {
+                Toggle(index);
+            }
+            else
+            {
+                SelectOnly(index);
+            }
+        }
+
+        if (clicks == 2 && modifiers == KeyModifiers.None)
+        {
+            Activate(index);
+        }
+    }
+
+    private void PressSpace(int index, KeyModifiers modifiers)
+    {
+        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        {
+            _rangeStart = _rangeStart >= 0 ? _rangeStart : index;
+            SelectRange(_rangeStart, index, keepsOthers: true);
+            return;
+        }
+
+        _rangeStart = index;
+        if (SelectionMode == SelectionMode.Several || modifiers != KeyModifiers.None)
+        {
+            Toggle(index);
+        }
+        else
+        {
+            SelectOnly(index);
+        }
+    }
+
+    /// <summary>Makes an item the current one.</summary>
+    /// <param name="index">The index.</param>
+    /// <param name="motion">How the list scrolls to it, or <see langword="null"/> when it stays where it is.</param>
+    private void SetCurrent(int index, Motion? motion)
+    {
+        if (Bind.CurrentIndex.Peek() != index)
+        {
+            CurrentIndex = index;
+            OnCurrentChanged();
+        }
+
+        if (index >= 0 && motion is { } way)
+        {
+            _rows.GoTo(index, way);
+        }
+    }
+}

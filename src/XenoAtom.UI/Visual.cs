@@ -612,6 +612,54 @@ public abstract partial class Visual : DispatcherObject
         _isLeaving = false;
     }
 
+    /// <summary>
+    /// Lets this visual and all in it begin anew for another item: nobody has seen it, and it has another number, so that what somebody still wants from it for the item before is refused.
+    /// </summary>
+    internal void Renew()
+    {
+        var window = Window!;
+        window.Application?.OnLeaving(this);
+        window.Renew(this);
+        NodeVersion++;
+        Number = window.Application!.TakeNumber();
+        Scroller?.Renew();
+        Group?.Invalidate();
+        foreach (var child in UntrackedChildren)
+        {
+            child.Renew();
+        }
+    }
+
+    /// <summary>
+    /// Called when a person or a program does something with this visual or with one in it: it gets the keyboard or a press, is scrolled, or an action comes from a screen reader. A row hears
+    /// this way that it knows something of its item.
+    /// </summary>
+    /// <param name="source">The visual that is used.</param>
+    private protected virtual void OnUsed(Visual source)
+    {
+    }
+
+    /// <summary>Tells this visual and those around it that somebody uses it.</summary>
+    internal void MarkUsed()
+    {
+        for (var visual = this; visual is not null; visual = visual.Parent)
+        {
+            visual.OnUsed(this);
+        }
+    }
+
+    /// <summary>Brings the visuals in this one into another order. All of them stay.</summary>
+    /// <param name="children">The same visuals.</param>
+    private protected void ReorderChildren(ReadOnlySpan<Visual> children)
+    {
+        System.Diagnostics.Debug.Assert(children.Length == _children.Count, "The same visuals.");
+        if (!children.SequenceEqual(UntrackedChildren))
+        {
+            ChildrenVersion = ++_version;
+            children.CopyTo(_children.AsSpan());
+        }
+    }
+
     /// <summary>For a structure and a control: decides from now on what is in it.</summary>
     internal virtual void StartBuild(Window window)
     {

@@ -34,6 +34,11 @@ public struct Semantics
     /// <summary>Gets or sets how many items it has, also those without a visual, or <see langword="null"/> when it is not a list.</summary>
     public int? ItemCount { get; set; }
 
+    /// <summary>
+    /// Gets or sets the row to which the keys have gone in a list that has the keyboard itself, or <see langword="null"/>. A screen reader tells it as if it had the keyboard.
+    /// </summary>
+    public Visual? ActiveItem { get; set; }
+
     /// <summary>Gets or sets what helps to use it, or <see langword="null"/>.</summary>
     public string? Help { get; set; }
 

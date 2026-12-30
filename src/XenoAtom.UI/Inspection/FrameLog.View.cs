@@ -24,6 +24,9 @@ partial class FrameLog
         public TimeSpan Time { get; init; }
         public bool IsMoving { get; init; }
 
+        // Whether a list was scrolled to where it had no rows yet.
+        public bool MissesRows { get; init; }
+
         // Whether nobody could see the window before it.
         public bool IsAfterPause { get; init; }
 
@@ -137,6 +140,17 @@ partial class FrameLog
             return missed;
         }
 
+        private static int CountWithoutRows(ReadOnlySpan<FrameEntry> frames)
+        {
+            var count = 0;
+            foreach (ref readonly var frame in frames)
+            {
+                count += frame is { MissesRows: true, IsShown: true } ? 1 : 0;
+            }
+
+            return count;
+        }
+
         private static long? GetNextView(ReadOnlySpan<FrameEntry> frames, long after)
         {
             long? next = null;
@@ -169,6 +183,7 @@ partial class FrameLog
             private ulong _framesOfOverlay;
             private TimeSpan _time;
             private bool _isMoving;
+            private bool _missesRows;
 
             // Whether nobody has seen the window since the last frame, and before the one that is drawn.
             private bool _isAfterPause;
@@ -200,11 +215,11 @@ partial class FrameLog
                 _drawStart = _clock.GetTimestamp();
             }
 
-            public override void BeginPresent(long frame, TimeSpan time, bool isMoving)
+            public override void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows)
             {
                 var passed = frame - _frame;
                 _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
-                (_frame, _time, _isMoving) = (frame, time, isMoving);
+                (_frame, _time, _isMoving, _missesRows) = (frame, time, isMoving, missesRows);
                 _presentStart = _clock.GetTimestamp();
             }
 
@@ -220,6 +235,7 @@ partial class FrameLog
                         Frame = GetKey(_frame),
                         Time = _time,
                         IsMoving = _isMoving,
+                        MissesRows = _missesRows,
                         IsAfterPause = _startsAfterPause,
                         IsFirstOfScene = _scene != _shownScene,
                         KnowsDrawing = _meter is not null,
