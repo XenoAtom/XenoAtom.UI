@@ -46,6 +46,16 @@ The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All GPU tests of Xe
 
 These are the middle and the best of 20 starts on an Apple M4 Pro with macOS 27.3, while other programs used the computer. The app was built with NativeAOT. macOS checks a new program once more before its very first start, which is not in the numbers. KosmicKrisp needs more than 100 ms only to be loaded. It also compiles more slowly, and `pipelines.vulkan` saves this for later starts.
 
+MoltenVK does not tell which frame an image still holds. So each frame is drawn completely there, and with KosmicKrisp only what has changed. This costs the GPU some time, and the CPU next to nothing:
+
+| `Gallery`, time of the GPU for a frame, median | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
+| :--- | ---: | ---: |
+| A slider that is dragged, 1,800 × 1,200 pixels | 0.53 ms | 0.18 ms |
+| A slider that is dragged, 3,400 × 1,946 pixels | 1.23 ms | 0.18 ms |
+| A progress bar without a value, 3,400 × 1,946 pixels | 1.17 ms | 0.14 ms |
+
+This is the same computer, with a display that was asleep.
+
 ## Windows
 
 ```sh

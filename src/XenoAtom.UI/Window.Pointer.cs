@@ -181,7 +181,12 @@ public partial class Window
         }
 
         _pressInput = input;
-        _holding ??= new UITimer(PointerPress.LongTime, () => Hold(_pressNumber));
+        _holding ??= new UITimer(PointerPress.LongTime, () =>
+        {
+            // A move can still wait for the next frame, and then the button is not down at the same place.
+            var number = _pressNumber;
+            View?.PostAfterMove(() => Hold(number));
+        });
         _holding.Start();
 
         static bool HasListener(Visual source)

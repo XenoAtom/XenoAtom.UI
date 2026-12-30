@@ -63,9 +63,9 @@ public readonly record struct InputEvent
     /// <summary>Gets this move in the place of the one before it.</summary>
     internal InputEvent Replace(in InputEvent last) => this with { FirstTime = last.FirstTime ?? last.Time };
 
-    /// <summary>Gets whether this move makes the one before it useless.</summary>
+    /// <summary>Gets whether this move makes the one before it useless. Each point of a pen counts, because it can draw, and each move of a test or a tool.</summary>
     internal bool Replaces(in InputEvent last)
         => Kind == InputEventKind.PointerMoved && last.Kind == InputEventKind.PointerMoved
-            && PointerId == last.PointerId && PointerKind == last.PointerKind && HeldButtons == last.HeldButtons
-            && Modifiers == last.Modifiers && IsFromProgram == last.IsFromProgram;
+            && PointerId == last.PointerId && PointerKind == last.PointerKind && PointerKind != PointerKind.Pen && HeldButtons == last.HeldButtons
+            && Modifiers == last.Modifiers && !IsFromProgram && !last.IsFromProgram;
 }

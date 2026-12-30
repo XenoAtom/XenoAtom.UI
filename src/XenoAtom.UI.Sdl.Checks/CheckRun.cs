@@ -28,7 +28,7 @@ internal sealed class CheckRun
 {
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(10);
 
-    // Vulkan by software compiles its shaders for the first frame, which takes many seconds on a busy computer.
+    // Vulkan by software compiles when something is drawn for the first time, which takes many seconds on a busy computer.
     private static readonly TimeSpan s_firstFramePatience = TimeSpan.FromSeconds(60);
 
     private readonly CheckOptions _options;
@@ -98,6 +98,9 @@ internal sealed class CheckRun
 
     /// <summary>Waits until something is true, and fails when this takes too long.</summary>
     public Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "") => Until(condition, s_patience, text);
+
+    /// <summary>Waits as <see cref="Until(Func{bool}, string)"/> for something that is drawn for the first time. Vulkan by software compiles for it.</summary>
+    public Task UntilFirstDrawn(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "") => Until(condition, s_firstFramePatience, text);
 
     private static async Task Until(Func<bool> condition, TimeSpan patience, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "")
     {

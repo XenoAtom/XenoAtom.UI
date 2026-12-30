@@ -45,7 +45,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // The connection with the screen readers, when the application wants one.
     private readonly IScreenReaderWindow? _screenReader;
 
-    private FramePace _pace;
+    private readonly FramePace _pace = new();
+
+    // The last frames, by their number in the surface: what the display shows comes later.
+    private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
 
     // When somebody has asked for a frame that has not come yet.
     private TimeSpan? _frameRequest;
@@ -287,7 +290,16 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Tells that it is time for a frame, when it is.</summary>
     public void TellFrameDue()
     {
-        if (FrameDueAt is not { } due || _platform.Now is var now && due > now)
+        if (FrameDueAt is not { } due || due > Now)
+        {
+            return;
+        }
+
+        // It can say that a frame still waits.
+        ReadShown();
+        var now = Now;
+        due = FrameDueAt.Value;
+        if (due > now)
         {
             return;
         }
@@ -339,7 +351,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
         var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
         if (_surface.FrameCount != presented)
         {
-            _pace.OnPresented(Now);
+            var now = Now;
+            _pace.OnPresented(now, _surface.LastWait);
+            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
+        }
+        else if (result != PresentResult.Later)
+        {
+            _pace.EndLate();
         }
 
         if (result == PresentResult.Shown)
@@ -352,6 +370,20 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         return result;
+    }
+
+    /// <summary>Reads which frames the display has shown, where the driver tells it.</summary>
+    private void ReadShown()
+    {
+        while (_surface.TryReadShown(out var number, out var age))
+        {
+            if (number > 0 && _presented[number % _presented.Length] is var frame && frame.Frame == number)
+            {
+                var now = Now;
+                _pace.OnShown(frame.Time, now - age, now);
+                Sink.FrameShown(frame.Id, new FrameTiming(now - age, _pace.Interval));
+            }
+        }
     }
 
     private PresentResult PresentNext(in WindowFrame frame)
@@ -417,14 +449,14 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
                 break;
             case SDL.EventType.WindowEnterFullscreen or SDL.EventType.WindowLeaveFullscreen:
-                if (_hitTest is not null && SDL.GetCurrentVideoDriver() == "cocoa" && e.Type == SDL.EventType.WindowLeaveFullscreen)
+                if (_hitTest is not null && _platform.IsCocoa && e.Type == SDL.EventType.WindowLeaveFullscreen)
                 {
                     // SDL gives the window its own style again.
                     ApplyMacFrame();
                 }
 
-                // SDL asks for the plain corners of a whole display, and then for those that Windows chooses.
-                _windowsFrame?.AskForEdges();
+                // SDL has asked for the corners of its own, and does not know the shadow.
+                _windowsFrame?.AskForEdges(isFullScreen: e.Type == SDL.EventType.WindowEnterFullscreen);
                 UpdateMetrics();
                 break;
             case SDL.EventType.WindowHitTest:
@@ -543,6 +575,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if ((state & WindowState.Hidden) != 0)
         {
             _frameRequest = null;
+            _pace.EndLate();
         }
 
         Sink.StateChanged(state);
@@ -586,8 +619,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
         var scale = 1 / UnitsPerPoint;
         // SDL refuses a minimum above the last maximum.
         SDL.SetWindowMaximumSize(_handle, 0, 0);
-        SDL.SetWindowMinimumSize(_handle, Convert(request.MinSize.Width), Convert(request.MinSize.Height));
-        SDL.SetWindowMaximumSize(_handle, Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
+        var least = GetLeastSize(request);
+        SDL.SetWindowMinimumSize(_handle, Convert(least.Width), Convert(least.Height));
+        var (width, height) = (Convert(request.MaxSize.Width), Convert(request.MaxSize.Height));
+        if (width > 0 || height > 0)
+        {
+            // On Windows SDL forgets the limit of one side when the other one has none, and X11 takes 0 for a limit.
+            const int NoLimit = ushort.MaxValue;
+            SDL.SetWindowMaximumSize(_handle, width > 0 ? width : NoLimit, height > 0 ? height : NoLimit);
+        }
+
+        _windowsFrame?.UpdateStyle();
 
         int Convert(double length) => length > 0 ? (int)Math.Min(Math.Round(length * scale), int.MaxValue) : 0;
     }
@@ -674,7 +716,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
         return Math.Abs(wanted.Width - points.Width) > 1 || Math.Abs(wanted.Height - points.Height) > 1 ? wanted : null;
     }
 
-    private WindowMetrics GetMetrics()
+    /// <summary>Reads the size and what belongs to it. Each frame does it, so it allocates nothing.</summary>
+    internal WindowMetrics GetMetrics()
     {
         SdlException.Check(SDL.GetWindowSizeInPixels(_handle, out var width, out var height));
         var scale = Scale;

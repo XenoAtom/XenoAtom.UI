@@ -59,6 +59,29 @@ public sealed class AnswerTests
     }
 
     [TestMethod]
+    public void AnInputThatWasHandledBefore_DoesNotWaitForOtherWork()
+    {
+        using var app = new Shown();
+        app.Area.IsDeaf = true;
+        app.Type();
+        Assert.IsTrue(app.Entered.Wait(s_timeout));
+        app.CanGoOn.Release();
+        app.UntilAtRest();
+        using var isWorking = new ManualResetEventSlim();
+        using var canEnd = new ManualResetEventSlim();
+        app.Post(() =>
+        {
+            isWorking.Set();
+            canEnd.Wait(s_timeout);
+        });
+        Assert.IsTrue(isWorking.Wait(s_timeout));
+        app.Screen.Sink.Exposed();
+        app.Waiting = isReady => Assert.IsTrue(isReady());
+        app.Windows.Turn();
+        canEnd.Set();
+    }
+
+    [TestMethod]
     public void AnAppThatIsTooSlow_IsNotAskedAgainForAWhile()
     {
         using var app = new Shown();
@@ -120,6 +143,12 @@ public sealed class AnswerTests
         public SemaphoreSlim Entered { get; } = new(0);
 
         public SemaphoreSlim CanGoOn { get; } = new(0);
+
+        /// <summary>Runs something on the UI thread that has nothing to do with an input.</summary>
+        public void Post(Action action) => _ui.Post(action);
+
+        /// <summary>Waits until the UI thread has done all, without a turn of the window thread.</summary>
+        public void UntilAtRest() => Assert.IsTrue(SpinWait.SpinUntil(() => !_ui.IsBusy, s_timeout));
 
         public void Type() => Screen.Sink.Input(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.A });
 

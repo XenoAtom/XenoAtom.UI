@@ -30,21 +30,23 @@ public sealed class NativeSettingsTests
                 var window = new Window("Settings") { Width = 100, Height = 100 };
                 first = application.Theme;
 
-                // It comes from another thread, as the answer of a desktop does.
+                // It comes from another thread, as the answer of a desktop does, and after the first layout.
                 settings.Now = new SystemSettings { HasReducedMotion = true };
                 var changer = new Thread(() => settings.Changed!());
-                var watch = new Computed<bool>(() => application.HasReducedMotion);
                 window.Content = new Controls.TextBlock(() =>
                 {
-                    if (watch.Value)
+                    if (application.TracksReducedMotion)
                     {
                         second = application.Theme;
                         application.Dispatcher.Post(window.Close);
                     }
+                    else if (changer.ThreadState == ThreadState.Unstarted)
+                    {
+                        changer.Start();
+                    }
 
                     return "";
                 });
-                changer.Start();
                 return window;
             });
 

@@ -110,7 +110,7 @@ public sealed class SdlInputTests
     public void PressOnTheTitle_EndsAtOnce()
     {
         using var window = new RecordedWindow();
-        ((SdlWindow)window.Window).PressTitle(30, 10);
+        ((SdlWindow)window.Window).PressTitle(TimeSpan.FromSeconds(1), 30, 10);
         var inputs = window.Take();
         Assert.HasCount(2, inputs);
         Assert.AreEqual((InputEventKind.PointerPressed, PointerButton.Left, new PointF64(30, 10)), (inputs[0].Kind, inputs[0].Button, inputs[0].Position));
@@ -493,7 +493,7 @@ public sealed class SdlInputTests
             Platform = Desktop.Software;
             Platform.Start(this);
             Window = Platform.Create(new WindowRequest { Title = "Test", Size = new SizeF64(200, 100) }, Sink);
-            Handle = SDL.GetWindows(out _)!.Single();
+            Handle = ((SdlWindow)Window).NativeWindow;
             Id = SDL.GetWindowID(Handle);
             Take();
         }

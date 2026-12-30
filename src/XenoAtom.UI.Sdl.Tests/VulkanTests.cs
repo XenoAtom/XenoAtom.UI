@@ -233,13 +233,15 @@ public sealed partial class VulkanTests
         private readonly VulkanPresenter _presenter;
         private readonly PictureRecorder _picture = new();
 
-        public FakeWindow(VulkanGraphics graphics) => _presenter = new VulkanPresenter(graphics, (device, _) =>
+        public FakeWindow(VulkanGraphics graphics, Display? display = null) => _presenter = new VulkanPresenter(graphics, (device, _) =>
         {
             Created++;
-            return Swapchain = new FakeSwapchain(device) { PresentError = ErrorOfNew, AcquireStatus = StatusOfNew };
+            return Swapchain = new FakeSwapchain(device) { PresentError = ErrorOfNew, AcquireStatus = StatusOfNew, Retiring = display is null ? null : display.EndWaits };
         })
         {
             IsWindowInUse = static swapchain => ((FakeSwapchain)swapchain).KeepsWindow,
+            GetWaitable = swapchain => display?.Ask((ulong)((FakeSwapchain)swapchain).Presents),
+            WaitForShown = (_, id) => display!.Wait(id),
         };
 
         public Color Color { get; set; } = Color.Parse("#0000ff");
@@ -258,11 +260,12 @@ public sealed partial class VulkanTests
 
         public long FrameId { get; private set; }
 
-        public PresentResult Present(bool wantsShown = false)
+        public PresentResult Present(bool wantsShown = false, int size = 16)
         {
+            var metrics = size == 16 ? s_metrics : new WindowMetrics(new SizeF64(size, size), new Size32(size, size), 1);
             _picture.Clear();
             _picture.FillRect(new RectF64(0, 0, 8, 8), Color);
-            return _presenter.Present(new WindowFrame { Picture = _picture, Metrics = s_metrics, FrameId = ++FrameId, WantsShown = wantsShown }, s_metrics);
+            return _presenter.Present(new WindowFrame { Picture = _picture, Metrics = metrics, FrameId = ++FrameId, WantsShown = wantsShown }, metrics);
         }
 
         public void Dispose() => _presenter.Dispose();
@@ -281,6 +284,9 @@ public sealed partial class VulkanTests
 
         /// <summary>What happens after a frame was compared with the one before, and before it is drawn.</summary>
         public Action? Acquiring { get; set; }
+
+        /// <summary>What happens before the images are replaced or gone.</summary>
+        public Action? Retiring { get; set; }
 
         /// <summary>Gets or sets what gets a copy of each frame, so that a test can read it.</summary>
         public Texture? Copy { get; set; }
@@ -321,14 +327,13 @@ public sealed partial class VulkanTests
 
         protected override void ResizeCore(uint width, uint height)
         {
+            Retiring?.Invoke();
             LastSubmission.Wait();
             var texture = Device.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, PixelFormat.R8_G8_B8_A8_UNorm_SRgb, TextureUsage.RenderTarget | TextureUsage.TransferSource));
             Device.Flush().Wait();
             SetImages([new SwapchainImage(texture)], PixelFormat.R32_Float, null);
         }
 
-        protected override void DisposeCore()
-        {
-        }
+        protected override void DisposeCore() => Retiring?.Invoke();
     }
 }
