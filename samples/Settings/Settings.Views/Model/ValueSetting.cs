@@ -12,13 +12,11 @@ public sealed partial class ValueSetting : Setting
     // A control reads its value for each picture, and JSON is not read again for that.
     private readonly Computed<string?> _text;
 
-    // What the source has refused, and what is on its way to it.
-    private string? _refused;
-    private string? _sent;
-    private bool _isExpecting;
+    private readonly bool _isRow;
 
-    internal ValueSetting(GroupEditor group, SettingNode node, string path, string saved) : base(group, node, path)
+    internal ValueSetting(GroupEditor group, SettingNode node, string path, string saved, bool isRow = false) : base(group, node, path)
     {
+        _isRow = isRow;
         Saved = saved;
         _check = new Computed<(string?, string?)>(() => (SettingRules.Check(Node, Value, Words, out var value), value));
         _text = new Computed<string?>(() => SettingJson.ReadText(Value));
@@ -40,8 +38,11 @@ public sealed partial class ValueSetting : Setting
     /// <summary>Gets the text that is shown, or <see langword="null"/> when the value is no text.</summary>
     public string? Text => _text.Value;
 
-    /// <summary>Gets or sets what a control says about a text that stands for no value, such as letters in a field for a number.</summary>
+    /// <summary>Gets or sets what a control says about a text that stands for no value, such as letters in a field for a number. <see cref="Value"/> is the last one before it.</summary>
     internal Func<string?>? ControlError { get; set; }
+
+    /// <summary>Gets or sets what lets the control show the value again, in the place of such a text.</summary>
+    internal Action? ShowValue { get; set; }
 
     /// <summary>Gets whether nobody has given a value, and one is necessary.</summary>
     public bool IsMissing => Draft is null ? Saved == SettingJson.Null && !Node.CanBeNull : _check.Value.Error == Words.ValueIsMissing;
@@ -50,7 +51,8 @@ public sealed partial class ValueSetting : Setting
     public override bool CanChange => Node.Shape != SettingShape.Unknown && base.CanChange;
 
     /// <inheritdoc/>
-    public override bool IsChanged => IsReset || (Draft is not null && Normalized != Saved) || ControlError?.Invoke() is not null;
+    /// <remarks>While another value is on its way, the saved one is a change too.</remarks>
+    public override bool IsChanged => IsReset || (Draft is not null && (Normalized != Saved || (Sent is { } sent && (sent.Kind != SettingEditKind.Set || sent.Value != Normalized)))) || ControlError?.Invoke() is not null;
 
     /// <inheritdoc/>
     public override bool CanReset => CanChange && !IsReset && Origin == SettingOrigin.Here && Node.Default is not null;
@@ -59,19 +61,19 @@ public sealed partial class ValueSetting : Setting
     public override string? Problem => ControlError?.Invoke() ?? ValueProblem;
 
     /// <inheritdoc/>
-    public override string? Error => IsMissing && !Group.HasTriedToSave ? null : Problem;
+    public override string? Error => ControlError?.Invoke() ?? ShownValueProblem;
 
-    /// <summary>Gets what is wrong with the value itself, without what the control says.</summary>
-    internal string? ValueProblem => (Draft is null ? IsMissing ? Words.ValueIsMissing : null : _check.Value.Error) ?? (Refusal is { } refusal && Value == _refused ? refusal : null);
+    /// <summary>Gets what is wrong with the value itself, without what the control says. A row of a list without a value is not saved, and not wrong.</summary>
+    private string? ValueProblem => IsMissing ? _isRow ? null : Words.ValueIsMissing : Draft is null ? null : _check.Value.Error;
 
-    /// <summary>Gets <see cref="ValueProblem"/> as far as it is said now.</summary>
-    internal string? ShownValueProblem => IsMissing && !Group.HasTriedToSave ? null : ValueProblem;
+    /// <summary>Gets what is wrong with the value itself, as far as it is said now.</summary>
+    internal string? ShownValueProblem => IsMissing && !Group.HasTriedToSave ? null : ValueProblem ?? ShownRefusal;
+
+    /// <inheritdoc/>
+    private protected override string? Written => Normalized;
 
     [Bindable]
     private partial string? Draft { get; set; }
-
-    [Bindable]
-    private partial string? Refusal { get; set; }
 
     [Bindable]
     private partial bool IsReset { get; set; }
@@ -81,7 +83,7 @@ public sealed partial class ValueSetting : Setting
     public void Edit(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        Draft = json == Saved ? null : json;
+        Draft = json == Saved && Sent is null ? null : json;
         IsReset = false;
         IsConflict &= Draft is not null;
     }
@@ -100,58 +102,55 @@ public sealed partial class ValueSetting : Setting
     /// <inheritdoc/>
     public override void Discard()
     {
-        Draft = null;
-        Refusal = null;
-        IsReset = false;
-        IsConflict = false;
-        _sent = null;
+        Settle();
+        ShowValue?.Invoke();
     }
+
+    /// <inheritdoc/>
+    internal override bool IsChangedElsewhere(StateValues values) => values.Get(this) is var value && value.Value != Saved && !Group.IsSent(value);
 
     /// <inheritdoc/>
     internal override void Apply(StateValues values)
     {
+        var isOther = IsChangedElsewhere(values);
+        var wasChanged = IsChanged;
         var value = values.Get(this);
-        Origin = value.Origin;
-        Apply(value.Value);
-    }
-
-    internal void Apply(string saved)
-    {
-        var isOther = saved != Saved;
-        var isMine = (Draft is not null && Normalized == saved) || saved == _sent || _isExpecting;
-        if (IsReset ? Origin != SettingOrigin.Here : Draft is not null && Normalized == saved)
+        (Origin, Saved) = (value.Origin, value.Value);
+        if (!wasChanged || (IsReset ? Origin != SettingOrigin.Here : !IsChanged))
         {
-            Discard();
+            Settle();
         }
-        else if (isOther && !isMine && IsChanged)
+        else if (isOther)
         {
             IsConflict = true;
         }
+    }
 
-        if (isOther)
-        {
-            (_sent, _isExpecting) = (null, false);
-        }
-
+    /// <summary>Takes a value of a list that is saved.</summary>
+    internal void Apply(string saved)
+    {
         Saved = saved;
+        Settle();
     }
 
     /// <inheritdoc/>
     internal override void Collect(SaveBuilder builder)
     {
-        if (!IsChanged || Normalized is not { } value)
+        // With a text that is no value, the value is only what stood there last.
+        if (!IsChanged || ControlError?.Invoke() is not null || Normalized is not { } value || (builder.SkipsRefused && ShownRefusal is not null))
         {
             return;
         }
 
-        _sent = value;
         builder.Add(IsReset ? new SettingEdit(Path, SettingEditKind.Reset) : new SettingEdit(Path, SettingEditKind.Set, value),
             Origin == SettingOrigin.Here ? new SettingEdit(Path, SettingEditKind.Set, Saved) : new SettingEdit(Path, SettingEditKind.Reset));
     }
 
-    /// <inheritdoc/>
-    internal override void Expect(bool isExpected) => _isExpecting = isExpected;
-
-    /// <inheritdoc/>
-    internal override void Refuse(string text) => (_refused, Refusal) = (Value, text);
+    private void Settle()
+    {
+        Draft = null;
+        ForgetRefusal();
+        IsReset = false;
+        IsConflict = false;
+    }
 }

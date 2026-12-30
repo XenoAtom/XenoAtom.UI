@@ -96,7 +96,9 @@ public sealed partial class SettingsSession : IDisposable
         Failure = null;
         try
         {
-            foreach (var group in await Source.ListAsync(_end.Token))
+            var groups = await Source.ListAsync(_end.Token);
+            _end.Token.ThrowIfCancellationRequested();
+            foreach (var group in groups)
             {
                 Groups.Add(new GroupEditor(this, group));
             }
@@ -207,24 +209,21 @@ public sealed partial class SettingsSession : IDisposable
         }
 
         _isUndoing = true;
+        var step = from[^1];
         try
         {
-            var step = from[^1];
-            if (!step.Group.HasValues(isUndo ? step.Edits : step.Inverse))
-            {
-                // Somebody else has changed it since. To write the old value over theirs is no undo.
-                from.RemoveAt(from.Count - 1);
-                step.Group.TellOutdated();
-            }
-            else if (await step.Group.SendEditsAsync(isUndo ? step.Inverse : step.Edits))
+            var (edits, present) = isUndo ? (step.Inverse, step.Edits) : (step.Edits, step.Inverse);
+            await step.Group.StepAsync(edits, present, () =>
             {
                 from.Remove(step);
                 to.Add(step);
-            }
+            }, () => from.Remove(step));
         }
         finally
         {
             _isUndoing = false;
         }
+
+        await step.Group.SaveWaitingAsync();
     }
 }

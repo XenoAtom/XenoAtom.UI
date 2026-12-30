@@ -9,7 +9,7 @@ namespace Settings.Model;
 /// <summary>A setting with entries that have a key and settings of their own, such as network cards.</summary>
 public sealed partial class DictionarySetting : Setting
 {
-    // Entries that somebody has removed here, and the source still has.
+    // Entries that somebody has removed here, and the source still has, or gets now.
     private readonly BindableList<EntrySetting> _removed = [];
 
     internal DictionarySetting(GroupEditor group, SettingNode node, string path) : base(group, node, path)
@@ -23,7 +23,7 @@ public sealed partial class DictionarySetting : Setting
     public bool CanAdd => CanChange && (Node.MaxCount is not { } count || Entries.Count < count);
 
     /// <inheritdoc/>
-    public override bool IsChanged => _removed.Count > 0 || Entries.Any(static entry => entry.IsChanged);
+    public override bool IsChanged => _removed.Any(static entry => entry.IsThere) || Entries.Any(static entry => entry.IsChanged);
 
     /// <inheritdoc/>
     public override string? Problem => null;
@@ -56,6 +56,8 @@ public sealed partial class DictionarySetting : Setting
         {
             _removed.Remove(removed);
             Entries.Add(removed);
+            removed.ComeBack();
+            Group.Commit();
             return removed;
         }
 
@@ -69,10 +71,14 @@ public sealed partial class DictionarySetting : Setting
     public void Remove(EntrySetting entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (Entries.Remove(entry) && !entry.IsNew)
+        if (Entries.Remove(entry))
         {
+            // It wipes a password too, whose field is gone.
             entry.Discard();
-            _removed.Add(entry);
+            if (entry.IsThere)
+            {
+                _removed.Add(entry);
+            }
         }
 
         Group.Commit();
@@ -81,24 +87,35 @@ public sealed partial class DictionarySetting : Setting
     /// <inheritdoc/>
     public override void Discard()
     {
+        IsConflict = false;
         for (var i = Entries.Count - 1; i >= 0; i--)
         {
+            Entries[i].Discard();
             if (Entries[i].IsNew)
             {
                 Entries.RemoveAt(i);
             }
-            else
-            {
-                Entries[i].Discard();
-            }
         }
 
-        foreach (var entry in _removed.ToArray())
-        {
-            Entries.Add(entry);
-        }
-
+        BringBack(static entry => !entry.IsNew);
         _removed.Clear();
+    }
+
+    /// <inheritdoc/>
+    public override void KeepMine()
+    {
+        base.KeepMine();
+        foreach (var entry in _removed)
+        {
+            entry.KeepMine();
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void TakeTheirs()
+    {
+        IsConflict = false;
+        BringBack(static entry => entry.IsConflict);
     }
 
     /// <inheritdoc/>
@@ -123,6 +140,7 @@ public sealed partial class DictionarySetting : Setting
                 }
                 else
                 {
+                    entry.Discard();
                     Entries.RemoveAt(i);
                 }
             }
@@ -132,13 +150,18 @@ public sealed partial class DictionarySetting : Setting
         {
             if (keys.Contains(entry.Key))
             {
+                // To remove what somebody else has just written is a decision.
+                var isConflict = entry.IsConflict || entry.IsChangedElsewhere(values);
                 entry.Apply(values);
+                entry.IsConflict = isConflict;
             }
-            else
+            else if (!entry.IsNew || !entry.IsThere)
             {
                 _removed.Remove(entry);
             }
         }
+
+        IsConflict = _removed.Any(static entry => entry.IsConflict);
 
         foreach (var key in keys)
         {
@@ -154,7 +177,7 @@ public sealed partial class DictionarySetting : Setting
     /// <inheritdoc/>
     internal override void Collect(SaveBuilder builder)
     {
-        foreach (var entry in _removed)
+        foreach (var entry in _removed.Where(static entry => entry.IsThere))
         {
             builder.Add(new SettingEdit(entry.Path, SettingEditKind.Remove),
                 entry.Members.Any(static member => member.Origin == SettingOrigin.Here) ? new SettingEdit(entry.Path, SettingEditKind.Set, entry.Write(isSaved: true)) : new SettingEdit(entry.Path, SettingEditKind.Reset));
@@ -166,14 +189,27 @@ public sealed partial class DictionarySetting : Setting
         }
     }
 
+    private void BringBack(Func<EntrySetting, bool> isMeant)
+    {
+        foreach (var entry in _removed.Where(isMeant).ToArray())
+        {
+            _removed.Remove(entry);
+            entry.Discard();
+            Entries.Add(entry);
+        }
+    }
+
     private SettingNode GetKeyNode() => new() { Shape = SettingShape.Text, Format = Node.KeyFormat, MinLength = 1 };
 }
 
 /// <summary>An entry of a <see cref="DictionarySetting"/>.</summary>
 public sealed partial class EntrySetting : Setting
 {
+    private readonly DictionarySetting _owner;
+
     internal EntrySetting(DictionarySetting owner, string key) : base(owner.Group, owner.Node, SettingPath.Append(owner.Path, key))
     {
+        _owner = owner;
         Key = key;
         Members = [.. owner.Node.Members.Where(static node => node.ReplacedBy is null).Select(node => GroupEditor.Create(Group, node, SettingPath.Append(Path, node.Name)))];
     }
@@ -187,6 +223,9 @@ public sealed partial class EntrySetting : Setting
     /// <summary>Gets whether the source does not have the entry yet.</summary>
     [Bindable]
     public partial bool IsNew { get; internal set; }
+
+    /// <summary>Gets whether the source has the entry, or gets it now.</summary>
+    internal bool IsThere => !IsNew || Sent is { Kind: SettingEditKind.Set };
 
     /// <inheritdoc/>
     public override bool CanChange => base.CanChange && Members.All(static member => member.Origin != SettingOrigin.Fixed);
@@ -208,13 +247,24 @@ public sealed partial class EntrySetting : Setting
     }
 
     /// <inheritdoc/>
+    public override void TakeTheirs()
+    {
+        // The conflict of an entry is that it is gone. Those of its settings are their own.
+        Discard();
+        _owner.Entries.Remove(this);
+    }
+
+    /// <inheritdoc/>
+    internal override bool IsChangedElsewhere(StateValues values) => Members.Any(member => member.IsChangedElsewhere(values));
+
+    /// <inheritdoc/>
     public override IEnumerable<Setting> GetAll() => [this, .. Members.SelectMany(static member => member.GetAll())];
 
     /// <inheritdoc/>
     internal override void Apply(StateValues values)
     {
-        // An entry that somebody has added here and that is there now is the same one.
-        IsNew = false;
+        // An entry that somebody has added here and that is there now is the same one, but not the one whose end is on its way.
+        IsNew &= Sent is { Kind: SettingEditKind.Remove };
         IsConflict = false;
         foreach (var member in Members)
         {
@@ -222,8 +272,11 @@ public sealed partial class EntrySetting : Setting
         }
     }
 
-    /// <summary>Somebody else has removed the entry while it was changed here. It would be a new one now.</summary>
-    internal void LoseSaved() => (IsNew, IsConflict) = (true, true);
+    /// <summary>The entry is gone from the source while it was changed here, so it would be a new one now. When somebody else has removed it, a person decides.</summary>
+    internal void LoseSaved() => (IsNew, IsConflict) = (true, Sent is not { Kind: SettingEditKind.Remove or SettingEditKind.Reset });
+
+    /// <summary>Somebody wants the entry again that they have removed. When its end is on its way already, it is a new one.</summary>
+    internal void ComeBack() => (IsNew, IsConflict) = (IsNew || Sent is { Kind: SettingEditKind.Remove }, false);
 
     /// <inheritdoc/>
     internal override void Collect(SaveBuilder builder)
@@ -248,13 +301,6 @@ public sealed partial class EntrySetting : Setting
         foreach (var member in Members.OfType<SecretSetting>())
         {
             member.Collect(builder);
-        }
-
-        var rest = new SaveBuilder();
-        foreach (var member in Members.Where(static member => member is not SecretSetting))
-        {
-            // Each remembers what is on its way.
-            member.Collect(rest);
         }
     }
 

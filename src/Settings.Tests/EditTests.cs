@@ -396,29 +396,4 @@ public sealed class EditTests
         bench.App.WaitUntil(() => bench.Machine.WatcherCount == 0);
         bench.Dispose();
     }
-
-    /// <summary>A field for a password without a view.</summary>
-    private sealed class TestSecret : ISecretInput
-    {
-        private readonly State<string> _text = new("");
-
-        public string Text
-        {
-            get => _text.Value;
-            set => _text.Value = value;
-        }
-
-        public List<Secret> Copies { get; } = [];
-
-        public int Length => Text.Length;
-
-        public Secret Copy()
-        {
-            var copy = new Secret(Text);
-            Copies.Add(copy);
-            return copy;
-        }
-
-        public void Clear() => Text = "";
-    }
 }
