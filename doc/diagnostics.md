@@ -55,6 +55,7 @@ Scene 4 of Window [1], 0.42 ms after the first change
 
 - **Read it from the scene down:** the input, what its handler has written, and what had to run again because of it. `Explain(node)` has only what led to one visual.
 - **`Again:`** is before a run that comes a second time for the same scene, because something later has written a value that it reads. This is a layout that repeats, and the line above tells the value and who has written it.
+- **Several windows:** a scene has only what led to it. A write that only another window reads is told with the scene of that one.
 - **Names help:** `new State<int>(0) { Name = "count" }`.
 - **`GetEntries`** has the same as values, for a tool. The log keeps the last 1,000 while somebody listens.
 - **Secrets:** the value of a secret visual is not told, and neither is the one of a `State` or an object that it follows or has read, also in the text of another label, before and after the change. All that is read directly while a group with a secret in it is drawn counts too, because nobody knows which visual has read it. A value that the app copies out of one is not known: give it to no `State` that something else shows.
@@ -75,8 +76,8 @@ if (last.LastUpdate is { } update)
 
 - **It runs while somebody listens.** The first `Listen` starts it, and the last `Dispose` ends it. An app at rest draws no frames, and that is right.
 - **A scene and a frame are not the same.** The UI thread makes a scene, and the window thread draws it, sometimes more than once. `ReplacedScenes` were never drawn, because a newer one came first.
-- **Late frames:** `RefreshInterval`, `LateFrames` and `MissedFrames` are `null` until the window system has told how often the display shows a frame. The log asks for it once, also without motion. `GetLateFrames` tells for each one whether the drawing or the window system took the time. `MissedFrames` counts the pictures of the display that a motion has left out.
-- **From an input to its picture:** `LastInput` has the way of the last one that changed something: queue, handler, update, wait, draw, present, and `Display` where the window system tells when a frame was shown. `InputTime` has the percentiles.
+- **Late frames:** `RefreshInterval`, `LateFrames` and `MissedFrames` are `null` until the window system has told how often the display shows a frame. The log asks for it once, also without motion. `GetLateFrames` tells for each one whether the drawing or the window system took the time. `MissedFrames` counts the pictures of the display that a motion has left out, by the times of the display where the window system tells them.
+- **From an input to its picture:** `LastInput` has the way of the last one that changed something: queue, handler, update, wait, draw, present, and `Display` where the window system tells when a frame was shown. `InputTime` has the percentiles. `Kind` is `null` for a text that was typed.
 - **The slowest group** is in `SlowestGroup`, with its node and its time.
 - **Percentiles** come from single frames, and not from averages. `Worst` is the one that a person notices.
 - **Is it quiet?** `frames.GetWakes(span)` counts how often the UI thread has run, and why: input, the window system, or code such as a timer. `Quiet` is the time since then.
