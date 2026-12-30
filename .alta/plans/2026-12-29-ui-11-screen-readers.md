@@ -1,6 +1,6 @@
 ---
 title: "UI 11: screen readers"
-status: draft
+status: in-progress
 created: 2026-12-29
 summary: A bridge from the semantic tree to the screen readers of Windows, macOS and Linux through AccessKit, in a package of its own. It works when somebody listens and costs nothing otherwise.
 ---
@@ -22,9 +22,19 @@ flowchart LR
 
 ## 1. The binding
 
-- [ ] `XenoAtom.Interop.accesskit` in the repository XenoAtom.Interop, made by its generator from the C headers.
-- [ ] The native files come from one official release (D4), with their hashes and licenses. Version 0.24.0 has x64 for the three systems, and Arm for Windows and macOS. Linux on Arm is missing (D6).
-- [ ] Write down the size: an app without the package has none of it.
+- [x] `XenoAtom.Interop.accesskit` in the repository XenoAtom.Interop, made by its generator from the C header (its branch `add-accesskit`).
+- [x] The native files come from one official release (D4), with their hashes and licenses. Version 0.24.0 has x64 for the three systems, and Arm for Windows and macOS. Linux on Arm is missing (D6): `accesskit.TryLoad()` returns `false` there, and the app runs without a screen reader.
+- [x] Write down the size: an app without the package has none of it.
+- [ ] By a person: the tests on Windows have not run. Start the workflow `ci_test_accesskit` of XenoAtom.Interop, which has only `workflow_dispatch`. It also runs them on macOS.
+- [ ] By the user: ask the AccessKit project for a build for Linux on Arm (D6).
+
+Decisions:
+
+- **One package for all systems**, with 2.3 MB. An app that is published for one system gets only its file: 0.8 MB on macOS, 0.4 MB on Windows, 2 MB on Linux. A package for each system would only save space on the computer of a developer.
+- **The native files are in the repository**, with the hash of the release and of each file, so a build needs no download.
+- **The file for Linux is stripped** with `strip --strip-unneeded`: 23.6 MB of the release are debug information. The loaded sections are the same as in the release.
+
+Tested: on macOS (Arm) with a real adapter, on Linux x64 in an emulation without a reader, on Linux on Arm that the library is missing. Not tested: Windows, and macOS on x64.
 
 ## 2. Only what has changed
 
