@@ -13,8 +13,12 @@ internal readonly record struct GridCell(int Row, int Column, int RowSpan, int C
 /// <summary>Finds the columns and then the rows of a <see cref="Grid"/>.</summary>
 /// <remarks>
 /// <para>
-/// First each visual is asked without a limit, which gives the columns. Then it is asked with the width of its cell, which gives the rows. All of it is
+/// First each visual is asked for its width, which gives the columns. Then it is asked with the width of its cell, which gives the rows. All of it is
 /// calculated again when the visuals get their places, so they depend on nothing but the size and the answers.
+/// </para>
+/// <para>
+/// Most visuals do not care for the height that they can have. One that does, such as a <see cref="WrapStack"/> with columns, hears how high its rows can be
+/// at most. When it gets less, because it shares the room with other rows, the columns are calculated once more with the heights that the rows have got.
 /// </para>
 /// <para>
 /// The answer of a panel also counts for less room, as long as it fits. So the grid measures its rows with the columns that it gets when the room is
@@ -26,11 +30,17 @@ internal ref struct GridLayout
     private readonly ChildSizes _sizes;
     private readonly ReadOnlySpan<Visual> _children;
     private PooledBuffer<GridCell> _cellBuffer;
+    private PooledBuffer<double> _heightBuffer;
     private PooledBuffer<GridTrack> _columnBuffer;
     private PooledBuffer<GridTrack> _rowBuffer;
 
     // Those of a visual that is not visible have no span.
     private readonly Span<GridCell> _cells;
+
+    // How high each visual can be.
+    private readonly Span<double> _heights;
+    private readonly ReadOnlySpan<Track> _declaredColumns;
+    private readonly ReadOnlySpan<Track> _declaredRows;
     private readonly Span<GridTrack> _columns;
     private readonly Span<GridTrack> _rows;
     private readonly double _columnSpacing;
@@ -44,6 +54,10 @@ internal ref struct GridLayout
         _rowSpacing = sizes.Round(grid.RowSpacing);
         _cellBuffer.Rent(_children.Length);
         _cells = _cellBuffer.Span;
+        _heightBuffer.Rent(_children.Length);
+        _heights = _heightBuffer.Span;
+        _declaredColumns = columns;
+        _declaredRows = rows;
         var (columnCount, rowCount) = (columns.Length, rows.Length);
         for (var i = 0; i < _children.Length; i++)
         {
@@ -64,13 +78,12 @@ internal ref struct GridLayout
         _rowBuffer.Rent(rowCount);
         _columns = _columnBuffer.Span;
         _rows = _rowBuffer.Span;
-        Start(_columns, columns, isVertical: false);
-        Start(_rows, rows, isVertical: true);
     }
 
     public void Dispose()
     {
         _cellBuffer.Dispose();
+        _heightBuffer.Dispose();
         _columnBuffer.Dispose();
         _rowBuffer.Dispose();
     }
@@ -80,8 +93,27 @@ internal ref struct GridLayout
     /// <returns>What the grid answers.</returns>
     public SizeHints Calculate(in LayoutConstraints room)
     {
-        var x = Calculate(_columns, room.MaxWidth, _columnSpacing, isVertical: false);
-        var y = Calculate(_rows, room.MaxHeight, _rowSpacing, isVertical: true);
+        Start(_rows, _declaredRows, isVertical: true);
+        for (var i = 0; i < _children.Length; i++)
+        {
+            // Only rows with a maximum limit it, and the room for all.
+            var (start, span) = GetRange(_cells[i], isVertical: true);
+            var height = Math.Max(0, span - 1) * _rowSpacing;
+            foreach (ref readonly var row in _rows.Slice(start, span))
+            {
+                height += row.Limit;
+            }
+
+            _heights[i] = Math.Max(0, Math.Min(height, room.MaxHeight));
+        }
+
+        var (x, y) = CalculateOnce(room);
+        if (TakeLowerHeights())
+        {
+            Start(_rows, _declaredRows, isVertical: true);
+            (x, y) = CalculateOnce(room);
+        }
+
         return new SizeHints
         {
             Min = new SizeF64(x.Min, y.Min),
@@ -91,8 +123,71 @@ internal ref struct GridLayout
             GrowY = y.Grow,
             ShrinkX = x.Shrink,
             ShrinkY = y.Shrink,
+            Baseline = GetBaseline(),
         };
     }
+
+    private (FlexItem X, FlexItem Y) CalculateOnce(in LayoutConstraints room)
+    {
+        Start(_columns, _declaredColumns, isVertical: false);
+        var x = Calculate(_columns, room.MaxWidth, _columnSpacing, isVertical: false);
+
+        // The texts that begin in a row stand on one line.
+        for (var i = 0; i < _children.Length; i++)
+        {
+            if (_cells[i].RowSpan > 0 && Measure(i) is var hints && Baselines.Has(_children[i], hints))
+            {
+                ref var row = ref _rows[_cells[i].Row];
+                row.Baseline = Math.Max(row.Baseline, hints.Baseline!.Value);
+            }
+        }
+
+        return (x, Calculate(_rows, room.MaxHeight, _rowSpacing, isVertical: true));
+    }
+
+    /// <summary>Looks for visuals that shrink because their rows are lower than they want. Less height can mean more width.</summary>
+    /// <returns>Whether there is one.</returns>
+    private readonly bool TakeLowerHeights()
+    {
+        var isLower = false;
+        for (var i = 0; i < _children.Length; i++)
+        {
+            var cell = _cells[i];
+            if (cell.RowSpan == 0)
+            {
+                continue;
+            }
+
+            var (top, bottom) = GetEdges(_rows.Slice(cell.Row, cell.RowSpan));
+            var height = Math.Max(0, bottom - top - GetOffset(i));
+            var item = GetItem(i, isVertical: true);
+            if (item.Shrink > 0 && item.Natural - GetOffset(i) > height + .001 && height < _heights[i])
+            {
+                _heights[i] = height;
+                isLower = true;
+            }
+        }
+
+        return isLower;
+    }
+
+    /// <summary>Gets the line of the texts in the first row.</summary>
+    private readonly double? GetBaseline()
+    {
+        foreach (ref readonly var row in _rows)
+        {
+            if (row.IsUsed)
+            {
+                return row.Baseline > 0 ? row.Start + row.Baseline : null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Gets how far a visual stands below the edge of its row, so that its text is on the line of the others.</summary>
+    private readonly double GetOffset(int index)
+        => Measure(index) is var hints && Baselines.Has(_children[index], hints) ? _rows[_cells[index].Row].Baseline - hints.Baseline!.Value : 0;
 
     /// <summary>Gets the place of a visual, from the corner of the first cell. It is empty for one that is not visible.</summary>
     public RectF64 GetPlace(int index)
@@ -105,7 +200,8 @@ internal ref struct GridLayout
 
         var (left, right) = GetEdges(_columns.Slice(cell.Column, cell.ColumnSpan));
         var (top, bottom) = GetEdges(_rows.Slice(cell.Row, cell.RowSpan));
-        return new RectF64(left, top, right, bottom);
+        top += GetOffset(index);
+        return new RectF64(left, top, right, Math.Max(top, bottom));
     }
 
     private static (double Start, double End) GetEdges(ReadOnlySpan<GridTrack> tracks) => (tracks[0].Start, Math.Max(tracks[0].Start, tracks[^1].Start + tracks[^1].Length));
@@ -190,7 +286,9 @@ internal ref struct GridLayout
         }
 
         var gaps = Math.Max(0, count - 1) * spacing;
-        ShareRoom(tracks, (_sizes.IsMeasuring ? Math.Min(room, natural + gaps) : room) - gaps);
+
+        // Negative spacing must not make the tracks larger than they want to be, see FlexAllocator.
+        ShareRoom(tracks, (_sizes.IsMeasuring ? Math.Min(room, Math.Max(0, natural + gaps)) : room) - Math.Max(gaps, -natural));
 
         natural = 0;
         var end = 0d;
@@ -210,17 +308,24 @@ internal ref struct GridLayout
         return new FlexItem(min, natural, grow > 0 ? Math.Max(natural, max + gaps) : double.PositiveInfinity, grow, shrink);
     }
 
-    private FlexItem GetItem(int index, bool isVertical)
+    /// <summary>Gets how a visual takes part in the size of its columns, or of its rows, when the columns are known.</summary>
+    private readonly FlexItem GetItem(int index, bool isVertical)
     {
         var child = _children[index];
-        var width = double.PositiveInfinity;
-        if (isVertical)
+        if (!isVertical)
         {
-            var (left, right) = GetEdges(_columns.Slice(_cells[index].Column, _cells[index].ColumnSpan));
-            width = Math.Max(0, right - left);
+            return child.GetFlexItem(_sizes.Measure(child, new LayoutConstraints(double.PositiveInfinity, _heights[index])), isVertical);
         }
 
-        return child.GetFlexItem(_sizes.Measure(child, new LayoutConstraints(width, double.PositiveInfinity)), isVertical);
+        var item = child.GetFlexItem(Measure(index), isVertical);
+        return GetOffset(index) is > 0 and var offset ? item with { Min = item.Min + offset, Natural = item.Natural + offset, Max = item.Max + offset } : item;
+    }
+
+    /// <summary>Asks a visual for its size in the width of its columns.</summary>
+    private readonly SizeHints Measure(int index)
+    {
+        var (left, right) = GetEdges(_columns.Slice(_cells[index].Column, _cells[index].ColumnSpan));
+        return _sizes.Measure(_children[index], new LayoutConstraints(Math.Max(0, right - left), _heights[index]));
     }
 
     /// <summary>Makes tracks large enough for a visual in all of them.</summary>
@@ -438,5 +543,8 @@ internal ref struct GridLayout
 
         public double Start;
         public double Length;
+
+        /// <summary>For a row: the distance to the line on which its texts stand, or 0 without a text.</summary>
+        public double Baseline;
     }
 }

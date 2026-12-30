@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
@@ -18,16 +19,60 @@ internal sealed class TextService : IDisposable
     });
 
     private readonly TextLayoutBuilder _builder = new();
+
+    // For the texts that change all the time. It remembers no text: a cache would need memory for each new one until it is full, and hardly one comes again.
+    private readonly TextLayoutBuilder _builderOfChanges = new(cacheBudget: 0);
     private readonly Dictionary<ThemeText, (TextStyle Style, TextLayoutOptions Options)> _styles = [];
 
-    /// <summary>Makes the glyphs.</summary>
-    /// <param name="text">The text.</param>
-    /// <param name="style">How it looks.</param>
+    /// <summary>Gets how a text is broken into lines.</summary>
+    /// <param name="style">How the text looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
     /// <param name="isAtRight">
     /// Whether the lines end at the same place. Otherwise they start at 0, also those of a text from right to left: the visual around decides on the side.
     /// </param>
-    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight)
+    public TextLayoutOptions GetOptions(in ThemeText style, double maxWidth, bool isAtRight)
+    {
+        var options = GetStyle(style).Options;
+        return double.IsPositiveInfinity(maxWidth) && !isAtRight
+            ? options
+            : options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left };
+    }
+
+    /// <summary>Makes the glyphs of a text that stays.</summary>
+    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight) => Build(text, style, GetOptions(style, maxWidth, isAtRight));
+
+    /// <summary>Makes the glyphs of a text that stays, with options that are there already.</summary>
+    public TextLayout Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options) => Append(_builder, text, style).Build(options);
+
+    /// <summary>Makes the glyphs of a text that changes often, in the memory of the last ones.</summary>
+    public void Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options, ReusableTextLayout layout)
+        => Append(_builderOfChanges, text, style).Build(options, layout);
+
+    /// <summary>Gets whether a layout has been made from a text.</summary>
+    public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
+        => style.IsCapitals ? text.Equals(laidOut, StringComparison.CurrentCultureIgnoreCase) : text.SequenceEqual(laidOut);
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+        _builderOfChanges.Dispose();
+    }
+
+    private TextLayoutBuilder Append(TextLayoutBuilder builder, ReadOnlySpan<char> text, in ThemeText style)
+    {
+        builder.Clear();
+        if (!style.IsCapitals)
+        {
+            return builder.Append(text, GetStyle(style).Style);
+        }
+
+        // The casing of .NET keeps the number of characters.
+        using var capitals = new PooledBuffer<char>(text.Length);
+        var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
+        return builder.Append(capitals.Span[..length], GetStyle(style).Style);
+    }
+
+    private (TextStyle Style, TextLayoutOptions Options) GetStyle(in ThemeText style)
     {
         if (!_styles.TryGetValue(style, out var found))
         {
@@ -35,26 +80,8 @@ internal sealed class TextService : IDisposable
             _styles.Add(style, found);
         }
 
-        _builder.Clear();
-        if (style.IsCapitals)
-        {
-            _builder.Append(text.ToString().ToUpper(CultureInfo.CurrentCulture), found.Style);
-        }
-        else
-        {
-            _builder.Append(text, found.Style);
-        }
-
-        return _builder.Build(double.IsPositiveInfinity(maxWidth) && !isAtRight
-            ? found.Options
-            : found.Options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left });
+        return found;
     }
-
-    /// <summary>Gets whether a layout has been made from a text.</summary>
-    public static bool IsSame(ReadOnlySpan<char> text, string laidOut, in ThemeText style)
-        => style.IsCapitals ? text.Equals(laidOut, StringComparison.CurrentCultureIgnoreCase) : text.SequenceEqual(laidOut);
-
-    public void Dispose() => _builder.Dispose();
 
     private static TextStyle CreateStyle(in ThemeText style)
     {

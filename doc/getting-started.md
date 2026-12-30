@@ -46,7 +46,7 @@ var d = new Button("Save").IsEnabled(() => !isLocked.Value); // follows a functi
 
 A method with the name of a property sets it and returns the visual, so a tree is one expression. A source generator writes these methods, also for [controls of your own](controls.md).
 
-A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, so a text that changes all the time creates no strings.
+A text takes a function too. `new TextBlock(() => $"{count.Value}")` writes the characters into memory that it uses again, and from the second change on so do its lines and glyphs. A text that changes all the time allocates nothing.
 
 A function reads values and does not write them. The [documentation of XenoAtom.Reactive](https://github.com/XenoAtom/XenoAtom.Reactive/blob/main/doc/readme.md) describes the values, the bindings and the rules.
 
@@ -113,7 +113,8 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 
 - `Track.Auto` is as large as what is in it, `Track.Fixed(80)` has a length, and `Track.Share(2)` takes twice as much of the rest as `Track.Share(1)`. `Min` and `Max` limit each of them.
 - Rows and columns that you do not declare are `Auto`.
-- A visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
+- The first lines of all texts in a row stand on one line, also those in buttons, as in an `HStack`.
+- Otherwise a visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
 - `Cell` with a visual that is in the grid already moves it.
 
 `DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
