@@ -31,7 +31,7 @@ At the top is the way from the window to the node, and a press on a part of it g
 | Properties | What follows a value, with orange names, what is set, with blue names, and the rest. The name of a property tells its type and its default when the pointer rests on it |
 | Layout | Its margin, its padding and its size as boxes, its place, the part that can be seen, the size that it wants, and what turns it off or covers it |
 | Why | Where each value comes from, what the layout has read, and what has led to its last runs. A number such as `[12]` goes to this node, and a place such as `MainWindow.cs:42` is copied, for the search of your editor |
-| Picture | The window with a frame around the node. A click selects what is there. In a wide window it is beside the details all the time, and needs no tab |
+| Picture | The window with a frame around the node. A click selects what is there. In a wide window it is beside the details all the time, and needs no tab. **Agents** there shows the [pointers of the agents](agents.md#the-user-sees-the-agent) that use the app, also when nobody can see its window |
 
 - **To change a property,** write a value and press Enter. It is set as code does, and a `State` that it follows gets the value too. A property that follows a function gets another value for a while, and the dot at its name ends this.
 - **When the app refuses a value,** the row says why.

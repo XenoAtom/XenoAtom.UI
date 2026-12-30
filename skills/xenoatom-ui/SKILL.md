@@ -11,9 +11,9 @@ The docs are in [doc/readme.md](../../doc/readme.md). Read the page that you nee
 
 The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](../../doc/agents.md). The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
 
-1. `app_list` tells what runs and what can be started. `app_start` with the path of the `.csproj` builds and starts it.
+1. `app_list` tells what runs and what can be started. Give it your `name` with your task, such as `Claude: tests of the dialog`: the user sees your pointer in the app with the part before the colon. `app_start` with the path of the `.csproj` builds and starts it.
 2. `ui_screenshot` first, then `ui_tree`. The picture shows what looks wrong, and the tree has the numbers of the nodes.
-3. Do what a person does with `ui_input`: click, type, turn the wheel. `ui_act` is the way of a screen reader, and does not notice that a button is covered or cut off.
+3. Do what a person does: `ui_act` to press and fill, `ui_input` for the rest, such as a drag or a selection as a list of `steps`. When the answer of `ui_act` says that the control did it itself, a person cannot do it like that: the node is covered or cut off.
 4. After a change of the code: `app_stop`, `app_start`, and the same steps again. `ui_screenshot` with `keep` before and `compare` after tells what is different, also after a restart.
 
 A person who wants to look for themselves opens the [inspector](../../doc/inspector.md) with `inspect`. It works beside you on the same app, so a value can change that you have not set.

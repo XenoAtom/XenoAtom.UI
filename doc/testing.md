@@ -68,6 +68,7 @@ var isOpen = app.Exists(Role.Dialog);
 | With | Methods | Is the same as |
 | :--- | :--- | :--- |
 | The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first. `DragTo` goes to another window too |
+| A gesture in parts | `app.PointerDown()`, `Hover`, `HoverText(index)`, `app.PointerUp()`, `app.HoldKeys(KeyModifiers.Shift)` | A person who looks before letting go, selects from one text to another, or holds Shift for several clicks. `Hover` takes a place in the node too |
 | Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
 | An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView`, `GoToItem` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
 
