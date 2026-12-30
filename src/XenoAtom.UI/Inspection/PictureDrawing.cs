@@ -156,24 +156,7 @@ internal sealed class PictureDrawing
     /// </param>
     public static void CoverSecrets(Scene scene, Window window, HashSet<int>? before)
     {
-        HashSet<RecordRun>? again = null;
-        HashSet<int>? numbers = null;
-        FindSecrets(window, ref numbers, ref again);
-        foreach (var layer in window.Layers)
-        {
-            FindSecrets(layer, ref numbers, ref again);
-        }
-
-        var hasLeaving = false;
-        foreach (ref readonly var group in scene.Groups)
-        {
-            if (group.IsLeaving && before?.Contains(group.Number) != false)
-            {
-                hasLeaving = true;
-                (numbers ??= []).Add(group.Number);
-            }
-        }
-
+        var numbers = FindAroundSecrets(scene, window, before, out var again, out var hasLeaving);
         if (again is not null)
         {
             scene.Covered = Record(scene, window, again);
@@ -184,9 +167,47 @@ internal sealed class PictureDrawing
             scene.Covered.CopyFrom(scene);
         }
 
-        // Most windows have no secret, and then a copy needs no memory.
-        scene.AroundSecrets = numbers ?? s_none;
+        scene.AroundSecrets = numbers;
         scene.Covered?.HideLeaving(scene.AroundSecrets);
+    }
+
+    /// <summary>Gets whether something of a secret can be in a scene that was just made.</summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="window">The window.</param>
+    /// <param name="aroundSecrets">The <see cref="Scene.AroundSecrets"/> of the scene before. It gets those of this one.</param>
+    public static bool HasSecret(Scene scene, Window window, ref HashSet<int> aroundSecrets)
+    {
+        aroundSecrets = FindAroundSecrets(scene, window, aroundSecrets, out _, out _);
+        return aroundSecrets.Count > 0;
+    }
+
+    /// <summary>Finds the <see cref="Scene.AroundSecrets"/>.</summary>
+    /// <param name="scene">A scene that was just made.</param>
+    /// <param name="window">Its window.</param>
+    /// <param name="before">Those of the scene before, or <see langword="null"/> when nobody knows them.</param>
+    /// <param name="again">The groups that have to be recorded again without what is in the secrets, or <see langword="null"/>.</param>
+    /// <param name="hasLeaving">Whether there was one in the last picture of something that leaves.</param>
+    private static HashSet<int> FindAroundSecrets(Scene scene, Window window, HashSet<int>? before, out HashSet<RecordRun>? again, out bool hasLeaving)
+    {
+        (again, hasLeaving) = (null, false);
+        HashSet<int>? numbers = null;
+        FindSecrets(window, ref numbers, ref again);
+        foreach (var layer in window.Layers)
+        {
+            FindSecrets(layer, ref numbers, ref again);
+        }
+
+        foreach (ref readonly var group in scene.Groups)
+        {
+            if (group.IsLeaving && before?.Contains(group.Number) != false)
+            {
+                hasLeaving = true;
+                (numbers ??= []).Add(group.Number);
+            }
+        }
+
+        // Most windows have no secret, and then this needs no memory.
+        return numbers ?? s_none;
     }
 
     /// <summary>

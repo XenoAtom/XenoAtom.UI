@@ -44,6 +44,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly TestThreads _threads;
     private readonly ITestRunner _runner;
     private readonly SynchronizationContext? _context;
+    private readonly SecretWatch _secrets;
     private readonly Action _turn;
     private bool _isDisposed;
 
@@ -93,6 +94,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             _context = SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(outer);
             Application = Application.Current;
+            _secrets = new SecretWatch(Application);
             Turn();
         }
         catch
@@ -617,6 +619,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     Bitmap ITestDriver.Capture(NodeRef window) => FindPlatformWindow(window).Capture();
 
+    bool ITestDriver.HasSecret(NodeRef window)
+        => _secrets.HasSecret((Window)Inspector.GetVisual(window)!) || NodeQuery.Capture(this, window, SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret);
+
     PictureResult ITestDriver.Render(in PictureRequest request)
     {
         VerifyThread();
@@ -684,7 +689,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     }
 
     /// <summary>The window thread tells its bytes each time it rests, and it does at the start and at the end of a turn.</summary>
-    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread(), _runner.AllocatedByWindowThread);
+    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0), _runner.AllocatedByWindowThread);
 
     private TimeSpan? GetNextDeadline()
     {

@@ -318,7 +318,7 @@ public sealed partial class Window : Visual
 
             // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
             Frames?.Finished(SceneNumber);
-            Application!.SceneIsMade?.Invoke(this, scene);
+            Application!.OnSceneMade(this, scene);
         }
 
         Overlay?.AddTo(scene);
