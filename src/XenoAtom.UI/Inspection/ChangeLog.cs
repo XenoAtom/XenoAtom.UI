@@ -294,12 +294,9 @@ public sealed class ChangeLog
             {
                 // A handler can move the focus before it changes something.
                 var isInSecret = _inputTarget is { } target && SnapshotBuilder.IsSecret(target);
-                var wasInSecret = _secretKeys.Remove(input.Key);
-                _isInputSecret = isInSecret || (wasInSecret && input.Kind == InputEventKind.KeyUp);
-                if (isInSecret && input.Kind == InputEventKind.KeyDown)
-                {
-                    _secretKeys.Add(input.Key);
-                }
+                var isHeld = _secretKeys.Contains(input.Key) && (input.Kind == InputEventKind.KeyUp || input.IsRepeat);
+                _isInputSecret = isInSecret || isHeld;
+                _ = _isInputSecret && input.Kind == InputEventKind.KeyDown ? _secretKeys.Add(input.Key) : _secretKeys.Remove(input.Key);
             }
         }
 

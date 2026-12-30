@@ -47,7 +47,10 @@ internal sealed class TwoThreadRunner : ITestRunner
         }
     }
 
-    public bool IsRunning => !_ui.IsDone;
+    // As in Application.Run, the application ends with its window system.
+    public bool IsRunning => !_ui.IsDone && !_isFailureTold;
+
+    public bool HasFailed => _failure is not null && !_isFailureTold;
 
     // The window thread posts before it rests. So when it rests, all that it has posted is seen after it.
     public bool HasWork => (!IsRestless && !_platform.IsResting) || _ui.HasWork() || IsSignaled();
@@ -68,15 +71,20 @@ internal sealed class TwoThreadRunner : ITestRunner
         _ui.WaitForSignal(TimeSpan.Zero);
         _ui.Turn();
 
-        // While the window thread works, this thread sleeps, but it goes on as soon as there is something for it: the two work at the same time.
-        if (!IsRestless && !_platform.IsResting && !_ui.HasWork())
+        // While the window thread works, this thread sleeps, but it goes on as soon as there is something for it: the two work at the same time. After the
+        // last window there is no other turn, so this one waits until all is done.
+        while (!IsRestless && !_platform.IsResting && (!_ui.HasWork() || _ui.IsDone))
         {
             if (!_ui.WaitForSignal(s_patience))
             {
                 throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The window thread still works after {s_patience.TotalSeconds} seconds. Does it wait for something that only the application can do?"));
             }
 
-            _ui.SignalWork();
+            if (!_ui.IsDone)
+            {
+                _ui.SignalWork();
+                break;
+            }
         }
 
         ThrowIfFailed();
@@ -90,23 +98,10 @@ internal sealed class TwoThreadRunner : ITestRunner
 
     public void WaitForWork(TimeSpan timeout)
     {
-        var longest = TimeSpan.FromMilliseconds(int.MaxValue);
-        if (_ui.WaitForSignal(timeout < longest ? timeout : longest))
+        if (_ui.WaitForSignal(timeout))
         {
             _ui.SignalWork();
         }
-    }
-
-    /// <summary>Gets whether something is posted, and leaves it for the next turn.</summary>
-    private bool IsSignaled()
-    {
-        if (!_ui.WaitForSignal(TimeSpan.Zero))
-        {
-            return false;
-        }
-
-        _ui.SignalWork();
-        return true;
     }
 
     public void Dispose()
@@ -129,6 +124,18 @@ internal sealed class TwoThreadRunner : ITestRunner
         }
 
         ThrowIfFailed();
+    }
+
+    /// <summary>Gets whether something is posted, and leaves it for the next turn.</summary>
+    private bool IsSignaled()
+    {
+        if (!_ui.WaitForSignal(TimeSpan.Zero))
+        {
+            return false;
+        }
+
+        _ui.SignalWork();
+        return true;
     }
 
     private void ThrowIfFailed()
