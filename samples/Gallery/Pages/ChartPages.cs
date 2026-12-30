@@ -112,7 +112,7 @@ internal static class ChartPages
     private static Visual CreateLive()
     {
         var (down, up) = (new ChartData(capacity: 300), new ChartData(capacity: 300));
-        var time = DateTimeOffset.UtcNow;
+        var time = Application.Current.TimeProvider.GetUtcNow();
         var step = 0;
         for (; step < 300; step++)
         {
