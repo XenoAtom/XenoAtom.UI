@@ -41,6 +41,24 @@ It has the places of an app, and one of them is open. `Value` is this place, and
 
 `ListView` is for things that somebody selects and works with, and `TabView` for documents that somebody closes.
 
+## Breadcrumb
+
+```csharp
+new Breadcrumb<Folder>(current, static f => f.Parent, static f => f.Name)
+{
+    ItemIcon = static f => f.Icon,
+    PathText = static f => f.Path,
+    GoToPath = async path => await disk.GoToAsync(path) ? null : "There is no such folder.",
+}
+```
+
+It shows where somebody is, with all places around. `Value` is this place, and a function gets the one around it. A press on a part writes the value and raises `Chosen`. So a [tree](trees.md) and a breadcrumb can share one `State`.
+
+- **Without room** the parts after the first one go into a menu, those next to it first. The last one stays the longest, and is cut off at the end.
+- **A path:** with `GoToPath`, F2 or a press beside the parts makes a field of them. Enter calls the function. It goes there itself, and returns what is wrong, or `null`. Escape and a press outside show the parts again. The breadcrumb is as wide as its parts: with `HorizontalAlignment.Stretch` there is something beside them.
+- **The keys:** it is one stop for Tab. The arrows, Home and End go through the parts, and Enter goes to a place.
+- **`DropOnItems`** lets the user drop something on a part, see [drag and drop](drag-and-drop.md).
+
 ## TabView
 
 ```csharp

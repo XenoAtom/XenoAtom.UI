@@ -157,6 +157,28 @@ internal static class PlacePages
             Keys = [("Up, Down", "Opens the place above or below"), ("Home, End", "The first and the last one"), ("Letters", "Opens the place that begins with them")],
             Doc = "doc/around.md",
         },
+        new("Breadcrumb", Group, Icons.ChevronRight, "Where somebody is, with all places around. A press on a part goes there. In a narrow window the middle is in a menu.")
+        {
+            Stage = static () =>
+            {
+                string[] folders = ["Disk", "Projects", "Melody", "drivers", "midi"];
+                var breadcrumb = new Breadcrumb<string>("midi", folder => Array.IndexOf(folders, folder) is > 0 and var index ? folders[index - 1] : null, static folder => folder)
+                {
+                    Name = "Folder",
+                    Width = 280,
+                    ItemIcon = static folder => folder == "Disk" ? Icons.Storage : null,
+                };
+                return new Stage(
+                    breadcrumb,
+                    Knob.Number("Width", breadcrumb.Bind.Width, 100, 360),
+                    Knob.Choice("Value", breadcrumb.Bind.Value, [.. folders.Select(static folder => (folder, (string?)folder))]),
+                    Knob.Value("HasMore", () => breadcrumb.HasMore),
+                    Knob.Switch("IsEnabled", breadcrumb.Bind.IsEnabled));
+            },
+            Sample = ("BreadcrumbSample.cs", BreadcrumbSample.Create),
+            Keys = [("Tab", "Goes to the parts and leaves them"), ("Left, Right", "Goes to the part beside it"), ("Enter", "Goes to this place"), ("F2", "Writes a path, when the app takes one"), ("Esc", "Shows the parts again")],
+            Doc = "doc/around.md",
+        },
         new("Tab view", Group, Icons.Code, "Documents side by side, of which one is open. Tabs without room are in the list at the end.")
         {
             Stage = static () =>

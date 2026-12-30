@@ -100,6 +100,22 @@ public sealed class ExploreControlsTests
             Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Check = static (_, name) => name.Length > 9 ? "Too long" : null },
         }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
+        var folder = new State<string?>("one/two/three/four");
+        var breadcrumb = new Breadcrumb<string>(folder, static path => path.LastIndexOf('/') is > 0 and var end ? path[..end] : null, static path => path[(path.LastIndexOf('/') + 1)..])
+        {
+            Name = "Folder",
+            ItemIcon = path => count.Value % 2 == 0 && path.Length < 4 ? Icons.Storage : null,
+            GoToPath = path =>
+            {
+                if (count.Value % 3 == 2 || path.Length > 40)
+                {
+                    return Task.FromResult<string?>("Not there");
+                }
+
+                folder.Value = path.Length == 0 ? null : path;
+                return Task.FromResult<string?>(null);
+            },
+        }.OnChosen(_ => count.Value++);
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -122,6 +138,8 @@ public sealed class ExploreControlsTests
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                breadcrumb.Width(() => 30 + (count.Value * 61 % 240)),
+                new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
                 places.Width(() => 40 + (count.Value * 59 % 200)),
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),

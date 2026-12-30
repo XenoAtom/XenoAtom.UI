@@ -32,7 +32,7 @@ sealed class Folder(string path)
 - **While it runs**, the arrow becomes a spinner after a moment, and the tree can be used. Somebody who closes the item cancels the token.
 - **An error** gets a row of its own with its message and "Try again". Enter or Space on this row does it too, and so does opening the item once more.
 - **`ReloadAsync()`** reads the items again. Those that are here stay until the new ones come. After that `Items` can be changed as any list, such as after a message that a file has gone.
-- **`RevealAsync(path)`** opens one item after the other and goes to the last one. It waits for what has to be read, and gives back whether the item was found.
+- **`RevealAsync(path)`** opens one item after the other and goes to the last one. It waits for what has to be read, and gives back whether the item was found. This is the way from the path of a [breadcrumb](around.md#breadcrumb).
 
 ## Another name
 

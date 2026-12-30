@@ -193,6 +193,9 @@ public class UIStrings
     /// <summary>Gets what the button is called that lists all tabs, when some have no room.</summary>
     public virtual string AllTabs => "All tabs";
 
+    /// <summary>Gets what the field of a <see cref="Controls.Breadcrumb"/> is called, in which somebody writes where to go.</summary>
+    public virtual string Path => "Path";
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 

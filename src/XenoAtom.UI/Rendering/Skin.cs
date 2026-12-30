@@ -270,6 +270,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => TimbreNavigationRow.Default;
 
+    /// <summary>Gets what draws a breadcrumb.</summary>
+    /// <param name="breadcrumb">The breadcrumb.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Breadcrumb> GetBreadcrumb(Breadcrumb breadcrumb) => TimbreBreadcrumb.Default;
+
+    /// <summary>Gets what draws a part of a breadcrumb.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => TimbreBreadcrumbPart.Default;
+
     /// <summary>Gets what draws a row of a tree.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>
