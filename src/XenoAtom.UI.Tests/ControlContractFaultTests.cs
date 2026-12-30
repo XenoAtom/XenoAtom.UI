@@ -40,7 +40,9 @@ public sealed partial class ControlContractFaultTests
         IsNotMirrored,
         GrowsWithTheScale,
         Allocates,
+        AllocatesWithoutFocus,
         KeepsATimer,
+        KeepsATimerForOnce,
         KeepsItself,
         ForgetsAtReload,
         FailsAtAKey,
@@ -55,7 +57,7 @@ public sealed partial class ControlContractFaultTests
     [DataRow(Fault.UsesEscape, "FreeKeys: It uses Escape")]
     [DataRow(Fault.UsesUnknownKeys, "FreeKeys: It uses Control+J")]
     [DataRow(Fault.NoSpace, "Actions: After Space it is not turned on or off")]
-    [DataRow(Fault.RepeatedKeyPressesAgain, "Actions: After Space, held down it is not turned on or off")]
+    [DataRow(Fault.RepeatedKeyPressesAgain, "Actions: Space, held down, turns it on and off again and again")]
     [DataRow(Fault.ToolDoesNothing, "Actions: After Toggle of a screen reader it is not turned on or off")]
     [DataRow(Fault.ActsOnPress, "CanceledPress: It acts after a press although it was removed")]
     [DataRow(Fault.StaysPressed, "CanceledPress: It stays pressed after it was removed")]
@@ -65,6 +67,8 @@ public sealed partial class ControlContractFaultTests
     [DataRow(Fault.GrowsWithTheScale, "Scales: It is ")]
     [DataRow(Fault.Allocates, "Allocations: The pointer over it allocates")]
     [DataRow(Fault.KeepsATimer, "Leaving: It is gone, and its timer still runs")]
+    [DataRow(Fault.AllocatesWithoutFocus, "Allocations: Tab through it allocates")]
+    [DataRow(Fault.KeepsATimerForOnce, "Leaving: It is gone, and its timer still runs")]
     [DataRow(Fault.KeepsItself, "Leaving: Lever \"Power\" is still in memory")]
     [DataRow(Fault.ForgetsAtReload, "Reload: Hot reload loses what a person has changed")]
     [DataRow(Fault.FailsAtAKey, "Random: The application fails after 2 actions")]
@@ -110,6 +114,20 @@ public sealed partial class ControlContractFaultTests
         var message = Assert.ThrowsExactly<TestFailedException>(static () => ControlContract.Verify(static probe => new Tripler(probe), s_quiet)).Message;
         Assert.Contains("Actions: After a click it has acted 3 times, and not once", message);
     }
+
+    [TestMethod]
+    public void AToggleWithThreeStates_IsNotTurnedByAHeldKey()
+    {
+        ControlContract.Verify(static () => new Triple(usesRepeat: false), s_quiet);
+        Assert.Contains("Actions: Space, held down, turns it on and off again and again", Contract(static () => new Triple(usesRepeat: true)));
+    }
+
+    [TestMethod]
+    public void AFaultDeepInside_IsFoundFromRightToLeft()
+        => Assert.Contains("RightToLeft: Probe in it is at 2", Contract(static () => new VStack(new Lever(Fault.IsNotMirrored))));
+
+    [TestMethod]
+    public void AFieldThatTellsTheSystemTooMuch_IsFound() => Assert.Contains("Secret: The text for an input method shows its secret", Contract(static () => new LooseField()));
 
     [TestMethod]
     public void WhatOnlyThePictureShows_IsMissedAfterReload()
@@ -180,9 +198,9 @@ public sealed partial class ControlContractFaultTests
 
         protected override void OnAttached()
         {
-            if (_fault == Fault.KeepsATimer)
+            if (_fault is Fault.KeepsATimer or Fault.KeepsATimerForOnce)
             {
-                _timer = new UITimer(TimeSpan.FromSeconds(1), static () => { }) { IsRepeating = true };
+                _timer = new UITimer(TimeSpan.FromSeconds(1), static () => { }) { IsRepeating = _fault == Fault.KeepsATimer };
                 _timer.Start();
             }
             else if (_fault == Fault.ActsWhenDisabled)
@@ -265,6 +283,14 @@ public sealed partial class ControlContractFaultTests
         }
 
         protected internal override void OnKeyUp(ref KeyEvent e) => _isKeyDown &= e.Key != Key.Space;
+
+        protected internal override void OnFocusLost()
+        {
+            if (_fault == Fault.AllocatesWithoutFocus)
+            {
+                s_last = new byte[1000];
+            }
+        }
 
         protected internal override void OnReloaded(Visual old)
         {
@@ -505,6 +531,84 @@ public sealed partial class ControlContractFaultTests
 
             return true;
         }
+    }
+
+    /// <summary>Off, a part, on, and off again.</summary>
+    private sealed partial class Triple : Visual
+    {
+        private static readonly SemanticToggle[] s_states = [SemanticToggle.Off, SemanticToggle.Mixed, SemanticToggle.On];
+        private readonly bool _usesRepeat;
+
+        public Triple(bool usesRepeat) => (_usesRepeat, Name) = (usesRepeat, "All");
+
+        [Bindable]
+        private partial int State { get; set; }
+
+        protected internal override bool IsPointerTarget => true;
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void Describe(ref Semantics semantics)
+        {
+            (semantics.Role, semantics.Toggle) = (Role.CheckBox, s_states[State]);
+            semantics.Actions |= SemanticActions.Toggle;
+        }
+
+        protected internal override bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.Toggle ? Turn() : base.OnAction(request);
+
+        protected internal override void OnPointerClicked(ref PointerEvent e) => Turn();
+
+        protected internal override void OnKeyDown(ref KeyEvent e) => e.IsHandled = e.Key == Key.Space && ((e.IsRepeat && !_usesRepeat) || Turn());
+
+        protected internal override void OnReloaded(Visual old) => State = ((Triple)old).State;
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
+
+        private bool Turn()
+        {
+            State = (State + 1) % s_states.Length;
+            return true;
+        }
+    }
+
+    /// <summary>A password that an input method can read.</summary>
+    private sealed partial class LooseField : Visual
+    {
+        public LooseField() => Name = "Password";
+
+        [Bindable]
+        private partial string Text { get; set; } = "";
+
+        protected internal override bool IsFocusable => true;
+
+        protected internal override bool IsTextTarget => true;
+
+        protected internal override TextInputRequest? GetTextInput() => new TextInputRequest { Area = new RectF64(GetPositionInWindow(), Size), TextAround = Text };
+
+        protected internal override void OnTextInput(in TextInputEvent e) => Text += e.Text;
+
+        protected internal override void Describe(ref Semantics semantics)
+        {
+            (semantics.Role, semantics.IsSecret, semantics.Value) = (Role.PasswordBox, true, new string('•', Text.Length));
+            semantics.Actions |= SemanticActions.SetValue;
+        }
+
+        protected internal override bool OnAction(in SemanticRequest request)
+        {
+            if (request.Action != SemanticActions.SetValue)
+            {
+                return base.OnAction(request);
+            }
+
+            Text = request.Value ?? "";
+            return true;
+        }
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(RectF64.FromSize(0, 0, 10 + Text.Length, 20), IsFocused && Window!.IsFocusVisible ? ThemeColor.Signal : ThemeColor.Well);
     }
 
     /// <summary>Shows a page that it tells nobody.</summary>

@@ -14,6 +14,9 @@ internal sealed class TimerQueue(Application application) : IDisposable
     private ITimer? _timer;
     private TimeSpan? _due;
 
+    /// <summary>Gets whether no timer runs.</summary>
+    public bool IsEmpty => _timers.Count == 0;
+
     public void Add(UITimer timer)
     {
         application.Dispatcher.VerifyAccess();

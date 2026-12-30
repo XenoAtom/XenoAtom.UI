@@ -283,6 +283,20 @@ public sealed class ScrollTests
     }
 
     [TestMethod]
+    public void WhatIsDisabledInside_LeavesTheKeyboardToTheViewer()
+    {
+        var panel = new VStack(new Button("Go") { Height = 400 }) { IsEnabled = false };
+        var viewer = new ScrollViewer(panel) { Height = 100 };
+        using var app = Show(viewer);
+        Assert.IsTrue(viewer.IsFocusable);
+        app.PressKey(Key.Tab);
+        Assert.AreSame(viewer, app.Window.FocusedVisual);
+        panel.IsEnabled = true;
+        app.Turn();
+        Assert.IsFalse(viewer.IsFocusable);
+    }
+
+    [TestMethod]
     public void Tab_ScrollsToTheControl()
     {
         var viewer = CreateButtons(10);

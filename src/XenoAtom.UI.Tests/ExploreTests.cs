@@ -140,6 +140,34 @@ public sealed class ExploreTests
     }
 
     [TestMethod]
+    public void AFailureThatNeedsTheChecksBetween_IsRepeated()
+    {
+        // Each check lays out everything again, and the fourth layout fails.
+        var failure = Fails(static () =>
+        {
+            var layouts = 0;
+            return new Window("Test") { Content = new VStack(new Forgetful(() => ++layouts > 4 ? throw new NotSupportedException("Too many") : 0, changesSize: true)) };
+        });
+        Assert.DoesNotContain("something from the run before", failure.Message);
+        Assert.Contains("Too many", failure.Message);
+    }
+
+    [TestMethod]
+    public void AKeyThatTakesTheKeyboardFromAField_IsRight() => TestApplication.Explore(static () =>
+    {
+        var button = new Button("Next");
+        var field = new TextBox { Name = "Digit" };
+        field.OnPreviewKeyDown((_, ref e) =>
+        {
+            if (e.Key == Key.A)
+            {
+                button.Focus();
+            }
+        });
+        return new Window("Test") { Content = new VStack(field, button) };
+    }, seed: 1, actions: 400);
+
+    [TestMethod]
     public void AModelThatIsShared_IsSaid()
     {
         var count = 0;

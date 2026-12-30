@@ -39,6 +39,15 @@ internal static class LoadingValues
                 Follow(read, visual, seen);
             }
 
+            // What is drawn together is recorded together, and belongs to the visual around it.
+            if (visual.Group is { } group && ReferenceEquals(group.Root, visual))
+            {
+                foreach (var read in ReactiveInspector.GetReads(group))
+                {
+                    Follow(read, visual, seen);
+                }
+            }
+
             foreach (var child in visual.UntrackedChildren)
             {
                 Visit(child);

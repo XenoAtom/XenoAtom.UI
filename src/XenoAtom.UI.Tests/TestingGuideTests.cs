@@ -5,6 +5,8 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Layout;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -60,6 +62,17 @@ public sealed class TestingGuideTests
     }
 
     [TestMethod]
+    public void WhatIsOnlyDrawn_CanWaitInVainToo()
+    {
+        using var app = new TestApplication(static () =>
+        {
+            var state = new AsyncState<string>(static _ => new TaskCompletionSource<string>().Task);
+            return new Window("Test") { Content = new Drawn(() => state.Value.TryGetValue(out _)) };
+        });
+        Assert.Contains("These still load:\n  AsyncState<String>.Value", Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(static () => false, TimeSpan.Zero)).Message);
+    }
+
+    [TestMethod]
     public void AnAppThatWaitsInVain_SaysForWhat()
     {
         var answer = new TaskCompletionSource<string>();
@@ -108,5 +121,12 @@ public sealed class TestingGuideTests
             get => _host.Value;
             set => _host.Value = value;
         }
+    }
+
+    private sealed class Drawn(Func<bool> isThere) : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(20, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, isThere() ? ThemeColor.Accent : ThemeColor.Well);
     }
 }

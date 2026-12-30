@@ -365,12 +365,13 @@ public sealed partial class ScrollViewer : Control
 
     private static bool HasFocusable(Visual visual)
     {
-        if (!visual.IsVisible)
+        // Nothing in what is disabled can have the keyboard.
+        if (!visual.IsVisible || !visual.IsEnabled)
         {
             return false;
         }
 
-        if (visual.IsFocusable && visual.IsEnabled)
+        if (visual.IsFocusable)
         {
             return true;
         }

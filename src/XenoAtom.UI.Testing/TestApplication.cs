@@ -408,6 +408,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     /// <summary>Writes a text with the keyboard, one character after the other.</summary>
     /// <param name="text">The text. A letter without a key of its own comes alone, as from an input method.</param>
+    /// <remarks>When a key itself moves the keyboard to a control that takes no text, its character goes nowhere.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
     /// <exception cref="TestFailedException">No control takes text now.</exception>
     public void Type(string text)
@@ -419,15 +420,23 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             var character = characters.GetTextElement();
             var key = character is [var c] ? FindKey(c) : Key.None;
             var modifiers = character is [>= 'A' and <= 'Z'] ? KeyModifiers.Shift : KeyModifiers.None;
-            if (key != Key.None)
+            var commit = new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length };
+            if (key == Key.None)
             {
-                Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
+                Send(commit);
+                continue;
             }
 
-            Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length });
-            if (key != Key.None)
+            _ = FindTextWindow();
+            Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
+            if (IsRunning && TextInput is not null)
             {
-                Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+                Send(commit);
+            }
+
+            if (IsRunning && GetKeyWindow() is { } window)
+            {
+                Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
             }
         }
 
@@ -446,14 +455,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">No control takes text now, so the system would send none.</exception>
     public void Send(in TextInputEvent text)
     {
-        Turn();
-        SyncWindows();
-        var window = GetKeyWindow() ?? throw CreateNoKeyWindow();
-        if (window.TextInput is null)
-        {
-            throw new TestFailedException($"Nobody can write now: the control with the keyboard takes no text. The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}");
-        }
-
+        var window = FindTextWindow();
         if (!_isCounting)
         {
             _recorder?.Add(text);
@@ -461,6 +463,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
         _platform.Send(window, text.Time == default ? text with { Time = _clock.Now } : text);
         Turn();
+    }
+
+    private TestPlatform.PlatformWindow FindTextWindow()
+    {
+        Turn();
+        SyncWindows();
+        var window = GetKeyWindow() ?? throw CreateNoKeyWindow();
+        return window.TextInput is not null
+            ? window
+            : throw new TestFailedException($"Nobody can write now: the control with the keyboard takes no text. The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}");
     }
 
     /// <summary>Changes the size of the window, as a user does. It works while one window is open.</summary>
@@ -857,9 +869,12 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             var least = default(ThreadAllocations);
             for (var i = 0; i < mostRuns; i++)
             {
+                // The window thread begins with an event before the turn that follows, and nothing of the test runs there. So all that it does counts.
                 _allocated = default;
+                var before = _runner.AllocatedByWindowThread;
                 action();
                 Turn();
+                _allocated = new ThreadAllocations(_allocated.UIThread, _runner.AllocatedByWindowThread - before);
                 if (_allocated.Total != 0)
                 {
                     // Something else can allocate once, so it is the smallest of the last runs, but never one without any.
@@ -880,23 +895,22 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
     }
 
-    private ThreadAllocations BeginCount()
+    private long BeginCount()
     {
         _countDepth++;
         return GetAllocated();
     }
 
-    private void EndCount(ThreadAllocations before)
+    private void EndCount(long before)
     {
         if (--_countDepth == 0)
         {
-            var now = GetAllocated();
-            _allocated = new ThreadAllocations(_allocated.UIThread + now.UIThread - before.UIThread, _allocated.WindowThread + now.WindowThread - before.WindowThread);
+            _allocated = _allocated with { UIThread = _allocated.UIThread + GetAllocated() - before };
         }
     }
 
-    /// <summary>The window thread tells its bytes each time it rests, and it does at the start and at the end of a turn.</summary>
-    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0) - (_inspector?.AllocatedForScenes ?? 0), _runner.AllocatedByWindowThread);
+    /// <summary>Gets the bytes of this thread without those of the tools.</summary>
+    private long GetAllocated() => GC.GetAllocatedBytesForCurrentThread() - (_secrets?.AllocatedBytes ?? 0) - (_inspector?.AllocatedForScenes ?? 0);
 
     private TimeSpan? GetNextDeadline()
     {

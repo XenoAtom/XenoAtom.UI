@@ -49,14 +49,24 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
 
         var start = Stopwatch.GetTimestamp();
         actions = actions[..failure.Steps.Count];
-        var isRepeated = Play(create, looksAtFocus, options, actions, int.MaxValue) is { } second && second.Kind == failure.Kind;
+
+        // It is quicker with one check at the end. But a new layout in between can be a part of the failure.
+        var stepsPerCheck = int.MaxValue;
+        var isRepeated = Fails(actions, options);
+        if (!isRepeated)
+        {
+            stepsPerCheck = StepsPerCheck;
+            isRepeated = Fails(actions, options);
+        }
+
         if (isRepeated)
         {
-            // Without some actions, another failure can come. It is not the one to tell.
-            actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && Play(create, looksAtFocus, options, fewer, int.MaxValue) is { } other && other.Kind == failure.Kind);
-
-            // The last time with all that a record can have.
-            failure = Play(create, looksAtFocus, options with { RecordsChanges = options.RecordFolder is not null }, actions, int.MaxValue) ?? failure;
+            actions = RandomAction.Shorten(actions, fewer => Stopwatch.GetElapsedTime(start) < s_patience && Fails(fewer, options));
+            if (options.RecordFolder is not null)
+            {
+                // The last time with all that a record can have.
+                Fails(actions, options with { RecordsChanges = true });
+            }
         }
 
         var text = new StringBuilder();
@@ -77,6 +87,18 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         }
 
         throw new TestFailedException(text.ToString(), failure.Exception);
+
+        // Without some actions, another failure can come. It is not the one to tell.
+        bool Fails(List<RandomAction> list, TestOptions how)
+        {
+            if (Play(create, looksAtFocus, how, list, stepsPerCheck) is not { } other || other.Kind != failure.Kind)
+            {
+                return false;
+            }
+
+            failure = other;
+            return true;
+        }
     }
 
     /// <summary>Plays actions in a new application.</summary>
@@ -230,6 +252,7 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         if (!IsSeen(focused) || !HasChanged(window, picture, focused, before))
         {
             // It can have to scroll there first, or a popup still fades in around it or fades out over it.
+            steps[^1] += ", and wait 1000 ms";
             app.Advance(TimeSpan.FromSeconds(1));
         }
 
@@ -280,13 +303,13 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
                 break;
             case 3:
                 steps.Add("hide the window, and show it again");
-                driver.ChangeState(target, WindowState.Hidden);
-                driver.ChangeState(target, WindowState.None);
+                ChangeState(WindowState.Hidden);
+                ChangeState(WindowState.None);
                 break;
             case 4:
                 steps.Add("work with another application, and come back");
-                driver.ChangeState(target, WindowState.None);
-                driver.ChangeState(target, WindowState.Active);
+                ChangeState(WindowState.None);
+                ChangeState(WindowState.Active);
                 break;
             default:
                 var (isDark, textScale) = (action.Value % 2 == 0, 1 + (action.Value % 3 * .5));
@@ -294,6 +317,15 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
                 app.System.IsDark = isDark;
                 app.System.TextScale = textScale;
                 break;
+        }
+
+        // The application can close a window that nobody looks at.
+        void ChangeState(WindowState state)
+        {
+            if (app.IsRunning && window.Application is not null)
+            {
+                driver.ChangeState(target, state);
+            }
         }
     }
 
