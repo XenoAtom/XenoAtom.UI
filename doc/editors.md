@@ -15,6 +15,7 @@ new DockLayout()
 - **While a file is read**, its first page is there already and can be scrolled and copied. It can be written when all of it is there.
 - `WrapsLines` continues a long line in the next row. Lines that nobody has seen have an estimated height, so the scroll bar can move a little; the text in view stays where it is.
 - `TabSize`, `Placeholder`, `IsReadOnly`, `ShowsLineNumbers` are properties like any other.
+- `SpaceMarks` shows a point for a space and a line for a tab: for those that are selected, or for all. By default there is none.
 - **An editor has no face of its own.** Put it on a `Plate`, or let it fill a window. It takes the room that it gets.
 
 ## Carets
@@ -175,7 +176,7 @@ internal sealed class NameCompleter(Compiler compiler) : ITextCompleter
     public async ValueTask<IReadOnlyList<TextCompletion>> CompleteAsync(TextCompletionRequest request, CancellationToken cancellationToken)
     {
         var symbols = await compiler.FindSymbolsAsync(request.Text, request.Start, cancellationToken);
-        return [.. symbols.Select(symbol => new TextCompletion(symbol.Name) { Detail = symbol.Type })];
+        return [.. symbols.Select(symbol => new TextCompletion(symbol.Name) { Kind = TextCompletionKind.Method, Detail = symbol.Type })];
     }
 }
 ```

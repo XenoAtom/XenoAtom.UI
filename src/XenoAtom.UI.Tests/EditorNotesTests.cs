@@ -187,6 +187,23 @@ public sealed class EditorNotesTests
         }
     }
 
+    /// <summary>What an app says behind a line can be read, and the code is louder.</summary>
+    [TestMethod]
+    public void TheTextBehindALine_IsQuieterThanTheCode()
+    {
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne, Theme.Marcato })
+        {
+            var plate = theme[ThemeColor.Plate];
+            var code = ThemeColors.GetContrast(theme[ThemeColor.Ink], plate);
+            foreach (var kind in Enum.GetValues<EditorNoteKind>())
+            {
+                var ink = theme[TimbreEditorPart.Default.GetLineTextColor(kind)];
+                Assert.IsLessThan(code * .8, ThemeColors.GetContrast(ink, plate), $"{kind} in {theme.Name}");
+                Assert.IsGreaterThanOrEqualTo(4.5, ThemeColors.GetContrast(ink, ContrastTests.Over(TimbreEditorPart.GetActiveLineColor(theme), plate)), $"{kind} in {theme.Name}");
+            }
+        }
+    }
+
     [TestMethod]
     public void HotReload_KeepsTheNotes()
     {

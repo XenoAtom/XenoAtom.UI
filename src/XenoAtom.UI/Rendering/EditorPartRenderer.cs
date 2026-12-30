@@ -65,7 +65,14 @@ public abstract class EditorPartRenderer : ControlRenderer<EditorPart>
     /// <param name="place">The place of the line, from one side of the editor to the other.</param>
     protected internal abstract void DrawActiveLine(EditorPart control, DrawContext context, RectF64 place);
 
-    /// <summary>Gets the color of the text that an app puts behind the end of a line.</summary>
+    /// <summary>Draws the mark of a space or of a tab, see <see cref="DocumentEditor.SpaceMarks"/>.</summary>
+    /// <param name="control">The part.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the space, as high as the row.</param>
+    /// <param name="isTab">Whether it is a tab.</param>
+    protected internal abstract void DrawSpace(EditorPart control, DrawContext context, RectF64 place, bool isTab);
+
+    /// <summary>Gets the color of the text that an app puts behind the end of a line. By default it is as quiet as a comment for each kind: the wave and the sign say already what it is.</summary>
     /// <param name="kind">What the note says.</param>
     /// <returns>The color.</returns>
     protected internal virtual ThemeColor GetLineTextColor(EditorNoteKind kind) => ThemeColor.InkFaint;

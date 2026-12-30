@@ -116,6 +116,14 @@ public sealed class DocumentEditorLookTests
                 editor.Focus();
                 editor.Select([new EditorCaret(6), new EditorCaret(24, 26), new EditorCaret(39)], 1);
             }),
+            new("All spaces", static (_, control) => control.As<CodeEditor>().Visual.SpaceMarks = EditorSpaceMarks.All),
+            new("Selected spaces", static (_, control) =>
+            {
+                var editor = control.As<CodeEditor>().Visual;
+                editor.Focus();
+                editor.SpaceMarks = EditorSpaceMarks.Selected;
+                editor.Select(20, 48);
+            }),
             new("Empty", static (_, control) =>
             {
                 var editor = control.As<CodeEditor>().Visual;

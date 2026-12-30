@@ -217,8 +217,18 @@ public sealed partial class EditorPart : Control
         {
             if (!carets[i].IsEmpty)
             {
-                DrawSelection(context, renderer, new TextRange(carets[i].Start, carets[i].End), isUsed);
+                var range = new TextRange(carets[i].Start, carets[i].End);
+                DrawSelection(context, renderer, range, isUsed);
+                if (Editor.SpaceMarks == EditorSpaceMarks.Selected)
+                {
+                    DrawSpaces(context, renderer, range);
+                }
             }
+        }
+
+        if (Editor.SpaceMarks == EditorSpaceMarks.All)
+        {
+            DrawSpaces(context, renderer, new TextRange(start, end));
         }
 
         foreach (var note in Editor.Notes)
@@ -342,6 +352,44 @@ public sealed partial class EditorPart : Control
                     // The line break is selected too.
                     var caret = Lines.GetCaret(new TextPosition(end) { IsAfterPrevious = line.Length > 0 });
                     renderer.DrawSelection(this, context, RectF64.FromSize(caret.Left, caret.Top, Lines.CharacterWidth, caret.Height).Offset(shift), isUsed);
+                }
+            }
+        }
+        finally
+        {
+            areas.Dispose();
+        }
+    }
+
+    /// <summary>Draws a mark for each space and each tab in a part of the text.</summary>
+    private void DrawSpaces(DrawContext context, EditorPartRenderer renderer, TextRange range)
+    {
+        var areas = new PooledBuffer<RectF64>(4);
+        try
+        {
+            var shift = new SizeF64(-Origin.X, -Origin.Y);
+            Span<char> letters = stackalloc char[256];
+            foreach (var line in Lines.Shown)
+            {
+                foreach (var part in line.Parts)
+                {
+                    var end = Math.Min(line.Start + part.Start + part.Length, range.End);
+                    for (var start = Math.Max(line.Start + part.Start, range.Start); start < end; start += letters.Length)
+                    {
+                        var read = letters[..Math.Min(letters.Length, end - start)];
+                        TextNode.CopyTo(Editor.Root!, start, read);
+                        for (var i = read.IndexOfAny(' ', '\t'); i >= 0;)
+                        {
+                            var count = Lines.GetAreas(line, part, new TextRange(start + i, start + i + 1), ref areas);
+                            foreach (var area in areas.Span[..count])
+                            {
+                                renderer.DrawSpace(this, context, area.Offset(shift), read[i] == '\t');
+                            }
+
+                            var next = read[(i + 1)..].IndexOfAny(' ', '\t');
+                            i = next < 0 ? -1 : i + 1 + next;
+                        }
+                    }
                 }
             }
         }

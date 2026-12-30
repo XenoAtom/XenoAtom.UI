@@ -66,6 +66,10 @@ public abstract partial class DocumentEditor : Control
     [Bindable, DefaultValue(4)]
     public partial int TabSize { get; set; } = 4;
 
+    /// <summary>Gets or sets which spaces and tabs have a mark: a point for a space and a line for a tab. By default none.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial EditorSpaceMarks SpaceMarks { get; set; }
+
     /// <summary>Gets or sets what finds the words, texts and comments of a language, or <see langword="null"/> for a text of one color. By default <see langword="null"/>.</summary>
     [Bindable]
     public partial ITextColorizer? Colorizer { get; set; }

@@ -29,7 +29,7 @@ public abstract partial class DocumentEditor
 
     private bool IsComposing => _composition.Text is { Length: > 0 };
 
-    private TextNode? Root => _shownDocument!.Root;
+    internal TextNode? Root => _shownDocument!.Root;
 
     private int TextLength => TextNode.GetLength(Root);
 

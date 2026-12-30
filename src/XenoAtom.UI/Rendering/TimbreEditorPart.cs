@@ -101,13 +101,19 @@ public class TimbreEditorPart : EditorPartRenderer
     internal static Color GetActiveLineColor(Theme theme) => theme.Mode == ThemeMode.HighContrast ? theme[ThemeColor.SignalSoft] : theme[ThemeColor.SignalSoft].WithAlpha(.7f);
 
     /// <inheritdoc/>
-    /// <remarks>An error is red, because its text is short and has to be seen. All else is as quiet as a comment.</remarks>
-    protected internal override ThemeColor GetLineTextColor(EditorNoteKind kind) => kind switch
+    /// <remarks>A point in the middle for a space. A tab has a line that ends where the next letter begins.</remarks>
+    protected internal override void DrawSpace(EditorPart control, DrawContext context, RectF64 place, bool isTab)
     {
-        EditorNoteKind.Error => ThemeColor.FaultInk,
-        EditorNoteKind.Warning => ThemeColor.CautionInk,
-        _ => ThemeColor.InkFaint,
-    };
+        var (size, y) = (2 * context.Theme.Sizes.TextScale, (place.Top + place.Bottom) / 2);
+        if (!isTab)
+        {
+            context.Fill(RectF64.FromSize(((place.Left + place.Right) / 2) - (size / 2), y - (size / 2), size, size), size / 2, ThemeColor.InkFaint);
+            return;
+        }
+
+        context.Fill(new RectF64(place.Left + 2, y - .5, Math.Max(place.Left + 3, place.Right - 2), y + .5), ThemeColor.InkFaint);
+        context.Fill(RectF64.FromSize(Math.Max(place.Left + 2, place.Right - 3), y - (1.5 * size), 1, 3 * size), ThemeColor.InkFaint);
+    }
 
     /// <inheritdoc/>
     protected internal override void DrawPlaceholder(EditorPart control, DrawContext context, string text, PointF64 place)
