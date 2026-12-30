@@ -865,7 +865,7 @@ public abstract partial class Visual : DispatcherObject
     }
 
     /// <summary>Makes sure that nothing changes when a visual cannot come into this one.</summary>
-    private void VerifyCanAdd(Visual child)
+    private protected void VerifyCanAdd(Visual child)
     {
         if (child is Window)
         {

@@ -489,34 +489,64 @@ public sealed partial class FrameLog
             }
 
             var gpuDistribution = TimeDistribution.Create(timeBuffer.Span[..gpuCount]);
+            var displayCount = 0;
+            foreach (ref readonly var frame in frames)
+            {
+                if (frame.IsShown && FindTime(shownFrames, frame.Frame) is { } seen)
+                {
+                    timeBuffer.Span[displayCount++] = seen - ToTime(frame.End) is var time && time > TimeSpan.Zero ? time : TimeSpan.Zero;
+                }
+            }
+
+            var displayDistribution = TimeDistribution.Create(timeBuffer.Span[..displayCount]);
 
             foreach (ref readonly var scene in scenes)
             {
                 allocatedByUpdates += scene.AllocatedBytes;
             }
 
-            var (inputs, nextFrame) = (0, 0);
+            var nextFrame = 0;
             InputTiming? lastInput = null;
             var slowest = default(RecordedGroup);
-            using var inputBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity + FrameRing<FrameEntry>.Capacity);
-            using var newestBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity + FrameRing<FrameEntry>.Capacity);
+
+            // A frame can answer the inputs of several scenes, and one that has scrolled something. It counts once, with its oldest and its newest input.
+            using var inputBuffer = new PooledBuffer<TimeSpan>(FrameRing<FrameEntry>.Capacity);
+            using var newestBuffer = new PooledBuffer<TimeSpan>(FrameRing<FrameEntry>.Capacity);
+            var inputTimes = inputBuffer.Span[..allFrames.Length];
+            var newestTimes = newestBuffer.Span[..allFrames.Length];
+            inputTimes.Fill(TimeSpan.MinValue);
             foreach (ref readonly var scene in scenes)
             {
                 slowest = scene.SlowestGroup.Time > slowest.Time || slowest.Target.IsNone ? scene.SlowestGroup : slowest;
                 if (GetTiming(scene, allFrames, hasLostFrames, shownFrames, gpuTimes, ref nextFrame) is { } timing)
                 {
                     lastInput = timing;
-                    (inputBuffer.Span[inputs], newestBuffer.Span[inputs++]) = (timing.Total, timing.Newest);
+                    Count(timing, ref inputTimes[nextFrame], ref newestTimes[nextFrame]);
                 }
             }
 
-            foreach (ref readonly var frame in frames)
+            for (var i = allFrames.Length - frames.Length; i < allFrames.Length; i++)
             {
-                if (GetTiming(frame, shownFrames, gpuTimes) is { } timing)
+                if (GetTiming(allFrames[i], shownFrames, gpuTimes) is { } timing)
                 {
                     lastInput = lastInput is { } last && last.Scene > timing.Scene ? last : timing;
-                    (inputBuffer.Span[inputs], newestBuffer.Span[inputs++]) = (timing.Total, timing.Newest);
+                    Count(timing, ref inputTimes[i], ref newestTimes[i]);
                 }
+            }
+
+            var inputs = 0;
+            for (var i = 0; i < inputTimes.Length; i++)
+            {
+                if (inputTimes[i] != TimeSpan.MinValue)
+                {
+                    (inputTimes[inputs], newestTimes[inputs++]) = (inputTimes[i], newestTimes[i]);
+                }
+            }
+
+            static void Count(in InputTiming timing, ref TimeSpan oldest, ref TimeSpan newest)
+            {
+                newest = oldest == TimeSpan.MinValue || timing.Newest < newest ? timing.Newest : newest;
+                oldest = timing.Total > oldest ? timing.Total : oldest;
             }
 
             return new FrameStatistics
@@ -525,12 +555,13 @@ public sealed partial class FrameLog
                 MissedFrames = interval > TimeSpan.Zero ? CountMissed(frames, shownFrames) : null,
                 FramesWithoutRows = CountWithoutRows(frames),
                 GpuTime = gpuCount > 0 ? gpuDistribution : null,
+                DisplayTime = displayCount > 0 ? displayDistribution : null,
                 Drawings = drawings,
                 LastDrawing = lastDrawing,
                 AllDrawings = GetAllDrawings(),
                 RendererMemory = owner.Memory,
-                InputTime = TimeDistribution.Create(inputBuffer.Span[..inputs]),
-                NewestInputTime = TimeDistribution.Create(newestBuffer.Span[..inputs]),
+                InputTime = TimeDistribution.Create(inputTimes[..inputs]),
+                NewestInputTime = TimeDistribution.Create(newestTimes[..inputs]),
                 LastInput = lastInput,
                 SlowestGroup = slowest.Target.IsNone ? null : slowest,
                 Collections = scenes.IsEmpty ? 0 : GC.CollectionCount(0) - scenes[0].Collections,

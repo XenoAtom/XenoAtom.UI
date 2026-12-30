@@ -53,6 +53,71 @@ public sealed class InputDelayTests
     }
 
     [TestMethod]
+    public void AThumbWhoseFrameHasToWait_KeepsItsTime()
+    {
+        using var app = new Shown(new ScrollViewer(new Probe(50, 1000)));
+        app.Send(InputEventKind.PointerPressed, 295, 10);
+        app.Run.Turn();
+        app.Screen.CanPresent = false;
+        app.Send(InputEventKind.PointerMoved, 295, 20);
+        app.Wait(5);
+        app.Screen.Answers.Enqueue(PresentResult.Later);
+        app.Free();
+        app.Wait(3);
+        app.Free();
+        Assert.AreEqual((InputEventKind.PointerMoved, Ms(8)), (app.Statistics.LastInput!.Value.Kind, app.Statistics.LastInput!.Value.Total));
+    }
+
+    [TestMethod]
+    public void SomethingThatComesUnderAPointerAtRest_HasNoOldTime()
+    {
+        var (place, other) = (new State<double>(0), new State<double>(0));
+        var isThere = new State<bool>(false);
+        using var app = new Shown(new VStack(new Area(place).IsVisible(() => !isThere.Value), new Area(other)));
+        app.Screen.CanPresent = false;
+        app.Send(InputEventKind.PointerMoved, 10);
+        app.Wait(1);
+        app.Send(InputEventKind.PointerMoved, 11);
+        app.Free();
+        app.Wait(14_000);
+        isThere.Value = true;
+        app.Run.Turn();
+        app.Run.Turn();
+        Assert.AreEqual(11, other.Value);
+        Assert.IsLessThan(Ms(1000), app.Statistics.InputTime.Worst);
+    }
+
+    [TestMethod]
+    public void ScenesOfOnePicture_CountOnce()
+    {
+        var place = new State<double>(0);
+        using var app = new Shown(new Area(place));
+        app.Screen.CanPresent = false;
+
+        // A pen is not held, so each point makes a scene of its own.
+        app.SendPen(10);
+        app.Run.Turn();
+        app.Wait(8);
+        app.SendPen(20);
+        app.Run.Turn();
+        app.Wait(1);
+        app.Free();
+        Assert.AreEqual((Ms(9), Ms(1)), (app.Statistics.InputTime.Worst, app.Statistics.NewestInputTime.Worst));
+    }
+
+    [TestMethod]
+    public void TheTimeOfTheDisplay_IsKnownWhenTheWindowSystemTellsIt()
+    {
+        using var app = new Shown(new Area(new State<double>(0)));
+        app.Send(InputEventKind.PointerMoved, 10);
+        app.Run.Turn();
+        Assert.IsNull(app.Statistics.DisplayTime);
+        app.Tell(12);
+        Assert.AreEqual(Ms(12), app.Statistics.DisplayTime!.Value.Worst);
+        Assert.AreEqual(Ms(12), app.Statistics.LastInput!.Value.Display);
+    }
+
+    [TestMethod]
     public void ASeamThatIsDragged_NeedsOneSceneForEachPicture()
     {
         var splitter = new Splitter(new Probe(50, 50), new Probe(50, 50));
@@ -152,6 +217,15 @@ public sealed class InputDelayTests
                 Kind = kind, Position = new PointF64(x, y), Time = _clock.Now, HeldButtons = _isHeld ? PointerButtons.Left : 0,
                 Button = kind == InputEventKind.PointerPressed ? PointerButton.Left : PointerButton.None,
             });
+        }
+
+        public void SendPen(double x) => Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, PointerKind = PointerKind.Pen, Position = new PointF64(x, 5), Time = _clock.Now });
+
+        /// <summary>The display shows the last frame some time later.</summary>
+        public void Tell(double milliseconds)
+        {
+            Wait(milliseconds);
+            Screen.Sink.FrameShown(Screen.Frames[^1].Id, new FrameTiming(_clock.Now, default));
         }
 
         public void Free()

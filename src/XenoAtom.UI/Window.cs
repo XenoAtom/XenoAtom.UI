@@ -176,9 +176,8 @@ public sealed partial class Window : Visual
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var size = Size;
-        context.MeasureChildren(new LayoutConstraints(size), TextKind.Body);
-        return new SizeHints(size);
+        // How large the content can be is known when the title has its place.
+        return new SizeHints(Size);
     }
 
     /// <inheritdoc/>
@@ -454,6 +453,8 @@ public sealed partial class Window : Visual
             scene.HasSecret = _hasSecretInScene;
         }
 
+        scene.IsBlocked = IsBlocked;
+        scene.TakesTitle = (Application!.Features & PlatformFeatures.SilentTitle) != 0 && HasDismissed;
         Overlay?.AddTo(scene);
         scene.OverlayVersion = Overlay?.Version ?? 0;
         if (isNew)

@@ -178,7 +178,14 @@ public sealed class VulkanGraphics : IDisposable
         {
             // The list of the GPUs can be another one than before.
             _manager = GraphicsManager.Create(s_options);
-            _device = _manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions { PipelineCacheData = _pipelineCache?.Load() ?? default });
+            _device = _manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions
+            {
+                PipelineCacheData = _pipelineCache?.Load() ?? default,
+
+                // They tell when the display has shown a frame. Only MoltenVK needs the times: its wait does not follow the display.
+                EnablePresentWait = true,
+                EnablePresentTiming = OperatingSystem.IsMacOS(),
+            });
             _pipelineCache?.OnCreated(_device);
             _renderer = new VulkanRenderer(_device);
         }
