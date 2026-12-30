@@ -1349,19 +1349,9 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     }
 
     /// <summary>Reads the number of a node. Nobody knows whether it is there.</summary>
-    private static NodeRef ParseNode(string node)
-    {
-        var dot = node.IndexOf('.');
-        var version = 0;
-        if (!int.TryParse(dot < 0 ? node : node.AsSpan(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-            || number == 0
-            || (dot >= 0 && !int.TryParse(node.AsSpan(dot + 1), NumberStyles.None, CultureInfo.InvariantCulture, out version)))
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, $"\"{node}\" is no node. Write its number such as 12, or its id such as #save.");
-        }
-
-        return new NodeRef(number, version);
-    }
+    private static NodeRef ParseNode(string node) => NodeRef.TryParse(node, out var parsed)
+        ? parsed
+        : throw new JsonRpcException(InspectedAppErrors.Refused, $"\"{node}\" is no node. Write its number such as 12, or its id such as #save.");
 
     private static UISnapshot CaptureAll(AppInspector inspector) => inspector.Capture(new SnapshotOptions { MaxTextLength = MaxTextLength });
 

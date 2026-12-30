@@ -26,8 +26,7 @@ partial class InspectedApp
             var isListening = false;
             while (true)
             {
-                var state = await ReadAsync(last).ConfigureAwait(false);
-                if (last is null || !AreEqual(state, last))
+                if (await ReadAsync(last).ConfigureAwait(false) is { } state && (last is null || !AreEqual(state, last)))
                 {
                     yield return last = state;
                 }
@@ -39,7 +38,7 @@ partial class InspectedApp
                 }
             }
 
-            async Task<AppState> ReadAsync(AppState? before)
+            async Task<AppState?> ReadAsync(AppState? before)
             {
                 if (before is not null && watcher.Hanging is var (text, time))
                 {
@@ -71,10 +70,11 @@ partial class InspectedApp
                         asking.Token).ConfigureAwait(false);
                     return state with { Frames = CountFrames() };
                 }
-                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && watcher.Hanging is var (what, since))
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
+                    // When the UI thread is back already, it is asked again.
                     watcher.TellChange();
-                    return Hang(before ?? new AppState([], 0, 0), what, since);
+                    return watcher.Hanging is var (what, since) ? Hang(before ?? new AppState([], 0, 0), what, since) : null;
                 }
                 catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown)
                 {

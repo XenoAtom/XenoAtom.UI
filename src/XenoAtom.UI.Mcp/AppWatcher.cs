@@ -23,7 +23,7 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
     private readonly Lock _lock = new();
     private TaskCompletionSource? _waiting;
     private bool _isSignaled;
-    private bool _hasChange = true;
+    private bool _hasChange;
     private bool _hasEnded;
     private (string Text, TimeSpan Time)? _hanging;
 
@@ -89,6 +89,11 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
     {
         // The next turn that has another stamp comes after this look.
         _stamp = GetStamp();
+        lock (_lock)
+        {
+            _hasChange = false;
+        }
+
         var windows = new List<WindowInfo>();
         string? pointer = null;
         foreach (var window in application.Windows)
@@ -201,6 +206,7 @@ internal sealed class AppWatcher(Application application, WatchRequest request) 
             hash.Add(window.IsActive);
             hash.Add(window.Size.Width);
             hash.Add(window.Size.Height);
+            hash.Add(window.Scale);
             hash.Add(RuntimeHelpers.GetHashCode(window.FocusedVisual));
             hash.Add(request.HasPointer ? RuntimeHelpers.GetHashCode(window.HoveredVisual) : 0);
         }
