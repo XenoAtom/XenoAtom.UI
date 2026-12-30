@@ -363,6 +363,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             case UIMessageKind.StateChanged:
                 window.ChangeState(message.State);
                 break;
+            case UIMessageKind.Tick:
+                Application!.FrameClock.Tick(message.Time);
+                break;
             case UIMessageKind.CloseRequested:
                 window.RequestCloseBySystem(message.CloseReason);
                 break;

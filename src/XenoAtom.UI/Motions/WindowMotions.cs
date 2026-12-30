@@ -21,6 +21,8 @@ internal sealed class WindowMotions(Window window)
     private const double Tolerance = .05;
 
     private readonly Dictionary<int, Mover> _movers = [];
+    private readonly Dictionary<int, MovingPart> _parts = [];
+    private readonly Stack<LookFade> _freeFades = new();
 
     // What the user sees now. The window thread writes it.
     private readonly Lock _lock = new();
@@ -145,9 +147,30 @@ internal sealed class WindowMotions(Window window)
         return mover;
     }
 
+    /// <summary>Gets what remembers where a part of a visual is.</summary>
+    public MovingPart GetPart(int number, int part)
+    {
+        _parts.TryGetValue(number, out var first);
+        for (var found = first; found is not null; found = found.Next)
+        {
+            if (found.Part == part)
+            {
+                return found;
+            }
+        }
+
+        return _parts[number] = new MovingPart(this, number, part, first);
+    }
+
+    /// <summary>Gets a fade from an old look to a new one. It gives itself back.</summary>
+    public LookFade RentFade() => _freeFades.TryPop(out var fade) ? fade : new LookFade(this);
+
+    public void Return(LookFade fade) => _freeFades.Push(fade);
+
     /// <summary>A visual leaves the window.</summary>
     public void Forget(Visual visual)
     {
+        _parts.Remove(visual.Number);
         if (_movers.Remove(visual.Number, out var mover))
         {
             if (!HasSecret(visual))

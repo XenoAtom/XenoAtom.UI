@@ -43,6 +43,9 @@ internal struct SceneGroup
     /// <summary>Whether it is only there until its motion ends. It takes no pointer.</summary>
     public bool IsLeaving;
 
+    /// <summary>The number of its pulse in the scene, from 1 on, or 0. It is a factor for <see cref="Opacity"/>.</summary>
+    public int Pulse;
+
     /// <summary>Which of its numbers move.</summary>
     public MovingParts Moving;
 

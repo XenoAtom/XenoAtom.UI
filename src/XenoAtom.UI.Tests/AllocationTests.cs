@@ -24,15 +24,16 @@ public sealed class AllocationTests
         app.Application.Use(isDraft ? new DraftSkin() : new Skin());
         app.Turn();
         var (first, second) = (app.Find(Role.Button, "Click").Bounds.Center, app.Find(Role.Button, "Quiet").Bounds.Center);
-        var frames = app.FrameCount;
+        var (frames, runs) = (app.FrameCount, 0);
         var allocated = app.Allocations(() =>
         {
+            runs++;
             app.MovePointer(first);
             app.MovePointer(second);
             app.LeavePointer();
         });
         Assert.AreEqual(0, allocated);
-        Assert.AreEqual(9 * 3, app.FrameCount - frames, "Each move changes the picture.");
+        Assert.AreEqual(runs * 3, app.FrameCount - frames, "Each move changes the picture.");
     }
 
     [TestMethod]
