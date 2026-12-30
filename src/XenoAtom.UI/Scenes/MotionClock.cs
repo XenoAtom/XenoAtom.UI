@@ -65,7 +65,7 @@ internal sealed class MotionClock
             _delays.Add(delay with { Delay = Time - other.Time + delay.Delay });
         }
 
-        Scrolls.Join(other.Scrolls);
+        Scrolls.Join(other.Scrolls, Time - other.Time);
     }
 
     /// <summary>Goes back to the time of another one. What the user has scrolled meanwhile stays.</summary>

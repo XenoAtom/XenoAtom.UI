@@ -136,17 +136,12 @@ public partial class Visual
             if (visual is Layer layer)
             {
                 // It goes with its anchor.
-                Visual? anchor = null;
-                while (layer.NextScroller(ref anchor) is { } around)
-                {
-                    var (seen, target) = (around.GetSeenShift(motions.Clock), around.PeekShift());
-                    bounds = bounds.Offset(new SizeF64(seen.Width - target.Width, seen.Height - target.Height));
-                }
+                bounds = bounds.Offset(layer.GetSeenShift(motions.Clock));
             }
 
             bounds = motions.Find(visual.Number)?.Move(bounds) ?? bounds;
             var position = visual.Bind.Position.Peek();
-            var shift = visual.ScrolledBy?.GetSeenShift(motions.Clock) ?? default;
+            var shift = visual.ScrolledBy?.GetSeenShift(motions.Clock, isElastic: true) ?? default;
             bounds = bounds.Offset(new SizeF64(position.X + shift.Width, position.Y + shift.Height));
         }
 

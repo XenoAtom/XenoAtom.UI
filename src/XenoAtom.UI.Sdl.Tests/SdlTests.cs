@@ -114,13 +114,16 @@ public sealed class SdlTests
     {
         const int Count = 100;
         long uiBytes = 0, windowBytes = 0;
+        Window window = null!;
         Dispatcher? dispatcher = null;
-        var place = 0d;
         PlayedPlatform.Run(
             () =>
             {
-                dispatcher = Application.Current.Dispatcher;
-                return CreateCounter().OnPreviewPointerMoved((_, ref e) => Volatile.Write(ref place, e.Position.Y));
+                // The test waits for the end of 200 fades, so they are short.
+                var app = Application.Current;
+                app.Use(app.Theme with { Tempo = 1200 });
+                dispatcher = app.Dispatcher;
+                return window = CreateCounter();
             },
             Play);
         Assert.AreEqual(0, windowBytes, "Window thread");
@@ -128,40 +131,34 @@ public sealed class SdlTests
 
         IEnumerable<Func<bool>> Play(PlayedPlatform platform)
         {
-            var frames = 0;
-            var next = 0;
-
-            // A new frame alone can still be one of the fade before. The next move would then replace this one, and nothing would change.
-            Func<bool> hasNewFrame = () => platform.FrameCount > frames && Volatile.Read(ref place) == next;
             var isMeasured = false;
-            Func<bool> isDone = Until(platform, () => Volatile.Read(ref isMeasured));
-            Action measure = () =>
+            var view = window.View!;
+            var scene = view.Scenes.Shown.Number;
+
+            // A new picture is not enough, because the fade of the move before draws some too. Then the next move comes too early, and two moves that the
+            // UI thread sees at once change nothing.
+            Func<bool> hasSettled = () => view.Scenes.Shown.Number > scene && !view.IsMoving;
+            for (var i = 0; i < 2 * Count; i++)
+            {
+                if (i == Count)
+                {
+                    dispatcher!.Post(() => Volatile.Write(ref uiBytes, GC.GetAllocatedBytesForCurrentThread()));
+                    yield return Until(platform, () => Volatile.Read(ref uiBytes) != 0);
+                    windowBytes = GC.GetAllocatedBytesForCurrentThread();
+                }
+
+                scene = view.Scenes.Shown.Number;
+                platform.Move(30, i % 2 == 0 ? 50 : 150);
+                yield return hasSettled;
+            }
+
+            windowBytes = GC.GetAllocatedBytesForCurrentThread() - windowBytes;
+            dispatcher!.Post(() =>
             {
                 uiBytes = GC.GetAllocatedBytesForCurrentThread() - uiBytes;
                 Volatile.Write(ref isMeasured, true);
-            };
-
-            // The first round is a warm-up. The threads exchange several scenes, and the first use of the last one can also come later. So a round without an
-            // allocation has to come soon, and what allocates again and again is still found.
-            for (var round = 0; round == 0 || (round < 5 && (round == 1 || uiBytes != 0 || windowBytes != 0)); round++)
-            {
-                (uiBytes, isMeasured) = (0, false);
-                dispatcher!.Post(measure);
-                yield return isDone;
-                windowBytes = GC.GetAllocatedBytesForCurrentThread();
-                for (var i = 0; i < Count; i++)
-                {
-                    frames = platform.FrameCount;
-                    next = i % 2 == 0 ? 50 : 150;
-                    platform.Move(30, next);
-                    yield return hasNewFrame;
-                }
-
-                windowBytes = GC.GetAllocatedBytesForCurrentThread() - windowBytes;
-                isMeasured = false;
-                dispatcher!.Post(measure);
-                yield return isDone;
-            }
+            });
+            yield return Until(platform, () => Volatile.Read(ref isMeasured));
         }
     }
 

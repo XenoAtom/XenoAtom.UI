@@ -137,6 +137,12 @@ public sealed partial class Window : Visual
         Application = application;
         View = view;
         _queue = application.CreateQueue();
+        if (ReferenceEquals(view.Window, this))
+        {
+            // Otherwise it comes into the place of another window, whose frames are still drawn.
+            Motions.Main = view.Motions;
+        }
+
         try
         {
             Attach(this, 0, application.Scope);

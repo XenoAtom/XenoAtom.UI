@@ -58,6 +58,10 @@ public partial class Window
             {
                 // The one around it scrolls to where the visual is then.
                 bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion));
+
+                // What the viewport cuts off cannot be seen in any case.
+                var seen = RectF64.Intersect(bounds, scroller.Viewport);
+                bounds = seen.Width > 0 && seen.Height > 0 ? seen : bounds;
             }
         }
 

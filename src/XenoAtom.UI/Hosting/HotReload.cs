@@ -128,7 +128,7 @@ internal static class HotReload
         Go(static (_, old, next) => MoveFocus(old, next));
 
         // The user can have scrolled a moment ago.
-        Go(static (_, old, _) => old.Motions.Main.Hear(old));
+        Go(static (_, old, next) => next.Motions.Main.Hear(old));
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
         if (next.HasToClose)
