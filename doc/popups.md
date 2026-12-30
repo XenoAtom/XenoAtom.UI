@@ -20,7 +20,7 @@ button.Click(() => popup.Open(button));
 
 The press that closes a popup does nothing else in the app. So a click on the button that has opened a popup closes it, and does not open it again.
 
-`Open` at the same owner leaves an open popup as it is, and at another owner it moves the popup there. `Close()` closes a popup and everything that was opened in it, the innermost first. `Closed` is called each time, whatever the reason was. The content stays in the popup while it is closed, with all its values.
+`Open` at the same owner leaves an open popup as it is, and at another owner it moves the popup there. At an owner that nobody can see it does nothing. `Close()` closes a popup and everything that was opened in it, the innermost first. `Closed` is called each time, whatever the reason was. The content stays in the popup while it is closed, with all its values.
 
 ## Menus
 

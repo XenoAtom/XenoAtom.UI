@@ -50,7 +50,7 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 - `visual.IsHitTestVisible(false)` lets the pointer through to what is behind.
 - A control overrides `PointerRadius` when its corners are round.
 - After a canceled press, such as a long press that has opened a menu, letting go does nothing. No control gets a release without its press.
-- `OnKeyCanceled` comes instead of `OnKeyUp` while a control is off. A control that waits for a key to go up ends its press there.
+- `OnKeyCanceled` comes instead of `OnKeyUp` while a control is off, and when a key has moved the keyboard to another control. A control that waits for a key to go up ends its press there.
 - A control that a finger moves overrides `TouchDrag` with its directions, such as `DragDirections.Horizontal` for a level slider. In the other direction the finger scrolls what is around it.
 - A finger finds a small control up to 22 units from its center, when no other control is there.
 

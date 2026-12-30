@@ -270,8 +270,9 @@ public partial class Window
         layer.Size = Size;
         layer.Order = ++_lastLayer;
 
-        // What belongs to something behind a dialog is behind it too, such as a message that comes meanwhile.
-        var dialog = _layers.FindIndex(other => other.IsModal && !other.IsSelfOrAround(layer));
+        // What belongs to something behind a dialog is behind it too, such as a message that comes meanwhile. A dialog itself is always on top.
+        var own = layer.IsModal ? _layers.Count - 1 : _layers.FindLastIndex(other => other.IsModal && other.IsSelfOrAround(layer));
+        var dialog = _layers.FindIndex(own + 1, static other => other.IsModal);
         _layers.Insert(dialog < 0 ? _layers.Count : dialog, layer);
         if (layer.Effects is not null)
         {
@@ -308,6 +309,7 @@ public partial class Window
 
         // The user has not chosen a place in the text of a field.
         first.OnReachedByTab();
+        first.ScrollIntoView();
         return true;
     }
 
@@ -355,15 +357,7 @@ public partial class Window
         {
             if (i < _layers.Count && (ReferenceEquals(_layers[i].Parent, visual) || ReferenceEquals(_layers[i].Anchor, visual)))
             {
-                try
-                {
-                    _layers[i].Close(CloseReason.Dismissed);
-                }
-                catch (Exception exception)
-                {
-                    // Its visual goes in each case, so the others have to go too.
-                    error ??= ExceptionDispatchInfo.Capture(exception);
-                }
+                Dismiss(_layers[i], ref error);
             }
         }
 
@@ -395,11 +389,13 @@ public partial class Window
 
         // The one that a handler opens for the one that closes stays.
         var last = _lastLayer;
+        ExceptionDispatchInfo? error = null;
         while (FindDismissed(last) is { } top && !top.IsOnContent(position))
         {
-            top.Close(CloseReason.Dismissed);
+            Dismiss(top, ref error);
         }
 
+        error?.Throw();
         return true;
     }
 
@@ -432,19 +428,21 @@ public partial class Window
     private void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside);
 
     /// <summary>
-    /// Closes the layers of one kind, the inner ones first. One that a handler opens meanwhile stays: with one that opens itself again there would be no end.
+    /// Closes the layers of one kind, the inner ones first. One that a handler opens meanwhile stays: with one that opens itself again there would be no end. An
+    /// error of a handler comes out when all have closed.
     /// </summary>
     /// <returns>Whether there was one.</returns>
     private bool CloseLayers(Predicate<Layer> isMeant)
     {
         var isClosed = false;
         var last = _lastLayer;
+        ExceptionDispatchInfo? error = null;
         for (var i = _layers.Count - 1; i >= 0; i--)
         {
             var layer = _layers[i];
             if (layer.Order <= last && isMeant(layer))
             {
-                layer.Close(CloseReason.Dismissed);
+                Dismiss(layer, ref error);
                 isClosed = true;
 
                 // Others can have gone with it.
@@ -452,7 +450,20 @@ public partial class Window
             }
         }
 
+        error?.Throw();
         return isClosed;
+    }
+
+    private static void Dismiss(Layer layer, ref ExceptionDispatchInfo? error)
+    {
+        try
+        {
+            layer.Close(CloseReason.Dismissed);
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
     }
 
     /// <summary>Gets whether something is open that closes with a press outside of it, above the dialog if there is one.</summary>

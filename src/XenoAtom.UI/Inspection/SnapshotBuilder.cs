@@ -80,7 +80,7 @@ internal sealed class SnapshotBuilder
         if (visual.Parent is Field label && (ReferenceEquals(visual, label.LabelPart) || ReferenceEquals(visual, label.NotePart)))
         {
             // The control says it. A tool must not see a text that quotes a password, also not in a picture.
-            return ReferenceEquals(visual, label.NotePart) && (label.ShownError ?? label.Help) is { } note && label.Control?.IsQuotedIn(note) == true ? new Semantics { Role = Role.Group, IsSecret = true } : default;
+            return label.IsSecretPart(visual) ? new Semantics { Role = Role.Group, IsSecret = true } : default;
         }
 
         AddField(visual, ref semantics);

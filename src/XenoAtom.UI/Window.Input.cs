@@ -98,6 +98,11 @@ public partial class Window
             (IsPointerResting, PointerPosition) = (position is not null && position == PointerPosition, position);
             Overlay?.OnPointerMoved();
         }
+        else if (input.IsPointer)
+        {
+            // A finger or a pen is somewhere else than the mouse.
+            IsPointerResting = false;
+        }
         else if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
         {
             return;
@@ -264,7 +269,7 @@ public partial class Window
 
         for (var i = route.Count - 1; i >= 0 && !e.IsHandled; i--)
         {
-            if (route[i] is { Input: { } input, IsEffectivelyEnabled: true } visual)
+            if (route[i] is { Input: { } input, IsEffectivelyEnabled: true } visual && !IsBlocked(visual))
             {
                 (input.Find(Visual.PreviewKeyDownEvent) as KeyEventHandler)?.Invoke(visual, ref e);
             }
@@ -281,7 +286,7 @@ public partial class Window
         var press = new KeyPress(source, Application.KeyboardStyle, source.IsTextTarget, e.IsRepeat, e.IsFromProgram);
         for (var i = 0; i < route.Count && !e.IsHandled; i++)
         {
-            if (route[i] is not { IsEffectivelyEnabled: true } visual)
+            if (route[i] is not { IsEffectivelyEnabled: true } visual || IsBlocked(visual))
             {
                 continue;
             }
@@ -298,10 +303,22 @@ public partial class Window
             }
         }
 
-        if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route))
+        if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route) && !IsBlocked(this))
         {
             Press(commands, ref e);
         }
+
+        if (!ReferenceEquals(KeySource, source))
+        {
+            // The key goes up at another visual.
+            for (var i = 0; i < route.Count; i++)
+            {
+                route[i]?.OnKeyCanceled();
+            }
+        }
+
+        // A handler can have opened a dialog. The key was not for what is behind it.
+        bool IsBlocked(Visual visual) => IsBehindModalLayer(visual) || GetModalWindow() is not null;
 
         void Press(IKeyTable? commands, ref KeyEvent e)
         {
@@ -371,6 +388,24 @@ public partial class Window
 
         isReleased |= CloseLayers(static layer => layer.Content is ILiesOver { HasReason: false });
         return isReleased;
+    }
+
+    /// <summary>The window has closed. When it opens again, nothing is down.</summary>
+    private void LeaveInput()
+    {
+        _keysOfProgram.Clear();
+        (_firstKey, _isKeyUsed) = (null, false);
+        (_press, _lastPress, PointerPosition, IsPointerResting) = (default, default, null, false);
+        _holding?.Stop();
+    }
+
+    /// <summary>A program can hold a key while hot reload makes the window again.</summary>
+    private void TakeKeysFrom(Window old)
+    {
+        foreach (var key in old._keysOfProgram)
+        {
+            _keysOfProgram.Add(key);
+        }
     }
 
     /// <summary>A visual leaves the window. Those in it come later, one by one.</summary>
