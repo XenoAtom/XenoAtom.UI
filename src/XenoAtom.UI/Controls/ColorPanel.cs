@@ -53,9 +53,8 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     private Color _start;
     private Color _before;
 
-    // Whether the text or a number has changed the color since it was committed, and whether the area or a fader has.
-    private bool _isWritten;
-    private bool _isMoved;
+    // All of the color before a change that has not ended, or null.
+    private State? _from;
 
     // The width of the longest contrast, with what it was made from.
     private (UIStrings? Strings, ThemeText Style, CultureInfo? Culture, double Black, double White) _contrastWidth;
@@ -234,39 +233,42 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         var (index, bit) = ((int)model, 1 << (int)model);
         if ((_known & bit) == 0)
         {
-            // HSL and HSV say the same with other numbers, so nothing is lost between them, also not in black.
-            _points[index] = (_point.Model, model) is (ColorModel.Hsl, ColorModel.Hsv) or (ColorModel.Hsv, ColorModel.Hsl)
-                ? _point.ToOther()
-                : ColorPoint.Of(_point.Color, model, _hues);
+            _points[index] = _point.In(model, _hues);
             _known |= bit;
         }
 
         return _points[index];
     }
 
-    /// <summary>Changes the color, as somebody does.</summary>
-    internal void Set(ColorPoint point, bool isWritten = false)
+    /// <summary>Changes the color, as somebody does. The change lasts until <see cref="CommitMove"/>, <see cref="CommitText"/> or <see cref="TakeBack"/>.</summary>
+    /// <param name="point">The place of the color.</param>
+    /// <param name="isExact">Whether it is this color and no other one, also when the one of the app has the same 8 bits.</param>
+    internal void Set(ColorPoint point, bool isExact = false)
     {
         using var untracked = Run.Untracked();
         Read();
-
-        // Who goes back to the color of the app gets this one, and not the nearest one with 8 bits.
-        var start = ColorPoint.Of(_start, point.Model, _hues);
-        Keep(point.IsAt(start) ? start : point);
-        Moves++;
-        var (before, color) = (Bind.Value.Peek(), _point.Color);
-        Value = color;
-
-        // The app can refuse it, or make another one of it. A fader can move without another color, such as the hue of a gray.
-        var after = Bind.Value.Peek();
-        if (!after.Equals(color))
+        var now = new State(_point, _hues, _start);
+        var from = _from ??= now;
+        if (!HasAlpha)
         {
-            _start = after;
-            Keep(ColorPoint.Of(after, ColorModel.Rgb, _hues));
+            // Nobody can choose it here, so it stays as the app has set it.
+            point = point.WithAlphaOf(now.Point);
         }
 
-        _isWritten |= isWritten && !after.Equals(before);
-        _isMoved |= !isWritten && (after.Equals(color) || !after.Equals(before));
+        if (!isExact && point.IsAt(from.GetPoint(point.Model)))
+        {
+            // Who goes back has changed nothing.
+            _from = null;
+            Keep(from);
+        }
+        else
+        {
+            // Who goes back to the color of the app gets this one, and not the nearest one with 8 bits.
+            var start = ColorPoint.Of(_start, point.Model, _hues);
+            Keep(!isExact && point.IsAt(start) ? start : point);
+        }
+
+        Write(now);
     }
 
     /// <summary>Takes a color as it is, such as one of the app, as a change of its own.</summary>
@@ -274,7 +276,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     {
         if (CanChange)
         {
-            Set(ColorPoint.Of(HasAlpha ? color : color.WithAlpha(Bind.Value.Peek().A), ColorModel.Rgb, _hues), isWritten: true);
+            Set(ColorPoint.Of(color, ColorModel.Rgb, _hues), isExact: true);
             CommitText();
         }
     }
@@ -286,14 +288,42 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         Moves++;
     }
 
-    /// <summary>Tells the app that somebody has finished with the area or a fader.</summary>
-    internal void CommitMove() => Commit(ref _isMoved);
+    /// <summary>Gets whether the area, a fader or a number is at another place than before the change. The color can be the same one, such as for the hue of a gray.</summary>
+    internal bool HasMoved
+    {
+        get
+        {
+            using var untracked = Run.Untracked();
+            return HasNewColor || (_from is { } from && !(GetPoint(ShownModel).IsAt(from.GetPoint(ShownModel)) && GetPoint(AreaModel).IsAt(from.GetPoint(AreaModel))));
+        }
+    }
 
-    /// <summary>Tells the app that somebody has finished with the text or a number.</summary>
-    internal void CommitText() => Commit(ref _isWritten);
+    private bool HasNewColor => _from is { } from && !Bind.Value.Peek().Equals(from.Point.Color);
 
-    /// <summary>Forgets a move that somebody has taken back.</summary>
-    internal void ForgetMove() => _isMoved = false;
+    /// <summary>Tells the app that somebody has finished with the area, a fader or a number.</summary>
+    internal void CommitMove() => Commit(HasMoved);
+
+    /// <summary>Tells the app that somebody has finished with the text, or has taken a color.</summary>
+    internal void CommitText() => Commit(HasNewColor);
+
+    /// <summary>Ends a change, and all is as before it: also a color that 8 bits do not say, and a place that no screen shows.</summary>
+    internal void TakeBack()
+    {
+        if (_from is not { } from)
+        {
+            return;
+        }
+
+        _from = null;
+        if (CanChange)
+        {
+            using var untracked = Run.Untracked();
+            Read();
+            var now = new State(_point, _hues, _start);
+            Keep(from);
+            Write(now);
+        }
+    }
 
     /// <summary>Reads what somebody has written.</summary>
     internal bool TryRead(string text, out ColorPoint value)
@@ -305,10 +335,9 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         }
 
         var point = Point;
-        if (!HasAlpha && value.Alpha != point.Alpha)
+        if (!HasAlpha)
         {
-            // Nobody can choose it here, so it stays as the app has set it.
-            value = value with { Alpha = point.Alpha, Color = (ColorRgba8)value.Color.WithAlpha(point.Alpha / 100) };
+            value = value.WithAlphaOf(point);
         }
 
         if (value.Model == ColorModel.Rgb && value.Rgba == point.Rgba)
@@ -332,7 +361,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         }
 
         using var act = ProgramAct.BeginIf(isOfProgram);
-        Set(value, isWritten: true);
+        Set(value);
         CommitText();
         return true;
     }
@@ -419,7 +448,8 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     protected override void OnDetached()
     {
         _commands?.Drop();
-        _pipette.Drop();
+        _pipette.Leave();
+        _from = null;
         base.OnDetached();
     }
 
@@ -474,8 +504,43 @@ public sealed partial class ColorPanel : Control, IPasteTarget
 
     private void Keep(ColorPoint point)
     {
-        (_point, _points[(int)point.Model], _known) = (point, point, 1 << (int)point.Model);
-        _hues = point.GetHues(_hues);
+        var hues = point.GetHues(_hues, _point.IsGray);
+        (_point, _points[(int)point.Model], _known, _hues) = (point, point, 1 << (int)point.Model, hues);
+    }
+
+    private void Keep(in State state)
+    {
+        (_point, _points[(int)state.Point.Model], _known) = (state.Point, state.Point, 1 << (int)state.Point.Model);
+        (_hues, _start) = (state.Hues, state.Start);
+    }
+
+    /// <summary>Gives the color to the app, which can refuse it, or make another one of it.</summary>
+    /// <param name="now">What was there until now.</param>
+    private void Write(in State now)
+    {
+        Moves++;
+        var color = _point.Color;
+        Value = color;
+        var after = Bind.Value.Peek();
+        if (after.Equals(color))
+        {
+            return;
+        }
+
+        if (_from is { } from && after.Equals(from.Point.Color))
+        {
+            _from = null;
+            Keep(from);
+        }
+        else if (after.Equals(now.Point.Color))
+        {
+            Keep(now);
+        }
+        else
+        {
+            _start = after;
+            Keep(ColorPoint.Of(after, ColorModel.Rgb, _hues));
+        }
     }
 
     private double GetContrast(bool isWhite)
@@ -497,13 +562,20 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         return IsTranslucent ? isWhite ? "" : strings.ContrastDepends : UIText.Fill(isWhite ? strings.WhiteTextContrast : strings.BlackTextContrast, GetContrast(isWhite), "0.0");
     }
 
-    private void Commit(ref bool hasChanged)
+    private void Commit(bool hasChanged)
     {
+        _from = null;
         if (hasChanged)
         {
-            hasChanged = false;
             Raise(ValueCommittedEvent);
         }
+    }
+
+    /// <summary>All of a color: its place, the hues for a gray, and the last color of the app.</summary>
+    private readonly record struct State(ColorPoint Point, ColorHues Hues, Color Start)
+    {
+        /// <summary>Gets the place of the color in a model.</summary>
+        public ColorPoint GetPoint(ColorModel model) => Point.In(model, Hues);
     }
 
     /// <summary>Reads the model that is shown, and writes the one of the app.</summary>

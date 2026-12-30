@@ -123,6 +123,9 @@ public partial class Slider : Control
     /// <summary>Gets whether the value is one that a person can change.</summary>
     private protected virtual bool CanChange => ((Binding)Bind.Value).CanBeWritten();
 
+    /// <summary>Gets whether the value is another one than before the change that ends.</summary>
+    private protected virtual bool HasChanged => !Value.Equals(_before);
+
     private bool CanWrite => IsEffectivelyEnabled && CanChange;
 
     /// <summary>Gets the place of a value on the way of the cap, from the left or from the top.</summary>
@@ -379,7 +382,7 @@ public partial class Slider : Control
     /// <summary>Ends a change. The app hears of it when there is another value than before, and somebody has moved the cap.</summary>
     private void Commit()
     {
-        if (End() && !Value.Equals(_before))
+        if (End() && HasChanged)
         {
             using var act = ProgramAct.BeginIf(_isOfProgram);
             Raise(ValueCommittedEvent);
@@ -399,9 +402,12 @@ public partial class Slider : Control
     {
         if (End())
         {
-            Write(_before);
+            TakeBack();
         }
     }
+
+    /// <summary>Writes the value from before the change.</summary>
+    private protected virtual void TakeBack() => Write(_before);
 
     /// <summary>Ends a change.</summary>
     /// <returns>Whether there was one, and somebody has moved the cap.</returns>

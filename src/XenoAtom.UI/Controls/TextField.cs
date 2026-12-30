@@ -565,7 +565,7 @@ public abstract partial class TextField : Control
     }
 
     /// <summary>Writes another text in the place of the whole one, as an act of the user. It can be undone.</summary>
-    private protected void ReplaceText(string text)
+    private protected void ReplaceText(scoped ReadOnlySpan<char> text)
     {
         // A limit is for what somebody writes.
         Editor.MaxLength = 0;
