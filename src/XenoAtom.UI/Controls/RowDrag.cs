@@ -133,16 +133,15 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         return index >= 0 && list.GetDraggedRows(index) is { } rows ? Create(rows, index) : null;
     }
 
-    /// <summary>Creates what Cut and Copy put into the clipboard: the current row, or the selected ones when it is one of them.</summary>
+    /// <summary>Creates what Cut and Copy put into the clipboard: the selected rows, and without one the current row.</summary>
     private DragData? CreateByKeys()
     {
-        var current = list.CurrentIndex;
-        if (!CanDrag || !list.GetKeyAt(current).IsHere || list.GetDraggedRows(current) is not { } rows)
+        if (!CanDrag || list.GetRowsForKeys() is not { } rows)
         {
             return null;
         }
 
-        var data = Create(rows, current);
+        var data = Create(rows, rows[0]);
         if (data is not null && data.Find<string>() is null)
         {
             var text = new System.Text.StringBuilder();
