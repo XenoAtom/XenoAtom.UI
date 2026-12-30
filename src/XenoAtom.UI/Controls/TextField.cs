@@ -30,8 +30,10 @@ public abstract partial class TextField : Control
     private PointF64 _dragPoint;
     private UITimer? _dragTimer;
 
-    // Whether somebody has changed the text since the last Committed.
+    // Whether somebody has changed the text since the last Committed, and since the start.
     private bool _isEdited;
+    private bool _wasEdited;
+    private ClearButton? _clear;
 
     private protected TextField(EditorText text, bool isSecret)
     {
@@ -81,6 +83,25 @@ public abstract partial class TextField : Control
         }
     }
 
+    /// <summary>Gets or sets whether the field shows a cross at its end, as long as there is a text, that deletes it.</summary>
+    public bool IsClearable
+    {
+        get => _clear is not null;
+        set
+        {
+            VerifyAccess();
+            if (value && _clear is null)
+            {
+                AddChild(_clear = new ClearButton(this));
+            }
+            else if (!value && _clear is { } clear)
+            {
+                _clear = null;
+                RemoveChild(clear);
+            }
+        }
+    }
+
     /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
     public virtual string? Error => null;
 
@@ -93,6 +114,9 @@ public abstract partial class TextField : Control
 
     /// <summary>Gets whether somebody can write now.</summary>
     internal bool CanEdit => !IsReadOnly && CanWriteText;
+
+    /// <summary>Gets whether there is a text that somebody can delete.</summary>
+    internal bool CanClear => CanEdit && _view.Shown.HasText;
 
     /// <summary>Gets whether the caret is shown. In a text that cannot be changed, it says where a selection begins.</summary>
     internal bool ShowsCaret => IsEffectivelyEnabled;
@@ -122,6 +146,20 @@ public abstract partial class TextField : Control
         _view.Update();
     }
 
+    /// <summary>Deletes the text, as an act of the user. It can be undone.</summary>
+    internal bool ClearByUser()
+    {
+        PrepareCommand();
+        if (!CanEdit || !IsEffectivelyEnabled)
+        {
+            return false;
+        }
+
+        Editor.SelectAll();
+        Edit(!Editor.Selection.IsEmpty && Editor.Delete(CaretMove.Left, GetTime()));
+        return true;
+    }
+
     /// <summary>Gets what the user writes into the field, for the keyboard of the system.</summary>
     private protected abstract TextInputKind GetKind();
 
@@ -131,6 +169,51 @@ public abstract partial class TextField : Control
     /// <summary>Takes the text of the app when it is another one. A run that calls this runs again when the app changes the text.</summary>
     internal virtual void ReadText()
     {
+    }
+
+    /// <summary>Called when somebody has finished, before the app knows it.</summary>
+    private protected virtual void FinishText()
+    {
+    }
+
+    /// <summary>Describes a text that everybody may read.</summary>
+    private protected void DescribeText(ref Semantics semantics)
+    {
+        _ = _view.Shown;
+        semantics.Role = Role.TextBox;
+        semantics.Value = Editor.Text.ToString();
+        if (IsFocused)
+        {
+            semantics.Selection = new SemanticSelection(Editor.Selection.Start, Editor.Selection.Length);
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>It keeps what somebody has written, the caret and the selection. A secret keeps nothing.</remarks>
+    protected internal override void OnReloaded(Visual old)
+    {
+        if (old is not TextField { Editor: { IsSecret: false } before } field || Editor.IsSecret)
+        {
+            return;
+        }
+
+        BeginEdit();
+        if (field._wasEdited && CanEdit)
+        {
+            var text = before.Text.ToString()!;
+            if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
+            {
+                Editor.Load(text);
+                TellText();
+            }
+
+            (_isEdited, _wasEdited) = (field._isEdited, true);
+        }
+
+        // It is another text when the app has a new one.
+        var (selection, length) = (before.Selection, Editor.Text.Length);
+        Editor.Select(Math.Min(selection.Anchor, length), selection.Caret with { Index = Math.Min(selection.Caret.Index, length) });
+        _view.Update();
     }
 
     /// <inheritdoc/>
@@ -409,7 +492,7 @@ public abstract partial class TextField : Control
         _view.Update();
         if (hasNewText)
         {
-            _isEdited = true;
+            _isEdited = _wasEdited = true;
 
             // Code of the app can take long. The new text is on its way to the screen before it runs.
             Window?.FrameNow();
@@ -422,6 +505,7 @@ public abstract partial class TextField : Control
         if (_isEdited || isEnter)
         {
             _isEdited = false;
+            FinishText();
             Raise(CommittedEvent);
         }
     }
@@ -456,7 +540,7 @@ public abstract partial class TextField : Control
 
         if (value is not null)
         {
-            InsertChild(isFirst ? 0 : Children.Length, value);
+            InsertChild(isFirst ? 0 : Children.Length - (_clear is null ? 0 : 1), value);
             part = value;
         }
     }

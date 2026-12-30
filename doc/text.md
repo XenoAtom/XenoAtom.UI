@@ -13,9 +13,24 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
-- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit.
+- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text.
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
+
+## Errors and values
+
+```csharp
+var host = new TextBox().Name("Host").Validate(text => text.Contains(' ') ? "A host name has no spaces." : null);
+var port = TextBox.For<int>().Name("Port").Value(settings.Bind.Port).InvalidText("Use a number.")
+    .Validate(port => port is > 0 and < 65536 ? null : "Use a number from 1 to 65535.");
+var save = new Command("Save", Save) { CanExecute = () => host.Error is null && port.Error is null };
+```
+
+- **`Error`** is a value: the field has a red ring, a screen reader and a test read it, and a command can depend on it. Nothing keeps the user from writing such a text.
+- **`TextBox<T>`** is a field for a value that is no text. `TextBox.For<T>()` makes one for each type of .NET that can be parsed and formatted, in the culture of the user. Give the constructor your own functions for another type.
+- **`Value`** changes with each key that makes a valid text. While the text is not valid, it stays what it was, and `Error` is the `InvalidText`. When the user has finished, the text is written again as the value is: `007` becomes `7`.
+
+A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
 
 ## Keys
 
@@ -70,7 +85,7 @@ password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnl
 password.Clear();
 ```
 
-The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing.
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. After hot reload a `TextBox` still has what somebody has typed, and a `PasswordBox` is empty. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing.
 
 What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
 

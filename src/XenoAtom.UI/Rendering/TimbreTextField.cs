@@ -56,22 +56,18 @@ public class TimbreTextField : ControlRenderer<TextField>
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
         var (left, right) = (bounds.Left + context.Round(Padding), bounds.Right - context.Round(Padding));
-        var isBefore = true;
-        foreach (var child in control.Children)
+
+        // From both ends to the text, which gets the rest. The layout turns it around when it goes from right to left.
+        var children = control.Children;
+        var first = 0;
+        for (; !ReferenceEquals(children[first], control.TextPart); first++)
         {
-            if (ReferenceEquals(child, control.TextPart))
-            {
-                isBefore = false;
-            }
-            else if (child.IsVisible)
-            {
-                // From right to left, the first part is at the right.
-                var width = Math.Min(context.Measure(child, new LayoutConstraints(bounds.Size)).Natural.Width, Math.Max(0, right - left));
-                var isAtLeft = isBefore != control.IsRightToLeft;
-                var place = isAtLeft ? RectF64.FromSize(left, bounds.Top, width, bounds.Height) : RectF64.FromSize(right - width, bounds.Top, width, bounds.Height);
-                context.Arrange(child, place, HorizontalAlignment.Center, VerticalAlignment.Center);
-                (left, right) = isAtLeft ? (left + width + context.Round(Gap), right) : (left, right - width - context.Round(Gap));
-            }
+            Place(context, children[first], isAtEnd: false, ref left, ref right);
+        }
+
+        for (var last = children.Length - 1; last > first; last--)
+        {
+            Place(context, children[last], isAtEnd: true, ref left, ref right);
         }
 
         context.Arrange(control.TextPart, new RectF64(left, bounds.Top, Math.Max(left, right), bounds.Bottom), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -111,5 +107,25 @@ public class TimbreTextField : ControlRenderer<TextField>
     /// <remarks>The ring is there with each focus, see <see cref="Render"/>.</remarks>
     public override void RenderFocus(TextField control, DrawContext context)
     {
+    }
+
+    private static void Place(ArrangeContext context, Visual child, bool isAtEnd, ref double left, ref double right)
+    {
+        if (!child.IsVisible)
+        {
+            return;
+        }
+
+        var bounds = context.Bounds;
+        var width = Math.Min(context.Measure(child, new LayoutConstraints(bounds.Size)).Natural.Width, Math.Max(0, right - left));
+        context.Arrange(child, RectF64.FromSize(isAtEnd ? right - width : left, bounds.Top, width, bounds.Height), HorizontalAlignment.Center, VerticalAlignment.Center);
+        if (isAtEnd)
+        {
+            right -= width + context.Round(Gap);
+        }
+        else
+        {
+            left += width + context.Round(Gap);
+        }
     }
 }

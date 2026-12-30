@@ -80,6 +80,7 @@ public sealed class FluentGeneratorTests
                 }
 
                 public sealed partial class List<T> : Visual where T : notnull, new() { [Bindable] public partial T Item { get; set; } = new(); }
+                public sealed partial class List : Visual { [Bindable] public partial int Count { get; set; } }
                 public sealed partial class Numbers<T> : Visual where T : unmanaged { [Bindable] internal partial T Item { get; set; } }
             }
 
@@ -88,15 +89,15 @@ public sealed class FluentGeneratorTests
                 public static string Run()
                 {
                     var choice = new Some.Place.Choice<string, DayOfWeek>();
-                    Some.Place.Choice<string, DayOfWeek> same = Some.Place.ChoiceFluent.@event(Some.Place.ChoiceFluent.Value(choice, "x"), DayOfWeek.Friday);
+                    Some.Place.Choice<string, DayOfWeek> same = Some.Place.ChoiceOfTOfclassFluent.@event(Some.Place.ChoiceOfTOfclassFluent.Value(choice, "x"), DayOfWeek.Friday);
                     var inner = Some.Place.Outer_InnerFluent.Count(new Some.Place.Outer.Inner(), 5);
-                    var list = Some.Place.ListFluent.Item(new Some.Place.List<int>(), () => 6);
-                    var numbers = Some.Place.NumbersFluent.Item(new Some.Place.Numbers<byte>(), (byte)7);
-                    return $"{same.Value} {same.@event} {inner.Count} {list.Item} {numbers.Item}";
+                    var list = Some.Place.ListOfTFluent.Item(new Some.Place.List<int>(), () => 6);
+                    var numbers = Some.Place.NumbersOfTFluent.Item(new Some.Place.Numbers<byte>(), (byte)7);
+                    return $"{same.Value} {same.@event} {inner.Count} {list.Item} {numbers.Item} {Some.Place.ListFluent.Count(new Some.Place.List(), 8).Count}";
                 }
             }
             """);
-        Assert.AreEqual("x Friday 5 6 7", project.Run());
+        Assert.AreEqual("x Friday 5 6 7 8", project.Run());
     }
 
     [TestMethod]
