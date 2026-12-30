@@ -150,6 +150,8 @@ public sealed class RandomTests
                 hits.AppendLine();
             }
 
+            // The look before another theme or skin fades.
+            app.FinishMotion();
             var picture = app.Capture();
             return new Seen(tree.ToString(), hits.ToString(), picture.Pixels.ToArray(), picture.Size.Width, picture.Pixels.Length / (picture.Size.Width * picture.Size.Height));
 

@@ -36,6 +36,9 @@ public abstract partial class Visual : DispatcherObject
     // Whether OnAttached was called, and OnDetached was not.
     private bool _isAttached;
 
+    // Whether a renderer has made this visual to draw a control. It is a part of the picture of the control, and nothing for itself.
+    private bool _isMadeByRenderer;
+
     /// <summary>Initializes a new instance of the <see cref="Visual"/> class.</summary>
     protected Visual()
     {
@@ -63,12 +66,47 @@ public abstract partial class Visual : DispatcherObject
         get
         {
             _ = ChildrenVersion;
+            return OwnChildren.AsSpan();
+        }
+    }
+
+    /// <summary>
+    /// Gets the visuals directly below this one, without a dependency of the current run. They are the <see cref="Children"/>, or, while a renderer shows a control
+    /// with visuals of its own, only the <see cref="ControlComposition"/> with these visuals. The children of the control are deeper in it then.
+    /// </summary>
+    internal ReadOnlySpan<Visual> UntrackedChildren => _children.AsSpan();
+
+    /// <summary>Gets the <see cref="UntrackedChildren"/>, and lets the current run hear of a change.</summary>
+    internal ReadOnlySpan<Visual> PlacedChildren
+    {
+        get
+        {
+            _ = ChildrenVersion;
             return _children.AsSpan();
         }
     }
 
-    /// <summary>Gets the same without a dependency of the current run.</summary>
-    internal ReadOnlySpan<Visual> UntrackedChildren => _children.AsSpan();
+    /// <summary>Gets what a renderer has made of this control, or <see langword="null"/> when the control has its children itself.</summary>
+    internal ControlComposition? Composition => _children.Count == 1 ? _children[0] as ControlComposition : null;
+
+    /// <summary>
+    /// Gets whether a renderer has made this visual. Then it is no control for the pointer, for the keyboard and for a screen reader. What belongs to the control
+    /// itself, such as the content of a button, is not made by a renderer, wherever it stands.
+    /// </summary>
+    internal bool IsMadeByRenderer => _isMadeByRenderer;
+
+    private ref UnsafeList<Visual> OwnChildren
+    {
+        get
+        {
+            if (Composition is { } composition)
+            {
+                return ref composition.Parts;
+            }
+
+            return ref _children;
+        }
+    }
 
     /// <summary>Gets the visual in which this one has its place, or <see langword="null"/> for a window and a layer, which fill the window.</summary>
     internal Visual? PlaceParent => this is Layer ? null : Parent;
@@ -106,7 +144,7 @@ public abstract partial class Visual : DispatcherObject
     /// <exception cref="ArgumentNullException"><paramref name="child"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="child"/> is a window, or is around this visual.</exception>
     /// <exception cref="InvalidOperationException"><paramref name="child"/> is in a visual already, or belongs to another app.</exception>
-    protected void AddChild(Visual child) => InsertChild(_children.Count, child);
+    protected void AddChild(Visual child) => InsertChild(OwnChildren.Count, child);
 
     /// <summary>Adds a visual at a place among the others.</summary>
     /// <param name="index">The place.</param>
@@ -119,14 +157,16 @@ public abstract partial class Visual : DispatcherObject
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(child);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)_children.Count, nameof(index));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)OwnChildren.Count, nameof(index));
         VerifyCanAdd(child);
 
         // In a run that only reads this throws, and then nothing has changed.
         ChildrenVersion = ++_version;
-        _children.Insert(index, child);
+        OwnChildren.Insert(index, child);
         child.Parent = this;
-        if (Window is { } window)
+
+        // A part of the composition takes it before the end of the frame, and so brings it into the window.
+        if (Window is { } window && Composition is null)
         {
             window.InvalidateGroups();
             child.Attach(window, Depth + 1, Scope!);
@@ -141,10 +181,24 @@ public abstract partial class Visual : DispatcherObject
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(child);
-        var index = _children.IndexOf(child);
+        var index = OwnChildren.IndexOf(child);
         if (index < 0)
         {
             return false;
+        }
+
+        if (Composition is { } composition)
+        {
+            ChildrenVersion = ++_version;
+            composition.Parts.RemoveAt(index);
+            if (ReferenceEquals(child.Parent, this))
+            {
+                // No part shows it.
+                child.Parent = null;
+                return true;
+            }
+
+            return child.Parent!.RemoveChild(child);
         }
 
         Window?.KeepFocusPlace(this, (int)index, child);
@@ -168,7 +222,7 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Replaces the only visual in this one.</summary>
     private protected void SetOnlyChild(Visual? child)
     {
-        var old = UntrackedChildren is [var first, ..] ? first : null;
+        var old = OwnChildren.AsSpan() is [var first, ..] ? first : null;
         if (ReferenceEquals(child, old))
         {
             return;
@@ -405,6 +459,7 @@ public abstract partial class Visual : DispatcherObject
 
         Window = window;
         Depth = depth;
+        _isMadeByRenderer = this is ControlPart part ? part.Control._isMadeByRenderer : this is ControlComposition || Parent is { _isMadeByRenderer: true };
         if (_ownScope is not null)
         {
             _ownScope.Parent = parentScope;
@@ -548,13 +603,122 @@ public abstract partial class Visual : DispatcherObject
         _isLeaving = false;
     }
 
-    /// <summary>For a structure: decides from now on what is in it.</summary>
+    /// <summary>For a structure and a control: decides from now on what is in it.</summary>
     internal virtual void StartBuild(Window window)
     {
     }
 
     internal virtual void EndBuild()
     {
+    }
+
+    /// <summary>
+    /// Lets a control be shown by other visuals from now on, or by its own children alone. Those that were in the window leave it, and the parts of the composition
+    /// bring them back before the end of the frame. So they keep what they know, and the keyboard comes back to the one that had it.
+    /// </summary>
+    /// <param name="next">What a renderer has made, or <see langword="null"/>.</param>
+    private protected void SetComposition(ControlComposition? next)
+    {
+        VerifyAccess();
+        ChildrenVersion = ++_version;
+        ExceptionDispatchInfo? error = null;
+        if (Window is { } before)
+        {
+            foreach (var child in _children.ToArray())
+            {
+                before.KeepFocusPlace(this, 0, child);
+                child.Detach(ref error);
+            }
+        }
+
+        var last = Composition;
+        var own = OwnChildren.ToArray();
+        _children.Clear();
+        if (last is not null)
+        {
+            last.Parent = null;
+            last.Parts.Clear();
+        }
+
+        foreach (var child in own)
+        {
+            if (child.Parent is ControlPart place)
+            {
+                place._children.Clear();
+                place.ChildrenVersion = ++place._version;
+            }
+
+            child.Parent = this;
+        }
+
+        if (next is not null)
+        {
+            next.Parent = this;
+            _children.Add(next);
+        }
+
+        ref var children = ref OwnChildren;
+        foreach (var child in own)
+        {
+            children.Add(child);
+        }
+
+        if (Window is { } window)
+        {
+            window.ForgetLost();
+            window.InvalidateGroups();
+            AttachChildren(window, ref error);
+        }
+
+        error?.Throw();
+    }
+
+    /// <summary>For a part of a composition: shows one of the children of the control, or nothing.</summary>
+    /// <param name="control">The control.</param>
+    /// <param name="child">The child, which can be in another part until now.</param>
+    private protected void ShowPartOf(Control control, Visual? child)
+    {
+        if (_children is { Count: > 0 } && _children[0] is var old)
+        {
+            if (ReferenceEquals(old, child))
+            {
+                return;
+            }
+
+            try
+            {
+                RemoveChild(old);
+            }
+            finally
+            {
+                old.Parent = control;
+            }
+        }
+
+        if (child is null)
+        {
+            return;
+        }
+
+        if (((Visual)control).OwnChildren.IndexOf(child) < 0)
+        {
+            throw new InvalidOperationException($"{child} is not in {control}. A part shows only what the control has itself.");
+        }
+
+        if (child.Parent is ControlPart other)
+        {
+            other.RemoveChild(child);
+        }
+
+        child.Parent = null;
+        try
+        {
+            AddChild(child);
+        }
+        finally
+        {
+            child.Parent ??= control;
+        }
     }
 
     /// <summary>Gets the scope for what this visual <c>Use</c>s.</summary>

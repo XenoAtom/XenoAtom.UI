@@ -123,6 +123,69 @@ public readonly partial struct ThemeColor : IEquatable<ThemeColor>
     /// <summary>Gets the role: an error as text.</summary>
     public static ThemeColor FaultInk => new(ColorRole.FaultInk);
 
+    /// <summary>Gets the role: the ground of a row or a mark with the pointer over it. It is translucent, and lies on what is there.</summary>
+    public static ThemeColor Hover => new(ColorRole.Hover);
+
+    /// <summary>Gets the role: the shade around what stands above a plate. It is translucent.</summary>
+    public static ThemeColor Shade => new(ColorRole.Shade);
+
+    /// <summary>Gets the role: what is not filled, such as a lamp that is off, or the part of a track without a value.</summary>
+    public static ThemeColor Rest => new(ColorRole.Rest);
+
+    /// <summary>Gets the role: the light around something azure in the dark. It is transparent in the other themes.</summary>
+    public static ThemeColor GlowAccent => new(ColorRole.GlowAccent);
+
+    /// <summary>Gets the role: the light around something ember in the dark. It is transparent in the other themes.</summary>
+    public static ThemeColor GlowSignal => new(ColorRole.GlowSignal);
+
+    /// <summary>Gets the role: a quiet ground for a message about something good.</summary>
+    public static ThemeColor OkSoft => new(ColorRole.OkSoft);
+
+    /// <summary>Gets the role: a quiet ground for a warning, and for a text that was found.</summary>
+    public static ThemeColor CautionSoft => new(ColorRole.CautionSoft);
+
+    /// <summary>Gets the role: a quiet ground for a message about an error.</summary>
+    public static ThemeColor FaultSoft => new(ColorRole.FaultSoft);
+
+    /// <summary>Gets the role: text and marks on the color of an error.</summary>
+    public static ThemeColor OnFault => new(ColorRole.OnFault);
+
+    /// <summary>Gets the role: text and marks on ember.</summary>
+    public static ThemeColor OnSignal => new(ColorRole.OnSignal);
+
+    /// <summary>Gets the role: what lies over all that is behind a dialog. It is translucent.</summary>
+    public static ThemeColor Scrim => new(ColorRole.Scrim);
+
+    /// <summary>Gets the role: what the user moves: the thumb of a slider, of a switch, of a knob.</summary>
+    public static ThemeColor Cap => new(ColorRole.Cap);
+
+    /// <summary>Gets the role: the light on the upper edge of a cap.</summary>
+    public static ThemeColor CapEdge => new(ColorRole.CapEdge);
+
+    /// <summary>Gets the role: the line on a cap that says where it stands.</summary>
+    public static ThemeColor CapLine => new(ColorRole.CapLine);
+
+    /// <summary>Gets the role: the same line where the cap shows a value that is set.</summary>
+    public static ThemeColor CapValue => new(ColorRole.CapValue);
+
+    /// <summary>Gets the role: the first curve of a chart.</summary>
+    public static ThemeColor Chart1 => new(ColorRole.Chart1);
+
+    /// <summary>Gets the role: the second curve of a chart.</summary>
+    public static ThemeColor Chart2 => new(ColorRole.Chart2);
+
+    /// <summary>Gets the role: the third curve of a chart.</summary>
+    public static ThemeColor Chart3 => new(ColorRole.Chart3);
+
+    /// <summary>Gets the role: the fourth curve of a chart.</summary>
+    public static ThemeColor Chart4 => new(ColorRole.Chart4);
+
+    /// <summary>Gets the role: the fifth curve of a chart.</summary>
+    public static ThemeColor Chart5 => new(ColorRole.Chart5);
+
+    /// <summary>Gets the role: the sixth curve of a chart.</summary>
+    public static ThemeColor Chart6 => new(ColorRole.Chart6);
+
     internal ColorRole Role { get; }
 
     internal Color Color => _color;

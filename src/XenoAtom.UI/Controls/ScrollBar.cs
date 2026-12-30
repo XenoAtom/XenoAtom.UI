@@ -48,6 +48,9 @@ public sealed partial class ScrollBar : Control
     protected internal override bool IsPointerTarget => true;
 
     /// <inheritdoc/>
+    internal override bool IsComposable => false;
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

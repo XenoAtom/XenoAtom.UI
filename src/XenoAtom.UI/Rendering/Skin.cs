@@ -21,6 +21,42 @@ public class Skin
     /// <summary>Gets the skin that is used without another one.</summary>
     public static Skin Default { get; } = new();
 
+    /// <summary>Gets how the controls of libraries look in this skin. By default there are none, and each library shows its controls in its own way.</summary>
+    /// <exception cref="ArgumentNullException">The value, or one in it, is <see langword="null"/>.</exception>
+    public IReadOnlyList<SkinPart> Parts
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = [.. value];
+            foreach (var part in field)
+            {
+                ArgumentNullException.ThrowIfNull(part, nameof(value));
+            }
+        }
+    } = [];
+
+    /// <summary>Gets how the controls of one library look.</summary>
+    /// <typeparam name="TPart">The part of the library.</typeparam>
+    /// <param name="fallback">What the library uses in a skin that has no such part.</param>
+    /// <returns>The first one of <see cref="Parts"/> that is a <typeparamref name="TPart"/>, or <paramref name="fallback"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="fallback"/> is <see langword="null"/>.</exception>
+    public TPart Part<TPart>(TPart fallback)
+        where TPart : SkinPart
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        foreach (var part in Parts)
+        {
+            if (part is TPart found)
+            {
+                return found;
+            }
+        }
+
+        return fallback;
+    }
+
     /// <summary>Gets what draws a button.</summary>
     /// <param name="button">The button.</param>
     /// <returns>The renderer.</returns>

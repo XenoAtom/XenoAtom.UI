@@ -40,7 +40,7 @@ internal sealed class RandomWorld
         ("TextKind", 9, static (visual, value) => _ = visual is TextBlock text ? text.Kind = (TextKind)value : default),
         ("Theme", 4, static (visual, value) => visual.Use(s_themes[value])),
         ("ButtonStyle", 20, static (visual, value) => visual.Use(new ButtonStyle { Height = 10 + value })),
-        ("Skin", 2, static (visual, value) => visual.Use(value == 0 ? new Skin() : new DraftSkin())),
+        ("Skin", 3, static (visual, value) => visual.Use(value switch { 0 => new Skin(), 1 => new DraftSkin(), _ => new ComposedSkin() })),
     ];
 
     /// <summary>Gets the number of the property that says where a visual is in its panel.</summary>

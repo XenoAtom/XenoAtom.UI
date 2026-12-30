@@ -6,7 +6,7 @@ The package `XenoAtom.UI` has analyzers, so the compiler and the editor find mis
 dotnet_diagnostic.XUI001.severity = none
 ```
 
-A *phase* is `OnMeasure`, `OnArrange` and `OnRender` of a visual, and `Measure`, `Arrange`, `Render` and `RenderFocus` of a renderer.
+A *phase* is `OnMeasure`, `OnArrange` and `OnRender` of a visual, and `Measure`, `Arrange`, `Render` and `DrawFocus` of a renderer.
 
 ## XUI001
 

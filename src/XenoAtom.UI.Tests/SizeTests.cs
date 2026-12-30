@@ -279,6 +279,7 @@ public sealed partial class SizeTests
         Assert.IsFalse(app.Capture().Pixels.SequenceEqual(before.Pixels));
         stack.Use(new Skin());
         app.Turn();
+        app.FinishMotion();
         Assert.IsTrue(app.Capture().Pixels.SequenceEqual(before.Pixels));
     }
 

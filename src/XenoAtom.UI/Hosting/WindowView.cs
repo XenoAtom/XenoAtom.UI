@@ -21,9 +21,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // How long a window that is resized waits for its content. This is the time of a frame at 60 Hz.
     private static readonly TimeSpan s_resizePatience = TimeSpan.FromMilliseconds(16);
 
-    private readonly PictureRecorder _frame = new();
+    private readonly LookChange _look = new();
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
+    private PictureRecorder _frame = new();
+    private Color _frameBackground;
     private PointerFilter? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
@@ -335,6 +337,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         if (isHidden)
         {
             WaitForPulse(TimeSpan.MaxValue);
+            _look.Forget();
             GetFrames()?.Pause();
         }
 
@@ -576,13 +579,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // Another window can come into the place of this one while the frame is drawn. It is still a frame of this one.
             var frames = GetFrames();
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
-            _frame.Clear();
             var hasMoved = IsMoving || _isScrolled;
             _isScrolled = false;
             var frameTime = GetFrameTime();
             _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
+            _look.Begin(scene, ref _frame, frameTime - FrameInterval, _frameBackground);
+            _frame.Clear();
+            _frameBackground = scene.Background;
             var isMoving = MoveTo(scene, frameTime);
             scene.DrawTo(_frame);
+            isMoving |= _look.DrawTo(_frame, _clock.Time);
             (_isStale, _hasNews) = (false, false);
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
             var time = _clock.Time;

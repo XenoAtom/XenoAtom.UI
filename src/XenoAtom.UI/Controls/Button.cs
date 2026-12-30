@@ -15,9 +15,9 @@ namespace XenoAtom.UI.Controls;
 /// </code>
 /// With the pointer, the button acts when it is released over it, so that a user can still change their mind. Enter acts at once, and Space when it goes up.
 /// </remarks>
-public sealed partial class Button : Control
+public sealed partial class Button : Pressable
 {
-    private Presser _pressedBy;
+    private ButtonRepeat? _repeat;
 
     /// <summary>Initializes a new instance of the <see cref="Button"/> class.</summary>
     public Button()
@@ -39,6 +39,7 @@ public sealed partial class Button : Control
         ArgumentNullException.ThrowIfNull(command);
         Content = new TextBlock().Text(() => command.Text);
         this.IsEnabled(() => command.IsEnabled);
+        this.IsChecked(() => command.IsChecked);
 
         // The text alone would say what the button says already.
         GetInput().Tooltip = new Tooltip(() => command.Description ?? (command.Gesture.IsEmpty ? null : command.Text), command.Gesture);
@@ -48,13 +49,6 @@ public sealed partial class Button : Control
     /// <summary>Called when the button was pressed: with the pointer, with a key, or by a screen reader.</summary>
     [RoutedEvent]
     public partial event EventHandler<RoutedEventArgs>? Clicked;
-
-    private enum Presser
-    {
-        None,
-        Pointer,
-        Key,
-    }
 
     /// <summary>Gets or sets what is on the button.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
@@ -68,26 +62,38 @@ public sealed partial class Button : Control
     [Bindable]
     public partial ButtonKind Kind { get; set; }
 
-    /// <summary>Gets whether the button is down now.</summary>
+    /// <summary>
+    /// Gets or sets whether the button stays down, for something that is on or off, such as bold text. With <see langword="null"/>, the default, it is a button that only
+    /// does something. A press does not change it: the app does, or the command of the button.
+    /// </summary>
     [Bindable]
-    public partial bool IsPressed { get; private set; }
+    public partial bool? IsChecked { get; set; }
 
-    /// <inheritdoc/>
-    protected internal override bool IsPointerTarget => true;
-
-    /// <inheritdoc/>
-    protected internal override bool IsFocusable => true;
-
-    /// <inheritdoc/>
-    protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
-
-    /// <summary>Does what a user does who presses the button. A button that is not enabled does nothing.</summary>
-    public void Press()
+    /// <summary>
+    /// Gets or sets whether the button acts at once when it goes down, and again and again while it is held, such as one that makes a number larger. The app gets
+    /// <see cref="Clicked"/> each time.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public bool IsRepeating
     {
-        VerifyAccess();
-        using var act = ProgramAct.Begin();
-        OnPressed();
+        get => _repeat is not null;
+        set
+        {
+            VerifyAccess();
+            if (value != IsRepeating)
+            {
+                // A press that has begun ends with nothing: it was one of the other kind.
+                CancelPress();
+                _repeat = value ? new ButtonRepeat(this) : null;
+            }
+        }
     }
+
+    /// <inheritdoc/>
+    protected override bool TakesEnter => true;
+
+    /// <inheritdoc/>
+    private protected override bool ActsWhileHeld => IsRepeating;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
@@ -99,132 +105,20 @@ public sealed partial class Button : Control
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
-        semantics.Role = Role.Button;
-        semantics.Actions |= SemanticActions.Press;
-        if (IsPressed)
+        base.Describe(ref semantics);
+        (semantics.Role, semantics.Actions) = (Role.Button, semantics.Actions | SemanticActions.Press);
+        if (IsChecked is { } isChecked)
         {
-            semantics.States |= SemanticStates.Pressed;
+            semantics.Role = Role.ToggleButton;
+            semantics.Actions |= SemanticActions.Toggle;
+            semantics.Toggle = isChecked ? SemanticToggle.On : SemanticToggle.Off;
         }
     }
 
     /// <inheritdoc/>
-    protected internal override bool OnAction(in SemanticRequest request)
-    {
-        if (request.Action != SemanticActions.Press)
-        {
-            return base.OnAction(request);
-        }
+    protected override void OnPress() => Raise(ClickedEvent);
 
-        OnPressed();
-        return true;
-    }
+    private protected override void OnHoldStarted() => _repeat?.Start();
 
-    /// <inheritdoc/>
-    protected internal override void OnPointerPressed(ref PointerEvent e)
-    {
-        if (e.Button == PointerButton.Left && _pressedBy == Presser.None)
-        {
-            Down(Presser.Pointer);
-            e.IsHandled = true;
-        }
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnPointerMoved(ref PointerEvent e)
-    {
-        if (_pressedBy == Presser.Pointer)
-        {
-            IsPressed = e.IsInside;
-            e.IsHandled = true;
-        }
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnPointerReleased(ref PointerEvent e)
-    {
-        if (e.Button == PointerButton.Left && _pressedBy == Presser.Pointer)
-        {
-            e.IsHandled = true;
-            Up(isClick: e.IsInside);
-        }
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => Cancel(Presser.Pointer);
-
-    /// <inheritdoc/>
-    protected internal override void OnKeyDown(ref KeyEvent e)
-    {
-        if (e.Modifiers != KeyModifiers.None)
-        {
-            return;
-        }
-
-        switch (e.Key)
-        {
-            case Key.Enter:
-                e.IsHandled = true;
-                if (!e.IsRepeat)
-                {
-                    OnPressed();
-                }
-
-                break;
-            case Key.Space:
-                e.IsHandled = true;
-                if (_pressedBy == Presser.None && !e.IsRepeat)
-                {
-                    Down(Presser.Key);
-                }
-
-                break;
-        }
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnKeyUp(ref KeyEvent e)
-    {
-        if (e.Key == Key.Space && _pressedBy == Presser.Key)
-        {
-            e.IsHandled = true;
-            Up(isClick: true);
-        }
-    }
-
-    /// <inheritdoc/>
-    protected internal override void OnKeyCanceled() => Cancel(Presser.Key);
-
-    /// <inheritdoc/>
-    protected internal override void OnFocusLost() => Cancel(Presser.Key);
-
-    /// <inheritdoc/>
-    protected override void OnDetached() => (_pressedBy, IsPressed) = (Presser.None, false);
-
-    private void OnPressed()
-    {
-        if (IsEffectivelyEnabled)
-        {
-            Raise(ClickedEvent);
-        }
-    }
-
-    private void Down(Presser presser) => (_pressedBy, IsPressed) = (presser, true);
-
-    private void Up(bool isClick)
-    {
-        // The button is up before the app hears of it: the app can remove it, or show a dialog.
-        (_pressedBy, IsPressed) = (Presser.None, false);
-        if (isClick)
-        {
-            OnPressed();
-        }
-    }
-
-    private void Cancel(Presser presser)
-    {
-        if (_pressedBy == presser)
-        {
-            Up(isClick: false);
-        }
-    }
+    private protected override void OnHoldEnded() => _repeat?.Stop();
 }

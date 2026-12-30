@@ -100,7 +100,7 @@ public sealed class StyleTests
         Assert.IsFalse(HasCorner(), "The keys of Timbre are round.");
 
         app.Application.Use(new DraftSkin());
-        app.Turn();
+        app.FinishMotion();
         Assert.IsTrue(HasCorner(), "Draft draws a frame.");
         app.Find(Role.Button).Click();
         Assert.AreEqual(1, clicks);
@@ -108,7 +108,7 @@ public sealed class StyleTests
         // The colors are still those of the theme.
         var picture = app.Capture();
         app.Application.Use(Theme.Aubade);
-        app.Turn();
+        app.FinishMotion();
         Assert.IsTrue(HasCorner());
         Assert.IsFalse(picture.Pixels.SequenceEqual(app.Capture().Pixels));
 

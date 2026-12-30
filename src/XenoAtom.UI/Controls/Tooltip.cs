@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Layout;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -52,12 +53,7 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
             return;
         }
 
-        var row = new HStack(new TextBlock().Text(() => Text)) { Spacing = 16 };
-        if (!keys.IsEmpty)
-        {
-            row.Add(new TextBlock(keys.ToString(window.Application!.KeyboardStyle)) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint });
-        }
-
+        var keyText = keys.IsEmpty ? null : new TextBlock(keys.ToString(window.Application!.KeyboardStyle)) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint };
         var place = new FloatPlace(owner, PopupSide.Bottom, new InsetsF64(0, 6));
         if (owner.Size.Height > MaxDistance && window.PointerPosition is { } pointer)
         {
@@ -66,7 +62,7 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
             place = place with { Margin = new InsetsF64(0, 18), Point = new PointF64(pointer.X - origin.X, pointer.Y - origin.Y) };
         }
 
-        var plate = new FloatPlate(new Content(row)) { Padding = new InsetsF64(9, 5), IsSmall = true, IsHitTestVisible = false };
+        var plate = new FloatPlate(new Content(new TextBlock().Text(() => Text), keyText)) { IsSmall = true, IsHitTestVisible = false };
         Layer.OpenFloat(FloatKind.Tooltip, plate, owner, place, isDismissedOutside: false, layer =>
         {
             _layer = layer;
@@ -74,16 +70,60 @@ internal sealed class Tooltip(Func<string?> getText, KeySequence keys) : IToolti
         });
     }
 
+    /// <summary>A text, and the keys at its end.</summary>
     private sealed class Content : Visual
     {
-        public Content(HStack row)
+        private const double Gap = 12;
+
+        // For texts of the usual size. What does not fit into one line becomes a narrow block, which the eye reads faster than two long lines.
+        private const double LineLimit = 260;
+        private const double BlockLimit = 190;
+
+        private static readonly InsetsF64 s_line = new(9, 4);
+        private static readonly InsetsF64 s_block = new(10, 7);
+
+        private readonly TextBlock _text;
+        private readonly TextBlock? _keys;
+
+        public Content(TextBlock text, TextBlock? keys)
         {
-            row.MaxWidth = 260;
-            AddChild(row);
+            (_text, _keys) = (text, keys);
+            AddChild(text);
+            if (keys is not null)
+            {
+                AddChild(keys);
+            }
         }
 
         protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Tooltip;
 
-        protected override SizeHints OnMeasure(MeasureContext context) => context.MeasureChildren(context.Constraints, TextKind.BodySmall);
+        protected override SizeHints OnMeasure(MeasureContext context)
+        {
+            // The keys never break into two lines.
+            var line = context.Measure(_text, LayoutConstraints.Unbounded, TextKind.BodySmall).Natural;
+            var keys = _keys is null ? default : context.Measure(_keys, LayoutConstraints.Unbounded).Natural;
+            var end = keys.Width > 0 ? keys.Width + context.Round(Gap) : 0;
+            var isLine = IsLine(line.Width + end, Math.Min(LineLimit * context.Sizes.TextScale, context.Constraints.MaxWidth));
+            var padding = context.Round(isLine ? s_line : s_block);
+            var room = isLine ? line.Width : Math.Min((BlockLimit * context.Sizes.TextScale) - padding.Size.Width, context.Constraints.MaxWidth - padding.Size.Width - end);
+            var text = context.Measure(_text, new LayoutConstraints(Math.Max(0, room), double.PositiveInfinity), TextKind.BodySmall).Natural;
+            return new SizeHints(new SizeF64(text.Width + end, Math.Max(text.Height, keys.Height)) + padding.Size);
+        }
+
+        protected override void OnArrange(ArrangeContext context)
+        {
+            var bounds = context.Bounds;
+            var isLine = bounds.Height < context.Measure(_text, LayoutConstraints.Unbounded).Natural.Height + (2 * s_block.Top);
+            var place = bounds.Deflate(context.Round(isLine ? s_line : s_block));
+            if (_keys is not null)
+            {
+                context.Arrange(_keys, place, HorizontalAlignment.End, VerticalAlignment.Top);
+                place = new RectF64(place.Left, place.Top, Math.Max(place.Left, place.Right - context.Measure(_keys, LayoutConstraints.Unbounded).Natural.Width - context.Round(Gap)), place.Bottom);
+            }
+
+            context.Arrange(_text, place, HorizontalAlignment.Start, VerticalAlignment.Top);
+        }
+
+        private static bool IsLine(double width, double limit) => width + s_line.Size.Width <= limit;
     }
 }

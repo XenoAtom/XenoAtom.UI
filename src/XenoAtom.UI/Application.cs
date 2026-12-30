@@ -209,7 +209,7 @@ public sealed class Application
     public Application Use(Theme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        Scope.Use(theme);
+        FadeLook(Scope.Use(theme));
         return this;
     }
 
@@ -220,7 +220,7 @@ public sealed class Application
     public Application Use(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);
-        Scope.Use(skin);
+        FadeLook(Scope.Use(skin));
         return this;
     }
 
@@ -244,6 +244,17 @@ public sealed class Application
         ArgumentNullException.ThrowIfNull(renderer);
         Scope.Use(renderer);
         return this;
+    }
+
+    private void FadeLook(bool isOther)
+    {
+        if (isOther)
+        {
+            foreach (var window in _windows)
+            {
+                window.FadeLook();
+            }
+        }
     }
 
     /// <summary>Opens a window.</summary>

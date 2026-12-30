@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI;
 
-/// <summary>The 33 colors of a theme, by role.</summary>
+/// <summary>The colors of a theme, by role.</summary>
 internal sealed class ThemeColors
 {
     private const int FirstRole = (int)ColorRole.Chassis;
@@ -49,6 +49,27 @@ internal sealed class ThemeColors
         new(ColorRole.CautionInk, 0.89, 0.145, 100, 0.5, 0.105, 82),
         new(ColorRole.Fault, 0.67, 0.205, 18, 0.56, 0.21, 20),
         new(ColorRole.FaultInk, 0.802, 0.12, 18, 0.505, 0.2, 21),
+        new(ColorRole.Hover, 0.799, 0.031, 263, 0.341, 0.05, 257, 0.071, 0.086),
+        new(ColorRole.Shade, 0.0, 0.0, 0, 0.341, 0.05, 257, 0.349, 0.169),
+        new(ColorRole.Rest, 0.13, 0.017, 268, 0.88, 0.011, 257),
+        new(ColorRole.GlowAccent, 0.746, 0.143, 242, 0.545, 0.2, 258, 0.2, 0.0),
+        new(ColorRole.GlowSignal, 0.794, 0.16, 67, 0.604, 0.169, 46, 0.502, 0.0),
+        new(ColorRole.OkSoft, 0.315, 0.054, 160, 0.925, 0.049, 158),
+        new(ColorRole.CautionSoft, 0.335, 0.06, 95, 0.935, 0.075, 95),
+        new(ColorRole.FaultSoft, 0.3, 0.07, 18, 0.926, 0.038, 18),
+        new(ColorRole.OnFault, 0.128, 0.031, 16, 1.0, 0.0, 0),
+        new(ColorRole.OnSignal, 0.14, 0.029, 56, 1.0, 0.0, 0),
+        new(ColorRole.Scrim, 0.0, 0.0, 0, 0.341, 0.05, 257, 0.549, 0.341),
+        new(ColorRole.Cap, 0.441, 0.036, 262, 1.0, 0.0, 0),
+        new(ColorRole.CapEdge, 0.601, 0.035, 262, 1.0, 0.0, 0),
+        new(ColorRole.CapLine, 0.777, 0.025, 260, 0.487, 0.037, 262),
+        new(ColorRole.CapValue, 0.746, 0.143, 242, 0.545, 0.2, 258),
+        new(ColorRole.Chart1, 0.66, 0.164, 247, 0.545, 0.2, 258),
+        new(ColorRole.Chart2, 0.695, 0.165, 58, 0.626, 0.165, 50),
+        new(ColorRole.Chart3, 0.6, 0.201, 5, 0.55, 0.205, 8),
+        new(ColorRole.Chart4, 0.695, 0.135, 102, 0.606, 0.118, 92),
+        new(ColorRole.Chart5, 0.62, 0.189, 300, 0.519, 0.201, 300),
+        new(ColorRole.Chart6, 0.64, 0.13, 162, 0.554, 0.114, 162),
     ];
 
     private readonly Color[] _colors;
@@ -91,6 +112,27 @@ internal sealed class ThemeColors
         Color.FromSrgb(0xFF, 0xEA, 0x85), // CautionInk
         Color.FromSrgb(0xFF, 0x7A, 0x88), // Fault
         Color.FromSrgb(0xFF, 0xA6, 0xAF), // FaultInk
+        Color.FromSrgb(0x1C, 0x24, 0x33), // Hover
+        Color.FromSrgb(0x00, 0x00, 0x00).WithAlpha(0), // Shade
+        Color.FromSrgb(0x5C, 0x68, 0x7C), // Rest
+        Color.FromSrgb(0x6C, 0xC4, 0xFF).WithAlpha(0), // GlowAccent
+        Color.FromSrgb(0xFF, 0xB8, 0x4D).WithAlpha(0), // GlowSignal
+        Color.FromSrgb(0x00, 0x33, 0x1F), // OkSoft
+        Color.FromSrgb(0x3A, 0x30, 0x00), // CautionSoft
+        Color.FromSrgb(0x4A, 0x0A, 0x12), // FaultSoft
+        Color.FromSrgb(0x00, 0x00, 0x00), // OnFault
+        Color.FromSrgb(0x00, 0x00, 0x00), // OnSignal
+        Color.FromSrgb(0x00, 0x00, 0x00).WithAlpha(0.749), // Scrim
+        Color.FromSrgb(0xFF, 0xFF, 0xFF), // Cap
+        Color.FromSrgb(0xFF, 0xFF, 0xFF), // CapEdge
+        Color.FromSrgb(0x00, 0x00, 0x00), // CapLine
+        Color.FromSrgb(0x00, 0x00, 0x00), // CapValue
+        Color.FromSrgb(0x6C, 0xC4, 0xFF), // Chart1
+        Color.FromSrgb(0xFF, 0xB8, 0x4D), // Chart2
+        Color.FromSrgb(0xFF, 0x7F, 0xA8), // Chart3
+        Color.FromSrgb(0xF3, 0xE5, 0x6B), // Chart4
+        Color.FromSrgb(0xB7, 0x9B, 0xFF), // Chart5
+        Color.FromSrgb(0x4F, 0xD6, 0x9B), // Chart6
     ]);
 
     public Color this[ColorRole role] => _colors[(int)role - FirstRole];
@@ -108,14 +150,15 @@ internal sealed class ThemeColors
         var colors = new Color[s_tones.Length];
         foreach (var tone in s_tones)
         {
-            var (lightness, chroma, hue) = isDark ? tone.Dark : tone.Light;
+            var (lightness, chroma, hue, alpha) = isDark ? tone.Dark : tone.Light;
             var (shift, strength) = tone.Role switch
             {
-                ColorRole.Accent or ColorRole.AccentHover or ColorRole.AccentDown or ColorRole.AccentSoft or ColorRole.AccentInk or ColorRole.AccentEdge or ColorRole.OnAccent => accentShift,
-                ColorRole.Signal or ColorRole.SignalSoft or ColorRole.SignalInk => signalShift,
+                ColorRole.Accent or ColorRole.AccentHover or ColorRole.AccentDown or ColorRole.AccentSoft or ColorRole.AccentInk or ColorRole.AccentEdge or ColorRole.OnAccent
+                    or ColorRole.GlowAccent or ColorRole.CapValue => accentShift,
+                ColorRole.Signal or ColorRole.SignalSoft or ColorRole.SignalInk or ColorRole.OnSignal or ColorRole.GlowSignal => signalShift,
                 _ => (0, 1),
             };
-            colors[(int)tone.Role - FirstRole] = Color.FromOklch(lightness, chroma * strength, hue + shift).FitTo(ColorSpace.EncodedSrgb);
+            colors[(int)tone.Role - FirstRole] = Color.FromOklch(lightness, chroma * strength, hue + shift, alpha).FitTo(ColorSpace.EncodedSrgb);
         }
 
         return new ThemeColors(colors);
@@ -133,12 +176,12 @@ internal sealed class ThemeColors
         return (newHue - hue, Math.Min(1, chroma / 0.1));
     }
 
-    private readonly struct Tone(ColorRole role, double darkLightness, double darkChroma, double darkHue, double lightLightness, double lightChroma, double lightHue)
+    private readonly struct Tone(ColorRole role, double darkLightness, double darkChroma, double darkHue, double lightLightness, double lightChroma, double lightHue, double darkAlpha = 1, double lightAlpha = 1)
     {
         public ColorRole Role { get; } = role;
 
-        public (double Lightness, double Chroma, double Hue) Dark { get; } = (darkLightness, darkChroma, darkHue);
+        public (double Lightness, double Chroma, double Hue, double Alpha) Dark { get; } = (darkLightness, darkChroma, darkHue, darkAlpha);
 
-        public (double Lightness, double Chroma, double Hue) Light { get; } = (lightLightness, lightChroma, lightHue);
+        public (double Lightness, double Chroma, double Hue, double Alpha) Light { get; } = (lightLightness, lightChroma, lightHue, lightAlpha);
     }
 }

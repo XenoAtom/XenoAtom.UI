@@ -34,10 +34,13 @@ public class TimbrePlate : ControlRenderer<Plate>
     public override void Render(Plate control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var radius = context.Theme.Sizes.PlateRadius;
-        context.Fill(context.Bounds, radius, control.IsQuiet ? ThemeColor.PlateLow : ThemeColor.Plate);
-        context.TopLight(context.Bounds, radius, ThemeColor.Edge);
-        context.Outline(context.Bounds, radius, context.Theme.Outline, ThemeColor.LineStrong);
+        DrawFace(control, context);
         context.Content(control, context.Ink);
     }
+
+    /// <summary>Draws the plate without what is on it.</summary>
+    /// <param name="control">The plate.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(Plate control, DrawContext context)
+        => context.Surface(context.Bounds, context.Theme.Sizes.PlateRadius, control.IsQuiet ? ThemeColor.PlateLow : ThemeColor.Plate, Relief.Plate);
 }

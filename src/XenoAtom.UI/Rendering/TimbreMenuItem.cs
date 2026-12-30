@@ -11,7 +11,6 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
 {
     private const double Gap = 9;
     private const double MarkSize = 14;
-    private const double Radius = 5;
 
     // Between the text and the keys, beside the gap.
     private const double BeforeKeys = 16;
@@ -25,7 +24,9 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
         ArgumentNullException.ThrowIfNull(control);
         var padding = context.Round(GetPadding(control));
         padding = new InsetsF64(padding.Left, padding.Top, padding.Right + GetEnd(control, context), padding.Bottom);
-        var label = context.Measure(control.Label, context.Constraints.Deflate(padding), TextKind.Body);
+
+        // A letter has the same width in each weight, so the row keeps its size.
+        var label = context.Measure(control.Label, context.Constraints.Deflate(padding), control.IsFocused ? TextKind.LabelStrong : TextKind.Body);
         return (label.Inflate(padding) with { ShrinkX = 0, ShrinkY = 0 }).AtLeast(context.RoundUp(new SizeF64(0, context.Sizes.MenuRow)));
     }
 
@@ -45,53 +46,79 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
     public override void Render(MenuItem control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var bounds = context.Bounds;
-        var isEnabled = control.IsEffectivelyEnabled;
-        var isChosen = isEnabled && control.IsFocused;
-        if (isChosen || (isEnabled && control.IsSubmenuOpen))
-        {
-            // The keyboard can be in the menu of the item.
-            context.Fill(bounds, Radius, isChosen ? ThemeColor.Accent : ThemeColor.Choice);
-        }
-
-        var ink = isChosen ? ThemeColor.OnAccent : isEnabled ? ThemeColor.Ink : ThemeColor.InkOff;
+        DrawFace(control, context);
+        var ink = GetInk(control);
+        var isPlain = control.IsEffectivelyEnabled && !control.IsFocused;
         context.Draw(control.Label, ink);
         if (control.Keys is { } keys)
         {
-            context.Draw(keys, isChosen || !isEnabled ? ink : ThemeColor.InkFaint);
+            context.Draw(keys, isPlain ? ThemeColor.InkFaint : ink);
         }
 
-        var middle = bounds.Height / 2;
-        var isMirrored = control.IsRightToLeft;
         if (control.IsChecked == true)
         {
-            Draw(context, (8, 0), [(3, .5), (6, 3.5), (11.5, -3.5)], ink);
+            DrawMark(control, context, ink);
         }
 
         if (control.Submenu is not null)
         {
-            Draw(context, (bounds.Width - 8 - MarkSize, 0), [(5.5, -3.5), (9, 0), (5.5, 3.5)], isChosen || !isEnabled ? ink : ThemeColor.InkSoft);
+            DrawArrow(control, context, isPlain ? ThemeColor.InkSoft : ink);
         }
+    }
 
-        void Draw(DrawContext context, (double X, double Y) origin, ReadOnlySpan<(double X, double Y)> points, ThemeColor color)
+    /// <summary>Draws what is behind the row: nothing, or a color when the row is chosen or its menu is open.</summary>
+    /// <param name="control">The item.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(MenuItem control, DrawContext context)
+    {
+        if (!control.IsEffectivelyEnabled)
         {
-            var (recorder, transform, stroke) = (context.Recorder, context.Transform, new Stroke(1.4) { Cap = LineCap.Round });
-            for (var i = 1; i < points.Length; i++)
-            {
-                recorder.StrokeLine(Move(points[i - 1]), Move(points[i]), stroke, context.GetColor(color), transform);
-            }
-
-            PointF64 Move((double X, double Y) point)
-            {
-                var x = origin.X + point.X;
-                return new PointF64(isMirrored ? bounds.Width - x : x, middle + origin.Y + point.Y);
-            }
+            return;
         }
+
+        if (control.IsFocused)
+        {
+            context.Surface(context.Bounds, context.Theme.Sizes.ChoiceRadius, ThemeColor.Accent, Relief.Selection);
+        }
+        else if (control.IsSubmenuOpen)
+        {
+            // The keyboard can be in the menu of the item.
+            context.Surface(context.Bounds, context.Theme.Sizes.ChoiceRadius, ThemeColor.Choice, Relief.Choice);
+        }
+    }
+
+    /// <summary>Draws the mark of an item that is on.</summary>
+    /// <param name="control">The item.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="color">The color of the row.</param>
+    protected virtual void DrawMark(MenuItem control, DrawContext context, ThemeColor color)
+        => DrawLines(context, control.IsRightToLeft, 8, [(3, .5), (6, 3.5), (11.5, -3.5)], color);
+
+    /// <summary>Draws the arrow of an item that opens another menu.</summary>
+    /// <param name="control">The item.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="color">The color of the arrow.</param>
+    protected virtual void DrawArrow(MenuItem control, DrawContext context, ThemeColor color)
+        => DrawLines(context, control.IsRightToLeft, context.Bounds.Width - 8 - MarkSize, [(5.5, -3.5), (9, 0), (5.5, 3.5)], color);
+
+    /// <summary>Gets the color of the text.</summary>
+    /// <param name="control">The item.</param>
+    /// <returns>The color.</returns>
+    protected virtual ThemeColor GetInk(MenuItem control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control switch
+        {
+            { IsEffectivelyEnabled: false } => ThemeColor.InkOff,
+            { IsFocused: true } => ThemeColor.OnAccent,
+            { IsDanger: true } => ThemeColor.FaultInk,
+            _ => ThemeColor.Ink,
+        };
     }
 
     /// <inheritdoc/>
     /// <remarks>The chosen row shows it.</remarks>
-    public override void RenderFocus(MenuItem control, DrawContext context)
+    protected override void DrawFocus(MenuItem control, DrawContext context)
     {
     }
 
@@ -106,5 +133,20 @@ public class TimbreMenuItem : ControlRenderer<MenuItem>
         }
 
         return item.Keys is { } keys ? context.Measure(keys, LayoutConstraints.Unbounded, TextKind.Caption).Natural.Width + context.Round(BeforeKeys + Gap) : 0;
+    }
+
+    private static void DrawLines(DrawContext context, bool isMirrored, double left, ReadOnlySpan<(double X, double Y)> points, ThemeColor color)
+    {
+        var (recorder, transform, stroke, bounds) = (context.Recorder, context.Transform, new Stroke(1.4) { Cap = LineCap.Round }, context.Bounds);
+        for (var i = 1; i < points.Length; i++)
+        {
+            recorder.StrokeLine(Place(points[i - 1]), Place(points[i]), stroke, context.GetColor(color), transform);
+        }
+
+        PointF64 Place((double X, double Y) point)
+        {
+            var x = left + point.X;
+            return new PointF64(isMirrored ? bounds.Width - x : x, (bounds.Height / 2) + point.Y);
+        }
     }
 }

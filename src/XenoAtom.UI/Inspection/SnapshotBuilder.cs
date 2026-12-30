@@ -70,6 +70,12 @@ internal sealed class SnapshotBuilder
     {
         var semantics = default(Semantics);
         visual.Describe(ref semantics);
+        if (visual.IsMadeByRenderer && !semantics.IsSecret)
+        {
+            // It is only a part of the picture of a control, which says itself what it is.
+            return default;
+        }
+
         if (visual.Name is { } name)
         {
             semantics.Name = name;

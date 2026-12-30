@@ -15,6 +15,18 @@ public abstract class ControlRenderer
 
     internal abstract Type ControlType { get; }
 
+    /// <summary>Gets whether it makes visuals for each control, see <see cref="ComposedRenderer{TControl}"/>.</summary>
+    internal virtual bool IsComposed => false;
+
+    /// <summary>Makes the place for the visuals of a control, or returns <see langword="null"/> when it makes none.</summary>
+    internal virtual ControlComposition? Compose(Control control) => null;
+
+    /// <summary>Makes the visuals of a control.</summary>
+    internal virtual Visual? BuildContent(Control control) => null;
+
+    /// <summary>Creates what calls <see cref="Control.Compose"/> later. Only a composed renderer does, so an app without one has none of this code.</summary>
+    internal virtual Phases.ComposeRun CreateComposeRun(Control control) => throw new System.Diagnostics.UnreachableException();
+
     internal abstract bool Accepts(Control control);
 
     internal abstract SizeHints MeasureControl(Control control, MeasureContext context);
@@ -30,7 +42,7 @@ public abstract class ControlRenderer
 /// </summary>
 /// <typeparam name="TControl">The type of control.</typeparam>
 /// <remarks>
-/// <para>One instance serves all controls. It has no fields for one of them.</para>
+/// <para>One instance serves all controls. It has no fields for one of them: see <see cref="Keep{T}"/>.</para>
 /// <para>What it reads says when it runs again. It must not write: a write to a property throws.</para>
 /// <code>
 /// sealed class RailButton : ControlRenderer&lt;Button&gt;
@@ -75,7 +87,7 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
     /// <remarks>By default the content is in the middle.</remarks>
     public virtual void Arrange(TControl control, ArrangeContext context)
     {
-        foreach (var child in control.Children)
+        foreach (var child in control.PlacedChildren)
         {
             context.Arrange(child, context.Bounds, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
@@ -92,8 +104,36 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
     /// </summary>
     /// <param name="control">The control.</param>
     /// <param name="context">What it draws with.</param>
-    public virtual void RenderFocus(TControl control, DrawContext context)
-        => context.Outline(context.Bounds.Inflate(3.5), context.Theme.Sizes.ControlRadius + 3.5, 2, ThemeColor.Accent);
+    protected virtual void DrawFocus(TControl control, DrawContext context)
+        => context.FocusRing(context.Bounds, context.Theme.Sizes.ControlRadius);
+
+    /// <summary>
+    /// Gets something that this renderer keeps for a control, such as a shaped text, so that it does not make it again for each picture.
+    /// </summary>
+    /// <typeparam name="T">What is kept. A control has one for its renderer, so a renderer with several of them makes a class for all.</typeparam>
+    /// <param name="control">The control.</param>
+    /// <param name="create">Makes it the first time, and after it was dropped. Use a <see langword="static"/> function, which costs nothing.</param>
+    /// <returns>What is kept.</returns>
+    /// <remarks>
+    /// <para>
+    /// It is dropped when the control gets another renderer and when it leaves its window, and disposed when it is <see cref="IDisposable"/>. So it can only be
+    /// something that can be made again from what the control says.
+    /// </para>
+    /// <para>
+    /// A change of it does not let anything run again. Read the properties of the control each time, and compare them with those for which it was made. What is made of a
+    /// secret, such as the text of a password, is a secret too: do not keep it.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="control"/> or <paramref name="create"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    protected T Keep<T>(TControl control, Func<T> create)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        ArgumentNullException.ThrowIfNull(create);
+        control.VerifyAccess();
+        return control.GetKept(this, create);
+    }
 
     internal sealed override bool Accepts(Control control) => control is TControl;
 
@@ -106,7 +146,7 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
         Render((TControl)control, context);
         if (showsFocus)
         {
-            RenderFocus((TControl)control, context);
+            DrawFocus((TControl)control, context);
         }
     }
 }
