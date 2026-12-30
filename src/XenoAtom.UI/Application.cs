@@ -117,6 +117,22 @@ public sealed class Application
     /// <summary>Gets or sets what the user drags, or <see langword="null"/> when nothing in the application was ever a source or a target.</summary>
     internal DragDrop.DragController? Drags { get; set; }
 
+    /// <summary>
+    /// Gets the work that takes long: what runs, what has failed, and what a <see cref="Controls.TaskList"/> still shows. A function that reads it runs again after a change.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public IReadOnlyList<BackgroundTask> BackgroundTasks
+    {
+        get
+        {
+            Dispatcher.VerifyAccess();
+            return XenoAtom.UI.Tasks.TaskBoard.Get(this).All;
+        }
+    }
+
+    /// <summary>Gets or sets all tasks, when the application has had one. The type is not named here, so that an app without tasks does not contain it.</summary>
+    internal object? Tasks { get; set; }
+
     /// <summary>Finds a window by the number that it has for the window thread.</summary>
     internal Window? FindWindow(int number) => _windows.Find(window => window.View?.Number == number);
 

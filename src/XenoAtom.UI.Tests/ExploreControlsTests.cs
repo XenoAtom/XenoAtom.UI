@@ -170,6 +170,9 @@ public sealed class ExploreControlsTests
                         var rest = count.Value % 3;
                         return line => line.Number % 3 != rest;
                     })) { Spacing = 6 },
+
+                // Without a task: another thread decides when one ends, and the same actions could not be played again.
+                new If(() => isOpen.Value, static () => new TaskList()),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,

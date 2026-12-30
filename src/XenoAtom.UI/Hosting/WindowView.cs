@@ -353,6 +353,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Called on the UI thread, for the menus that the system shows.</summary>
     public void SetMenu(ImmutableArray<SystemMenuItem> menus) => windows.Post(() => _platformWindow?.SetMenu(menus));
 
+    /// <summary>Called on the UI thread, for the button of the window in the task bar.</summary>
+    public void SetProgress(WindowProgress progress) => windows.Post(() => _platformWindow?.SetProgress(progress));
+
     public void MenuChosen(SystemMenuItem item)
     {
         if (item.Chosen is { } chosen)

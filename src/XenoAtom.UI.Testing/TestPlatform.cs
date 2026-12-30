@@ -524,6 +524,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void SetMenu(ImmutableArray<SystemMenuItem> menus) => Menus = menus;
 
+        /// <summary>Gets what the button in the task bar would show.</summary>
+        public WindowProgress Progress { get; private set; }
+
+        public void SetProgress(WindowProgress progress) => Progress = progress;
+
         /// <summary>Tells what became of the last frame, and that it is time for the next one.</summary>
         public void TellFrames()
         {

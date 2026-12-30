@@ -360,6 +360,25 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
     }
 
+    /// <remarks>SDL shows it on Windows, and with Linux on a desktop that knows the interface of Unity. On macOS it does nothing.</remarks>
+    public void SetProgress(WindowProgress progress)
+    {
+        var state = progress.Kind switch
+        {
+            WindowProgressKind.Unknown => SDL_ProgressState.SDL_PROGRESS_STATE_INDETERMINATE,
+            WindowProgressKind.Known => SDL_ProgressState.SDL_PROGRESS_STATE_NORMAL,
+            WindowProgressKind.Failed => SDL_ProgressState.SDL_PROGRESS_STATE_ERROR,
+            _ => SDL_ProgressState.SDL_PROGRESS_STATE_NONE,
+        };
+
+        // Each call goes to the system. An error changes nothing: the window shows the progress too.
+        SDL_SetWindowProgressValue(_handle, (float)progress.Value);
+        if (SDL_GetWindowProgressState(_handle) != state)
+        {
+            SDL_SetWindowProgressState(_handle, state);
+        }
+    }
+
     /// <summary>Gets or sets the time between two refreshes of the display. A test has other displays.</summary>
     internal TimeSpan Interval
     {

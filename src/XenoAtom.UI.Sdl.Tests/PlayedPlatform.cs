@@ -186,6 +186,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
         public void SetMenu(ImmutableArray<SystemMenuItem> menus) => inner.SetMenu(menus);
 
+        public void SetProgress(WindowProgress progress) => inner.SetProgress(progress);
+
         public void SetResponding(bool isResponding) => inner.SetResponding(isResponding);
 
         public PresentResult Present(in WindowFrame frame)

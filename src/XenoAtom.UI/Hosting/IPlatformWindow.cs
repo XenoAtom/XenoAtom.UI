@@ -98,4 +98,10 @@ public interface IPlatformWindow : IDisposable
     void SetResponding(bool isResponding)
     {
     }
+
+    /// <summary>Shows how far the work of the window is, at its button in the task bar. By default it does nothing: the user sees it in the window too.</summary>
+    /// <param name="progress">How far it is.</param>
+    void SetProgress(WindowProgress progress)
+    {
+    }
 }

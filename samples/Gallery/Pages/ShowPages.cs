@@ -108,6 +108,26 @@ internal static class ShowPages
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
         },
+        new("Task list", Group, Icons.List, "Work of the app that takes long, with how far it is and a button that cancels it. Without a list, each one shows a message.")
+        {
+            Examples =
+            [
+                new("It fails", "The error stays until the person has read it, and they can try again.", static () =>
+                {
+                    var button = new Button("Copy to a full disk");
+                    return new VStack(
+                        button.Click(() => BackgroundTask.Start(button, "Copy 40 takes", static async task =>
+                        {
+                            task.Report(.4, "Take 17.wav");
+                            await Task.Delay(1000, task.CancellationToken);
+                            throw new IOException("The disk is full.");
+                        })),
+                        new TextBlock("It is in the list of this page.") { Kind = TextKind.Caption }) { Spacing = 4 };
+                }),
+            ],
+            Sample = ("TaskListSample.cs", TaskListSample.Create),
+            Doc = "doc/long-work.md",
+        },
         new("Scope", Group, Icons.Wave, "A curve that moves evenly with the display while the values come from another thread.")
         {
             Stage = static () =>

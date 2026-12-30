@@ -183,9 +183,15 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
 
-### A menu bar of the system
+### Progress in the task bar
+
+`IPlatformWindow.SetProgress` gets how far the [long work](long-work.md) of a window is, for its button in the task bar. `WindowProgress.Kind` says that there is none, that nobody knows how far it is, or that it has failed. A platform without a task bar leaves the method out.
+
+### Dragging
 
 With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
+
+### A menu bar of the system
 
 With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.
 

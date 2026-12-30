@@ -261,6 +261,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void SetMenu(ImmutableArray<SystemMenuItem> menus) => ((IPlatformWindow)Inner).SetMenu(menus);
 
+        public void SetProgress(WindowProgress progress)
+        {
+            Count(details: $"{progress.Kind} {progress.Value}");
+            ((IPlatformWindow)Inner).SetProgress(progress);
+        }
+
         public void MenuChosen(SystemMenuItem item) => sink.MenuChosen(item);
 
         public void SetResponding(bool isResponding) => ((IPlatformWindow)Inner).SetResponding(isResponding);
