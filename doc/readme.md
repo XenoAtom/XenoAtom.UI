@@ -16,6 +16,7 @@
 | [Display](display.md) | What only shows something: plates, groups, lamps, progress, images, links |
 | [Live values](live-values.md) | What changes all the time: levels and curves of memory, disks and processors |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
+| [Large texts](documents.md) | `TextDocument`: a text of any size with undo, its file, and snapshots for other threads |
 | [Files](files.md) | Files from the user: the dialogs of the system, other apps, the trash, icons for kinds of files |
 | [Drag and drop](drag-and-drop.md) | What the user drags in the app, between its windows, and from other apps |
 | [Long work](long-work.md) | Work that takes long: its progress, cancel, errors, and a window that closes meanwhile |
