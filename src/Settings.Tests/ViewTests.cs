@@ -398,7 +398,9 @@ public sealed class ViewTests
         using var bench = new ViewBench("practice.machine");
         var app = bench.App;
         bench.Machine.Disconnect();
-        app.WaitUntil(() => bench.Group("practice.machine").Notice is not null);
+
+        // Each page of the machine is told on its own, and the picture shows the marks of all.
+        app.WaitUntil(() => bench.View.Session.Groups.Where(static group => group.Name.StartsWith("practice.", StringComparison.Ordinal)).All(static group => group.Notice is not null));
         app.FinishMotion();
         app.Verify("Away");
         bench.Find(Role.Button, "Try again").Press();
