@@ -507,8 +507,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     public Bitmap Capture(CaptureOptions options) => OnlyWindow.Capture(options);
 
     /// <summary>Counts the bytes that the application allocates for something that a user does again and again.</summary>
-    /// <param name="action">What the user does. It runs until it has allocated nothing for some times, or 64 times.</param>
-    /// <returns>The bytes that both parts have allocated in the last run: events, handlers and layout of the UI thread, and the frames of the window thread.</returns>
+    /// <param name="action">What the user does. It runs until it has allocated nothing for 8 times, or 64 times.</param>
+    /// <returns>
+    /// The bytes that both parts have allocated: events, handlers and layout of the UI thread, and the frames of the window thread. When it is not nothing, it
+    /// is the smallest number of the last runs that is not 0.
+    /// </returns>
     /// <remarks>
     /// What the test itself allocates does not count. An action of a screen reader such as <see cref="TestNode.Press"/> cannot be counted, because it looks
     /// into the application first: use the pointer, a key or <see cref="Run"/>, and look for a <see cref="TestNode"/> before.
@@ -832,17 +835,32 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         _isCounting = true;
         try
         {
-            // Pictures use their memory again in turn, so it takes some runs until each one is large enough. Then nothing may come for several runs.
-            var quietRuns = 0;
-            for (var i = 0; i < 64 && quietRuns < 4; i++)
+            // Pictures use their memory again in turn, so it takes some runs until each one is large enough. Then nothing may come for several runs: some
+            // memory is only needed each second or third time.
+            const int mostRuns = 64;
+            const int firstRuns = 4;
+            const int quietRuns = 8;
+            const int lastRuns = 16;
+            var quiet = 0;
+            var least = default(ThreadAllocations);
+            for (var i = 0; i < mostRuns; i++)
             {
                 _allocated = default;
                 action();
                 Turn();
-                quietRuns = _allocated == default && i >= 4 ? quietRuns + 1 : 0;
+                if (_allocated.Total != 0)
+                {
+                    // Something else can allocate once, so it is the smallest of the last runs, but never one without any.
+                    quiet = 0;
+                    least = i >= mostRuns - lastRuns && (least.Total == 0 || _allocated.Total < least.Total) ? _allocated : least;
+                }
+                else if (i >= firstRuns && ++quiet == quietRuns)
+                {
+                    return default;
+                }
             }
 
-            return _allocated;
+            return least;
         }
         finally
         {

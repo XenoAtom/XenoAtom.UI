@@ -55,6 +55,28 @@ public sealed partial class TestingMeasureTests
     }
 
     [TestMethod]
+    [DataRow(2, 0)]
+    [DataRow(2, 1)]
+    [DataRow(5, 0)]
+    public void Allocations_SeesWhatDoesNotComeEachTime(int every, int first)
+    {
+        var count = first;
+        using var app = TestApplication.Show("Text");
+        var bytes = app.Allocations(() => app.Run(() => Allocate(count++ % every == 0 ? 100 : 0)));
+        Assert.IsTrue(bytes is >= 100 and < 200, $"{bytes} bytes");
+    }
+
+    [TestMethod]
+    public void Allocations_IsNotTheOneRunWithMore()
+    {
+        // Something else can allocate once, also in the last run.
+        var count = 0;
+        using var app = TestApplication.Show("Text");
+        var bytes = app.Allocations(() => app.Run(() => Allocate(++count == 64 ? 5000 : 100)));
+        Assert.IsTrue(bytes is >= 100 and < 200, $"{bytes} bytes");
+    }
+
+    [TestMethod]
     public void CountWork_TellsWhatAnActionCosts()
     {
         var text = new State<string>("a");
