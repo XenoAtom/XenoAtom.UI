@@ -20,7 +20,10 @@ internal static unsafe partial class MacDragOut
     private const nuint Link = 2;
     private const nuint Generic = 4;
     private const nuint Move = 16;
-    private const nuint Delete = 32;
+
+    // NSEventTypeLeftMouseDragged, and NSDraggingContextWithinApplication.
+    private const nint LeftMouseDragged = 6;
+    private const nint WithinApplication = 1;
 
     // The size of a picture of a file, in points.
     private const double IconSize = 32;
@@ -45,13 +48,14 @@ internal static unsafe partial class MacDragOut
         var pool = objc_autoreleasePoolPush();
         try
         {
-            // AppKit wants the event of the mouse with the button down.
-            var e = Send(Send(objc_getClass("NSApplication"), "sharedApplication"), "currentEvent");
+            // The button can be up already, and then nothing would end the drag.
             var view = Send(window, "contentView");
-            if (e == 0 || view == 0 || !IsDrag(Send(e, "type")))
+            if (view == 0 || (Send(objc_getClass("NSEvent"), "pressedMouseButtons") & 1) == 0)
             {
                 return false;
             }
+
+            var e = CreateEvent(window);
 
             var place = ConvertPoint(view, sel_registerName("convertPoint:fromView:"), GetPoint(e, sel_registerName("locationInWindow")), 0);
             var items = CreateItems(content, place);
@@ -79,7 +83,29 @@ internal static unsafe partial class MacDragOut
     internal static void Expect(IWindowSink sink, DropEffect allowed) => (s_sink, s_allowed) = (sink, allowed);
 
     /// <summary>Asks the source what AppKit may do, as AppKit asks it.</summary>
-    internal static nuint AskOperations() => (nuint)objc_msgSend(GetSource(), sel_registerName("draggingSession:sourceOperationMaskForDraggingContext:"), 0, 0);
+    /// <param name="isWithinApplication">Whether the pointer is over a window of the application.</param>
+    internal static nuint AskOperations(bool isWithinApplication)
+        => (nuint)objc_msgSend(GetSource(), sel_registerName("draggingSession:sourceOperationMaskForDraggingContext:"), 0, isWithinApplication ? WithinApplication : 0);
+
+    /// <summary>
+    /// Creates the event of the mouse that AppKit wants for a drag. The one with which the pointer has left the windows is often not the last one that SDL has taken: another one for the edge of
+    /// the window, or for a key, comes after it.
+    /// </summary>
+    internal static nint CreateEvent(nint window) => CreateMouseEvent(
+        objc_getClass("NSEvent"),
+        sel_registerName("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+        LeftMouseDragged,
+        window == 0 ? default : GetPoint(window, sel_registerName("mouseLocationOutsideOfEventStream")),
+        Send(objc_getClass("NSEvent"), "modifierFlags"),
+        GetNumber(Send(objc_getClass("NSProcessInfo"), "processInfo"), sel_registerName("systemUptime")),
+        window == 0 ? 0 : Send(window, "windowNumber"),
+        0,
+        0,
+        1,
+        1);
+
+    /// <summary>Gets the type of an event.</summary>
+    internal static nint GetEventType(nint e) => Send(e, "type");
 
     /// <summary>Tells the source the end of a drag, as AppKit tells it.</summary>
     internal static void TellEnded(nuint operation) => SendEnded(GetSource(), sel_registerName("draggingSession:endedAtPoint:operation:"), 0, new CGPoint(10, 20), operation);
@@ -114,7 +140,7 @@ internal static unsafe partial class MacDragOut
         NativeLibrary.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
         var items = Send(objc_getClass("NSMutableArray"), "array");
         var workspace = Send(objc_getClass("NSWorkspace"), "sharedWorkspace");
-        if (content.Files is { Count: > 0 } files)
+        if (content.Files is { } files)
         {
             for (var i = 0; i < files.Count; i++)
             {
@@ -123,12 +149,13 @@ internal static unsafe partial class MacDragOut
                     continue;
                 }
 
-                var text = CreateString(path);
-                var link = Send(objc_getClass("NSURL"), "fileURLWithPath:", text);
-                AddItem(items, link, Send(workspace, "iconForFile:", text), place, i);
+                var name = CreateString(path);
+                var link = Send(objc_getClass("NSURL"), "fileURLWithPath:", name);
+                AddItem(items, link, Send(workspace, "iconForFile:", name), place, i);
             }
         }
-        else if (content.Text is { } text)
+
+        if (Send(items, "count") == 0 && content.Text is { } text)
         {
             AddItem(items, CreateString(text), Send(workspace, "iconForFileType:", CreateString("txt")), place, 0);
         }
@@ -151,13 +178,13 @@ internal static unsafe partial class MacDragOut
         return s_source;
     }
 
-    /// <summary>Gets what AppKit may do with what is allowed.</summary>
+    /// <summary>Gets what AppKit may do with what is allowed. It offers no NSDragOperationDelete, because then the trash expects that the source deletes the files.</summary>
     internal static nuint ToOperations(DropEffect allowed)
-        => ((allowed & DropEffect.Copy) != 0 ? Copy | Generic : 0) | ((allowed & DropEffect.Link) != 0 ? Link : 0) | ((allowed & DropEffect.Move) != 0 ? Move | Delete : 0);
+        => ((allowed & DropEffect.Copy) != 0 ? Copy | Generic : 0) | ((allowed & DropEffect.Link) != 0 ? Link : 0) | ((allowed & DropEffect.Move) != 0 ? Move : 0);
 
-    /// <summary>Gets what the other application has done. The trash deletes, which is a move for the source: the files have gone from their place.</summary>
+    /// <summary>Gets what the other application has done.</summary>
     internal static DropEffect ToEffect(nuint operation)
-        => (operation & (Move | Delete)) != 0 ? DropEffect.Move : (operation & (Copy | Generic)) != 0 ? DropEffect.Copy : (operation & Link) != 0 ? DropEffect.Link : DropEffect.None;
+        => (operation & Move) != 0 ? DropEffect.Move : (operation & (Copy | Generic)) != 0 ? DropEffect.Copy : (operation & Link) != 0 ? DropEffect.Link : DropEffect.None;
 
     private static void AddItem(nint items, nint writer, nint icon, CGPoint place, int index)
     {
@@ -169,11 +196,12 @@ internal static unsafe partial class MacDragOut
         Send(items, "addObject:", item);
     }
 
-    // NSEventTypeLeftMouseDown, LeftMouseDragged, RightMouseDragged and OtherMouseDragged.
-    private static bool IsDrag(nint type) => type is 1 or 6 or 7 or 27;
-
     [UnmanagedCallersOnly]
-    private static nuint GetOperations(nint source, nint selector, nint session, nint context) => ToOperations(s_allowed);
+    private static nuint GetOperations(nint source, nint selector, nint session, nint context)
+    {
+        // SDL takes only these two for a window of the application. There the target says itself what it does, and the framework knows what is allowed.
+        return ToOperations(s_allowed) | (context == WithinApplication ? Copy | Generic : 0);
+    }
 
     [UnmanagedCallersOnly]
     private static void OnEnded(nint source, nint selector, nint session, CGPoint point, nuint operation)
@@ -234,6 +262,12 @@ internal static unsafe partial class MacDragOut
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial CGPoint GetPoint(nint target, nint selector);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial double GetNumber(nint target, nint selector);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint CreateMouseEvent(nint target, nint selector, nint type, CGPoint location, nint modifiers, double time, nint window, nint context, nint number, nint clicks, float pressure);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial CGPoint ConvertPoint(nint target, nint selector, CGPoint point, nint view);

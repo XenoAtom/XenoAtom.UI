@@ -16,15 +16,18 @@ public sealed class MacDragOutTests
 {
     [TestMethod]
     [DataRow(DropEffect.Copy, 1u | 4u)]
-    [DataRow(DropEffect.Move, 16u | 32u)]
-    [DataRow(DropEffect.Copy | DropEffect.Move | DropEffect.Link, 1u | 2u | 4u | 16u | 32u)]
+    [DataRow(DropEffect.Move, 16u)]
+    [DataRow(DropEffect.Copy | DropEffect.Move | DropEffect.Link, 1u | 2u | 4u | 16u)]
     public void TheSource_AllowsWhatTheAppAllows(DropEffect allowed, uint expected)
     {
         RequireMacOS();
         MacDragOut.Expect(new Sink(), allowed);
         try
         {
-            Assert.AreEqual((nuint)expected, MacDragOut.AskOperations());
+            Assert.AreEqual((nuint)expected, MacDragOut.AskOperations(isWithinApplication: false));
+
+            // SDL takes back only a copy.
+            Assert.AreEqual((nuint)(expected | 1 | 4), MacDragOut.AskOperations(isWithinApplication: true));
         }
         finally
         {
@@ -34,7 +37,7 @@ public sealed class MacDragOutTests
 
     [TestMethod]
     [DataRow(16u, DropEffect.Copy | DropEffect.Move, "Move")]
-    [DataRow(32u, DropEffect.Copy | DropEffect.Move, "Move")]
+    [DataRow(32u, DropEffect.Copy | DropEffect.Move, "None")]
     [DataRow(1u, DropEffect.Copy | DropEffect.Move, "Copy")]
     [DataRow(0u, DropEffect.Copy | DropEffect.Move, "None")]
     [DataRow(16u, DropEffect.Copy, "None")]
@@ -58,6 +61,15 @@ public sealed class MacDragOutTests
         var files = new FileList(["/tmp/a b.txt", "/tmp/c.txt"]);
         Assert.AreEqual("file:///tmp/a%20b.txt | file:///tmp/c.txt", string.Join(" | ", MacDragOut.DescribeItems(new DropContent { Files = files, Text = "two" })));
         Assert.AreEqual("two", string.Join(" | ", MacDragOut.DescribeItems(new DropContent { Text = "two" })));
+        Assert.AreEqual("two", string.Join(" | ", MacDragOut.DescribeItems(new DropContent { Files = new FileList([new Token()]), Text = "two" })));
+    }
+
+    [TestMethod]
+    public void TheEventOfTheMouse_IsMade()
+    {
+        RequireMacOS();
+        MacDragOut.DescribeItems(new DropContent { Text = "loads AppKit" });
+        Assert.AreEqual(6, MacDragOut.GetEventType(MacDragOut.CreateEvent(0)));
     }
 
     [TestMethod]
@@ -77,6 +89,9 @@ public sealed class MacDragOutTests
             Assert.Inconclusive("Only macOS has AppKit.");
         }
     }
+
+    /// <summary>A file without a path.</summary>
+    private sealed class Token() : FileGrant("token", null);
 
     private sealed class Sink : IWindowSink
     {
