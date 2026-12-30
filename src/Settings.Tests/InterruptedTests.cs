@@ -103,14 +103,18 @@ public sealed class InterruptedTests
         app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
         app.FinishMotion();
         app.Find(Role.ToggleButton, "Backup").Press();
-        app.RequestClose();
+
+        // The window asks this too. It does not hear another request until it has the answer, so the test has to know when that is.
+        Task<bool>? canClose = null;
+        app.Run(() => canClose = bench.View.CanCloseAsync());
         app.FinishMotion();
-        Assert.IsTrue(app.IsRunning);
+        Assert.IsFalse(canClose!.IsCompleted);
         Assert.AreEqual(Network, bench.View.Page!.Name);
         if (isKept)
         {
             app.Find(Role.Button, "Keep them").Press();
-            app.WaitUntil(() => !app.IsRunning);
+            app.WaitUntil(() => canClose.IsCompleted);
+            Assert.IsTrue(canClose.Result);
             Assert.AreEqual("\"192.168.1.1\"", bench.Machine.GetValue(Network, "gateway"));
         }
         else
@@ -118,8 +122,8 @@ public sealed class InterruptedTests
             // That the old values are back is something to know.
             app.Advance(TimeSpan.FromSeconds(31));
             app.WaitUntil(() => bench.Group(Network).Notice?.Kind == GroupNoticeKind.Undone);
-            app.FinishMotion();
-            Assert.IsTrue(app.IsRunning);
+            app.WaitUntil(() => canClose.IsCompleted);
+            Assert.IsFalse(canClose.Result);
             app.RequestClose();
             app.WaitUntil(() => !app.IsRunning);
         }
