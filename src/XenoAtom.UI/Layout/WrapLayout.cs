@@ -60,6 +60,7 @@ internal static class WrapLayout
             GrowY = isVertical ? grow : 0,
             ShrinkX = isVertical ? 0 : shrink,
             ShrinkY = isVertical ? shrink : 0,
+            WidthDependsOnHeight = isVertical,
         };
     }
 

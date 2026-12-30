@@ -329,8 +329,8 @@ public partial class Visual
             ShrinkX = hasWidth ? 0 : hints.ShrinkX,
             ShrinkY = hasHeight ? 0 : hints.ShrinkY,
             Baseline = hints.Baseline is { } baseline ? context.Round(baseline) : null,
+            WidthDependsOnHeight = !hasHeight && hints.WidthDependsOnHeight,
         }.Inflate(margin);
-
     }
 
     // A value that is not a number is like one that nobody has set.

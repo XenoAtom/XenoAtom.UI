@@ -375,9 +375,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
     protected override void Execute()
     {
-        if (root.IsEffectivelyVisible)
+        using (Untracked())
         {
-            window.Frames?.Recorded();
+            if (root.IsEffectivelyVisible)
+            {
+                window.Frames?.Recorded();
+            }
         }
 
         // The old looks keep their pictures until it is known which of them fade.

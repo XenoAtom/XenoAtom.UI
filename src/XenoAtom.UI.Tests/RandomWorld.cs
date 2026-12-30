@@ -202,8 +202,9 @@ internal sealed class RandomWorld
                 (stack.Spacing, stack.LineSpacing, stack.IsVertical) = (value * 1.3, value, value % 2 == 1);
                 break;
             case Grid grid:
-                (grid.ColumnSpacing, grid.RowSpacing) = (value, value * .7);
+                (grid.ColumnSpacing, grid.RowSpacing) = (value, value % 5 == 4 ? -value : value * .7);
                 grid.Columns([.. Enumerable.Range(0, value % 4).Select(i => (i + value) % 3 == 0 ? Track.Auto : Track.Share(1 + i))]);
+                grid.Rows([.. Enumerable.Range(0, value % 3).Select(i => ((i + value) % 4) switch { 0 => Track.Share(1), 1 => Track.Fixed(9.7 * value), 2 => Track.Auto.Max(40), _ => Track.Auto })]);
                 break;
             case Panel panel:
                 panel.Padding = new InsetsF64(value);

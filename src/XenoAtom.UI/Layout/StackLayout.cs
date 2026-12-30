@@ -21,6 +21,7 @@ internal static class StackLayout
         double? baseline = null;
         var row = default(Baselines);
         var count = 0;
+        var dependsOnHeight = false;
         foreach (var child in children)
         {
             var hints = context.Measure(child, Join(double.PositiveInfinity, across, isVertical));
@@ -28,6 +29,9 @@ internal static class StackLayout
             {
                 continue;
             }
+
+            // One above the other, they are asked without a height.
+            dependsOnHeight |= !isVertical && hints.WidthDependsOnHeight;
 
             if (count++ == 0)
             {
@@ -63,7 +67,7 @@ internal static class StackLayout
             }
         }
 
-        if (row.Height > 0)
+        if (row.HasLine)
         {
             naturalAcross = Math.Max(naturalAcross, row.Height);
             minAcross = Math.Max(minAcross, shrinkAcross > 0 ? 0 : row.Height);
@@ -81,6 +85,7 @@ internal static class StackLayout
             ShrinkX = isVertical ? shrinkAcross : shrink,
             ShrinkY = isVertical ? shrink : shrinkAcross,
             Baseline = baseline,
+            WidthDependsOnHeight = dependsOnHeight,
         };
 
         SizeF64 Size(double along, double across) => isVertical ? new SizeF64(across, along) : new SizeF64(along, across);
@@ -134,7 +139,7 @@ internal static class StackLayout
             {
                 context.Arrange(child, new RectF64(area.Left, start, area.Right, start + length), HorizontalAlignment.Start, VerticalAlignment.Stretch);
             }
-            else if (row.Height > 0 && context.Measure(child, new LayoutConstraints(length, across)) is var hints && Baselines.Has(child, hints))
+            else if (row.HasLine && context.Measure(child, new LayoutConstraints(length, across)) is var hints && Baselines.Has(child, hints))
             {
                 var top = line - hints.Baseline!.Value;
                 var place = new RectF64(start, top, start + length, Math.Max(top, Math.Min(area.Bottom, top + hints.Natural.Height)));
