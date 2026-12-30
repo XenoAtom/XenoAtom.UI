@@ -6,7 +6,7 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws a plate: a face with a light on its upper edge.</summary>
+/// <summary>Draws a plate: a face with a light on its upper edge. The seam around the one with the keyboard is lit.</summary>
 public class TimbrePlate : ControlRenderer<Plate>
 {
     /// <summary>Gets the renderer.</summary>
@@ -42,5 +42,8 @@ public class TimbrePlate : ControlRenderer<Plate>
     /// <param name="control">The plate.</param>
     /// <param name="context">What it draws with.</param>
     protected virtual void DrawFace(Plate control, DrawContext context)
-        => context.Surface(context.Bounds, context.Theme.Sizes.PlateRadius, control.IsQuiet ? ThemeColor.PlateLow : ThemeColor.Plate, Relief.Plate);
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Surface(context.Bounds, context.Theme.Sizes.PlateRadius, control.IsQuiet ? ThemeColor.PlateLow : ThemeColor.Plate, control.IsLit ? Relief.Lit : Relief.Plate);
+    }
 }

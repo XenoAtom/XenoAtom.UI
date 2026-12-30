@@ -17,7 +17,7 @@ public class DraftPlate : TimbrePlate
     {
         ArgumentNullException.ThrowIfNull(control);
         context.Fill(context.Bounds, ThemeColor.Chassis);
-        context.Outline(context.Bounds, 0, 1, ThemeColor.Line);
+        context.Outline(context.Bounds, 0, control.IsLit ? 2 : 1, control.IsLit ? ThemeColor.Accent : ThemeColor.Line);
         context.Content(control, context.Ink);
     }
 }

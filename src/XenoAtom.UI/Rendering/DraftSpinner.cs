@@ -1,0 +1,24 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Controls;
+
+namespace XenoAtom.UI.Rendering;
+
+/// <summary>Draws the marks of a spinner as squares.</summary>
+public class DraftSpinner : TimbreSpinner
+{
+    /// <summary>Gets the renderer.</summary>
+    public static new DraftSpinner Default { get; } = new();
+
+    /// <inheritdoc/>
+    protected override void DrawMark(Spinner control, DrawContext context, int mark, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Side = 4;
+        var bounds = context.Bounds;
+        var left = mark * (Side + 2);
+        context.Fill(RectF64.FromSize(control.IsRightToLeft ? bounds.Right - left - Side : left, (bounds.Height - Side) / 2, Side, Side), color);
+    }
+}

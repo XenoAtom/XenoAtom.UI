@@ -62,10 +62,35 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Button> GetButton(Button button) => TimbreButton.Default;
 
+    /// <summary>Gets what draws a group.</summary>
+    /// <param name="group">The group.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Group> GetGroup(Group group) => TimbreGroup.Default;
+
+    /// <summary>Gets what draws a lamp.</summary>
+    /// <param name="lamp">The lamp.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Lamp> GetLamp(Lamp lamp) => TimbreLamp.Default;
+
     /// <summary>Gets what draws a plate.</summary>
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Plate> GetPlate(Plate plate) => TimbrePlate.Default;
+
+    /// <summary>Gets what draws a progress bar.</summary>
+    /// <param name="bar">The progress bar.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ProgressBar> GetProgressBar(ProgressBar bar) => TimbreProgressBar.Default;
+
+    /// <summary>Gets what draws a rule.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Rule> GetRule(Rule rule) => TimbreRule.Default;
+
+    /// <summary>Gets what draws a spinner.</summary>
+    /// <param name="spinner">The spinner.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => TimbreSpinner.Default;
 
     /// <summary>Gets what draws a field for text, such as a <see cref="TextBox"/>.</summary>
     /// <param name="field">The field.</param>
