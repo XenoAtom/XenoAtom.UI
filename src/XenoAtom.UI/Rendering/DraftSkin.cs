@@ -61,6 +61,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Rule> GetRule(Rule rule) => DraftRule.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Scope> GetScope(Scope scope) => DraftScope.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar) => DraftScrollBar.Default;
 
     /// <inheritdoc/>
@@ -74,6 +77,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<Slider> GetSlider(Slider slider) => DraftSlider.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Sparkline> GetSparkline(Sparkline sparkline) => DraftSparkline.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;

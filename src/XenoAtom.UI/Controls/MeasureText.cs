@@ -17,7 +17,7 @@ internal static class MeasureText
     /// <param name="value">The value. What is no number is no signal.</param>
     /// <param name="minimum">The smallest value. The largest one is said only when this is 0: "3 of 12 dB" from -60 on would be wrong.</param>
     /// <param name="maximum">The largest value.</param>
-    /// <param name="unit">The unit, or <see langword="null"/> for a part of the range in percent.</param>
+    /// <param name="unit">The unit, or <see langword="null"/> for a part of the range in percent. Without a range it is only the number.</param>
     /// <param name="format">How the number is written.</param>
     /// <param name="trend">To which side it goes.</param>
     public static string Get(Visual visual, double value, double minimum, double maximum, string? unit, string? format, ValueTrend trend)
@@ -29,9 +29,13 @@ internal static class MeasureText
         }
 
         var culture = CultureInfo.CurrentCulture;
+        var hasRange = double.IsFinite(minimum) && double.IsFinite(maximum) && maximum > minimum;
         var text = string.IsNullOrEmpty(unit)
-            ? RangeMath.GetFraction(value, minimum, maximum).ToString("P0", culture)
-            : words.GetMeasure(value.ToString(format, culture), minimum == 0 && maximum > 0 && double.IsFinite(maximum) && unit != "%" ? maximum.ToString(format, culture) : null, unit);
+            ? !hasRange ? value.ToString(format, culture) : RangeMath.GetFraction(value, minimum, maximum).ToString("P0", culture)
+            : words.GetMeasure(value.ToString(format, culture), hasRange && minimum == 0 && unit != "%" ? maximum.ToString(format, culture) : null, unit);
         return words.GetMeasureTrend(text, trend);
     }
+
+    /// <summary>Gets how much the mean of a value can change while it still counts as steady: a fiftieth of its range, or <see cref="double.NaN"/> without one.</summary>
+    public static double GetTolerance(double minimum, double maximum) => (maximum / 50) - (minimum / 50) is >= 0 and < double.PositiveInfinity and var tolerance ? tolerance : double.NaN;
 }

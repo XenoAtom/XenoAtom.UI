@@ -114,6 +114,9 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a measured value that is not there.</summary>
     public virtual string NoSignal => "No signal";
 
+    /// <summary>Gets what a screen reader says for a <see cref="Controls.Scope"/> that stands still because somebody looks at it.</summary>
+    public virtual string Paused => "Paused";
+
     /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
     public virtual string ResizeParts => "Resize";
 
