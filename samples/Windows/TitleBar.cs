@@ -25,8 +25,12 @@ internal sealed class TitleBar : Visual
 
     public static Window CreateWindow()
     {
-        var window = new Window("With its own title") { Width = 520, Height = 200, FrameKind = WindowFrameKind.Content };
-        var buttons = new HStack(new TextBlock("With its own title"), new Button("Menu").Kind(ButtonKind.Quiet)).Spacing(8);
+        var window = new Window("With its own title") { Width = 520, Height = 120, FrameKind = WindowFrameKind.Content };
+        var last = new State<string>("Drag the title, and click it twice.");
+        var menu = Popups.CreateMenu(last);
+        var menuButton = new Button("Menu").Kind(ButtonKind.Quiet);
+        menuButton.Click(() => menu.Open(menuButton));
+        var buttons = new HStack(new TextBlock("With its own title"), menuButton).Spacing(8);
         if (!OperatingSystem.IsMacOS())
         {
             // macOS draws its own three buttons.
@@ -35,7 +39,7 @@ internal sealed class TitleBar : Visual
             buttons.Add(new Button("Close").Kind(ButtonKind.Quiet).Click(window.RequestClose));
         }
 
-        window.Content = new VStack(new TitleBar(buttons), new Plate(new TextBlock("Drag the title, and click it twice.")).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch)).HorizontalAlignment(HorizontalAlignment.Stretch);
+        window.Content = new VStack(new TitleBar(buttons), new Plate(new TextBlock(() => last.Value)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch)).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
     }
 

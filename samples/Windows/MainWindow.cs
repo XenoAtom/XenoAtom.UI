@@ -15,7 +15,7 @@ internal static class MainWindow
 {
     public static Window Create()
     {
-        var window = new Window("Windows") { Width = 460, Height = 440, MinSize = new SizeF64(420, 400), PlacementKey = "main", Background = ThemeColor.Chassis };
+        var window = new Window("Windows") { Width = 460, Height = 600, MinSize = new SizeF64(420, 560), PlacementKey = "main", Background = ThemeColor.Chassis };
         var isMoving = new State<bool>(false);
         var isRight = new State<bool>(false);
         window.Content = new VStack(
@@ -38,6 +38,7 @@ internal static class MainWindow
                         new Button("A question").Click(() => _ = Question.AskAsync(window)),
                         new Button("With its own title").Click(() => Show(TitleBar.CreateWindow())),
                         new Button("That asks").Click(() => Show(CreateAsking()))).Spacing(8)).Spacing(12)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
+            new Plate(Popups.Create()).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
             new Plate(
                 new VStack(
                     new Button(new TextBlock(() => isMoving.Value ? "Stop" : "Move")).Click(() =>
