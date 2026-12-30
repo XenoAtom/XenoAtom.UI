@@ -40,7 +40,7 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
     public partial bool IsOpen { get; private set; }
 
     /// <inheritdoc/>
-    internal override bool IsDateOrTime => true;
+    internal override bool IsCode => true;
 
     /// <inheritdoc/>
     private protected override Visual? EndPart => _button;

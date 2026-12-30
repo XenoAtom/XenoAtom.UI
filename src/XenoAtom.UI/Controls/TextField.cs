@@ -130,8 +130,8 @@ public abstract partial class TextField : Control
     /// <summary>Gets whether the text is a number: its digits have one width, and it stands at the end of the field.</summary>
     internal virtual bool IsNumeric => false;
 
-    /// <summary>Gets whether the text is a date or a time: its digits have one width, so that a step does not move the parts after it.</summary>
-    internal virtual bool IsDateOrTime => false;
+    /// <summary>Gets whether the text is a code of digits, such as a date: they have one width, so that a step does not move the parts after it.</summary>
+    internal virtual bool IsCode => false;
 
     /// <summary>Gets the last visual that belongs to the text. The <see cref="Suffix"/> comes after it.</summary>
     private protected virtual Visual LastTextPart => _view;

@@ -445,6 +445,18 @@ internal sealed class TextEditor(EditorText text)
     public void Load(string newText)
     {
         text.Load(newText);
+        OnLoaded();
+    }
+
+    /// <summary>Does the same with a text that nobody has as a string.</summary>
+    public void Load(ReadOnlySpan<char> newText)
+    {
+        text.Load(newText);
+        OnLoaded();
+    }
+
+    private void OnLoaded()
+    {
         _selection = new EditorSelection(FindCharacterStart(_selection.Anchor), new TextPosition(FindCharacterStart(_selection.Caret.Index)));
         _column = double.NaN;
         Version++;
