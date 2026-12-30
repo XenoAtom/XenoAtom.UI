@@ -651,13 +651,41 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
-        var pointer = input with { Target = isOver ? Scenes.Shown.HitTest(input.Position, input.PointerKind == PointerKind.Touch) : 0 };
+        var pointer = input with { Target = isOver ? FindTarget(input) : 0 };
         PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
             (_hasPointer, _pointer) = (isOver, pointer);
         }
     }
+
+    /// <summary>
+    /// Finds what is under the pointer. While a button is down, the system gives each event to the window in which it was pressed, also over a popup that lies above it. So
+    /// a user who holds the button on the way into a menu is over an item of it.
+    /// </summary>
+    private int FindTarget(in InputEvent input)
+    {
+        var isTouch = input.PointerKind == PointerKind.Touch;
+        return (input.HeldButtons != 0 || input.Kind == InputEventKind.PointerReleased) && windows.FindPopup(this, input.Position) is var (popupView, position)
+            && !ReferenceEquals(popupView, this) && popupView.Scenes.Shown.HitTest(position, isTouch) is not 0 and var target ? target : Scenes.Shown.HitTest(input.Position, isTouch);
+    }
+
+    /// <summary>Gets the window that is no popup, and the place of this one in it.</summary>
+    public (WindowView Root, PointF64 Place) GetPlace()
+    {
+        if (popup is null || owner is null)
+        {
+            return (this, default);
+        }
+
+        var (root, place) = owner.GetPlace();
+        var own = _platformWindow?.Metrics?.PlaceInOwner ?? default;
+        return (root, new PointF64(place.X + own.X, place.Y + own.Y));
+    }
+
+    /// <summary>Gets whether the pointer finds something in this window of a popup.</summary>
+    public bool IsOver(PointF64 position)
+        => popup is { IsPassive: false } && !_isHidden && _platformWindow?.Metrics is { } metrics && new RectF64(0, 0, metrics.Size.Width, metrics.Size.Height).Contains(position);
 
     public void TextInput(in TextInputEvent input)
     {

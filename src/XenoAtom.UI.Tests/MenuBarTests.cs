@@ -87,12 +87,28 @@ public sealed class MenuBarTests
         app.MovePointer(GetCenter(_file));
         Press(app);
         app.Turn();
-        app.MovePointer(GetCenter(_edit));
+        Drag(app, GetCenter(_edit));
         app.Turn();
         Assert.AreEqual("Edit", GetOpen());
-        app.MovePointer(app.Find(Role.MenuItem, "Copy").Bounds.Center);
+        Drag(app, app.Find(Role.MenuItem, "Copy").Bounds.Center);
         Release(app);
         Assert.AreEqual("Copy for Text", string.Join(", ", _log));
+        Assert.IsNull(GetOpen());
+
+        // While the button is down, the system gives all moves to the window with the bar, also those over a menu with a window of its own.
+        _log.Clear();
+        app.MovePointer(GetCenter(_file));
+        Press(app);
+        Assert.AreEqual(hasWindows, app.Window.Layers[0].HasWindow);
+        Drag(app, app.Find(Role.MenuItem, "Recent").Bounds.Center);
+        app.Turn();
+        Assert.AreEqual("Recent", GetChosen(app));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Drag(app, app.Find(Role.MenuItem, "Two").Bounds.Center);
+        app.Turn();
+        Assert.AreEqual("Two", GetChosen(app));
+        Release(app);
+        Assert.AreEqual("Two for Text", string.Join(", ", _log));
         Assert.IsNull(GetOpen());
     }
 
@@ -199,6 +215,43 @@ public sealed class MenuBarTests
         app.Type("e");
         Assert.AreEqual("Edit", GetOpen(), "In the bar, the letter is enough.");
         Assert.AreEqual("", _box.Text);
+    }
+
+    [TestMethod]
+    public void MenuThatOpensBelowTheRestingPointer_KeepsWhatTheKeyHasChosen()
+    {
+        using var app = Show(hasWindows: false);
+        _box.Focus();
+        app.MovePointer(GetCenter(_box));
+        Press(app);
+        Release(app);
+        app.LeavePointer();
+        Alt(app, isDown: true);
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        Alt(app, isDown: false);
+        var chosen = GetChosen(app);
+        Assert.IsNotNull(chosen);
+
+        // The window of the menu tells first that the pointer is over it.
+        app.MovePointer(GetCenter(_file.Menu.ItemsPart.Children[^1]));
+        Assert.AreEqual(chosen, GetChosen(app));
+        app.MovePointer(GetCenter(_file.Menu.ItemsPart.Children[^1]) + new SizeF64(1, 0));
+        Assert.AreNotEqual(chosen, GetChosen(app), "Now the user has moved it.");
+    }
+
+    [TestMethod]
+    public void AltAlone_ShowsWhereTheKeyboardIs()
+    {
+        using var app = Show(hasWindows: false);
+        app.MovePointer(GetCenter(_box));
+        Press(app);
+        Release(app);
+        Assert.IsFalse(app.Window.IsFocusVisible);
+        Alt(app, isDown: true);
+        Assert.IsFalse(app.Window.IsFocusVisible);
+        Alt(app, isDown: false);
+        Assert.IsTrue(_file.IsFocused);
+        Assert.IsTrue(app.Window.IsFocusVisible);
     }
 
     [TestMethod]
@@ -319,7 +372,13 @@ public sealed class MenuBarTests
 
     private static void SendButton(TestApplication app, InputEventKind kind)
     {
-        app.Send(new InputEvent { Kind = kind, Position = app.Window.PointerPosition!.Value, Button = PointerButton.Left });
+        app.Send(new InputEvent { Kind = kind, Position = app.Window.PointerPosition!.Value, Button = PointerButton.Left, HeldButtons = kind == InputEventKind.PointerPressed ? PointerButtons.Left : PointerButtons.None });
+        app.Turn();
+    }
+
+    private static void Drag(TestApplication app, PointF64 position)
+    {
+        app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = position, HeldButtons = PointerButtons.Left });
         app.Turn();
     }
 

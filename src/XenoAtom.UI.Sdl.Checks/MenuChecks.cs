@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A menu with a menu in it, each in a window of its own.</summary>
 internal static class MenuChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("menu bar", GoesThroughTheMenusOfABar)];
 
     private static void OpensAMenuInAMenu(CheckOptions options)
     {
@@ -80,6 +80,102 @@ internal static class MenuChecks
             CheckRun.AreEqual("two", string.Join(", ", log));
         });
     }
+
+    /// <summary>A bar on the title of a window, whose menus have windows of their own, with the pointer and with Alt.</summary>
+    private static void GoesThroughTheMenusOfABar(CheckOptions options)
+    {
+        var log = new List<string>();
+        var box = new TextBox { Name = "Text", Width = 100 };
+        var file = new MenuBarItem("File", CreateItem("New"), new MenuItem("Recent", CreateItem("One")), CreateItem("Quit"));
+        var edit = new MenuBarItem("Edit", CreateItem("Copy"), CreateItem("Paste"), CreateItem("Clear"));
+        var bar = new MenuBar(file, edit);
+        CheckRun.Start(options, () => new Window("Menus") { Width = 360, Height = 100, TitleBar = new TitleBar { Content = bar }, Content = new VStack(box).Padding(8) }, async (run, window) =>
+        {
+            PopupChecks.RequirePopups(window);
+            if (run.User is not X11User user)
+            {
+                throw new CheckSkippedException("Only the X server gets Alt from a program.");
+            }
+
+            window.Activate();
+            await run.Until(() => window.IsActive);
+            box.Focus();
+
+            // One press opens a menu, and the pointer alone goes on to the next one.
+            user.Click(file);
+            await IsShown(run, window, 1);
+            CheckRun.IsTrue(file.IsOpen);
+            user.Move(window, RealUser.GetCenter(edit));
+            await run.Until(() => edit.IsOpen && !file.IsOpen);
+            await IsShown(run, window, 1);
+            user.Click(edit.Menu.Find(1));
+            await IsClosed(run, window);
+            CheckRun.AreEqual("Paste for Text", string.Join(", ", log));
+            CheckRun.IsTrue(box.IsFocused);
+
+            // With the button held all the way.
+            log.Clear();
+            user.Move(window, RealUser.GetCenter(edit));
+            user.Press(PointerButton.Left);
+            await IsShown(run, window, 1);
+            user.Move(window, RealUser.GetCenter(edit.Menu.Find(2)));
+            await run.Until(() => edit.Menu.Find(2).IsFocused);
+            user.Release(PointerButton.Left);
+            await IsClosed(run, window);
+            CheckRun.AreEqual("Clear for Text", string.Join(", ", log));
+
+            // Alt with a letter, and the arrows from one menu to the next.
+            log.Clear();
+            user.Type(Key.E, KeyModifiers.Alt);
+            await IsShown(run, window, 1);
+            await run.Until(() => edit.Menu.Find(0).IsFocused);
+            user.Type(Key.Left);
+            await run.Until(() => file.IsOpen && file.Menu.Find(0).IsFocused);
+            await IsShown(run, window, 1);
+            user.Type(Key.Enter);
+            await IsClosed(run, window);
+            CheckRun.AreEqual("New for Text", string.Join(", ", log));
+            CheckRun.IsTrue(box.IsFocused);
+
+            // Alt alone, and back.
+            user.HoldAlt(true);
+            await run.Until(() => bar.ShowsLetters);
+            user.HoldAlt(false);
+            await run.Until(() => file.IsFocused);
+            user.HoldAlt(true);
+            user.HoldAlt(false);
+            await run.Until(() => box.IsFocused && !bar.ShowsLetters);
+
+            // Another window gets the keyboard while Alt is down. The bar must not take it, or an edit in the field would end.
+            var other = new Window("Other") { Width = 200, Height = 80, Content = new Button("Go") };
+            Application.Current.Show(other);
+            await run.Until(() => other.IsActive);
+            window.Activate();
+            await run.Until(() => window.IsActive);
+            log.Clear();
+            box.KeyUp += (Visual _, ref KeyEvent e) => log.Add($"{e.PhysicalKey} is up");
+            user.HoldAlt(true);
+            await run.Until(() => bar.ShowsLetters);
+            other.Activate();
+            await run.Until(() => other.IsActive && !window.IsActive);
+            user.HoldAlt(false);
+            await run.Settle();
+            CheckRun.IsTrue(box.IsFocused && !bar.ShowsLetters);
+            CheckRun.AreEqual("", string.Join(", ", log), "What the window hears after it has lost the keyboard");
+
+            // A press on the title closes the menu.
+            window.Activate();
+            await run.Until(() => window.IsActive);
+            user.Click(file);
+            await IsShown(run, window, 1);
+            user.Click(window, new PointF64(RealUser.GetCenter(edit).X + 60, RealUser.GetCenter(edit).Y));
+            await IsClosed(run, window);
+        });
+
+        MenuItem CreateItem(string text) => new(new Command(text, context => log.Add($"{text} for {context.Source?.Name}")));
+    }
+
+    private static MenuItem Find(this Menu menu, int index) => ItemTree.Get<MenuItem>(menu.ItemsPart, index)!;
 
     /// <summary>The menus of a bar are in the menu bar of macOS. This needs no window with the keyboard, so it also works while the screen is locked.</summary>
     private static void ShowsMenusInTheMenuBar(CheckOptions options)

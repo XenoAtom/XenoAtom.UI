@@ -177,6 +177,11 @@ public sealed partial class MenuBar : Control, IMenuHost
                 return;
             }
 
+            if (isByKey)
+            {
+                Window.ShowFocus();
+            }
+
             if (isByKey || HasKeyboard)
             {
                 TakeKeyboard(shown);
@@ -430,6 +435,7 @@ public sealed partial class MenuBar : Control, IMenuHost
         }
         else if (ItemTree.GetNext<MenuBarItem>(_row, null, 1) is { } first)
         {
+            Window!.ShowFocus();
             TakeKeyboard(first);
         }
     }
