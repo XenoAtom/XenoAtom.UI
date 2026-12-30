@@ -84,8 +84,12 @@ public sealed partial class TextDocument
     }
 
     /// <summary>Initializes a new instance of the <see cref="TextDocument"/> class.</summary>
-    /// <param name="text">The text.</param>
-    public TextDocument(ReadOnlySpan<char> text) => _root = _savedRoot = new TextSnapshot(text).Root;
+    /// <param name="text">The text. A new line gets the line break that is most at its start, as when a file is read.</param>
+    public TextDocument(ReadOnlySpan<char> text)
+    {
+        _root = _savedRoot = new TextSnapshot(text).Root;
+        _format = _format with { LineBreak = TextChunk.FindUsualLineBreak(text[..Math.Min(text.Length, TextChunk.MaxLength)]) };
+    }
 
     /// <summary>Initializes a new instance of the <see cref="TextDocument"/> class with what a file has.</summary>
     /// <param name="content">The text and how it was written.</param>
