@@ -31,6 +31,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Plate> GetPlate(Plate plate) => TimbrePlate.Default;
 
+    /// <summary>Gets what draws a field for text, such as a <see cref="TextBox"/>.</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TextField> GetTextField(TextField field) => TimbreTextField.Default;
+
     /// <summary>Gets what draws a scroll viewer.</summary>
     /// <param name="viewer">The scroll viewer.</param>
     /// <returns>The renderer.</returns>

@@ -462,7 +462,7 @@ public sealed class SdlInputTests
     }
 
     /// <summary>A window of SDL without a display, and what the platform tells about it.</summary>
-    private sealed class RecordedWindow : IPlatformSink, IDisposable
+    internal sealed class RecordedWindow : IPlatformSink, IDisposable
     {
         private readonly List<nint> _texts = [];
 
@@ -579,7 +579,7 @@ public sealed class SdlInputTests
         }
     }
 
-    private sealed class RecordingSink : IWindowSink
+    internal sealed class RecordingSink : IWindowSink
     {
         public List<InputEvent> Inputs { get; } = [];
 

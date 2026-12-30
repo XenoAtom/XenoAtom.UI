@@ -62,6 +62,22 @@ public sealed record Theme
         _ => Drawing.Colors.Transparent,
     };
 
+    /// <summary>Gets the shade below the upper edge of a well, such as a field for text. It is transparent in a theme without light.</summary>
+    public Color WellShade => Mode switch
+    {
+        ThemeMode.Dark => Drawing.Colors.Black.WithAlpha(.55),
+        ThemeMode.Light => Color.FromOklch(.34, .05, 258, .2),
+        _ => Drawing.Colors.Transparent,
+    };
+
+    /// <summary>Gets the light on the plate below a well. It is transparent in a theme without light.</summary>
+    public Color WellLight => Mode switch
+    {
+        ThemeMode.Dark => Color.FromSrgb(0x26, 0x2C, 0x38),
+        ThemeMode.Light => Drawing.Colors.White,
+        _ => Drawing.Colors.Transparent,
+    };
+
     private ThemeColors Colors { get; init; }
 
     /// <summary>Gets the color of a role.</summary>

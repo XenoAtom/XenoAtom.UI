@@ -1,0 +1,427 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>A control in which somebody writes one line: <see cref="TextBox"/> and <see cref="PasswordBox"/>.</summary>
+/// <remarks>
+/// It has the keys of the system on which it runs, shows the text in work of an input method, and scrolls to the side when the text is longer than the field.
+/// </remarks>
+public abstract partial class TextField : Control
+{
+    private readonly TextView _view;
+    private Visual? _prefix;
+    private Visual? _suffix;
+
+    // What a press selects while the pointer moves: characters, words or all.
+    private int _dragUnit;
+    private TextRange _dragStart;
+
+    // Whether somebody has changed the text since the last Committed.
+    private bool _isEdited;
+
+    private protected TextField(EditorText text, bool isSecret)
+    {
+        Editor = new TextEditor(text) { IsSecret = isSecret };
+        AddChild(_view = new TextView(this));
+        Cursor = CursorShape.Text;
+    }
+
+    /// <summary>
+    /// Called when somebody has finished: with Enter, or when the keyboard goes to another control after a change. Another window in front does not count.
+    /// </summary>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Committed;
+
+    /// <summary>Gets or sets what is seen while the field is empty, such as an example. It is no name of the field.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial string? Placeholder { get; set; }
+
+    /// <summary>Gets or sets whether the text can be read, selected and copied, and not changed.</summary>
+    [Bindable]
+    public partial bool IsReadOnly { get; set; }
+
+    /// <summary>Gets or sets the largest number of characters of .NET that somebody can write, or 0 for no limit. The app can set a longer text.</summary>
+    [Bindable]
+    public partial int MaxLength { get; set; }
+
+    /// <summary>Gets or sets what is in the field before the text, such as an icon.</summary>
+    /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+    public Visual? Prefix
+    {
+        get => _prefix;
+        set
+        {
+            SetPart(ref _prefix, value, isFirst: true);
+        }
+    }
+
+    /// <summary>Gets or sets what is in the field after the text, such as a unit or a button.</summary>
+    /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
+    public Visual? Suffix
+    {
+        get => _suffix;
+        set
+        {
+            SetPart(ref _suffix, value, isFirst: false);
+        }
+    }
+
+    /// <summary>Gets what is wrong with the text, or <see langword="null"/>. A function that reads it runs again when it changes.</summary>
+    public virtual string? Error => null;
+
+    /// <summary>Gets the visual with the text. A renderer gives it its place.</summary>
+    public Visual TextPart => _view;
+
+    internal TextEditor Editor { get; }
+
+    /// <summary>Gets whether somebody can write now.</summary>
+    internal bool CanEdit => !IsReadOnly && CanWriteText;
+
+    /// <summary>Gets whether the caret is shown. In a text that cannot be changed, it says where a selection begins.</summary>
+    internal bool ShowsCaret => IsEffectivelyEnabled;
+
+    /// <summary>Gets whether the text can be changed at all. It cannot when it follows a function.</summary>
+    private protected virtual bool CanWriteText => true;
+
+    /// <inheritdoc/>
+    protected internal override bool IsPointerTarget => true;
+
+    /// <inheritdoc/>
+    protected internal override bool IsFocusable => true;
+
+    /// <inheritdoc/>
+    protected internal override bool IsTextTarget => true;
+
+    /// <inheritdoc/>
+    /// <remarks>A finger selects.</remarks>
+    protected internal override DragDirections TouchDrag => DragDirections.Horizontal;
+
+    /// <summary>Selects the whole text.</summary>
+    public void SelectAll()
+    {
+        VerifyAccess();
+        BeginEdit();
+        Editor.SelectAll();
+        _view.Update();
+    }
+
+    /// <summary>Gets what the user writes into the field, for the keyboard of the system.</summary>
+    private protected abstract TextInputKind GetKind();
+
+    /// <summary>Tells the app about a text that somebody has changed.</summary>
+    private protected abstract void TellText();
+
+    /// <summary>Takes the text of the app when it is another one. A run that calls this runs again when the app changes the text.</summary>
+    internal virtual void ReadText()
+    {
+    }
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetTextField(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Help = Placeholder;
+        semantics.Error = Error;
+        if (CanEdit)
+        {
+            semantics.Actions |= SemanticActions.SetValue;
+        }
+        else
+        {
+            semantics.States |= SemanticStates.ReadOnly;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        if (request.Action != SemanticActions.SetValue)
+        {
+            return base.OnAction(request);
+        }
+
+        BeginEdit();
+        if (!CanEdit || !IsEffectivelyEnabled)
+        {
+            return false;
+        }
+
+        Editor.SelectAll();
+        Edit(Editor.Selection.IsEmpty && request.Value!.Length == 0 ? false : Editor.Insert(request.Value, EditKind.Other, GetTime()));
+        Commit(isEnter: false);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override TextInputRequest? GetTextInput()
+    {
+        if (!CanEdit || Editor.Look.Texts is null)
+        {
+            return null;
+        }
+
+        var (line, caret) = _view.GetCaretLine();
+        var place = _view.GetPositionInWindow();
+        var request = new TextInputRequest { Area = line.Offset(new SizeF64(place.X, place.Y)), Caret = caret, Kind = GetKind() };
+        return !Editor.IsSecret && (Window!.Application!.Features & PlatformFeatures.TextAroundCaret) != 0 ? AddTextAround(request) : request;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnTextInput(in TextInputEvent e)
+    {
+        BeginEdit();
+        if (e.Kind == TextInputEventKind.Cancel || !CanEdit)
+        {
+            Editor.EndComposition();
+            Edit(hasNewText: false, e.Time);
+            return;
+        }
+
+        switch (e.Kind)
+        {
+            case TextInputEventKind.Composition:
+                Editor.Compose(e);
+                Edit(hasNewText: false, e.Time);
+                break;
+            case TextInputEventKind.Delete:
+                Edit(Editor.DeleteAround(e.DeleteBefore, e.DeleteAfter, e.Time), e.Time);
+                break;
+            default:
+                // What an input method has made is one step of undo, and a letter belongs to the word.
+                var kind = Editor.IsComposing || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
+                Editor.EndComposition();
+                Edit(Editor.Insert(e.Text, kind, e.Time), e.Time);
+                break;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        BeginEdit();
+        if (e.Key == Key.Enter && e.Modifiers == KeyModifiers.None)
+        {
+            // It stays free: a dialog closes with it.
+            if (!e.IsRepeat)
+            {
+                Commit(isEnter: true);
+            }
+
+            return;
+        }
+
+        if (EditorKey.Find(e, Window!.Application!.KeyboardStyle, isMultiline: false) is not { } key)
+        {
+            return;
+        }
+
+        if (key.Deletes)
+        {
+            if (CanEdit)
+            {
+                Edit(Editor.Delete(key.Move, e.Time), e.Time);
+            }
+        }
+        else
+        {
+            Editor.Move(key.Move, key.Extends, stopsAtWordEnd: Window.Application.KeyboardStyle != KeyboardStyle.Windows);
+            Edit(hasNewText: false, e.Time);
+        }
+
+        e.IsHandled = true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e)
+    {
+        CancelComposition();
+        BeginEdit();
+        var hit = _view.HitTest(e.GetPosition(_view));
+        var index = Editor.GetIndex(hit.Position.Index);
+        if (e.Button == PointerButton.Right)
+        {
+            // The menu is about what is selected, or about the place that was pressed.
+            if (index < Editor.Selection.Start || index > Editor.Selection.End)
+            {
+                Editor.Select(index, hit.Position with { Index = index });
+                Edit(hasNewText: false, e.Time);
+            }
+
+            return;
+        }
+
+        if (e.Button != PointerButton.Left)
+        {
+            return;
+        }
+
+        _dragUnit = Math.Clamp(e.ClickCount, 1, 3);
+        if (_dragUnit == 1)
+        {
+            var extends = (e.Modifiers & KeyModifiers.Shift) != 0;
+            Editor.Select(extends ? Editor.Selection.Anchor : index, hit.Position with { Index = index });
+            _dragStart = new TextRange(Editor.Selection.Anchor, Editor.Selection.Anchor);
+        }
+        else
+        {
+            _dragStart = GetUnit(hit);
+            Editor.Select(_dragStart.Start, new TextPosition(_dragStart.End));
+        }
+
+        Edit(hasNewText: false, e.Time);
+        e.IsHandled = true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerMoved(ref PointerEvent e)
+    {
+        if (_dragUnit == 0)
+        {
+            return;
+        }
+
+        e.IsHandled = true;
+        if (!e.IsDragging)
+        {
+            return;
+        }
+
+        // Beyond the edge the text goes on, and the view follows the caret there.
+        var hit = _view.HitTest(e.GetPosition(_view));
+        if (_dragUnit == 1)
+        {
+            var index = Editor.GetIndex(hit.Position.Index);
+            Editor.Select(_dragStart.Start, hit.Position with { Index = index });
+        }
+        else
+        {
+            // The unit that was pressed first stays selected, on both ways.
+            var unit = GetUnit(hit);
+            var isBackwards = unit.Start < _dragStart.Start;
+            Editor.Select(isBackwards ? _dragStart.End : _dragStart.Start, new TextPosition(isBackwards ? unit.Start : Math.Max(unit.End, _dragStart.End)));
+        }
+
+        Edit(hasNewText: false, e.Time);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerReleased(ref PointerEvent e)
+    {
+        if (_dragUnit != 0 && e.Button == PointerButton.Left)
+        {
+            (_dragUnit, e.IsHandled) = (0, true);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerCanceled() => _dragUnit = 0;
+
+    /// <inheritdoc/>
+    protected internal override void OnFocusLost()
+    {
+        if (!IsFocused)
+        {
+            // The start of a long text is seen again.
+            _view.InvalidateArrange();
+            Commit(isEnter: false);
+        }
+    }
+
+    internal override void OnReachedByTab()
+    {
+        BeginEdit();
+        Editor.SelectAll();
+        Edit(hasNewText: false);
+    }
+
+    /// <summary>Brings the editor to the text of the app. A change from there can wait for the next frame.</summary>
+    private void BeginEdit()
+    {
+        using (Run.Untracked())
+        {
+            ReadText();
+            Editor.MaxLength = MaxLength;
+        }
+    }
+
+    /// <summary>Shows a text that the app has written.</summary>
+    private protected void ShowText() => _view.Update();
+
+    private void Edit(bool hasNewText) => Edit(hasNewText, GetTime());
+
+    /// <summary>Shows what has changed, and then tells the app.</summary>
+    private void Edit(bool hasNewText, TimeSpan time)
+    {
+        // The caret stands still while somebody types.
+        _view.BlinkStart = time;
+        _view.Update();
+        if (hasNewText)
+        {
+            _isEdited = true;
+
+            // Code of the app can take long. The new text is on its way to the screen before it runs.
+            Window?.FrameNow();
+            TellText();
+        }
+    }
+
+    private void Commit(bool isEnter)
+    {
+        if (_isEdited || isEnter)
+        {
+            _isEdited = false;
+            Raise(CommittedEvent);
+        }
+    }
+
+    private TimeSpan GetTime() => Window?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;
+
+    private TextRange GetUnit(in TextHit hit) => _dragUnit == 2 ? Editor.GetWord(hit.Character.Start) : new TextRange(0, Editor.Text.Length);
+
+    private TextInputRequest AddTextAround(in TextInputRequest request)
+    {
+        // As much as an input method can use to find the word that is meant.
+        const int most = 64;
+        var (text, selection) = (Editor.Text, Editor.Selection);
+        var start = Math.Max(0, selection.Start - most);
+        var length = Math.Min(text.Length, selection.End + most) - start;
+        var around = string.Create(length, (text, start), static (destination, from) => from.text.CopyTo(from.start, destination));
+        return request with { TextAround = around, SelectionStart = selection.Start - start, SelectionLength = selection.Length };
+    }
+
+    private void SetPart(ref Visual? part, Visual? value, bool isFirst)
+    {
+        if (ReferenceEquals(part, value))
+        {
+            return;
+        }
+
+        if (part is { } old)
+        {
+            part = null;
+            RemoveChild(old);
+        }
+
+        if (value is not null)
+        {
+            InsertChild(isFirst ? 0 : Children.Length, value);
+            part = value;
+        }
+    }
+}
