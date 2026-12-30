@@ -125,4 +125,4 @@ The second press of the key also shows the innermost visual under the pointer, w
 
 ## What a visual tells
 
-`Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual.
+`Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual. A layer that belongs to it or stands at it, such as a list of suggestions, is as secret as the visual.
