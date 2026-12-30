@@ -15,7 +15,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
-// system [--practice] [--software]
+// system-app [--practice] [--software]
 var (isPractice, isSoftware) = (false, false);
 foreach (var arg in args)
 {
@@ -28,7 +28,7 @@ foreach (var arg in args)
             isSoftware = true;
             break;
         default:
-            Console.Error.WriteLine($"{arg} is no option.\nsystem [--practice] [--software]");
+            Console.Error.WriteLine($"{arg} is no option.\nsystem-app [--practice] [--software]");
             return 1;
     }
 }

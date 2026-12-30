@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PublishAot>true</PublishAot>
-    <AssemblyName>system</AssemblyName>
+    <!-- Not "system": .NET takes the file system.dll for its own System.dll, and the app does not start. -->
+    <AssemblyName>system-app</AssemblyName>
     <RootNamespace>SystemApp.Desktop</RootNamespace>
   </PropertyGroup>
 
