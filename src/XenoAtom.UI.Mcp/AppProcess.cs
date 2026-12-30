@@ -115,7 +115,8 @@ internal sealed class AppProcess
                     {
                         // The last lines come after the end.
                         await started._wholeEnd.WaitAsync(end.Token).ConfigureAwait(false);
-                        throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {await started._code.Task.ConfigureAwait(false)} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
+                        var code = await started._code.Task.ConfigureAwait(false);
+                        throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {code} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
                     }
 
                     await Task.Delay(50, end.Token).ConfigureAwait(false);
