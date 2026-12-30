@@ -39,6 +39,10 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     private TextPlace? _anchor;
     private TextPlace? _active;
 
+    // Where Shift goes on while nothing is selected. The app can have thrown the text away.
+    private WeakReference<ISelectableText>? _resting;
+    private int _restingIndex;
+
     // Where the keys go up and down, from the left edge of the window.
     private double _column = double.NaN;
 
@@ -139,6 +143,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
     private bool Begin(PointF64 position, int clickCount, KeyModifiers modifiers)
     {
+        Wake();
         Collect();
         _dragUnit = Math.Clamp(clickCount, 1, 3);
         if (Find(position) is not { } unit)
@@ -202,6 +207,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     {
         (_dragUnit, _dragStart) = (0, default);
         _pull?.Stop();
+        Rest();
     }
 
     /// <summary>Lets the selection go to another place with Shift and a key that moves a caret, and end with Escape. Without Shift a key belongs to what is around.</summary>
@@ -221,6 +227,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
 
         e.IsHandled = true;
+        Wake();
         Collect();
         if (_texts.Count == 0)
         {
@@ -237,6 +244,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         _column = column;
         Apply();
         owner.Window!.ScrollLater(active.Text.Host, null, GetCaret(active).Offset(new SizeF64(active.Text.Place.Left, active.Text.Place.Top)));
+        Rest();
     }
 
     public void GetFocus()
@@ -277,7 +285,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         _active = _anchor;
         BeginMarks();
         EndMarks();
-        _texts.Clear();
+        Rest();
     }
 
     /// <summary>Nobody can select any more, or the owner has left its window.</summary>
@@ -286,7 +294,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         _menu?.Close();
         Cancel();
         Clear();
-        (_anchor, _active) = (null, null);
+        (_anchor, _active, _resting) = (null, null, null);
         _watch?.Dispose();
         _watch = null;
         if (_copy is not null)
@@ -299,12 +307,20 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
     public void SelectAll()
     {
+        if (owner.Window is null)
+        {
+            // Nobody sees it. A selection ends when its texts leave the window.
+            return;
+        }
+
         Collect();
         if (_texts.Count > 0)
         {
             (_anchor, _active) = (GetStart(), GetEnd());
             Apply();
         }
+
+        Rest();
     }
 
     /// <summary>Gets what is selected: a tab between two texts in one row of a table, and a new line between all others. A row without letters has no line.</summary>
@@ -313,6 +329,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         Collect();
         if (GetSelection() is not var (start, end))
         {
+            Rest();
             return "";
         }
 
@@ -327,7 +344,8 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         var (tabCount, hasLine) = (0, false);
         for (var i = first; i <= last; i++)
         {
-            (tabCount, hasLine) = i > first && _texts.IsInRow(i) ? (tabCount + 1, hasLine) : (0, false);
+            var isInRow = _texts.IsInRow(i);
+            (tabCount, hasLine) = i == first && (isInRow || ReferenceEquals(_texts[i], start.Text)) ? (0, false) : ((isInRow ? tabCount : 0) + _texts.GetColumnCount(i), isInRow && hasLine);
             var text = _texts[i];
             var from = ReferenceEquals(text, start.Text) ? start.Index : 0;
             var to = ReferenceEquals(text, end.Text) ? end.Index : GetLength(text);
@@ -338,6 +356,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             }
         }
 
+        Rest();
         return result.ToString();
     }
 
@@ -388,6 +407,33 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         }
 
         SelectAll();
+    }
+
+    /// <summary>While nothing is selected, and nobody is selecting, it keeps no text in memory.</summary>
+    private void Rest()
+    {
+        if (HasRange || IsDragging)
+        {
+            return;
+        }
+
+        _texts.Clear();
+        if (_anchor is var (text, index))
+        {
+            (_resting, _restingIndex) = (new WeakReference<ISelectableText>(text), index);
+            (_anchor, _active) = (null, null);
+        }
+    }
+
+    /// <summary>Goes on where the last selection was.</summary>
+    private void Wake()
+    {
+        if (_anchor is null && _resting is not null && _resting.TryGetTarget(out var text))
+        {
+            _anchor = _active = new TextPlace(text, _restingIndex);
+        }
+
+        _resting = null;
     }
 
     /// <summary>Asks for the texts that are here now.</summary>
@@ -468,7 +514,8 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
 
             if (ReferenceEquals(selection.Selector, this))
             {
-                selection.Range = default;
+                // The text can live longer than what is around it.
+                (selection.Range, selection.Selector, selection.MarkNumber) = (default, selection.Own, -1);
             }
 
             _marked.RemoveAt(i);
@@ -591,12 +638,13 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     private TextPlace FindTarget(TextPlace start, CaretMove move, ref double column)
     {
         var lines = start.Text.Shown!;
-        var isBack = (move is CaretMove.Left or CaretMove.WordLeft) != owner.Bind.IsRightToLeft.Peek();
         if (move is CaretMove.Up or CaretMove.Down or CaretMove.PageUp or CaretMove.PageDown)
         {
             return FindLine(start, move, ref column);
         }
 
+        // A text can go to the left in an area that goes to the right.
+        var isBack = (move is CaretMove.Left or CaretMove.WordLeft) != (lines.Lines.Length > 0 ? lines.Lines[lines.GetLineIndex(start.Index)].IsRightToLeft : owner.Bind.IsRightToLeft.Peek());
         column = double.NaN;
         switch (move)
         {
@@ -640,10 +688,19 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         var last = isUp ? GetStart() : GetEnd();
         if (move is CaretMove.PageUp or CaretMove.PageDown)
         {
-            var page = Math.Max(caret.Height, GetPageHeight() - caret.Height);
-            var found = _texts.Find(new PointF64(column, origin.Top + caret.Center.Y + (isUp ? -page : page)), out var point);
-            var target = FindPlace(_texts[found], point);
-            return Compare(target, start) * (isUp ? -1 : 1) > 0 ? target : last;
+            var page = Math.Max(caret.Height, GetPageHeight(start.Text.Host) - caret.Height);
+            var goal = new PointF64(column, origin.Top + caret.Center.Y + (isUp ? -page : page));
+
+            // First in what scrolls the text, also where nobody sees it yet, and then around it.
+            if (_texts.FindInView(_texts.IndexOf(start.Text), goal, out var point) is >= 0 and var inner && FindPlace(_texts[inner], point) is var scrolled && IsBeyond(scrolled))
+            {
+                return scrolled;
+            }
+
+            var target = FindPlace(_texts[_texts.Find(goal, out point)], point);
+            return IsBeyond(target) ? target : last;
+
+            bool IsBeyond(TextPlace place) => Compare(place, start) * (isUp ? -1 : 1) > 0;
         }
 
         var index = lines.GetLineIndex(start.Index) + (isUp ? -1 : 1);
@@ -686,9 +743,9 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         return RectF64.FromSize(caret.Left + place.Text.GetLeft(lines), caret.Top, caret.Width, caret.Height);
     }
 
-    private double GetPageHeight()
+    private double GetPageHeight(Visual text)
     {
-        for (var visual = owner; visual is not null; visual = visual.PlaceParent)
+        for (var visual = text; visual is not null; visual = visual.PlaceParent)
         {
             if (visual is ScrollViewer viewer)
             {
@@ -737,6 +794,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
                 selector.Collect();
                 using var untracked = Untracked();
                 selector.Apply();
+                selector.Rest();
             }
         }
 

@@ -124,23 +124,52 @@ internal static class AreaTexts
         }
 
         sorted.Sort();
-        var row = -1L;
+        var count = 0;
         foreach (var (place, index) in sorted)
         {
             var first = order.Count;
             AddOne(children[index], order);
             if (grid is not null && order.Count > first)
             {
-                if (place >> 32 == row)
-                {
-                    order.JoinRow(first);
-                }
-
-                row = place >> 32;
+                // Only cells with a text are looked at below. This is never after the place that is read next.
+                sorted[count++] = new Child(place, first);
             }
         }
 
+        SetCells(sorted[..count], order);
+
         static long GetPlace(GridCell cell) => ((long)cell.Row << 32) | (uint)cell.Column;
+    }
+
+    /// <summary>Says where the texts of a table stand. A column in which nobody has a text is none, and a cell without one keeps its place in all others.</summary>
+    private static void SetCells(ReadOnlySpan<Child> cells, TextOrder order)
+    {
+        using var buffer = new PooledBuffer<int>(cells.Length);
+        var columns = buffer.Span;
+        for (var i = 0; i < cells.Length; i++)
+        {
+            columns[i] = (int)cells[i].Place;
+        }
+
+        columns.Sort();
+        var count = 0;
+        foreach (var column in columns)
+        {
+            if (count == 0 || columns[count - 1] != column)
+            {
+                columns[count++] = column;
+            }
+        }
+
+        var (row, last) = (-1L, 0);
+        foreach (var (place, first) in cells)
+        {
+            var (isInRow, column) = (place >> 32 == row, columns[..count].BinarySearch((int)place));
+
+            // Two texts can be in one cell.
+            order.SetCell(first, isInRow, isInRow ? Math.Max(1, column - last) : column);
+            (row, last) = (place >> 32, column);
+        }
     }
 
     private readonly record struct Child(long Place, int Index) : IComparable<Child>
