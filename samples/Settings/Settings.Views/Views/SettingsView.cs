@@ -1,0 +1,330 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Settings.Looks;
+using Settings.Model;
+using Settings.Words;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+
+namespace Settings.Views;
+
+/// <summary>What an app decides about its settings.</summary>
+public sealed record SettingsViewOptions
+{
+    /// <summary>Gets the pages that are written by hand, by the name of their group. Each other group gets a page from its schema.</summary>
+    public IReadOnlyDictionary<string, Func<GroupEditor, SettingsPage>> Pages { get; init; } = new Dictionary<string, Func<GroupEditor, SettingsPage>>();
+
+    /// <summary>Gets the icons of the groups, by their names.</summary>
+    public IReadOnlyDictionary<string, IconData> Icons { get; init; } = new Dictionary<string, IconData>();
+
+    /// <summary>Gets the name of the group that is shown first, or <see langword="null"/> for the first one.</summary>
+    public string? FirstGroup { get; init; }
+}
+
+/// <summary>All settings of a session: the list of the pages with a search at the side, and one page.</summary>
+/// <remarks>It knows no window system and no source. An app puts it into a window, and asks <see cref="CanCloseAsync"/> before it closes.</remarks>
+public sealed partial class SettingsView : Component
+{
+    // In units with texts of 100 %. Below, the list is a popup, and one plate has the whole window.
+    private const double RoomForList = 640;
+
+    private readonly SettingsViewOptions _options;
+    private readonly Dictionary<GroupEditor, SettingsPage> _pages = [];
+    private readonly BindableList<GroupEditor> _opened = [];
+    private readonly State<string> _filter = new("");
+    private readonly TextBox _search;
+    private Popup? _popup;
+
+    /// <summary>Initializes a new instance of the <see cref="SettingsView"/> class.</summary>
+    /// <param name="session">The settings. All work with the source ends when the view leaves its window.</param>
+    /// <param name="options">What the app decides.</param>
+    public SettingsView(SettingsSession session, SettingsViewOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(options);
+        (Session, _options) = (session, options);
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+        _search = CreateSearch(_filter);
+        SaveCommand = CreateCommand(Icons.Save, static words => words.Save, SaveAsync, () => Page is { SavesAtOnce: false, IsChanged: true, IsSaving: false }, KeyGesture.Primary(Key.S));
+        UndoCommand = CreateCommand(Icons.Undo, static words => words.Undo, () => StepAsync(isUndo: true), () => session.NextUndo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z));
+        RedoCommand = CreateCommand(Icons.Redo, static words => words.Redo, () => StepAsync(isUndo: false), () => session.NextRedo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z, KeyModifiers.Shift));
+        FindCommand = CreateCommand(Icons.Search, static words => words.FindSetting, () =>
+        {
+            Find();
+            return Task.CompletedTask;
+        }, static () => true, KeyGesture.Primary(Key.F));
+    }
+
+    /// <summary>Gets the settings.</summary>
+    public SettingsSession Session { get; }
+
+    /// <summary>Gets the group whose page is shown.</summary>
+    [Bindable]
+    public partial GroupEditor? Page { get; private set; }
+
+    /// <summary>Gets the command that saves the page that is shown. It belongs into the commands of the window, as the others do.</summary>
+    public Command SaveCommand { get; }
+
+    /// <summary>Gets the command that takes the last change back.</summary>
+    public Command UndoCommand { get; }
+
+    /// <summary>Gets the command that makes the last change again.</summary>
+    public Command RedoCommand { get; }
+
+    /// <summary>Gets the command that goes to the search.</summary>
+    public Command FindCommand { get; }
+
+    /// <summary>Gets whether the list of the pages is beside the page.</summary>
+    private bool HasRoomForList => Window!.Size.Width >= RoomForList * TextScale;
+
+    /// <summary>Gets how large the texts are. What holds texts grows with them.</summary>
+    internal static double TextScale => Application.Current.Theme.TextScale;
+
+    private SettingsWords Words => Session.Words;
+
+    /// <summary>Shows the page of a group.</summary>
+    /// <param name="group">The group.</param>
+    public void Open(GroupEditor group) => Open(group, null, takesKeyboard: false);
+
+    /// <summary>Shows a setting on its page, and gives it the keyboard.</summary>
+    /// <param name="group">The group.</param>
+    /// <param name="setting">The setting, or <see langword="null"/> for the first one of the group.</param>
+    public void Open(GroupEditor group, Setting? setting) => Open(group, setting, takesKeyboard: true);
+
+    /// <summary>Asks what to do with what is not saved.</summary>
+    /// <returns>Whether the window can close.</returns>
+    public async Task<bool> CanCloseAsync()
+    {
+        var changed = Session.Groups.Where(static group => group.IsChanged).ToArray();
+        if (changed.Length == 0)
+        {
+            return true;
+        }
+
+        var answer = await Dialog.AskAsync(this, Words.CloseQuestion, $"{Words.SomethingIsNotSaved}: {string.Join(", ", changed.Select(Words.GetGroupTitle))}", DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
+        if (answer == DialogButton.Save)
+        {
+            foreach (var group in changed)
+            {
+                // The group can ask whether its new values work, and somebody has to see that.
+                Open(group);
+                await group.SaveAsync();
+                if (group.IsChanged)
+                {
+                    Open(group, group.GetErrors().FirstOrDefault());
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return answer == DialogButton.Discard;
+    }
+
+    /// <inheritdoc/>
+    protected override Visual Build()
+    {
+        Open(Session.Groups);
+        var pages = new ZStack(
+            new ForEach<GroupEditor, string>(_opened, static group => group.Name, group => GetPage(group.Value).IsVisible(() => Page == group.Value), new ZStack()) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
+            new If(() => Session.Groups.Count == 0, CreateNothing)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        var plate = new Plate(new DockLayout { VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch }.Top(new If(() => !HasRoomForList, CreateListButton)).Center(pages)) { Padding = default }.FocusScope(FocusScope.Pane);
+        var side = new Plate(CreateSide(_filter, _search, static () => { })) { IsQuiet = true, Padding = default }.MinWidth(static () => 180 * TextScale).MaxWidth(static () => 360 * TextScale).FocusScope(FocusScope.Pane).IsVisible(() => HasRoomForList);
+        return new Splitter(side, plate) { Share = .25 };
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        Session.Saved += OnSaved;
+        Session.NoticeGiven += OnNoticeGiven;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        Session.Saved -= OnSaved;
+        Session.NoticeGiven -= OnNoticeGiven;
+        Session.Dispose();
+        base.OnDetached();
+    }
+
+    private static TextBox CreateSearch(State<string> filter) => new TextBox { Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
+
+    private Command CreateCommand(IconData icon, Func<SettingsWords, string> text, Func<Task> execute, Func<bool> canExecute, KeyGesture gesture)
+    {
+        var command = new Command("", execute) { Icon = icon, CanExecute = canExecute, Gesture = gesture };
+        command.Bind.Text.BindTo(new Computed<string>(() => text(Words)));
+        return command;
+    }
+
+    private void Open(GroupEditor group, Setting? setting, bool takesKeyboard)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        _popup?.Close();
+        if (!_opened.Contains(group))
+        {
+            // A page that was opened once stays, with what somebody has written in its fields.
+            _opened.Add(group);
+        }
+
+        Page = group;
+        if (takesKeyboard)
+        {
+            GetPage(group).Focus(setting);
+        }
+    }
+
+    /// <summary>Opens the first page as soon as the source has said which there are.</summary>
+    private void Open(BindableList<GroupEditor> groups)
+    {
+        if (Page is null && groups.Count > 0)
+        {
+            Open(groups.FirstOrDefault(group => group.Name == _options.FirstGroup) ?? groups[0]);
+        }
+    }
+
+    private SettingsPage GetPage(GroupEditor group)
+    {
+        if (!_pages.TryGetValue(group, out var page))
+        {
+            page = _options.Pages.GetValueOrDefault(group.Name)?.Invoke(group) ?? new SettingsPage(group);
+            _pages.Add(group, page);
+        }
+
+        return page;
+    }
+
+    private void Find()
+    {
+        if (HasRoomForList)
+        {
+            _search.Focus();
+        }
+        else
+        {
+            OpenList(this);
+        }
+    }
+
+    private Task SaveAsync() => Page?.SaveAsync() ?? Task.CompletedTask;
+
+    private async Task StepAsync(bool isUndo)
+    {
+        if ((isUndo ? Session.NextUndo : Session.NextRedo) is { } step)
+        {
+            // Somebody has to see what changes, and the group can ask whether it works.
+            Open(step.Group);
+            await (isUndo ? Session.UndoAsync() : Session.RedoAsync());
+        }
+    }
+
+    private void OnSaved(UndoStep step)
+    {
+        // What counts at once can be seen at once.
+        if (!step.Group.SavesAtOnce)
+        {
+            Toast.Show(this, Words.SavedTitle, Session.NextUndo == step ? UndoCommand : null);
+        }
+    }
+
+    private void OnNoticeGiven(GroupEditor group, string text)
+    {
+        Window?.Announce(text, isUrgent: true);
+        _pages.GetValueOrDefault(group)?.ShowMessages();
+    }
+
+    /// <summary>The search, and below it the pages or what the search has found.</summary>
+    private DockLayout CreateSide(State<string> filter, TextBox search, Action opened)
+    {
+        search.Name(() => Words.FindSetting).Placeholder(() => Words.FindSetting);
+
+        // Enter takes the first one.
+        search.OnCommitted(_ =>
+        {
+            if (search.IsFocused && Session.Search(filter.Value) is [var first, ..])
+            {
+                Choose(first);
+            }
+        });
+        var pages = new ForEach<GroupEditor, string>(Session.Groups, static group => group.Name, group => CreatePlace(group.Value, () =>
+        {
+            opened();
+            Open(group.Value);
+        }), new VStack { HorizontalAlignment = HorizontalAlignment.Stretch }.FocusScope(FocusScope.Group));
+        var results = new ForEach<FoundSetting, (GroupEditor, Setting?)>(() => Session.Search(filter.Value), static item => (item.Group, item.Setting), item => CreateResult(item, Choose), new VStack { HorizontalAlignment = HorizontalAlignment.Stretch }.FocusScope(FocusScope.Group));
+        var list = new VStack(
+            new If(() => string.IsNullOrWhiteSpace(filter.Value), () => pages, () => results) { KeepsContent = true },
+            new TextBlock(() => Words.GetNothingFound(filter.Value)).Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !string.IsNullOrWhiteSpace(filter.Value) && Session.Search(filter.Value).Count == 0)) { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+        return new DockLayout().Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch }).Center(new ScrollViewer(list));
+
+        void Choose(FoundSetting found)
+        {
+            opened();
+            filter.Value = "";
+            Open(found.Group, found.Setting);
+        }
+    }
+
+    private VStack CreatePlace(GroupEditor group, Action open) => new(
+        new TextBlock(() => group.Section is { } section ? Words.GetSection(section) : "") { Kind = TextKind.Overline }.Color(ThemeColor.InkFaint).Margin(new InsetsF64(8, 14, 8, 6)).IsVisible(() => IsFirstOfSection(group)),
+        new Button(new HStack(
+            new Icon(_options.Icons.GetValueOrDefault(group.Name) ?? Icons.Settings),
+            new TextBlock(() => Words.GetGroupTitle(group)).Grow(1),
+            new If(() => group.Notice is not null, () => new Icon(Icons.Warning).Color(ThemeColor.CautionInk)),
+            new If(() => group.Notice is null && group.IsChanged && !group.SavesAtOnce, () => new Icon(Icons.Edit).Color(ThemeColor.InkSoft).Name(() => Words.NotSaved))) { Spacing = 8 })
+            .Name(() => GetPlaceName(group)).IsChecked(() => Page == group).Click(open).HorizontalAlignment(HorizontalAlignment.Stretch).Use(PlaceButton.Default)) { HorizontalAlignment = HorizontalAlignment.Stretch };
+
+    private string GetPlaceName(GroupEditor group)
+    {
+        // Who does not see the sign hears it.
+        var title = Words.GetGroupTitle(group);
+        return group.IsChanged && !group.SavesAtOnce ? $"{title}, {Words.NotSaved}" : title;
+    }
+
+    private bool IsFirstOfSection(GroupEditor group)
+    {
+        var index = Session.Groups.IndexOf(group);
+        return group.Section is not null && (index <= 0 || Session.Groups[index - 1].Section != group.Section);
+    }
+
+    private static Button CreateResult(State<FoundSetting> found, Action<FoundSetting> choose)
+        => new Button(new VStack(new TextBlock(() => found.Value.Title), new TextBlock(() => found.Value.Place) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => found.Value.Place.Length > 0)))
+            .Click(() => choose(found.Value)).HorizontalAlignment(HorizontalAlignment.Stretch).Use(PlaceButton.Default);
+
+    private HStack CreateListButton()
+    {
+        var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => Words.AllPages)) { Spacing = 8 }) { Kind = ButtonKind.Quiet };
+        button.Click(() => OpenList(button));
+        return new HStack(button) { Padding = new InsetsF64(8, 8, 8, 0) };
+    }
+
+    private void OpenList(Visual owner)
+    {
+        if (_popup is null)
+        {
+            var filter = new State<string>("");
+            _popup = new Popup(new VStack(CreateSide(filter, CreateSearch(filter), () => _popup!.Close())) { MaxHeight = 480 }.Width(static () => 260 * TextScale)) { Padding = default };
+        }
+
+        _popup.Open(owner);
+    }
+
+    private Visual CreateNothing() => new VStack(
+        new TextBlock(() => Session.Failure is { } failure ? Words.GetReason(Words.SourceIsAway, failure) : Words.Loading).Color(ThemeColor.InkSoft),
+        new Button(new TextBlock(() => Words.TryAgain)) { HorizontalAlignment = HorizontalAlignment.Start }.Click(() => _ = LoadAsync()).IsVisible(() => Session.Failure is not null)) { Spacing = 8, Padding = new InsetsF64(20, 16) };
+
+    /// <summary>Reads the settings, and shows the first page.</summary>
+    /// <returns>A task that ends when the pages are known.</returns>
+    public async Task LoadAsync()
+    {
+        await Session.LoadAsync();
+        Open(Session.Groups);
+    }
+}

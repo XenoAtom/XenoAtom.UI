@@ -1,0 +1,33 @@
+﻿Window "Settings"
+  TitleBar
+    Text "Settings"
+    Text
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+  TextBox "Find a setting" = "" help "Find a setting"
+  ScrollArea
+    Text "THIS COMPUTER"
+    ToggleButton "Look" = off
+    ToggleButton "Gallery" = off
+    Text "PRACTICE MACHINE"
+    ToggleButton "Machine" = off
+    ToggleButton "Network" = off
+    ToggleButton "Display" = off
+    ToggleButton "Backup" = on
+  Text ""
+  Button "Discard" (Disabled)
+  Button "Save" (Disabled)
+  ScrollArea
+    Text "Backup"
+    Text "Where a copy of the files goes."
+    Text "Changes count after Save"
+    TextBox "Server" = "" help "A name or an address"
+    Button "Bring the default back: Server" (Disabled)
+    TextBox "Account" = "" help "The account at the server"
+    Button "Bring the default back: Account" (Disabled)
+    PasswordBox "Password" = "" help "No password"
+    Button "Remove the password" (Disabled)
+    NumberBox "Keep for" = "30 days" = 30 in 1..3650
+      Text "days"
+    Button "Bring the default back: Keep for" (Disabled)
+  Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

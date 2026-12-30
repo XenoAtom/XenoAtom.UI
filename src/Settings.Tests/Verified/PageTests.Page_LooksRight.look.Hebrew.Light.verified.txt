@@ -1,0 +1,42 @@
+﻿Window "הגדרות"
+  TitleBar
+    Text "הגדרות"
+    Text
+    Button "ביטול פעולה" (Disabled)
+    Button "ביצוע מחדש" (Disabled)
+  TextBox "חיפוש הגדרה" = "" help "חיפוש הגדרה"
+  ScrollArea
+    Text "המחשב הזה"
+    ToggleButton "מראה" = on
+    ToggleButton "גלריה" = off
+    Text "מחשב לתרגול"
+    ToggleButton "מחשב" = off
+    ToggleButton "רשת" = off
+    ToggleButton "מסך" = off
+    ToggleButton "גיבוי" = off
+  ScrollArea
+    Text "מראה"
+    Text "איך האפליקציה הזאת נראית."
+    Text "שינויים חלים מיד"
+    RadioGroup "שפה"
+      RadioButton "English", 1 of 2
+      RadioButton "עברית", 2 of 2 (Selected)
+    Button "חזרה לברירת המחדל: שפה"
+    ComboBox "ערכת צבעים" = "בהיר" (Collapsed)
+    Button "חזרה לברירת המחדל: ערכת צבעים"
+    RadioGroup "סגנון"
+      RadioButton "Timbre", 1 of 2 (Selected)
+      RadioButton "Draft", 2 of 2
+    Button "חזרה לברירת המחדל: סגנון"
+    RadioGroup "צפיפות"
+      RadioButton "צפוף", 1 of 3
+      RadioButton "רגיל", 2 of 3 (Selected)
+      RadioButton "מגע", 3 of 3
+    Button "חזרה לברירת המחדל: צפיפות" (Disabled)
+    Group "גודל הטקסט" help "ביחס לגודל שבחרת במערכת"
+      Slider "גודל הטקסט" = "100 %" = 100 in 80..200
+      Text "100 %"
+      Button "חזרה לברירת המחדל: גודל הטקסט"
+    Switch "פחות תנועה" = off help "תנועות הופכות למעבר עדין"
+    Button "חזרה לברירת המחדל: פחות תנועה" (Disabled)
+  Splitter "שינוי גודל" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

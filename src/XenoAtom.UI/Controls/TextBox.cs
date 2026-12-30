@@ -172,8 +172,18 @@ public sealed partial class TextBox : TextField
 
     private bool IsOwnDocument()
     {
+        // It only asks. To load the text here would put the old one over what somebody has just written.
         using var untracked = Run.Untracked();
-        ReadText();
+        (_isAsking, _isDocument) = (true, false);
+        try
+        {
+            _ = Text;
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+
         return _isDocument;
     }
 

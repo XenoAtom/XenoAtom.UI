@@ -303,16 +303,18 @@ public partial class Window
     /// <summary>Gives the keyboard to the first control in a popup that has just opened. A structure in it gets its content only with the next frame.</summary>
     internal void FocusIn(Layer layer) => _focusesFloat = FocusFirst(layer) ? null : layer;
 
-    private bool FocusFirst(Layer layer)
+    /// <summary>Gives the keyboard to the first control in a visual, as Tab does.</summary>
+    internal bool FocusFirst(Visual visual)
     {
-        if (FindIn(layer) is not { } first || !SetFocus(first))
+        // A group in it, such as radio buttons, says itself which of its items this is.
+        if (FindIn(visual) is not { } first || !SetFocus(FindGroup(first, visual) is { } group && !ReferenceEquals(group, visual) ? FindIn(group) ?? first : first))
         {
             return false;
         }
 
         // The user has not chosen a place in the text of a field.
-        first.OnReachedByTab();
-        first.ScrollIntoView();
+        _focused!.OnReachedByTab();
+        _focused.ScrollIntoView();
         return true;
     }
 
