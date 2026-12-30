@@ -25,9 +25,8 @@ public sealed partial class ColorArea : Control
 
     private readonly ColorPanel _panel;
 
-    // A change that has not ended: the color before it, whether somebody has moved the handle, and whether a program has a part in it.
+    // A change that has not ended: whether somebody has moved the handle, and whether a program has a part in it.
     private bool _isChanging;
-    private ColorPoint _before;
     private bool _isMoved;
     private bool _isOfProgram;
 
@@ -328,7 +327,7 @@ public sealed partial class ColorArea : Control
     {
         if (!_isChanging)
         {
-            (_isChanging, _before, _isMoved, _isOfProgram) = (true, Point, false, false);
+            (_isChanging, _isMoved, _isOfProgram) = (true, false, false);
         }
     }
 
@@ -368,10 +367,9 @@ public sealed partial class ColorArea : Control
     /// <summary>Ends a change, and the color is the one before it.</summary>
     private void GoBack()
     {
-        if (End() && _panel.CanChange)
+        if (End())
         {
-            _panel.Set(_before);
-            _panel.ForgetMove();
+            _panel.TakeBack();
         }
     }
 

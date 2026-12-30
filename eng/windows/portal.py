@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays the portal of a desktop with a pipette, for the check "pipette" of real windows. The argument is its name on the bus.
 
-The first question gets a color, before the answer to the call. The second one is canceled, and the third one waits until the app closes it.
+The first question gets a color, before the answer to the call. The second one is canceled, and the later ones wait until the app closes them.
 It writes "ready" when it is there, and "closed" when the app has closed a question.
 """
 import signal
@@ -43,7 +43,7 @@ def pick(connection, sender, path, interface, method, parameters, invocation):
 
     if questions == 1:
         respond(0, {"color": GLib.Variant("(ddd)", (75 / 255, 182 / 255, 1.0))})
-    if questions == 3:
+    if questions >= 3:
         def close(*_):
             say("closed")
             _[-1].return_value(None)

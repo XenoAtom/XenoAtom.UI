@@ -317,13 +317,13 @@ public sealed class SemanticUpdatesTests
             RunTurn();
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        Assert.AreEqual(0, SteadyAllocations.Measure(() =>
         {
-            RunTurn();
-        }
-
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 100; i++)
+            {
+                RunTurn();
+            }
+        }));
         Assert.AreEqual(0, updates);
 
         void RunTurn()

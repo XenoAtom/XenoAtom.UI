@@ -139,6 +139,72 @@ public sealed class PopupMarginTests
         }
     }
 
+    /// <summary>The window gets smaller, or the owner goes along a popup that only gets shorter: the margin comes little by little.</summary>
+    [TestMethod]
+    [DataRow(PopupChanges.Slide | PopupChanges.Shrink)]
+    [DataRow(PopupChanges.Shrink)]
+    public void Popup_ThatFitsNoMore_DoesNotJump(PopupChanges changes)
+    {
+        for (var side = PopupSide.Bottom; side <= PopupSide.Top; side++)
+        {
+            RectF64? last = null;
+            for (var width = 500; width > 100; width--)
+            {
+                var (room, owner) = (new RectF64(0, 0, width, 300), RectF64.FromSize(20, 130, 40, 20));
+                var place = new PopupPlacement(owner, side, changes).Find(new SizeF64(400, 50), room, owner, Margin, default);
+                if (last is { } before)
+                {
+                    var (left, right) = (Math.Abs(place.Left - before.Left), Math.Abs(room.Right - place.Right - (room.Right + 1 - before.Right)));
+                    Assert.IsLessThanOrEqualTo(1 + 1e-9, Math.Max(left, right), $"{side}, the room is {width} wide: from {before} to {place}");
+                }
+
+                last = place;
+            }
+
+            // At the end it has all of the margin.
+            Assert.AreEqual(Margin, 101 - last!.Value.Right);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(202, 0, 202, 90, DisplayName = "The margin and the content have room")]
+    [DataRow(205, 0, 205, 90, DisplayName = "The margin gets smaller")]
+    [DataRow(210, 0, 210, 90, DisplayName = "There is only room for the content")]
+    [DataRow(40, 40, 0, 90, DisplayName = "At the upper edge too")]
+    public void Over_ContentIsMoreThanTheMargin(double anchor, double line, double y, double height)
+    {
+        var area = RectF64.FromSize(20, anchor, 100, 20);
+        var place = (new PopupPlacement(area, PopupSide.Over, All) { Line = line, SmallestHeight = 50 }).Find(new SizeF64(80, 90), s_room, area, Margin, new SizeF64(0, 90));
+        Assert.AreEqual(RectF64.FromSize(20, y, 80, height), place);
+    }
+
+    /// <summary>What cannot get smaller says so with its natural size, and not with a smallest one.</summary>
+    [TestMethod]
+    public void AContentThatCannotShrink_StaysWhole()
+    {
+        var content = new Probe(100, 176);
+        var anchor = new Probe(30, 20);
+        using var app = Show(300, 300, new VStack(new Probe(10, 100), anchor) { Padding = new InsetsF64(40, 0, 0, 0) }, PlatformFeatures.None);
+        new Layer { Content = content, Anchor = anchor }.Open(anchor);
+        app.Turn();
+        Assert.AreEqual((120d, 176d), (content.GetPositionInWindow().Y, content.Size.Height));
+    }
+
+    /// <summary>It would stand with 5 units at each side, and in a window of its own it needs no margin.</summary>
+    [TestMethod]
+    [DataRow(390, true)]
+    [DataRow(384, false)]
+    public void APopupWithoutRoomForTheMarginAtItsSides_GetsAWindow(double width, bool hasWindow)
+    {
+        var content = new Probe(width, 40);
+        var anchor = new Probe(30, 20);
+        using var app = Show(400, 300, new VStack(new Probe(10, 100), anchor) { Padding = new InsetsF64(30, 0, 0, 0) }, PlatformFeatures.Popups);
+        var layer = new Layer { Content = content, Anchor = anchor };
+        layer.Open(anchor);
+        app.Turn();
+        Assert.AreEqual(hasWindow, layer.HasWindow);
+    }
+
     [TestMethod]
     public void RightToLeft_IsTheSameInAMirror()
     {
@@ -193,6 +259,9 @@ public sealed class PopupMarginTests
         Assert.IsTrue(left >= Layer.EdgeMargin && right <= 300 - Layer.EdgeMargin, $"{left} to {right}");
         Assert.IsGreaterThan(200, right - left);
     }
+
+    private static TestApplication Show(double width, double height, Visual content, PlatformFeatures popups)
+        => new(() => new Window("Test") { Width = width, Height = height, Content = content }, new TestOptions { Features = (new TestOptions().Features & ~PlatformFeatures.Popups) | popups });
 
     private static RectF64 Find(RectF64 anchor, PopupSide side, SizeF64 size, SizeF64 smallest = default)
         => new PopupPlacement(anchor, side, All).Find(size, s_room, anchor, Margin, smallest);
