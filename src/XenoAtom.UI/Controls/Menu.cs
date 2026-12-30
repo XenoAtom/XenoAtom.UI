@@ -177,6 +177,9 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
     /// <summary>Gets the visual with the items.</summary>
     internal Visual ItemsPart => _items;
 
+    /// <summary>Takes something out of the menu.</summary>
+    internal void Remove(Visual item) => _items.Remove(item);
+
     /// <summary>Takes everything out of the menu.</summary>
     internal void Clear()
     {

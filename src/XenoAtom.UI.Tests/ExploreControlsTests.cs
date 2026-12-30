@@ -67,15 +67,28 @@ public sealed class ExploreControlsTests
         menuOwner.Click(() => menu.Open(menuOwner));
         var menuBar = new MenuBar(
             new MenuBarItem("File", new MenuItem(toggle), new MenuItem("Recent", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value))), new MenuSeparator(), new MenuItem("Add", () => count.Value++)),
-            new MenuBarItem("Edit", new MenuItem("Remove", () => count.Value--)).IsVisible(() => count.Value % 3 != 2),
+            new MenuBarItem("Edit", new MenuItem("Remove", () => count.Value = Math.Max(0, count.Value - 1))).IsVisible(() => count.Value % 3 != 2),
             new MenuBarItem("Off", new MenuItem("Never", static () => { })).IsEnabled(() => isOpen.Value),
             new MenuBarItem("", new MenuItem("Ask", () => _ = new Dialog("Really?", "It cannot be undone.").ShowAsync(owner))).Text(() => $"View {count.Value}"));
+        var palette = new CommandPalette { Width = 300 }.Add(menuBar).Add("Rows", () => rows.Select(row => new Command($"Row {row}", () => count.Value = row)).ToArray()).Add("More", () => [new Command("Never", static () => { }) { CanExecute = static () => false }, toggle]);
         var tools = new ToolBar([toggle, new Command("Count", () => count.Value++) { Icon = Icons.Star, Importance = CommandImportance.High }], [new Command("Less", () => count.Value--) { Icon = Icons.Cut, CanExecute = () => count.Value > 0 }]);
         tools.BeginGroup();
         tools.Add(new Command("Text", () => count.Value = 0) { Importance = CommandImportance.Low }, showsText: true);
         tools.Add(new TextBox { Name = "Of the tools", Width = 40 });
         var status = new StatusBar(new StatusItem("Count").Value(() => $"{count.Value}").Lamp(() => count.Value % 2 == 0 ? null : LampState.Ok), new StatusItem(new Command("Again", () => count.Value++))).End(new StatusItem("MEM") { Unit = "MiB" }.Value(() => count.Value % 3 == 0 ? null : "4"), new KeyCap(KeyGesture.Primary(Key.K).Then(new KeyGesture(Key.S))));
         status.ShowsKeys = true;
+        var place = new State<int>(1);
+        var places = new NavigationList<int>(place, rows)
+        {
+            Name = "Places",
+            Height = 90,
+            ItemText = static row => $"Place {row}",
+            ItemIcon = static row => row % 3 == 0 ? null : Icons.Folder,
+            ItemGroup = static row => row % 2 == 0 ? "Even" : "Odd",
+            ItemNumber = row => row % 4 == 0 ? null : count.Value,
+            UrgentWhen = _ => count.Value % 2 == 1,
+            ItemLevel = static row => row % 2,
+        }.ShowsNames(() => !isOpen.Value);
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -98,9 +111,10 @@ public sealed class ExploreControlsTests
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                places.Width(() => 40 + (count.Value * 59 % 200)),
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
-                new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
+                new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
 

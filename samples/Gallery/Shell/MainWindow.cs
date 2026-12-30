@@ -84,32 +84,22 @@ internal static class MainWindow
 
     private static Visual CreateList(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, TextBox search, Action<GalleryPage> open)
     {
-        var rows = CreateRows(pages, page, filter, open);
-        rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(pages, other => Matches(other, filter.Value))));
+        var list = CreatePlaces(pages, page, open);
+        list.EmptyContent = static () => new TextBlock("No page has this name").Color(ThemeColor.InkFaint);
+        list.Bind.ItemFilter.BindTo(new Computed<Func<GalleryPage, bool>?>(() => filter.Value is { Length: > 0 } text ? item => Matches(item, text) : null));
         return new DockLayout()
             .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new ScrollViewer(rows));
+            .Center(list)
+            .HorizontalAlignment(HorizontalAlignment.Stretch);
     }
 
-    private static VStack CreateRows(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
+    private static NavigationList<GalleryPage> CreatePlaces(GalleryPage[] pages, State<GalleryPage> page, Action<GalleryPage> open) => new NavigationList<GalleryPage>(page, pages)
     {
-        var rows = new VStack { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch }.FocusScope(FocusScope.Group);
-        foreach (var group in pages.GroupBy(static item => item.Group))
-        {
-            rows.Add(new TextBlock(group.Key).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).Margin(new InsetsF64(8, 14, 8, 6)).IsVisible(() => group.Any(item => Matches(item, filter.Value))));
-            foreach (var item in group)
-            {
-                rows.Add(new Button(new HStack(new Icon(item.Icon), new TextBlock(item.Name)).Spacing(8))
-                    .IsChecked(() => page.Value == item)
-                    .Click(() => open(item))
-                    .IsVisible(() => Matches(item, filter.Value))
-                    .HorizontalAlignment(HorizontalAlignment.Stretch)
-                    .Use(PlaceButton.Default));
-            }
-        }
-
-        return rows;
-    }
+        Name = "Pages",
+        ItemText = static item => item.Name,
+        ItemIcon = static item => item.Icon,
+        ItemGroup = static item => item.Group,
+    }.OnChosen(e => open(e.Value));
 
     /// <summary>Creates the button in the title of the window that shows the panel for the look. It is one button in both forms, so it keeps the keyboard when the window gets narrower.</summary>
     private static Button CreateLookButton(Window window, GalleryLook look, Command toggleLook)
@@ -131,12 +121,18 @@ internal static class MainWindow
                     var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name) { Wrapping = TextWrapping.NoWrap }).Spacing(8)).Kind(ButtonKind.Quiet);
                     Popup? popup = null;
 
-                    // Beside the list are the padding of the popup, and in a low window its scroll bar.
-                    popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
+                    // With the arrow keys somebody goes through the pages, and Enter closes the list. A press has found the page.
+                    var list = CreatePlaces(pages, page, next =>
                     {
-                        popup!.Close();
                         open(next);
-                    })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 36)));
+                        if (!window.IsFocusVisible)
+                        {
+                            popup!.Close();
+                        }
+                    }).OnActivated(_ => popup!.Close());
+
+                    // Around the list is the padding of the popup. Above are the title and the button, and only the list scrolls, not the popup around it.
+                    popup = new Popup(list.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 36)).MaxHeight(() => Math.Clamp(window.Size.Height - 36 - (100 * look.TextScale), 120, 420)));
                     return button.Click(() => popup.Open(button));
                 })))
             .Padding(new InsetsF64(16, 8, 8, 0));

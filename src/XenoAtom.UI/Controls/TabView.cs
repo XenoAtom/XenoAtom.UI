@@ -34,6 +34,9 @@ public sealed partial class TabView : Control
     private readonly Menu _menu = new();
     private readonly TabList _tabs;
 
+    // The tabs in the menu with all of them, as it was opened last.
+    private readonly List<(Tab Tab, MenuItem Item)> _listed = [];
+
     // Whether somebody has opened a tab. Only then it outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
 
@@ -145,8 +148,14 @@ public sealed partial class TabView : Control
             Choose(FindUsable(index + 1, 1, wraps: false) ?? FindUsable(index - 1, -1, wraps: false));
         }
 
+        if (_listed.FindIndex(listed => ReferenceEquals(listed.Tab, tab)) is >= 0 and var place)
+        {
+            _menu.Remove(_listed[place].Item);
+            _listed.RemoveAt(place);
+        }
+
         _body.Release(tab);
-        tab.View = null;
+        tab.Leave();
         _row.Remove(tab);
         if (hadKeyboard && Bind.SelectedTab.Peek() is { } next)
         {
@@ -194,7 +203,7 @@ public sealed partial class TabView : Control
     /// <param name="takesFocus">Whether the keyboard goes into its content.</param>
     internal void Open(Tab tab, bool takesFocus)
     {
-        if (!ReferenceEquals(tab.Bind.View.Peek(), this) || !tab.IsEffectivelyEnabled)
+        if (!ReferenceEquals(tab.Bind.View.Peek(), this) || !tab.IsVisible || !tab.IsEffectivelyEnabled)
         {
             return;
         }
@@ -398,13 +407,15 @@ public sealed partial class TabView : Control
     private void OpenList()
     {
         _menu.Clear();
+        _listed.Clear();
         foreach (var tab in Tabs)
         {
             if (tab.IsVisible)
             {
-                var command = new Command(tab.Bind.Text.Peek(), () => Open(tab, takesFocus: true)) { CheckedWhen = () => tab.IsSelected, CanExecute = () => tab.IsEffectivelyEnabled };
+                var command = new Command(tab.Bind.Text.Peek(), () => Open(tab, takesFocus: true)) { CheckedWhen = () => tab.IsSelected, CanExecute = () => tab.IsVisible && tab.IsEffectivelyEnabled };
                 command.Bind.Text.BindTo(tab.Bind.Text);
-                _menu.Add(new MenuItem(command));
+                _listed.Add((tab, new MenuItem(command)));
+                _menu.Add(_listed[^1].Item);
             }
         }
 

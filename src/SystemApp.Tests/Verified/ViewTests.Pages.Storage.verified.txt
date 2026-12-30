@@ -1,0 +1,38 @@
+﻿Window "System"
+  TitleBar
+    Text "System"
+    Text "CEDAR"
+    MenuBar
+      MenuItem "Process" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Search or run a command"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "46 running"
+      Status
+    Status "1 failed"
+      Status
+    Button "Filter"
+    Status "CPU 12.9 %"
+    Status "MEM 3.3 GiB"
+  List "Places", 4 items (Focused)
+    ScrollArea
+      Heading "MACHINE"
+      ListItem "Overview", 1 of 4
+      ListItem "Services" = "48", 2 of 4
+      ListItem "Storage" = "1", 3 of 4 (Selected)
+      Heading "CARE"
+      ListItem "Log" = "1", 4 of 4
+  ScrollArea
+    Text "Storage"
+    Text "System"
+    Text "288 GiB free"
+    Meter "System" = "212.0 of 500.0 GiB" = 212 in 0..500
+    Text "Studio"
+    Text "280 GiB free"
+    Meter "Studio" = "1720.0 of 2000.0 GiB" = 1720 in 0..2000
+    Text "Archive"
+    Text "110 GiB free"
+    Meter "Archive" = "3890.0 of 4000.0 GiB" = 3890 in 0..4000

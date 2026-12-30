@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace XenoAtom.UI.Controls;
 
 /// <summary>
@@ -175,6 +177,22 @@ public sealed class ItemSelection<TKey>
             _hasAll = false;
             Change(true);
         }
+    }
+
+    /// <summary>Gets the selected item when it is the only one, without reading for a run.</summary>
+    internal bool TryPeekOnly([MaybeNullWhen(false)] out TKey key)
+    {
+        if (!_hasAll && _keys.Count == 1)
+        {
+            foreach (var only in _keys)
+            {
+                key = only;
+                return true;
+            }
+        }
+
+        key = default;
+        return false;
     }
 
     /// <summary>Selects the same items as another selection.</summary>

@@ -63,17 +63,25 @@ internal static class SparklineShape
         var (minimum, maximum) = GetRange(control, values);
         var speed = place.Width / history.Span.TotalSeconds;
         var writer = new CurveWriter(path, column, double.NaN);
+        var begin = -history.Span.TotalSeconds;
         for (var i = 0; i < curve.Length; i++)
         {
-            // What is older than the place is wide needs only its last corner before it.
-            if (i + 1 < curve.Length && place.Right + (curve[i + 1].Time * speed) < place.Left)
+            var corner = curve[i];
+            if (corner.Time < begin)
             {
-                continue;
+                // What is older than the place is wide is not seen, and the line that comes in begins at the edge.
+                if (i + 1 == curve.Length || curve[i + 1].IsStart || curve[i + 1].Time < begin)
+                {
+                    continue;
+                }
+
+                var next = curve[i + 1];
+                corner = new CurveCorner(begin, corner.Value + ((next.Value - corner.Value) * (begin - corner.Time) / (next.Time - corner.Time)), IsStart: true);
             }
 
             // A value that never changes is in the middle.
-            var fraction = maximum > minimum ? RangeMath.GetFraction(curve[i].Value, minimum, maximum) : .5;
-            writer.Add(new PointF64(place.Right + (curve[i].Time * speed), place.Bottom - (fraction * place.Height)), curve[i].IsStart);
+            var fraction = maximum > minimum ? RangeMath.GetFraction(corner.Value, minimum, maximum) : .5;
+            writer.Add(new PointF64(place.Right + (corner.Time * speed), place.Bottom - (fraction * place.Height)), corner.IsStart);
         }
 
         writer.End();

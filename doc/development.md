@@ -107,23 +107,27 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 
 `-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
 
-**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them. A `ListView`, a `NavigationList` and a `LogView` have three rows, and a `DataGrid` has three rows and three columns. 64 KB of the memory of the log are the first block of its document. `PagedItems<T>` adds 116 KB to a program with a list.
 
 | Control | Program | Memory |
 | :--- | ---: | ---: |
 | `CheckBox` | 34 KB | 3.8 KB |
+| `CommandPalette` | 747 KB | – |
 | `DataGrid` | 873 KB | 98.9 KB |
 | `Dialog` | 124 KB | – |
 | `Form` and `Field` | 44 KB | 14.4 KB |
 | `Group` | 12 KB | 4.0 KB |
 | `Icon` | 22 KB | 1.0 KB |
 | `Image` | 252 KB | 2.0 KB |
+| `KeyCap` | 8 KB | 6.9 KB |
 | `Lamp` | 12 KB | 4.1 KB |
 | `Link` | 342 KB | 4.7 KB |
 | `ListView` | 369 KB | 43.2 KB |
 | `LogView` | 739 KB | 138 KB |
 | `Menu` | 153 KB | – |
+| `MenuBar` | 240 KB | 40.2 KB |
 | `Meter` | 25 KB | 11.8 KB |
+| `NavigationList` | 456 KB | 51.2 KB |
 | `NumberBox` | 366 KB | 17.6 KB |
 | `PasswordBox` | 308 KB | 7.0 KB |
 | `Plate` | 5 KB | 1.6 KB |
@@ -140,11 +144,14 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `Sparkline` | 28 KB | 2.6 KB |
 | `Spinner` | 10 KB | 1.5 KB |
 | `Splitter` | 28 KB | 12.7 KB |
+| `StatusBar` | 22 KB | 8.9 KB |
 | `Switch` | 16 KB | 9.0 KB |
+| `TabView` | 244 KB | 63.0 KB |
 | `TextBox` | 327 KB | 7.3 KB |
 | `TitleBar` | 47 KB | 15.0 KB |
 | `Toast` | 78 KB | – |
 | `ToggleButton` | 8 KB | 4.5 KB |
+| `ToolBar` | 193 KB | 27.7 KB |
 | `Tooltip` | 45 KB | – |
 
 ## Real windows

@@ -24,7 +24,12 @@ public sealed partial class StatusBar : Control
     private readonly OverflowRow _start;
     private readonly OverflowRow _end;
     private Visual? _keys;
-    private IReadOnlyList<Command> _found = [];
+
+    // The commands that the bar shows, and memory for the next ones and for those around them. It looks each time the keyboard goes to another control.
+    private List<Command> _found = [];
+    private List<Command> _next = [];
+    private readonly List<Command> _inner = [];
+    private readonly Action<Visual?, CommandCollection> _look;
 
     /// <summary>Initializes a new instance of the <see cref="StatusBar"/> class.</summary>
     /// <param name="items">What is at its start, mostly <see cref="StatusItem"/>.</param>
@@ -32,6 +37,7 @@ public sealed partial class StatusBar : Control
     /// <exception cref="InvalidOperationException">One of them is in a visual already.</exception>
     public StatusBar(params ReadOnlySpan<Visual> items)
     {
+        _look = Look;
         FocusScope = FocusScope.Group;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         AddChild(_start = new OverflowRow());
@@ -111,7 +117,7 @@ public sealed partial class StatusBar : Control
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Group;
 
     /// <summary>Finds what a key does for the visual with the keyboard, and for what is around it.</summary>
-    private IReadOnlyList<Command> FindCommands()
+    private List<Command> FindCommands()
     {
         if (Window is not { } window || (window.FocusedVisual is { } focused && IsSelfOrAround(focused)))
         {
@@ -119,15 +125,38 @@ public sealed partial class StatusBar : Control
             return _found;
         }
 
-        var found = new List<Command>();
-        foreach (var command in window.GetCommands())
+        _next.Clear();
+        _inner.Clear();
+        window.FindCommands(_look);
+        _inner.Clear();
+        (_found, _next) = (_next, _found);
+        _next.Clear();
+        return _found;
+    }
+
+    private void Look(Visual? owner, CommandCollection commands)
+    {
+        var count = _inner.Count;
+        for (var i = 0; i < commands.Count; i++)
         {
-            if (command is { Importance: CommandImportance.High, Gesture.IsEmpty: false, IsEnabled: true } && !found.Contains(command))
+            var command = commands[i];
+            if (command.Gesture.IsEmpty)
             {
-                found.Add(command);
+                continue;
+            }
+
+            // An inner command has its keys also while it is off. Of two that only begin with the same key, both can be reached.
+            var isFree = true;
+            for (var j = 0; j < count; j++)
+            {
+                isFree &= !_inner[j].Gesture.Overlaps(command.Gesture);
+            }
+
+            _inner.Add(command);
+            if (isFree && command is { Importance: CommandImportance.High, IsEnabled: true })
+            {
+                _next.Add(command);
             }
         }
-
-        return _found = found;
     }
 }

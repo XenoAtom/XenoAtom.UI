@@ -142,12 +142,7 @@ public sealed class GalleryLargeTextTests
         using var app = Create(new GalleryOptions { Page = "Segmented control", TextSize = 200 }, 420);
         app.Find(Role.Button, "Segmented control").Click();
         app.FinishMotion();
-        var rows = app.FindAll(Role.ToggleButton, static node => node.Name != "Look");
-        Assert.HasCount(PageList.All.Length, rows);
-        foreach (var row in rows)
-        {
-            Assert.IsTrue(app.Window.Bounds.Left <= row.Bounds.Left && row.Bounds.Right <= app.Window.Bounds.Right, $"{row}");
-        }
+        VerifyRows(app);
     }
 
     /// <summary>Without windows for popups, and in the lowest window, the popup scrolls too: its scroll bar needs room beside the list.</summary>
@@ -159,19 +154,21 @@ public sealed class GalleryLargeTextTests
         app.FinishMotion();
         app.Find(Role.Button, "Button").Click();
         app.FinishMotion();
-        var viewers = new List<ScrollViewer>();
-        for (var visual = app.Window.FocusedVisual; visual is not null; visual = visual.Parent)
-        {
-            if (visual is ScrollViewer viewer)
-            {
-                viewers.Add(viewer);
-            }
-        }
+        VerifyRows(app);
+        app.PressKey(Key.End);
+        app.FinishMotion();
+        VerifyRows(app);
+        Assert.IsTrue(app.Window.Bounds.Contains(app.Find(Role.ListItem, PageList.All[^1].Name).Bounds));
+    }
 
-        Assert.IsGreaterThanOrEqualTo(2, viewers.Count);
-        
-        // The padding of the popup is 12.
-        Assert.IsLessThanOrEqualTo(GetPlace(viewers[1]).Left + viewers[1].Viewport.Width, GetPlace(viewers[0]).Right + 12);
+    private static void VerifyRows(TestApplication app)
+    {
+        var rows = app.FindAll(Role.ListItem);
+        Assert.IsNotEmpty(rows);
+        foreach (var row in rows)
+        {
+            Assert.IsTrue(app.Window.Bounds.Left <= row.Bounds.Left && row.Bounds.Right <= app.Window.Bounds.Right, $"{row}");
+        }
     }
 
     /// <summary>Verifies that no side of the window or of a scroll viewer cuts a control off.</summary>

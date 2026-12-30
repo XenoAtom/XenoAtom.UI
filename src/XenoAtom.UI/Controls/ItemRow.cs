@@ -46,7 +46,8 @@ public abstract partial class ItemRow : Control
     /// Gets whether the row has a mark because the keys go on from here: the list has the keyboard, and a key was the last thing that somebody has used. Where only one item can be selected, the
     /// selected row says it already.
     /// </summary>
-    public bool ShowsCurrent => IsCurrent && Owner.HasKeyboard && Window is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
+    /// <remarks>Each row reads first whether the list has the keyboard, so the readers of this value stay the same while the keys go from row to row, and nothing is allocated for them.</remarks>
+    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && Window is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
 
     /// <summary>Gets what the row shows.</summary>
     public Visual? Content => GetOnlyChild();

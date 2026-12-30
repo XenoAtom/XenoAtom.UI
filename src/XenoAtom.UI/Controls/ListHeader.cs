@@ -17,6 +17,9 @@ public sealed class ListHeader : ItemRow
     {
     }
 
+    /// <summary>Gets what the header looks like.</summary>
+    public ListHeaderKind Look => Owner.HeaderLook;
+
     /// <inheritdoc/>
     internal override RowKind Kind => RowKind.Header;
 

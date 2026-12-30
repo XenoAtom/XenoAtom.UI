@@ -80,6 +80,25 @@ window.TitleBar = new TitleBar { Content = bar };          // or on the title
 
 **On macOS** the menus are in the menu bar of the system while the user works with the window, between the menu of the app and "Window". The bar itself is not there and takes no room. The menus follow their values as always. The keys still go to the window first, so a control can use them. While no window is active, a shortcut runs from the menu bar. The windows go on while a menu is open, and the menus change after it has closed. A window without a bar leaves the menus of the last one. Behind a dialog all items are off, and a bar that is hidden has no menus there. A key without Command, Control or Option is not shown, because the menu bar would take it. Set `UsesSystemMenu` to `false` for menus that belong to a part of a window.
 
+## The palette with all commands
+
+```csharp
+var palette = new CommandPalette()
+    .Add(bar)                                                   // each menu is a group
+    .Add("Services", () => services.Select(s => s.Restart));    // asked each time it opens
+
+window.Commands.Add(new Command("Find a command", () => palette.Open(window)) { Gesture = KeyGesture.Primary(Key.K) });
+```
+
+A field finds a command by parts of its name, in any order and without regard to capitals and accents: `n rest` finds "Restart melody.network". The name of the group counts too. What begins with the text comes first, then what has a word that does.
+
+- It has the commands that **can run at the moment** when it opens: what was added, and what the window can do at the place with the keyboard, such as "Paste" in a text field. Each command is there once. In a dialog there are only the commands of the dialog.
+- **The last five** that were used come first. The palette keeps their names while the app runs, so keep the palette, and give a command the same name each time.
+- **Up, Down, Page Up and Page Down** go through the commands while the keyboard stays in the field. Enter runs the chosen one, and so does a press on a row. Escape and a press beside it close the palette.
+- The keyboard is back at its place before the command runs, and its `Source` is the visual with the keyboard.
+- Items that a `ForEach` makes in a menu are there only while the menu is open, or in the menu bar of macOS. Add their commands as a group.
+- With 5,000 commands it opens in 1 ms, and a letter takes 0.4 ms, measured on an Apple M4 Pro.
+
 ## Dialogs
 
 A dialog asks something, and the code goes on with the answer. The UI thread does not wait: the window still draws and animates.

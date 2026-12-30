@@ -81,6 +81,26 @@ public sealed class ListViewTests
     }
 
     [TestMethod]
+    public void Keys_AllocateNothing()
+    {
+        var list = Create(12);
+        using var app = Show(list);
+        app.Run(() => list.Focus());
+        void GoAndComeBack()
+        {
+            app.PressKey(Key.Down);
+            app.PressKey(Key.Up);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            GoAndComeBack();
+        }
+
+        Assert.AreEqual(0, app.Allocations(GoAndComeBack));
+    }
+
+    [TestMethod]
     public void Letters_FindAnItem_AlsoOneWithoutARow()
     {
         var list = Create(1000);

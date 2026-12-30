@@ -474,7 +474,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         // The picture lets rest what repeats, but not what passes places at their moments.
         foreach (var window in app.Application.Windows)
         {
-            if (app.Platform.IsMoving(window) || window.Motions.LastScene is { HasWays: true })
+            if (app.Platform.IsMoving(window) || window.Motions.Main.LastScene is { HasWays: true })
             {
                 window.InvalidateScene();
             }

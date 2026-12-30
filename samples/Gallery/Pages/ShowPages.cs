@@ -133,14 +133,13 @@ internal static class ShowPages
             Stage = static () =>
             {
                 var history = CreateHistory(TimeSpan.FromMilliseconds(200), 60, GetLoad);
-                var (scope, step) = (new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = history, Width = 280, Height = 96 }, 0);
+                var (scope, step) = (new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = history, Height = 96 }, 0);
                 return new Stage(
                     new Measuring(TimeSpan.FromMilliseconds(200), () => history.Add(GetLoad(step++)), scope),
                     Knob.Switch("IsPaused", scope.Bind.IsPaused),
                     Knob.Number("Minimum", scope.Bind.Minimum, 0, 40),
                     Knob.Number("Maximum", scope.Bind.Maximum, 60, 200),
-                    Knob.Number("Width", scope.Bind.Width, 80, 300),
-                    Knob.Value("HasSignal", () => scope.HasSignal));
+                    Knob.Value("HasSignal", () => scope.HasSignal)) { FillsWidth = true };
             },
             Examples = [new("No signal", "After four intervals without a value the curve goes out, and then the words come.", static () => new Scope { Name = "Microphone", Width = 200, Height = 64 })],
             Sample = ("ScopeSample.cs", ScopeSample.Create),

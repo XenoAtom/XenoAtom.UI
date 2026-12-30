@@ -719,11 +719,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         if (next != version)
         {
             _isUsed = true;
-            Raise(SelectionChangedEvent);
+            OnSelected();
         }
 
         return next;
     }
+
+    /// <summary>Called when a person or a program has changed the selection.</summary>
+    private protected virtual void OnSelected() => Raise(SelectionChangedEvent);
 
     /// <inheritdoc/>
     private protected sealed override RoutedEventArgs? CreateActivation(int index) => HasListener(ActivatedEvent) && _items.IsLoaded(index) ? new ChosenEventArgs<T>(_items[index]) : null;

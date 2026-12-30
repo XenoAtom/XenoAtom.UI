@@ -157,6 +157,24 @@ public class UIStrings
     /// <summary>Gets the name of the button for what has no room, such as in a <see cref="Controls.MenuBar"/>. A screen reader says it.</summary>
     public virtual string More => "More";
 
+    /// <summary>Gets what the empty field of a <see cref="CommandPalette"/> shows, and its name.</summary>
+    public virtual string FindCommand => "Find a command";
+
+    /// <summary>Gets the name above the commands of a <see cref="CommandPalette"/> that were used last.</summary>
+    public virtual string LastUsed => "Last used";
+
+    /// <summary>Gets the name above the commands of a <see cref="CommandPalette"/> that are in no other group.</summary>
+    public virtual string OtherCommands => "Other";
+
+    /// <summary>Gets what a <see cref="CommandPalette"/> says when no command has what somebody has written.</summary>
+    public virtual string NoCommandFound => "No command found";
+
+    /// <summary>Gets what the arrow keys do in a <see cref="CommandPalette"/>. It stands after them.</summary>
+    public virtual string ChooseHint => "choose";
+
+    /// <summary>Gets what Enter does in a <see cref="CommandPalette"/>. It stands after the key.</summary>
+    public virtual string RunHint => "run";
+
     /// <summary>Gets the word between the two halves of a <see cref="Controls.KeyCap"/>: first Ctrl and K, then S.</summary>
     public virtual string ThenKey => "then";
 

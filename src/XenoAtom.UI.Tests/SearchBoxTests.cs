@@ -126,6 +126,20 @@ public sealed class SearchBoxTests
         Assert.IsTrue(list.IsFocused);
     }
 
+    [TestMethod]
+    public void ThePlaceholder_CanBeAnother()
+    {
+        var box = new SearchBox { Name = "Trees" };
+        using var app = Show(box);
+        Assert.AreEqual("Search", app.Find(Role.SearchBox, "Trees").Help);
+        app.Run(() => box.Placeholder = "Filter");
+        Assert.AreEqual("Filter", app.Find(Role.SearchBox, "Trees").Help);
+        app.Run(() => box.Placeholder = "");
+        Assert.AreEqual("", app.Find(Role.SearchBox, "Trees").Help ?? "");
+        app.Run(() => box.Placeholder = null);
+        Assert.AreEqual("Search", app.Find(Role.SearchBox, "Trees").Help);
+    }
+
     private static SearchBox Get(TestNode node) => node.As<SearchBox>().Visual;
 
     private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 300, Height = 240, Content = content });
