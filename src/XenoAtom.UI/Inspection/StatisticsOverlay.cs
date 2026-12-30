@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Scenes;
 
@@ -11,7 +12,7 @@ namespace XenoAtom.UI.Inspection;
 /// <summary>Shows what the frames of a window cost, above everything in it.</summary>
 /// <remarks>
 /// It changes at most four times a second while the app makes scenes or the window shows frames, and once more when there were none since. After this
-/// nothing runs: the next frame wakes it.
+/// nothing runs: the next frame wakes it, or code of the app that runs without one.
 /// </remarks>
 internal sealed class StatisticsOverlay : SceneOverlay
 {
@@ -28,38 +29,62 @@ internal sealed class StatisticsOverlay : SceneOverlay
     private const double BarsHeight = 22;
     private const double BarWidth = 3;
     private const double BarStep = 4;
+    private const int MaxReads = 3;
 
     private readonly Window _window;
     private readonly Application _application;
+    private readonly AppInspector _inspector;
     private readonly FrameLog _log;
     private readonly IDisposable _listening;
     private readonly ITimer _timer;
     private readonly TimeSpan[] _times = new TimeSpan[80];
+    private static readonly ThemeText s_style = new(10, LineHeight, 450, IsMono: true);
     private Segment? _segment;
 
-    // The frame around the visual under the pointer. Its places are those of the window.
+    // The frames around visuals. Their places are those of the window.
     private Segment? _mark;
+
+    // The roots of the groups that were recorded since the app was at rest: how many times, and whether since the last picture.
+    private readonly Dictionary<Visual, (int Count, bool IsNew)> _redraws = [];
+    private bool _startsAgain;
+
+    private List<(string Label, TextLayout Text)> _lines = [];
     private OverlayContent _content;
     private SizeF64 _size;
     private bool _isWaiting;
     private bool _hasNewScene;
     private bool _isAtRest = true;
     private long _frameCount;
+    private int _wakes;
+
+    // What the last picture has cost.
+    private TimeSpan _ownTime;
+    private long _ownBytes;
+    private TreeStatistics? _tree;
     private volatile bool _isDisposed;
 
-    public StatisticsOverlay(Window window, FrameLog log, OverlayContent content)
+    public StatisticsOverlay(Window window, AppInspector inspector, OverlayContent content)
     {
         _content = content;
         _window = window;
         _application = window.Application!;
-        _log = log;
-        _listening = log.ListenTo(window);
+        _inspector = inspector;
+        _log = inspector.Frames;
+        _listening = _log.ListenTo(window);
+        _log.CodeRan += OnCodeRan;
+        WatchGroups();
         _timer = _application.TimeProvider.CreateTimer(static overlay => ((StatisticsOverlay)overlay!).OnTimer(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         if (window.SceneNumber > 0)
         {
             Refresh();
         }
     }
+
+    /// <summary>Gets the lines of the panel, each with its label.</summary>
+    public IEnumerable<string> Lines => _lines.Select(static line => $"{line.Label} {line.Text.Text}");
+
+    /// <summary>Gets the groups that have a frame.</summary>
+    public IReadOnlyDictionary<Visual, (int Count, bool IsNew)> Redraws => _redraws;
 
     /// <summary>Gets or sets what it shows. Another content comes at once.</summary>
     public OverlayContent Content
@@ -70,6 +95,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
             if (value != _content)
             {
                 _content = value;
+                WatchGroups();
                 Refresh();
                 if (_isWaiting)
                 {
@@ -82,7 +108,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     public override void OnPointerMoved()
     {
-        if (_content == OverlayContent.StatisticsAndVisual)
+        if (Shows(OverlayContent.Visual))
         {
             Wait();
         }
@@ -121,10 +147,43 @@ internal sealed class StatisticsOverlay : SceneOverlay
         {
             _isDisposed = true;
             _timer.Dispose();
+            _log.CodeRan -= OnCodeRan;
+            _log.WatchGroups(_window, null);
             _listening.Dispose();
             _segment?.Release();
             _mark?.Release();
             (_segment, _mark) = (null, null);
+        }
+    }
+
+    private bool Shows(OverlayContent content) => (_content & content) != 0;
+
+    private void WatchGroups()
+    {
+        _redraws.Clear();
+        _startsAgain = false;
+        _log.WatchGroups(_window, Shows(OverlayContent.Redraws) ? OnRecorded : null);
+    }
+
+    private void OnRecorded(Visual root)
+    {
+        if (_startsAgain)
+        {
+            _redraws.Clear();
+            _startsAgain = false;
+        }
+
+        ref var entry = ref CollectionsMarshal.GetValueRefOrAddDefault(_redraws, root, out _);
+        entry = (entry.Count + 1, true);
+    }
+
+    /// <summary>Code of the app that runs without a scene is what nobody sees otherwise, such as a timer that looks for something again and again.</summary>
+    private void OnCodeRan()
+    {
+        _wakes++;
+        if (Shows(OverlayContent.Statistics))
+        {
+            Wait();
         }
     }
 
@@ -152,6 +211,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void OnTime()
     {
+        _log.MarkOwnTurn();
         if (_isDisposed)
         {
             return;
@@ -161,8 +221,10 @@ internal sealed class StatisticsOverlay : SceneOverlay
         var count = _log.GetFrameCount(_window);
         _isAtRest = !_hasNewScene && count == _frameCount;
         (_hasNewScene, _frameCount) = (false, count);
+        var hasWoken = _wakes > 0;
         Refresh();
-        if (!_isAtRest)
+        _startsAgain = _isAtRest;
+        if (!_isAtRest || hasWoken)
         {
             Wait();
         }
@@ -192,6 +254,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void OnFrame()
     {
+        _log.MarkOwnTurn();
         if (!_isDisposed)
         {
             Wait();
@@ -200,13 +263,14 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     private void Refresh()
     {
+        var (start, allocated) = (_application.TimeProvider.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
         var (segment, mark) = (_window.Segments.Rent(), (Segment?)null);
         try
         {
             var visual = default(MarkedVisual?);
             try
             {
-                visual = _content == OverlayContent.StatisticsAndVisual && _window.PointerPosition is { } position ? Describe(position) : null;
+                visual = Shows(OverlayContent.Visual) && _window.PointerPosition is { } position ? Describe(position) : null;
             }
             catch (Exception exception)
             {
@@ -214,9 +278,15 @@ internal sealed class StatisticsOverlay : SceneOverlay
                 visual = new MarkedVisual { Name = $"failed, {exception.GetType().Name}" };
             }
 
-            if (visual is { HasPlace: true } marked)
+            if (_redraws.Count > 0)
             {
                 mark = _window.Segments.Rent();
+                DrawRedraws(mark.Recorder);
+            }
+
+            if (visual is { HasPlace: true } marked)
+            {
+                mark ??= _window.Segments.Rent();
                 DrawMark(mark.Recorder, marked, _window.Scope!.Theme);
             }
 
@@ -234,7 +304,9 @@ internal sealed class StatisticsOverlay : SceneOverlay
         _mark?.Release();
         (_segment, _mark) = (segment, mark);
         Version++;
+        _wakes = 0;
         _window.InvalidateOverlay();
+        (_ownTime, _ownBytes) = (_application.TimeProvider.GetElapsedTime(start), GC.GetAllocatedBytesForCurrentThread() - allocated);
     }
 
     /// <summary>Asks the visual at a place all that the panel shows of it.</summary>
@@ -258,6 +330,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
             Padding = padding,
             LaidOutMargin = GetLaidOut(visual.Margin, visual.Parent is { IsRightToLeft: true }),
             LaidOutPadding = GetLaidOut(padding, visual.IsRightToLeft),
+            Reads = GetReads(visual),
         };
 
         InsetsF64 GetLaidOut(InsetsF64 insets, bool isRightToLeft)
@@ -301,6 +374,69 @@ internal sealed class StatisticsOverlay : SceneOverlay
         }
     }
 
+    /// <summary>Gets the values of the app behind all that a visual reads. Its own properties are left out: each visual reads a dozen of them.</summary>
+    private IReadOnlyList<string> GetReads(Visual visual)
+    {
+        if (SnapshotBuilder.IsSecret(visual))
+        {
+            return [];
+        }
+
+        var values = new List<string>();
+        foreach (var run in new SourceReader(_inspector.FindSecrets()).ReadRuns(visual))
+        {
+            foreach (var read in run.Reads)
+            {
+                Add(read);
+            }
+        }
+
+        return [.. values.Distinct()];
+
+        void Add(ValueSource source)
+        {
+            if (source.Sources.IsEmpty && source.Target.IsNone)
+            {
+                values.Add($"{source.Name}{(source.IsSecret ? " is a secret" : source.Value is { } value ? $" = {value}" : "")}");
+            }
+
+            foreach (var next in source.Sources)
+            {
+                Add(next);
+            }
+        }
+    }
+
+    /// <summary>Draws a frame around each group that was recorded, with how many times.</summary>
+    private void DrawRedraws(PictureRecorder recorder)
+    {
+        var theme = _window.Scope!.Theme;
+        foreach (var (root, (count, isNew)) in _redraws)
+        {
+            if (!ReferenceEquals(root.Window, _window))
+            {
+                // It has left. Removing the current entry is allowed.
+                _redraws.Remove(root);
+                continue;
+            }
+
+            var bounds = SnapshotBuilder.GetVisibleBounds(root);
+            if (bounds.Width <= 2 || bounds.Height <= 2)
+            {
+                continue;
+            }
+
+            var color = theme[isNew ? ThemeColor.Caution : ThemeColor.InkSoft];
+            recorder.StrokeRect(bounds.Deflate(1), new Stroke(2), color);
+            var text = _application.Texts.Create(count.ToString(CultureInfo.InvariantCulture), s_style, double.PositiveInfinity, isAtRight: false);
+            var label = RectF64.FromSize(bounds.Left, bounds.Top, text.Width + 6, LineHeight);
+            recorder.FillRect(label, theme[ThemeColor.Float]);
+            recorder.StrokeRect(label.Deflate(.5), new Stroke(1), color);
+            text.Draw(recorder, new PointF64(label.Left + 3, label.Top), theme[ThemeColor.Ink]);
+            _redraws[root] = (count, false);
+        }
+    }
+
     /// <summary>Gets the padding of a visual, whatever its type is.</summary>
     private static InsetsF64 GetPadding(Visual visual)
     {
@@ -332,10 +468,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
     private void Draw(PictureRecorder recorder, MarkedVisual? shown)
     {
         var theme = _window.Scope!.Theme;
-        var style = new ThemeText(10, LineHeight, 450, IsMono: true);
         var room = _window.Size;
         var maxText = room.Width - (2 * (Distance + Padding)) - LabelWidth;
-        var statistics = _log.GetStatistics(_window, s_span);
         var lines = new List<(string Label, TextLayout Text)>();
         if (shown is { } visual)
         {
@@ -344,34 +478,35 @@ internal sealed class StatisticsOverlay : SceneOverlay
             {
                 Add("Place", dropsFirst: false, Text($"{visual.Bounds.Width:0.##} × {visual.Bounds.Height:0.##}"), Text($"at {visual.Bounds.Left:0.##}, {visual.Bounds.Top:0.##}"));
                 Add("Space", dropsFirst: false, Text($"margin {Insets(visual.Margin)}"), Text($"padding {Insets(visual.Padding)}"));
+                if (visual.Reads.Count == 0)
+                {
+                    Add("Reads", dropsFirst: false, "nothing of the app");
+                }
+
+                for (var i = 0; i < Math.Min(visual.Reads.Count, MaxReads); i++)
+                {
+                    var more = i == MaxReads - 1 ? visual.Reads.Count - MaxReads : 0;
+                    Add(i == 0 ? "Reads" : "", dropsFirst: false, more == 0 ? [visual.Reads[i]] : [visual.Reads[i], Text($"{more} more")]);
+                }
             }
         }
 
         var frameLine = lines.Count;
-        if (statistics.Frames > 0)
+        var statistics = default(FrameStatistics);
+        ReadOnlySpan<TimeSpan> bars = [];
+        if (Shows(OverlayContent.Statistics))
         {
-            Add("Frame", dropsFirst: true, $"p50 {Ms(statistics.FrameTime.P50)}", $"p95 {Ms(statistics.FrameTime.P95)}", $"p99 {Ms(statistics.FrameTime.P99)} ms");
+            statistics = _log.GetStatistics(_window, s_span);
+            bars = _times.AsSpan(0, statistics.Frames > 0 ? _log.CopyFrameTimes(_window, s_span, _times) : 0);
+            AddStatistics();
         }
 
-        var bars = _times.AsSpan(0, statistics.Frames > 0 ? _log.CopyFrameTimes(_window, s_span, _times) : 0);
-        if (statistics is { LateFrames: { } late, RefreshInterval: { } interval })
+        _lines = lines;
+        if (lines.Count == 0)
         {
-            Add("Late", dropsFirst: false, Text($"{late} of {statistics.Frames} frames"), $"{Ms(interval)} ms each");
+            _size = default;
+            return;
         }
-
-        if (statistics.LastUpdate is { } update)
-        {
-            Add("Update", dropsFirst: true, $"p50 {Ms(statistics.UpdateTime.P50)}", $"p95 {Ms(statistics.UpdateTime.P95)}", $"p99 {Ms(statistics.UpdateTime.P99)} ms");
-            var groups = update.RecordedGroups + update.ReusedGroups;
-            Add("Last", dropsFirst: false, Text($"{update.Rounds} {(update.Rounds == 1 ? "round" : "rounds")}"), Text($"{update.Measured} measured"), Text($"{update.RecordedGroups} of {groups} recorded"));
-        }
-
-        if (statistics.Frames > 0 && statistics.Scenes > 0)
-        {
-            Add("Memory", dropsFirst: false, Text($"{statistics.AllocatedByUpdates / statistics.Scenes:N0} B an update"), Text($"{statistics.AllocatedByFrames / (statistics.Frames + statistics.HiddenFrames):N0} B a frame"));
-        }
-
-        Add("App", dropsFirst: false, _isAtRest ? "at rest" : "at work", Text($"{statistics.Frames} frames in {s_span.TotalSeconds} s"));
 
         // It leaves a part of a low window to the app. The first lines are the most useful ones, and the state is the last to go.
         var maxHeight = (room.Height * .65) - (2 * Padding);
@@ -390,8 +525,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
         for (var i = 0; i < lines.Count; i++)
         {
             var (label, text) = lines[i];
-            _application.Texts.Create(label, style, double.PositiveInfinity, isAtRight: false).Draw(recorder, new PointF64(Padding, y), theme[ThemeColor.InkSoft]);
-            var isState = i == lines.Count - 1;
+            _application.Texts.Create(label, s_style, double.PositiveInfinity, isAtRight: false).Draw(recorder, new PointF64(Padding, y), theme[ThemeColor.InkSoft]);
+            var isState = i == lines.Count - 1 && Shows(OverlayContent.Statistics);
             text.Draw(recorder, new PointF64(Padding + LabelWidth, y), theme[isState ? (_isAtRest ? ThemeColor.OkInk : ThemeColor.SignalInk) : ThemeColor.Ink]);
             y += LineHeight;
             if (i == frameLine && hasBars)
@@ -401,12 +536,66 @@ internal sealed class StatisticsOverlay : SceneOverlay
             }
         }
 
+        void AddStatistics()
+        {
+            if (statistics.Frames > 0)
+            {
+                Add("Frame", dropsFirst: true, $"p50 {Ms(statistics.FrameTime.P50)}", $"p95 {Ms(statistics.FrameTime.P95)}", $"p99 {Ms(statistics.FrameTime.P99)} ms");
+            }
+
+            if (statistics is { LateFrames: { } late, RefreshInterval: { } interval })
+            {
+                var missed = statistics.MissedFrames is > 0 and { } count ? Text($" · {count} missed") : "";
+                var last = late > 0 && _log.GetLateFrames(_window, s_span) is [.., { } frame] ? $" · {(frame.Step == FrameStep.Draw ? "draw" : "present")} {Ms(frame.Step == FrameStep.Draw ? frame.DrawTime : frame.PresentTime)} ms" : "";
+                Add("Late", dropsFirst: false, Text($"{late} of {statistics.Frames} frames{missed}{last}"), $"{Ms(interval)} ms each");
+            }
+
+            if (statistics.LastInput is { } input)
+            {
+                Add(
+                    "Input", dropsFirst: false, $"{Ms(input.Total)} ms", $"queue {Ms(input.Queue)}", $"app {Ms(input.Handler + input.Update)}", $"wait {Ms(input.Wait)}",
+                    $"draw {Ms(input.Draw + input.Present)}{(input.Display is { } display ? $" · display {Ms(display)}" : "")}");
+            }
+
+            if (statistics.LastUpdate is { } update)
+            {
+                Add("Update", dropsFirst: true, $"p50 {Ms(statistics.UpdateTime.P50)}", $"p95 {Ms(statistics.UpdateTime.P95)}", $"p99 {Ms(statistics.UpdateTime.P99)} ms");
+                var groups = update.RecordedGroups + update.ReusedGroups;
+                Add("Last", dropsFirst: false, Count(update.Rounds, "round"), Text($"{update.Measured} measured"), Text($"{update.RecordedGroups} of {groups} recorded"));
+            }
+
+            if (statistics.Frames > 0 && statistics.Scenes > 0)
+            {
+                var collections = statistics.Collections > 0 ? Text($" · {statistics.Collections} GC in {Ms(statistics.PauseTime)} ms") : "";
+                Add("Memory", dropsFirst: false, Text($"{statistics.AllocatedByUpdates / statistics.Scenes:N0} B an update"), Text($"{statistics.AllocatedByFrames / (statistics.Frames + statistics.HiddenFrames):N0} B a frame{collections}"));
+            }
+
+            if (_isAtRest)
+            {
+                // It looks at each visual, so it is not done while the app works.
+                _tree = _inspector.CountTree();
+            }
+
+            if (_tree is { } tree)
+            {
+                Add("Tree", dropsFirst: false, Count(tree.Visuals, "visual"), Count(tree.Groups, "group"), Count(tree.Runs, "run"));
+            }
+
+            if (Version > 0)
+            {
+                Add("Panel", dropsFirst: false, $"{Ms(_ownTime)} ms", Text($"{_ownBytes / 1024.0:N0} KB for this picture"));
+            }
+
+            var state = !_isAtRest ? "at work" : _wakes == 0 ? "at rest" : Text($"at rest, but woken {_wakes} × by code");
+            Add("App", dropsFirst: false, state, Text($"{statistics.Frames} frames in {s_span.TotalSeconds} s"));
+        }
+
         // What does not fit goes, one part after the other.
         void Add(string label, bool dropsFirst, params ReadOnlySpan<string> parts)
         {
             while (true)
             {
-                var text = _application.Texts.Create(string.Join(" · ", parts), style, double.PositiveInfinity, isAtRight: false);
+                var text = _application.Texts.Create(string.Join(" · ", parts), s_style, double.PositiveInfinity, isAtRight: false);
                 if (text.Width <= maxText || maxText <= 0)
                 {
                     lines.Add((label, text));
@@ -417,7 +606,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
                 {
                     // All characters have the same width.
                     var length = Math.Max(0, (int)(parts[0].Length * maxText / text.Width) - 1);
-                    lines.Add((label, _application.Texts.Create($"{parts[0].AsSpan(0, length)}…", style, double.PositiveInfinity, isAtRight: false)));
+                    lines.Add((label, _application.Texts.Create($"{parts[0].AsSpan(0, length)}…", s_style, double.PositiveInfinity, isAtRight: false)));
                     return;
                 }
 
@@ -467,6 +656,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
         ? insets.Left == insets.Top ? Text($"{insets.Left:0.##}") : Text($"{insets.Left:0.##} {insets.Top:0.##}")
         : Text($"{insets.Left:0.##} {insets.Top:0.##} {insets.Right:0.##} {insets.Bottom:0.##}");
 
+    private static string Count(int count, string name) => Text($"{count:N0} {name}{(count == 1 ? "" : "s")}");
+
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>What the panel tells about the visual under the pointer.</summary>
@@ -485,6 +676,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
         public InsetsF64 LaidOutMargin { get; init; }
 
         public InsetsF64 LaidOutPadding { get; init; }
+
+        public IReadOnlyList<string> Reads { get; init; }
     }
 
     private sealed class PaddingReader : PropertyVisitor

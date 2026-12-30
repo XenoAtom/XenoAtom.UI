@@ -33,13 +33,15 @@ public partial class Window
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 
-    /// <summary>Handles an event of the window system, and tells the log of changes which event it is.</summary>
+    /// <summary>Handles an event of the window system, and tells the logs which event it is.</summary>
     internal void HandleInput(WindowView view, in InputEvent input)
     {
         // A handler can close this window.
         var application = Application!;
         application.Changes?.BeginInput(this, input);
+        Frames?.BeginInput(input.Kind, input.Time);
         Dispatch(view, input);
+        Frames?.EndInput();
         application.Changes?.EndInput();
     }
 

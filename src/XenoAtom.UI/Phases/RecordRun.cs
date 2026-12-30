@@ -257,6 +257,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         _count = 0;
         Record(root, default, _ink);
         _open = null;
+        window.Frames?.EndGroup(root, _count);
         window.Application?.Changes?.Recorded(this, _count);
     }
 

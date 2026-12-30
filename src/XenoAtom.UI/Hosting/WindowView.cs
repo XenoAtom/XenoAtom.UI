@@ -32,6 +32,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private long _shownScene;
     private bool _isFrameOfApp = true;
 
+    // Whether somebody who listens has asked how often the display shows a frame. Another size can come with another display.
+    private bool _hasAskedInterval;
+
     private bool _hasScene;
     private bool _isDrawing;
 
@@ -183,7 +186,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         ui.Post(new UIMessage(this, UIMessageKind.Resized) { Metrics = metrics, MetricsVersion = ++_sentMetrics });
         (_isStale, _isRefused, _hasNews) = (true, false, true);
-        _isFrameOfApp = true;
+        (_isFrameOfApp, _hasAskedInterval) = (true, false);
     }
 
     public void StateChanged(WindowState state)
@@ -214,7 +217,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _isFrameOfApp |= IsMoving;
     }
 
-    public void FrameShown(long frameId, in FrameTiming timing) => FrameWasShown?.Invoke(frameId, timing);
+    public void FrameShown(long frameId, in FrameTiming timing)
+    {
+        FrameWasShown?.Invoke(frameId, timing);
+        if (window.Frames is { } frames && ReferenceEquals(frames.View, this))
+        {
+            frames.Shown(frameId, timing.Time);
+        }
+    }
 
     public void Input(in InputEvent input)
     {
@@ -301,14 +311,22 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
             IsMoving = isMoving;
-            frames?.BeginPresent();
+            var time = _clock.Time;
+            if (frames is not null && !_hasAskedInterval)
+            {
+                // Only the answer to a request tells how often the display shows a frame.
+                _hasAskedInterval = true;
+                RequestFrame();
+            }
+
+            frames?.BeginPresent(_frameId + 1, time, isMoving);
             var result = Present(platformWindow, new WindowFrame
             {
                 Picture = _frame,
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
-                WantsShown = FrameWasShown is not null,
+                WantsShown = FrameWasShown is not null || (frames is not null && (windows.Features & PlatformFeatures.FrameShown) != 0),
                 Parts = GetParts(scene),
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);

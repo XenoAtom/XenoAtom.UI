@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Hosting;
 
@@ -29,6 +30,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private bool _isFrameRequested;
     private bool _isPostponed;
     private bool _hasRun;
+    private WakeReasons _messageReasons;
     private bool _isDone;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
@@ -145,7 +147,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
 
         Try(static loop => loop._hasRun |= loop.RunPosted());
+        var reasons = _hasRun ? WakeReasons.Code : WakeReasons.None;
         RunMessages();
+        reasons |= _messageReasons;
+        _messageReasons = WakeReasons.None;
         _isFrameRequested |= _isPostponed;
         _isPostponed = false;
         for (var round = 0; _isFrameRequested && !_isDone; round++)
@@ -166,6 +171,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         if (_hasRun && !_isDone)
         {
             _hasRun = false;
+            Application!.Frames?.EndTurn(reasons);
             Try(static loop => loop.Application!.EndTurn());
         }
     }
@@ -357,6 +363,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             return;
         }
 
+        _messageReasons |= message.Kind is UIMessageKind.Input or UIMessageKind.TextInput ? WakeReasons.Input : WakeReasons.Window;
         switch (message.Kind)
         {
             case UIMessageKind.Input:

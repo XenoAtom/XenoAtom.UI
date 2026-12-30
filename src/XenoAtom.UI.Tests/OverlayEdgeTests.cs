@@ -22,7 +22,7 @@ public sealed class OverlayEdgeTests
     {
         var failing = new Failing { Width = 50, Height = 50 };
         using var app = Create(failing);
-        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Statistics | OverlayContent.Visual);
         app.Turn();
         var (panel, version) = (CountPictures(app), app.Window.Overlay!.Version);
 
@@ -35,7 +35,7 @@ public sealed class OverlayEdgeTests
         app.Advance(TimeSpan.FromSeconds(1));
         failing.Fails = false;
         Assert.IsTrue(app.IsRunning);
-        Assert.AreEqual((panel, version + 1), (CountPictures(app), app.Window.Overlay.Version), "The panel is there, and no mark.");
+        Assert.AreEqual((panel, version + 2), (CountPictures(app), app.Window.Overlay.Version), "The panel is there, and no mark. The second picture tells that code has run.");
     }
 
     [TestMethod]
@@ -150,7 +150,7 @@ public sealed class OverlayEdgeTests
         using var app = Create(keys);
         app.Inspector.OverlayKey = Key.F12;
         keys.Focus();
-        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.F12, Modifiers = KeyModifiers.Shift });
+        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.F12, Modifiers = KeyModifiers.Control });
         app.Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = Key.F12 });
         CollectionAssert.AreEqual(new[] { "+F12", "-F12" }, keys.Seen);
         Assert.IsFalse(app.Inspector.IsOverlayShown(app.Window));
@@ -212,7 +212,7 @@ public sealed class OverlayEdgeTests
         var bounds = SnapshotBuilder.GetBounds(probe);
         var plain = app.Capture();
         app.MovePointer(bounds.Center);
-        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Statistics | OverlayContent.Visual);
         app.MovePointer(new PointF64(bounds.Center.X + 1, bounds.Center.Y));
         app.Advance(TimeSpan.FromSeconds(1));
         var changes = BitmapComparison.Compare(plain, app.Capture()).Regions.Where(region => region.Top < 60).ToArray();
@@ -224,7 +224,7 @@ public sealed class OverlayEdgeTests
     public void AnotherContent_DoesNotDrawTwice()
     {
         using var app = Create(new Probe(50, 50));
-        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Statistics | OverlayContent.Visual);
         app.Turn();
         var version = app.Window.Overlay!.Version;
         app.MovePointer(new PointF64(10, 10));
@@ -239,7 +239,7 @@ public sealed class OverlayEdgeTests
     {
         var probe = new Probe(50, 50) { Id = new string('w', 150) };
         using var app = Create(probe);
-        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Statistics | OverlayContent.Visual);
         app.MovePointer(new PointF64(10, 10));
         app.Advance(TimeSpan.FromSeconds(1));
         var scene = new Scenes.Scene();
