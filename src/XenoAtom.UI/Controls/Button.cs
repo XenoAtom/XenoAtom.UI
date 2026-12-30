@@ -85,19 +85,8 @@ public sealed partial class Button : Control
     public void Press()
     {
         VerifyAccess();
-
-        // The code can run because of something else that a person has done.
-        var window = Window;
-        var actedAt = window?.PersonActedAt;
-        window?.PersonActedAt = null;
-        try
-        {
-            OnPressed();
-        }
-        finally
-        {
-            window?.PersonActedAt = actedAt;
-        }
+        using var act = ProgramAct.Begin();
+        OnPressed();
     }
 
     /// <inheritdoc/>
@@ -201,6 +190,9 @@ public sealed partial class Button : Control
             Up(isClick: true);
         }
     }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyCanceled() => Cancel(Presser.Key);
 
     /// <inheritdoc/>
     protected internal override void OnFocusLost() => Cancel(Presser.Key);

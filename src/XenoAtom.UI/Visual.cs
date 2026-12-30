@@ -438,6 +438,8 @@ public abstract partial class Visual : DispatcherObject
             {
                 error ??= ExceptionDispatchInfo.Capture(exception);
             }
+
+            window.Application?.Changes?.Attached(this);
         }
     }
 
@@ -466,8 +468,14 @@ public abstract partial class Visual : DispatcherObject
 
     private protected void DetachLayer()
     {
-        Detach();
-        Parent = null;
+        try
+        {
+            Detach();
+        }
+        finally
+        {
+            Parent = null;
+        }
     }
 
     /// <summary>Leaves the window with all that is in this visual. An exception of <see cref="OnDetached"/> comes out when all have left.</summary>

@@ -81,7 +81,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 - **The answer** is always one of the buttons, and comes once.
 - **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it.
 - **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. When no button is safe, the last one counts.
-- **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it when only a person may decide.
+- **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it right after the `await` when only a person may decide: it belongs to the last answer.
 - When the window is small, the content scrolls and the buttons stay.
 
 > [!NOTE]
@@ -101,6 +101,7 @@ The hint comes when the mouse stays for 250 ms. The next one comes at once, so a
 - A screen reader and a tool get its text as the help of the visual.
 - At a visual higher than 80, the hint stands at the pointer.
 - A button with a command has none while the command has neither a `Description` nor keys: the button says all of it.
+- The hint of a secret, such as a password box, is not in the tree that tools read.
 - While the window [watches what a person has seen](window-systems.md), there are no hints. They could cover the question.
 
 ## Toasts

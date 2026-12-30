@@ -143,11 +143,13 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         var wasPointerOff = _isPointerOff;
-        var isTarget = visual.IsPointerTarget;
+        var isPressed = visual.IsPointerTarget;
+        var isTarget = isPressed;
         if (visual.Input is { } input)
         {
             // The window asks for the cursor after a frame, and this run hears of another one.
             isTarget |= input.Cursor is not null | input.IsListening;
+            isPressed |= input.HasPointerHandler;
             _isPointerOff |= !input.IsHitTestVisible;
         }
 
@@ -175,7 +177,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (!_isPointerOff && isTarget && _isCovered is null)
         {
             var bounds = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height);
-            GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), visual.WindowPart, TakesScroll(visual, out var drags))
+            GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), isPressed ? visual.WindowPart : null, TakesScroll(visual, out var drags))
             {
                 Radius = visual.PointerRadius,
                 Drags = drags,

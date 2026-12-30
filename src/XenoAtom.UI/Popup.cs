@@ -77,12 +77,22 @@ public sealed class Popup
             }
 
             Close();
+            if (IsOpen)
+            {
+                // Who has heard that it closes has opened it somewhere else.
+                return;
+            }
         }
 
         Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
         {
             _layer = layer;
-            layer.Closed += _ => Closed?.Invoke(this, EventArgs.Empty);
+            layer.Closed += _ =>
+            {
+                // It knows its window, which this must not keep.
+                _layer = null;
+                Closed?.Invoke(this, EventArgs.Empty);
+            };
         });
         if (TakesKeyboard && IsOpen)
         {
