@@ -194,6 +194,9 @@ public class UIStrings
     /// <summary>Gets the name of the choice between RGB, HSL, HSV and OKLCH.</summary>
     public virtual string ColorModel => "Color model";
 
+    /// <summary>Gets the name of the button that takes a color from the screen, with the pipette of the system.</summary>
+    public virtual string PickColor => "Pick a color from the screen";
+
     /// <summary>Gets what a press on the label of the text of a color does. The other form stands at <c>{0}</c>, such as "RGB".</summary>
     public virtual string ShowColorAs => "Show it as {0}";
 

@@ -26,6 +26,9 @@ namespace XenoAtom.UI.Controls;
 /// The field takes <c>#4BB6FF</c>, <c>4BB6FF</c>, <c>#4BF</c>, <c>#4BB6FF80</c>, <c>rgb(75 182 255)</c>, <c>hsl(…)</c>, <c>hsv(…)</c>, <c>oklch(…)</c> and the names of CSS, also as they come from a
 /// style sheet: <c>color: #4bb6ff;</c>. Ctrl+V, or Cmd+V on a Mac, takes such a text wherever the keyboard is in the panel, and Ctrl+C copies the text of the color.
 /// </para>
+/// <para>
+/// Where the system has a pipette, a button takes a color from anywhere on the screen, see <see cref="Application.ColorSampler"/>.
+/// </para>
 /// </remarks>
 public sealed partial class ColorPanel : Control, IPasteTarget
 {
@@ -35,6 +38,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     // The rows of each model, once somebody has seen them.
     private readonly ColorRows?[] _rows = new ColorRows?[4];
     private readonly ColorField _field;
+    private readonly ColorPipette _pipette;
     private ColorCommands? _commands;
 
     // The place of the color of now as it was set last, and what it is in the other models, with a bit for each one that is known.
@@ -65,6 +69,8 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         AddChild(FormatPart = new Button(new TextBlock(() => TextFormat == ColorTextFormat.Hex ? "Hex" : GetName(ShownModel))));
         FormatPart.OnClicked(_ => ToggleFormat());
         FormatPart.Tooltip(() => string.Format(null, UIStrings.Of(this).ShowColorAs, TextFormat == ColorTextFormat.Hex ? GetName(ShownModel) : "Hex"));
+        _pipette = new ColorPipette(this);
+        AddChild(PipettePart = new If(() => HasPipette, CreatePipette));
         AddChild(Area = new ColorArea(this));
         AddChild(HueStrip = new ColorFader(this).OnValueCommitted(_ => CommitMove()));
         AddChild(BeforePart = new ColorSwatch(this, () => Before, isBefore: true));
@@ -190,6 +196,9 @@ public sealed partial class ColorPanel : Control, IPasteTarget
 
     internal Button FormatPart { get; }
 
+    /// <summary>Gets the button for the pipette. It is empty where the system has none.</summary>
+    internal Visual PipettePart { get; }
+
     internal ColorArea Area { get; }
 
     internal ColorFader HueStrip { get; }
@@ -206,6 +215,10 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     internal TextBlock BlackText { get; }
 
     internal TextBlock WhiteText { get; }
+
+    /// <summary>Gets or sets whether the system has a pipette. It can say so a moment after the panel is there.</summary>
+    [Bindable]
+    internal partial bool HasPipette { get; set; }
 
     // How often somebody has moved something.
     [Bindable]
@@ -399,12 +412,14 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     {
         base.OnAttached();
         GetCommands();
+        _pipette.Look();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
         _commands?.Drop();
+        _pipette.Drop();
         base.OnDetached();
     }
 
@@ -413,6 +428,9 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     private static TextBlock CreateText(TextSource source) => new(source) { Kind = TextKind.BodySmall, Wrapping = TextWrapping.NoWrap, MaxLines = 1, Trimming = TextTrimming.End };
 
     private ColorCommands GetCommands() => _commands ??= new ColorCommands(this, this);
+
+    private Button CreatePipette()
+        => new Button(new Icon(Icons.Eyedropper)).Name(() => UIStrings.Of(this).PickColor).Tooltip(() => UIStrings.Of(this).PickColor).IsEnabled(() => CanChange).Click(_pipette.Pick);
 
     private Visual? CreateModels()
     {

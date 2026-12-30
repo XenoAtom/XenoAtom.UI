@@ -141,6 +141,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public IPlatformTrash? Trash => field ??= SystemTrash.Create();
 
+    // Windows has no call for it.
+    public IPlatformColorSampler? ColorSampler => field ??= OperatingSystem.IsMacOS() ? new MacColorSampler(Requests) : OperatingSystem.IsLinux() ? PortalColorSampler.Create() : null;
+
     /// <summary>Gets what waits for the window thread. It is made for the first one who asks.</summary>
     private WindowThreadRequests Requests
     {

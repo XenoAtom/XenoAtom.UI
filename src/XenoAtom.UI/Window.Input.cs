@@ -263,7 +263,10 @@ public partial class Window
 
         HideTooltip();
         _focused?.OnFocusLost();
-        DismissLayers();
+        if (Application?.ColorRequest is null)
+        {
+            DismissLayers();
+        }
     }
 
     private void DispatchKey(in InputEvent input)
