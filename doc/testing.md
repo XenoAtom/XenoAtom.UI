@@ -100,7 +100,7 @@ Assert.AreEqual("Saved", app.Find(Role.Text).Name);
 
 **A `LiveState<T>`** that was written twice shows its second value with the next frame, so move the clock by one: `app.Advance(TimeSpan.FromMilliseconds(17))`.
 
-**Motion** goes on in `Advance` too. `app.FinishMotion()` moves the clock until everything is at its place. It fails after 10 seconds of the clock, because something that repeats softly never ends:
+**Motion** goes on in `Advance` too. `app.FinishMotion()` moves the clock until everything is at its place. What repeats, such as a progress bar that waits, never ends and does not count. It fails after 10 seconds of the clock, because a function that reads `Clock.Seconds` never ends either:
 
 ```csharp
 app.Find(Role.Button, "Details").Click();

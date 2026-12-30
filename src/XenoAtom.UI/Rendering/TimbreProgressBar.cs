@@ -6,22 +6,18 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws progress as a row of marks that lean as the logo does. The last mark that is on shines. When nobody knows how long it takes, a light runs over them.</summary>
+/// <summary>
+/// Draws progress as a solid piece that lies over a row of marks. All of it leans as the logo does. The front of the piece shines, and is exactly where the work is. When nobody
+/// knows how long it takes, a shorter piece runs over the marks.
+/// </summary>
 public class TimbreProgressBar : ControlRenderer<ProgressBar>
 {
     private const double Height = 8;
     private const double Mark = 3;
     private const double Pitch = 5;
 
-    // The light goes on in so many steps, and a frame is only drawn for a step. A quarter of the marks are on.
-    private const int Steps = 24;
-    private const int LitSteps = 6;
-
     /// <summary>Gets the renderer.</summary>
     public static TimbreProgressBar Default { get; } = new();
-
-    /// <summary>Gets how long a light takes from one end to the other: three beats.</summary>
-    private static Motion Way => new(3 * Motion.Quarter.Duration);
 
     /// <inheritdoc/>
     public override SizeHints Measure(ProgressBar control, MeasureContext context)
@@ -31,80 +27,87 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
     public override void Render(ProgressBar control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var count = GetCount(context.Bounds.Width);
-        if (control.Done is { } done)
+        var lean = LeaningMarks.GetLean(Height);
+        var track = RectF64.FromSize(0, Visual.Round((context.Bounds.Height - Height) / 2, control.Window!.Scale), context.Bounds.Width - lean, Height);
+        if (!(track.Width > 0))
         {
-            // Not empty when it has begun, and not full before it is done.
-            var lit = done is 0 or 1 ? (int)done * count : Math.Clamp((int)Math.Round(done * count), Math.Min(1, count - 1), count - 1);
-            DrawMarks(control, context, 0, lit, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
-            DrawMarks(control, context, lit, count, ThemeColor.Rest);
-            if (lit > 0 && !control.IsFailed)
-            {
-                DrawLight(control, context, lit - 1);
-            }
-
             return;
         }
 
-        DrawMarks(control, context, 0, count, ThemeColor.Rest);
-        if (control.IsFailed)
+        DrawMarks(control, context, track);
+        var (length, color) = (track.Width, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
+        if (control.Done is > 0 && !control.IsFailed)
         {
-            DrawMarks(control, context, 0, count, ThemeColor.Fault);
-        }
-        else if (control.Window!.Application!.TracksReducedMotion)
-        {
-            // All marks would look as if it was done.
-            DrawMarks(control, context, count * 2 / 5, count - (count * 2 / 5), ThemeColor.Signal);
-        }
-        else
-        {
-            const double Way = Steps + LitSteps;
-            for (var step = 0; step < Steps; step++)
+            using (ProgressShape.Follow(control, context, ProgressShape.Light, control.Done.Value, length, Mark))
             {
-                var (first, last) = (step * count / Steps, (step + 1) * count / Steps);
-                if (first < last)
+                DrawLight(control, context, track);
+            }
+        }
+
+        var opening = control.IsRightToLeft ? RectF64.FromSize(lean, track.Top, length, Height) : track;
+        using (context.Clipping(opening, control.IsRightToLeft ? -lean : lean))
+        {
+            if (control.Done is { } done)
+            {
+                using (ProgressShape.Follow(control, context, ProgressShape.Piece, done, length, Mark))
                 {
-                    using (context.Pulsing(Pulse.Step(TimbreProgressBar.Way, step / Way, (step + LitSteps) / Way, low: 0)))
-                    {
-                        DrawMarks(control, context, first, last, ThemeColor.Signal);
-                    }
+                    DrawPiece(control, context, new RectF64(ProgressShape.Start, track.Top, length, track.Bottom), color);
+                }
+            }
+            else if (control.IsFailed)
+            {
+                DrawPiece(control, context, track, color);
+            }
+            else
+            {
+                var piece = RectF64.FromSize(0, track.Top, length / 4, Height);
+                using (ProgressShape.Run(control, context, length, piece.Width))
+                {
+                    DrawPiece(control, context, piece, color);
                 }
             }
         }
     }
 
-    /// <summary>Draws some of the marks.</summary>
+    /// <summary>Draws the marks of what is left, on the whole track. They fill it from end to end.</summary>
     /// <param name="control">The progress bar.</param>
     /// <param name="context">What it draws with.</param>
-    /// <param name="first">The first mark, from 0.</param>
-    /// <param name="end">The one after the last mark.</param>
-    /// <param name="color">The color.</param>
-    protected virtual void DrawMarks(ProgressBar control, DrawContext context, int first, int end, ThemeColor color)
+    /// <param name="track">The place of the lower edge, from the start of the line of text, with its height.</param>
+    protected virtual void DrawMarks(ProgressBar control, DrawContext context, RectF64 track)
     {
         ArgumentNullException.ThrowIfNull(control);
-        for (var i = first; i < end; i++)
+        var mark = Math.Min(Mark, track.Width);
+        var gaps = Math.Round((track.Width - mark) / Pitch);
+        for (var i = 0; i <= gaps; i++)
         {
-            LeaningMarks.Fill(context, GetPlace(context, i), control.IsRightToLeft, color);
+            var left = track.Left + (gaps == 0 ? 0 : i * (track.Width - mark) / gaps);
+            LeaningMarks.Fill(context, RectF64.FromSize(left, track.Top, mark, track.Height), control.IsRightToLeft, ThemeColor.Rest);
         }
     }
 
-    /// <summary>Draws the light around the last mark that is on.</summary>
+    /// <summary>Draws the solid piece. It moves, and only what is on the track is seen of it.</summary>
     /// <param name="control">The progress bar.</param>
     /// <param name="context">What it draws with.</param>
-    /// <param name="mark">The mark, from 0.</param>
-    protected virtual void DrawLight(ProgressBar control, DrawContext context, int mark)
+    /// <param name="place">The place of its lower edge, from the start of the line of text, with its height.</param>
+    /// <param name="color">The color.</param>
+    protected virtual void DrawPiece(ProgressBar control, DrawContext context, RectF64 place, ThemeColor color)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var place = GetPlace(context, mark);
-        var center = place.Center.X + (LeaningMarks.GetLean(Height) / 2);
-        center = control.IsRightToLeft ? context.Bounds.Right - center : center;
-        context.Shadow(RectF64.FromSize(center - 2, place.Top, 4, Height), 2, new Shadow { Color = context.GetColor(ThemeColor.GlowSignal), Blur = 10 });
+
+        // It is higher than the track, and its sides go on in the same line. So the track alone decides about the upper and the lower edge.
+        var more = LeaningMarks.GetLean(1);
+        LeaningMarks.Fill(context, new RectF64(place.Left - more, place.Top - 1, place.Right - more, place.Bottom + 1), control.IsRightToLeft, color);
     }
 
-    /// <summary>Gets how many marks a bar has.</summary>
-    /// <param name="width">The width of the bar.</param>
-    /// <returns>The number of marks.</returns>
-    protected static int GetCount(double width) => Math.Max(1, (int)((width - LeaningMarks.GetLean(Height) + Pitch - Mark) / Pitch));
-
-    private static RectF64 GetPlace(DrawContext context, int mark) => RectF64.FromSize(mark * Pitch, (context.Bounds.Height - Height) / 2, Mark, Height);
+    /// <summary>Draws the light around the front of the piece. It moves with it.</summary>
+    /// <param name="control">The progress bar.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the lower edge of the piece, from the start of the line of text, with its height.</param>
+    protected virtual void DrawLight(ProgressBar control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var center = place.Right + ((LeaningMarks.GetLean(place.Height) - Mark) / 2);
+        center = control.IsRightToLeft ? context.Bounds.Right - center : center;
+        context.Shadow(RectF64.FromSize(center - 2, place.Top, 4, place.Height), 2, new Shadow { Color = context.GetColor(ThemeColor.GlowSignal), Blur = 10 });
+    }
 }

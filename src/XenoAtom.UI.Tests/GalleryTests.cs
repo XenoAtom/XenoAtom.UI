@@ -56,6 +56,12 @@ public sealed class GalleryTests
             Visual Tile(Theme theme) => new Plate(CreateContent(page, shelf)) { Width = 430 }.Use(theme);
         });
         app.FinishMotion();
+        if (name == "Progress bar")
+        {
+            // When the clock begins, the piece of a bar that waits has not come in yet.
+            app.Advance(TimeSpan.FromMilliseconds(700));
+        }
+
         app.Capture(new CaptureOptions { ShowSecrets = true }).Verify(name.Replace(" ", "", StringComparison.Ordinal));
     }
 

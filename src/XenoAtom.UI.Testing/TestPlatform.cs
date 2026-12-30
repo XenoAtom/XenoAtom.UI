@@ -94,9 +94,21 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         }
     }
 
-    /// <summary>Gets whether a window of the application, or a popup of it, has asked for a frame that comes later.</summary>
+    /// <summary>Gets whether something moves in a window of the application, or in a popup of it, and will arrive. What repeats does not count.</summary>
     public bool IsMoving(Window window)
-        => _windows.Exists(screen => screen.Window == window && screen.FrameDue is not null) || _popups.Exists(screen => screen.Window == window && screen.FrameDue is not null);
+        => _windows.Exists(screen => screen.Window == window && screen.IsMoving) || _popups.Exists(screen => screen.Window == window && screen.IsMoving);
+
+    /// <summary>Gets whether something moves in any window, and will arrive.</summary>
+    public bool IsAnythingMoving
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _windows.Exists(static screen => screen.IsMoving) || _popups.Exists(static screen => screen.IsMoving);
+            }
+        }
+    }
 
     /// <summary>Gets the picture of the pointer in the window that has it.</summary>
     public CursorShape Cursor => _pointerWindow?.Cursor ?? CursorShape.Default;
@@ -386,6 +398,9 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
                 }
             }
         }
+
+        /// <summary>Gets whether the window has asked for a frame, and not only for what repeats.</summary>
+        public bool IsMoving => FrameDue is not null && sink is not WindowView { OnlyRepeats: true };
 
         public int FrameCount { get; private set; }
 

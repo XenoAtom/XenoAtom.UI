@@ -263,13 +263,90 @@ public readonly ref struct DrawContext
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
     public PartScope Moving(int part, PointF64 offset, Motion motion)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(part, 1);
-        if (!double.IsFinite(offset.X) || !double.IsFinite(offset.Y))
+        VerifyPart(part, offset);
+        _run.BeginPart(_visual, part, offset, motion, isEven: false);
+        return new PartScope(_run);
+    }
+
+    /// <summary>
+    /// Lets what is drawn until the end of the <c>using</c> follow a value that the machine tells in steps, such as the front of a progress bar. It goes evenly from one step to the
+    /// next, and takes only as long as the steps are apart. So it does not lag behind a value that comes often.
+    /// </summary>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving"/> has it.</param>
+    /// <param name="offset">How far to move what is drawn, now.</param>
+    /// <param name="longest">The longest time for a step. <see cref="Motion.Bounce"/> does not count.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <code>
+    /// using (context.Following(Needle, new PointF64(control.Value * 100, 0), Motion.Eighth))
+    /// {
+    ///     context.Fill(RectF64.FromSize(0, 0, 2, 16), ThemeColor.Signal);
+    /// }
+    /// </code>
+    /// What answers the hand of the user is a <see cref="Moving"/>. Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, or <paramref name="offset"/> is not finite.</exception>
+    public PartScope Following(int part, PointF64 offset, Motion longest)
+    {
+        VerifyPart(part, offset);
+        _run.BeginPart(_visual, part, offset, longest, isEven: true);
+        return new PartScope(_run);
+    }
+
+    /// <summary>
+    /// Lets what is drawn until the end of the <c>using</c> go the same way again and again, always with the same speed, also while the application is busy: a piece
+    /// that runs through a bar.
+    /// </summary>
+    /// <param name="from">How far to move what is drawn, at the start of the way.</param>
+    /// <param name="to">How far to move it at the end. From there it is at the start again, so both are places where nobody sees it, such as beside a <see cref="Clipping(RectF64)"/>.</param>
+    /// <param name="period">How long the way takes. All with the same time are in step.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// It costs a frame for each refresh of the display while somebody can see it, so a <see cref="Pulse"/> with steps is better for something small. When the user wants less
+    /// motion, it stands still in the middle of its way.
+    /// <code>
+    /// using (context.Clipping(context.Bounds))
+    /// using (context.Looping(new PointF64(-40, 0), new PointF64(context.Bounds.Width, 0), Motion.Quarter))
+    /// {
+    ///     context.Fill(RectF64.FromSize(0, 0, 40, 4), ThemeColor.Signal);
+    /// }
+    /// </code>
+    /// Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">A place is not finite, or <paramref name="period"/> takes no time.</exception>
+    public PartScope Looping(PointF64 from, PointF64 to, Motion period)
+    {
+        VerifyPlace(from, nameof(from));
+        VerifyPlace(to, nameof(to));
+        if (period.Duration <= TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(offset), offset, "The place is not finite.");
+            throw new ArgumentOutOfRangeException(nameof(period), period, "A period takes some time.");
         }
 
-        _run.BeginPart(_visual, part, offset, motion);
+        _run.BeginLoop(_visual, from, to, period);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it.</summary>
+    /// <param name="rect">What is seen.</param>
+    /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>
+    /// <remarks>A clip of the <see cref="Recorder"/> costs less, and is enough for what does not move.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rect"/> is not finite.</exception>
+    public PartScope Clipping(RectF64 rect) => Clipping(rect, lean: 0);
+
+    /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it, with sides that lean.</summary>
+    /// <param name="rect">What is seen. Its lower edge stays where it is.</param>
+    /// <param name="lean">How far the upper edge is to the right of the lower one, or less than 0 for the left.</param>
+    /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rect"/> or <paramref name="lean"/> is not finite.</exception>
+    public PartScope Clipping(RectF64 rect, double lean)
+    {
+        VerifyPlace(rect.TopLeft, nameof(rect));
+        VerifyPlace(new PointF64(rect.Right, rect.Bottom), nameof(rect));
+        VerifyPlace(new PointF64(lean, 0), nameof(lean));
+
+        // Without a height nothing is seen, and nothing can lean.
+        _run.BeginOpening(_visual, Move(rect), rect.Height > 0 ? lean : 0);
         return new PartScope(_run);
     }
 
@@ -320,6 +397,20 @@ public readonly ref struct DrawContext
     {
         ArgumentNullException.ThrowIfNull(get);
         return _visual.Scope!.GetStyle(get);
+    }
+
+    private static void VerifyPart(int part, PointF64 offset)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(part, 1);
+        VerifyPlace(offset, nameof(offset));
+    }
+
+    private static void VerifyPlace(PointF64 place, string name)
+    {
+        if (!double.IsFinite(place.X) || !double.IsFinite(place.Y))
+        {
+            throw new ArgumentOutOfRangeException(name, place, "The place is not finite.");
+        }
     }
 
     private void DrawLayers(RectF64 rect, double radius, ReadOnlySpan<Shadow> layers, bool isInner)

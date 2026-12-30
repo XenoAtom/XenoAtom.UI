@@ -297,7 +297,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     /// <summary>Moves the clock of the application until everything that moves or fades has arrived. When nothing moves, the clock stands still.</summary>
     /// <remarks>
-    /// Timers that are due until then run too. A <see cref="Pulse"/> that blinks never ends, and does not count. Use <see cref="Advance"/> to look at something on
+    /// Timers that are due until then run too. What repeats, such as a <see cref="Pulse"/> or a progress bar that waits, never ends and does not count. Use <see cref="Advance"/> to look at something on
     /// its way.
     /// </remarks>
     /// <exception cref="TestFailedException">Something still moves after 10 seconds.</exception>
@@ -305,11 +305,11 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         Turn();
         var end = _clock.Now + s_longestMotion;
-        while (IsRunning && _platform.NextFrame is { } next)
+        while (IsRunning && _platform.IsAnythingMoving && _platform.NextFrame is { } next)
         {
             if (next > end)
             {
-                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"Something still moves after {s_longestMotion.TotalSeconds} seconds. Does a function read {nameof(Clock)}.{nameof(Clock.Seconds)}, or is there a {nameof(Pulse)}.{nameof(Pulse.Breathe)}? They never end. Use {nameof(Advance)} for them."));
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"Something still moves after {s_longestMotion.TotalSeconds} seconds. Does a function read {nameof(Clock)}.{nameof(Clock.Seconds)}? It never ends. Use {nameof(Advance)} for it."));
             }
 
             Advance(next - _clock.Now);

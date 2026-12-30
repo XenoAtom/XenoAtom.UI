@@ -23,6 +23,8 @@ internal sealed class Scene
     private UnsafeList<SceneGroup> _groups = new();
     private UnsafeList<SceneCurve> _curves = new();
     private UnsafeList<(Pulse Pulse, double Tempo)> _pulses = new();
+    private UnsafeList<SceneLoop> _loops = new();
+    private UnsafeList<SceneOpening> _openings = new();
     private UnsafeList<SceneScroll> _scrolls = new();
 
     // The groups for one frame, and for the last one that the user has seen.
@@ -69,14 +71,14 @@ internal sealed class Scene
     /// </summary>
     public HashSet<int>? AroundSecrets { get; set; }
 
-    /// <summary>Gets or sets whether what blinks or breathes is as bright as it gets. Only a copy for a comparison of two pictures has it.</summary>
+    /// <summary>Gets or sets whether what blinks or breathes is as bright as it gets, and what goes the same way again and again is in the middle of it. Only a copy for a comparison of two pictures has it.</summary>
     public bool RestsPulses { get; set; }
 
     /// <summary>Gets or sets whether something of a secret can be seen in this scene. Only a test asks, and otherwise nobody sets it.</summary>
     public bool HasSecret { get; set; }
 
     /// <summary>
-    /// Gets when a pulse changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
+    /// Gets when a pulse or a loop changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
     /// </summary>
     public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
 
@@ -101,6 +103,8 @@ internal sealed class Scene
         _groups.Clear();
         _curves.Clear();
         _pulses.Clear();
+        _loops.Clear();
+        _openings.Clear();
         _scrolls.Clear();
         _places.Clear();
         _shownPlaces.Clear();
@@ -147,6 +151,16 @@ internal sealed class Scene
         foreach (ref readonly var pulse in other._pulses.AsSpan())
         {
             _pulses.Add(pulse);
+        }
+
+        foreach (ref readonly var loop in other._loops.AsSpan())
+        {
+            _loops.Add(loop);
+        }
+
+        foreach (ref readonly var opening in other._openings.AsSpan())
+        {
+            _openings.Add(opening);
         }
 
         foreach (ref readonly var scroll in other._scrolls.AsSpan())
@@ -201,6 +215,20 @@ internal sealed class Scene
     {
         _pulses.Add((pulse, tempo));
         _groups.UnsafeGetRefAt(_groups.Count - 1).Pulse = _pulses.Count;
+    }
+
+    /// <summary>Lets the group that has just begun go a way again and again.</summary>
+    public void AddLoop(in SceneLoop loop)
+    {
+        _loops.Add(loop);
+        _groups.UnsafeGetRefAt(_groups.Count - 1).Loop = _loops.Count;
+    }
+
+    /// <summary>Lets the group that has just begun be seen only through an opening that leans.</summary>
+    public void AddOpening(in SceneOpening opening)
+    {
+        _openings.Add(opening);
+        _groups.UnsafeGetRefAt(_groups.Count - 1).Opening = _openings.Count;
     }
 
     /// <summary>Says how something scrolls.</summary>
@@ -274,11 +302,23 @@ internal sealed class Scene
                 NextGroup = nested.NextGroup - firstGroup + parent + 1,
                 FirstCurve = _curves.Count,
                 Pulse = nested.Pulse == 0 ? 0 : _pulses.Count + 1,
+                Loop = nested.Loop == 0 ? 0 : _loops.Count + 1,
+                Opening = nested.Opening == 0 ? 0 : _openings.Count + 1,
                 Scroll = nested.Scroll == 0 ? 0 : AddScroll(other._scrolls.AsSpan()[nested.Scroll - 1]),
             });
             if (nested.Pulse != 0)
             {
                 _pulses.Add(other._pulses.AsSpan()[nested.Pulse - 1]);
+            }
+
+            if (nested.Loop != 0)
+            {
+                _loops.Add(other._loops.AsSpan()[nested.Loop - 1]);
+            }
+
+            if (nested.Opening != 0)
+            {
+                _openings.Add(other._openings.AsSpan()[nested.Opening - 1]);
             }
 
             for (var i = 0; i < BitOperations.PopCount((uint)nested.Moving); i++)
@@ -552,6 +592,11 @@ internal sealed class Scene
                 opacity *= pulse.GetValue(clock.Time, tempo).Opacity;
             }
 
+            if (group.Loop != 0 && !RestsPulses)
+            {
+                offset = _loops.AsSpan()[group.Loop - 1].GetOffset(clock.Time);
+            }
+
             isMoving |= moves;
             if (group.Scroll != 0)
             {
@@ -586,7 +631,7 @@ internal sealed class Scene
             _places.Add(place);
         }
 
-        if (_pulses.Count > 0)
+        if (_pulses.Count > 0 || _loops.Count > 0)
         {
             FindNextPulse(clock.Time);
         }
@@ -616,13 +661,26 @@ internal sealed class Scene
         }
     }
 
-    /// <summary>Finds when the next pulse changes that the user can see. One that is scrolled away wakes nobody, and a scroll that brings it back draws anyway.</summary>
+    /// <summary>Finds when the next pulse or loop changes that the user can see. One that is scrolled away wakes nobody, and a scroll that brings it back draws anyway.</summary>
     private void FindNextPulse(TimeSpan time)
     {
-        foreach (ref readonly var group in _groups.AsSpan())
+        var groups = _groups.AsSpan();
+        for (var i = 0; i < groups.Length; i++)
         {
+            ref readonly var group = ref groups[i];
+
             // It can be dark itself now, so only what is around it says whether it is seen.
-            if (group.Pulse == 0 || (group.Parent >= 0 && !_places.AsSpan()[group.Parent].IsVisible))
+            if ((group.Pulse == 0 && group.Loop == 0) || (group.Parent >= 0 && !_places.AsSpan()[group.Parent].IsVisible))
+            {
+                continue;
+            }
+
+            if (group.Loop != 0 && time < NextPulse && IsWayInView(group, _places.AsSpan()[i].Clip, time))
+            {
+                NextPulse = time;
+            }
+
+            if (group.Pulse == 0)
             {
                 continue;
             }
@@ -641,6 +699,30 @@ internal sealed class Scene
         foreach (ref readonly var node in _nodes.AsSpan()[group.Start..group.End])
         {
             if (Touches(node, _places.AsSpan()[node.Group], out _, out _))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets whether something of a group that goes the same way again and again can be seen anywhere on this way. It can be out of sight now, and it has to come back.
+    /// </summary>
+    private bool IsWayInView(in SceneGroup group, RectF64 visible, TimeSpan time)
+    {
+        var loop = _loops.AsSpan()[group.Loop - 1];
+        var (from, now) = (loop.From, loop.GetOffset(time));
+        var scale = group.Parent < 0 ? 1 : _places.AsSpan()[group.Parent].Scale;
+        var (left, top) = (scale * (from.X - now.X), scale * (from.Y - now.Y));
+        var (right, bottom) = (left + (scale * loop.Way.X), top + (scale * loop.Way.Y));
+        foreach (ref readonly var node in _nodes.AsSpan()[group.Start..group.End])
+        {
+            var bounds = _places.AsSpan()[node.Group].Transform(node.Bounds);
+            if (node.Bounds is { Width: > 0, Height: > 0 }
+                && bounds.Left + Math.Min(left, right) < visible.Right && bounds.Right + Math.Max(left, right) > visible.Left
+                && bounds.Top + Math.Min(top, bottom) < visible.Bottom && bounds.Bottom + Math.Max(top, bottom) > visible.Top)
             {
                 return true;
             }
@@ -677,12 +759,12 @@ internal sealed class Scene
                 {
                     using (recorder.Layer(groupPlace.Opacity))
                     {
-                        Draw(recorder, group.Start, group.End, groupPlace, ref next);
+                        DrawContent(recorder, group, groupPlace, ref next);
                     }
                 }
                 else if (groupPlace.IsVisible)
                 {
-                    Draw(recorder, group.Start, group.End, groupPlace, ref next);
+                    DrawContent(recorder, group, groupPlace, ref next);
                 }
 
                 (i, next) = (group.End, group.NextGroup);
@@ -694,6 +776,29 @@ internal sealed class Scene
         }
     }
 
+    private void DrawContent(PictureRecorder recorder, in SceneGroup group, in ScenePlace place, ref int next)
+    {
+        if (group.Opening == 0)
+        {
+            Draw(recorder, group.Start, group.End, place, ref next);
+            return;
+        }
+
+        ref readonly var opening = ref _openings.AsSpan()[group.Opening - 1];
+        using (recorder.Clip(opening.Rect, opening.GetMatrix() * GetMatrix(place, default)))
+        {
+            Draw(recorder, group.Start, group.End, place, ref next);
+        }
+    }
+
+    private static Matrix3x2F64 GetMatrix(in ScenePlace place, PointF64 position)
+    {
+        var offset = place.Transform(position);
+        return place.Scale == 1
+            ? Matrix3x2F64.CreateTranslation(offset.X, offset.Y)
+            : Matrix3x2F64.CreateScale(place.Scale) * Matrix3x2F64.CreateTranslation(offset.X, offset.Y);
+    }
+
     private static void Draw(PictureRecorder recorder, in SceneNode node, in ScenePlace place)
     {
         if (!Touches(node, place, out var bounds, out var visible))
@@ -701,10 +806,7 @@ internal sealed class Scene
             return;
         }
 
-        var offset = place.Transform(node.Offset);
-        var matrix = place.Scale == 1
-            ? Matrix3x2F64.CreateTranslation(offset.X, offset.Y)
-            : Matrix3x2F64.CreateScale(place.Scale) * Matrix3x2F64.CreateTranslation(offset.X, offset.Y);
+        var matrix = GetMatrix(place, node.Offset);
         if ((place.IsClipped || node.Clip is not null) && !visible.Contains(bounds))
         {
             using (recorder.Clip(visible))

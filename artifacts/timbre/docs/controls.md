@@ -15,6 +15,7 @@
 | Off | Flat: no light, a hairline, `ink-off` |
 | Error | A red line, an icon and a sentence |
 | Busy | Ember. A key that waits shows a spinner and cannot be pressed again |
+| Progress | A solid piece in ember over marks. Its front is exactly where the work is |
 
 ## Which one?
 

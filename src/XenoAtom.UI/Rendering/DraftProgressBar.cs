@@ -10,6 +10,7 @@ namespace XenoAtom.UI.Rendering;
 public class DraftProgressBar : ControlRenderer<ProgressBar>
 {
     private const double Height = 8;
+    private const double Line = 3;
     private const int Parts = 10;
 
     /// <summary>Gets the renderer.</summary>
@@ -22,47 +23,47 @@ public class DraftProgressBar : ControlRenderer<ProgressBar>
     public override void Render(ProgressBar control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var width = context.Bounds.Width;
-        DrawPart(control, context, 0, 1, 1, ThemeColor.Line);
-        var top = GetTop(context);
-        for (var i = 0; i <= Parts; i++)
+
+        // In a place that is higher, it is in the middle.
+        var (width, top) = (context.Bounds.Width, Math.Floor((context.Bounds.Height - Height) / 2));
+        if (!(width > 0))
         {
-            var place = i * (width - 1) / Parts;
-            context.Fill(RectF64.FromSize(place, top, 1, Height), ThemeColor.Line);
+            return;
         }
 
-        if (control.Done is { } done)
+        context.Fill(RectF64.FromSize(0, top + ((Height - 1) / 2), width, 1), ThemeColor.Line);
+        for (var i = 0; i <= Parts; i++)
         {
-            DrawPart(control, context, 0, done, 3, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
+            context.Fill(RectF64.FromSize(i * (width - 1) / Parts, top, 1, Height), ThemeColor.Line);
         }
-        else if (control.IsFailed)
+
+        using (context.Clipping(RectF64.FromSize(0, top, width, Height)))
         {
-            DrawPart(control, context, 0, 1, 3, ThemeColor.Fault);
-        }
-        else if (control.Window!.Application!.TracksReducedMotion)
-        {
-            DrawPart(control, context, .4, .6, 3, ThemeColor.Signal);
-        }
-        else
-        {
-            for (var i = 0; i < Parts; i++)
+            if (control.Done is { } done)
             {
-                using (context.Pulsing(Pulse.Step(Motion.Quarter, i / (double)Parts, (i + 1) / (double)Parts, low: 0)))
+                using (ProgressShape.Follow(control, context, ProgressShape.Piece, done, width, Line))
                 {
-                    DrawPart(control, context, i / (double)Parts, (i + 1) / (double)Parts, 3, ThemeColor.Signal);
+                    DrawPiece(control, context, top, ProgressShape.Start, width);
+                }
+            }
+            else if (control.IsFailed)
+            {
+                DrawPiece(control, context, top, 0, width);
+            }
+            else
+            {
+                using (ProgressShape.Run(control, context, width, width / 4))
+                {
+                    DrawPiece(control, context, top, 0, width / 4);
                 }
             }
         }
     }
 
-    private static void DrawPart(ProgressBar control, DrawContext context, double from, double to, double height, ThemeColor color)
+    private static void DrawPiece(ProgressBar control, DrawContext context, double top, double start, double end)
     {
-        var width = context.Bounds.Width;
-        var (left, right) = control.IsRightToLeft ? (1 - to, 1 - from) : (from, to);
-        var top = GetTop(context) + ((Height - height) / 2);
-        context.Fill(new RectF64(left * width, top, right * width, top + height), color);
+        var left = control.IsRightToLeft ? context.Bounds.Right - end : start;
+        var place = RectF64.FromSize(left, top + ((Height - Line) / 2), end - start, Line);
+        context.Fill(place, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
     }
-
-    // In a place that is higher, it is in the middle.
-    private static double GetTop(DrawContext context) => Math.Floor((context.Bounds.Height - Height) / 2);
 }
