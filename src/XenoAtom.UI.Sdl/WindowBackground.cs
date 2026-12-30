@@ -18,7 +18,7 @@ internal abstract class WindowBackground : IDisposable
     {
         "windows" when OperatingSystem.IsWindows() => new WindowsBackground(window),
         "cocoa" when OperatingSystem.IsMacOS() => new MacBackground(window),
-        "x11" => new X11Background(window),
+        "x11" when OperatingSystem.IsLinux() => new X11Background(window),
         _ => null,
     };
 

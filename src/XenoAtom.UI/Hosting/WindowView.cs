@@ -741,7 +741,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void DrawNow()
     {
-        if (_isDrawing || _platformWindow is null)
+        if (_isDrawing || _isHidden || _platformWindow is null)
         {
             return;
         }
@@ -764,6 +764,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         // The system waits for this frame, so it is worth a try also when there was no image before.
         _waitsForFrame = false;
         Draw(isUrgent: true);
+        if (_isSecondTry)
+        {
+            // The next turn of the loop, which would try it again, comes only when the user releases the edge.
+            Draw(isUrgent: true);
+        }
     }
 
     public IDisposable Read(Action<SemanticUpdate> reader)
@@ -821,9 +826,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
-        // It can be time for this frame before the display has told it.
+        // It can be time for this frame before the display has told it. An urgent one has had its wait, for the new size.
         ReleaseMove();
-        if (_awaitsAnswer && windows.SingleThreadLoop is null)
+        if (_awaitsAnswer && !isUrgent && windows.SingleThreadLoop is null)
         {
             WaitForAnswer();
             TakeScene();

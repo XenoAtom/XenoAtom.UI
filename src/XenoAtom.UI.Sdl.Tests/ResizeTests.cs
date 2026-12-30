@@ -88,6 +88,35 @@ public sealed class ResizeTests
         Assert.IsTrue(waits.TrueForAll(static wait => wait.Window == wait.Picture));
     }
 
+    [TestMethod]
+    [Timeout(30_000)]
+    public void ASizeWithoutANewPicture_IsNotWaitedFor()
+    {
+        using var model = new ResizeModel(drawsInEvents: true);
+        var waits = model.CountWaits();
+        model.Resize(210);
+        Assert.HasCount(1, waits);
+        model.IsBusy = true;
+        model.Resize(220);
+        model.Resize(210);
+        Assert.HasCount(1, waits, "The picture of this size is an old one.");
+        model.IsBusy = false;
+        model.Resize(230);
+        Assert.HasCount(2, waits);
+    }
+
+    /// <summary>The user pulls nothing here, so nobody waits, and the frame comes as each other one.</summary>
+    [TestMethod]
+    [Timeout(30_000)]
+    public void ALimitThatMakesTheWindowLarger_DrawsNothingInItsEvent()
+    {
+        using var model = new ResizeModel(drawsInEvents: true);
+        var waits = model.CountWaits();
+        model.SetMinWidth(300);
+        Assert.IsEmpty(waits);
+        Assert.AreEqual(300, model.Width);
+    }
+
     /// <summary>With X11 the sizes wait in the queue of SDL, and only the last one is worth a frame.</summary>
     [TestMethod]
     [Timeout(30_000)]
@@ -150,18 +179,16 @@ public sealed class ResizeTests
         private readonly SdlFrameTests.ManualTime _time = new();
         private readonly ApplicationRunner _runner;
         private readonly ModelPlatform _platform;
+        private readonly Window _window;
 
         public ResizeModel(bool drawsInEvents)
         {
             SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
             _platform = new ModelPlatform(new SdlPlatform(new Surfaces(this), static _ => null));
-            _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _time }, () => new Window("Test") { Width = 200, Height = 100, Content = new Slow(this) });
-            for (var i = 0; i < 20; i++)
-            {
-                _runner.Turn();
-                _time.Advance(TimeSpan.FromMilliseconds(20));
-            }
-
+            Window? window = null;
+            _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _time }, () => window = new Window("Test") { Width = 200, Height = 100, Content = new Slow(this) });
+            RunFrames();
+            _window = window!;
             _platform.Inner.DrawsInEvents = drawsInEvents;
         }
 
@@ -169,11 +196,23 @@ public sealed class ResizeTests
 
         public int Frames { get; private set; }
 
+        public int Width => _platform.Window.Metrics!.Value.Pixels.Width;
+
         private int ShownWidth { get; set; }
+
+        /// <summary>Gets or sets whether the driver has no image for a frame.</summary>
+        public bool IsBusy { get; set; }
 
         private TimeSpan Now => ApplicationInfo.GetTime(_time);
 
         public void Resize(int width) => Assert.IsTrue(SDL.SetWindowSize(_platform.Window.NativeWindow, width, 100));
+
+        /// <summary>The application changes its limit.</summary>
+        public void SetMinWidth(double width)
+        {
+            _window.MinSize = new SizeF64(width, 100);
+            RunFrames();
+        }
 
         /// <summary>Gets a list with the width of the window and the one of its picture, for each time that the platform waits for the screen.</summary>
         public List<(int Window, int Picture)> CountWaits()
@@ -233,6 +272,15 @@ public sealed class ResizeTests
             SDL.ResetHint(SDL.Hints.VideoDriver);
         }
 
+        private void RunFrames()
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                _runner.Turn();
+                _time.Advance(TimeSpan.FromMilliseconds(20));
+            }
+        }
+
         private void PushTimer()
         {
             var e = default(SDL.Event);
@@ -248,7 +296,7 @@ public sealed class ResizeTests
             {
             }
 
-            public override void WaitForScreen() => Waits.Add((model._platform.Window.Metrics!.Value.Pixels.Width, model.ShownWidth));
+            public override void WaitForScreen() => Waits.Add((model.Width, model.ShownWidth));
         }
 
         private sealed class Slow(ResizeModel model) : Visual
@@ -283,6 +331,11 @@ public sealed class ResizeTests
 
             public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
             {
+                if (model.IsBusy)
+                {
+                    return PresentResult.Later;
+                }
+
                 var count = inner.FrameCount;
                 var result = inner.Present(frame, metrics);
                 if (inner.FrameCount != count)

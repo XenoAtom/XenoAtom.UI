@@ -26,7 +26,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private SizeF64 _normalSize;
     private bool _restoresSize;
 
-    // A frame or a new size of the application is on its way to the window system, which can send events meanwhile.
+    // A frame, a new size or another limit of the application is on its way to the window system, which can send events meanwhile.
     private bool _isChanging;
 
     // SDL was asked for another size, and has not told yet what the window has got.
@@ -186,7 +186,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         _request = request;
         SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
+        _isChanging = true;
         SetLimits(request);
+        _isChanging = false;
         SetIcon(request.Icon);
         if (request.SizeToContent)
         {
@@ -355,12 +357,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public PresentResult Present(in WindowFrame frame)
     {
         var presented = _surface.FrameCount;
-        if (_background is not null && _backgroundColor != frame.Background)
-        {
-            _backgroundColor = frame.Background;
-            _background.SetColor((ColorRgba8)frame.Background);
-        }
-
+        SetBackground(frame.Background);
+        var wasChanging = _isChanging;
         _isChanging = true;
         PresentResult result;
         try
@@ -369,11 +367,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
         finally
         {
-            _isChanging = false;
+            _isChanging = wasChanging;
         }
 
         if (_surface.FrameCount != presented)
         {
+            // The first frame of a popup tells whether it needs one.
+            SetBackground(frame.Background);
             _background?.OnPresented();
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
@@ -395,6 +395,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         return result;
+    }
+
+    private void SetBackground(Color color)
+    {
+        if (_background is not null && _backgroundColor != color)
+        {
+            _backgroundColor = color;
+            _background.SetColor((ColorRgba8)color);
+        }
     }
 
     /// <summary>Reads which frames the display has shown, where the driver tells it.</summary>
@@ -438,25 +447,30 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        UpdateMetrics();
-        if (!isNewSize)
-        {
-            Sink.Exposed();
-        }
+        var presented = _surface.FrameCount;
 
-        // Nothing else comes until the drag ends, so this frame can wait for an image.
-        _surface.IsUrgent = true;
+        // The window can need another size for its new scale. The event of that one comes in this one, and its picture is drawn here.
+        _isChanging = true;
         try
         {
+            UpdateMetrics();
+            if (!isNewSize)
+            {
+                Sink.Exposed();
+            }
+
+            // Nothing else comes until the drag ends, so this frame can wait for an image.
+            _surface.IsUrgent = true;
             Sink.DrawNow();
         }
         finally
         {
             _surface.IsUrgent = false;
+            _isChanging = false;
         }
 
-        // Not for an application that is slower than the edge.
-        if (isNewSize && _pictureSize == _metrics.Pixels)
+        // Not for an application that is slower than the edge, whose picture has the size before.
+        if (isNewSize && _surface.FrameCount != presented && _pictureSize == _metrics.Pixels)
         {
             _background?.WaitForScreen();
         }
