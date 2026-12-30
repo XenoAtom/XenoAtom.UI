@@ -193,6 +193,65 @@ public sealed class TooltipTests
     }
 
     [TestMethod]
+    public void QuestionThatComesLater_ClosesTheHint()
+    {
+        using var app = Show(hasWindows: false);
+        Hover(app, "Cut");
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.IsNotNull(GetHint(app));
+        SeenWatch? seen = null;
+        app.Run(() => seen = app.Window.WatchSeen());
+        Assert.IsNull(GetHint(app));
+        app.Run(() => seen!.Dispose());
+    }
+
+    [TestMethod]
+    [DataRow("wheel", false)]
+    [DataRow("wheel", true)]
+    [DataRow("app", false)]
+    [DataRow("app", true)]
+    public void Scrolling_ClosesTheHint(string who, bool isLarge)
+    {
+        // The window thread keeps the wheel for itself, so the window hears only that something has moved.
+        var owner = new Button("Row") { Width = 120, Height = isLarge ? 400 : 30 }.Tooltip("What it is");
+        var viewer = new ScrollViewer(new VStack(owner, new VStack { Width = 120, Height = 900 })) { Width = 200, Height = 160 };
+        using var app = TestApplication.Show(viewer);
+        app.Activate();
+        app.MovePointer(new PointF64(40, 20));
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.AreEqual("What it is", GetHint(app));
+        if (who == "wheel")
+        {
+            app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(40, 20), Scroll = new ScrollDelta(0, 1) { Source = ScrollSource.Wheel } });
+        }
+        else
+        {
+            app.Run(() => viewer.Offset = new PointF64(0, 60));
+        }
+
+        app.FinishMotion();
+        Assert.IsTrue(viewer.Offset.Y > 0);
+        Assert.IsNull(GetHint(app));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsNull(GetHint(app), "It does not come again by itself.");
+    }
+
+    [TestMethod]
+    public void ScrollingElsewhere_LeavesTheHint()
+    {
+        var log = new ScrollViewer(new VStack { Width = 120, Height = 900 }) { Width = 200, Height = 100 };
+        using var app = TestApplication.Show(new VStack(new Button("Row").Tooltip("What it is"), log));
+        app.Activate();
+        app.MovePointer(new PointF64(20, 15));
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.AreEqual("What it is", GetHint(app));
+        app.Run(() => log.Offset = new PointF64(0, 60));
+        app.FinishMotion();
+        Assert.IsTrue(log.Offset.Y > 0);
+        Assert.AreEqual("What it is", GetHint(app));
+    }
+
+    [TestMethod]
     public void Hint_CoversNothingForATool()
     {
         using var app = Show(hasWindows: false);

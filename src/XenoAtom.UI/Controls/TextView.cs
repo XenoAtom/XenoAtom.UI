@@ -48,7 +48,7 @@ internal sealed partial class TextView : Visual
         var shown = Bind.Shown.Peek();
         if (shown.Version != Editor.Version && Window is not null && Editor.Look.Texts is not null)
         {
-            Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left) };
+            Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left), HasText = Editor.Text.Length > 0 };
         }
     }
 
@@ -89,7 +89,7 @@ internal sealed partial class TextView : Visual
         _field.ReadText();
         SetLook(context.Sizes);
         var shown = Bind.Shown.Peek();
-        Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left), Placeholder = MakePlaceholder(shown.Placeholder) };
+        Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left), HasText = Editor.Text.Length > 0, Placeholder = MakePlaceholder(shown.Placeholder) };
     }
 
     /// <inheritdoc/>
@@ -234,5 +234,6 @@ internal sealed partial class TextView : Visual
     /// <param name="Left">Where the text starts, from the left edge of the room for it.</param>
     /// <param name="Placeholder">What is seen without a text.</param>
     /// <param name="BlinkStart">When the caret began to blink.</param>
-    internal readonly record struct ShownEdit(int Version, double Left, TextLines? Placeholder, TimeSpan BlinkStart);
+    /// <param name="HasText">Whether the document has a text.</param>
+    internal readonly record struct ShownEdit(int Version, double Left, TextLines? Placeholder, TimeSpan BlinkStart, bool HasText);
 }

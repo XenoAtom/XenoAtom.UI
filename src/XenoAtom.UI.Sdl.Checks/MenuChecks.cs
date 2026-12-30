@@ -85,7 +85,7 @@ internal static class MenuChecks
     /// Waits for a number of menus, and finds the last one on the screen as the application has drawn it. Its shadow lies over the others, and is not in their
     /// pictures.
     /// </summary>
-    private static async Task IsShown(CheckRun run, Window window, int count)
+    internal static async Task IsShown(CheckRun run, Window window, int count)
     {
         await run.Until(() => window.Layers.Count == count && window.Layers.All(layer => run.Platform.Get(layer) is { Frames: > 0 }), $"{count} menus are shown, and not {window.Layers.Count}");
         await run.Settle();

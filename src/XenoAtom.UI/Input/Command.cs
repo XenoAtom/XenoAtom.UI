@@ -66,6 +66,9 @@ public sealed partial class Command
         _function = execute;
     }
 
+    /// <summary>Gets whether a control has it from the start. Another command with the same keys takes its place.</summary>
+    internal bool IsDefault { get; init; }
+
     private Command(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

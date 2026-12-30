@@ -17,6 +17,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     private readonly IWindowPlatform _inner;
     private readonly IEnumerator<Func<bool>> _script;
     private bool _isAtEnd;
+    private bool _hasFailed;
 
     /// <param name="play">What the user does. After each step it returns what has to be true before the next one. The window is closed at the end.</param>
     private PlayedPlatform(Func<PlayedPlatform, IEnumerable<Func<bool>>> play)
@@ -27,6 +28,9 @@ internal sealed class PlayedPlatform : IWindowPlatform
     }
 
     public int FrameCount { get; private set; }
+
+    /// <summary>Gets or sets what runs on the window thread after each frame.</summary>
+    public Action? Presented { get; set; }
 
     /// <summary>Gets the windows of SDL that are open.</summary>
     public nint[] Windows { get; private set; } = [];
@@ -66,6 +70,18 @@ internal sealed class PlayedPlatform : IWindowPlatform
         Push(e);
     }
 
+    /// <param name="text">A constant of the program, because SDL keeps only the pointer.</param>
+    public unsafe void PushText(ReadOnlySpan<byte> text)
+    {
+        var e = default(SDL.Event);
+        fixed (byte* start = text)
+        {
+            (e.Text.Type, e.Text.WindowID, e.Text.Text) = (SDL.EventType.TextInput, SDL.GetWindowID(Window), (nint)start);
+        }
+
+        Push(e);
+    }
+
     public void PushWindowEvent(SDL.EventType type, int data = 0)
     {
         var e = default(SDL.Event);
@@ -88,6 +104,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
     public IPlatformLauncher? Launcher => _inner.Launcher;
 
+    public IPlatformClipboard? Clipboard => _inner.Clipboard;
+
     public void Start(IPlatformSink sink) => _inner.Start(sink);
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
@@ -99,6 +117,15 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
     public void Wait(bool mayBlock)
     {
+        // An exception ends the application, and then its own is the one to show.
+        _hasFailed = true;
+        Play(mayBlock);
+        _inner.Wait(mayBlock);
+        _hasFailed = false;
+    }
+
+    private void Play(bool mayBlock)
+    {
         // The script goes on when the window is quiet, because showing a window gives events and frames of its own. The thread is not awake for the
         // script: when an event or a frame does not wake it, the test hangs, as a user would see it.
         while (!_isAtEnd && FrameCount > 0 && mayBlock && !SDL.HasEvents((uint)SDL.EventType.First, (uint)SDL.EventType.Last) && _script.Current?.Invoke() != false)
@@ -109,8 +136,6 @@ internal sealed class PlayedPlatform : IWindowPlatform
                 PushWindowEvent(SDL.EventType.WindowCloseRequested);
             }
         }
-
-        _inner.Wait(mayBlock);
     }
 
     public void Wake() => _inner.Wake();
@@ -119,7 +144,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     {
         _inner.Dispose();
         SDL.ResetHint(SDL.Hints.VideoDriver);
-        Assert.IsTrue(_isAtEnd, "The application has ended before the script.");
+        Assert.IsTrue(_isAtEnd || _hasFailed, "The application has ended before the script.");
     }
 
     private sealed class PlayedWindow(PlayedPlatform platform, IPlatformWindow inner) : IPlatformWindow
@@ -146,6 +171,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
         {
             var result = inner.Present(frame);
             platform.FrameCount++;
+            platform.Presented?.Invoke();
             return result;
         }
 

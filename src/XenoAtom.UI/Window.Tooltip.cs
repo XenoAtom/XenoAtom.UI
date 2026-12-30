@@ -16,6 +16,9 @@ public partial class Window
     private Visual? _tooltipOwner;
     private TimeSpan? _tooltipLeftAt;
 
+    // The visual of the hint was scrolled since the last frame.
+    private bool _hasScrolledTooltip;
+
     /// <summary>Finds the hint for what is under the mouse.</summary>
     private void UpdateTooltip(in InputEvent input)
     {
@@ -42,7 +45,7 @@ public partial class Window
         }
 
         HideTooltip();
-        _tooltipOwner = owner;
+        (_tooltipOwner, _hasScrolledTooltip) = (owner, false);
         owner?.Input!.Tooltip!.Enter(owner, isAtOnce: _tooltipLeftAt is { } left && Now - left < s_nextTooltip);
     }
 
@@ -54,6 +57,17 @@ public partial class Window
             var wasOpen = tooltip.Leave();
             _tooltipLeftAt = wasOpen && Application is not null ? Now : _tooltipLeftAt;
         }
+    }
+
+    private bool IsTooltipIn(Visual visual)
+    {
+        var owner = _tooltipOwner;
+        while (owner is not null && !ReferenceEquals(owner, visual))
+        {
+            owner = owner.PlaceParent;
+        }
+
+        return owner is not null;
     }
 
     private void ForgetTooltip(Visual visual)

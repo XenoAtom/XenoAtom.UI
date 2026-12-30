@@ -143,6 +143,7 @@ The test stays as it is. A turn ends when both threads rest, the clock is the sa
 ```csharp
 app.System.IsDark = true;
 app.System.TextScale = 1.5;
+app.System.Clipboard.Text = "192.168.1.20";
 app.Resize(new SizeF64(400, 300));
 app.SetScale(2);                                          // the window moves to another display
 app.RequestClose();                                       // the user closes the window

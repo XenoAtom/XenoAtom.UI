@@ -103,7 +103,9 @@ internal sealed record FluentTypeModel(
         var parameters = new List<TypeParameterModel>();
         for (var current = type; current is not null; current = current.ContainingType)
         {
-            fluentName = current.Name + (current == (object)type ? "" : "_") + fluentName;
+            // A class with type parameters can stand beside one of the same name without them.
+            var ofTypes = string.Concat(current.TypeParameters.Select(static parameter => $"Of{parameter.Name}"));
+            fluentName = current.Name + ofTypes + (current == (object)type ? "" : "_") + fluentName;
             fileName = fileName.Length == 0 ? current.MetadataName : $"{current.MetadataName}.{fileName}";
             parameters.InsertRange(0, current.TypeParameters.Select(TypeParameterModel.Create));
         }

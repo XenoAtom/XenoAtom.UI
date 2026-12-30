@@ -66,6 +66,7 @@ public partial class Window
             if (visual is not null && ReferenceEquals(_focused, visual))
             {
                 visual.IsFocused = true;
+                visual.OnFocusGot();
                 for (var around = visual; around is not null; around = around.PlaceParent)
                 {
                     if (around.Input is { } input)
