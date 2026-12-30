@@ -5,7 +5,7 @@
 namespace XenoAtom.UI;
 
 /// <summary>The colors of a theme, by role.</summary>
-internal sealed class ThemeColors
+internal sealed class ThemeColors : IEquatable<ThemeColors>
 {
     private const int FirstRole = (int)ColorRole.Chassis;
     private const double DarkAccentHue = 242;
@@ -156,6 +156,15 @@ internal sealed class ThemeColors
     /// <param name="signal">The color of what the machine does, or <see langword="null"/> for ember.</param>
     public static ThemeColors Create(bool isDark, Color? accent, Color? signal)
         => Create(isDark, GetSeed(accent, isDark ? DarkAccentHue : LightAccentHue), GetSeed(signal, isDark ? DarkSignalHue : LightSignalHue), signal);
+
+    /// <summary>Gets whether all colors are the same. So a theme that is made again for the same settings is not another one.</summary>
+    public bool Equals(ThemeColors? other) => other is not null && _signal == other._signal && _colors.AsSpan().SequenceEqual(other._colors);
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => Equals(obj as ThemeColors);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(this[ColorRole.Plate], this[ColorRole.Accent], this[ColorRole.Signal]);
 
     /// <summary>Creates the same colors with another accent. What the machine does stays apart from it.</summary>
     public ThemeColors WithAccent(bool isDark, Color accent)

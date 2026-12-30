@@ -1,0 +1,53 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Looks;
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+
+namespace Gallery.Pages;
+
+/// <summary>What all controls have in common.</summary>
+internal static class BasePages
+{
+    private const string Group = "Base";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("Overview", Group, Icons.Overview, "XenoAtom.UI draws desktop apps in C#. Try a control, change the look at the right, and copy the code of a sample.")
+        {
+            Body = OverviewPage.Create,
+        },
+        new("Looks", Group, Icons.Palette, "Seven ways to change how an app looks, from small to large. None needs what a later one knows, and none needs another control.")
+        {
+            Body = static _ => LooksPage.Create(),
+            Doc = "doc/looks.md",
+        },
+        new("Colors", Group, Icons.Drop, "Code names a color by its role, and the theme gives the color. Blue is what you do, and orange is what the machine does.")
+        {
+            Body = static _ => ColorsPage.Create(),
+            Doc = "doc/looks.md",
+        },
+        new("Text", Group, Icons.Text, "Two voices: one for people, and one for numbers, code and names of the machine.")
+        {
+            Body = static _ => TextPage.Create(),
+            Sample = ("TextSample.cs", TextSample.Create),
+            Doc = "doc/text.md",
+        },
+        new("Icons", Group, Icons.Star, "One line of 1.4 units on a grid of 16. An app contains only the icons that it names.")
+        {
+            Body = static _ => IconsPage.Create(),
+            Sample = ("IconSample.cs", IconSample.Create),
+            Doc = "doc/controls.md",
+        },
+        new("Motion", Group, Icons.Metronome, "All times are notes, so they fit each other. The tempo at the right makes all of them faster or slower.")
+        {
+            Body = static _ => MotionPage.Create(),
+            Sample = ("MotionSample.cs", MotionSample.Create),
+            Doc = "doc/motion.md",
+        },
+    ];
+}

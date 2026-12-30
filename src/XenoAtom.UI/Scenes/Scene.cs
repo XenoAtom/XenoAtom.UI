@@ -520,8 +520,8 @@ internal sealed class Scene
                 offset = new PointF64(Get(group, MovingParts.X, offset.X, ref index, ref moves), Get(group, MovingParts.Y, offset.Y, ref index, ref moves));
                 opacity *= Get(group, MovingParts.Opacity, 1, ref index, ref moves);
                 scale = Get(group, MovingParts.Scale, scale, ref index, ref moves);
-                right = Get(group, MovingParts.Right, right, ref index, ref moves);
-                bottom = Get(group, MovingParts.Bottom, bottom, ref index, ref moves);
+                right = GetEdge(group, MovingParts.Right, ref index, ref moves);
+                bottom = GetEdge(group, MovingParts.Bottom, ref index, ref moves);
             }
 
             if (group.Pulse != 0 && !RestsPulses)
@@ -570,6 +570,15 @@ internal sealed class Scene
         }
 
         return isMoving;
+
+        // At its end it cuts off nothing. A shadow is outside of the size, and no other scene has to come after the motion.
+        double GetEdge(in SceneGroup group, MovingParts part, ref int index, ref bool moves)
+        {
+            var isOnItsWay = false;
+            var edge = Get(group, part, double.PositiveInfinity, ref index, ref isOnItsWay);
+            moves |= isOnItsWay;
+            return isOnItsWay ? edge : double.PositiveInfinity;
+        }
 
         double Get(in SceneGroup group, MovingParts part, double target, ref int index, ref bool moves)
         {

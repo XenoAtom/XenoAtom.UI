@@ -80,33 +80,24 @@ public sealed class TextBoxTests
     [DataRow("de-DE", "1,5", "2,25", "2.x", 2.25)]
     public void Value_IsWrittenInTheCultureOfTheUser(string culture, string start, string text, string invalid, double expected)
     {
-        var before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = new CultureInfo(culture);
-        try
-        {
-            var value = new State<double>(1.5);
-            var box = TextBox.For<double>().Name("Speed").Value(value).InvalidText("Use a number.");
-            using var app = TextFieldTests.Start(new VStack(box, new Button("Next")));
-            var field = app.Find(Role.TextBox, "Speed");
-            Assert.AreEqual(start, field.Value);
-            field.Fill(text);
-            Assert.AreEqual(expected, value.Value);
-            app.Run(() => value.Value = 1000);
-            Assert.AreEqual("1000", field.Value);
-            field.Fill(text);
+        var value = new State<double>(1.5);
+        var box = TextBox.For<double>().Name("Speed").Value(value).InvalidText("Use a number.");
+        using var app = TextFieldTests.Start(new VStack(box, new Button("Next")), new TestOptions { Culture = new CultureInfo(culture) });
+        var field = app.Find(Role.TextBox, "Speed");
+        Assert.AreEqual(start, field.Value);
+        field.Fill(text);
+        Assert.AreEqual(expected, value.Value);
+        app.Run(() => value.Value = 1000);
+        Assert.AreEqual("1000", field.Value);
+        field.Fill(text);
 
-            // What is no number changes nothing, and stays to be corrected.
-            field.Fill(invalid.Replace(',', 'x'));
-            Assert.AreEqual(expected, value.Value);
-            Assert.AreEqual("Use a number.", field.Error);
-            Assert.AreEqual(invalid.Replace(',', 'x'), field.Value);
-            app.Run(() => value.Value = 3);
-            Assert.AreEqual(("3", null), (field.Value, field.Error));
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = before;
-        }
+        // What is no number changes nothing, and stays to be corrected.
+        field.Fill(invalid.Replace(',', 'x'));
+        Assert.AreEqual(expected, value.Value);
+        Assert.AreEqual("Use a number.", field.Error);
+        Assert.AreEqual(invalid.Replace(',', 'x'), field.Value);
+        app.Run(() => value.Value = 3);
+        Assert.AreEqual(("3", null), (field.Value, field.Error));
     }
 
     [TestMethod]

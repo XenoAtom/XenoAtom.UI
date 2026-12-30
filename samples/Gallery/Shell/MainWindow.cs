@@ -1,0 +1,125 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Looks;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
+
+namespace Gallery.Shell;
+
+/// <summary>The window: the list of the pages, one page, and the look of the whole app.</summary>
+internal static class MainWindow
+{
+    // In units with texts of 100 %. Below, the panel at the right goes first, then the list.
+    private const double RoomForLook = 940;
+    private const double RoomForList = 620;
+
+    public static Window Create(GalleryOptions options) => Create(options, PageList.All);
+
+    /// <summary>Creates the window with some of the pages.</summary>
+    public static Window Create(GalleryOptions options, GalleryPage[] pages)
+    {
+        var window = new Window("Gallery") { Width = 1180, Height = 780, MinSize = new SizeF64(420, 360), PlacementKey = "main", Background = ThemeColor.Chassis };
+        var look = new GalleryLook(Application.Current, window, options);
+        var page = new State<GalleryPage>(options.Page is { } name ? PageList.Find(name)! : pages[0]);
+        var filter = new State<string>("");
+
+        // What the person has asked for counts more than the room.
+        var wantsLook = new State<bool?>(null);
+        var showsLook = new Computed<bool>(() => wantsLook.Value ?? window.Size.Width >= RoomForLook * GetScale());
+        var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * GetScale());
+
+        ScrollViewer? body = null;
+        var search = CreateSearch(pages, filter, page);
+        var shelf = new Shelf(pages, look, Open);
+        var toggleLook = new Command("Look", () => wantsLook.Value = !showsLook.Value) { Icon = Icons.Palette, Gesture = KeyGesture.Primary(Key.L), CheckedWhen = () => showsLook.Value };
+        var find = new Command("Find a page", () => search.Focus()) { Gesture = KeyGesture.Primary(Key.F), CanExecute = () => showsList.Value };
+        window.Commands.Add(toggleLook);
+        window.Commands.Add(find);
+
+        body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf)).Transition(Transition.Fade, Motion.Eighth)) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        window.Content = new DockLayout()
+            .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 208, Margin = new InsetsF64(0, 0, 3, 0) }) { KeepsContent = true })
+            .Right(new If(() => showsLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 276, Margin = new InsetsF64(3, 0, 0, 0) }))
+            .Center(new Plate(new DockLayout().Top(CreateBar(pages, page, showsList, toggleLook, Open)).Center(body)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
+        return window;
+
+        void Open(GalleryPage next)
+        {
+            page.Value = next;
+            body!.Offset = default;
+        }
+
+        double GetScale() => look.TextSize.Value / 100d;
+    }
+
+    private static TextBox CreateSearch(GalleryPage[] pages, State<string> filter, State<GalleryPage> page)
+    {
+        var search = new TextBox { Name = "Find a page", Placeholder = "Find a page", Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
+
+        // Enter opens the first page that is left.
+        search.Committed += (_, _) =>
+        {
+            if (filter.Value.Length > 0 && Array.Find(pages, other => Matches(other, filter.Value)) is { } first)
+            {
+                page.Value = first;
+            }
+        };
+        return search;
+    }
+
+    private static Visual CreateList(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, TextBox search, Action<GalleryPage> open)
+    {
+        var rows = CreateRows(pages, page, filter, open);
+        rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(pages, other => Matches(other, filter.Value))));
+        return new DockLayout()
+            .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
+            .Center(new ScrollViewer(rows));
+    }
+
+    private static VStack CreateRows(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
+    {
+        var rows = new VStack { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch }.FocusScope(FocusScope.Group);
+        foreach (var group in pages.GroupBy(static item => item.Group))
+        {
+            rows.Add(new TextBlock(group.Key).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).Margin(new InsetsF64(8, 14, 8, 6)).IsVisible(() => group.Any(item => Matches(item, filter.Value))));
+            foreach (var item in group)
+            {
+                rows.Add(new Button(new HStack(new Icon(item.Icon), new TextBlock(item.Name)).Spacing(8))
+                    .IsChecked(() => page.Value == item)
+                    .Click(() => open(item))
+                    .IsVisible(() => Matches(item, filter.Value))
+                    .HorizontalAlignment(HorizontalAlignment.Stretch)
+                    .Use(PlaceButton.Default));
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>Creates the bar above the page. In a narrow window it has the list too, as a popup.</summary>
+    private static Visual CreateBar(GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
+    {
+        return new HStack(
+            new If(() => !showsList.Value, () =>
+            {
+                var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name)).Spacing(8)).Kind(ButtonKind.Quiet);
+                Popup? popup = null;
+                popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
+                {
+                    popup!.Close();
+                    open(next);
+                })) { Width = 208, MaxHeight = 420 });
+                return button.Click(() => popup.Open(button));
+            }),
+            new TextBlock(() => page.Value.Group).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
+            new ZStack().Grow(1),
+            new Button(toggleLook).Kind(ButtonKind.Quiet)) { Spacing = 8, Padding = new InsetsF64(16, 8, 8, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
+
+    private static bool Matches(GalleryPage page, string filter)
+        => page.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || page.Group.Contains(filter, StringComparison.OrdinalIgnoreCase);
+}

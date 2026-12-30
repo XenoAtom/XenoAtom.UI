@@ -55,6 +55,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly Action _turn;
     private bool _isDisposed;
 
+    // The one of the test, which comes back at the end.
+    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+
     // What the application has allocated. The code of a test can run in the one of the application and the other way around, and each byte counts once.
     private ThreadAllocations _allocated;
     private int _countDepth;
@@ -88,7 +91,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         System = new TestSystem(this, _platform);
         var outer = SynchronizationContext.Current;
         Window? window = null;
-        var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle };
+        var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle, Culture = options.Culture };
         Func<Window> createWindow = () => window = create();
         _threads = options.Threads;
         _runner = _threads == TestThreads.Two ? new TwoThreadRunner(_platform, info, createWindow) : new OneThreadRunner(_platform, info, createWindow);
@@ -646,6 +649,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
         finally
         {
+            CultureInfo.CurrentCulture = _culture;
             SynchronizationContext.SetSynchronizationContext(outer);
         }
     }

@@ -28,6 +28,8 @@ The picture shows the sample [Looks](../samples/Looks). Its code names no color 
 
 ## From small to large
 
+The page `Looks` of the [gallery](getting-started.md#the-gallery) has a switch for each way.
+
 Take the first row that does what you want. None needs what a later one knows, and none needs another control.
 
 | Change | Code |
@@ -44,7 +46,7 @@ Take the first row that does what you want. None needs what a later one knows, a
 
 | Theme | |
 | :--- | :--- |
-| `Theme.Nocturne` | Dark, and the default |
+| `Theme.Nocturne` | Dark, and the default when the system does not say what the user wants |
 | `Theme.Aubade` | Light |
 | `Theme.Marcato` | High contrast |
 
@@ -53,6 +55,25 @@ Take the first row that does what you want. None needs what a later one knows, a
 Code names a color by its role, such as `ThemeColor.Accent`, and the theme gives the color. So nothing has to be written twice for a dark and a light theme.
 
 `TextScale` makes each text larger, up to 200 %, for people who need it. Controls and icons grow with their text, and the space around them stays.
+
+## What the user has chosen for all apps
+
+An app that says nothing about its theme follows the system, also while it runs: dark or light, the accent, strong contrasts, the size of texts and the density. `FollowSystem` has a flag for each:
+
+| The app | What still follows the system |
+| :--- | :--- |
+| Says nothing | Everything |
+| `app.Use(theme)` | Contrast, size of texts, density |
+| `app.Use(light, dark)` | The same, and which of the two themes counts |
+| `app.FollowSystem = SystemLook.None` | Nothing |
+
+- **Strong contrasts** mean `Theme.Marcato`, with the density, fonts and tempo of the theme of the app. Leave this on: who asks for it cannot read the app without it.
+- **A size or a density that the app chooses** counts more than that of the system: `Theme.Nocturne with { TextScale = 1.25 }`.
+- **A part with a theme of its own** keeps it.
+- **Less motion** is not a part of the look. `app.ReducesMotion` is `null` by default, so the system decides. An app with a setting for it says `true` or `false`.
+- **Back to the system:** `app.FollowSystem = SystemLook.All`.
+
+A system does not have each of these settings, and what it does not tell stays as it is by default. `app.SystemSettings` has what is known. In a test, `app.System` changes it.
 
 ## Fonts
 
