@@ -23,6 +23,9 @@ internal sealed unsafe partial class PortalSettings : NativeSettings
     // Shorter than what a person sees as a delay. After it the window comes without the settings, and takes them later.
     private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(100);
 
+    // Loaded once, and kept as long as the program runs.
+    private static readonly Lazy<bool> s_hasLibrary = new(static () => NativeLibrary.TryLoad(DBus, out _));
+
     private readonly Action _changed;
     private int _wake;
     private readonly ManualResetEventSlim _isRead = new();
@@ -40,7 +43,7 @@ internal sealed unsafe partial class PortalSettings : NativeSettings
         // Without an address the library would start a bus of its own.
         var hasBus = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 }
             || (Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } folder && Path.Exists(Path.Combine(folder, "bus")));
-        if (!hasBus || !NativeLibrary.TryLoad(DBus, out _) || eventfd(0, 0x80000) is var wake && wake < 0)
+        if (!hasBus || !s_hasLibrary.Value || eventfd(0, 0x80000) is var wake && wake < 0)
         {
             return null;
         }
@@ -161,9 +164,17 @@ internal sealed unsafe partial class PortalSettings : NativeSettings
         lock (_lock)
         {
             _values = values;
+            TellChange();
         }
+    }
 
-        _changed();
+    /// <summary>Tells a change, with the lock: after <see cref="Dispose"/> SDL goes away, and nobody may be told any more.</summary>
+    private void TellChange()
+    {
+        if (!_isDisposed)
+        {
+            _changed();
+        }
     }
 
     private void Listen(nint connection)
@@ -202,15 +213,12 @@ internal sealed unsafe partial class PortalSettings : NativeSettings
         var name = ReadText(&arguments);
         dbus_message_iter_next(&arguments);
         var value = ReadValue(&arguments);
-        bool isNew;
         lock (_lock)
         {
-            isNew = _values.Set(group, name, value);
-        }
-
-        if (isNew)
-        {
-            _changed();
+            if (_values.Set(group, name, value))
+            {
+                TellChange();
+            }
         }
     }
 

@@ -32,6 +32,9 @@ internal sealed partial class WindowsSettings(Action changed) : NativeSettings
         Listen();
         var contrast = new HighContrast { Size = (uint)Marshal.SizeOf<HighContrast>() };
         var hasContrast = SystemParametersInfoW(GetHighContrast, contrast.Size, ref contrast, 0) != 0;
+
+        // Windows allocates the name of the scheme for each call, and nobody here reads it.
+        LocalFree(contrast.Scheme);
         var hasAnimation = SystemParametersInfoW(GetClientAreaAnimation, 0, out int isAnimated, 0) != 0;
         return Convert(
             hasContrast ? (contrast.Flags & IsOn) != 0 : null,
@@ -143,6 +146,9 @@ internal sealed partial class WindowsSettings(Action changed) : NativeSettings
 
     [LibraryImport("user32.dll")]
     private static partial nint CallWindowProcW(nint procedure, nint window, uint message, nint wide, nint @long);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint memory);
 
     [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int RegGetValueW(nint key, string path, string name, uint types, nint type, out uint value, ref uint size);

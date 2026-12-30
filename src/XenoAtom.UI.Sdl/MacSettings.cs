@@ -38,9 +38,8 @@ internal sealed unsafe partial class MacSettings(Action changed) : NativeSetting
                 IsHighContrast = IsTrue(Get(workspace, sel_registerName("accessibilityDisplayShouldIncreaseContrast"))),
                 HasReducedMotion = IsTrue(Get(workspace, sel_registerName("accessibilityDisplayShouldReduceMotion"))),
                 Accent = ReadAccent(defaults),
-                DoubleClickTime = interval > 0 ? TimeSpan.FromSeconds(interval) : null,
-                CaretBlinkTime = ReadDouble(defaults, "NSTextInsertionPointBlinkPeriodOff") == 0 ? TimeSpan.Zero
-                    : ReadDouble(defaults, "NSTextInsertionPointBlinkPeriodOn") is { } period and > 0 ? TimeSpan.FromMilliseconds(period) : null,
+                DoubleClickTime = interval is > 0 and < 60 ? TimeSpan.FromSeconds(interval) : null,
+                CaretBlinkTime = GetBlinkTime(ReadDouble(defaults, "NSTextInsertionPointBlinkPeriodOn"), ReadDouble(defaults, "NSTextInsertionPointBlinkPeriodOff")),
             };
         }
         finally
@@ -69,6 +68,16 @@ internal sealed unsafe partial class MacSettings(Action changed) : NativeSetting
     }
 
     /// <summary>Gets the accent. With "Multicolor", which is the default, each application has its own.</summary>
+    /// <summary>Gets the time of the caret. Many write a very large number to stop it, since macOS has no switch for it.</summary>
+    /// <param name="shown">How long it is shown in milliseconds, when the user has set it.</param>
+    /// <param name="hidden">How long it is hidden.</param>
+    internal static TimeSpan? GetBlinkTime(double? shown, double? hidden) => (shown, hidden) switch
+    {
+        (_, 0) or ( >= 60_000, _) => TimeSpan.Zero,
+        ( > 0, _) => TimeSpan.FromMilliseconds(shown.Value),
+        _ => null,
+    };
+
     private static Color? ReadAccent(nint defaults)
     {
         if (GetObject(defaults, "AppleAccentColor") == 0)

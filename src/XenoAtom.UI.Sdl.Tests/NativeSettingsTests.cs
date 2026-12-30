@@ -116,6 +116,19 @@ public sealed class NativeSettingsTests
     }
 
     /// <summary>The real answers of this Mac, and the notification that the system sends for a change. The setting itself stays as it is.</summary>
+    /// <summary>macOS has no switch for the caret, so many write a very large number.</summary>
+    [TestMethod]
+    [DataRow(null, null, null)]
+    [DataRow(400d, null, 400)]
+    [DataRow(400d, 400d, 400)]
+    [DataRow(400d, 0d, 0)]
+    [DataRow(1e16, null, 0)]
+    [DataRow(double.PositiveInfinity, null, 0)]
+    [DataRow(double.NaN, null, null)]
+    [DataRow(-1d, null, null)]
+    public void Mac_TimeOfTheCaret_CanBeAnyNumber(double? shown, double? hidden, int? expected)
+        => Assert.AreEqual(expected is { } time ? TimeSpan.FromMilliseconds(time) : (TimeSpan?)null, MacSettings.GetBlinkTime(shown, hidden));
+
     [TestMethod]
     [OSCondition(OperatingSystems.OSX)]
     public void Mac_Answers_AndTellsOfAChange()
