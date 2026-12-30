@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>The lines of a log. Any thread writes them, and a <c>LogView</c> shows them. The application keeps it, also while nobody looks at it.</summary>
+/// <summary>The lines of a log. Any thread writes them, and a <see cref="LogView"/> shows them. The application keeps it, also while nobody looks at it.</summary>
 /// <remarks>
 /// <para>
 /// <see cref="Add(ReadOnlySpan{char})"/> can be called from any thread, very often, and allocates nothing once the document is full. The UI thread takes all new lines at once, for each
@@ -407,15 +407,16 @@ internal sealed class LogItems(LogDocument document) : ItemsSource<LogLine>
         document.Take();
         var (first, end) = document.Range;
         var count = 0;
-        if (Math.Min(first, _end) - _first is > 0 and var gone)
+
+        // The new ones come first, also those that have gone already. So when all lines are other ones, who looks at an old one sees the oldest that is still there.
+        if (end - _end is > 0 and var come)
         {
-            _changes[count++] = new ListChange(ListChangeKind.Remove, 0, (int)gone, 0);
+            _changes[count++] = new ListChange(ListChangeKind.Insert, Count, (int)come, Count);
         }
 
-        if (end - Math.Max(first, _end) is > 0 and var come)
+        if (first - _first is > 0 and var gone)
         {
-            var index = (int)Math.Max(0, _end - first);
-            _changes[count++] = new ListChange(ListChangeKind.Insert, index, (int)come, index);
+            _changes[count++] = new ListChange(ListChangeKind.Remove, 0, (int)gone, 0);
         }
 
         var isKnown = position == _position;

@@ -299,12 +299,14 @@ public sealed class LogDocumentTests
                 }
                 else
                 {
-                    list.InsertRange(change.Index, Enumerable.Range(0, change.Count).Select(_ => 0L));
-                    for (var i = 0; i < change.Count; i++)
-                    {
-                        list[change.Index + i] = items[change.Index + i].Number;
-                    }
+                    list.InsertRange(change.Index, Enumerable.Repeat(-1L, change.Count));
                 }
+            }
+
+            // Only what is there after all changes can be asked for.
+            for (var i = 0; i < list.Count; i++)
+            {
+                list[i] = list[i] < 0 ? items[i].Number : list[i];
             }
 
             CollectionAssert.AreEqual(Enumerable.Range(0, items.Count).Select(i => items[i].Number).ToList(), list, $"Round {round}");
