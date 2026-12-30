@@ -84,7 +84,7 @@ internal static class DataPages
             Stage = static () =>
             {
                 var grid = CreateFiles(100_000);
-                (grid.MaxWidth, grid.Height, grid.HorizontalAlignment) = (460, 230, HorizontalAlignment.Stretch);
+                grid.Height = 230;
                 return new Stage(
                     grid,
                     Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
@@ -92,7 +92,7 @@ internal static class DataPages
                     Knob.Choice("FrozenColumns", grid.Bind.FrozenColumns, ("None", 0), ("One", 1), ("Two", 2)),
                     Knob.Value("CurrentColumn", () => grid.CurrentColumn?.Name ?? "None"),
                     Knob.Value("Sorts", () => grid.Sorts.Count == 0 ? "None" : string.Join(", ", grid.Sorts.Select(static sort => sort.Column.Name + (sort.IsDescending ? " \u2193" : " \u2191")))),
-                    Knob.Switch("IsEnabled", grid.Bind.IsEnabled));
+                    Knob.Switch("IsEnabled", grid.Bind.IsEnabled)) { FillsWidth = true };
             },
             Examples =
             [
@@ -102,7 +102,6 @@ internal static class DataPages
                 new("Controls in a column", "Any visual can be in a cell. It costs more than a text that the grid draws.", static () => new DataGrid<int, int>(new BindableList<int>(Enumerable.Range(1, 200)), static number => number)
                 {
                     Name = "Copies",
-                    MaxWidth = 420,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Height = 170,
                     Columns =
@@ -132,7 +131,7 @@ internal static class DataPages
             Stage = static () =>
             {
                 var log = CreateLog();
-                (log.MaxWidth, log.Height, log.HorizontalAlignment) = (500, 200, HorizontalAlignment.Stretch);
+                log.Height = 200;
                 return new Stage(
                     log,
                     Knob.Switch("IsFollowing", log.Bind.IsFollowing),
@@ -141,14 +140,14 @@ internal static class DataPages
                     Knob.Switch("MatchesCase", log.Bind.MatchesCase),
                     Knob.Switch("ShowsTime", log.Bind.ShowsTime),
                     Knob.Number("SourceWidth", log.Bind.SourceWidth, 20, 200),
-                    Knob.Switch("IsEnabled", log.Bind.IsEnabled));
+                    Knob.Switch("IsEnabled", log.Bind.IsEnabled)) { FillsWidth = true };
             },
             Examples =
             [
                 new("New lines", "Who reads older lines stays there. The bar says how many are new, and goes to the end.", static () =>
                 {
                     var log = CreateLog();
-                    (log.MaxWidth, log.Height, log.HorizontalAlignment, log.IsFollowing) = (400, 160, HorizontalAlignment.Stretch, false);
+                    (log.Height, log.HorizontalAlignment, log.IsFollowing) = (160, HorizontalAlignment.Stretch, false);
                     return log;
                 }),
                 new("The colors of a program", "It can write colors and bold letters as in a terminal. All other sequences do nothing.", static () =>
@@ -158,7 +157,7 @@ internal static class DataPages
                     log.Add("\e[32m+ Add the log\e[0m");
                     log.Add("\e[31m- Remove the old one\e[0m");
                     log.Add("\e[30;42m PASS \e[0m 121 tests \e[2min 1.4 s\e[0m");
-                    return new LogView(log) { Name = "Output", ShowsTime = false, MaxWidth = 400, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 100 };
+                    return new LogView(log) { Name = "Output", ShowsTime = false, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 100 };
                 }),
             ],
             Sample = ("LogSample.cs", LogSample.Create),

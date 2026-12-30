@@ -37,7 +37,7 @@ internal static class LogSample
             new Plate(view),
             new HStack(
                 new Button("Build again").Click(() => AddLines(1000)),
-                new Button("Clear").Click(log.Clear)) { Spacing = 8 }) { Spacing = 8, MaxWidth = 400, HorizontalAlignment = HorizontalAlignment.Stretch };
+                new Button("Clear").Click(log.Clear)) { Spacing = 8 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
 
         // A real app does this in the thread that reads the output of the compiler.
         void AddLines(int lines)

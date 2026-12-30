@@ -46,7 +46,7 @@ internal static class DataGridSample
             Height = 280,
         };
 
-        return new Plate(grid) { Padding = new InsetsF64(4), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Stretch };
+        return new Plate(grid) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch };
 
         // The grid changes no item. The app puts the changed one into its list.
         void Replace(Service old, Service service) => services[services.IndexOf(old)] = service;
