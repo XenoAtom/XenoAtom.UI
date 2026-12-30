@@ -23,7 +23,7 @@ public class TimbreCollapsible : ControlRenderer<Collapsible>
             return header with { GrowY = 0, ShrinkY = 0 };
         }
 
-        var padding = context.Round(GetPadding(context.Sizes, height));
+        var padding = context.Round(GetPadding(control, context.Sizes, height));
         var content = context.Measure(control.ContentPart, context.Constraints.Deflate(padding)).Inflate(padding);
         return content with { Natural = new SizeF64(Math.Max(header.Natural.Width, content.Natural.Width), content.Natural.Height), Baseline = header.Baseline };
     }
@@ -35,7 +35,7 @@ public class TimbreCollapsible : ControlRenderer<Collapsible>
         var bounds = context.Bounds;
         var height = Math.Min(bounds.Height, context.Measure(control.HeaderPart, new LayoutConstraints(bounds.Width, double.PositiveInfinity)).Natural.Height);
         context.Arrange(control.HeaderPart, new RectF64(0, 0, bounds.Width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        context.Arrange(control.ContentPart, IsOpen(control) ? bounds.Deflate(context.Round(GetPadding(context.Sizes, height))) : default, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        context.Arrange(control.ContentPart, IsOpen(control) ? bounds.Deflate(context.Round(GetPadding(control, context.Sizes, height))) : default, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 
     /// <inheritdoc/>
@@ -49,7 +49,7 @@ public class TimbreCollapsible : ControlRenderer<Collapsible>
     /// <summary>Gets whether there is something to see below the title.</summary>
     private static bool IsOpen(Collapsible control) => control.IsExpanded && !control.ContentPart.IsCollapsed;
 
-    private static InsetsF64 GetPadding(ThemeSizes sizes, double header) => new(CollapsibleShape.GetTextStart(sizes), header, 0, 8);
+    private static InsetsF64 GetPadding(Collapsible control, ThemeSizes sizes, double header) => new(control.IndentsContent ? CollapsibleShape.GetTextStart(sizes) : 0, header, 0, 8);
 }
 
 /// <summary>The sizes that the title and the content have in common.</summary>

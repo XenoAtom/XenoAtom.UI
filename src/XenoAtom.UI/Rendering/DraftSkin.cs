@@ -64,6 +64,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => DraftBreadcrumbPart.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row) => DraftPropertyRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<PropertyReset> GetPropertyReset(PropertyReset reset) => DraftPropertyReset.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header) => DraftCollapsibleHeader.Default;
 
     /// <inheritdoc/>
