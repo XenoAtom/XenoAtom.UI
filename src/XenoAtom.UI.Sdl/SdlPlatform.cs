@@ -90,6 +90,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public bool IsCocoa { get; private set; }
 
+    /// <summary>Gets or sets whether the system can keep the window thread in an event while the user drags an edge, so that a frame is drawn there.</summary>
+    internal bool DrawsInEvents { get; set; }
+
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
     public IPlatformLauncher Launcher => field ??= new SdlLauncher(Requests);
@@ -317,6 +320,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
         var driver = SDL.GetCurrentVideoDriver();
         (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
+        DrawsInEvents = driver is "windows" or "cocoa";
         if (OperatingSystem.IsLinux() && IsX11)
         {
             X11Errors.IgnoreEventsToDeadWindows();
@@ -423,15 +427,18 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     }
 
     /// <summary>
-    /// Windows and macOS do not come back from an event while the user drags the edge of a window. SDL calls this method inside of the drag.
+    /// Windows and macOS do not come back from an event while the user drags the edge of a window. SDL calls this method inside of the drag: for each new size, before
+    /// the system goes on, and sometimes between them.
     /// </summary>
     private bool Watch(nint data, ref SDL.Event e)
     {
-        if (e.Type == (uint)SDL.EventType.WindowExposed && e.Window.Data1 == 1 && _watchFailure is null && Environment.CurrentManagedThreadId == _threadId)
+        // SDL sends several events for a new size. Only at this one, the last, it has also dropped the old pixels of the window.
+        var isNewSize = e.Type == (uint)SDL.EventType.WindowSafeAreaChanged && DrawsInEvents;
+        if ((isNewSize || (e.Type == (uint)SDL.EventType.WindowExposed && e.Window.Data1 == 1)) && _watchFailure is null && Environment.CurrentManagedThreadId == _threadId)
         {
             try
             {
-                Find(e.Window.WindowID)?.DrawInDrag();
+                Find(e.Window.WindowID)?.DrawInEvent(isNewSize);
             }
             catch (Exception exception)
             {

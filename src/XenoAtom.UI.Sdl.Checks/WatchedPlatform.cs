@@ -19,6 +19,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     private long _activity;
     private volatile bool _isPresenting;
 
+    // SDL keeps only a pointer to it.
+    private SDL.EventFilter? _sizeWatch;
+
+    /// <summary>Gets each size in pixels that a window has got from the system, and each frame with the size of its layout.</summary>
+    public ConcurrentQueue<(long Time, Size32 Size, bool IsFrame)> Sizes { get; } = new();
+
     /// <summary>Gets whether a frame is drawn now. A driver that draws with the CPU can take seconds for the first ones.</summary>
     public bool IsPresenting => _isPresenting;
 
@@ -42,6 +48,18 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     {
         inner.Start(sink);
         Driver = SDL.GetCurrentVideoDriver();
+
+        // Before the platform itself hears of the size, also while the system does not come back.
+        _sizeWatch = (nint _, ref SDL.Event e) =>
+        {
+            if (e.Type == (uint)SDL.EventType.WindowPixelSizeChanged)
+            {
+                Sizes.Enqueue((Stopwatch.GetTimestamp(), new Size32(e.Window.Data1, e.Window.Data2), false));
+            }
+
+            return true;
+        };
+        SdlException.Check(SDL.AddEventWatch(_sizeWatch, 0));
     }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
@@ -67,6 +85,24 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             Console.WriteLine($"         {text}");
         }
     }
+
+    /// <summary>Runs something on the window thread, and lets no frame come inside of an event of the system.</summary>
+    public T WithoutFrames<T>(Func<T> action)
+    {
+        var drawsInEvents = inner.DrawsInEvents;
+        inner.DrawsInEvents = false;
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            inner.DrawsInEvents = drawsInEvents;
+        }
+    }
+
+    /// <summary>Gets whether a frame comes inside of the event with a new size.</summary>
+    public bool DrawsInEvents => inner.DrawsInEvents;
 
     /// <summary>Runs something on the window thread, and waits for it.</summary>
     public Task<T> Do<T>(Func<T> action)
@@ -100,7 +136,15 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public void UseScreenReaders(IScreenReaderBridge bridge) => inner.UseScreenReaders(bridge);
 
-    public void Dispose() => inner.Dispose();
+    public void Dispose()
+    {
+        if (_sizeWatch is not null)
+        {
+            SDL.RemoveEventWatch(_sizeWatch, 0);
+        }
+
+        inner.Dispose();
+    }
 
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
     {
@@ -163,6 +207,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             if (result == PresentResult.Shown)
             {
                 FirstFrame ??= frame.Metrics.Size;
+                platform.Sizes.Enqueue((Stopwatch.GetTimestamp(), frame.Metrics.Pixels, true));
                 Interlocked.Increment(ref _frames);
             }
 

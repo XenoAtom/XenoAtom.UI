@@ -100,6 +100,35 @@ public sealed class AnswerTests
         app.CanGoOn.Release(100);
     }
 
+    /// <summary>The system waits for a frame with each new size while the user pulls an edge.</summary>
+    [TestMethod]
+    public void AnAppThatIsTooSlow_DoesNotHoldUpTheEdge()
+    {
+        using var app = new Shown();
+        app.Type();
+        app.Entered.Wait(s_timeout);
+        var waits = 0;
+        var frames = app.Screen.Frames.Count;
+        for (var i = 1; i <= 16; i++)
+        {
+            Draw(100 + i);
+        }
+
+        Assert.AreEqual(1, waits, "The app is still busy with the first size.");
+        Assert.HasCount(frames + 16, app.Screen.Frames);
+        app.CanGoOn.Release(100);
+        app.UntilAtRest();
+        Draw(200);
+        Assert.AreEqual(2, waits, "It has its answer, and can be asked again.");
+
+        void Draw(int width)
+        {
+            app.Waiting = _ => waits++;
+            app.Screen.Resize(width, 100);
+            app.Screen.Sink.DrawNow();
+        }
+    }
+
     private sealed class Shown : IDisposable
     {
         private readonly ScriptedPlatform _platform = new();

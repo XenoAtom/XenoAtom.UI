@@ -32,6 +32,7 @@ internal static unsafe partial class SDL
         WindowHitTest = 529,
         WindowDisplayChanged = 531,
         WindowDisplayScaleChanged = 532,
+        WindowSafeAreaChanged = 533,
         WindowOccluded = 534,
         WindowEnterFullscreen = 535,
         WindowLeaveFullscreen = 536,

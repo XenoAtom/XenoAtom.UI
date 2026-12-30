@@ -2,14 +2,17 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
+using System.Globalization;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>What the system shows where a window has no picture yet: its background, and never black.</summary>
 internal static class BackgroundChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("new-strip", static options => ShowsTheBackground(options, title: null)), ("new-strip-title", static options => ShowsTheBackground(options, new TitleBar()))];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("new-strip", static options => ShowsTheBackground(options, title: null)), ("new-strip-title", static options => ShowsTheBackground(options, new TitleBar())), ("pull-edge", PullsAnEdge), ("size-event", DrawsInTheEvent)];
 
     private static void ShowsTheBackground(CheckOptions options, TitleBar? title)
         => CheckRun.Start(options, () => new Window("Strip") { Width = 320, Height = 160, TitleBar = title, Content = new VStack(new Button("Go")).Padding(16) }, async (run, window) =>
@@ -28,6 +31,99 @@ internal static class BackgroundChecks
                 run.User.Restore(window);
                 await run.Settle();
             }
+        });
+
+    /// <summary>A system that does not come back while the user pulls an edge has the picture of each size when its event ends.</summary>
+    private static void DrawsInTheEvent(CheckOptions options)
+        => CheckRun.Start(options, () => new Window("Event") { Width = 400, Height = 240, Content = new VStack(new Button("Go"), new TextBlock("Some text")).Padding(16) }, async (run, window) =>
+        {
+            const int Count = 60;
+            await run.Settle();
+            if (!run.Platform.DrawsInEvents)
+            {
+                throw new CheckSkippedException("The sizes wait in the queue of SDL here.");
+            }
+
+            var handle = run.Platform.Get(window).Inner.NativeWindow;
+            var times = new List<double>();
+            var late = 0;
+            for (var i = 1; i <= Count; i++)
+            {
+                var width = 400 + (4 * i);
+                var (time, isDrawn) = await run.Platform.Do(() =>
+                {
+                    run.Platform.Sizes.Clear();
+                    var start = Stopwatch.GetTimestamp();
+                    SDL.SetWindowSize(handle, width, 240);
+                    var end = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    var wanted = run.Platform.Sizes.Last(static size => !size.IsFrame).Size;
+                    return (end, run.Platform.Sizes.Any(size => size.IsFrame && size.Size == wanted));
+                });
+                times.Add(time);
+                late += isDrawn ? 0 : 1;
+                await Task.Delay(10);
+            }
+
+            times.Sort();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"         {options.Name}: the event with its picture takes {times[Count / 2]:F1}, 95 % {times[(int)(Count * .95)]:F1}, worst {times[^1]:F1} ms, {late} of {Count} pictures came later"));
+
+            // On a busy computer the layout can be too slow for a few of them.
+            CheckRun.IsTrue(late < Count / 2);
+            await run.ShowsItsScene(window);
+        });
+
+    /// <summary>
+    /// The user pulls the right edge to and fro. The numbers are the times from each size that the system tells to a picture with this size or a later one. They say little on a
+    /// computer without a GPU.
+    /// </summary>
+    private static void PullsAnEdge(CheckOptions options)
+        => CheckRun.Start(options, () => new Window("Edge") { Width = 400, Height = 240, TitleBar = new TitleBar(), Content = new VStack(new Button("Go"), new TextBlock("A text that has its place on the left")).Padding(16) }, async (run, window) =>
+        {
+            const int Steps = 60;
+            await run.Settle();
+            var (left, top) = await run.Platform.Do(() => SDL.GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var x, out var y) ? (x, y) : default);
+            var (right, middle) = (left + (int)(window.Size.Width * window.Scale) - 2, top + (int)(window.Size.Height * window.Scale / 2));
+            run.User.MoveOnScreen(right, middle);
+            await run.Settle();
+            run.User.Press(PointerButton.Left);
+            await Task.Delay(100);
+            run.Platform.Sizes.Clear();
+            for (var i = 1; i <= Steps; i++)
+            {
+                run.User.MoveOnScreen(right + (4 * Math.Min(i, Steps - i)), middle);
+                await Task.Delay(8);
+            }
+
+            run.User.MoveOnScreen(right + 60, middle);
+            await Task.Delay(100);
+            run.User.Release(PointerButton.Left);
+            await run.Settle();
+            await run.ShowsItsScene(window);
+            CheckRun.AreEqual(460, (int)Math.Round(window.Size.Width * window.Scale));
+
+            var waiting = new List<long>();
+            var ages = new List<double>();
+            var frames = 0;
+            var last = default(Size32);
+            foreach (var (time, size, isFrame) in run.Platform.Sizes)
+            {
+                if (!isFrame)
+                {
+                    last = size;
+                    waiting.Add(time);
+                }
+                else if (size == last)
+                {
+                    frames++;
+                    ages.AddRange(waiting.Select(start => Stopwatch.GetElapsedTime(start, time).TotalMilliseconds));
+                    waiting.Clear();
+                }
+            }
+
+            CheckRun.IsTrue(ages.Count > 10, $"The edge follows the pointer: {ages.Count} sizes");
+            CheckRun.AreEqual(0, waiting.Count, "The count of sizes without a picture");
+            ages.Sort();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"         {options.Name}: {ages.Count} sizes, {frames} frames, from a size to its picture {ages[ages.Count / 2]:F1}, 95 % {ages[(int)(ages.Count * .95)]:F1}, worst {ages[^1]:F1} ms"));
         });
 
     /// <summary>Makes a window larger while it cannot draw, and looks at the screen.</summary>

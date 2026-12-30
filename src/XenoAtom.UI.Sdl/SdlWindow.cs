@@ -26,6 +26,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private SizeF64 _normalSize;
     private bool _restoresSize;
 
+    // A frame or a new size of the application is on its way to the window system, which can send events meanwhile.
+    private bool _isChanging;
+
     // SDL was asked for another size, and has not told yet what the window has got.
     private bool _awaitsSize;
 
@@ -198,6 +201,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void ChangeSize(SizeF64 wanted)
     {
+        _isChanging = true;
         var units = UnitsPerPoint;
         SDL.GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
         SDL.GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
@@ -210,6 +214,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         UpdateMetrics();
+        _isChanging = false;
 
         // SDL would limit it, and its answer would never be what was asked for.
         int Convert(double length, int min, int max) => Math.Max(Math.Max(1, min), Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue));
@@ -353,7 +358,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _background.SetColor((ColorRgba8)frame.Background);
         }
 
-        var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
+        _isChanging = true;
+        PresentResult result;
+        try
+        {
+            result = _isShown ? PresentNext(frame) : PresentFirst(frame);
+        }
+        finally
+        {
+            _isChanging = false;
+        }
+
         if (_surface.FrameCount != presented)
         {
             _background?.OnPresented();
@@ -409,13 +424,21 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
     public void UpdateInterval() => _pace.Interval = GetInterval();
 
-    public void DrawInDrag()
+    /// <summary>Draws before the system goes on: the user drags an edge or the title, or the window becomes as large as its display.</summary>
+    /// <param name="isNewSize">Whether the window has another size now. Otherwise only something that moves can have another picture.</param>
+    public void DrawInEvent(bool isNewSize)
     {
-        UpdateMetrics();
+        // A change by the application itself holds up nobody. Its frame comes as each other one.
+        if (_isChanging || (isNewSize && (!_isShown || IsPopup)))
+        {
+            return;
+        }
 
-        // The size can be the same as before, and the pixels are still lost.
-        _surface.Invalidate();
-        Sink.Exposed();
+        UpdateMetrics();
+        if (!isNewSize)
+        {
+            Sink.Exposed();
+        }
 
         // Nothing else comes until the drag ends, so this frame can wait for an image.
         _surface.IsUrgent = true;

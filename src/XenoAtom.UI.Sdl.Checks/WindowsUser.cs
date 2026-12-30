@@ -3,17 +3,40 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>
-/// Changes the size of a window on Windows, and looks at its pixels. It presses nothing: somebody else can sit at this computer. Wine also runs it, whose windows are
-/// written after the documentation of Windows.
+/// Changes the size of a window on Windows, and looks at its pixels. It takes the mouse only when <c>CHECK_MOUSE</c> is 1, because a person can sit at this computer. Wine also
+/// runs it, whose windows are written after the documentation of Windows.
 /// </summary>
 internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
 {
     private const uint NoMove = 0x0002, NoOrder = 0x0004, NoActivate = 0x0010;
+    private const uint Moved = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, Absolute = 0x8000;
     private const int Maximize = 3, Normal = 9;
+
+    public override void Move(Window window, PointF64 position)
+    {
+        VerifyMouse();
+        var (native, scale) = (GetNative(window), window.Scale);
+        var place = new Point { X = (int)(position.X * scale), Y = (int)(position.Y * scale) };
+        Ask(() => ClientToScreen(native, ref place));
+        MoveOnScreen(place.X, place.Y);
+    }
+
+    public override void MoveOnScreen(int x, int y)
+    {
+        VerifyMouse();
+
+        // From one corner of the display to the other it is 65536 steps.
+        SendMouse(Moved | Absolute, (int)(((x * 65536L) + 32768) / GetSystemMetrics(0)), (int)(((y * 65536L) + 32768) / GetSystemMetrics(1)));
+    }
+
+    public override void Press(PointerButton button) => PressLeft(button, LeftDown);
+
+    public override void Release(PointerButton button) => PressLeft(button, LeftUp);
 
     public override void Resize(Window window, SizeF64 size)
     {
@@ -31,12 +54,12 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
     public override Bitmap? TakeLarger(Window window, SizeF64? size, ColorRgba8 background)
     {
         var (native, scale) = (GetNative(window), window.Scale);
-        return Ask(() =>
+        return Ask(() => Run.Platform.WithoutFrames(() =>
         {
             var isLarger = size is { } wanted ? SetSize(native, wanted, scale) : ShowWindow(native, Maximize) != 0;
             CheckRun.IsTrue(isLarger);
             return Run.IsSoftware ? TakePicture(native) : null;
-        });
+        }));
     }
 
     public override void Restore(Window window)
@@ -46,6 +69,25 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
     }
 
     private nint GetNative(Window window) => Ask(() => SDL.GetPointerProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowWin32HWNDPointer, 0));
+
+    private static void PressLeft(PointerButton button, uint what)
+    {
+        VerifyMouse();
+        if (button != PointerButton.Left)
+        {
+            throw new CheckSkippedException("Only the left button is written for Windows.");
+        }
+
+        SendMouse(what, 0, 0);
+    }
+
+    private static void VerifyMouse()
+    {
+        if (Environment.GetEnvironmentVariable("CHECK_MOUSE") != "1")
+        {
+            throw new CheckSkippedException("CHECK_MOUSE does not say that nobody else needs the mouse.");
+        }
+    }
 
     // As the system does it while a user pulls the edge: all messages come before it returns.
     private static bool SetSize(nint native, SizeF64 size, double scale)
@@ -92,6 +134,13 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
         public int Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point
+    {
+        public int X;
+        public int Y;
+    }
+
     // BITMAPINFOHEADER
     [StructLayout(LayoutKind.Sequential)]
     private struct BitmapInfo
@@ -108,6 +157,15 @@ internal sealed partial class WindowsUser(CheckRun run) : NoUser(run)
         public uint UsedColors;
         public uint ImportantColors;
     }
+
+    [LibraryImport("user32.dll")]
+    private static partial int ClientToScreen(nint window, ref Point place);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll", EntryPoint = "mouse_event")]
+    private static partial void SendMouse(uint what, int x, int y, uint data = 0, nuint extra = 0);
 
     [LibraryImport("user32.dll")]
     private static partial int GetWindowRect(nint window, out Rect bounds);
