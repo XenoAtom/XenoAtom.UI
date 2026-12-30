@@ -26,10 +26,10 @@ public sealed class FollowTests
         var viewer = new ScrollViewer(new VStack(new Probe(50, 70), _anchor, new Probe(50, 500)) { Spacing = 0 }) { Height = 100 };
         using var app = Show(viewer);
         var layer = Open(app);
-        Assert.AreEqual(60, _menu.GetSeenBounds().Top, "It would be at 70, and the window is 120 high.");
+        Assert.AreEqual(52, _menu.GetSeenBounds().Top, "It would be at 70, and the window is 120 high.");
         Wheel(app, 5 / 54.0, ScrollSource.Unknown);
-        Assert.AreEqual((5, 60), (viewer.Offset.Y, _menu.GetSeenBounds().Top));
-        Assert.AreEqual(60, GetDrawnTop(app));
+        Assert.AreEqual((5, 52), (viewer.Offset.Y, _menu.GetSeenBounds().Top));
+        Assert.AreEqual(52, GetDrawnTop(app));
 
         // From here on it goes with its anchor.
         Wheel(app, 15 / 54.0, ScrollSource.Unknown);

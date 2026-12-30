@@ -2,6 +2,8 @@
 
 What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Where the window system has none for it, or while it is behind a dialog, its content scrolls. Nothing in your code changes for this.
 
+What fits at its owner stands exactly there, also at the edge of the window. When the edge moves it or makes it smaller, it keeps 8 units of space to the edge, as long as its content has room.
+
 ## Popups
 
 A `Popup` holds any content.

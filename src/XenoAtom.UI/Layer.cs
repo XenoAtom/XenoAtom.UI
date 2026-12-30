@@ -35,6 +35,12 @@ internal sealed partial class Layer : Visual
     // How much of the way of its anchor it goes: 1, or 0 where the edge of the window holds it.
     private SizeF64 _following = new(1, 1);
 
+    /// <summary>
+    /// The space between the edge of the window and what the edge moves or makes smaller: <c>space.sm</c> of Timbre. What fits where its owner puts it stays there, also when
+    /// that is nearer to the edge. A window of its own needs none.
+    /// </summary>
+    internal const double EdgeMargin = 8;
+
     public Layer() => SetOnlyChild(Frame = new LayerFrame(this));
 
     /// <summary>Called once when the layer has closed.</summary>
@@ -338,8 +344,9 @@ internal sealed partial class Layer : Visual
         if (Anchor is { } anchor && ReferenceEquals(anchor.Window, Window))
         {
             // A window of its own can be larger than this one.
-            var placement = new PopupPlacement(GetAnchorArea(anchor), Side, Changes) { IsRightToLeft = IsRightToLeft };
-            var size = Measure(context, new SizeF64(double.PositiveInfinity, double.PositiveInfinity));
+            var owner = GetAnchorArea(anchor);
+            var placement = new PopupPlacement(owner.Inflate(AnchorMargin), Side, Changes) { IsRightToLeft = IsRightToLeft };
+            var size = Measure(context, new SizeF64(double.PositiveInfinity, double.PositiveInfinity), out _);
             var over = Side == PopupSide.Over ? Content as ILiesOver : null;
             placement = SetLine(placement, over, size);
             if (WantsWindow(placement, size, room))
@@ -349,22 +356,29 @@ internal sealed partial class Layer : Visual
             }
             else
             {
-                size = Measure(context, room.Size);
+                // A text that has to wrap does so before the margin.
+                var margin = context.Round(EdgeMargin);
+                var isWide = size.Width > room.Width;
+                size = Measure(context, room.Size, out var smallest);
+                if (isWide && (Changes & PopupChanges.Shrink) != 0)
+                {
+                    var width = Math.Max(room.Width - (2 * margin), Math.Min(room.Width, smallest.Width));
+                    size = Measure(context, new SizeF64(width, room.Height), out smallest);
+                }
+
                 placement = SetLine(placement, over, size);
-                place = placement.Find(size, room);
+                place = placement.Find(size, room, owner, margin, smallest);
 
                 // What the edge of the window holds does not go with its anchor. On the other side of the anchor, it does.
                 var free = (placement with { Changes = placement.Changes & PopupChanges.Flip }).Find(size, room);
-                SetFollowing(new SizeF64(
-                    place.Left != free.Left && (place.Left == room.Left || place.Right == room.Right) ? 0 : 1,
-                    place.Top != free.Top && (place.Top == room.Top || place.Bottom == room.Bottom) ? 0 : 1));
+                SetFollowing(new SizeF64(place.Left != free.Left ? 0 : 1, place.Top != free.Top ? 0 : 1));
             }
 
             over?.OnPlaced(place.Top - (placement.Anchor.Top - placement.Line));
         }
         else
         {
-            var size = Measure(context, room.Size);
+            var size = Measure(context, room.Size, out _);
             var (width, height) = (Math.Min(size.Width, room.Width), Math.Min(size.Height, room.Height));
             var (left, top) = (room.Width - width, room.Height - height);
 
@@ -386,7 +400,7 @@ internal sealed partial class Layer : Visual
             area = RectF64.FromSize(area.Left + point.X, area.Top + point.Y, 1, 1);
         }
 
-        return area.Inflate(AnchorMargin);
+        return area;
     }
 
     private static PopupPlacement SetLine(in PopupPlacement placement, ILiesOver? content, SizeF64 size)
@@ -409,12 +423,15 @@ internal sealed partial class Layer : Visual
         }
     }
 
-    /// <summary>Gets the size that the content wants, without its shadow.</summary>
-    private SizeF64 Measure(ArrangeContext context, SizeF64 room)
+    /// <summary>Gets the size that the content wants and the smallest one that it can have, without its shadow.</summary>
+    private SizeF64 Measure(ArrangeContext context, SizeF64 room, out SizeF64 smallest)
     {
         var insets = GetInsets().Size;
-        var size = context.Measure(Frame, new LayoutConstraints(room.Width + insets.Width, room.Height + insets.Height)).Natural;
-        return new SizeF64(Math.Max(0, size.Width - insets.Width), Math.Max(0, size.Height - insets.Height));
+        var hints = context.Measure(Frame, new LayoutConstraints(room.Width + insets.Width, room.Height + insets.Height));
+        smallest = WithoutInsets(hints.Min);
+        return WithoutInsets(hints.Natural);
+
+        SizeF64 WithoutInsets(SizeF64 size) => new(Math.Max(0, size.Width - insets.Width), Math.Max(0, size.Height - insets.Height));
     }
 
     protected override void OnRender(DrawContext context)
