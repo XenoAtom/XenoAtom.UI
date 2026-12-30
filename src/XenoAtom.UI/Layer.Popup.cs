@@ -52,7 +52,7 @@ internal sealed partial class Layer
 
     private InsetsF64 GetShadowInsets()
     {
-        if (Shadow.Color.A <= 0)
+        if (Shadow.Color.A <= 0 && !HasFloatShadow)
         {
             return default;
         }

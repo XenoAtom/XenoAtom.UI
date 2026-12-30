@@ -83,10 +83,17 @@ internal sealed partial class Layer : Visual
     public PopupChanges Changes { get; init; } = PopupChanges.Flip | PopupChanges.Slide | PopupChanges.Shrink;
 
     /// <summary>Gets the color over all that is behind it.</summary>
-    public Color Scrim { get; init; }
+    public ThemeColor Scrim { get; init; }
 
     /// <summary>Gets the shadow below the content.</summary>
-    public Shadow Shadow { get; init; }
+    public Shadow Shadow
+    {
+        get => HasFloatShadow ? (Scope?.Theme ?? Theme.Nocturne).FloatShadow : field;
+        init;
+    }
+
+    /// <summary>Gets whether the <see cref="Shadow"/> is the <see cref="Theme.FloatShadow"/> of the theme around the owner, also after the app has changed it.</summary>
+    public bool HasFloatShadow { get; init; }
 
     /// <summary>Gets the radius of the corners of the shadow.</summary>
     public double ShadowRadius { get; init; }
@@ -326,9 +333,9 @@ internal sealed partial class Layer : Visual
 
     protected override void OnRender(DrawContext context)
     {
-        if (Scrim.A > 0)
+        if (!Scrim.IsInherited)
         {
-            context.Recorder.FillRect(context.Bounds, Scrim);
+            context.Fill(context.Bounds, Scrim);
         }
 
         if (!HasWindow)

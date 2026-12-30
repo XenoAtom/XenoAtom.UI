@@ -5,6 +5,7 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Testing;
 
@@ -35,18 +36,21 @@ public static class StateSheet
         ArgumentNullException.ThrowIfNull(options);
         var states = options.States.IsDefaultOrEmpty ? GetStates(create) : options.States;
         var rows = new List<Bitmap[]>();
-        foreach (var theme in options.Themes)
+        foreach (var skin in options.Skins)
         {
-            foreach (var density in options.Densities)
+            foreach (var theme in options.Themes)
             {
-                var look = theme with { Density = density };
-                rows.Add([DrawText($"{theme.Name}, {density}", look, options.Scale), .. states.Select(state => Draw(create, state, look, options.Scale))]);
+                foreach (var density in options.Densities)
+                {
+                    var look = theme with { Density = density };
+                    rows.Add([DrawText($"{theme.Name}, {density}", look, options.Scale), .. states.Select(state => Draw(create, state, look, skin, options.Scale))]);
+                }
             }
         }
 
         if (rows.Count == 0)
         {
-            throw new ArgumentException("The sheet has no theme or no density.", nameof(options));
+            throw new ArgumentException("The sheet has no skin, no theme or no density.", nameof(options));
         }
 
         rows.Insert(0, [DrawText(" ", options.Themes[0], options.Scale), .. states.Select(state => DrawText(state.Name, options.Themes[0], options.Scale))]);
@@ -55,13 +59,13 @@ public static class StateSheet
 
     private static ImmutableArray<ControlState> GetStates(Func<Visual> create)
     {
-        using var app = Show(create(), Theme.Nocturne, scale: 1);
+        using var app = Show(create(), Theme.Nocturne, Skin.Default, scale: 1);
         return ControlState.GetFor(app.Inspector.GetVisual(app.Find(ControlId).Target) is Panel { Children: [var control] } ? control : throw new InvalidOperationException("The control is gone."));
     }
 
-    private static Bitmap Draw(Func<Visual> create, ControlState state, Theme theme, double scale)
+    private static Bitmap Draw(Func<Visual> create, ControlState state, Theme theme, Skin skin, double scale)
     {
-        using var app = Show(create(), theme, scale);
+        using var app = Show(create(), theme, skin, scale);
         var control = app.Find<Visual>(static visual => visual.Parent is { Id: ControlId });
         state.Set(app, control);
         app.Turn();
@@ -71,22 +75,22 @@ public static class StateSheet
 
     private static Bitmap DrawText(string text, Theme theme, double scale)
     {
-        using var app = Show(new TextBlock(text) { Kind = TextKind.Caption, MinWidth = 1 }, theme, scale);
+        using var app = Show(new TextBlock(text) { Kind = TextKind.Caption, MinWidth = 1 }, theme, Skin.Default, scale);
         return app.Capture(app.Find(ControlId).Bounds);
     }
 
-    private static TestApplication Show(Visual control, Theme theme, double scale)
+    private static TestApplication Show(Visual control, Theme theme, Skin skin, double scale)
     {
         // A sheet is the same with one thread, and a failure of it needs no record.
         var app = new TestApplication(
             () => new Window("Sheet") { Width = 1000, Height = 800, Content = new HStack(new VStack(control) { Id = ControlId }) { Padding = new InsetsF64(40) } },
             new TestOptions { Scale = scale, Threads = TestThreads.One, RecordFolder = null });
-        app.Application.Use(theme);
+        app.Application.Use(theme).Use(skin);
         app.Turn();
         return app;
     }
 
-    /// <summary>Puts pictures into columns and rows. Around each one is its own background.</summary>
+    /// <summary>Puts pictures into columns and rows. The background of a row is the one of its text.</summary>
     private static Bitmap Arrange(List<Bitmap[]> rows, int gap)
     {
         var widths = Enumerable.Range(0, rows[0].Length).Select(column => rows.Max(row => row[column].Size.Width) + (2 * gap)).ToArray();
@@ -100,10 +104,12 @@ public static class StateSheet
             for (var i = 0; i < state.rows.Count; i++)
             {
                 var left = 0;
+
+                // Not the one of a control, which can have a glow.
+                var background = MemoryMarshal.Cast<byte, ColorRgba8>(state.rows[i][0].ConvertTo(BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight).GetRow(0))[0];
                 for (var j = 0; j < state.widths.Length; j++)
                 {
                     var cell = state.rows[i][j].ConvertTo(BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight);
-                    var background = MemoryMarshal.Cast<byte, ColorRgba8>(cell.GetRow(0))[0];
                     for (var y = 0; y < state.heights[i]; y++)
                     {
                         var row = pixels.Slice(((top + y) * width) + left, state.widths[j]);

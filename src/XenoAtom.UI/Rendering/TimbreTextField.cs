@@ -77,35 +77,34 @@ public class TimbreTextField : ControlRenderer<TextField>
     public override void Render(TextField control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var (bounds, radius) = (context.Bounds, context.Theme.Sizes.ControlRadius);
-        if (!control.IsEffectivelyEnabled)
-        {
-            context.Outline(bounds, radius, 1, ThemeColor.Line);
-            context.Content(control, ThemeColor.InkOff);
-            return;
-        }
-
-        // A well: light on the plate below it, shade below its upper edge.
-        var theme = context.Theme;
-        context.Shadow(bounds, radius, new Shadow { Color = theme.WellLight, Offset = new SizeF64(0, 1) });
-        context.Fill(bounds, radius, ThemeColor.Well);
-        context.Shadow(bounds, radius, new Shadow { Color = theme.WellShade, Offset = new SizeF64(0, 1), Blur = 2.5, IsInner = true });
-        context.Outline(bounds, radius, theme.Outline, ThemeColor.LineStrong);
-        context.Content(control, ThemeColor.Ink);
-        if (control.Error is not null)
-        {
-            context.Outline(bounds.Inflate(2), radius + 2, 2, ThemeColor.Fault);
-        }
-        else if (control.IsFocused)
+        DrawFace(control, context);
+        context.Content(control, control.IsEffectivelyEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
+        if (control.IsEffectivelyEnabled && (control.Error is not null || control.IsFocused))
         {
             // Also after a click: who writes looks for the place of the letters.
-            context.Outline(bounds.Inflate(2), radius + 2, 2, ThemeColor.Accent);
+            context.Outline(context.Bounds.Inflate(2), context.Theme.Sizes.ControlRadius + 2, 2, control.Error is not null ? ThemeColor.Fault : ThemeColor.Accent);
+        }
+    }
+
+    /// <summary>Draws the well without what is in it.</summary>
+    /// <param name="control">The field.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(TextField control, DrawContext context)
+    {
+        var (bounds, radius) = (context.Bounds, context.Theme.Sizes.ControlRadius);
+        if (control.IsEffectivelyEnabled)
+        {
+            context.Surface(bounds, radius, ThemeColor.Well, Relief.Well);
+        }
+        else
+        {
+            context.Outline(bounds, radius, 1, ThemeColor.Line);
         }
     }
 
     /// <inheritdoc/>
     /// <remarks>The ring is there with each focus, see <see cref="Render"/>.</remarks>
-    public override void RenderFocus(TextField control, DrawContext context)
+    protected override void DrawFocus(TextField control, DrawContext context)
     {
     }
 

@@ -224,6 +224,7 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 | `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was |
 | `CanceledPress`, `Disabled` | does nothing after a press that something has ended, or while it is disabled |
 | `RightToLeft`, `Scales` | is mirrored, and has the same size on each display |
+| `Looks` | can be read and used in a high contrast, with texts of 200 % and in the skin Draft |
 | `Allocations` | allocates nothing for hover, press, focus and, with `Change`, a new value |
 | `Leaving` | leaves no timer, no frame and no memory when it goes, and gives the keyboard to its neighbor |
 | `Reload`, `Secret` | keeps after hot reload what a person has changed, and tells no secret |
@@ -231,7 +232,7 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 
 The message has all rules that it breaks. When a rule makes no sense for a control, say why: `new ContractOptions().Skip(ContractCheck.FreeKeys, "It is a terminal, and each key is for the program in it.")`.
 
-`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. A state of your own is a name and a function that brings the control there:
+`StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. A state of your own is a name and a function that brings the control there:
 
 ```csharp
 var on = new ControlState("On", (app, node) => node.Toggle());

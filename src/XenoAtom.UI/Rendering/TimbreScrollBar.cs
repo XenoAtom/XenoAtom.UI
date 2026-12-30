@@ -20,21 +20,28 @@ public class TimbreScrollBar : ControlRenderer<ScrollBar>
     public override void Render(ScrollBar control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var thumb = control.Thumb;
-        if (!(thumb.Width > 0 && thumb.Height > 0))
+        if (control.Thumb is { Width: > 0, Height: > 0 })
         {
-            return;
+            using (context.Scrolling(control))
+            {
+                DrawCap(control, context);
+            }
         }
+    }
 
+    /// <summary>Draws the thumb, which moves while the content scrolls.</summary>
+    /// <param name="control">The scroll bar.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawCap(ScrollBar control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var thumb = control.Thumb;
         var isUsed = control.IsHovered || control.IsPressed;
         var size = isUsed ? 8 : 4;
         var center = thumb.Center;
         var place = control.IsVertical
             ? RectF64.FromSize(center.X - (size / 2), thumb.Top, size, thumb.Height)
             : RectF64.FromSize(thumb.Left, center.Y - (size / 2), thumb.Width, size);
-        using (context.Scrolling(control))
-        {
-            context.Fill(place, size / 2, control.IsPressed ? ThemeColor.InkSoft : isUsed ? ThemeColor.InkFaint : ThemeColor.InkOff);
-        }
+        context.Fill(place, size / 2, control.IsPressed ? ThemeColor.InkSoft : isUsed ? ThemeColor.InkFaint : ThemeColor.InkOff);
     }
 }

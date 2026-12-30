@@ -111,4 +111,67 @@ internal enum ColorRole : byte
 
     /// <summary>An error as text.</summary>
     FaultInk,
+
+    /// <summary>The ground of a row or a mark with the pointer over it. It is translucent, and lies on what is there.</summary>
+    Hover,
+
+    /// <summary>The shade around what stands above a plate. It is translucent.</summary>
+    Shade,
+
+    /// <summary>What is not filled, such as a lamp that is off, or the part of a track without a value.</summary>
+    Rest,
+
+    /// <summary>The light around something azure in the dark. It is transparent in the other themes.</summary>
+    GlowAccent,
+
+    /// <summary>The light around something ember in the dark. It is transparent in the other themes.</summary>
+    GlowSignal,
+
+    /// <summary>A quiet ground for a message about something good.</summary>
+    OkSoft,
+
+    /// <summary>A quiet ground for a warning, and for a text that was found.</summary>
+    CautionSoft,
+
+    /// <summary>A quiet ground for a message about an error.</summary>
+    FaultSoft,
+
+    /// <summary>Text and marks on the color of an error.</summary>
+    OnFault,
+
+    /// <summary>Text and marks on ember.</summary>
+    OnSignal,
+
+    /// <summary>What lies over all that is behind a dialog. It is translucent.</summary>
+    Scrim,
+
+    /// <summary>What the user moves: the thumb of a slider, of a switch, of a knob.</summary>
+    Cap,
+
+    /// <summary>The light on the upper edge of a cap.</summary>
+    CapEdge,
+
+    /// <summary>The line on a cap that says where it stands.</summary>
+    CapLine,
+
+    /// <summary>The same line where the cap shows a value that is set.</summary>
+    CapValue,
+
+    /// <summary>The first curve of a chart.</summary>
+    Chart1,
+
+    /// <summary>The second curve of a chart.</summary>
+    Chart2,
+
+    /// <summary>The third curve of a chart.</summary>
+    Chart3,
+
+    /// <summary>The fourth curve of a chart.</summary>
+    Chart4,
+
+    /// <summary>The fifth curve of a chart.</summary>
+    Chart5,
+
+    /// <summary>The sixth curve of a chart.</summary>
+    Chart6,
 }

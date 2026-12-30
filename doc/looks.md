@@ -20,11 +20,25 @@ toolbar.Use(new ButtonStyle { Radius = 2 });
 toolbar.Use(RailButton.Default);
 ```
 
-The nearest one counts: first that of the visual itself, then those of its parents, the window and the app, and at last the renderer that the control brings. A change shows at once.
+The nearest one counts: first that of the visual itself, then those of its parents, the window and the app, and at last the renderer that the control brings. While the app runs, a change of the theme or of the skin fades from one look to the other in a sixteenth.
 
 ![One window in four looks](../img/looks.png)
 
 The picture shows the sample [Looks](../samples/Looks). Its code names no color and no shape. The part at the bottom right always uses `Theme.Aubade`, and the two entries beside it have a renderer of their own.
+
+## From small to large
+
+Take the first row that does what you want. None needs what a later one knows, and none needs another control.
+
+| Change | Code |
+| :--- | :--- |
+| Another accent | `app.Use(Theme.Nocturne.WithAccent(color))` |
+| Density, size of the text, tempo | `app.Use(Theme.Nocturne with { Density = Density.Compact, TextScale = 1.25 })` |
+| The numbers of one type of control | `toolbar.Use(new ButtonStyle { Height = 24 })` |
+| One part of a control | `save.Use(new FlatButton())`, which overrides [`DrawFace`](#one-part-of-a-control) |
+| How a control is drawn | `pin.Use(RailButton.Default)`, a [renderer](#renderers) |
+| How a control is put together | `pin.Use(BadgeButton.Default)`, a [`ComposedRenderer`](#a-look-made-of-visuals) |
+| All controls | `app.Use(new DraftSkin())`, a [skin](#skins) |
 
 ## Themes
 
@@ -37,6 +51,8 @@ The picture shows the sample [Looks](../samples/Looks). Its code names no color 
 `Theme.Nocturne.WithAccent(color)` changes the accent, and `Theme.FromSeed(accent, signal, isDark)` makes a theme from two colors. Both choose the lightness of each color, so that text can be read. The themes belong to [Timbre](../artifacts/timbre/DESIGN.md), the design system of the project.
 
 Code names a color by its role, such as `ThemeColor.Accent`, and the theme gives the color. So nothing has to be written twice for a dark and a light theme.
+
+`TextScale` makes each text larger, up to 200 %, for people who need it. Controls and icons grow with their text, and the space around them stays.
 
 ## Renderers
 
@@ -61,11 +77,44 @@ sealed class RailButton : ControlRenderer<Button>
 ```
 
 - It says nothing about updates. It reads `IsHovered`, so the button is drawn again when the pointer comes.
-- One object serves all buttons, so it keeps nothing about one of them.
-- `Measure`, `Arrange` and `RenderFocus` can be replaced too.
+- One object serves all buttons, so it keeps nothing about one of them. For something costly, such as a shaped text, `Keep(control, create)` has a place in each control. It is dropped with the renderer, and nothing made of a secret belongs there.
+- `context.Surface(rect, radius, color, Relief.Key)` draws a color with its edges: light and shade as the theme wants them, and lines in a high contrast.
+- `Measure`, `Arrange` and `DrawFocus` can be replaced too.
 - It only reads. A write to a property is an error, so another look never changes what a control does.
 - It says nothing about time. When hover ends, the old look [fades away](motion.md#in-a-renderer), and `context.Moving` lets a part glide.
-- To change a part of a renderer, derive from it, for example from `TimbreButton`.
+
+### One part of a control
+
+A renderer of the library has one method for each part, with the same names everywhere: `DrawFace`, `DrawCap`, `DrawMark`, `DrawFocus`, and `GetInk` for the color of the text. Derive from it, and the other parts stay.
+
+```csharp
+sealed class FlatButton : TimbreButton
+{
+    protected override void DrawFace(Button control, DrawContext context)
+        => context.Fill(context.Bounds, GetRadius(context), control.IsHovered ? ThemeColor.KeyHover : ThemeColor.Key);
+}
+```
+
+### A look made of visuals
+
+A `ComposedRenderer` arranges other visuals instead of drawing. It needs no knowledge of measuring and of shapes.
+
+```csharp
+sealed class BadgeButton : ComposedRenderer<Button>
+{
+    public static BadgeButton Default { get; } = new();
+
+    protected override Visual Build(Button button) => new HStack(
+        new TextBlock(() => button.IsHovered ? "●" : "○"),
+        Part(button, () => button.Content)).Spacing(6).Margin(8, 4);
+}
+```
+
+- `Build` runs once for each button. What changes later is read in a function.
+- `Part` is the place of what the button has itself.
+- It stays one control: for the keyboard, a screen reader and [tests](testing.md), the visuals of `Build` do not exist.
+- Each button costs as much as its visuals. For hundreds of them, draw.
+- `ScrollViewer` and `ScrollBar` move their parts themselves and refuse it.
 
 ## Skins
 
@@ -78,6 +127,23 @@ class RailSkin : Skin
 {
     public override ControlRenderer<Button> GetButton(Button button) => RailButton.Default;
 }
+```
+
+A library with controls of its own asks the skin for a part, and brings a fallback. So somebody who writes a skin can draw them too:
+
+```csharp
+public class AudioSkin : SkinPart
+{
+    public static AudioSkin Default { get; } = new();
+
+    public virtual ControlRenderer<Knob> GetKnob(Knob knob) => KnobRenderer.Default;
+}
+
+// In Knob
+protected override ControlRenderer GetRenderer(Skin skin) => skin.Part(AudioSkin.Default).GetKnob(this);
+
+// In an app
+app.Use(new RailSkin { Parts = [new RailAudioSkin()] });
 ```
 
 ## What a program contains

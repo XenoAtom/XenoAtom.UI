@@ -34,22 +34,22 @@ public class TimbreFloatPlate : ControlRenderer<FloatPlate>
     public override void Render(FloatPlate control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var (bounds, theme) = (context.Bounds, context.Theme);
-        var radius = control.IsSmall ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius;
+        DrawFace(control, context);
+        context.Content(control, ThemeColor.Ink);
+    }
+
+    /// <summary>Draws the plate without what is on it.</summary>
+    /// <param name="control">The plate.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(FloatPlate control, DrawContext context)
+    {
+        var (bounds, sizes) = (context.Bounds, context.Theme.Sizes);
+        var radius = control.IsSmall ? sizes.ControlRadius : sizes.PlateRadius;
         if (control.HasOwnShadow)
         {
-            context.Shadow(bounds, radius, theme.FloatShadow);
+            context.Shadow(bounds, radius, context.Theme.FloatShadow);
         }
 
-        context.Shadow(bounds, radius, theme.FloatContact);
-        if (theme.FloatEdge.A > 0)
-        {
-            context.Outline(bounds.Inflate(1), radius + 1, 1, theme.FloatEdge);
-        }
-
-        context.Fill(bounds, radius, ThemeColor.Float);
-        context.TopLight(bounds, radius, ThemeColor.Edge);
-        context.Outline(bounds, radius, theme.Outline, ThemeColor.LineStrong);
-        context.Content(control, ThemeColor.Ink);
+        context.Surface(bounds, radius, ThemeColor.Float, Relief.Float);
     }
 }

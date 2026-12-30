@@ -7,6 +7,16 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>Draws a button as a key: a face with a light on its upper edge and a shade below it.</summary>
+/// <remarks>
+/// To change one part of it, override the method of this part:
+/// <code>
+/// sealed class FlatButton : TimbreButton
+/// {
+///     protected override void DrawFace(Button control, DrawContext context)
+///         => context.Fill(context.Bounds, GetRadius(context), control.IsHovered ? ThemeColor.KeyHover : ThemeColor.Key);
+/// }
+/// </code>
+/// </remarks>
 public class TimbreButton : ControlRenderer<Button>
 {
     /// <summary>Gets the renderer.</summary>
@@ -38,82 +48,85 @@ public class TimbreButton : ControlRenderer<Button>
     public override void Render(Button control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var isEnabled = control.IsEffectivelyEnabled;
-        var isPressed = isEnabled && control.IsPressed;
-        var isHovered = isEnabled && control.IsHovered;
-        var radius = GetRadius(context);
-        if (!isEnabled)
+        DrawFace(control, context);
+        if (control.IsChecked == true)
         {
-            // What cannot be pressed has no body.
-            if (control.Kind != ButtonKind.Quiet)
-            {
-                context.Outline(context.Bounds, radius, 1, ThemeColor.Line);
-            }
-        }
-        else if (control.Kind != ButtonKind.Quiet)
-        {
-            DrawKey(control, context, radius, isPressed, isHovered);
-        }
-        else if (isPressed || isHovered)
-        {
-            context.Fill(context.Bounds, radius, isPressed ? ThemeColor.KeyDown : ThemeColor.Choice);
+            DrawMark(control, context);
         }
 
-        context.Content(control, (isEnabled, control.Kind) switch
+        context.Content(control, GetInk(control));
+    }
+
+    /// <summary>Draws the body of the key, without what is on it.</summary>
+    /// <param name="control">The button.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(Button control, DrawContext context)
+    {
+        var (bounds, radius, kind) = (context.Bounds, GetRadius(context), control.Kind);
+        if (!control.IsEffectivelyEnabled)
         {
-            (false, _) => ThemeColor.InkOff,
-            (_, ButtonKind.Primary) => ThemeColor.OnAccent,
-            (_, ButtonKind.Danger) => ThemeColor.FaultInk,
-            (_, ButtonKind.Quiet) when !isHovered && !isPressed => ThemeColor.InkSoft,
-            _ => ThemeColor.Ink,
-        });
+            // What cannot be pressed has no body.
+            if (kind != ButtonKind.Quiet)
+            {
+                context.Outline(bounds, radius, 1, ThemeColor.Line);
+            }
+        }
+        else if (kind == ButtonKind.Primary)
+        {
+            // A key that is down is out of the light.
+            context.Surface(
+                bounds,
+                radius,
+                control.IsPressed ? ThemeColor.AccentDown : control.IsHovered ? ThemeColor.AccentHover : ThemeColor.Accent,
+                control.IsPressed ? Relief.None : Relief.MainKey);
+        }
+        else if (control.IsPressed || control.IsChecked == true)
+        {
+            context.Surface(bounds, radius, ThemeColor.KeyDown, Relief.KeyDown);
+        }
+        else if (kind != ButtonKind.Quiet)
+        {
+            var face = control.IsHovered ? ThemeColor.KeyHover : context.Style(static (ButtonStyle style) => style.Face) ?? ThemeColor.Key;
+            context.Surface(bounds, radius, face, Relief.Key);
+        }
+        else if (control.IsHovered)
+        {
+            context.Surface(bounds, radius, ThemeColor.Choice, Relief.Choice);
+        }
+    }
+
+    /// <summary>Draws the mark of a button that is checked: a short line near its lower edge.</summary>
+    /// <param name="control">The button.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawMark(Button control, DrawContext context)
+    {
+        var bounds = context.Bounds;
+        context.Fill(RectF64.FromSize(bounds.Center.X - 6, bounds.Bottom - 5, 12, 2), 1, control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.InkOff);
     }
 
     /// <inheritdoc/>
-    public override void RenderFocus(Button control, DrawContext context)
-        => context.Outline(context.Bounds.Inflate(3.5), GetRadius(context) + 3.5, 2, ThemeColor.Accent);
+    protected override void DrawFocus(Button control, DrawContext context)
+        => context.FocusRing(context.Bounds, GetRadius(context));
 
-    private static double GetRadius(DrawContext context) => context.Style(static (ButtonStyle style) => style.Radius) ?? context.Theme.Sizes.ControlRadius;
-
-    private static void DrawKey(Button button, DrawContext context, double radius, bool isPressed, bool isHovered)
+    /// <summary>Gets the color of the text and of the icon.</summary>
+    /// <param name="control">The button.</param>
+    /// <returns>The color.</returns>
+    protected virtual ThemeColor GetInk(Button control)
     {
-        var (bounds, theme) = (context.Bounds, context.Theme);
-        var isPrimary = button.Kind == ButtonKind.Primary;
-        if (isPrimary && theme.Mode == ThemeMode.Dark)
+        ArgumentNullException.ThrowIfNull(control);
+        return control switch
         {
-            context.Shadow(bounds, radius, new Shadow { Color = theme[ThemeColor.Accent].WithAlpha(.13), Blur = 14 });
-        }
-
-        var shade = theme.KeyShade;
-        if (!isPressed)
-        {
-            context.Shadow(bounds, radius, new Shadow { Color = shade, Offset = new SizeF64(0, 1), Blur = 1.5 });
-        }
-
-        if (shade.A > 0)
-        {
-            context.Outline(bounds.Inflate(.5), radius + .5, .5, shade);
-        }
-
-        var face = (isPrimary, isPressed, isHovered) switch
-        {
-            (true, true, _) => ThemeColor.AccentDown,
-            (true, _, true) => ThemeColor.AccentHover,
-            (true, _, _) => ThemeColor.Accent,
-            (_, true, _) => ThemeColor.KeyDown,
-            (_, _, true) => ThemeColor.KeyHover,
-            _ => context.Style(static (ButtonStyle style) => style.Face) ?? ThemeColor.Key,
+            { IsEffectivelyEnabled: false } => ThemeColor.InkOff,
+            { Kind: ButtonKind.Primary } => ThemeColor.OnAccent,
+            { IsChecked: true } => ThemeColor.AccentInk,
+            { Kind: ButtonKind.Danger } => ThemeColor.FaultInk,
+            { Kind: ButtonKind.Quiet, IsHovered: false, IsPressed: false } => ThemeColor.InkSoft,
+            _ => ThemeColor.Ink,
         };
-        context.Fill(bounds, radius, face);
-        if (!isPressed)
-        {
-            // A key that is down is out of the light.
-            context.TopLight(bounds, radius, isPrimary ? ThemeColor.AccentEdge : ThemeColor.KeyEdge);
-        }
-
-        if (!isPrimary)
-        {
-            context.Outline(bounds, radius, theme.Outline, ThemeColor.LineStrong);
-        }
     }
+
+    /// <summary>Gets the radius of the corners: the one of the <see cref="ButtonStyle"/>, or the one of the theme.</summary>
+    /// <param name="context">What the button draws with.</param>
+    /// <returns>The radius.</returns>
+    protected static double GetRadius(DrawContext context) => context.Style(static (ButtonStyle style) => style.Radius) ?? context.Theme.Sizes.ControlRadius;
 }

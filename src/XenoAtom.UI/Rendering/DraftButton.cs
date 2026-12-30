@@ -25,17 +25,24 @@ public class DraftButton : ControlRenderer<Button>
     public override void Render(Button control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
+        DrawFace(control, context);
+        if (control.IsChecked == true)
+        {
+            DrawMark(control, context);
+        }
+
+        context.Content(control, GetInk(control));
+    }
+
+    /// <summary>Draws the frame, without what is in it.</summary>
+    /// <param name="control">The button.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawFace(Button control, DrawContext context)
+    {
         var bounds = context.Bounds;
         var isEnabled = control.IsEffectivelyEnabled;
         var isPrimary = control.Kind == ButtonKind.Primary;
-        var ink = (isEnabled, control.Kind) switch
-        {
-            (false, _) => ThemeColor.InkOff,
-            (_, ButtonKind.Primary) => ThemeColor.AccentInk,
-            (_, ButtonKind.Danger) => ThemeColor.FaultInk,
-            _ => ThemeColor.Ink,
-        };
-        if (isEnabled && (control.IsPressed || control.IsHovered))
+        if (isEnabled && (control.IsPressed || control.IsHovered || control.IsChecked == true))
         {
             context.Fill(bounds, control.IsPressed ? ThemeColor.KeyDown : ThemeColor.Choice);
         }
@@ -50,6 +57,7 @@ public class DraftButton : ControlRenderer<Button>
         {
             // [ text ]
             const double Width = 4;
+            var ink = GetInk(control);
             var (top, bottom) = (bounds.Top + 8, bounds.Bottom - 8);
             var (left, right) = (bounds.Left + 9, bounds.Right - 9);
             context.Fill(new RectF64(left, top, left + 1, bottom), ink);
@@ -59,10 +67,32 @@ public class DraftButton : ControlRenderer<Button>
             context.Fill(new RectF64(right - Width, top, right, top + 1), ink);
             context.Fill(new RectF64(right - Width, bottom - 1, right, bottom), ink);
         }
+    }
 
-        context.Content(control, ink);
+    /// <summary>Draws the mark of a button that is checked: a line along its lower edge.</summary>
+    /// <param name="control">The button.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawMark(Button control, DrawContext context)
+    {
+        var bounds = context.Bounds;
+        context.Fill(new RectF64(bounds.Left, bounds.Bottom - 3, bounds.Right, bounds.Bottom), control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.InkOff);
     }
 
     /// <inheritdoc/>
-    public override void RenderFocus(Button control, DrawContext context) => context.Outline(context.Bounds.Inflate(3), 0, 1, ThemeColor.Accent);
+    protected override void DrawFocus(Button control, DrawContext context) => context.Outline(context.Bounds.Inflate(3), 0, 1, ThemeColor.Accent);
+
+    /// <summary>Gets the color of the text and of the icon.</summary>
+    /// <param name="control">The button.</param>
+    /// <returns>The color.</returns>
+    protected virtual ThemeColor GetInk(Button control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control switch
+        {
+            { IsEffectivelyEnabled: false } => ThemeColor.InkOff,
+            { Kind: ButtonKind.Primary } or { IsChecked: true } => ThemeColor.AccentInk,
+            { Kind: ButtonKind.Danger } => ThemeColor.FaultInk,
+            _ => ThemeColor.Ink,
+        };
+    }
 }

@@ -103,8 +103,8 @@ public abstract class Control : Visual
 
         if (!IsComposedFor(renderer))
         {
-            // The queue does this before it goes on, and then measures again.
-            Window!.Queue.Enqueue(new ComposeRun(this));
+            // The queue does this before it goes on, and then measures again. One of the two is composed.
+            Window!.Queue.Enqueue((renderer.IsComposed ? renderer : Composition!.Renderer).CreateComposeRun(this));
             return default;
         }
 

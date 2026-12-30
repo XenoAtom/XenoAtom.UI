@@ -20,7 +20,7 @@ public sealed partial class PropertyVisitorTests
             new[] { "Name:string? = null", "IsEnabled:bool = True", "IsHovered:bool = False (read-only)", "Margin:InsetsF64 = 0, 0, 0, 0", "Width:double = NaN", "Size:SizeF64 = 0, 0 (read-only)" },
             ofVisual,
             string.Join("\n", ofVisual));
-        CollectionAssert.AreEqual((string[])[.. ofVisual, "Kind:ButtonKind = Normal", "IsPressed:bool = False (read-only)"], lines, string.Join("\n", lines));
+        CollectionAssert.AreEqual((string[])[.. ofVisual, "IsPressed:bool = False (read-only)", "Kind:ButtonKind = Normal", "IsChecked:bool? = null"], lines, string.Join("\n", lines));
     }
 
     [TestMethod]

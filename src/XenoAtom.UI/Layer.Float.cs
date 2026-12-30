@@ -32,7 +32,7 @@ internal sealed partial class Layer
             KeepsKeys = kind is FloatKind.Menu or FloatKind.Submenu,
             IsInner = kind == FloatKind.Submenu,
             IsPassive = kind == FloatKind.Tooltip,
-            Shadow = theme.FloatShadow,
+            HasFloatShadow = true,
             ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
         layer.SetTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
@@ -65,8 +65,8 @@ internal sealed partial class Layer
             IsOfSecret = isOfSecret,
             Content = content,
             IsModal = true,
-            Scrim = theme.Scrim,
-            Shadow = theme.FloatShadow,
+            Scrim = ThemeColor.Scrim,
+            HasFloatShadow = true,
             ShadowRadius = theme.Sizes.PlateRadius,
         };
         layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Sixteenth);

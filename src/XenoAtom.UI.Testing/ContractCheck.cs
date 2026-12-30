@@ -39,6 +39,12 @@ public enum ContractCheck
     /// <summary>It has the same size on a display with a scale from 1 to 3.</summary>
     Scales,
 
+    /// <summary>
+    /// In a high contrast, with texts of 200 % and in <see cref="Rendering.DraftSkin"/> there is something to see, one who comes with Tab sees the keyboard, and what can be used
+    /// looks different when it is disabled. With larger texts, no text is cut off when there is room.
+    /// </summary>
+    Looks,
+
     /// <summary>Hover, press, focus and a new value allocate nothing.</summary>
     Allocations,
 

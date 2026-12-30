@@ -5,6 +5,7 @@
 | [Getting started](getting-started.md) | An app, its window, values that change, layout, hot reload |
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
+| [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
 | [Text input](text.md) | Fields, the keys in them, input methods and passwords |
 | [Popups, menus, dialogs and hints](popups.md) | What floats above a window: popups, menus, the menu of the right button, dialogs, tooltips and toasts |

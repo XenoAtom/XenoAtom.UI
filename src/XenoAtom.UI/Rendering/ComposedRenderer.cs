@@ -92,6 +92,8 @@ public abstract class ComposedRenderer<TControl> : ControlRenderer<TControl>
         ? new ControlComposition(this, control)
         : throw new NotSupportedException($"{control} cannot be made of other visuals, because it moves its parts itself. Use a {nameof(ControlRenderer)}<{control.GetType().Name}>.");
 
+    internal sealed override Phases.ComposeRun CreateComposeRun(Control control) => new(control);
+
     internal sealed override Visual BuildContent(Control control)
         => Build((TControl)control) ?? throw new InvalidOperationException($"{GetType()}.{nameof(Build)} has returned nothing.");
 }

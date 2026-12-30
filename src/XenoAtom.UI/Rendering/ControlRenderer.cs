@@ -24,6 +24,9 @@ public abstract class ControlRenderer
     /// <summary>Makes the visuals of a control.</summary>
     internal virtual Visual? BuildContent(Control control) => null;
 
+    /// <summary>Creates what calls <see cref="Control.Compose"/> later. Only a composed renderer does, so an app without one has none of this code.</summary>
+    internal virtual Phases.ComposeRun CreateComposeRun(Control control) => throw new System.Diagnostics.UnreachableException();
+
     internal abstract bool Accepts(Control control);
 
     internal abstract SizeHints MeasureControl(Control control, MeasureContext context);
@@ -101,8 +104,8 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
     /// </summary>
     /// <param name="control">The control.</param>
     /// <param name="context">What it draws with.</param>
-    public virtual void RenderFocus(TControl control, DrawContext context)
-        => context.Outline(context.Bounds.Inflate(3.5), context.Theme.Sizes.ControlRadius + 3.5, 2, ThemeColor.Accent);
+    protected virtual void DrawFocus(TControl control, DrawContext context)
+        => context.FocusRing(context.Bounds, context.Theme.Sizes.ControlRadius);
 
     /// <summary>
     /// Gets something that this renderer keeps for a control, such as a shaped text, so that it does not make it again for each picture.
@@ -143,7 +146,7 @@ public abstract class ControlRenderer<TControl> : ControlRenderer
         Render((TControl)control, context);
         if (showsFocus)
         {
-            RenderFocus((TControl)control, context);
+            DrawFocus((TControl)control, context);
         }
     }
 }

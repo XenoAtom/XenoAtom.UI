@@ -9,6 +9,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Testing;
 
@@ -21,6 +22,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     private const SemanticActions Uses = SemanticActions.Press | SemanticActions.Toggle | SemanticActions.SetValue | SemanticActions.Increase | SemanticActions.Decrease
         | SemanticActions.Expand | SemanticActions.Select;
 
+    private static readonly Skin s_draft = new DraftSkin();
     private static readonly double[] s_scales = [1.25, 1.5, 2, 3];
 
     /// <summary>Gets the name of the type, for a message.</summary>
@@ -59,6 +61,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 break;
             case ContractCheck.Scales:
                 VerifyScales();
+                break;
+            case ContractCheck.Looks:
+                VerifyLooks();
                 break;
             case ContractCheck.Allocations:
                 VerifyAllocations();
@@ -424,6 +429,60 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             if (stage.CanSee)
             {
                 Expect(stage.Capture() is not null, Invariant($"There is nothing to see of it at the scale {scale}."));
+            }
+        }
+    }
+
+    private void VerifyLooks()
+    {
+        var large = Theme.Marcato with { TextScale = 2 };
+        foreach (var (skin, theme) in new[] { (Skin.Default, large), (s_draft, Theme.Nocturne), (s_draft, large) })
+        {
+            using var stage = Open();
+            var app = stage.App;
+            var look = $"{(ReferenceEquals(skin, s_draft) ? "the Draft skin" : "the skin of Timbre")} with {theme.Name} and texts of {Math.Round(theme.TextScale * 100)} %";
+            app.Run(() => app.Application.Use(skin).Use(theme));
+            app.Turn();
+            app.FinishMotion();
+            VerifyTexts(stage.Control, look);
+            if (!stage.CanSee)
+            {
+                continue;
+            }
+
+            var usual = stage.Capture();
+            Expect(usual is not null, $"There is nothing to see of it in {look}.");
+            if (!options.Has(ContractCheck.FocusIsSeen) || !stage.FocusByTab())
+            {
+                continue;
+            }
+
+            app.FinishMotion();
+            Expect(!IsSame(usual, stage.Capture()), $"It looks the same with the keyboard and without it in {look}.");
+            if (options.Has(ContractCheck.Disabled) && (stage.Node.Actions & Uses) != 0)
+            {
+                app.PressKey(Key.Tab, KeyModifiers.Shift);
+                app.Run(() => stage.Control.IsEnabled = false);
+                app.Turn();
+                app.FinishMotion();
+                Expect(!IsSame(usual, stage.Capture()), $"It looks the same when it is disabled in {look}.");
+            }
+        }
+
+        static bool IsSame(Bitmap? one, Bitmap? other) => one is not null && other is not null && BitmapComparison.Compare(one, other).IsEqual;
+
+        static void VerifyTexts(Visual control, string look)
+        {
+            // What scrolls is larger than its place.
+            foreach (var child in control.UntrackedChildren)
+            {
+                if (child.IsVisible && child is not ScrollViewer)
+                {
+                    Expect(
+                        child is not TextBlock || (child.Position.X >= -1 && child.Position.Y >= -1 && child.Position.X + child.Size.Width <= control.Size.Width + 1 && child.Position.Y + child.Size.Height <= control.Size.Height + 1),
+                        Invariant($"{child} is {child.Size} large at {child.Position}, and {control} around it only {control.Size}, in {look}."));
+                    VerifyTexts(child, look);
+                }
             }
         }
     }

@@ -71,4 +71,4 @@ public class LampRenderer : ControlRenderer<Lamp>
 }
 ```
 
-`Use` can now replace the renderer from outside, as for a control of the library.
+`Use` can now replace the renderer from outside, as for a control of the library. A control that is pressed derives from `Pressable`, which has the pointer and the keys of a button. [A new control](new-control.md) shows one with all its states.
