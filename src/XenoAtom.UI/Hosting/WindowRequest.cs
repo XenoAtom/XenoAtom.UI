@@ -20,7 +20,7 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
 
     /// <summary>
     /// Gets whether <see cref="Size"/> is what the content needs. Then the user cannot change it, the platform remembers no other one, and an
-    /// <see cref="IPlatformWindow.Update"/> with another size changes the window.
+    /// <see cref="IPlatformWindow.Update"/> with another size changes the window, unless the system keeps the old size.
     /// </summary>
     public bool SizeToContent { get; init; }
 

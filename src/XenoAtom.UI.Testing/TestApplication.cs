@@ -124,6 +124,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     internal override string? Description => null;
 
+    internal TestPlatform Platform => _platform;
+
     private TestWindow OnlyWindow => new(this, title: null);
 
     /// <summary>Starts an application whose window has only one control in it.</summary>

@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -23,6 +22,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     // The units in one step of the coordinates of SDL, for which the size and its limits were set.
     private double _units;
+
+    // The size in units while the window does not fill its display, and whether it has to get this size again: the scale was another one meanwhile.
+    private SizeF64 _normalSize;
+    private bool _restoresSize;
+
+    // SDL was asked for another size, and has not told yet what the window has got.
+    private bool _awaitsSize;
+
+    // The size that the first frame waits for, in the coordinates of SDL, and how long.
+    private (int Width, int Height)? _firstSize;
+    private TimeSpan _firstSizeEnd;
     private bool _isShown;
     private bool _isExposed;
     private bool _isDisposed;
@@ -98,6 +108,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _interval = GetInterval();
             _units = UnitsPerPoint;
             _metrics = GetMetrics();
+            (_normalSize, _restoresSize) = (request.Size, _state != 0);
             StartPlacement(request, placement);
             _surface = platform.Surfaces.Create(_handle, isTransparent: false);
         }
@@ -153,33 +164,53 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (request.SizeToContent)
         {
             var units = UnitsPerPoint;
-            var (width, height) = ((int)Math.Ceiling((request.Size.Width / units) - .001), (int)Math.Ceiling((request.Size.Height / units) - .001));
-            SDL.SetWindowSize(_handle, width, height);
+            SDL.GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
+            var size = (Width: Convert(request.Size.Width, maxWidth), Height: Convert(request.Size.Height, maxHeight));
+            SDL.SetWindowSize(_handle, size.Width, size.Height);
+            _normalSize = request.Size;
             if (!_isShown)
             {
-                WaitForSize(width, height);
+                (_firstSize, _firstSizeEnd) = (size, Now + s_sizePatience);
             }
 
             UpdateMetrics();
+
+            // SDL would make it smaller, and its answer would never be what was asked for.
+            int Convert(double length, int max) => Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue);
         }
     }
 
-    /// <summary>With X11 a size comes later, and the first frame must have it. No window manager has to agree while the window is hidden.</summary>
-    private void WaitForSize(int width, int height)
+    /// <summary>
+    /// With X11 a size comes later, and the first frame must have it. No window manager has to agree while the window is hidden. The other windows go on
+    /// meanwhile.
+    /// </summary>
+    /// <returns>Whether the frame is too early.</returns>
+    private bool AwaitsFirstSize(in WindowFrame frame)
     {
-        // What SyncWindow answers does not say whether the size is there.
-        for (var start = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(start) < s_sizePatience;)
+        if (_firstSize is not { } size)
         {
-            SDL.SyncWindow(_handle);
-            if (!SDL.GetWindowSize(_handle, out var currentWidth, out var currentHeight) || (currentWidth, currentHeight) == (width, height))
+            return false;
+        }
+
+        if (Now < _firstSizeEnd)
+        {
+            if (SDL.GetWindowSize(_handle, out var width, out var height) && (width, height) != size)
             {
-                return;
+                // Rarely SDL never hears of the first change, on a busy computer. Then a second one is needed.
+                SDL.SetWindowSize(_handle, size.Width, size.Height);
+                return true;
             }
 
-            // Rarely SDL never hears of the first change, on a busy computer. Then a second one is needed.
-            Thread.Sleep(1);
-            SDL.SetWindowSize(_handle, width, height);
+            UpdateMetrics();
+            if (frame.Metrics.Size != _metrics.Size)
+            {
+                // The scene for this size is on its way.
+                return true;
+            }
         }
+
+        _firstSize = null;
+        return false;
     }
 
     public void SetState(WindowState state)
@@ -257,12 +288,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
-        KeepParts(frame.Parts);
-        if (!_isShown)
+        var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
+        if (result == PresentResult.Shown)
         {
-            return PresentFirst(frame);
+            KeepParts(frame.Parts);
         }
 
+        return result;
+    }
+
+    private PresentResult PresentNext(in WindowFrame frame)
+    {
         // With Wayland, a window that is covered can still need one frame after it has got another size.
         var flags = SDL.GetWindowFlags(_handle);
         var isCovered = (flags & SDL.WindowFlags.Occluded) != 0 && !_isExposed;
@@ -292,6 +328,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         switch (e.Type)
         {
             case SDL.EventType.WindowResized or SDL.EventType.WindowPixelSizeChanged or SDL.EventType.WindowDisplayScaleChanged or SDL.EventType.WindowDisplayChanged:
+                _awaitsSize &= e.Type != SDL.EventType.WindowResized;
                 UpdateMetrics();
                 if (e.Type == SDL.EventType.WindowDisplayChanged)
                 {
@@ -303,6 +340,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _isExposed |= e.Type == SDL.EventType.WindowExposed;
                 _surface.Invalidate();
                 Sink.Exposed();
+                if (_restoresSize)
+                {
+                    UpdateMetrics();
+                }
+
                 break;
             case SDL.EventType.WindowEnterFullscreen or SDL.EventType.WindowLeaveFullscreen:
                 if (_hitTest is not null && SDL.GetCurrentVideoDriver() == "cocoa" && e.Type == SDL.EventType.WindowLeaveFullscreen)
@@ -344,6 +386,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Shows the window with its first frame, and not empty before it.</summary>
     private PresentResult PresentFirst(in WindowFrame frame)
     {
+        if (AwaitsFirstSize(frame))
+        {
+            return PresentResult.Later;
+        }
+
         // With Wayland, a window has no place for a frame until it is shown.
         if (SDL.GetCurrentVideoDriver() == "wayland")
         {
@@ -447,20 +494,32 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void UpdateMetrics()
     {
+        var isNormal = !IsPopup && (GetSizeState() | (_state & (WindowState.Maximized | WindowState.FullScreen))) == 0;
         var units = UnitsPerPoint;
         if (units != _units && !IsPopup)
         {
             // Another display, or another setting of the user. SDL keeps a size only where its coordinates are points, and on Windows by itself.
-            _units = units;
+            (_units, _restoresSize) = (units, true);
             SetLimits(_request);
-            if ((_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
-                && FindSizeToKeep(_metrics.Size, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default) is var (width, height))
+            _platform.PlacePopups(this);
+        }
+
+        if (_restoresSize && isNormal)
+        {
+            _restoresSize = false;
+            if (FindSizeToKeep(_normalSize, units, SDL.GetWindowSize(_handle, out var pointsX, out var pointsY) ? (pointsX, pointsY) : default) is var (width, height))
             {
                 SDL.SetWindowSize(_handle, width, height);
+                _awaitsSize = true;
             }
         }
 
         var metrics = GetMetrics();
+        if (isNormal && !_awaitsSize)
+        {
+            _normalSize = metrics.Size;
+        }
+
         if (metrics != _metrics && metrics.Pixels is { Width: > 0, Height: > 0 })
         {
             _metrics = metrics;

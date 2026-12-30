@@ -146,17 +146,10 @@ public sealed class SeenWatchTests
         app.Run.Turn();
         app.Question.Value = "Two\nlines";
         app.Run.Turn();
+        Assert.IsFalse(app.Screen.Frames[^1].WantsShown, "Its button is still on its way.");
+        Assert.IsGreaterThan(20, app.TickToTheEnd(), "It glides.");
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
         app.TellShown();
-        var frames = 0;
-        while (app.Screen.IsFrameWanted)
-        {
-            Assert.IsLessThan(200, ++frames);
-            app.Wait(TimeSpan.FromMilliseconds(8));
-            app.Screen.TellFrame(app.Now.TotalMilliseconds);
-            app.Run.Turn();
-        }
-
-        Assert.IsGreaterThan(20, frames, "It glides.");
         app.Wait(TimeSpan.FromSeconds(5));
         app.Send(InputEventKind.KeyDown, Key.Space);
         app.Send(InputEventKind.KeyUp, Key.Space);
@@ -228,6 +221,221 @@ public sealed class SeenWatchTests
         Assert.ThrowsExactly<InvalidOperationException>(() => app.Seen.MissingFeatures);
     }
 
+    [TestMethod]
+    public void QuestionThatChangesBeforeTheAnswerIsHandled_WasNotSeen()
+    {
+        using var app = new Asked();
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        Application.Current.Dispatcher.Post(() => app.Question.Value = "Delete all your files?");
+        app.PressEnter();
+        Assert.AreEqual(1, app.Answers);
+        Assert.IsFalse(app.Answer, "The person has seen the question before.");
+
+        // The first key changes the question, and the second one was on its way.
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        Application.Current.PreviewKey = (_, input) =>
+        {
+            app.Question.Value = input.Key == Key.Tab ? "And your pictures?" : app.Question.Value;
+            return false;
+        };
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Tab, Time = app.Now });
+        app.PressEnter();
+        Assert.AreEqual(2, app.Answers);
+        Assert.IsFalse(app.Answer);
+
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        app.Question.Value = "And your music?";
+        Assert.IsTrue(AppInspector.Get(Application.Current).Perform(app.Allow.GetNodeRef(), SemanticActions.Press, ActionOrigin.VouchedScreenReader(1)));
+        Assert.IsFalse(app.Answer);
+    }
+
+    [TestMethod]
+    public void TextWithANameForScreenReaders_StartsAgainWithAnotherText()
+    {
+        using var app = new Asked();
+        var question = new TextBlock("Read?") { Name = "Question", Width = 200, Height = 40 };
+        var label = new TextBlock("Yes") { Width = 100 };
+        app.Window.Content = new VStack(question, new Button { Name = "Answer", Content = label });
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.FromSeconds(1), app.Seen.SeenTime);
+        question.Text = "Delete?";
+        app.Run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        label.Text = "All";
+        app.Run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+    }
+
+    [TestMethod]
+    public void QuestionInAPopup_IsSeenInItsOwnWindow()
+    {
+        using var app = new Asked(All | PlatformFeatures.Popups);
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        var layer = new Layer { Anchor = app.Allow, Content = new VStack(new TextBlock("Delete?"), new Probe(100, 800)) };
+        layer.Open(app.Allow);
+        app.Run.Turn();
+        Assert.IsTrue(layer.HasWindow);
+        var popup = app.Run.Platform.Windows[1];
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime, "Only the owner is on the display.");
+
+        Assert.IsTrue(popup.Frames[^1].WantsShown);
+        popup.Sink.FrameShown(popup.Frames[^1].Id, new FrameTiming(app.Now, default));
+        app.Run.Turn();
+        app.Wait(TimeSpan.FromSeconds(1));
+        app.PressEnter();
+        Assert.IsTrue(app.Answer);
+
+        popup.Sink.StateChanged(WindowState.Covered);
+        app.Run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+        popup.Sink.StateChanged(WindowState.None);
+        app.Run.Turn();
+        app.Wait(s_half);
+        Assert.AreEqual(s_half, app.Seen.SeenTime);
+    }
+
+    [TestMethod]
+    [DataRow(All)]
+    [DataRow(PlatformFeatures.SeveralWindows)]
+    public void FrameThatHasNoUse_MeansThatNobodySeesTheWindow(PlatformFeatures features)
+    {
+        using var app = new Asked(features);
+        app.Activate();
+        if (features == All)
+        {
+            app.TellShown();
+        }
+
+        app.Wait(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.FromSeconds(1), app.Seen.SeenTime);
+        app.Screen.Answers.Enqueue(PresentResult.Hidden);
+        app.Screen.Sink.Exposed();
+        app.Run.Turn();
+        app.Wait(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+        app.Screen.Sink.Exposed();
+        app.Run.Turn();
+        if (features == All)
+        {
+            app.TellShown();
+        }
+
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+        app.Wait(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(TimeSpan.FromSeconds(1), app.Seen.SeenTime);
+    }
+
+    [TestMethod]
+    public void WindowThatTheAppHides_IsNotSeen()
+    {
+        using var app = new Asked();
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(1));
+        app.Window.State = WindowState.Hidden;
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+    }
+
+    [TestMethod]
+    public void CodeThatPressesTheButton_IsNoPerson_AlsoWhileAPersonDoesSomethingElse()
+    {
+        using var app = new Asked();
+        app.Activate();
+        app.TellShown();
+        app.Wait(TimeSpan.FromSeconds(5));
+        Application.Current.PreviewKey = (_, input) =>
+        {
+            if (input is { Key: Key.Tab, Kind: InputEventKind.KeyDown })
+            {
+                app.Allow.Press();
+            }
+
+            return false;
+        };
+        app.Send(InputEventKind.KeyDown, Key.Tab);
+        Assert.AreEqual(1, app.Answers);
+        Assert.IsFalse(app.Answer);
+        app.Allow.Focus();
+        app.PressEnter();
+        Assert.IsTrue(app.Answer);
+    }
+
+    [TestMethod]
+    public void QuestionWithoutAnyPlace_IsNotSeen()
+    {
+        using var app = new Asked();
+        app.Activate();
+        app.TellShown();
+        var question = new TextBlock("Delete?") { Width = 100, Height = 20 };
+        var plate = new VStack(question);
+        app.Window.Content = plate;
+        Assert.IsTrue(IsSeen());
+
+        plate.Margin = new InsetsF64(5000, 0, 0, 0);
+        Assert.IsFalse(IsSeen(), "It is outside of the window.");
+        plate.Margin = default;
+        Assert.IsTrue(IsSeen());
+
+        question.Margin = new InsetsF64(0, 50, 0, 0);
+        (plate.Height, plate.ClipToBounds) = (30, true);
+        Assert.IsFalse(IsSeen(), "It is cut off.");
+        plate.Height = 60;
+        Assert.IsTrue(IsSeen(), "A part of it is there.");
+
+        plate.Opacity = 0;
+        Assert.IsFalse(IsSeen());
+        plate.Opacity = .5;
+        Assert.IsTrue(IsSeen());
+
+        var viewer = new ScrollViewer { Content = new VStack(new Probe(100, 5000), new TextBlock("The end")), Height = 100 };
+        plate = new VStack(viewer);
+        app.Window.Content = plate;
+        Assert.IsTrue(IsSeen(), "The user can scroll.");
+        plate.Margin = new InsetsF64(5000, 0, 0, 0);
+        Assert.IsFalse(IsSeen(), "The user cannot see where to scroll.");
+
+        bool IsSeen()
+        {
+            app.Run.Turn();
+            app.TickToTheEnd();
+            if (app.Screen.Frames[^1].WantsShown)
+            {
+                app.TellShown();
+            }
+
+            app.Wait(TimeSpan.FromSeconds(1));
+            return app.Seen.SeenTime == TimeSpan.FromSeconds(1);
+        }
+    }
+
+    [TestMethod]
+    public void QuestionThatFadesIn_IsSeenWhenItIsThere()
+    {
+        using var app = new Asked(PlatformFeatures.SeveralWindows);
+        app.Activate();
+        var layer = new Layer { Content = new TextBlock("Delete?") };
+        layer.SetTransition(Transition.Fade, Motion.Quarter, Motion.Quarter);
+        layer.Open(app.Window);
+        app.Run.Turn();
+        Assert.AreEqual(TimeSpan.Zero, app.Seen.SeenTime);
+        Assert.IsGreaterThan(20, app.TickToTheEnd());
+        Assert.IsLessThan(TimeSpan.FromMilliseconds(20), app.Seen.SeenTime);
+        app.Wait(TimeSpan.FromSeconds(1));
+        Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1), app.Seen.SeenTime);
+    }
+
     private sealed class Asked : IDisposable
     {
         public Asked(PlatformFeatures features = All)
@@ -272,6 +480,21 @@ public sealed class SeenWatchTests
         }
 
         public void Wait(TimeSpan time) => Clock.MoveTo(Clock.Now + time);
+
+        /// <summary>Shows frames until nothing moves.</summary>
+        public int TickToTheEnd()
+        {
+            var frames = 0;
+            while (Screen.IsFrameWanted)
+            {
+                Assert.IsLessThan(200, ++frames);
+                Wait(TimeSpan.FromMilliseconds(8));
+                Screen.TellFrame(Now.TotalMilliseconds);
+                Run.Turn();
+            }
+
+            return frames;
+        }
 
         public void TellShown()
         {

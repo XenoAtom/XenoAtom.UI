@@ -2,10 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Collections.Immutable;
-using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
-using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI;
 
@@ -14,8 +11,8 @@ public partial class Window
     // Null for a window without a question that matters, so the others do not pay for it.
     private List<SeenWatch>? _watches;
 
-    // Set with the first watch, so that an application without one does not contain the semantic tree.
-    private Func<ImmutableArray<UINode>>? _getContent;
+    // Set with the first watch, so that an application without one does not contain what it needs.
+    private Func<(List<SeenPart> Parts, bool CanBeSeen)>? _getContent;
 
     /// <summary>Gets when the person has done what is handled now, or <see langword="null"/> when nothing is, or a program has done it.</summary>
     internal TimeSpan? PersonActedAt { get; set; }
@@ -43,7 +40,26 @@ public partial class Window
         return watch;
     }
 
-    private bool IsAttentive => (Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) == WindowState.Active;
+    private bool IsAttentive
+    {
+        get
+        {
+            if ((Bind.ShownState.Peek() & (WindowState.Active | WindowState.Hidden | WindowState.Covered)) != WindowState.Active)
+            {
+                return false;
+            }
+
+            foreach (var layer in _layers)
+            {
+                if (layer.IsWindowCovered)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
 
     private TimeSpan Now => ApplicationInfo.GetTime(Application!.TimeProvider);
 
@@ -52,15 +68,38 @@ public partial class Window
         if (_watches is { } watches && watches.Remove(watch) && watches.Count == 0)
         {
             _watches = null;
+            WatchViews(0);
         }
     }
 
-    /// <summary>The window thread has shown a scene for the first time.</summary>
-    internal void OnSceneSeen(long scene, TimeSpan time)
+    /// <summary>A window has shown a scene for the first time, or can no longer show it.</summary>
+    /// <param name="view">This window, or the one of a popup.</param>
+    /// <param name="scene">The scene, or 0 when nobody sees one.</param>
+    /// <param name="time">When it was seen.</param>
+    internal void OnSceneSeen(WindowView view, long scene, TimeSpan time)
     {
         foreach (var watch in _watches ?? [])
         {
-            watch.OnSeen(scene, time);
+            watch.OnSeen(view, scene, time);
+        }
+    }
+
+    /// <summary>
+    /// Finds out whether the application has changed the question since the last frame. Call it before an answer is handled: the user has seen the one
+    /// before.
+    /// </summary>
+    internal void UpdateWatches()
+    {
+        if (_watches is null || Application is not { Loop.IsFrameRequested: true } application)
+        {
+            return;
+        }
+
+        application.Frame();
+        if (_isSceneInvalid)
+        {
+            // It waits for something, such as another size.
+            LeaveContent();
         }
     }
 
@@ -71,30 +110,40 @@ public partial class Window
             return;
         }
 
-        var content = _getContent!();
+        var (parts, canBeSeen) = _getContent!();
         var isNew = false;
         foreach (var watch in watches)
         {
-            isNew |= watch.OnScene(SceneNumber, content);
+            isNew |= watch.OnScene(SceneNumber, parts, canBeSeen, view);
         }
 
         if (isNew)
         {
-            view.AwaitScene(SceneNumber);
+            WatchViews(SceneNumber);
+            WatchState();
         }
     }
 
-    /// <summary>Describes what the window says, with each visual at the end of its way. So a motion does not make it another content.</summary>
-    private ImmutableArray<UINode> GetContent()
+    /// <summary>Makes this window and the ones of its popups say when they show a scene.</summary>
+    private void WatchViews(long scene)
     {
-        var nodes = GetSemanticTree().Nodes.ToArray();
-        foreach (ref var node in nodes.AsSpan())
+        View?.WatchScene(scene);
+        foreach (var layer in _layers)
         {
-            var visual = FindTarget(node.Number)!;
-            node = node with { Bounds = new RectF64(visual.GetPositionInWindow(), visual.Bind.Size.Peek()), IsVisible = visual.IsEffectivelyVisible };
+            layer.View?.WatchScene(scene);
+        }
+    }
+
+    private (List<SeenPart> Parts, bool CanBeSeen) GetContent()
+    {
+        var parts = new List<SeenPart>();
+        var canBeSeen = SeenPart.Add(parts, this);
+        foreach (var layer in _layers)
+        {
+            canBeSeen &= !layer.IsEffectivelyVisible || SeenPart.Add(parts, layer);
         }
 
-        return ImmutableCollectionsMarshal.AsImmutableArray(nodes);
+        return (parts, canBeSeen);
     }
 
     private void WatchState()
@@ -102,6 +151,14 @@ public partial class Window
         foreach (var watch in _watches ?? [])
         {
             watch.OnAttention(IsAttentive, Now);
+        }
+    }
+
+    private void LeaveContent()
+    {
+        foreach (var watch in _watches ?? [])
+        {
+            watch.LeaveContent();
         }
     }
 

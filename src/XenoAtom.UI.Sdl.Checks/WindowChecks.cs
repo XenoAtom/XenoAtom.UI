@@ -20,6 +20,7 @@ internal static class WindowChecks
         ("keys", TakesKeysAndText),
         ("size", FollowsItsSize),
         ("scale", KeepsItsSizeWithAnotherScale),
+        ("scale-maximized", KeepsItsSizeWhileItIsMaximized),
         ("content", IsAsLargeAsItsContent),
         ("states", ChangesItsState),
         ("windows", OpensSeveral),
@@ -154,6 +155,23 @@ internal static class WindowChecks
             }
         });
     }
+
+    private static void KeepsItsSizeWhileItIsMaximized(CheckOptions options)
+        => CheckRun.Start(options, () => new Window("Scale") { Width = 320, Height = 160, Content = "Maximized" }, async (run, window) =>
+        {
+            var size = window.Size;
+            foreach (var scale in new[] { 2.0, 1 })
+            {
+                window.State = WindowState.Maximized;
+                await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
+                run.User.SetScale(scale);
+                await run.Until(() => window.Scale == scale, $"{scale}");
+                await run.Settle();
+                window.State = WindowState.None;
+                await run.Until(() => window.Size == size, $"{scale}: {window.Size}");
+                await run.ShowsItsScene(window);
+            }
+        });
 
     private static void IsAsLargeAsItsContent(CheckOptions options)
     {

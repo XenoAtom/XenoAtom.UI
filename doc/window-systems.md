@@ -38,8 +38,11 @@ allow.Click(() =>
 });
 ```
 
-- **Who:** a test, an agent and code that calls `Press` are no person. A screen reader is one when the window system vouches for the key. A program that sends keys through the system looks like a person.
-- **How long:** the time counts while the display shows the question and the window is active and not covered. Another text, control, place or value starts it again.
+- **Who:** an agent and code that calls `Press` are no person, also when the code does so because the user has pressed something else. A screen reader is one when the window system vouches for the key. A program that sends keys through the system looks like a person, and so do the keys and clicks of a test.
+- **How long:** the time starts when the display has shown the question and nothing in the window moves any more. It counts while the window is active and not covered. Another text, control, place or value starts it again, also one that the user has not seen yet when the answer comes.
+- **Popups:** a popup with a [window of its own](#popups) must have been shown too.
+- **What nobody can see:** when a text or a control is cut off completely, lies outside of the window or has no opacity, no answer counts. What is scrolled away is no obstacle, because the user can scroll. So do not put the important part of a question where it has to be scrolled.
+- **What it does not notice:** a picture without a name, something that the app draws over the question, a color that nobody can read, and a text of which a part is cut off.
 - **What the system cannot tell:** `MissingFeatures` says it. SDL never tells when a frame was on the display, so there the time starts when the system has got the frame. On Windows and X11 it also does not tell that another window lies over the question. An app that has to be sure asks in another way then.
 
 ## A title bar of your own
@@ -64,7 +67,7 @@ SDL makes the edges of the window work by itself.
 
 ## Popups
 
-A menu or a list that does not fit into its window gets a window of its own, when the window system has [popups](#what-a-window-system-can-do). It stays one with its owner: it has the theme of the owner, and the keys go to the owner. The app does not see a difference.
+A menu or a list that does not fit into its window gets a window of its own, when the window system has [popups](#what-a-window-system-can-do). It stays one with its owner: it has the theme of the owner, and the keys go to the owner. The app does not see a difference. What opens later and lies over such a popup gets a window too, also when it fits. A layer without an anchor, such as a dialog, always stays in its owner, so close the popups before you open one.
 
 SDL knows no anchor, so its platform finds the place: on the other side of the anchor, moved or smaller when the display has no room. Round corners and a shadow need a compositor on X11. Without one a popup is square.
 
