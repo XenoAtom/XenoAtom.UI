@@ -14,7 +14,7 @@ Paths/commands below are relative to this directory.
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
 - `src/XenoAtom.UI.Mcp/`: the endpoint in an app for agents; `src/XenoAtom.UI.Mcp.Server/`: the tools `ui_…` for an MCP server; `src/XenoAtom.UI.Mcp.Tool/`: this server, a `dotnet tool`
 - `src/*.Tests/`: the tests (MSTest). None needs a display or a GPU
-- `samples/`: `Counter` is the app of the docs, `Looks` shows the themes, the skins and a renderer from outside, `Windows` has each kind of window and a list for a person
+- `samples/`: `Counter` is the app of the docs, `Looks` shows the themes, the skins and a renderer from outside, `Motion` what moves and scrolls, `Windows` has each kind of window and a list for a person
 - `src/Library.props`: what the projects of all packages have in common
 - Docs to keep in sync with behavior: `readme.md` and the docs under `doc/` (e.g., `doc/**/*.md`)
 
