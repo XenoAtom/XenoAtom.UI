@@ -605,6 +605,10 @@ public sealed class ListViewTests
         }) { RowHeight = isUniform ? 28 : double.NaN };
         using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 600, Content = list }, new TestOptions { Threads = TestThreads.Two });
         var step = 0;
+
+        // While the list goes to another place, it can have the rows of both, and how often this is so depends on the two threads. A higher window has needed more than that.
+        app.Resize(new SizeF64(400, 800));
+        app.Resize(new SizeF64(400, 600));
         app.Allocations(Scroll);
         var before = made;
         var bytes = app.AllocationsByThread(Scroll);
