@@ -304,6 +304,10 @@ unused_by_counter=(
   BarShape
   ChartPlate
   ChartParts
+  Controls_Canvas
+  CanvasContext
+  CanvasView
+  ReusableTexts
 )
 lacks Counter "${unused_by_counter[@]}"
 
