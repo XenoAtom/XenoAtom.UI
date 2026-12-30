@@ -153,6 +153,14 @@ public sealed class ExploreTests
     }
 
     [TestMethod]
+    public void AHintThatOpensWhileAListScrolls_IsNoForgottenUpdate() => TestApplication.Explore(static () => new Window("Test")
+    {
+        Width = 200,
+        Height = 120,
+        Content = new ScrollViewer(new VStack([.. Enumerable.Range(0, 40).Select(static row => new Button($"Row {row}").Tooltip($"Hint {row}"))])),
+    }, seed: 30, actions: 100);
+
+    [TestMethod]
     public void AKeyThatTakesTheKeyboardFromAField_IsRight() => TestApplication.Explore(static () =>
     {
         var button = new Button("Next");

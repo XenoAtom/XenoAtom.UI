@@ -24,7 +24,7 @@ Application.Current.Show(editor);
 - **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked.
 - **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
-- **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. A second signal ends it at once when the thread of the windows hangs. A platform of your own does this itself, as the one of SDL does.
+- **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. When the app hangs, a signal ends it at once, or a second one does. A platform of your own does this itself, as the one of SDL does.
 
 ## A question that matters
 
@@ -48,21 +48,38 @@ allow.Click(() =>
 
 ## A title bar of your own
 
-`FrameKind = WindowFrameKind.Content` gives the whole window to the app. A visual says that it is the title, and the system moves the window there. What takes the pointer above it, such as a button, stays a button.
+`FrameKind = WindowFrameKind.Content` gives the whole window to the app, and `TitleBar` is its title:
 
 ```csharp
-public sealed class TitleBar : Visual
+var window = new Window("Letters")
+{
+    FrameKind = WindowFrameKind.Content,
+    Content = new DockLayout()
+        .Top(new TitleBar { Icon = new Icon(Icons.Message), Subtitle = "Inbox", Content = search })
+        .Center(letters),
+};
+```
+
+- **The title** is the one of the window, or the `Title` of the bar. When the window gets narrow, the `Subtitle` goes first.
+- **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar. When they cannot get smaller, the title gives them its room.
+- **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
+
+| | The buttons |
+| :--- | :--- |
+| macOS | The system draws them. The bar leaves their place free, has no icon, and is as high as they need, so it belongs at the upper edge without a margin |
+| Windows and Linux | The bar has those that the window can use. One with an `Owner` cannot be minimized. One with `SizeToContent` or a `MaxSize` cannot fill the display. On Windows 11, the button for the size shows the snap layouts. This part is written by the docs of Microsoft and was not tried yet |
+| A window system without `PlatformFeatures.WindowParts` | It draws its own title with its buttons, and the bar has none |
+
+A visual of your own can be the title too. It says so with `WindowPart`, and `Window.SystemButtons` is the place that the system needs:
+
+```csharp
+public sealed class PlainTitle : Visual
 {
     protected override bool IsPointerTarget => true;
 
     protected override WindowPart? WindowPart => Hosting.WindowPart.Title;
 }
 ```
-
-| | |
-| :--- | :--- |
-| macOS | The system draws its three round buttons. `Window.SystemButtons` is their place, which the app leaves free |
-| Windows and Linux | `SystemButtons` is empty, and the app draws the buttons. What a click does is up to the app: a button for the size sets `State`. On Windows 11, it shows the snap layouts when its `WindowPart` is `Maximize`. This part is written by the docs of Microsoft and was not tried yet |
 
 SDL makes the edges of the window work by itself.
 
@@ -134,7 +151,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`, and `IWindowSemantics`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 
@@ -152,6 +169,17 @@ foreach (var name in PlatformTests.Names)
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
+
+### Screen readers
+
+`UseScreenReaders` gives a platform an `IScreenReaderBridge`, before `Start`. A platform without it throws a `NotSupportedException`. The platform does four things with it:
+
+- **`Connect`** for each window that is no popup, before the system shows it for the first time. It gives the handle of the window and `Semantics` of its sink.
+- **`SetActive`** when the window gets the keyboard or loses it.
+- **`SetPlace`** when the window is at another place. Only X11 needs it.
+- **`Dispose`** before it destroys the window of the system.
+
+The bridge reads the tree with `IWindowSemantics.Read`. The [updates](inspection.md#only-what-has-changed) come on the window thread, so the bridge has a tree of its own and never waits for the app. `Perform` and `SelectText` do what a screen reader asks for, later on the UI thread. While the bridge does not read, nothing runs.
 
 ### Frames
 

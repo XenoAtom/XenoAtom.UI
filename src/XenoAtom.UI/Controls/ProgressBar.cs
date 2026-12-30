@@ -54,7 +54,7 @@ public sealed partial class ProgressBar : Control
             semantics.Range = new SemanticRange(done, 0, 1, 0);
 
             // Not 100 before it is done, but 29 for .29, which is a little less in a double.
-            semantics.Value = (Math.Floor((done * 100) + 1e-6) / 100).ToString("P0", CultureInfo.CurrentCulture);
+            semantics.Value = (Math.Min(Math.Floor((done * 100) + 1e-6), done < 1 ? 99 : 100) / 100).ToString("P0", CultureInfo.CurrentCulture);
         }
         else if (!IsFailed)
         {

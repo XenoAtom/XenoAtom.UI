@@ -22,10 +22,16 @@ public sealed partial class SplitterHandle : Control
 
     // Where the pointer has taken the seam, from its start.
     private double _taken;
+    private double _pointer;
+    private (double Share, bool IsUsed) _before;
+
+    // The share that the pointer has made since it holds the seam, or NaN.
+    private double _moved;
 
     internal SplitterHandle(Splitter splitter)
     {
         _splitter = splitter;
+        this.IsVisible(() => splitter.HasSeam);
         this.Cursor(() => !splitter.CanMove ? null : splitter.IsVertical ? CursorShape.ResizeVertical : CursorShape.ResizeHorizontal);
     }
 
@@ -114,7 +120,9 @@ public sealed partial class SplitterHandle : Control
     {
         if (e.Button == PointerButton.Left && _splitter.CanMove)
         {
-            (_taken, IsPressed, e.IsHandled) = (GetPlace(e) - _splitter.Bind.Room.Peek().Length, true, true);
+            _pointer = GetPlace(e);
+            (_taken, _before, _moved) = (_pointer - _splitter.Bind.Room.Peek().Length, _splitter.Peek(), double.NaN);
+            (IsPressed, e.IsHandled) = (true, true);
         }
     }
 
@@ -123,7 +131,14 @@ public sealed partial class SplitterHandle : Control
     {
         if (IsPressed)
         {
-            _splitter.MoveTo(GetPlace(e) - _taken);
+            // The window repeats the last move after a new layout. The hand has not moved then, and what the app has written stays.
+            if (GetPlace(e) is var place && place != _pointer)
+            {
+                _pointer = place;
+                _splitter.MoveTo(place - _taken);
+                _moved = _splitter.Peek().Share;
+            }
+
             e.IsHandled = true;
         }
     }
@@ -138,7 +153,14 @@ public sealed partial class SplitterHandle : Control
     }
 
     /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => IsPressed = false;
+    protected internal override void OnPointerCanceled()
+    {
+        if (IsPressed)
+        {
+            IsPressed = false;
+            _splitter.GoBack(_before, _moved);
+        }
+    }
 
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)

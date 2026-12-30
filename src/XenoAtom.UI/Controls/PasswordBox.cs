@@ -116,7 +116,11 @@ public sealed partial class PasswordBox : TextField
     }
 
     /// <inheritdoc/>
-    internal override bool IsQuotedIn(string text) => !Secret.Characters.IsEmpty && text.AsSpan().Contains(Secret.Characters, StringComparison.OrdinalIgnoreCase);
+    internal override bool IsQuotedIn(string text)
+    {
+        _ = SecretVersion;
+        return !Secret.Characters.IsEmpty && text.AsSpan().Contains(Secret.Characters, StringComparison.OrdinalIgnoreCase);
+    }
 
     private protected override TextInputKind GetKind() => TextInputKind.Secret;
 

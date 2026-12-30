@@ -4,6 +4,7 @@
 
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Scenes;
@@ -13,7 +14,7 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>
 /// The side of a window that lives on the window thread. It draws the newest scene, and says what is under the pointer in the scene that the user sees.
 /// </summary>
-internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner, Layer? popup = null) : IWindowSink
+internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner, Layer? popup = null) : IWindowSink, IWindowSemantics
 {
     // While nobody has told how often the display shows a frame.
     private static readonly TimeSpan s_usualInterval = TimeSpan.FromSeconds(1) / 60;
@@ -126,6 +127,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public Layer? Popup => popup;
 
     public SceneBuffers Scenes { get; } = new();
+
+    public IWindowSemantics Semantics => this;
 
     /// <summary>
     /// Gets what the two threads tell each other about what moves in this window. It belongs to the window of the system: hot reload keeps it, and an event
@@ -536,7 +539,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var message = _waiting[i];
             if (message.Kind == UIMessageKind.Input)
             {
-                Input(message.Input);
+                // From which window it comes was clear when it came.
+                HandleInput(message.Input);
             }
             else
             {
@@ -608,6 +612,36 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         Draw();
     }
 
+    public IDisposable Read(Action<SemanticUpdate> reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new SemanticReading(this, ui, windows, reader);
+    }
+
+    public void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin)
+        => PostToApplication(() => SemanticReading.Perform(ui.Application!, target, actions, value, origin));
+
+    public void SelectText(NodeRef target, SemanticSelection selection) => PostToApplication(() => SemanticReading.SelectText(ui.Application!, target, selection));
+
+    /// <summary>Runs something for a tool on the UI thread, unless the application has ended. Any thread can call it.</summary>
+    public void PostToApplication(Action action)
+    {
+        try
+        {
+            ui.Post(() =>
+            {
+                if (!ui.IsDone)
+                {
+                    action();
+                }
+            });
+        }
+        catch (ObjectDisposedException)
+        {
+            // The application has just ended.
+        }
+    }
+
     /// <summary>Shows the newest scene when the window does not show it yet.</summary>
     public void Draw()
     {
@@ -642,7 +676,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var isMoving = MoveTo(scene, frameTime);
             scene.DrawTo(_frame);
             isMoving |= _look.DrawTo(_frame, _clock.Time);
-            (_isStale, _hasNews) = (false, false);
+            var isFrameOfApp = _isFrameOfApp;
+
+            // What asks for a frame from here on wants another one than this.
+            (_isStale, _hasNews, _isFrameOfApp) = (false, false, false);
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
             var time = _clock.Time;
             if (frames is not null && !_hasAskedInterval)
@@ -667,7 +704,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
-                WantsShown = canTellShown && (isAwaited || frames is not null),
+                WantsShown = canTellShown && (isAwaited || (frames is not null && isFrameOfApp)),
                 Parts = GetParts(scene),
             });
             if (frames?.EndFrame(result) == true && result == PresentResult.Shown)
@@ -682,7 +719,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _shownOverlay, _isFrameOfApp) = (scene.Number, scene.OverlayVersion, false);
+                (_shownScene, _shownOverlay) = (scene.Number, scene.OverlayVersion);
                 scene.MarkShown();
                 _look.MarkShown();
 
@@ -705,6 +742,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 }
 
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
+                _isFrameOfApp |= isFrameOfApp;
                 _isScrolled = hasMoved || isMoving;
                 Motions.Restore(_clock);
             }

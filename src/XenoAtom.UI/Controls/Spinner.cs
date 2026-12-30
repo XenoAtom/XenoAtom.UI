@@ -17,7 +17,8 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class Spinner : Control
 {
-    private UITimer? _delay;
+    private SeenRun? _seen;
+    private UITimer? _timer;
 
     /// <summary>Gets whether it is seen now. It is not in the first moment.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
@@ -40,14 +41,28 @@ public sealed partial class Spinner : Control
     protected override void OnAttached()
     {
         IsShown = false;
-        _delay = new UITimer(Motion.Eighth.GetDuration(Scope!.Theme.Tempo), () => IsShown = true);
-        _delay.Start();
+        _seen = new SeenRun(this, OnSeen).Start();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        _delay?.Stop();
-        _delay = null;
+        _timer?.Stop();
+        _seen?.Dispose();
+        (_seen, _timer) = (null, null);
+    }
+
+    // It waits only once. Later it is there as soon as it is seen again.
+    private void OnSeen(bool isSeen)
+    {
+        if (!isSeen)
+        {
+            _timer?.Stop();
+        }
+        else if (!Bind.IsShown.Peek())
+        {
+            _timer ??= new UITimer(Motion.Eighth.GetDuration(Scope!.Theme.Tempo), () => IsShown = true);
+            _timer.Start();
+        }
     }
 }

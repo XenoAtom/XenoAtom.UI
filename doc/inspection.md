@@ -54,6 +54,7 @@ using var listening = inspector.Semantics.Listen(update =>
 - **An update** has the nodes that are new or another one, for each node with other nodes in it the whole list of them in their order, and the nodes that are gone. `Window.Focus` is always a node of the tree.
 - **A place is one in the node around it,** at the end of a motion. So a panel that moves is one node, and nobody hears of each step.
 - **A reader that comes back** gets the whole tree again, and so does one that has thrown an exception.
+- **`Announcements`** are the texts of `Window.Announce`, for a screen reader.
 - **It costs nothing while nobody listens.** With a reader, each visual is described once, and again when a value has changed that `Describe` has read. An app at rest does nothing.
 
 ## Pictures
@@ -99,7 +100,7 @@ inspector.SetProperty(target, "Kind", "Primary");
 
   A function that has read nothing which can change says so: its value stays as it is for ever, and most often this is an error. A function that fails has its exception in `Error`.
 - **`Reads`** tells which values of the app the layout and the group of a visual have read. A change of one of them wakes them. The properties of the visuals themselves, such as `Width`, are not there, because all of them count anyway.
-- **`IsDefault`** and `Default` compare a property with the value in its declaration, so the ones that somebody has set are found at once. A control can state another default with `[DefaultValue(…)]`, when its constructor sets the property. Both are `null` when the declaration has no constant, such as `= new()`. The range of a number is in `Node.Range`.
+- **`IsDefault`** and `Default` compare a property with the value in its declaration, so the ones that somebody has set are found at once. A control can state another default with `[DefaultValue(…)]`, when its constructor sets the property. Both are `null` when the declaration has neither a constant nor a value that its type has of itself, such as `ThemeColor.Accent`: other code could tell a secret. The range of a number is in `Node.Range`.
 - **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
 - **`OverrideProperty`** gives also such a property another value, until `ResetProperty` gives the function back or the app binds the property again.
 - **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.

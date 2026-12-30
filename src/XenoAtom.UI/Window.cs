@@ -29,6 +29,10 @@ public sealed partial class Window : Visual
     private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
+    private long _overlayVersion;
+
+    // The one of the last scene, for the same scene with another picture of the overlay.
+    private bool _hasSecretInScene;
     private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
@@ -39,7 +43,6 @@ public sealed partial class Window : Visual
         ArgumentNullException.ThrowIfNull(title);
         Motions = new WindowMotions(this);
         Title = title;
-        Background = ThemeColor.Plate;
         Scale = 1;
     }
 
@@ -49,7 +52,7 @@ public sealed partial class Window : Visual
 
     /// <summary>Gets or sets the color behind everything. By default <see cref="ThemeColor.Plate"/>.</summary>
     [Bindable]
-    public partial ThemeColor Background { get; set; }
+    public partial ThemeColor Background { get; set; } = ThemeColor.Plate;
 
     /// <summary>Gets or sets what is in the window.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
@@ -112,6 +115,33 @@ public sealed partial class Window : Visual
         return Application is null
             ? throw new InvalidOperationException($"{this} is not open.")
             : SnapshotBuilder.Create([this], new SnapshotOptions { MaxNodes = int.MaxValue, MaxTextLength = int.MaxValue });
+    }
+
+    /// <summary>
+    /// Lets a screen reader say something that a person who sees the window notices by themself, such as "Saved". It does not interrupt what the screen reader
+    /// says now.
+    /// </summary>
+    /// <param name="text">A short text in the language of the user.</param>
+    /// <remarks>
+    /// Without a screen reader, and while the window is not open, nothing happens. A toast, an error of a field and a <see cref="Role.Alert"/> are
+    /// said without this.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void Announce(string text) => Announce(text, isUrgent: false);
+
+    /// <summary>Lets a screen reader say something. See <see cref="Announce(string)"/>.</summary>
+    /// <param name="text">A short text in the language of the user.</param>
+    /// <param name="isUrgent">Whether it interrupts what the screen reader says now. This is only for what cannot wait, such as a lost connection.</param>
+    /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void Announce(string text, bool isUrgent)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        VerifyAccess();
+        Application?.Announce(this, new SemanticAnnouncement(text, isUrgent));
     }
 
     /// <inheritdoc/>
@@ -195,6 +225,7 @@ public sealed partial class Window : Visual
             Overlay?.Dispose();
             LastScene?.Reset(default, default, 0, 0);
             (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
+            LeaveInput();
             LeaveHosting();
         }
     }
@@ -369,6 +400,12 @@ public sealed partial class Window : Visual
             // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
             Frames?.Finished(SceneNumber);
             Application!.OnSceneMade(this, scene);
+            _hasSecretInScene = scene.HasSecret;
+        }
+        else
+        {
+            // It is the same picture again, and nobody looks into it a second time.
+            scene.HasSecret = _hasSecretInScene;
         }
 
         Overlay?.AddTo(scene);
@@ -398,6 +435,9 @@ public sealed partial class Window : Visual
             Overlay?.OnSceneMade();
         }
     }
+
+    /// <summary>Gives the next <see cref="SceneOverlay.Version"/>.</summary>
+    internal long TakeOverlayVersion() => ++_overlayVersion;
 
     /// <summary>Makes this frame show another picture of the overlay, or none.</summary>
     internal void InvalidateOverlay()

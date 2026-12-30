@@ -94,6 +94,16 @@ internal static class PlacePages
             Keys = [("Left, Right", "Move the seam"), ("Up, Down", "Move it between parts one below the other"), ("Home, End", "As far as the parts allow")],
             Doc = "doc/getting-started.md",
         },
+        new("Title bar", Group, Icons.Panel, "The title of a window that belongs to the app. The system moves the window with it, and the app has room for its own controls.")
+        {
+            Stage = static () =>
+            {
+                var bar = new TitleBar { Title = "Letters", Subtitle = "Inbox", Icon = new Icon(Icons.Message), Content = new Button("Write").Kind(ButtonKind.Quiet), Width = 360 };
+                return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 120, 360));
+            },
+            Sample = ("TitleBarSample.cs", TitleBarSample.Create),
+            Doc = "doc/window-systems.md",
+        },
         new("Scroll area", Group, Icons.Swap, "Shows a part of something larger. It follows the wheel, the finger and the keys, and the bar says where you are.")
         {
             Examples =

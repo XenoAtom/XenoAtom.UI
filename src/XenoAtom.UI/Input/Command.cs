@@ -154,6 +154,12 @@ public sealed partial class Command
     /// <returns>The text.</returns>
     public override string ToString() => Bind.Text.Peek();
 
+    /// <summary>Called just before it begins, with the visual that has asked. A message that offers it finds out whether it is meant, because the command can show and close others.</summary>
+    internal event Action<Visual?>? IsBeginning;
+
+    /// <summary>Called when it has begun. The message that was meant goes then.</summary>
+    internal event Action? HasBegun;
+
     internal bool Run(Visual? source, bool isFromProgram)
     {
         // The code can run because of something else that a person has done.
@@ -165,15 +171,18 @@ public sealed partial class Command
             return false;
         }
 
+        IsBeginning?.Invoke(source);
         if (_action is not null)
         {
             _action(new CommandContext(this, source, isFromProgram, CancellationToken.None));
+            HasBegun?.Invoke();
             return true;
         }
 
         _cancellation = new CancellationTokenSource();
         IsRunning = true;
         _ = RunAsync(new CommandContext(this, source, isFromProgram, _cancellation.Token));
+        HasBegun?.Invoke();
         return true;
     }
 

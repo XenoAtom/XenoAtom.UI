@@ -14,6 +14,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](analyzers.md). They are in the package `XenoAtom.UI` |
 | `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
+| `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
@@ -42,7 +43,7 @@ XAUI_RANDOM=100000,7 dotnet test XenoAtom.UI.Tests -c Release --filter RandomTes
 
 A new panel, structure or property belongs into `RandomWorld.cs`.
 
-`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take a bit more than a minute on an Apple M4 Pro. A new control belongs into its window.
+`ExploreControlsTests` uses the controls instead, with clicks and keys, in a window that has all of them. The same variable makes it longer: 300,000 actions take a bit more than a minute on an Apple M4 Pro. A new control belongs into its window. `Page_CanBeUsedAtRandom` of `GalleryTests` does the same with each page of the gallery, and the variable has the actions for one page.
 
 ## Two threads
 
@@ -79,7 +80,47 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 
 Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame.
 
-`-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 5.2 KB for a button with a text.
+**A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
+
+```sh
+dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
+<folder>/XenoAtom.UI.Benchmarks form
+```
+
+`-- memory` measures what a visual takes in a window, with its picture: 0.9 KB for one that only fills its place, 2.0 KB for a text and 4.7 KB for a button with a text.
+
+**What each control costs.** The first number is what the control adds to a native program with a text and a button, by the map file. Controls share much of it: a `TextBox` brings a menu, and the next control with a menu gets it for nothing. The second one is the memory of one control in a window, with its picture. A `Field` has a `TextBox` in it there, and what has several parts has three of them.
+
+| Control | Program | Memory |
+| :--- | ---: | ---: |
+| `CheckBox` | 34 KB | 3.8 KB |
+| `Dialog` | 124 KB | – |
+| `Form` and `Field` | 44 KB | 14.4 KB |
+| `Group` | 12 KB | 4.0 KB |
+| `Icon` | 22 KB | 1.0 KB |
+| `Image` | 252 KB | 2.0 KB |
+| `Lamp` | 12 KB | 4.1 KB |
+| `Link` | 342 KB | 4.7 KB |
+| `Menu` | 153 KB | – |
+| `NumberBox` | 366 KB | 17.6 KB |
+| `PasswordBox` | 308 KB | 7.0 KB |
+| `Plate` | 5 KB | 1.6 KB |
+| `Popup` | 75 KB | – |
+| `ProgressBar` | 14 KB | 5.2 KB |
+| `RadioGroup` | 25 KB | 16.4 KB |
+| `Rule` | 3 KB | 1.1 KB |
+| `ScrollViewer` | 41 KB | 12.6 KB |
+| `SegmentedControl` | 19 KB | 21.3 KB |
+| `Select` | 151 KB | 6.5 KB |
+| `Slider` | 28 KB | 3.1 KB |
+| `Spinner` | 10 KB | 1.5 KB |
+| `Splitter` | 28 KB | 12.7 KB |
+| `Switch` | 16 KB | 9.0 KB |
+| `TextBox` | 327 KB | 7.3 KB |
+| `TitleBar` | 47 KB | 15.0 KB |
+| `Toast` | 78 KB | – |
+| `ToggleButton` | 8 KB | 4.5 KB |
+| `Tooltip` | 45 KB | – |
 
 ## Real windows
 
@@ -101,6 +142,12 @@ The check `settings` changes the settings of a desktop while an app runs, with a
 
 ```sh
 eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll settings
+```
+
+The checks `reader`, `reader-popup` and `reader-windows` read and use a window as a [screen reader](screen-readers.md) does. On Linux another process does it through AT-SPI, on macOS the program asks its own window:
+
+```sh
+eng/windows/check-x11.sh eng/windows/with-reader.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll reader reader-popup reader-windows
 ```
 
 On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.

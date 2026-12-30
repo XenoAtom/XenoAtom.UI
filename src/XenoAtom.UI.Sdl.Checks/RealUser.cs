@@ -65,11 +65,17 @@ internal abstract class RealUser(CheckRun run)
     public void Click(Window window, PointF64 position)
     {
         Move(window, position);
-        Press(PointerButton.Left);
+        Click(PointerButton.Left);
+    }
+
+    /// <summary>Clicks where the pointer is.</summary>
+    public void Click(PointerButton button)
+    {
+        Press(button);
 
         // As long as a person holds it. On X11 with a window manager that looks at each click first, SDL gets a click twice when it ends within 2 ms.
         Thread.Sleep(50);
-        Release(PointerButton.Left);
+        Release(button);
     }
 
     public void Click(Visual visual) => Click(visual.Window!, GetCenter(visual));

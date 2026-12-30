@@ -98,6 +98,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public void Wake() => inner.Wake();
 
+    public void UseScreenReaders(IScreenReaderBridge bridge) => inner.UseScreenReaders(bridge);
+
     public void Dispose() => inner.Dispose();
 
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
@@ -224,6 +226,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         }
 
         public void DrawNow() => sink.DrawNow();
+
+        public IWindowSemantics? Semantics => sink.Semantics;
 
         private void Count([CallerMemberName] string name = "", string? details = null)
         {

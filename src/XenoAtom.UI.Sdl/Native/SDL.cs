@@ -56,6 +56,12 @@ internal static unsafe partial class SDL
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool AddEventWatch(EventFilter filter, nint userdata);
 
+    /// <summary>Starts a program.</summary>
+    /// <param name="args">Its path and its arguments, with <see langword="null"/> at the end.</param>
+    /// <param name="pipeStdio">Whether this process reads and writes its streams.</param>
+    [LibraryImport(Library, EntryPoint = "SDL_CreateProcess", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial nint CreateProcess(string?[] args, [MarshalAs(UnmanagedType.U1)] bool pipeStdio);
+
     [LibraryImport(Library, EntryPoint = "SDL_CreateProperties")]
     public static partial uint CreateProperties();
 
@@ -79,6 +85,9 @@ internal static unsafe partial class SDL
 
     [LibraryImport(Library, EntryPoint = "SDL_DestroySurface")]
     public static partial void DestroySurface(nint surface);
+
+    [LibraryImport(Library, EntryPoint = "SDL_DestroyProcess")]
+    public static partial void DestroyProcess(nint process);
 
     [LibraryImport(Library, EntryPoint = "SDL_DestroyWindow")]
     public static partial void DestroyWindow(nint window);
@@ -329,6 +338,10 @@ internal static unsafe partial class SDL
     [LibraryImport(Library, EntryPoint = "SDL_WaitEventTimeout")]
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool WaitEventTimeout(out Event e, int timeoutMs);
+
+    [LibraryImport(Library, EntryPoint = "SDL_WaitProcess")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool WaitProcess(nint process, [MarshalAs(UnmanagedType.U1)] bool block, out int exitcode);
 
     /// <summary>Copies a list that SDL has made, and frees it.</summary>
     private static T[]? Take<T>(T* list, int count) where T : unmanaged

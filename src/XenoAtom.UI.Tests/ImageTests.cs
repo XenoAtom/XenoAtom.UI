@@ -198,15 +198,19 @@ public sealed class ImageTests
     public void AnImageThatLeaves_GetsNothingAnyMore()
     {
         var path = Save("alps.png", 900, 900);
-        var image = new Image(path);
+        var image = new Image(path) { Width = 90, Height = 90 };
         var stack = new VStack(image);
-        using var app = TestApplication.Show(stack);
+        var held = new HeldAnswer(path);
+        using var app = held.Show(stack);
+        app.WaitUntil(() => held.HasCome);
         stack.Remove(image);
+        app.Turn();
+        held.LetGo();
         app.Turn();
         Assert.IsNull(image.Shown);
 
-        // The one that comes later is loaded after it, or takes what it has found.
-        var next = new Image(path);
+        // The one that comes later takes what it has found.
+        var next = new Image(path) { Width = 90, Height = 90 };
         stack.Add(next);
         app.WaitUntil(() => next.Shown is not null);
         Assert.IsNull(image.Shown);
@@ -262,6 +266,168 @@ public sealed class ImageTests
     }
 
     [TestMethod]
+    public void Reload_SeesAFileWithTheSameLengthAndTime_AndADeletedOneIsForgotten()
+    {
+        var path = Save("same.png", 10, 10);
+        var image = new Image(path);
+        var stack = new VStack(image);
+        using var app = TestApplication.Show(stack);
+        app.WaitUntil(() => image.Shown is not null);
+        var time = File.GetLastWriteTimeUtc(path);
+        File.WriteAllBytes(path, new byte[new FileInfo(path).Length]);
+        File.SetLastWriteTimeUtc(path, time);
+        image.Reload();
+        app.WaitUntil(() => image.Error is BitmapDecodeException);
+
+        // What cannot be shown any more is not shown for a moment by the next one.
+        var next = new Image(path);
+        stack.Add(next);
+        app.Turn();
+        Assert.IsNull(next.Shown);
+    }
+
+    [TestMethod]
+    public void TheCache_KeepsTheNewestLook_AndForgetsFilesWithoutPixels()
+    {
+        var cache = new ImageCache();
+        var (old, now) = (Create("a", 1), Create("a", 2));
+        cache.Add(now, 2, isAgain: false);
+        cache.Add(old, 1, isAgain: false);
+        Assert.AreSame(now, cache.Find(now.Path));
+        cache.Add(old, 3, isAgain: false);
+        Assert.AreSame(old, cache.Find(now.Path));
+        for (var i = 0; i < 5000; i++)
+        {
+            cache.Add(Create($"{i}", 1), i, isAgain: false);
+        }
+
+        Assert.AreEqual(1024, cache.Count);
+
+        static LoadedImage Create(string name, int length) => new(Path.GetFullPath(name, AppContext.BaseDirectory), (length, default), new Size32(10, 10), new SizeF64(10, 10), 1, null);
+    }
+
+    [TestMethod]
+    public void TheCache_KeepsWhatTheAppHasReadAgain()
+    {
+        var path = Path.GetFullPath("a", AppContext.BaseDirectory);
+        var cache = new ImageCache();
+        var (old, now, small) = (Create(1), Create(2), Create(4));
+        cache.Add(old, 1, isAgain: false);
+
+        // While the file is read again, others get the old one from the cache.
+        cache.Add(old, 3, isAgain: false);
+        cache.Add(now, 2, isAgain: true);
+        Assert.AreSame(now, cache.Find(path));
+
+        // One that has begun before comes later, with more pixels.
+        cache.Add(small, 6, isAgain: true);
+        cache.Add(old, 5, isAgain: false);
+        Assert.AreSame(small, cache.Find(path));
+        cache.Add(now, 7, isAgain: false);
+        Assert.AreSame(now, cache.Find(path));
+
+        static LoadedImage Create(int divisor) => new(Path.GetFullPath("a", AppContext.BaseDirectory), (1, default), new Size32(10, 10), new SizeF64(10, 10), divisor, new Bitmap(new Size32(1, 1), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[4]));
+    }
+
+    [TestMethod]
+    public void AFileThatHasGone_DoesNotComeBack_WithAnOlderAnswer()
+    {
+        var path = Save("gone.png", 40, 40);
+        var cache = new ImageCache();
+        var first = cache.LoadAsync(path, ImageFit.Contain, new SizeF64(40, 40), isAgain: false, CancellationToken.None).Result;
+        cache.Remove(path, 7);
+        cache.Add(first, 6, isAgain: false);
+        Assert.IsNull(cache.Find(path));
+        cache.Add(first, 8, isAgain: false);
+        Assert.AreSame(first, cache.Find(path));
+    }
+
+    [TestMethod]
+    public void Reload_IsForThePathOfThisMoment()
+    {
+        var path = Save("alps.png", 60, 60);
+        var written = File.GetLastWriteTimeUtc(path);
+        var image = new Image(path) { Width = 60, Height = 60 };
+        var other = new Image { Width = 60, Height = 60 };
+        using var app = TestApplication.Show(new VStack(image, other));
+        app.WaitUntil(() => image.Shown is not null);
+        File.WriteAllBytes(path, new byte[new FileInfo(path).Length]);
+        File.SetLastWriteTimeUtc(path, written);
+        app.Run(() =>
+        {
+            other.Path = path;
+            other.Reload();
+        });
+        app.WaitUntil(() => other.Error is not null);
+        Assert.IsNull(other.Shown);
+    }
+
+    [TestMethod]
+    public void FewerPixels_KeepTheShape()
+    {
+        // The 9 rows become 3 of 200 columns, which alone would say that the image is a third higher.
+        var image = new Image(Save("line.png", 800, 9)) { Name = "Line", Width = 100, Height = 50 };
+        using var app = TestApplication.Show(image);
+        app.WaitUntil(() => image.Shown is not null);
+        Assert.AreEqual(new Size32(200, 3), image.Shown!.Size);
+        app.SetScale(8);
+        var picture = app.Find(Role.Image, "Line").Capture();
+        var (width, column) = (picture.Size.Width * 4, picture.Size.Width * 2 / 4 * 4);
+        var ground = picture.Pixels.Slice(column, 4).ToArray();
+        var rows = Enumerable.Range(0, picture.Size.Height).Count(y => !picture.Pixels.Slice((y * width) + column, 4).SequenceEqual(ground));
+        Assert.IsTrue(rows is 9 or 10, $"{rows} rows of {picture.Size}");
+    }
+
+    [TestMethod]
+    public void AnImageThatIsHiddenWhileItLoads_GetsNothing_UntilItIsSeen()
+    {
+        var path = Save("alps.png", 60, 60);
+        var image = new Image(path) { Width = 60, Height = 60 };
+        var held = new HeldAnswer(path);
+        using var app = held.Show(new ZStack(image));
+        app.WaitUntil(() => held.HasCome);
+        image.IsVisible = false;
+        app.Turn();
+        held.LetGo();
+        app.Turn();
+        Assert.IsNull(image.Shown);
+        image.IsVisible = true;
+        app.WaitUntil(() => image.Shown is not null);
+    }
+
+    /// <summary>The answer is among the work of the application when the image is hidden. Its work is done, so the image keeps it, and loads nothing when it is seen again.</summary>
+    [TestMethod]
+    public void AnAnswerThatIsThereBeforeTheImageIsHidden_IsKept()
+    {
+        var path = Save("alps.png", 60, 60);
+        var image = new Image(path) { Width = 60, Height = 60 };
+        var held = new HeldAnswer(path);
+        using var app = held.Show(new ZStack(image));
+        app.WaitUntil(() => held.HasCome);
+        image.IsVisible = false;
+        held.LetGo();
+        app.Turn();
+        var shown = image.Shown;
+        Assert.IsNotNull(shown);
+        image.IsVisible = true;
+        app.Turn();
+        Assert.AreSame(shown, image.Shown);
+        Assert.IsFalse(image.IsLoading);
+    }
+
+    [TestMethod]
+    public void ASizeThatNobodyCanHave_IsRefused_AlsoWithoutARoom()
+    {
+        var path = Path.Combine(_folder, "larger.png");
+        File.WriteAllBytes(path, CreatePng(int.MaxValue, int.MaxValue));
+        var image = new Image(path) { Width = 0, Height = 0 };
+        using var app = TestApplication.Show(image);
+        app.WaitUntil(() => !image.IsLoading || image.NaturalSize != default);
+        Assert.IsInstanceOfType<BitmapDecodeException>(image.Error);
+        Assert.AreEqual(default, image.NaturalSize);
+    }
+
+    [TestMethod]
     public void AHiddenImage_ReadsNothing()
     {
         var image = new Image(s_missing) { IsVisible = false };
@@ -270,6 +436,35 @@ public sealed class ImageTests
         Assert.IsTrue(image.IsLoading);
         image.IsVisible = true;
         app.WaitUntil(() => image.Error is not null);
+    }
+
+    /// <summary>Holds the first answer for a file, so that it cannot come before the test wants it. The image needs a size: without one, the first answer has only the size of the file.</summary>
+    private sealed class HeldAnswer(string path)
+    {
+        private readonly TaskCompletionSource _answer = new();
+
+        /// <summary>Gets whether the file was loaded, and its answer waits.</summary>
+        public bool HasCome { get; private set; }
+
+        public TestApplication Show(Visual content) => new(() =>
+        {
+            Application.Current.Images.Answering = Hold;
+            return new Window("Test") { Content = content };
+        });
+
+        /// <summary>Lets it go. When this returns, it is among the work of the application, and the next turn does it.</summary>
+        public void LetGo() => Task.Run(_answer.SetResult).Wait();
+
+        private Task Hold(string loaded)
+        {
+            if (HasCome || loaded != path)
+            {
+                return Task.CompletedTask;
+            }
+
+            HasCome = true;
+            return _answer.Task;
+        }
     }
 
     private static IEnumerable<Image> Images(Visual visual)

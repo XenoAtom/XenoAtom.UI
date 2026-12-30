@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 
@@ -12,6 +13,9 @@ internal sealed record CheckOptions(string Name, bool IsSoftware, string? Pictur
 {
     /// <summary>Gets what draws the frames, for a check that wants something else than all the others.</summary>
     public WindowSurfaces? Surfaces { get; init; }
+
+    /// <summary>Gets whether the windows are connected with the screen readers of the system.</summary>
+    public bool HasScreenReaders { get; init; }
 }
 
 /// <summary>This window system cannot do what the check needs.</summary>
@@ -32,6 +36,10 @@ internal sealed class CheckRun
     {
         _options = options;
         Platform = new WatchedPlatform(options.Surfaces is { } surfaces ? new SdlPlatform(surfaces) : (SdlPlatform)(options.IsSoftware ? Desktop.Software : Desktop.Vulkan));
+        if (options.HasScreenReaders)
+        {
+            Platform.WithScreenReaders();
+        }
     }
 
     public WatchedPlatform Platform { get; }

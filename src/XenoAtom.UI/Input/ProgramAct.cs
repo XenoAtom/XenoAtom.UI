@@ -12,20 +12,35 @@ internal readonly ref struct ProgramAct : IDisposable
     private readonly Window? _window;
     private readonly TimeSpan? _actedAt;
 
-    private ProgramAct(Window window)
+    // A handler can use a control of another window for a person, as a screen reader does.
+    private readonly List<(Window Window, TimeSpan? ActedAt)>? _others;
+
+    private ProgramAct(Application application, Window window)
     {
         (_window, _actedAt) = (window, window.PersonActedAt);
         window.PersonActedAt = null;
+        while (application.FindActing() is { } other)
+        {
+            (_others ??= []).Add((other, other.PersonActedAt));
+            other.PersonActedAt = null;
+        }
     }
 
     public static ProgramAct Begin()
-    {
-        // An event belongs to one window.
-        return Application.CurrentOrNull?.FindActing() is { } window ? new ProgramAct(window) : default;
-    }
+        => Application.CurrentOrNull is { } application && application.FindActing() is { } window ? new ProgramAct(application, window) : default;
 
     /// <summary>Begins only when a program has a part in what happens. What it has begun and a person ends is not an act of the person.</summary>
     public static ProgramAct BeginIf(bool isOfProgram) => isOfProgram ? Begin() : default;
 
-    public void Dispose() => _window?.PersonActedAt = _actedAt;
+    public void Dispose()
+    {
+        _window?.PersonActedAt = _actedAt;
+        if (_others is { } others)
+        {
+            foreach (var (window, actedAt) in others)
+            {
+                window.PersonActedAt = actedAt;
+            }
+        }
+    }
 }

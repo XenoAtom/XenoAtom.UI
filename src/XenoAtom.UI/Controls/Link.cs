@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Buffers;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
@@ -21,7 +22,12 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class Link : Pressable
 {
+    private static readonly SearchValues<char> s_unsafe = SearchValues.Create("\"<>\\^`{|}\u007F");
+
     private readonly TextBlock _label;
+
+    // The last press. The answer of an older one says nothing any more.
+    private int _opened;
 
     /// <summary>Initializes a new instance of the <see cref="Link"/> class.</summary>
     public Link()
@@ -51,6 +57,9 @@ public sealed partial class Link : Pressable
     public partial string? Text { get; set; }
 
     /// <summary>Gets or sets where it leads. The link opens <c>http</c>, <c>https</c> and <c>mailto</c>. For all others it only shows the address.</summary>
+    /// <remarks>
+    /// For .NET two addresses are equal when only the part after the <c>#</c> differs, so writing such a one changes nothing. Write <see langword="null"/> before it.
+    /// </remarks>
     [Bindable(Kind = PropertyKind.Content)]
     public partial Uri? Address { get; set; }
 
@@ -82,19 +91,32 @@ public sealed partial class Link : Pressable
     /// <inheritdoc/>
     protected override void OnPress()
     {
+        _opened++;
         if (!Raise(ClickedEvent) && Address is { } address)
         {
             Open(address);
         }
     }
 
-    private static bool CanOpen(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeMailto);
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        _opened++;
+        base.OnDetached();
+    }
+
+    private static bool CanOpen(Uri address)
+        => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeMailto) && IsEscaped(address.AbsoluteUri);
+
+    // An app can create an address that .NET leaves as it is. A quote or a space in it could end the argument of the program that gets it, and begin another one.
+    private static bool IsEscaped(string address) => !address.AsSpan().ContainsAny(s_unsafe) && !address.AsSpan().ContainsAnyInRange('\0', ' ');
 
     private static string GetText(Uri address) => address.IsAbsoluteUri ? address.AbsoluteUri : address.OriginalString;
 
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
     private async void Open(Uri address)
     {
+        var number = _opened;
         if (CanOpen(address) && Window?.Application?.Launcher is { } launcher)
         {
             try
@@ -110,8 +132,8 @@ public sealed partial class Link : Pressable
             }
         }
 
-        // The answer can come late.
-        if (Window is not null && IsEffectivelyVisible)
+        // The answer can come late, when the link leads somewhere else. Two addresses that differ only after the # are equal for .NET.
+        if (number == _opened && Window is not null && IsEffectivelyVisible && Bind.Address.Peek() is { } now && GetText(address) == GetText(now))
         {
             ShowAddress(GetText(address));
         }

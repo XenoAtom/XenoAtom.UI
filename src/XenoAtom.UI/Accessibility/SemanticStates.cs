@@ -43,4 +43,10 @@ public enum SemanticStates
 
     /// <summary>What lies behind it cannot be used now.</summary>
     Modal = 1 << 10,
+
+    /// <summary>
+    /// A screen reader says it when it comes and when its name changes, although nobody has gone there, such as a <see cref="Toast"/>. Only for what a person must not miss:
+    /// <see cref="Role.Alert"/> also interrupts what the reader says now.
+    /// </summary>
+    Live = 1 << 11,
 }

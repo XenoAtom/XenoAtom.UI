@@ -198,16 +198,27 @@ public sealed class Dialog
         try
         {
             open();
+            if (ReferenceEquals(answer, _answer))
+            {
+                _panel.TakeKeyboard();
+            }
         }
-        catch
+        catch when (ReferenceEquals(answer, _answer))
         {
-            (_answer, _close) = (null, null);
-            throw;
-        }
+            // Nobody waits for this answer. When it has closed and is open again meanwhile, that one stays.
+            var (close, release) = (_close, _release);
+            (_answer, _close, _release) = (null, null, null);
+            try
+            {
+                close?.Invoke();
+                release?.Invoke();
+            }
+            catch
+            {
+                // The first error says what has happened.
+            }
 
-        if (IsOpen)
-        {
-            _panel.TakeKeyboard();
+            throw;
         }
 
         return answer.Task;

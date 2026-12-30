@@ -17,6 +17,7 @@
 | [Analyzers](analyzers.md) | The warnings of the compiler for mistakes with visuals and renderers |
 | [Testing](testing.md) | An app in a test, without a window |
 | [Inspection](inspection.md) | What is in a running app, for tests, agents and screen readers |
+| [Screen readers](screen-readers.md) | An app for people who do not see it: names, announcements, and what works on which system |
 | [Diagnostics](diagnostics.md) | Why something changed, what each frame costs, and F12 |
 | [Agents](agents.md) | An agent sees and drives a running app through MCP |
 | [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
@@ -49,4 +50,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Image`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `Field`, `Form`, `ScrollViewer`, `Splitter`, `Menu`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Image`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `Slider`, `NumberBox`, `TextBlock`, `TextBox`, `PasswordBox`, `Field`, `Form`, `ScrollViewer`, `Splitter`, `TitleBar`, `Menu`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

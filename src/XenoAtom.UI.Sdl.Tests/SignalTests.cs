@@ -66,6 +66,20 @@ public sealed class SignalTests
     }
 
     [TestMethod]
+    public void SignalWhileTheAppHangs_EndsTheProgram()
+    {
+        // The thread of the windows works, and has told that the other one does not answer.
+        var platform = new SdlPlatform(new SoftwareSurfaces()) { IsResponding = false };
+        var hanging = new PosixSignalContext(PosixSignal.SIGTERM);
+        platform.HandleSignal(hanging);
+        Assert.IsFalse(hanging.Cancel, "Nobody would close the windows.");
+        platform.IsResponding = true;
+        var working = new PosixSignalContext(PosixSignal.SIGTERM);
+        platform.HandleSignal(working);
+        Assert.IsTrue(working.Cancel);
+    }
+
+    [TestMethod]
     public void SecondSignalWhileTheThreadOfTheWindowsHangs_EndsTheProgram()
     {
         // Nobody takes the first one.

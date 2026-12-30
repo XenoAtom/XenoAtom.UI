@@ -36,6 +36,7 @@ Application.Run(Desktop.Vulkan, static () =>
 - **Quiet.** No allocation while a user moves the pointer, and no frame while nothing changes.
 - **[Any window system](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#your-own).** SDL on the desktop, or your own behind three small interfaces.
 - **[Tests without a window](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/testing.md).** Find a button as a screen reader does, click it, and look at the pixels.
+- **[Screen readers](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/screen-readers.md).** The controls say what they are, and a package connects them with the system.
 - **NativeAOT.** A program contains only the controls that it uses, and their renderers.
 
 ![One window in four looks](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/img/looks.png)

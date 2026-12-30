@@ -44,8 +44,7 @@ internal static class FormChecks
             var center = RealUser.GetCenter(form.Name);
             run.User.Move(window, center);
             await run.Until(() => form.Name.IsHovered);
-            run.User.Press(PointerButton.Right);
-            run.User.Release(PointerButton.Right);
+            run.User.Click(PointerButton.Right);
             await MenuChecks.IsShown(run, window, 1);
             run.User.Click(form.Copy);
             await IsDone(run, form, "copied");

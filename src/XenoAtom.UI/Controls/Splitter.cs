@@ -24,8 +24,8 @@ public sealed partial class Splitter : Visual
     private const double Reach = 3;
 
     private readonly SplitterHandle _handle;
-    private Visual? _first;
-    private Visual? _second;
+    private readonly PartFrame _first;
+    private readonly PartFrame _second;
 
     // Whether somebody has moved the seam. Only then the share outlives a hot reload.
     private bool _isUsed;
@@ -35,6 +35,11 @@ public sealed partial class Splitter : Visual
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
+        // In a window that is too small, a part can be larger than its place.
+        AddChild(_first = new PartFrame().ClipToBounds(() => Room.IsTooSmall));
+        AddChild(_second = new PartFrame().ClipToBounds(() => Room.IsTooSmall));
+
+        // It is above both.
         AddChild(_handle = new SplitterHandle(this));
     }
 
@@ -54,16 +59,16 @@ public sealed partial class Splitter : Visual
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? First
     {
-        get => Children.Length > 1 ? _first : null;
-        set => SetPart(ref _first, value, 0);
+        get => _first.Content;
+        set => _first.Content = value;
     }
 
     /// <summary>Gets or sets the part at the end of a line, or the lower one.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Second
     {
-        get => Children.Length > 1 ? _second : null;
-        set => SetPart(ref _second, value, _first is null ? 0 : 1);
+        get => _second.Content;
+        set => _second.Content = value;
     }
 
     /// <summary>Gets or sets how much of the room the first part has, from 0 to 1. By default it is the half.</summary>
@@ -83,17 +88,34 @@ public sealed partial class Splitter : Visual
     internal partial SplitterRoom Room { get; private set; }
 
     /// <summary>Gets whether the user can move the seam.</summary>
-    internal bool CanMove => Room.Total > 0 && ((Binding)Bind.Share).CanBeWritten();
+    internal bool CanMove => Room.CanMove && ((Binding)Bind.Share).CanBeWritten();
+
+    /// <summary>Gets whether there are two parts, and a seam between them.</summary>
+    internal bool HasSeam => First is { IsCollapsed: false } && Second is { IsCollapsed: false };
 
     /// <summary>Moves the seam as the user does.</summary>
     /// <param name="length">How long the first part is then. It stops at what the parts need.</param>
     internal void MoveTo(double length)
     {
         var room = Bind.Room.Peek();
-        if (room.Total > 0 && !double.IsNaN(length) && ((Binding)Bind.Share).CanBeWritten())
+        if (room.CanMove && !double.IsNaN(length) && ((Binding)Bind.Share).CanBeWritten())
         {
             _isUsed = true;
             Share = Math.Clamp(length, room.Min, room.Max) / room.Total;
+        }
+    }
+
+    /// <summary>Gets what a move changes, for <see cref="GoBack"/>.</summary>
+    internal (double Share, bool IsUsed) Peek() => (Bind.Share.Peek(), _isUsed);
+
+    /// <summary>Undoes a move that was no one, such as the first bit of the way of a finger that scrolls.</summary>
+    /// <param name="before">What it was.</param>
+    /// <param name="moved">The share that the move has given it. What the app has written since then stays.</param>
+    internal void GoBack((double Share, bool IsUsed) before, double moved)
+    {
+        if (Bind.Share.Peek() == moved && ((Binding)Bind.Share).CanBeWritten())
+        {
+            (Share, _isUsed) = before;
         }
     }
 
@@ -113,12 +135,12 @@ public sealed partial class Splitter : Visual
         var (first, second, isVertical, room) = (First, Second, IsVertical, context.Constraints);
         var seam = GetLength(context.Measure(_handle, room).Natural, isVertical);
         var parts = Deflate(room, seam, isVertical);
-        var firstHints = first is null ? default : context.Measure(first, parts);
-        var secondHints = second is null ? default : context.Measure(second, parts);
-        if (first is not { IsCollapsed: false } || second is not { IsCollapsed: false })
+        var firstHints = context.Measure(_first, parts);
+        var secondHints = context.Measure(_second, parts);
+        if (!HasSeam)
         {
             // One alone has the whole room.
-            return first is { IsCollapsed: false } ? context.Measure(first, room) : second is { IsCollapsed: false } ? context.Measure(second, room) : default;
+            return first is { IsCollapsed: false } ? context.Measure(_first, room) : second is { IsCollapsed: false } ? context.Measure(_second, room) : default;
         }
 
         var (natural, least) = (GetLength(firstHints.Natural, isVertical) + GetLength(secondHints.Natural, isVertical) + seam, GetLength(firstHints.Smallest, isVertical) + GetLength(secondHints.Smallest, isVertical) + seam);
@@ -127,8 +149,8 @@ public sealed partial class Splitter : Visual
         {
             // How high a text is depends on the width that its part gets.
             var place = Divide(all - seam, Share, firstHints, secondHints, isVertical, Window!.Scale);
-            firstHints = context.Measure(first, WithLength(room, place.Length, isVertical));
-            secondHints = context.Measure(second, WithLength(room, place.Total - place.Length, isVertical));
+            firstHints = context.Measure(_first, WithLength(room, place.Length, isVertical));
+            secondHints = context.Measure(_second, WithLength(room, place.Total - place.Length, isVertical));
         }
 
         var hints = firstHints.Union(secondHints);
@@ -147,14 +169,14 @@ public sealed partial class Splitter : Visual
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
-        var (first, second, isVertical, bounds) = (First, Second, IsVertical, context.Bounds);
+        var (isVertical, bounds) = (IsVertical, context.Bounds);
         var seam = GetLength(context.Measure(_handle, new LayoutConstraints(bounds.Size)).Natural, isVertical);
         var parts = Deflate(new LayoutConstraints(bounds.Size), seam, isVertical);
-        var firstHints = first is null ? default : context.Measure(first, parts);
-        var secondHints = second is null ? default : context.Measure(second, parts);
+        var firstHints = context.Measure(_first, parts);
+        var secondHints = context.Measure(_second, parts);
         SplitterRoom room = default;
         var (firstPlace, secondPlace, handlePlace) = (bounds, bounds, default(RectF64));
-        if (first is { IsCollapsed: false } && second is { IsCollapsed: false })
+        if (HasSeam)
         {
             room = Divide(GetLength(bounds.Size, isVertical) - seam, Share, firstHints, secondHints, isVertical, Window!.Scale) with { Seam = seam };
             var (start, end) = (room.Length, room.Length + seam);
@@ -164,16 +186,8 @@ public sealed partial class Splitter : Visual
                 : (new RectF64(0, 0, start, bounds.Bottom), new RectF64(end, 0, Math.Max(end, bounds.Right), bounds.Bottom), new RectF64(start - reach, 0, end + reach, bounds.Bottom));
         }
 
-        if (first is not null)
-        {
-            context.Arrange(first, firstPlace, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        }
-
-        if (second is not null)
-        {
-            context.Arrange(second, secondPlace, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
-        }
-
+        context.Arrange(_first, firstPlace, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        context.Arrange(_second, secondPlace, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         context.Arrange(_handle, handlePlace, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         Room = room;
     }
@@ -197,7 +211,7 @@ public sealed partial class Splitter : Visual
     {
         if (!(total > 0))
         {
-            return default;
+            return new SplitterRoom(0, 0, 0, 0, 0) { IsTooSmall = true };
         }
 
         var (firstLeast, secondLeast) = (GetLength(first.Smallest, isVertical), GetLength(second.Smallest, isVertical));
@@ -205,14 +219,14 @@ public sealed partial class Splitter : Visual
         {
             // Both give up the same part of what they need, and nothing can be moved.
             var length = Round(total * firstLeast / (firstLeast + secondLeast), scale);
-            return new SplitterRoom(length, total, length, length, 0);
+            return new SplitterRoom(length, total, length, length, 0) { IsTooSmall = true };
         }
 
         var (min, max) = (Math.Max(firstLeast, total - GetLength(second.Max, isVertical)), Math.Min(total - secondLeast, GetLength(first.Max, isVertical)));
         if (min > max)
         {
             // Together they do not fill the room, however it is divided.
-            (min, max) = (firstLeast, total - secondLeast);
+            (min, max) = (firstLeast, Math.Max(firstLeast, total - secondLeast));
         }
 
         return new SplitterRoom(Math.Clamp(Round(total * (double.IsNaN(share) ? .5 : share), scale), min, max), total, min, max, 0);
@@ -223,25 +237,4 @@ public sealed partial class Splitter : Visual
     private static LayoutConstraints Deflate(LayoutConstraints room, double seam, bool isVertical) => WithLength(room, Math.Max(0, (isVertical ? room.MaxHeight : room.MaxWidth) - seam), isVertical);
 
     private static LayoutConstraints WithLength(LayoutConstraints room, double length, bool isVertical) => isVertical ? room with { MaxHeight = length } : room with { MaxWidth = length };
-
-    private void SetPart(ref Visual? part, Visual? value, int index)
-    {
-        if (ReferenceEquals(value, part))
-        {
-            return;
-        }
-
-        if (part is { } old)
-        {
-            part = null;
-            RemoveChild(old);
-        }
-
-        if (value is not null)
-        {
-            // The handle is above both.
-            InsertChild(index, value);
-            part = value;
-        }
-    }
 }

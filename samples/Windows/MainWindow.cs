@@ -36,7 +36,7 @@ internal static class MainWindow
                         new Button("Above this one").Click(() => Show(new Window("Above") { Width = 300, Height = 160, Owner = window, Content = Text("It stays above its owner.") }))).Spacing(8),
                     new HStack(
                         new Button("A question").Click(() => _ = Question.AskAsync(window)),
-                        new Button("With its own title").Click(() => Show(TitleBar.CreateWindow())),
+                        new Button("With its own title").Click(() => Show(OwnTitle.CreateWindow())),
                         new Button("That asks").Click(() => Show(CreateAsking()))).Spacing(8)).Spacing(12)).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
             new Plate(Popups.Create()).Padding(16).HorizontalAlignment(HorizontalAlignment.Stretch),
             new Plate(

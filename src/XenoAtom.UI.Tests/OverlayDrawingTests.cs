@@ -26,6 +26,7 @@ public sealed class OverlayDrawingTests
         Change(app, probe);
         app.Advance(s_second);
         Assert.AreEqual("Pixels 1.1 % changed · 1 draw call", Line(app, "Pixels"));
+        StringAssert.EndsWith(Line(app, "App"), " · 1 frame in 2 s");
         StringAssert.Contains(Line(app, "Caches"), " MB shapes · 0.0 MB images");
         Assert.IsNull(Line(app, "GPU"), "The window of a test has none.");
     }

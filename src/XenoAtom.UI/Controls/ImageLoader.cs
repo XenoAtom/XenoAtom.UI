@@ -22,6 +22,9 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     // Whether the file was looked at since the image has come into the window. One from the cache can be old.
     private bool _isChecked;
 
+    // The path of the file that the app wants again, and not what the cache has.
+    private string? _again;
+
     public override int Order => Phase.Group.GetOrder(image.Depth);
 
     public override string ToString() => $"Load {image}";
@@ -30,6 +33,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     public void Reload()
     {
         Cancel();
+        _again = image.Bind.Path.Peek();
         Show(_loaded, null);
         Invalidate();
     }
@@ -50,13 +54,19 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         if (path != _path)
         {
             Cancel();
-            _path = path;
+            (_path, _again) = (path, _again == path ? path : null);
             Show(null, null);
         }
 
         // A load that ends runs this again.
         if (path is null || _work is not null || _error is not null || !image.IsEffectivelyVisible)
         {
+            if (_work is not null && !image.IsEffectivelyVisible)
+            {
+                // Nobody sees it. When it comes back, the load begins again. An answer that was here before this run stays, because its work is done.
+                Cancel();
+            }
+
             return;
         }
 
@@ -83,7 +93,11 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         Exception? error = null;
         try
         {
-            loaded = await cache.LoadAsync(path, fit, room, work.Token);
+            loaded = await cache.LoadAsync(path, fit, room, _again is not null, work.Token);
+            if (cache.Answering is { } answering)
+            {
+                await answering(path);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -92,6 +106,12 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         {
             error = exception;
         }
+        catch when (ReferenceEquals(_work, work))
+        {
+            // The application hears of it, and the next change of the image tries again.
+            _work = null;
+            throw;
+        }
 
         if (!ReferenceEquals(_work, work))
         {
@@ -99,7 +119,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
             return;
         }
 
-        (_work, _isChecked) = (null, true);
+        (_work, _isChecked, _again) = (null, true, null);
         Show(loaded, error);
         Invalidate();
     }

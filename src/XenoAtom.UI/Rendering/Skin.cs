@@ -160,10 +160,20 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TextField> GetTextField(TextField field) => TimbreTextField.Default;
 
+    /// <summary>Gets what draws the title of a window whose frame the application draws.</summary>
+    /// <param name="bar">The title.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TitleBar> GetTitleBar(TitleBar bar) => TimbreTitleBar.Default;
+
     /// <summary>Gets what draws a button that stays down.</summary>
     /// <param name="button">The button.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => TimbreToggleButton.Default;
+
+    /// <summary>Gets what draws a button of a <see cref="TitleBar"/>, such as the one that closes the window.</summary>
+    /// <param name="button">The button.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<WindowButton> GetWindowButton(WindowButton button) => TimbreWindowButton.Default;
 
     /// <summary>Gets what draws a scroll viewer.</summary>
     /// <param name="viewer">The scroll viewer.</param>
