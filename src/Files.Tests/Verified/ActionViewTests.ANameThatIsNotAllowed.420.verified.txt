@@ -1,0 +1,32 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "File" (Collapsed)
+      MenuItem "Edit" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Button "More"
+    Link "Letters" (Selected)
+  Group
+    Status "3 items"
+    Status "1 is selected, 91 B"
+    Button "Search"
+  Grid "Files", 3 items
+    ScrollArea
+      Row "Contract.pdf, 184 KB, 03/14/2026 11:08", 1 of 3
+      Row "Garden.txt, 91 B, 03/08/2026 09:34" = "Name: Garden.txt", 2 of 3 (Selected)
+        TextBox "Name" = "a/b" (Focused, Invalid) error "A name has no / in it."
+      Row "To the school.txt, 70 B, 03/11/2026 10:21", 3 of 3
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 3
+      ColumnHeader "Size", 2 of 3
+      ColumnHeader "Changed", 3 of 3

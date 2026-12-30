@@ -1,0 +1,45 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "File" (Collapsed)
+      MenuItem "Edit" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Link "Practice disk"
+    Link "Letters" (Selected)
+  Group
+    Status "2 items"
+    Button "Search"
+  Tree "Folders", 8 items
+    ScrollArea
+      TreeItem "Practice disk", 1 of 1, level 1 (Expanded)
+      TreeItem "Code", 1 of 7, level 2 (Collapsed)
+      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
+      TreeItem "Films", 3 of 7, level 2 (Collapsed)
+      TreeItem "Letters", 4 of 7, level 2 (Selected, Collapsed)
+      TreeItem "Pictures", 5 of 7, level 2 (Collapsed)
+      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
+      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
+  Grid "Files", 2 items (Focused)
+    ScrollArea
+      Row "Contract.pdf, 184 KB, PDF file, 03/14/2026 11:08", 1 of 2
+      Row "To the school.txt, 70 B, TXT file, 03/11/2026 10:21" = "Name: To the school.txt", 2 of 2
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 4
+      ColumnHeader "Size", 2 of 4
+      ColumnHeader "Kind", 3 of 4
+      ColumnHeader "Changed", 4 of 4
+  Text "Select a file to see what is in it"
+  Splitter "Resize" = 0.72 in 0..0.8105263157894737
+  Splitter "Resize" = 0.1998320738874895 in 0.11754827875734676..0.8463476070528967
+  Status "1 item is in the trash" (Live)
+    Button "Undo: Delete Garden.txt"

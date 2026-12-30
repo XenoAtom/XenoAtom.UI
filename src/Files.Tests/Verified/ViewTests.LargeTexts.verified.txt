@@ -3,6 +3,8 @@
     Text "Files"
     Text "Practice disk"
     MenuBar
+      MenuItem "File" (Collapsed)
+      MenuItem "Edit" (Collapsed)
       MenuItem "View" (Collapsed)
     Button "Minimize"
     Button "Maximize"

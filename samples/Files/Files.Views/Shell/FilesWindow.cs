@@ -27,6 +27,7 @@ public sealed class FilesWindow
     private readonly State<bool> _hidesTree = new(false);
     private readonly State<bool> _hidesPreview = new(false);
     private readonly FilePreview _preview;
+    private readonly FileActions _actions;
     private readonly FileGrid _files;
     private readonly FolderTree _tree;
     private readonly SearchBox _search;
@@ -40,7 +41,8 @@ public sealed class FilesWindow
         _preview = new FilePreview(source);
         _window = new Window("Files") { Width = 1200, Height = 752, MinSize = new SizeF64(420, 320), PlacementKey = "main", Background = ThemeColor.Chassis };
         var view = _session.View;
-        _files = new FileGrid(_session, zone, Open) { TryAgain = Refresh };
+        _actions = new FileActions(_session, _window, zone);
+        _files = new FileGrid(_session, zone, Open, _actions.Rename) { TryAgain = Refresh };
         _tree = new FolderTree(_session, () => _shown.Value = Side.None);
         _way = new Breadcrumb<Folder>(new Computed<Folder?>(() => _session.Current), static folder => folder.Parent, static folder => folder.Name)
         {
@@ -51,6 +53,7 @@ public sealed class FilesWindow
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         _way.OnChosen(e => _session.Open(e.Value));
+        _actions.Attach(_files, _tree.Tree, _way);
         _search = new SearchBox { Name = "Search", Placeholder = "Search" }.Width(() => Math.Clamp(_window.Size.Width * .22, 120 * TextScale, 260 * TextScale));
         _search.ResultCount(() => _search.Term.Length > 0 && !view.IsSearching ? view.Items.Count : null);
         _ = new Follower<string>(() => _search.Term, term => view.Filter = view.Filter with { Term = term }).Start();
@@ -86,19 +89,16 @@ public sealed class FilesWindow
             .Bottom(new Plate(CreateStatus()) { IsQuiet = true, Padding = new InsetsF64(10, 4), Margin = new InsetsF64(0, 3, 0, 0) })
             .Center(new Splitter(new If(hasTree, () => new Plate(tree.Take()) { IsQuiet = true, Padding = default, MinWidth = 140 }), center) { Share = .2 });
         _window.TitleBar = new TitleBar { Icon = new Icon(Icons.Folder), Subtitle = source.Name, Content = bar };
-        _window.Content = body.Margin(new InsetsF64(3, 0, 3, 3));
+        _window.Content = new FilesContent(body.Margin(new InsetsF64(3, 0, 3, 3)), _session.Dispose);
         _session.Told += text => Toast.Show(_window, text);
         _window.StateChanged += (_, _) => Watch();
-        _window.Closing += e =>
-        {
-            _session.Dispose();
-            return default;
-        };
         Watch();
         Start();
     }
 
     internal FilesSession Session => _session;
+
+    internal FileChanges Changes => _actions.Changes;
 
     internal DataGrid<FileEntry, long> Grid => _files.Grid;
 
@@ -191,7 +191,7 @@ public sealed class FilesWindow
             menu.Menu.Add(new MenuItem(command));
         }
 
-        var bar = new MenuBar(menu);
+        var bar = new MenuBar(_actions.CreateFileMenu(), _actions.CreateEditMenu(), menu);
         var find = new Command("Run a command", () => _palette.Open(_window)) { Gesture = KeyGesture.Primary(Key.K) };
         _window.Commands.Add(find);
         _palette.Add(bar);
@@ -215,6 +215,18 @@ public sealed class FilesWindow
     private static string GetCount(FolderView view) => view.Filter.Term.Length > 0
         ? $"{FileTexts.GetCount(view.Items.Count, "item", "items")} found{(view.HasMore ? ". There are more" : "")}"
         : FileTexts.GetCount(view.Items.Count, "item", "items");
+
+    /// <summary>All in the window. When it goes, nobody reads the disk any more. A window that closes can still stay, because the user wants to wait for a copy.</summary>
+    private sealed class FilesContent(Visual content, Action left) : Component
+    {
+        protected override Visual Build() => content;
+
+        protected override void OnDetached()
+        {
+            left();
+            base.OnDetached();
+        }
+    }
 
     /// <summary>What a small window shows in place of the files.</summary>
     private enum Side

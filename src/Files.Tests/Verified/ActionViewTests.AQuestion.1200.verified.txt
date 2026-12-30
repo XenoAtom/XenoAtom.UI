@@ -1,0 +1,55 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "File" (Collapsed)
+      MenuItem "Edit" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Link "Practice disk"
+    Link "Code" (Selected)
+  Group
+    Status "6 items"
+  Tree "Folders", 8 items
+    ScrollArea
+      TreeItem "Practice disk", 1 of 1, level 1 (Expanded)
+      TreeItem "Code", 1 of 7, level 2 (Selected, Collapsed)
+      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
+      TreeItem "Films", 3 of 7, level 2 (Collapsed)
+      TreeItem "Letters", 4 of 7, level 2 (Collapsed)
+      TreeItem "Pictures", 5 of 7, level 2 (Collapsed)
+      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
+      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
+  Grid "Files", 6 items
+    ScrollArea
+      Row "data, Folder, 03/29/2026 15:03", 1 of 6
+      Row "Contract.pdf, 7 B, PDF file, 01/01/2026 00:00", 2 of 6
+      Row "Garden.txt, 7 B, TXT file, 01/01/2026 00:00", 3 of 6
+      Row "kettle.cs, 78 B, CS file, 03/23/2026 13:29", 4 of 6
+      Row "kettle.zip, 48.1 KB, ZIP file, 04/04/2026 16:37", 5 of 6
+      Row "readme.md, 58 B, MD file, 03/20/2026 12:42", 6 of 6
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 4
+      ColumnHeader "Size", 2 of 4
+      ColumnHeader "Kind", 3 of 4
+      ColumnHeader "Changed", 4 of 4
+  Text "Select a file to see what is in it"
+  Splitter "Resize" = 0.72 in 0..0.8105263157894737
+  Splitter "Resize" = 0.1998320738874895 in 0.11754827875734676..0.8463476070528967
+  Dialog "Contract.pdf is in Code already" (Modal)
+    ScrollArea
+      Text "Contract.pdf is in Code already"
+      Text "New: 184 KB, changed 03/14/2026 11:08, newer\nThere: 7 B, changed 01/01/2026 00:00"
+      CheckBox "Do the same for all others like this" = off (Focused)
+    Button "Keep both"
+    Button "Replace"
+    Button "Skip"
+    Button "Cancel"

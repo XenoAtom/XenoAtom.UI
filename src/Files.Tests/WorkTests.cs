@@ -194,7 +194,7 @@ public sealed class WorkTests
     public void AnotherName_NeverReplaces_AndUndoGivesTheOldOne(bool isReal)
     {
         using var bench = WorkBench.Create(isReal).With("a=1", "b=2");
-        bench.Fail(run => FileSteps.Rename(run, bench.Get("a"), "b"), "There is a b already");
+        bench.Fail(run => FileSteps.Rename(run, bench.Get("a"), "b"), "b is there already");
         bench.Fail(run => FileSteps.Rename(run, bench.Get("a"), "x/y"), "no /");
         bench.Fail(run => FileSteps.Rename(run, bench.Get("a"), ".."), "one of the system");
         bench.AssertAll("a=1", "b=2");

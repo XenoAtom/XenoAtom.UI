@@ -13,8 +13,10 @@ namespace Files.Views;
 internal sealed class FileGrid
 {
     private readonly FolderView _view;
+    private bool _isSelecting;
+    private bool _renamesNext;
 
-    public FileGrid(FilesSession session, TimeZoneInfo zone, Action<FileEntry> open)
+    public FileGrid(FilesSession session, TimeZoneInfo zone, Action<FileEntry> open, Action<FileEntry, string> rename)
     {
         _view = session.View;
         Name = new TextColumn<FileEntry>("Name", static entry => entry.Name)
@@ -23,6 +25,9 @@ internal sealed class FileGrid
             Order = static (a, b) => string.CompareOrdinal(a.Name, b.Name),
             Icon = GetIcon,
             Color = static entry => (entry.Marks & FileMarks.Hidden) != 0 ? ThemeColor.InkFaint : ThemeColor.Ink,
+            Write = rename,
+            Check = FileNames.Check,
+            GetSelected = static (entry, name) => entry.IsFolder || name.LastIndexOf('.') <= 0 ? name.Length : name.LastIndexOf('.'),
         };
         Size = new SizeColumn { Width = Track.Auto, Priority = 1 };
         Kind = new TextColumn<FileEntry>("Kind", FileTexts.GetKind) { Width = Track.Auto, Priority = 3, Color = static _ => ThemeColor.InkSoft, Order = static (a, b) => string.CompareOrdinal(a.Name, b.Name) };
@@ -51,8 +56,16 @@ internal sealed class FileGrid
             {
                 // It moves the current row, and the others that have come with it stay selected.
                 var selected = _view.Selection.Keys.ToArray();
+                _isSelecting = true;
                 Grid.GoTo(index);
                 _view.Selection.Add(selected);
+                _isSelecting = false;
+            }
+
+            if (_renamesNext)
+            {
+                _renamesNext = false;
+                BeginRename();
             }
         };
         _ = new Follower<FileOrder>(GetOrder, order => _view.Order = order).Start();
@@ -67,6 +80,20 @@ internal sealed class FileGrid
     public TextColumn<FileEntry> Kind { get; }
 
     public DateColumn Modified { get; }
+
+    /// <summary>Lets the user write another name for the current file.</summary>
+    public void BeginRename()
+    {
+        Grid.CurrentColumn = Name;
+        Grid.BeginEdit();
+    }
+
+    /// <summary>Lets the user write another name for the file that comes next, such as a new folder.</summary>
+    public void RenameWhenThere(string name)
+    {
+        _renamesNext = true;
+        _view.SelectWhenThere([name]);
+    }
 
     /// <summary>Gets the icon of a file.</summary>
     public static IconData GetIcon(FileEntry entry) => entry.Kind switch
@@ -87,6 +114,12 @@ internal sealed class FileGrid
 
     private void OnSelected()
     {
+        if (!_isSelecting)
+        {
+            _view.ForgetWanted();
+            _renamesNext = false;
+        }
+
         if (_view.Selection.HasAll)
         {
             // All that are here now. What comes later was not meant, and nobody must delete it with the others.

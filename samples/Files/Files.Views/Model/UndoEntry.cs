@@ -15,6 +15,9 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
     /// <summary>Gets what is not taken back yet.</summary>
     public IReadOnlyList<UndoStep> Steps => steps;
 
+    /// <summary>Gets the end of the work, for one that can be taken back while it still runs.</summary>
+    public Task Ended { get; init; } = Task.CompletedTask;
+
     /// <summary>Gets whether nobody can ever take it back.</summary>
     public bool IsImpossible => steps.Exists(static step => step is UndoStep.Impossible or UndoStep.Trashed { File.Place: null });
 

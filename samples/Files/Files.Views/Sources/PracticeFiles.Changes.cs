@@ -252,6 +252,15 @@ public sealed partial class PracticeFiles
         Tell(path);
     }
 
+    /// <summary>Gets all names in a folder, also the hidden ones.</summary>
+    internal IReadOnlyList<string> GetNames(string folder)
+    {
+        lock (_lock)
+        {
+            return [.. Find(folder)!.Children!.Keys];
+        }
+    }
+
     /// <summary>Gets the texts of all files in the trash.</summary>
     internal IReadOnlyList<string> GetTrashContents()
     {
@@ -291,7 +300,7 @@ public sealed partial class PracticeFiles
     {
         if (parent.Children!.ContainsKey(name))
         {
-            throw new FileException(FileError.NameTaken, $"There is a {name} already.");
+            throw new FileException(FileError.NameTaken, $"{name} is there already.");
         }
 
         if (parent.Disk.IsStrict && !FileNames.IsForWindows(name))

@@ -84,9 +84,22 @@ internal sealed class FilesBench : IDisposable
         App.FinishMotion();
     }
 
+    /// <summary>Gets the full path of <c>a/b</c> on the disk.</summary>
+    public string Path(string path) => System.IO.Path.Join(Session.Places[0].Path, path.Replace('/', System.IO.Path.DirectorySeparatorChar));
+
+    /// <summary>Takes back the last work, and waits for the end.</summary>
+    public void Undo()
+    {
+        PassUntil(() => Files.Changes.UndoName is not null, "There is nothing to take back.");
+        XenoAtom.UI.BackgroundTask task = null!;
+        App.Run(() => task = Files.Changes.Undo()!);
+        PassUntil(() => task.State is not BackgroundTaskState.Running);
+        Pass(.1);
+    }
+
     public void Open(string path)
     {
-        var full = Path.Join(Session.Places[0].Path, path);
+        var full = Path(path);
         App.Run(() => _ = Session.GoToAsync(full));
         PassUntil(() => Session.Current?.Path == full && !Session.View.IsReading, $"{path} does not open.");
     }

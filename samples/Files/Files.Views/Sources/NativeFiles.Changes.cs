@@ -282,7 +282,7 @@ internal static unsafe partial class NativeFiles
             : CreateError(error, path);
     }
 
-    private static FileException CreateTaken(string name) => new(FileError.NameTaken, $"There is a {name} already.");
+    private static FileException CreateTaken(string name) => new(FileError.NameTaken, $"{name} is there already.");
 
     private static FileException CreateNotAllowed(string name) => new(FileError.NameNotAllowed, $"This disk does not allow the name {name}.");
 

@@ -17,7 +17,7 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
     public CancellationToken CancellationToken => cancellationToken;
 
     /// <summary>Gets what it has done, the first one first.</summary>
-    public List<UndoStep> Steps { get; } = [];
+    public List<UndoStep> Steps { get; init; } = [];
 
     /// <summary>Gets the paths of what is new for the user, to select them.</summary>
     public List<string> Placed { get; } = [];

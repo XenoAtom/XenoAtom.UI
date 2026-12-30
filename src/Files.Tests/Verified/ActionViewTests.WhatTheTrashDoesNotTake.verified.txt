@@ -1,0 +1,50 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "File" (Collapsed)
+      MenuItem "Edit" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Link "Practice disk"
+    Link "Letters" (Selected)
+  Group
+    Status "3 items"
+    Status "2 are selected, 161 B"
+  Tree "Folders", 8 items
+    ScrollArea
+      TreeItem "Practice disk", 1 of 1, level 1 (Expanded)
+      TreeItem "Code", 1 of 7, level 2 (Collapsed)
+      TreeItem "Empty", 2 of 7, level 2 (Collapsed)
+      TreeItem "Films", 3 of 7, level 2 (Collapsed)
+      TreeItem "Letters", 4 of 7, level 2 (Selected, Collapsed)
+      TreeItem "Pictures", 5 of 7, level 2 (Collapsed)
+      TreeItem "Songs", 6 of 7, level 2 (Collapsed)
+      TreeItem "Sound", 7 of 7, level 2 (Collapsed)
+  Grid "Files", 3 items
+    ScrollArea
+      Row "Contract.pdf, 184 KB, PDF file, 03/14/2026 11:08", 1 of 3
+      Row "Garden.txt, 91 B, TXT file, 03/08/2026 09:34", 2 of 3 (Selected)
+      Row "To the school.txt, 70 B, TXT file, 03/11/2026 10:21" = "Name: To the school.txt", 3 of 3 (Selected)
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 4
+      ColumnHeader "Size", 2 of 4
+      ColumnHeader "Kind", 3 of 4
+      ColumnHeader "Changed", 4 of 4
+  Text "2 items are selected"
+  Splitter "Resize" = 0.72 in 0..0.8105263157894737
+  Splitter "Resize" = 0.1998320738874895 in 0.11754827875734676..0.8463476070528967
+  Dialog "Delete 2 items for good?" (Modal)
+    ScrollArea
+      Text "Delete 2 items for good?"
+      Text "Garden.txt\nTo the school.txt\n\nThe trash does not take them: The disk with Garden.txt has no trash.\nNobody can bring them back after this."
+    Button "Delete for good"
+    Button "Keep" (Focused)

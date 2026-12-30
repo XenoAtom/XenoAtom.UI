@@ -1,0 +1,41 @@
+﻿Window "Files"
+  TitleBar
+    Text "Files"
+    Text "Practice disk"
+    MenuBar
+      MenuItem "File" (Collapsed)
+      MenuItem "Edit" (Collapsed)
+      MenuItem "View" (Collapsed)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Button "Back"
+  Button "Forward" (Disabled)
+  Button "Up"
+  SearchBox "Search" = ""
+  Navigation "Way"
+    Link "Practice disk"
+    Link "Code" (Selected)
+  Group
+    Status "6 items"
+  Grid "Files", 6 items
+    ScrollArea
+      Row "data, 03/29/2026 15:03", 1 of 6
+      Row "Contract.pdf, 7 B, 01/01/2026 00:00", 2 of 6
+      Row "Garden.txt, 7 B, 01/01/2026 00:00", 3 of 6
+      Row "kettle.cs, 78 B, 03/23/2026 13:29", 4 of 6
+      Row "kettle.zip, 48.1 KB, 04/04/2026 16:37", 5 of 6
+      Row "readme.md, 58 B, 03/20/2026 12:42", 6 of 6
+    Row
+      ColumnHeader "Name" = "Sorted ascending", 1 of 3
+      ColumnHeader "Size", 2 of 3
+      ColumnHeader "Changed", 3 of 3
+  Dialog "Contract.pdf is in Code already" (Modal)
+    ScrollArea
+      Text "Contract.pdf is in Code already"
+      Text "New: 184 KB, changed 03/14/2026 11:08, newer\nThere: 7 B, changed 01/01/2026 00:00"
+      CheckBox "Do the same for all others like this" = off (Focused)
+    Button "Keep both"
+    Button "Replace"
+    Button "Skip"
+    Button "Cancel"

@@ -25,6 +25,9 @@ public sealed class FolderView
     private readonly State<FileFilter> _filter;
     private readonly State<bool> _searchesBelow = new(true);
     private readonly HashSet<string> _wanted = new(StringComparer.Ordinal);
+
+    // The files that show a name that the disk may not have yet. The one with this name comes as another file.
+    private readonly HashSet<long> _renamed = [];
     private FolderReader? _reader;
     private Work _work = new();
     private Search? _search;
@@ -120,6 +123,27 @@ public sealed class FolderView
     /// <summary>The user has selected something else, so nothing selects itself any more.</summary>
     internal void ForgetWanted() => _wanted.Clear();
 
+    /// <summary>Shows another name for a file at once, before the disk has it. The next reading of the folder puts it at its place in the order.</summary>
+    /// <param name="id">The file.</param>
+    /// <param name="name">The name.</param>
+    internal void ShowName(long id, string name)
+    {
+        _renamed.Add(id);
+        if (Selection.Contains(id))
+        {
+            _wanted.Add(name);
+        }
+
+        for (var i = 0; i < Items.Count; i++)
+        {
+            if (Items[i].Id == id)
+            {
+                Items[i] = Items[i] with { Name = name };
+                return;
+            }
+        }
+    }
+
     /// <summary>Shows another folder.</summary>
     internal void Show(FolderReader reader)
     {
@@ -131,6 +155,7 @@ public sealed class FolderView
         _search?.Cancel();
         (_reader, _work, _search) = (reader, new Work(), null);
         _wanted.Clear();
+        _renamed.Clear();
         Selection.Clear();
         Items.Clear();
         _work.Changes.AddRange(reader.Changes);
@@ -267,7 +292,7 @@ public sealed class FolderView
         FileEntry? first = null;
         foreach (var entry in entries)
         {
-            if (entry.Folder == _reader?.Path && _wanted.Remove(entry.Name))
+            if (entry.Folder == _reader?.Path && (_renamed.Contains(entry.Id) ? _wanted.Contains(entry.Name) : _wanted.Remove(entry.Name)))
             {
                 Selection.Add(entry.Id);
                 first ??= entry;
