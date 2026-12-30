@@ -68,7 +68,7 @@ public sealed class CommandPalette
         {
             foreach (var command in find())
             {
-                finder.Add(group, command, command.Text, command.Icon, isDanger: false);
+                finder.Add(group, command, command.Text, command.Icon, isDanger: false, isThere: null);
             }
         });
         return this;
@@ -94,10 +94,12 @@ public sealed class CommandPalette
 
             foreach (var child in bar.Items)
             {
-                if (child is MenuBarItem { IsVisible: true, IsEffectivelyEnabled: true } item)
+                if (child is MenuBarItem item && IsThere())
                 {
-                    finder.Add(item.Text, item.Menu, "");
+                    finder.Add(item.Text, item.Menu, "", IsThere);
                 }
+
+                bool IsThere() => child.IsVisible && child.IsEffectivelyEnabled && bar.IsEffectivelyVisible && ReferenceEquals(child.Window, finder.Window);
             }
         });
         return this;
@@ -131,7 +133,8 @@ public sealed class CommandPalette
 
         using var untracked = Reactive.Run.Untracked();
         var strings = UIStrings.Of(window);
-        var content = new PaletteContent(new PaletteSearch(Find(window, strings), strings.LastUsed), Width, Run, Close);
+        var entries = Find(window, strings);
+        var content = new PaletteContent(new PaletteSearch(entries, strings.LastUsed), Width, Run, Close);
 
         // What floats has its corner at a point: the one where a line begins.
         var side = (window.Size.Width - Width) / 2;
@@ -156,7 +159,12 @@ public sealed class CommandPalette
 
         if (IsOpen)
         {
+            // All could run just before this.
             content.TakeKeyboard();
+            foreach (var entry in entries)
+            {
+                entry.WaitsForKeyboard = !entry.CanRun;
+            }
         }
         else
         {
@@ -179,10 +187,15 @@ public sealed class CommandPalette
             }
         }
 
-        foreach (var command in window.GetCommands())
+        window.FindCommands((visual, commands) =>
         {
-            finder.Add(strings.OtherCommands, command, command.Text, command.Icon, isDanger: false);
-        }
+            foreach (var command in commands)
+            {
+                finder.Add(strings.OtherCommands, command, command.Text, command.Icon, isDanger: false, visual is null ? null : IsThere);
+            }
+
+            bool IsThere() => ReferenceEquals(visual.Window, window) && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible;
+        });
 
         return finder.Entries;
     }
@@ -190,7 +203,15 @@ public sealed class CommandPalette
     private void Run(PaletteEntry entry)
     {
         using var untracked = Reactive.Run.Untracked();
-        if (_layer?.Window is not { } window || !entry.Command.IsEnabled)
+        if (_layer?.Window is not { } window || !entry.IsEnabled || (!entry.WaitsForKeyboard && entry.Command.CanExecute?.Invoke() == false))
+        {
+            return;
+        }
+
+        // It is for what had the keyboard before, and can open the next thing itself.
+        var isFromProgram = window.PersonActedAt is null;
+        Close();
+        if (!entry.IsThere || !entry.CanRun || !entry.Command.Run(window.FocusedVisual ?? window, isFromProgram))
         {
             return;
         }
@@ -202,11 +223,6 @@ public sealed class CommandPalette
         {
             _recent.RemoveAt(MostRecent);
         }
-
-        // It is for what had the keyboard before, and can open the next thing itself.
-        var isFromProgram = window.PersonActedAt is null;
-        Close();
-        entry.Command.Run(window.FocusedVisual ?? window, isFromProgram);
     }
 
     /// <summary>Collects the commands that can run.</summary>
@@ -218,22 +234,23 @@ public sealed class CommandPalette
 
         public List<PaletteEntry> Entries { get; } = [];
 
-        public void Add(string group, Command command, string text, IconData? icon, bool isDanger)
+        public void Add(string group, Command command, string text, IconData? icon, bool isDanger, Func<bool>? isThere, MenuItem? item = null)
         {
             // The same one can be in a menu and in the window.
             if (text.Length > 0 && command.IsEnabled && _found.Add(command))
             {
-                Entries.Add(new PaletteEntry(Entries.Count, command, group, text, icon, isDanger, recent.IndexOf((group, text))));
+                Entries.Add(new PaletteEntry(Entries.Count, command, group, text, icon, isDanger, recent.IndexOf((group, text)), isThere, item));
             }
         }
 
-        public void Add(string group, Menu menu, string before) => Add(group, menu.ItemsPart, before);
+        public void Add(string group, Menu menu, string before, Func<bool> isThere) => Add(group, menu.ItemsPart, before, isThere);
 
-        private void Add(string group, Visual around, string before)
+        private void Add(string group, Visual around, string before, Func<bool> isAroundThere)
         {
             foreach (var child in around.Children)
             {
-                if (!child.IsVisible)
+                // A closed menu is in no window, so each one on the way counts itself. An item with a command follows it, and is asked beside it.
+                if (!IsThere() || !child.IsEnabled)
                 {
                     continue;
                 }
@@ -241,23 +258,17 @@ public sealed class CommandPalette
                 switch (child)
                 {
                     case MenuItem { Submenu: { } submenu } item:
-                        if (item.IsEnabled)
-                        {
-                            Add(group, submenu, $"{before}{item.Text}: ");
-                        }
-
+                        Add(group, submenu, $"{before}{item.Text}: ", IsThere);
                         break;
                     case MenuItem { Command: { } command } item:
-                        if (item.IsEnabled)
-                        {
-                            Add(group, command, before + item.Text, item.Icon ?? command.Icon, item.IsDanger);
-                        }
-
+                        Add(group, command, before + item.Text, item.Icon ?? command.Icon, item.IsDanger, IsThere, item);
                         break;
                     default:
-                        Add(group, child, before);
+                        Add(group, child, before, IsThere);
                         break;
                 }
+
+                bool IsThere() => child.IsVisible && (child is MenuItem { Submenu: null } || child.IsEnabled) && isAroundThere();
             }
         }
     }

@@ -21,7 +21,7 @@ public sealed class CommandRow : ItemRow
         (_list, _entry) = (list, entry);
         SetContent(new TextBlock(() => _entry.Value.Text).Trimming(TextTrimming.End));
         AddChild(_keys);
-        this.IsEnabled(() => _entry.Value.Command.IsEnabled);
+        this.IsEnabled(() => _entry.Value.IsEnabled);
     }
 
     /// <summary>Gets the command.</summary>

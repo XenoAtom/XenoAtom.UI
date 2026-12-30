@@ -11,6 +11,9 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A command in a <see cref="CommandPalette"/>, as it was when the palette opened.</summary>
 internal sealed class PaletteEntry
 {
+    private readonly Func<bool>? _isThere;
+    private readonly MenuItem? _item;
+
     /// <summary>Initializes a new instance of the <see cref="PaletteEntry"/> class.</summary>
     /// <param name="index">Its number.</param>
     /// <param name="command">The command.</param>
@@ -19,8 +22,11 @@ internal sealed class PaletteEntry
     /// <param name="icon">The icon, or <see langword="null"/>.</param>
     /// <param name="isDanger">Whether it does something that cannot be undone.</param>
     /// <param name="recent">Its number among those that were used last, or -1.</param>
-    public PaletteEntry(int index, Command command, string group, string text, IconData? icon, bool isDanger, int recent)
+    /// <param name="isThere">Whether the control or the menu to which it belongs can still be used, or <see langword="null"/> when it belongs to none.</param>
+    /// <param name="item">The item of a menu that has the command, or <see langword="null"/>.</param>
+    public PaletteEntry(int index, Command command, string group, string text, IconData? icon, bool isDanger, int recent, Func<bool>? isThere, MenuItem? item)
     {
+        (_isThere, _item) = (isThere, item);
         (Index, Command, Group, Text, Icon, IsDanger) = (index, command, group, text, icon, isDanger);
         Recent = recent < 0 ? int.MaxValue : recent;
         Folded = PaletteSearch.Fold(text);
@@ -37,6 +43,18 @@ internal sealed class PaletteEntry
     public IconData? Icon { get; }
 
     public bool IsDanger { get; }
+
+    /// <summary>Gets whether the control or the menu to which it belongs can be used.</summary>
+    public bool IsThere => _isThere?.Invoke() != false;
+
+    /// <summary>Gets whether the command can run, and its item in a menu is on.</summary>
+    public bool CanRun => Command.IsEnabled && _item?.IsEnabled != false;
+
+    /// <summary>Gets or sets whether it is only off because the palette has the keyboard. It is for the control that gets it back.</summary>
+    public bool WaitsForKeyboard { get; set; }
+
+    /// <summary>Gets whether somebody can choose it.</summary>
+    public bool IsEnabled => IsThere && (WaitsForKeyboard || CanRun);
 
     /// <summary>Gets its number among those that were used last, or a very large one.</summary>
     public int Recent { get; }
