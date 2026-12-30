@@ -17,13 +17,14 @@ internal static class CodeView
     {
         var code = SampleText.Read(file);
         Button? button = null;
-        button = Button.IconOnly(new Command("Copy the code", () => ClipboardCopy.CopyAsync(button!, code, "The code is in the clipboard")) { Icon = Icons.Copy }).Kind(ButtonKind.Quiet).HorizontalAlignment(HorizontalAlignment.End).VerticalAlignment(VerticalAlignment.Top).Margin(6);
+        button = Button.IconOnly(new Command("Copy the code", () => ClipboardCopy.CopyAsync(button!, code, "The code is in the clipboard")) { Icon = Icons.Copy }).Kind(ButtonKind.Quiet).VerticalAlignment(VerticalAlignment.Top).Margin(6);
 
-        var text = new TextBlock(code) { Kind = TextKind.Code, Spans = CodeColors.Find(code), IsSelectable = true, Wrapping = TextWrapping.NoWrap, Margin = new InsetsF64(16, 14, 48, 14) };
+        var text = new TextBlock(code) { Kind = TextKind.Code, Spans = CodeColors.Find(code), IsSelectable = true, Wrapping = TextWrapping.NoWrap, Margin = new InsetsF64(16, 14) };
 
         // Code goes from left to right in each language.
-        return new Plate(new ZStack(
-            new ScrollViewer(text) { Directions = ScrollDirections.Horizontal, HorizontalAlignment = HorizontalAlignment.Stretch }.FlowDirection(FlowDirection.LeftToRight),
-            button).HorizontalAlignment(HorizontalAlignment.Stretch)) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(CodePlate.Default);
+        return new Plate(new DockLayout()
+            .Right(button)
+            .Center(new ScrollViewer(text) { Directions = ScrollDirections.Horizontal, HorizontalAlignment = HorizontalAlignment.Stretch }.FlowDirection(FlowDirection.LeftToRight))
+            .HorizontalAlignment(HorizontalAlignment.Stretch)) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(CodePlate.Default);
     }
 }

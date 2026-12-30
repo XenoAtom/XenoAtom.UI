@@ -29,20 +29,32 @@ internal static class LooksPage
     private static Visual Row(string title, string code, Action<Visual> change)
     {
         var isChanged = new State<bool>(false);
-        return new Plate(new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch }
-            .Columns(Track.Share(1), Track.Auto, Track.Auto)
-            .Cell(0, 0, new VStack(new TextBlock(title).Kind(TextKind.Subheading), new TextBlock(code).Kind(TextKind.Code).Color(ThemeColor.InkSoft)).Spacing(2))
-            .Cell(0, 1, new Button("Use it").Kind(ButtonKind.Quiet).Name($"Use it: {title}").IsChecked(() => isChanged.Value).Click(() => isChanged.Value = !isChanged.Value).VerticalAlignment(VerticalAlignment.Center))
-            .Cell(0, 2, new ComputedVisual(() =>
+        var text = new VStack(new TextBlock(title).Kind(TextKind.Subheading), new TextBlock(code).Kind(TextKind.Code).Color(ThemeColor.InkSoft)) { Spacing = 2, Grow = 1, VerticalAlignment = VerticalAlignment.Center };
+        var use = new Button("Use it").Kind(ButtonKind.Quiet).Name($"Use it: {title}").IsChecked(() => isChanged.Value).Click(() => isChanged.Value = !isChanged.Value).VerticalAlignment(VerticalAlignment.Center);
+        var buttons = new ComputedVisual(() =>
+        {
+            var row = new Plate(new HStack(new Button("Save").Primary(), new Button("Open")).Spacing(8)) { Padding = new InsetsF64(8), VerticalAlignment = VerticalAlignment.Center };
+            if (isChanged.Value)
             {
-                var row = new Plate(new HStack(new Button("Save").Primary(), new Button("Open")).Spacing(8)) { Padding = new InsetsF64(8), VerticalAlignment = VerticalAlignment.Center };
-                if (isChanged.Value)
-                {
-                    change(row);
-                }
+                change(row);
+            }
 
-                return row;
-            }).VerticalAlignment(VerticalAlignment.Center))) { Padding = new InsetsF64(16, 8, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch }.Use(FramePlate.Default);
+            return row;
+        }).VerticalAlignment(VerticalAlignment.Center);
+
+        // In less room, the switch and the buttons go below the text together.
+        return new Plate(new WrapStack(
+            text,
+            new WrapStack(use, buttons) { Spacing = 12, LineSpacing = 4, VerticalAlignment = VerticalAlignment.Center })
+        {
+            Spacing = 12,
+            LineSpacing = 4,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        })
+        {
+            Padding = new InsetsF64(16, 8, 8, 8),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        }.Use(FramePlate.Default);
     }
 
     /// <summary>A key without light and shade.</summary>

@@ -9,8 +9,13 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One choice out of a few, all visible beside each other. <see cref="SegmentedControl{T}"/> has the value.</summary>
+/// <remarks>Segments that do not fit into the width go into further rows, so each choice can always be seen.</remarks>
 public abstract partial class SegmentedControl : ChoiceControl
 {
+    // What the last picture shows.
+    private int _drawnChoice = -1;
+    private SizeF64 _drawnSize;
+
     private protected SegmentedControl()
     {
     }
@@ -55,11 +60,26 @@ public abstract partial class SegmentedControl : ChoiceControl
         {
             e.IsHandled = true;
             Choose(next);
+
+            // It can be in another row, and the control can be higher than what can be seen of it.
+            Children[next].ScrollIntoView();
         }
     }
 
     /// <summary>Adds a choice at the end.</summary>
     private protected void AddSegment(Visual content) => AddChild(new SegmentButton(this, Children.Length, content));
+
+    /// <summary>
+    /// Gets how the mark goes to the chosen segment in the next picture. It glides only to another choice: when the segments have got other places, the old
+    /// one can be outside the control.
+    /// </summary>
+    internal Motion TakeMarkMotion()
+    {
+        var (choice, size) = (GetChosenIndex(), Bind.Size.Peek());
+        var glides = choice != _drawnChoice && size == _drawnSize;
+        (_drawnChoice, _drawnSize) = (choice, size);
+        return glides ? Motion.Sixteenth : Motion.None;
+    }
 
     /// <summary>Finds the first segment on a way that can be used.</summary>
     private int Find(int index, int step)
