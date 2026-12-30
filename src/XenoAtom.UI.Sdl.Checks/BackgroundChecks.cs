@@ -128,7 +128,7 @@ internal static class BackgroundChecks
         {
             const int Steps = 60;
             await run.Settle();
-            var (left, top) = await run.Platform.Do(() => SDL_GetWindowPosition(run.Platform.Get(window).Inner.NativeWindow, out var x, out var y) ? (x, y) : default);
+            var (left, top) = await run.FindOnScreen(window);
             var (right, middle) = (left + (int)(window.Size.Width * window.Scale) - 2, top + (int)(window.Size.Height * window.Scale / 2));
             run.User.MoveOnScreen(right, middle);
             await run.Settle();
