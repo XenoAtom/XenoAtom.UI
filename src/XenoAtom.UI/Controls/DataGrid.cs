@@ -1,0 +1,527 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Buffers;
+using System.Text;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>Items in rows, with a column for each of their values. The user sorts and filters them, and changes the columns.</summary>
+/// <typeparam name="T">The type of the items.</typeparam>
+/// <typeparam name="TKey">The type of the keys.</typeparam>
+/// <example>
+/// <code>
+/// new DataGrid&lt;Service, string&gt;(services, static s => s.Name)
+/// {
+///     Name = "Services",
+///     Columns =
+///     {
+///         new TextColumn&lt;Service&gt;("Name", static s => s.Name) { Width = Track.Share(1) },
+///         new LampColumn&lt;Service&gt;("State", static s => s.Lamp, static s => s.State),
+///         new NumberColumn&lt;Service, double&gt;("Memory", static s => s.Memory) { Format = "0.0", Unit = "MiB" },
+///     },
+/// };
+/// </code>
+/// </example>
+/// <remarks>
+/// <para>It is a list like <see cref="ListView{T, TKey}"/>: it has rows only for what can be seen, and selects, filters and groups the same way.</para>
+/// <para>
+/// The grid draws its cells itself, so many rows with many columns stay fast. Only a <see cref="VisualColumn{T}"/> and the cell in which somebody writes have visuals.
+/// </para>
+/// </remarks>
+public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
+    where TKey : notnull
+{
+    private readonly GridColumns<T> _columns;
+
+    // The cell in which somebody writes.
+    private CellEdit? _edit;
+
+    /// <summary>Initializes a new instance of the <see cref="DataGrid{T, TKey}"/> class.</summary>
+    /// <param name="items">The items.</param>
+    /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public DataGrid(BindableList<T> items, Func<T, TKey> getKey) : this(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="DataGrid{T, TKey}"/> class for items that are loaded when somebody looks at them.</summary>
+    /// <param name="items">
+    /// The items. The grid cannot sort and filter what is not here, so the function of the <see cref="PagedItems{T}"/> reads the <see cref="Sorts"/> and the <see cref="DataGridColumn.Filter"/>
+    /// of the columns, and asks for the items in this order.
+    /// </param>
+    /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public DataGrid(PagedItems<T> items, Func<T, TKey> getKey) : this(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    {
+    }
+
+    private DataGrid(ItemsSource<T> source, Func<T, TKey> getKey) : base(source, getKey)
+    {
+        _columns = new GridColumns<T>(this);
+        ScrollPart.Directions = ScrollDirections.Both;
+        ScrollPart.GetWidthAcross = width => Rows.Padding.Size.Width is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
+        HeaderPart = new DataGridHeader(this, _columns);
+        AddChild(HeaderPart);
+    }
+
+    /// <summary>Gets the columns, in their order. The user changes this order.</summary>
+    public BindableList<DataGridColumn<T>> Columns => _columns.Items;
+
+    /// <summary>
+    /// Gets the columns by which the items are sorted, the most important one first. A click on a title changes it, and the app can do so too. Without one the items have the order of
+    /// <see cref="ItemsView{T, TKey}.ItemOrder"/>.
+    /// </summary>
+    public BindableList<DataGridSort> Sorts => _columns.Sorts;
+
+    /// <summary>
+    /// Gets or sets how many of the first columns stay while the others are scrolled to the side. When there is no room for others beside them, all are scrolled. A negative number is as 0.
+    /// </summary>
+    [Bindable]
+    public partial int FrozenColumns { get; set; }
+
+    /// <summary>Gets or sets whether there is a field below each title in which the user filters the column.</summary>
+    [Bindable]
+    public partial bool ShowsFilters { get; set; }
+
+    /// <summary>Gets or sets the column to which the keys have gone, or <see langword="null"/>. Left and Right change it, and a press on a cell.</summary>
+    [Bindable]
+    public partial DataGridColumn? CurrentColumn { get; set; }
+
+    /// <summary>Gets whether somebody writes in a cell.</summary>
+    [Bindable]
+    public partial bool IsEditing { get; private set; }
+
+    GridColumns IDataGrid.Columns => _columns;
+
+    /// <inheritdoc/>
+    private protected override ItemsQuery<T> Query
+    {
+        get
+        {
+            var query = base.Query;
+            if (IsPaged)
+            {
+                return query;
+            }
+
+            var (own, filter) = (query.Filter, _columns.Filter);
+            return query with { Filter = filter is null ? own : own is null ? filter : Join(own, filter), Order = _columns.Order ?? query.Order };
+        }
+    }
+
+    // Two filters in one, which has to be the same as long as they are.
+    private (Func<T, bool> Own, Func<T, bool> OfColumns, Func<T, bool> Both)? _joined;
+
+    private Func<T, bool> Join(Func<T, bool> own, Func<T, bool> ofColumns)
+    {
+        if (_joined is not { } last || last.Own != own || last.OfColumns != ofColumns)
+        {
+            _joined = last = (own, ofColumns, item => own(item) && ofColumns(item));
+        }
+
+        return last.Both;
+    }
+
+    /// <summary>Lets somebody write in the cell of the current item and the <see cref="CurrentColumn"/>. In a column that nobody can write in, the first one that can is taken.</summary>
+    /// <returns>Whether it is possible.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public bool BeginEdit()
+    {
+        VerifyAccess();
+        Sync();
+        var places = _columns.Bind.Places.Peek();
+        var column = _columns.PeekCurrent() is { CanEdit: true } current ? current : null;
+        for (var i = 0; column is null && i < places?.Items.Length; i++)
+        {
+            column = places.Items[i].Column is { CanEdit: true } first ? first : null;
+        }
+
+        return column is not null && Begin(column);
+    }
+
+    /// <summary>Ends what somebody writes in a cell.</summary>
+    /// <param name="keeps">Whether the app gets the value. One that is not valid does not go to it.</param>
+    /// <returns>Whether the edit has ended. It goes on when the value should be kept and is not valid.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public bool EndEdit(bool keeps)
+    {
+        VerifyAccess();
+        if (_edit is not { } edit)
+        {
+            return true;
+        }
+
+        if (keeps && !edit.IsValid)
+        {
+            return false;
+        }
+
+        End(edit, keeps, takesKeyboard: true);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetListView(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        base.Describe(ref semantics);
+        semantics.Role = Role.Grid;
+    }
+
+    /// <inheritdoc/>
+    private protected override ItemRow CreateRow(State<T> item) => new DataGridRow(this, this, (row, isFrozen) => new DataGridCells<T>(row, _columns, isFrozen, item), () => GetRowText(item.Value));
+
+    /// <inheritdoc/>
+    private protected override string? GetDefaultText(T item)
+    {
+        foreach (var column in Columns)
+        {
+            if (column is TextColumn<T> { IsVisible: true })
+            {
+                return column.GetText(item);
+            }
+        }
+
+        return base.GetDefaultText(item);
+    }
+
+    /// <inheritdoc/>
+    private protected override void OnRowsFound(double seen)
+    {
+        var room = ScrollPart.Viewport.Width - Rows.Padding.Size.Width;
+        _columns.Update(Math.Max(0, room), ScrollPart.Offset.X, seen);
+        ((DataGridHeader)HeaderPart!).Update();
+        foreach (var row in Rows.Rows)
+        {
+            (row as DataGridRow)?.UpdateParts();
+        }
+
+        if (_edit is { } edit && !edit.HasPlace)
+        {
+            // Its column has gone, or is among others now. The value goes to the app, and the app has no part in a frame.
+            Window!.Application!.Loop.Post(static state => ((CellEdit)state!).EndWithoutColumn(), edit);
+        }
+    }
+
+    private void EndWithoutColumn(CellEdit edit)
+    {
+        if (ReferenceEquals(edit, _edit) && !edit.HasPlace)
+        {
+            End(edit, edit.IsValid, takesKeyboard: edit.Cells.Window?.HasFocusPlaceIn(edit.Editor.Visual) == true);
+        }
+    }
+
+    /// <inheritdoc/>
+    string? IDataGrid.GetCurrentCellText(DataGridRow row)
+        => _columns.Current is DataGridColumn<T> column && _columns.Places?.IndexOf(column) >= 0 && row.ScrolledPart is DataGridCells<T> cells
+            ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}"
+            : null;
+
+    /// <inheritdoc/>
+    void IDataGrid.OnFocusLeft(DataGridCells cells, Visual? next)
+    {
+        // A menu or a list that belongs to the editor can have the keyboard now.
+        if (_edit is { } edit && ReferenceEquals(edit.Cells, cells) && !(next is not null && edit.Editor.Visual.IsSelfOrAround(next)))
+        {
+            End(edit, edit.IsValid, takesKeyboard: false);
+        }
+    }
+
+    /// <inheritdoc/>
+    private protected override bool OnRowPressed(ItemRow row, in PointerEvent e)
+    {
+        // The app can have taken the item out when it heard of the selection.
+        Sync();
+        if (row is not DataGridRow cells || row.Bind.Index.Peek() < 0 || cells.FindColumn(e) is not DataGridColumn<T> column)
+        {
+            return false;
+        }
+
+        _columns.Current = column;
+        _columns.Show(column);
+        if (e.Modifiers != KeyModifiers.None)
+        {
+            return false;
+        }
+
+        if (column.IsToggle)
+        {
+            column.Toggle(((DataGridCells<T>)cells.ScrolledPart).PeekItem());
+            return true;
+        }
+
+        return e.ClickCount == 2 && column.CanEdit && row.Bind.Index.Peek() == Bind.CurrentIndex.Peek() && Begin(column);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        if (_edit is { } edit)
+        {
+            OnEditKey(ref e, edit);
+        }
+        else if (IsFocused)
+        {
+            OnCellKey(ref e);
+        }
+
+        if (!e.IsHandled)
+        {
+            base.OnKeyDown(ref e);
+        }
+    }
+
+    private void OnCellKey(ref KeyEvent e)
+    {
+        // The keys are for the items that are there now.
+        Sync();
+        var (modifiers, column) = (e.Modifiers, _columns.PeekCurrent() as DataGridColumn<T>);
+        switch (e.Key)
+        {
+            case Key.Left or Key.Right when modifiers == KeyModifiers.None:
+                e.IsHandled = _columns.GoOn((e.Key == Key.Right) != IsRightToLeft ? 1 : -1);
+                break;
+            case Key.C when modifiers == PrimaryKey:
+                e.IsHandled = true;
+                Copy();
+                break;
+            case Key.F2 when modifiers == KeyModifiers.None:
+                e.IsHandled = BeginEdit();
+                break;
+            case Key.Enter when modifiers == KeyModifiers.None && column is { CanEdit: true } && !e.IsRepeat:
+                e.IsHandled = Begin(column);
+                break;
+            case Key.Space when modifiers == KeyModifiers.None && column is { IsToggle: true } && TryPeekCurrent(out var item):
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    column.Toggle(item);
+                }
+
+                break;
+        }
+    }
+
+    private void OnEditKey(ref KeyEvent e, CellEdit edit)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter when e.Modifiers == KeyModifiers.None:
+                e.IsHandled = true;
+                _ = EndEdit(keeps: true);
+                break;
+            case Key.Escape when e.Modifiers == KeyModifiers.None:
+                e.IsHandled = true;
+                _ = EndEdit(keeps: false);
+                break;
+            case Key.Tab when e.Modifiers is KeyModifiers.None or KeyModifiers.Shift:
+                e.IsHandled = true;
+                EditNext(edit, e.Modifiers == KeyModifiers.Shift ? -1 : 1);
+                break;
+            case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End when !edit.IsValid:
+                // It cannot leave the cell with something that nobody can take.
+                e.IsHandled = true;
+                break;
+        }
+    }
+
+    /// <summary>Ends an edit, and goes on in the next cell of the same item.</summary>
+    private void EditNext(CellEdit edit, int step)
+    {
+        // The app can change the items when it gets the value. The item can also have another key then, and still be at its place.
+        var row = edit.Cells.Row;
+        FollowedRow = row.Bind.Index.Peek();
+        var hasEnded = EndEdit(keeps: true);
+        Sync();
+        var index = row.Bind.Index.Peek() is >= 0 and var known ? known : FollowedRow;
+        FollowedRow = -1;
+        if (hasEnded && index >= 0 && index == Bind.CurrentIndex.Peek() && FindEditable(edit.Column, step) is { } next)
+        {
+            _ = Begin(next);
+        }
+    }
+
+    /// <summary>Finds the next column of the row in which somebody can write.</summary>
+    private DataGridColumn? FindEditable(DataGridColumn column, int step)
+    {
+        if (_columns.Bind.Places.Peek() is { } places)
+        {
+            for (var i = places.IndexOf(column) + step; i >= 0 && i < places.Items.Length; i += step)
+            {
+                // The app can just have taken it out, and the places are those of the last frame.
+                if (places.Items[i].Column is { CanEdit: true, IsVisible: true } next && _columns.IndexOf(next) >= 0)
+                {
+                    return next;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private bool Begin(DataGridColumn column)
+    {
+        _ = EndEdit(keeps: false);
+        Sync();
+        var current = Bind.CurrentIndex.Peek();
+        if (current < 0 || !IsEffectivelyEnabled || Rows.Find(current) is not DataGridRow row || row.GetPart(column) is not DataGridCells<T> cells)
+        {
+            return false;
+        }
+
+        _columns.Current = column;
+        _columns.Show(column);
+        ScrollTo(current, Motion.None);
+        var editor = ((DataGridColumn<T>)column).CreateEditor(cells.PeekItem());
+        if (editor.Visual.Name is null)
+        {
+            editor.Visual.Name = column.ShownTitle;
+        }
+
+        cells.StartEdit(column, editor.Visual);
+        (_edit, IsEditing) = (new CellEdit(this, cells, (DataGridColumn<T>)column, editor), true);
+        if (editor.Visual.FocusFirst())
+        {
+            // As a field to which Tab has come: what somebody writes takes the place of all of it.
+            Window!.FocusedVisual?.OnReachedByTab();
+        }
+
+        return true;
+    }
+
+    /// <summary>Takes the editor out of the cell, and gives its value to the app.</summary>
+    private void End(CellEdit edit, bool keeps, bool takesKeyboard)
+    {
+        // Whatever the keyboard or the app does now, this edit has ended.
+        (_edit, IsEditing) = (null, false);
+        if (takesKeyboard)
+        {
+            Focus();
+        }
+
+        edit.Cells.EndEdit(edit.Editor.Visual);
+        Sync();
+        if (keeps && edit.Cells.Row.Bind.Index.Peek() >= 0)
+        {
+            edit.Editor.Write(edit.Cells.PeekItem());
+        }
+    }
+
+    private bool TryPeekCurrent([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T item)
+    {
+        using var untracked = Run.Untracked();
+        return TryGetCurrent(out item);
+    }
+
+    /// <summary>Copies the selected rows as lines with tabs between the cells, which each spreadsheet takes. Without a selection it is the current row.</summary>
+    /// <remarks>Items that are not here are left out.</remarks>
+    private void Copy()
+    {
+        Sync();
+        using var untracked = Run.Untracked();
+        var (text, isEmpty) = (new StringBuilder(), true);
+        for (var i = 0; i < RowCount; i++)
+        {
+            if (GetKind(i) == RowKind.Item && IsItemSelected(i))
+            {
+                AddLine(text, GetItem(i), isEmpty);
+                isEmpty = false;
+            }
+        }
+
+        if (isEmpty && TryGetCurrent(out var item))
+        {
+            AddLine(text, item, isFirstLine: true);
+            isEmpty = false;
+        }
+
+        if (!isEmpty)
+        {
+            ClipboardWriter.Write(Window!.Application!.Clipboard, text.ToString());
+        }
+    }
+
+    private static readonly SearchValues<char> s_special = SearchValues.Create("\t\r\n\"");
+
+    private void AddLine(StringBuilder text, T item, bool isFirstLine)
+    {
+        if (!isFirstLine)
+        {
+            text.Append('\n');
+        }
+
+        var isFirst = true;
+        foreach (var column in Columns)
+        {
+            if (!column.IsVisible)
+            {
+                continue;
+            }
+
+            text.Append(isFirst ? "" : "\t");
+            isFirst = false;
+            var cell = column.GetText(item) ?? "";
+            if (cell.AsSpan().ContainsAny(s_special))
+            {
+                text.Append('"').Append(cell.Replace("\"", "\"\"")).Append('"');
+            }
+            else
+            {
+                text.Append(cell);
+            }
+        }
+    }
+
+    /// <summary>Gets what a screen reader says for a row. Nobody listens to hundreds of cells; Left and Right say each of them.</summary>
+    private string GetRowText(T item)
+    {
+        const int MostCells = 32;
+        var text = new StringBuilder();
+        var words = UIStrings.Of(this);
+        var all = _columns.Places is { } places ? places.Items : [];
+        foreach (var place in all[..Math.Min(all.Length, MostCells)])
+        {
+            if (((DataGridColumn<T>)place.Column).GetText(item, words) is { Length: > 0 } cell)
+            {
+                text.Append(text.Length > 0 ? ", " : "").Append(cell);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>A cell in which somebody writes.</summary>
+    private sealed class CellEdit(DataGrid<T, TKey> grid, DataGridCells<T> cells, DataGridColumn<T> column, CellEditor<T> editor)
+    {
+        public DataGridCells<T> Cells => cells;
+
+        public DataGridColumn<T> Column => column;
+
+        public CellEditor<T> Editor => editor;
+
+        /// <summary>Gets whether the cells still have this column.</summary>
+        public bool HasPlace => ReferenceEquals(cells.Row.GetPart(column), cells);
+
+        public void EndWithoutColumn() => grid.EndWithoutColumn(this);
+
+        public bool IsValid
+        {
+            get
+            {
+                using var untracked = Run.Untracked();
+                return editor.IsValid;
+            }
+        }
+    }
+}

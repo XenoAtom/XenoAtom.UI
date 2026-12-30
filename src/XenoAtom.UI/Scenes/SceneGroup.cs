@@ -55,6 +55,9 @@ internal struct SceneGroup
     /// <summary>Whether it is the content of the scroll viewer. It can go beyond the end, and a thumb cannot.</summary>
     public bool IsScrolled;
 
+    /// <summary>Whether it is the thumb of a scroll bar. It is where the hand has it, also when a list has no rows there yet.</summary>
+    public bool IsThumb;
+
     /// <summary>
     /// With a <see cref="StuckLength"/> it goes down with the scrolled content from this offset on, for this length. So it stays where it is seen, until something pushes it away.
     /// </summary>

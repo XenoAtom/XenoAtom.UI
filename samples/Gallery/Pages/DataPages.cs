@@ -79,7 +79,133 @@ internal static class DataPages
             ],
             Doc = Doc,
         },
+        new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. Somebody sorts and filters them, changes the columns, and writes in the cells.")
+        {
+            Stage = static () =>
+            {
+                var grid = CreateFiles(100_000);
+                grid.Height = 230;
+                return new Stage(
+                    grid,
+                    Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
+                    Knob.Switch("ShowsFilters", grid.Bind.ShowsFilters),
+                    Knob.Choice("FrozenColumns", grid.Bind.FrozenColumns, ("None", 0), ("One", 1), ("Two", 2)),
+                    Knob.Value("CurrentColumn", () => grid.CurrentColumn?.Name ?? "None"),
+                    Knob.Value("Sorts", () => grid.Sorts.Count == 0 ? "None" : string.Join(", ", grid.Sorts.Select(static sort => sort.Column.Name + (sort.IsDescending ? " \u2193" : " \u2191")))),
+                    Knob.Switch("IsEnabled", grid.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("Columns without room", "A column with a priority goes when there is no room for it. Those without one stay, and the grid is scrolled to the side.", static () => new WrapStack(
+                    CreatePlans("Narrow", 200),
+                    CreatePlans("Wide", 340)) { Spacing = 20, LineSpacing = 12 }),
+                new("Controls in a column", "Any visual can be in a cell. It costs more than a text that the grid draws.", static () => new DataGrid<int, int>(new BindableList<int>(Enumerable.Range(1, 200)), static number => number)
+                {
+                    Name = "Copies",
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Height = 170,
+                    Columns =
+                    {
+                        new TextColumn<int>("File", static number => $"copy-{number}.wav") { Width = Track.Share(1) },
+                        new VisualColumn<int>("Progress", static number => new ProgressBar { Name = "Progress", Width = 120 }.Value(() => number.Value * 37 % 100 / 100d), static number => $"{number * 37 % 100} %"),
+                        new VisualColumn<int>("Stop", static _ => new Button("Stop") { Kind = ButtonKind.Quiet }, static _ => null) { Title = "" },
+                    },
+                }),
+            ],
+            Sample = ("DataGridSample.cs", DataGridSample.Create),
+            Keys =
+            [
+                ("Up, Down, Page Up, Page Down, Home, End", "Go to a row"),
+                ("Left, Right", "Go to a cell"),
+                ("Enter, F2", "Write in the cell"),
+                ("Enter, Tab, Escape", "While you write: take it, take it and go on, give it up"),
+                ("Space", "Turns a check box on or off, otherwise selects the row"),
+                ("Ctrl or ⌘ with C", "Copies the selected rows, for a spreadsheet"),
+                ("In the titles: Space, or Shift with it", "Sort by the column, or by one more"),
+                ("In the titles: Ctrl or ⌘ with Left, Right", "Make the column narrower or wider, with Shift move it"),
+            ],
+            Doc = "doc/grids.md",
+        },
+        new("Log", Group, Icons.File, "The lines of a program that goes on. It shows the newest one until somebody scrolls away, and takes 100,000 lines each second from any thread.")
+        {
+            Stage = static () =>
+            {
+                var log = CreateLog();
+                log.Height = 200;
+                return new Stage(
+                    log,
+                    Knob.Switch("IsFollowing", log.Bind.IsFollowing),
+                    Knob.Choice("Wrapping", log.Bind.Wrapping),
+                    Knob.Text("SearchText", log.Bind.SearchText!),
+                    Knob.Switch("MatchesCase", log.Bind.MatchesCase),
+                    Knob.Switch("ShowsTime", log.Bind.ShowsTime),
+                    Knob.Number("SourceWidth", log.Bind.SourceWidth, 20, 200),
+                    Knob.Switch("IsEnabled", log.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("New lines", "Who reads older lines stays there. The bar says how many are new, and goes to the end.", static () =>
+                {
+                    var log = CreateLog();
+                    (log.Height, log.HorizontalAlignment, log.IsFollowing) = (160, HorizontalAlignment.Stretch, false);
+                    return log;
+                }),
+                new("The colors of a program", "It can write colors and bold letters as in a terminal. All other sequences do nothing.", static () =>
+                {
+                    var log = new LogDocument();
+                    log.Add("\e[1mxenoatom\e[0m on \e[35mmain\e[0m \e[33m2 changed\e[0m");
+                    log.Add("\e[32m+ Add the log\e[0m");
+                    log.Add("\e[31m- Remove the old one\e[0m");
+                    log.Add("\e[30;42m PASS \e[0m 121 tests \e[2min 1.4 s\e[0m");
+                    return new LogView(log) { Name = "Output", ShowsTime = false, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 100 };
+                }),
+            ],
+            Sample = ("LogSample.cs", LogSample.Create),
+            Keys =
+            [
+                ("Up, Down, Page Up, Page Down, Home", "Go to a line, and stay there"),
+                ("End", "Goes to the newest line and follows it"),
+                ("Shift with these, or with Left and Right", "Selects text"),
+                ("Ctrl+C or ⌘C", "Copies it"),
+                ("F3, on a Mac also ⌘G", "Goes to the next match, and with Shift to the one before"),
+            ],
+            Doc = "doc/logs.md",
+        },
     ];
+
+    private sealed record AudioFile(int Number, string Name, LampState Lamp, string State, double Size, int Rate);
+
+    private sealed record Plan(string Name, string Room, int Seats, decimal Price);
+
+    private static DataGrid<AudioFile, int> CreateFiles(int count) => new(
+        new BindableList<AudioFile>(Enumerable.Range(1, count).Select(static i => new AudioFile(i, $"take-{i}.wav", i % 7 == 0 ? LampState.Fault : LampState.Ok, i % 7 == 0 ? "Clipped" : "Good", i * 37 % 900 / 10d, i % 3 == 0 ? 96 : 48))),
+        static file => file.Number)
+    {
+        Name = "Files",
+        Columns =
+        {
+            new TextColumn<AudioFile>("Name", static file => file.Name) { Width = Track.Share(1).Min(120) },
+            new LampColumn<AudioFile>("State", static file => file.Lamp, static file => file.State),
+            new NumberColumn<AudioFile, double>("Size", static file => file.Size) { Format = "0.0", Unit = "MB" },
+            new NumberColumn<AudioFile, int>("Rate", static file => file.Rate) { Unit = "kHz" },
+        },
+    };
+
+    private static DataGrid<Plan, string> CreatePlans(string name, double width) => new(
+        new BindableList<Plan>([new("Studio A", "Ground floor", 12, 80), new("Studio B", "First floor", 6, 45.5m), new("Booth", "First floor", 1, 20)]),
+        static plan => plan.Name)
+    {
+        Name = name,
+        Width = width,
+        Height = 130,
+        Columns =
+        {
+            new TextColumn<Plan>("Name", static plan => plan.Name) { Width = Track.Share(1).Min(90) },
+            new TextColumn<Plan>("Where", static plan => plan.Room) { Priority = 2 },
+            new NumberColumn<Plan, int>("Seats", static plan => plan.Seats) { Priority = 1 },
+            new NumberColumn<Plan, decimal>("Price", static plan => plan.Price) { Format = "0.00", Unit = "€" },
+        },
+    };
 
     /// <summary>A server that needs half a second for each page after the first one.</summary>
     private static async Task<Page<int>> LoadAsync(PageRequest request, CancellationToken cancellationToken)
@@ -91,6 +217,23 @@ internal static class DataPages
         }
 
         return new Page<int>([.. Enumerable.Range(request.Start + 1, Math.Clamp(total - request.Start, 0, request.Count))], total);
+    }
+
+    private static LogView CreateLog()
+    {
+        var log = new LogDocument();
+        var start = new DateTimeOffset(2026, 12, 30, 21, 47, 2, 114, TimeSpan.Zero);
+        for (var i = 0; i < 4; i++)
+        {
+            var time = start.AddSeconds(4 * i);
+            log.Add(LogSeverity.Debug, time, "network", "Scan of 11 channels");
+            log.Add(LogSeverity.Info, time.AddMilliseconds(246), "network", "Wi-Fi: joined \"cedar\", channel 36");
+            log.Add(LogSeverity.Info, time.AddMilliseconds(893), "packages", $"Update 1.8.{i}: all of the 64 files are copied and checked, and none of them has changed since");
+            log.Add(LogSeverity.Warning, time.AddMilliseconds(1398), "printing", "No printer answers on the network");
+            log.Add(LogSeverity.Error, time.AddMilliseconds(1399), "printing", "Stopped after 3 tries");
+        }
+
+        return new LogView(log) { Name = "Messages" };
     }
 
     private static ListView<int, int> CreateNumbers(int count) => new(

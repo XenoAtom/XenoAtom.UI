@@ -227,6 +227,12 @@ public partial class Visual
     {
     }
 
+    /// <summary>Called after a visual in this one, or in a menu of it, has lost the keyboard.</summary>
+    /// <param name="next">What has it now, or <see langword="null"/>. It can be in this visual too.</param>
+    internal virtual void OnFocusLeft(Visual? next)
+    {
+    }
+
     /// <summary>Called after this visual has got the keyboard. A field gets its commands then.</summary>
     internal virtual void OnFocusGot()
     {

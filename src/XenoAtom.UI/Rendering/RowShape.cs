@@ -37,6 +37,24 @@ internal static class RowShape
         }
     }
 
+    /// <summary>Draws what is behind a row in a flat look: a line below it, and a bar at the start of a selected one.</summary>
+    public static void DrawFlatFace(DrawContext context, ItemRow row)
+    {
+        const double Bar = 3;
+        var bounds = context.Bounds;
+        if (row.IsSelected)
+        {
+            context.Fill(bounds, ThemeColor.Choice);
+            context.Fill(RectF64.FromSize(row.IsRightToLeft ? bounds.Right - Bar : 0, 0, Bar, bounds.Height), row.IsListFocused ? ThemeColor.Accent : ThemeColor.LineStrong);
+        }
+        else if (row.IsHovered)
+        {
+            context.Fill(bounds, ThemeColor.Hover);
+        }
+
+        context.Fill(new RectF64(0, bounds.Height - 1, bounds.Width, bounds.Height), ThemeColor.Line);
+    }
+
     /// <summary>Draws what is behind the row to which somebody has gone.</summary>
     public static void DrawCurrent(DrawContext context) => context.Surface(context.Bounds, context.Theme.Sizes.ChoiceRadius, ThemeColor.Accent, Relief.Selection);
 }

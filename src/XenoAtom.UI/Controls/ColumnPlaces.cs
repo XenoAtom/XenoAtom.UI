@@ -1,0 +1,216 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>Where a column is.</summary>
+/// <param name="Column">The column.</param>
+/// <param name="Left">How far it is from the start of all columns.</param>
+/// <param name="Width">How wide it is.</param>
+internal readonly record struct ColumnPlace(DataGridColumn Column, double Left, double Width)
+{
+    public double Right => Left + Width;
+}
+
+/// <summary>Where all columns of a grid are for one width. It never changes.</summary>
+/// <param name="items">The columns that have a place, in their order.</param>
+/// <param name="frozen">How many of them stay while the others are scrolled.</param>
+/// <param name="width">The width for which this is.</param>
+/// <param name="scale">The pixels for a unit.</param>
+internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, double width, double scale)
+{
+    public ReadOnlySpan<ColumnPlace> Items => items;
+
+    /// <summary>Gets how many columns stay while the others are scrolled.</summary>
+    public int Frozen => frozen;
+
+    public double Width => width;
+
+    public double Scale => scale;
+
+    /// <summary>Gets the width of the columns that stay.</summary>
+    public double FrozenWidth => frozen > 0 ? items[frozen - 1].Right : 0;
+
+    /// <summary>Gets the width of all columns.</summary>
+    public double Total => items.Length > 0 ? items[^1].Right : 0;
+
+    /// <summary>Finds a column, or -1 when it has no place.</summary>
+    public int IndexOf(DataGridColumn? column)
+    {
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (ReferenceEquals(items[i].Column, column))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+}
+
+/// <summary>What the columns of a grid want. It gives them their places in any width.</summary>
+internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] wishes, int frozen)
+{
+    /// <summary>The smallest width of a column whose width depends on the room.</summary>
+    public const double Smallest = 64;
+
+    // How wide a column gets by its content alone. The user can make it wider.
+    private const double LargestAuto = 480;
+
+    // Where the others are scrolled there has to be some room for them.
+    private const double RoomToScroll = 80;
+
+    // A scroll viewer asks for the width with and without a bar.
+    private (ColumnPlaces? First, ColumnPlaces? Second) _last;
+
+    /// <summary>Gets all columns that are visible, also those without room.</summary>
+    public ReadOnlySpan<DataGridColumn> Columns => columns;
+
+    /// <summary>Reads what a column wants.</summary>
+    public static Wish Read(DataGridColumn column)
+    {
+        var track = column.Width;
+        var least = track.Kind switch
+        {
+            TrackKind.Fixed => track.Value,
+            TrackKind.Share => Math.Max(track.Minimum, Math.Min(Smallest, track.Maximum)),
+            _ => Math.Min(column.ContentWidth, double.IsPositiveInfinity(track.Maximum) ? LargestAuto : track.Maximum),
+        };
+        return new Wish(Math.Max(track.Minimum, Math.Min(least, track.Maximum)), track.Kind == TrackKind.Share ? track.Value : 0, Math.Max(track.Minimum, track.Maximum), column.Priority);
+    }
+
+    /// <summary>Gives the columns their places.</summary>
+    /// <param name="width">The room. It can be infinite.</param>
+    /// <param name="scale">The pixels for a unit.</param>
+    public ColumnPlaces GetPlaces(double width, double scale)
+    {
+        if (_last.First is { } first && first.Width == width && first.Scale == scale)
+        {
+            return first;
+        }
+
+        _last = _last.Second is { } second && second.Width == width && second.Scale == scale ? (second, _last.First) : (Create(width, scale), _last.First);
+        return _last.First!;
+    }
+
+    private ColumnPlaces Create(double width, double scale)
+    {
+        // Those that are not important go until the others have room.
+        var isThere = new bool[columns.Length];
+        Array.Fill(isThere, true);
+        var least = 0d;
+        foreach (var wish in wishes)
+        {
+            least += wish.Least;
+        }
+
+        while (least > width)
+        {
+            var next = -1;
+            for (var i = 0; i < wishes.Length; i++)
+            {
+                next = isThere[i] && wishes[i].Priority > 0 && (next < 0 || wishes[i].Priority >= wishes[next].Priority) ? i : next;
+            }
+
+            if (next < 0)
+            {
+                break;
+            }
+
+            isThere[next] = false;
+            least -= wishes[next].Least;
+        }
+
+        var widths = new double[columns.Length];
+        var count = 0;
+        for (var i = 0; i < widths.Length; i++)
+        {
+            widths[i] = isThere[i] ? wishes[i].Least : 0;
+            count += isThere[i] ? 1 : 0;
+        }
+
+        if (double.IsFinite(width))
+        {
+            Share(widths, isThere, width);
+        }
+
+        // The sum is rounded, and not each width, so that no pixel is left at the end.
+        var places = new ColumnPlace[count];
+        var (place, left, stay) = (0, 0d, 0);
+        for (var i = 0; i < widths.Length; i++)
+        {
+            if (isThere[i])
+            {
+                var (start, end) = (Visual.Round(left, scale), Visual.Round(left + widths[i], scale));
+                places[place++] = new ColumnPlace(columns[i], start, end - start);
+                left += widths[i];
+                stay = i < frozen ? place : stay;
+            }
+        }
+
+        // Without room beside them nobody could see the others.
+        stay = stay > 0 && left > width && places[stay - 1].Right > width - RoomToScroll ? 0 : stay;
+        return new ColumnPlaces(places, stay, width, scale);
+    }
+
+    /// <summary>Gives the room that is left to the columns with a share. One that comes to its limit leaves the rest to the others.</summary>
+    private void Share(double[] widths, bool[] isThere, double width)
+    {
+        var isDone = new bool[widths.Length];
+        for (var round = 0; round < widths.Length; round++)
+        {
+            var (room, shares) = (width, 0d);
+            for (var i = 0; i < widths.Length; i++)
+            {
+                if (isThere[i] && wishes[i].Share > 0 && !isDone[i])
+                {
+                    shares += wishes[i].Share;
+                }
+                else
+                {
+                    room -= widths[i];
+                }
+            }
+
+            if (shares == 0)
+            {
+                return;
+            }
+
+            // Either some are too small or some too large at the end. Those that decide more get their limit first.
+            var excess = 0d;
+            for (var i = 0; i < widths.Length; i++)
+            {
+                if (isThere[i] && wishes[i].Share > 0 && !isDone[i])
+                {
+                    var wanted = Math.Max(0, room * wishes[i].Share / shares);
+                    widths[i] = Math.Clamp(wanted, wishes[i].Least, Math.Max(wishes[i].Least, wishes[i].Most));
+                    excess += widths[i] - wanted;
+                }
+            }
+
+            if (Math.Abs(excess) < 1e-6)
+            {
+                return;
+            }
+
+            for (var i = 0; i < widths.Length; i++)
+            {
+                if (isThere[i] && wishes[i].Share > 0 && !isDone[i])
+                {
+                    var wanted = Math.Max(0, room * wishes[i].Share / shares);
+                    isDone[i] = excess > 0 ? widths[i] > wanted : widths[i] < wanted;
+                }
+            }
+        }
+    }
+
+    /// <summary>What a column wants.</summary>
+    /// <param name="Least">The width that it needs.</param>
+    /// <param name="Share">Its share of what is left, or 0.</param>
+    /// <param name="Most">The largest width.</param>
+    /// <param name="Priority">Which one goes first.</param>
+    public readonly record struct Wish(double Least, double Share, double Most, int Priority);
+}

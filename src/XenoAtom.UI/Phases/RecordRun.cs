@@ -105,7 +105,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             Close();
             if (scroller is not null)
             {
-                var (place, position) = (scroller.Viewport, visual.Position);
+                var (place, position) = (scroller.GetValueOrDefault().Viewport, visual.Position);
                 _items.Add(new Item(ItemKind.Clip) { Clip = place.Offset(new SizeF64(offset.X - position.X, offset.Y - position.Y)) });
             }
 
@@ -629,7 +629,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 
     private static SceneGroup GetThumb(Scene scene, in Item item)
     {
-        var group = new SceneGroup { Number = item.Number, Part = ThumbPart, Opacity = 1, Scroll = scene.FindScroll(item.Viewer) };
+        var group = new SceneGroup { Number = item.Number, Part = ThumbPart, Opacity = 1, IsThumb = true, Scroll = scene.FindScroll(item.Viewer) };
         if (group.Scroll != 0)
         {
             ref readonly var scroll = ref scene.Scrolls[group.Scroll - 1];

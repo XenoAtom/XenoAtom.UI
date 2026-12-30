@@ -47,7 +47,7 @@ return new Window("Counter")
 - **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../doc/window-systems.md#the-title-bar). Never put a second one into the content.
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
-- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items.
+- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).
 - **Motion** is what the app asks for: by default each answer is there in the next frame. [`Theme.AnimatesControls`](../../doc/motion.md) lets controls glide and fade, and `.Animate(motion)` one visual.
 - **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
 - An `Id` on what a test or an agent needs: `.Id("save")`.

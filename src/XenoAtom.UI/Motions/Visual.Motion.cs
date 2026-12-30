@@ -72,8 +72,11 @@ public partial class Visual
     /// <summary>Gets what scrolls the content of this visual, or <see langword="null"/>.</summary>
     internal virtual Scroller? Scroller => null;
 
-    /// <summary>Gets what scrolls this visual, or <see langword="null"/> when it is not the content of a scroll viewer.</summary>
-    internal Scroller? ScrolledBy => PlaceParent?.Scroller is { } scroller && ReferenceEquals(scroller.Content, this) ? scroller : null;
+    /// <summary>Gets what scrolls this visual, or <see langword="null"/> when it does not go with a scroll viewer.</summary>
+    internal ScrollLink? ScrolledBy => PlaceParent?.Scroller is { } scroller && ReferenceEquals(scroller.Content, this) ? new ScrollLink(scroller, scroller.ContentFactor, null) : FollowedScroll;
+
+    /// <summary>Gets what scrolls this visual although it is not the content of the scroll viewer.</summary>
+    internal virtual ScrollLink? FollowedScroll => null;
 
     /// <summary>Gets whether this visual is a group of its own in a scene, because it can move or fade.</summary>
     /// <param name="owner">The structure that decides how it comes and goes, or <see langword="null"/>.</param>
@@ -153,7 +156,7 @@ public partial class Visual
             if (visual.ScrolledBy is { } scroller)
             {
                 var viewport = scroller.Viewport;
-                bounds = Union(bounds.Offset(scroller.PeekShift()), bounds.Offset(scroller.GetShift(scroller.GetOffsetOnWay())));
+                bounds = Union(bounds.Offset(scroller.PeekShift()), bounds.Offset(scroller.GetShift(scroller.Scroller.GetOffsetOnWay())));
                 bounds = new RectF64(Math.Max(bounds.Left, viewport.Left), Math.Max(bounds.Top, viewport.Top), Math.Min(bounds.Right, viewport.Right), Math.Min(bounds.Bottom, viewport.Bottom));
                 if (bounds.Right < bounds.Left || bounds.Bottom < bounds.Top)
                 {
@@ -187,7 +190,7 @@ public partial class Visual
 
             bounds = motions.Find(visual.Number)?.Move(bounds) ?? bounds;
             var position = visual.Bind.Position.Peek();
-            var shift = visual.ScrolledBy?.GetSeenShift(motions.Clock, isElastic: true) ?? default;
+            var shift = visual.ScrolledBy?.GetSeenShift(motions.Clock) ?? default;
             bounds = bounds.Offset(new SizeF64(position.X + shift.Width, position.Y + shift.Height));
         }
 
