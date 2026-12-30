@@ -145,7 +145,7 @@ public class UIStrings
     public virtual string CloseTab => "Close tab";
 
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Tab"/> with something that is not saved.</summary>
-    public virtual string NotSaved => "Not saved";
+    public virtual string TabIsNotSaved => "Not saved";
 
     /// <summary>Gets what the button is called that lists all tabs, when some have no room.</summary>
     public virtual string AllTabs => "All tabs";

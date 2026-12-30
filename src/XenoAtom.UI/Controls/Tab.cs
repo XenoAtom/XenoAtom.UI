@@ -180,7 +180,7 @@ public sealed partial class Tab : Control
 
         if (IsChanged)
         {
-            semantics.Value = UIStrings.Of(this).NotSaved;
+            semantics.Value = UIStrings.Of(this).TabIsNotSaved;
         }
     }
 
