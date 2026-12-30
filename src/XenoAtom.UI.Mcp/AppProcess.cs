@@ -1,0 +1,285 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using XenoAtom.JsonRpc;
+
+namespace XenoAtom.UI.Mcp;
+
+/// <summary>An application that a tool or a test has started, with the last lines of its output.</summary>
+internal sealed class AppProcess
+{
+    private const int MaxLines = 40;
+
+    private static readonly TimeSpan s_endTime = TimeSpan.FromSeconds(3);
+
+    private readonly string _folder;
+    private readonly Process _process;
+    private readonly Queue<string> _lines = new();
+
+    private AppProcess(string folder, Process process)
+    {
+        (_folder, _process) = (folder, process);
+
+        // It must not read what the agent sends to this tool.
+        process.StandardInput.Close();
+        process.OutputDataReceived += (_, line) => Add(line.Data);
+        process.ErrorDataReceived += (_, line) => Add(line.Data);
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+    }
+
+    /// <summary>Gets the application. It can be in another process than the one that was started, when this is only a starter such as "dotnet run".</summary>
+    public RunningApp App { get; private set; } = null!;
+
+    /// <summary>Gets whether the application is there. Its file has the start of its process, so another process with the same number does not count.</summary>
+    public bool IsAppRunning => App is not null && RunningApp.Find(_folder).Any(app => app.Instance == App.Instance);
+
+    /// <summary>Starts a program or a project, and waits for its first picture.</summary>
+    /// <param name="folder">The folder with the files of the running applications.</param>
+    /// <param name="path">The path of a program, a .dll or a .csproj.</param>
+    /// <param name="arguments">The arguments of the program.</param>
+    /// <param name="configuration">The configuration of a project, or <see langword="null"/>.</param>
+    /// <param name="timeout">How long it may take.</param>
+    /// <param name="connect">Connects to the application. It is called again when this fails with a <see cref="JsonRpcException"/> or an <see cref="IOException"/>.</param>
+    /// <param name="cancellationToken">Ends the start, and what was started.</param>
+    /// <exception cref="AppStartException">It cannot be started, has ended, or has shown nothing.</exception>
+    public static async Task<AppProcess> StartAsync(
+        string folder,
+        string path,
+        IReadOnlyList<string> arguments,
+        string? configuration,
+        TimeSpan timeout,
+        Func<RunningApp, CancellationToken, Task<IInspectedApp>> connect,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        path = Path.GetFullPath(path);
+        if (!File.Exists(path))
+        {
+            throw new AppStartException($"There is no file {path}. Give the path of a program or of a .csproj.");
+        }
+
+        var id = Guid.NewGuid().ToString("N");
+        var start = CreateStartInfo(path, arguments, configuration);
+        start.Environment[RunningApp.StartVariable] = id;
+        start.Environment[RunningApp.FolderVariable] = folder;
+        AppProcess started;
+        try
+        {
+            started = new AppProcess(folder, Process.Start(start)!);
+        }
+        catch (Win32Exception exception)
+        {
+            throw new AppStartException($"{path} cannot be started: {exception.Message}");
+        }
+
+        var isKept = false;
+        try
+        {
+            using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            end.CancelAfter(timeout);
+            try
+            {
+                while (true)
+                {
+                    // The program ends first when it is only a starter, so the file counts before the end.
+                    if (RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id) is { } app)
+                    {
+                        if (await HasPictureAsync(app, connect, end.Token).ConfigureAwait(false))
+                        {
+                            started.App = app;
+                            isKept = true;
+                            return started;
+                        }
+                    }
+                    else if (started._process.HasExited)
+                    {
+                        // The last lines come after the end.
+                        await started._process.WaitForExitAsync(end.Token).ConfigureAwait(false);
+                        throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {started._process.ExitCode} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
+                    }
+
+                    await Task.Delay(50, end.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The app has shown nothing after {timeout.TotalSeconds} seconds, and was stopped. Does it call McpEndpoint.Start in this configuration? Its last lines:\n{started.GetOutput()}"));
+            }
+        }
+        finally
+        {
+            if (!isKept)
+            {
+                started.App = RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id)!;
+                await started.StopAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Waits until a process has ended.</summary>
+    /// <returns>Whether it has. Otherwise it goes on.</returns>
+    public static async Task<bool> WaitForEndAsync(int processId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            await process.WaitForExitAsync(cancellationToken).WaitAsync(s_endTime, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return true;
+        }
+        catch (Exception exception) when (exception is TimeoutException or Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Gets the last lines that it has written.</summary>
+    public string GetLines()
+    {
+        lock (_lines)
+        {
+            return string.Join('\n', _lines);
+        }
+    }
+
+    /// <summary>Gets the last lines for a message.</summary>
+    public string GetOutput() => GetLines() is { Length: > 0 } lines ? lines : "(none)";
+
+    /// <summary>Gets the code of the process, or <see langword="null"/> while it is there. That of a starter such as "dotnet run" is that of the application.</summary>
+    public int? GetExitCode() => _process.HasExited ? _process.ExitCode : null;
+
+    /// <summary>Ends the process, those that it has started, and the application, also when the process between them has ended before.</summary>
+    /// <returns>Whether the process and the application have ended.</returns>
+    public async Task<bool> StopAsync()
+    {
+        Kill(_process);
+        var hasEnded = await WaitForEndAsync(_process.Id, CancellationToken.None).ConfigureAwait(false);
+        if (App is { } app && app.ProcessId != _process.Id && IsAppRunning)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(app.ProcessId);
+                Kill(process);
+            }
+            catch (ArgumentException)
+            {
+                // It has ended meanwhile.
+            }
+
+            hasEnded &= await WaitForEndAsync(app.ProcessId, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        if (hasEnded)
+        {
+            _process.Dispose();
+        }
+
+        return hasEnded;
+    }
+
+    private static ProcessStartInfo CreateStartInfo(string path, IReadOnlyList<string> arguments, string? configuration)
+    {
+        var start = new ProcessStartInfo
+        {
+            FileName = path,
+            WorkingDirectory = Path.GetDirectoryName(path),
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        var extension = Path.GetExtension(path);
+        if (extension.Equals(".csproj", StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = "dotnet";
+            start.ArgumentList.Add("run");
+            start.ArgumentList.Add("--project");
+            start.ArgumentList.Add(path);
+            if (configuration is not null)
+            {
+                start.ArgumentList.Add("--configuration");
+                start.ArgumentList.Add(configuration);
+            }
+
+            start.ArgumentList.Add("--");
+        }
+        else if (extension.Equals(".dll", StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = "dotnet";
+            start.ArgumentList.Add(path);
+        }
+
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        return start;
+    }
+
+    /// <summary>Gets whether an application has drawn something. One that starts is not ready, does not answer yet, or ends at this moment.</summary>
+    private static async Task<bool> HasPictureAsync(RunningApp app, Func<RunningApp, CancellationToken, Task<IInspectedApp>> connect, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var inspected = await connect(app, cancellationToken).ConfigureAwait(false);
+
+            // One window is enough. An app can open several at once.
+            var tree = await inspected.GetTreeAsync(new TreeQuery(MaxNodes: 1), cancellationToken).ConfigureAwait(false);
+            if (tree.Nodes.Count == 0)
+            {
+                return false;
+            }
+
+            await foreach (var _ in inspected.CaptureAsync(new CaptureRequest(tree.Nodes[0].Node, MaxPixels: 10_000), cancellationToken).ConfigureAwait(false))
+            {
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is JsonRpcException or IOException)
+        {
+            return false;
+        }
+    }
+
+    private static void Kill(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
+        {
+            // Some or all of them have ended already. Whether they have is looked at later.
+        }
+    }
+
+    private void Add(string? line)
+    {
+        if (line is null)
+        {
+            return;
+        }
+
+        lock (_lines)
+        {
+            if (_lines.Count == MaxLines)
+            {
+                _lines.Dequeue();
+            }
+
+            _lines.Enqueue(line.Length > 500 ? line[..500] : line);
+        }
+    }
+}
+
+/// <summary>An application did not start. The message says why, and what it has written.</summary>
+internal sealed class AppStartException(string message) : Exception(message);

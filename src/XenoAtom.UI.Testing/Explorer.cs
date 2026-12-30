@@ -370,7 +370,7 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
     {
         if (app.IsRunning && window.Application is not null)
         {
-            ((ITestDriver)app).Send(app.Inspector.GetNode(window), input);
+            app.Send(app.Inspector.GetNode(window), input);
         }
     }
 

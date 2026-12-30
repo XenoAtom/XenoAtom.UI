@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="ModelContextProtocol.Core" />
     <PackageReference Include="MSTest" />
     <PackageReference Include="XenoAtom.JsonRpc" />

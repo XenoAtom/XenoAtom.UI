@@ -464,3 +464,36 @@ Tells what went wrong in an app: its last exceptions with the place in the code,
   "additionalProperties": false
 }
 
+# ui_test (reads)
+Writes what you have done with ui_act, ui_input, ui_set and ui_wait as a test in C#, with roles and names instead of numbers. Use it when you have found a fault or have checked a feature: the test shows it again, also after the app has crashed. The answer is code to put into a test project that references XenoAtom.UI.Testing.
+{
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "string",
+      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+    },
+    "name": {
+      "type": "string",
+      "description": "What is tested, as a name in C#, such as SavesTheHostName."
+    },
+    "window": {
+      "type": "string",
+      "description": "The C# expression that creates the window, such as new MainWindow(). Then the test runs the app without a window and without waiting. Otherwise it starts the program that runs now."
+    },
+    "expect": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Nodes, by number or id, that must be there at the end with their name and value as they are now."
+    },
+    "last": {
+      "type": "integer",
+      "description": "Only so many of the last steps. The default is all since the app was seen first."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}
+

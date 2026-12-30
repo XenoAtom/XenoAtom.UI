@@ -729,13 +729,35 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return isDone;
     }
 
-    void ITestDriver.Send(NodeRef window, in InputEvent input)
+    void ITestDriver.MovePointer(NodeRef window, PointF64 place) => SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.None);
+
+    void ITestDriver.Click(NodeRef window, PointF64 place, PointerButton button, int count)
     {
-        if (TryFindPlatformWindow(window) is { } platformWindow)
+        var held = button == PointerButton.Right ? PointerButtons.Right : PointerButtons.Left;
+        for (var i = 0; i < count; i++)
         {
-            Send(platformWindow, input);
+            SendPointer(window, InputEventKind.PointerPressed, place, button, held);
+            SendPointer(window, InputEventKind.PointerReleased, place, button, PointerButtons.None);
         }
     }
+
+    void ITestDriver.Drag(NodeRef window, PointF64 start, PointF64 end)
+    {
+        SendPointer(window, InputEventKind.PointerPressed, start, PointerButton.Left, PointerButtons.Left);
+
+        // A person does not jump, and what starts a drag waits for a small way.
+        const int steps = 4;
+        for (var i = 1; i <= steps; i++)
+        {
+            var place = new PointF64(start.X + (end.X - start.X) * i / steps, start.Y + (end.Y - start.Y) * i / steps);
+            SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.Left);
+        }
+
+        SendPointer(window, InputEventKind.PointerReleased, end, PointerButton.Left, PointerButtons.None);
+    }
+
+    void ITestDriver.Wheel(NodeRef window, PointF64 place, double x, double y)
+        => Send(window, new InputEvent { Kind = InputEventKind.PointerScrolled, Position = place, Scroll = new ScrollDelta(x, y) { Source = ScrollSource.Wheel } });
 
     void ITestDriver.Resize(NodeRef window, SizeF64 size)
     {
@@ -821,6 +843,18 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         TestOptions.VerifyScale(scale, nameof(scale));
         return new TestOptions { Scale = scale };
+    }
+
+    private void SendPointer(NodeRef window, InputEventKind kind, PointF64 place, PointerButton button, PointerButtons held)
+        => Send(window, new InputEvent { Kind = kind, Position = place, Button = button, HeldButtons = held });
+
+    /// <summary>Gives an event to a window. When the event before it has closed the window, nothing gets it.</summary>
+    internal void Send(NodeRef window, in InputEvent input)
+    {
+        if (TryFindPlatformWindow(window) is { } platformWindow)
+        {
+            Send(platformWindow, input);
+        }
     }
 
     private void Send(TestPlatform.PlatformWindow window, in InputEvent input)
