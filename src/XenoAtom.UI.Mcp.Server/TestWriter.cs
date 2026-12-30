@@ -204,7 +204,7 @@ internal static class TestWriter
             Add(CreateNote($"This was done with {request.Pointer}. The steps here use the mouse.").Code);
         }
 
-        foreach (var step in request.Steps!)
+        foreach (var step in request.Steps!.Take(result?.StepsDone ?? int.MaxValue))
         {
             var locator = step.Node is null ? null : locators.GetValueOrDefault(step.Node);
             _ = EnumNames.TryParseFlags<KeyModifiers>(step.Modifiers, out var modifiers);
@@ -248,11 +248,16 @@ internal static class TestWriter
                     break;
                 default:
                     var keys = new InputRequest(step.Kind == InputStepKind.Text ? InputKind.Text : InputKind.Key, step.Node, Count: step.Count, Key: step.Key, Text: step.Text);
-                    Add(WriteKeys(keys, locator, modifiers, isSecret) + (step.Kind == InputStepKind.KeyDown ? " // It was held." : ""));
+                    Add(WriteKeys(keys, locator, modifiers, isSecret || locator?.IsSecret == true) + (step.Kind == InputStepKind.KeyDown ? " // It was held." : ""));
                     break;
             }
 
             Hold(now);
+        }
+
+        if (result?.StepsDone is { } done && done < request.Steps!.Count)
+        {
+            Add(CreateNote($"{request.Steps.Count - done} more steps were not done, and what was still down was let go.").Code);
         }
 
         if (result?.Held is null)

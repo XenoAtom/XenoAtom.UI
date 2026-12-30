@@ -842,7 +842,8 @@ public sealed record LookRequest(
 /// <param name="Note">What else there is to say in one or two sentences, such as why a gesture has ended early, or <see langword="null"/>.</param>
 /// <param name="Message">The beginning of the newest message, when there are some.</param>
 /// <param name="Held">The buttons and keys that are still down, or <see langword="null"/>. The next call of the reader goes on with them.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false, string? Way = null, string? Note = null, string? Held = null, string? Message = null);
+/// <param name="StepsDone">How many steps of a gesture were done, when these are not all.</param>
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false, string? Way = null, string? Note = null, string? Held = null, string? Message = null, int? StepsDone = null);
 
 /// <summary>Asks for the state of an application, again and again.</summary>
 /// <param name="HasPointer">Whether to tell the node under the pointer, and each time that it is another one.</param>

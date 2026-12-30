@@ -18,6 +18,8 @@ internal sealed class Agent(int number)
     /// <summary>The largest number of <see cref="Acts"/>.</summary>
     public const int MaxActs = 200;
 
+    private readonly Lock _placeLock = new();
+    private (Window Window, PointF64 Place)? _lastPlace;
     private string? _interruption;
 
     /// <summary>Gets the number of the connection.</summary>
@@ -43,6 +45,26 @@ internal sealed class Agent(int number)
 
     /// <summary>Gets why its last gesture was canceled between two calls, once.</summary>
     public string? TakeInterruption() => Interlocked.Exchange(ref _interruption, null);
+
+    /// <summary>Gets or sets where the application had the pointer last because of this agent. Any thread can ask.</summary>
+    public (Window Window, PointF64 Place)? LastPlace
+    {
+        get
+        {
+            lock (_placeLock)
+            {
+                return _lastPlace;
+            }
+        }
+
+        set
+        {
+            lock (_placeLock)
+            {
+                _lastPlace = value;
+            }
+        }
+    }
 
     /// <summary>Gets what it has done last, the oldest first.</summary>
     public List<AgentAct> Acts { get; } = [];

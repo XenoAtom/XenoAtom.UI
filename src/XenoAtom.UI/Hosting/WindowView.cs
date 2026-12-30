@@ -136,6 +136,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
+    /// <summary>Gets whether a button is down since a press in this window, on the window thread.</summary>
+    internal bool HasButtonDown => _pointer.HeldButtons != 0 && _hasPointer;
+
     // When a button of the mouse went down or up last, in this window or a popup of it.
     private TimeSpan _buttonTime;
 

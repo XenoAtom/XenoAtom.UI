@@ -16,6 +16,10 @@ internal sealed class OfflineClock : PlayedClock, IPlayedClock, IDisposable
     // What comes later is looked at again then. A timer of .NET takes no longer time than 49 days.
     private static readonly TimeSpan s_longestWait = TimeSpan.FromHours(1);
 
+    // Nearly each callback has ended by then. One that waits for something, such as for a later timer, goes on beside the others, as with the clock of the system.
+    private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_patienceWithAll = TimeSpan.FromMilliseconds(250);
+
     private readonly long _start = Stopwatch.GetTimestamp();
     private readonly DateTimeOffset _startDate = DateTimeOffset.UtcNow;
     private readonly Lock _lock = new();
@@ -24,7 +28,7 @@ internal sealed class OfflineClock : PlayedClock, IPlayedClock, IDisposable
 
     public OfflineClock()
     {
-        _timer = new Timer(static clock => ((OfflineClock)clock!).Run(), this, Timeout.Infinite, Timeout.Infinite);
+        _timer = new Timer(static clock => _ = ((OfflineClock)clock!).RunAsync(), this, Timeout.Infinite, Timeout.Infinite);
         TimerSet = _ => Schedule();
     }
 
@@ -42,18 +46,34 @@ internal sealed class OfflineClock : PlayedClock, IPlayedClock, IDisposable
         return wait <= TimeSpan.Zero ? TimeSpan.Zero : wait >= s_longestWait ? s_longestWait : TimeSpan.FromMilliseconds(Math.Ceiling(wait.TotalMilliseconds));
     }
 
-    public void Skip(TimeSpan time)
+    public Task SkipAsync(TimeSpan time)
     {
         Interlocked.Add(ref _skipped, time.Ticks);
         Moved?.Invoke();
-        Run();
+        return RunAsync();
     }
 
     public void Dispose() => _timer.Dispose();
 
-    private void Run()
+    private async Task RunAsync()
     {
-        RunDueTimers();
+        var start = Stopwatch.GetTimestamp();
+        foreach (var run in TakeDueTimers())
+        {
+            // On a thread of the pool, where an exception ends the app as that of a timer of .NET does.
+            var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ThreadPool.UnsafeQueueUserWorkItem(
+                _ =>
+                {
+                    run();
+                    ended.SetResult();
+                },
+                null);
+            var rest = s_patienceWithAll - Stopwatch.GetElapsedTime(start);
+            rest = rest < TimeSpan.Zero ? TimeSpan.Zero : rest < s_patience ? rest : s_patience;
+            await ended.Task.WaitAsync(rest).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
         Schedule();
     }
 

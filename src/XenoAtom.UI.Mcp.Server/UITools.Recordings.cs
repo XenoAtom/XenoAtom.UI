@@ -433,21 +433,25 @@ partial class UITools
         try
         {
             var start = Stopwatch.GetTimestamp();
-            string? target = null;
+            var (target, since) = (default(string), start);
             while (true)
             {
                 next ??= states.MoveNextAsync().AsTask();
-                if (target is not null && await Task.WhenAny(next, Task.Delay(s_timeToPoint, end.Token)).ConfigureAwait(false) != next)
+                if (time > TimeSpan.Zero)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return target;
-                }
+                    // The app also tells of other changes, so it counts how long the node is the same, and not how long nothing is heard.
+                    var left = time - Stopwatch.GetElapsedTime(start);
+                    var rest = target is null ? left : s_timeToPoint - Stopwatch.GetElapsedTime(since);
+                    if (rest <= TimeSpan.Zero || left <= TimeSpan.Zero)
+                    {
+                        return rest <= TimeSpan.Zero ? target : null;
+                    }
 
-                var left = time - Stopwatch.GetElapsedTime(start);
-                if (time > TimeSpan.Zero && await Task.WhenAny(next, Task.Delay(left > TimeSpan.Zero ? left : TimeSpan.Zero, end.Token)).ConfigureAwait(false) != next)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return null;
+                    if (await Task.WhenAny(next, Task.Delay(rest < left ? rest : left, end.Token)).ConfigureAwait(false) != next)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        continue;
+                    }
                 }
 
                 if (!await next.ConfigureAwait(false))
@@ -455,7 +459,12 @@ partial class UITools
                     return null;
                 }
 
-                (target, next) = (states.Current.PointerTarget, null);
+                next = null;
+                if (states.Current.PointerTarget != target)
+                {
+                    (target, since) = (states.Current.PointerTarget, Stopwatch.GetTimestamp());
+                }
+
                 if (time == TimeSpan.Zero)
                 {
                     return target;

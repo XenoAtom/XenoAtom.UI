@@ -10,6 +10,9 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private readonly Lock _lock = new();
     private readonly List<WindowView> _views = [];
 
+    /// <summary>Gets whether a button of the pointer is down in a window, on the window thread.</summary>
+    public bool HasButtonDown => _views.Exists(static view => view.HasButtonDown);
+
     // Who waits until a window shows its newest scene. Only the window thread uses it.
     private readonly List<(WindowView View, Action Tell)> _awaited = [];
     private List<Action> _posted = [];

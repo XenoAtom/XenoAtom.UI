@@ -210,6 +210,12 @@ public sealed class OfflineTests
         using var app = RemoteApplication.Start(s_app, ["ordinary", "system"], new OfflineOptions { Width = 600 });
         app.Find("count").Click();
         Assert.IsTrue(app.Exists(Accessibility.Role.Button, "Clicked 1 times"));
+
+        // As ui_test writes it: the button goes down where the pointer rests since another call.
+        app.Find("count").Hover();
+        app.PointerDown();
+        app.PointerUp();
+        Assert.IsTrue(app.Exists(Accessibility.Role.Button, "Clicked 2 times"));
     }
 
     [TestMethod]
@@ -236,9 +242,9 @@ public sealed class OfflineTests
         var ran = 0;
         using var late = clock.CreateTimer(_ => Interlocked.Increment(ref ran), null, TimeSpan.FromHours(3), Timeout.InfiniteTimeSpan);
         var before = clock.Now;
-        clock.Skip(TimeSpan.FromHours(2));
+        await clock.SkipAsync(TimeSpan.FromHours(2));
         Assert.AreEqual(0, Volatile.Read(ref ran));
-        clock.Skip(TimeSpan.FromHours(1));
+        await clock.SkipAsync(TimeSpan.FromHours(1));
         Assert.AreEqual(1, Volatile.Read(ref ran));
         Assert.IsGreaterThanOrEqualTo(before + TimeSpan.FromHours(3), clock.Now);
 
@@ -249,6 +255,20 @@ public sealed class OfflineTests
         await soon.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
         Assert.AreEqual(TimeSpan.FromHours(1), clock.GetWait(TimeSpan.MaxValue));
         Assert.AreEqual(TimeSpan.Zero, clock.GetWait(TimeSpan.Zero));
+    }
+
+    /// <summary>A callback can wait for a later one, as with the timers of .NET, which run beside each other.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public async Task ACallbackThatWaitsHoldsNothingUp()
+    {
+        using var clock = new OfflineClock();
+        using var hasRun = new ManualResetEventSlim();
+        var waited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var first = clock.CreateTimer(_ => waited.SetResult(hasRun.Wait(TimeSpan.FromSeconds(30))), null, TimeSpan.FromSeconds(1), Timeout.InfiniteTimeSpan);
+        using var second = clock.CreateTimer(_ => hasRun.Set(), null, TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+        await clock.SkipAsync(TimeSpan.FromSeconds(3));
+        Assert.IsTrue(await waited.Task);
     }
 
     private Task<string> StartAsync(LocalApps apps, OfflineOptions offline, string kind = "system")

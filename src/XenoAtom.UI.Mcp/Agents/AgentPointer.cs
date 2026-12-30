@@ -22,8 +22,8 @@ internal enum AgentPace
 /// <summary>A clock that an app without a window has. It can go ahead, so that nobody waits for the time that only a person needs.</summary>
 internal interface IPlayedClock
 {
-    /// <summary>Goes ahead. What was due until then happens now.</summary>
-    void Skip(TimeSpan time);
+    /// <summary>Goes ahead. What was due until then has happened at the end, except for what takes long.</summary>
+    Task SkipAsync(TimeSpan time);
 }
 
 /// <summary>What the window thread draws for one agent. Only this thread uses it.</summary>

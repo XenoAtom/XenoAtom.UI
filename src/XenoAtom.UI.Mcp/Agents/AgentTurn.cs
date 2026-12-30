@@ -37,13 +37,14 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     private bool _isOpen;
     private int _opened;
 
-    // Only on the window thread, or between two of its works.
-    private readonly List<InputEvent> _keys = [];
+    // Only on the window thread.
+    private readonly List<HeldKey> _keys = [];
     private PointerButtons _buttons;
     private WindowView? _heldView;
     private PointF64 _heldPlace;
-    private Window? _keyWindow;
-    private long _buttonsSeen;
+
+    // What the others know of it.
+    private volatile Held _held = Held.Nothing;
     private TimeSpan _motion;
 
     public Agent Agent => agent;
@@ -76,28 +77,40 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <summary>Gets the modifier keys that are down.</summary>
     public KeyModifiers Modifiers { get; private set; }
 
-    /// <summary>Gets where the application has the pointer because of this agent.</summary>
-    public PointF64? LastPosition { get; private set; }
+    /// <summary>Gets or sets whether a key or a text of the call of now goes to a secret, or was meant for one.</summary>
+    public bool IsAboutSecret { get; set; }
 
     /// <summary>Gets whether a button or a key is down.</summary>
-    public bool IsHolding => Volatile.Read(ref _buttonsSeen) != 0;
+    public bool IsHolding => _held is not { Buttons: PointerButtons.None, Keys: "" };
 
     /// <summary>Gets the buttons that are down.</summary>
-    public PointerButtons Buttons => _buttons;
+    public PointerButtons Buttons => _held.Buttons;
+
+    /// <summary>Gets whether a call works on it now. Otherwise it waits for the next one with a button or a key down.</summary>
+    public bool IsRunning
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return !_isOpen;
+            }
+        }
+    }
 
     /// <summary>Tells which buttons and keys are down, in words that follow a name, or nothing.</summary>
     public string DescribeHeld()
     {
-        var held = Volatile.Read(ref _buttonsSeen);
-        return held == 0 ? "" : (held & 0xFFFF) != 0 ? $", with the {((PointerButtons)(held & 0xFFFF)).ToString().ToLowerInvariant()} button down" : ", with a key down";
+        var held = _held;
+        return held.Buttons != 0 ? $", with the {held.Buttons.ToString().ToLowerInvariant()} button down" : held.Keys.Length > 0 ? ", with a key down" : "";
     }
 
-    /// <summary>Tells all that is down, or <see langword="null"/>. Between two works of the window thread.</summary>
+    /// <summary>Tells all that is down, or <see langword="null"/>. A key of a secret has no name.</summary>
     public string? DescribeAll()
     {
-        var held = _buttons == PointerButtons.None ? [] : new List<string> { $"{_buttons} button" };
-        held.AddRange(_keys.Select(static key => $"key {(key.Key == Key.None ? key.PhysicalKey.ToString() : key.Key.ToString())}"));
-        return held.Count == 0 ? null : string.Join(", ", held);
+        var held = _held;
+        var button = held.Buttons == PointerButtons.None ? "" : $"{held.Buttons} button";
+        return !IsHolding ? null : held.Keys.Length == 0 ? button : button.Length == 0 ? held.Keys : $"{button}, {held.Keys}";
     }
 
     /// <summary>Goes on with a turn that has waited for the next call.</summary>
@@ -126,6 +139,8 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             opened = ++_opened;
         }
 
+        // The next call can be here already.
+        desk.LookAgain();
         _ = EndLaterAsync();
 
         async Task EndLaterAsync()
@@ -139,16 +154,18 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
                 }
             }
 
-            desk.Post(_ => Break(string.Create(CultureInfo.InvariantCulture, $"The button or key was down for {desk.MaxOpenTime.TotalSeconds} seconds without a call, so the gesture was canceled.")));
+            desk.Post(_ => Break(string.Create(CultureInfo.InvariantCulture, $"The button or key was down for {desk.MaxOpenTime.TotalSeconds} seconds without a call, so the gesture was canceled."), opened));
         }
     }
 
     /// <summary>Lets go of everything, and ends the turn. On the window thread.</summary>
-    public void Break(string reason)
+    /// <param name="reason">Why, for the agent.</param>
+    /// <param name="opened">When it counts only while nobody has gone on with the turn: the number of its last end.</param>
+    public void Break(string reason, int? opened = null)
     {
         lock (_lock)
         {
-            if (_broken is not null)
+            if (_broken is not null || (opened is { } number && (!_isOpen || number != _opened)))
             {
                 return;
             }
@@ -188,7 +205,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         desk.Post(_ =>
         {
             var pointer = desk.GetPointer(agent);
-            (pointer.IsActing, pointer.ActedAt) = (false, desk.Now);
+            (pointer.Way, pointer.IsActing, pointer.ActedAt) = (null, false, desk.Now);
             desk.Update(pointer);
         });
         _ended.Cancel();
@@ -235,7 +252,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <param name="cancellationToken">Ends it.</param>
     public async Task MoveAsync(Window window, PointF64 to, RectF64? node, bool sends, bool isForKeyboard, bool isMove, Func<Task> finishStep, CancellationToken cancellationToken)
     {
-        if (sends && _buttons != 0 && await FindExitAsync(window, cancellationToken).ConfigureAwait(false) is var (left, exit))
+        if (sends && Buttons != 0 && await FindExitAsync(window, cancellationToken).ConfigureAwait(false) is var (left, exit))
         {
             // A hand that drags leaves the first window over its edge. Without this way, the window with the press never hears of a move, and no drag begins.
             await MoveAsync(left, exit, null, sends: true, isForKeyboard: false, isMove: false, finishStep, cancellationToken).ConfigureAwait(false);
@@ -271,7 +288,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             return;
         }
 
-        var steps = sends && _buttons != 0 ? UnseenSteps : 1;
+        var steps = sends && Buttons != 0 ? UnseenSteps : 1;
         for (var i = 1; i <= steps; i++)
         {
             ThrowIfBroken();
@@ -287,7 +304,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
 
                 desk.DrawAgain(window);
             }, cancellationToken).ConfigureAwait(false);
-            if (_buttons != 0)
+            if (Buttons != 0)
             {
                 await finishStep().ConfigureAwait(false);
             }
@@ -333,7 +350,10 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         }
     }
 
-    public Task PressAsync(PointerButton button, CancellationToken cancellationToken) => RunRestedAsync(s_rest, windows =>
+    /// <summary>Waits as a hand does before it presses.</summary>
+    public Task RestAsync(CancellationToken cancellationToken) => DelayAsync(Take(s_rest), cancellationToken);
+
+    public Task PressAsync(PointerButton button, CancellationToken cancellationToken, bool hasRested = false) => RunRestedAsync(hasRested ? TimeSpan.Zero : s_rest, windows =>
     {
         var pointer = desk.GetPointer(agent);
         if (pointer.Window?.View is not { } root)
@@ -351,6 +371,12 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     public Task ReleaseAsync(PointerButton button, CancellationToken cancellationToken) => RunRestedAsync(s_rest, windows =>
     {
         var pointer = desk.GetPointer(agent);
+        if (pointer.Window?.View is null && _heldView is not null)
+        {
+            // The window under the pointer has closed, so there is no place where the button could go up. The one with the press must not wait for it.
+            LetGo();
+        }
+
         _buttons &= ~GetFlag(button);
         SeeHeld();
         (pointer.IsDown, pointer.IsDragging) = (_buttons != 0, false);
@@ -372,7 +398,12 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         }
     }, cancellationToken);
 
-    public Task KeyDownAsync(Window window, InputEvent key, CancellationToken cancellationToken) => RunRestedAsync(s_step, _ =>
+    /// <summary>Presses a key.</summary>
+    /// <param name="window">The window that gets it.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="isSecret">Whether a secret gets it, so that nobody may hear which one it is.</param>
+    /// <param name="cancellationToken">Ends it.</param>
+    public Task KeyDownAsync(Window window, InputEvent key, bool isSecret, CancellationToken cancellationToken) => RunRestedAsync(s_step, _ =>
     {
         var down = key with { Kind = InputEventKind.KeyDown, Modifiers = key.Modifiers | StepModifiers | Modifiers | GetModifier(key.PhysicalKey) };
         if (window.View is not { } view)
@@ -381,9 +412,8 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         }
 
         Modifiers |= GetModifier(key.PhysicalKey);
-        _keyWindow = window;
-        _keys.RemoveAll(held => held.Key == key.Key && held.PhysicalKey == key.PhysicalKey);
-        _keys.Add(down);
+        _keys.RemoveAll(held => held.Is(key));
+        _keys.Add(new HeldKey(window, down, isSecret));
         SeeHeld();
         desk.Send(view, down);
     }, cancellationToken);
@@ -391,7 +421,12 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     public Task KeyUpAsync(Window window, InputEvent key, CancellationToken cancellationToken) => RunAsync(_ =>
     {
         Modifiers &= ~GetModifier(key.PhysicalKey);
-        _keys.RemoveAll(held => held.Key == key.Key && held.PhysicalKey == key.PhysicalKey);
+        if (_keys.FindIndex(held => held.Is(key)) is >= 0 and var index)
+        {
+            window = _keys[index].Window;
+            _keys.RemoveAt(index);
+        }
+
         SeeHeld();
         if (window.View is { } view)
         {
@@ -402,8 +437,9 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <summary>Writes a text into the node with the keyboard, one letter after the other. A long text has several in a step, so that nobody waits for it.</summary>
     /// <param name="window">The window.</param>
     /// <param name="letters">What the window gets for each letter.</param>
+    /// <param name="writer">The number of the only visual that may get the letters, or 0 for the one that has the keyboard then.</param>
     /// <param name="cancellationToken">Ends it.</param>
-    public async Task TextAsync(Window window, IReadOnlyList<(InputEvent? Key, TextInputEvent Text)> letters, CancellationToken cancellationToken)
+    public async Task TextAsync(Window window, IReadOnlyList<(InputEvent? Key, TextInputEvent Text)> letters, int writer, CancellationToken cancellationToken)
     {
         var time = Take(TimeSpan.FromTicks(Math.Min(s_maxText.Ticks, s_letter.Ticks * letters.Count)));
         var rest = time / letters.Count;
@@ -415,8 +451,13 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
 
             // It goes by the clock: an app that needs long for a letter gets more of them at once.
             var due = time == TimeSpan.Zero ? letters.Count : (int)Math.Min(letters.Count, Math.Ceiling((letters.Count * ((desk.Now - start) / time)) - .01));
-            var (first, end) = (written, Math.Max(written + 1, due));
-            await RunAsync(_ =>
+            var end = Math.Max(written + 1, due);
+            await WriteAsync(written, end).ConfigureAwait(false);
+            written = end;
+        }
+
+        Task WriteAsync(int first, int end) => RunAsync(
+            _ =>
             {
                 if (window.View is not { } view)
                 {
@@ -429,18 +470,17 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
                     var (key, text) = letters[letter];
                     if (key is { } down)
                     {
-                        desk.Send(view, down with { Kind = InputEventKind.KeyDown });
+                        desk.Send(view, down with { Kind = InputEventKind.KeyDown, Target = writer });
                     }
 
-                    view.TextInput(text with { Time = desk.Now, IsFromProgram = true });
+                    view.TextInput(text with { Time = desk.Now, IsFromProgram = true, Target = writer });
                     if (key is { } up)
                     {
                         desk.Send(view, up with { Kind = InputEventKind.KeyUp });
                     }
                 }
-            }, cancellationToken).ConfigureAwait(false);
-            written = end;
-        }
+            },
+            cancellationToken);
     }
 
     /// <summary>Lets time pass, as an act that somebody has asked for. It is not shorter with another pace.</summary>
@@ -454,11 +494,11 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             desk.Send(view, new InputEvent { Kind = InputEventKind.PointerCanceled, PointerKind = PointerKind });
         }
 
-        foreach (var key in _keys)
+        foreach (var held in _keys)
         {
-            if (_keyWindow?.View is { } keyView)
+            if (held.Window.View is { } keyView)
             {
-                desk.Send(keyView, key with { Kind = InputEventKind.KeyUp, Modifiers = KeyModifiers.None });
+                desk.Send(keyView, held.Key with { Kind = InputEventKind.KeyUp, Modifiers = KeyModifiers.None, IsCanceled = true });
             }
         }
 
@@ -467,33 +507,68 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         SeeHeld();
     }
 
-    /// <summary>Runs something on the window thread, and waits for it.</summary>
+    /// <summary>Lets go of all buttons and keys, and waits for it. When the window thread is busy, it does this later.</summary>
+    public async Task LetGoAsync()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        desk.Post(_ =>
+        {
+            LetGo();
+            done.TrySetResult();
+        });
+        await done.Task.WaitAsync(Patience, _ended.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
+    /// <summary>Runs something on the window thread, and waits for it. What has not begun when nobody waits any more never runs: the turn can belong to somebody else then.</summary>
     public async Task RunAsync(Action<WindowLoop> action, CancellationToken cancellationToken)
     {
+        const int isWaiting = 0, runs = 1, isOver = 2;
         ThrowIfBroken();
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var state = isWaiting;
         desk.Post(windows =>
         {
-            bool isBroken;
-            lock (_lock)
+            if (Interlocked.CompareExchange(ref state, runs, isWaiting) != isWaiting)
             {
-                isBroken = _broken is not null;
+                return;
             }
 
-            if (!isBroken)
+            try
             {
-                action(windows);
-            }
+                bool isBroken;
+                lock (_lock)
+                {
+                    isBroken = _broken is not null;
+                }
 
-            done.TrySetResult();
+                if (!isBroken)
+                {
+                    action(windows);
+                }
+            }
+            finally
+            {
+                done.TrySetResult();
+            }
         });
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _ended.Token);
         try
         {
             await done.Task.WaitAsync(Patience, linked.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is OperationCanceledException or TimeoutException)
         {
+            if (Interlocked.CompareExchange(ref state, isOver, isWaiting) == runs)
+            {
+                // It works at this moment. What it presses has to be known before somebody lets go of all.
+                await done.Task.WaitAsync(Patience, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+
+            if (exception is TimeoutException || cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
             // The turn has ended, and says why.
         }
 
@@ -532,7 +607,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
     /// <summary>Moves a played clock forward, and lets both threads do what is due then. An app that hangs falls behind, as it would with a real clock.</summary>
     private async Task StepAsync(IPlayedClock clock, TimeSpan time, CancellationToken cancellationToken)
     {
-        clock.Skip(time);
+        await clock.SkipAsync(time).ConfigureAwait(false);
         await RunAsync(static _ => { }, cancellationToken).ConfigureAwait(false);
         try
         {
@@ -599,12 +674,20 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             return;
         }
 
-        LastPosition = place;
+        if (root.Window is { } window)
+        {
+            agent.LastPlace = (window, place);
+        }
+
         (_heldView, _heldPlace) = (_buttons != 0 ? view : null, position);
         desk.Send(view, input with { Position = position, HeldButtons = _buttons, Modifiers = Modifiers | StepModifiers, PointerKind = PointerKind, Pressure = PointerKind != PointerKind.Mouse && _buttons != 0 ? .5f : 0 });
     }
 
-    private void SeeHeld() => Volatile.Write(ref _buttonsSeen, (long)_buttons | (_keys.Count > 0 ? 1L << 32 : 0));
+    private void SeeHeld()
+    {
+        var keys = _keys.Count == 0 ? "" : string.Join(", ", _keys.Select(static key => key.Describe()));
+        _held = _buttons == 0 && keys.Length == 0 ? Held.Nothing : new Held(_buttons, keys);
+    }
 
     /// <summary>Gets how long something takes at the pace of now, and counts it.</summary>
     private TimeSpan Take(TimeSpan time)
@@ -642,4 +725,18 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         PhysicalKey.SystemLeft or PhysicalKey.SystemRight => KeyModifiers.System,
         _ => KeyModifiers.None,
     };
+
+    /// <summary>A key that is down.</summary>
+    private readonly record struct HeldKey(Window Window, InputEvent Key, bool IsSecret)
+    {
+        public bool Is(in InputEvent key) => key.Key == Key.Key && key.PhysicalKey == Key.PhysicalKey;
+
+        public string Describe() => IsSecret ? "a key" : $"key {(Key.Key == Input.Key.None ? Key.PhysicalKey.ToString() : Key.Key.ToString())}";
+    }
+
+    /// <summary>What is down, for all threads.</summary>
+    private sealed record Held(PointerButtons Buttons, string Keys)
+    {
+        public static readonly Held Nothing = new(PointerButtons.None, "");
+    }
 }

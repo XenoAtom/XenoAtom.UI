@@ -26,7 +26,7 @@ partial class InspectedApp
     private (string Name, int Color, double Scale, AgentPicture Picture)? _label;
 
     /// <summary>What a step needs from the UI thread.</summary>
-    private sealed record StepPlan(Window Window, PointF64? Place, RectF64? Node, IReadOnlyList<(InputEvent? Key, TextInputEvent Text)>? Letters, InputEvent Key, AgentPicture? Label, AgentPicture? Keys, bool NeedsClick);
+    private sealed record StepPlan(Window Window, PointF64? Place, RectF64? Node, IReadOnlyList<(InputEvent? Key, TextInputEvent Text)>? Letters, InputEvent Key, AgentPicture? Label, AgentPicture? Keys, bool NeedsClick, bool IsSecret);
 
     private bool HasPointer => options is { ShowsAgents: true, IsReadOnly: false } && agent is { IsKnown: true, IsPerson: false };
 
@@ -99,6 +99,7 @@ partial class InspectedApp
         VerifyIsNotReadOnly();
         var turn = await TakePointerAsync(cancellationToken).ConfigureAwait(false);
         string? reason = null;
+        string? note = null;
         JsonRpcException? failure = null;
         try
         {
@@ -121,7 +122,7 @@ partial class InspectedApp
                 throw failure;
             }
 
-            return result with { Way = reason is null ? ActWay.Pointer : ActWay.Direct, Note = JoinNotes(result.Note, reason) };
+            return result with { Way = reason is null ? ActWay.Pointer : ActWay.Direct, Note = JoinNotes(JoinNotes(result.Note, reason), note) };
 
             async Task<bool> ReachAsync()
             {
@@ -138,51 +139,98 @@ partial class InspectedApp
                         reason ??= place is null ? "The control did it itself, because something else is over the node, or it is outside of what can be seen." : null;
                     }
 
-                    if (reason is not null)
+                    if (place is { } at)
                     {
-                        await PointAsync(turn, target.ToString(), cancellationToken).ConfigureAwait(false);
-                        try
+                        // The app hears of the pointer on its way, and can show something else there when it has arrived.
+                        if (!await PlayAsync(turn, new InputStep(InputStepKind.Move, X: at.X, Y: at.Y), window!, target, cancellationToken).ConfigureAwait(false))
                         {
-                            return await CallAsync(inspector => Perform(inspector, Resolve(inspector, request.Node), action, request.Value), cancellationToken).ConfigureAwait(false);
-                        }
-                        catch (JsonRpcException exception)
-                        {
-                            // The control has not done it. After a click, an exception would only say that nobody knows what has changed.
-                            failure = exception;
                             return false;
                         }
-                    }
 
-                    var at = place!.Value;
-                    List<InputStep> steps = [new InputStep(InputStepKind.Click, X: at.X, Y: at.Y)];
-                    if (action == SemanticActions.SetValue)
-                    {
-                        var command = application.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
-                        steps.Add(new InputStep(InputStepKind.Key, Key: nameof(Key.A), Modifiers: command.ToString()));
-                        steps.Add(string.IsNullOrEmpty(request.Value) ? new InputStep(InputStepKind.Key, Key: nameof(Key.Delete)) : new InputStep(InputStepKind.Text, Text: request.Value));
-                    }
-
-                    foreach (var step in steps)
-                    {
-                        if (!await PlayAsync(turn, step, window!, target, cancellationToken).ConfigureAwait(false))
+                        await turn.RestAsync(cancellationToken).ConfigureAwait(false);
+                        if (await CallAsync(inspector => inspector.GetVisual(target) is { } visual && ReferenceEquals(visual.Window, window) && Reaches(inspector, window!, visual, at), cancellationToken).ConfigureAwait(false))
                         {
-                            return true;
+                            await turn.PressAsync(PointerButton.Left, cancellationToken, hasRested: true).ConfigureAwait(false);
+                            await turn.ReleaseAsync(PointerButton.Left, cancellationToken).ConfigureAwait(false);
+                            if (window!.View is null)
+                            {
+                                return true;
+                            }
+
+                            await FinishTurnAsync(window, cancellationToken).ConfigureAwait(false);
+                            reason = action == SemanticActions.SetValue ? await FillAsync().ConfigureAwait(false) : null;
+                        }
+                        else
+                        {
+                            reason = "The control did it itself, because the app has changed while the pointer went there.";
                         }
                     }
 
-                    if (action == SemanticActions.SetValue)
+                    if (reason is null)
                     {
-                        // The value counts at once, as when the control does it.
-                        await CallAsync(inspector => { (inspector.GetVisual(target) as TextField)?.CommitEdit(); return true; }, cancellationToken).ConfigureAwait(false);
+                        return true;
                     }
 
-                    return true;
+                    await PointAsync(turn, target.ToString(), cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        return await CallAsync(inspector => Perform(inspector, Resolve(inspector, request.Node), action, request.Value), cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (JsonRpcException exception)
+                    {
+                        // The control has not done it. After a click, an exception would only say that nobody knows what has changed.
+                        failure = exception;
+                        return false;
+                    }
                 }
                 finally
                 {
                     _desk.EndAct(agent, act);
                 }
             }
+
+            // Writes the text over the old one, and says why this did not work. Each letter goes to where the keyboard is, so this has to be the field until the end.
+            async Task<string?> FillAsync()
+            {
+                const string lost = "The control did it itself, because the keyboard went somewhere else.";
+                if (!await HasKeyboardAsync().ConfigureAwait(false))
+                {
+                    return lost;
+                }
+
+                var command = application.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+                _ = await PlayAsync(turn, new InputStep(InputStepKind.Key, Key: nameof(Key.A), Modifiers: command.ToString()), window!, target, cancellationToken).ConfigureAwait(false);
+                if (!await CallAsync(inspector => inspector.GetVisual(target) is TextField { IsFocused: true, Editor: var editor } && editor.Selection.Start == 0 && editor.Selection.End == editor.Text.Length, cancellationToken).ConfigureAwait(false))
+                {
+                    return "The control did it itself, because the shortcut that selects all does something else here.";
+                }
+
+                var write = string.IsNullOrEmpty(request.Value) ? new InputStep(InputStepKind.Key, Key: nameof(Key.Delete)) : new InputStep(InputStepKind.Text, Text: request.Value);
+                _ = await PlayAsync(turn, write, window!, target, cancellationToken, writer: target.Number).ConfigureAwait(false);
+
+                // The value counts at once, as when the control does it.
+                var isSame = await CallAsync(
+                    inspector =>
+                    {
+                        if (inspector.GetVisual(target) is not TextField field)
+                        {
+                            return true;
+                        }
+
+                        field.CommitEdit();
+                        return field.Editor.Text.ToString() == (request.Value ?? "");
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                if (!isSame && !await HasKeyboardAsync().ConfigureAwait(false))
+                {
+                    return lost;
+                }
+
+                note = isSame ? null : "The field has another text now than the one that was written: the app changes or limits it.";
+                return null;
+            }
+
+            Task<bool> HasKeyboardAsync() => CallAsync(inspector => inspector.GetVisual(target) is { IsFocused: true, Window: { } own } && ReferenceEquals(own, window), cancellationToken);
         }
         catch (AgentBrokenException exception)
         {
@@ -213,6 +261,8 @@ partial class InspectedApp
         var turn = await TakePointerAsync(cancellationToken).ConfigureAwait(false);
         var isComplete = false;
         string? note = null;
+        int? stepsDone = null;
+        turn.IsAboutSecret = false;
         try
         {
             Window? window = null;
@@ -235,7 +285,7 @@ partial class InspectedApp
                 note = string.Create(CultureInfo.InvariantCulture, $"Still down: {held}. The next call goes on with it. Without one in {_desk.MaxOpenTime.TotalSeconds} seconds the gesture is canceled.");
             }
 
-            return result with { Way = ActWay.Pointer, Held = held, Note = JoinNotes(interruption, note) };
+            return result with { Way = ActWay.Pointer, Held = held, Note = JoinNotes(interruption, note), IsSecret = result.IsSecret || turn.IsAboutSecret, StepsDone = stepsDone };
 
             async Task<bool> PlayAllAsync()
             {
@@ -249,12 +299,14 @@ partial class InspectedApp
                             if (!await PlayAsync(turn, steps[i], window!, default, cancellationToken).ConfigureAwait(false))
                             {
                                 // The first event has found no window, or one of them has closed it, which is fine.
+                                stepsDone = i;
                                 note = i > 0 && i < steps.Count - 1 ? $"The window has closed after step {i} of {steps.Count}." : null;
                                 return i > 0;
                             }
                         }
-                        catch (Exception exception) when (i > 0 && exception is AgentBrokenException or JsonRpcException { Code: InspectedAppErrors.Refused or InspectedAppErrors.NotFound or InspectedAppErrors.NotVisible })
+                        catch (Exception exception) when ((i > 0 && exception is AgentBrokenException) || exception is JsonRpcException { Code: InspectedAppErrors.Refused or InspectedAppErrors.NotFound or InspectedAppErrors.NotVisible })
                         {
+                            stepsDone = i;
                             note = $"Step {i + 1} of {steps.Count} was not done, and what was down was let go. {exception.Message}";
 
                             // Now, so that the answer has what this changes.
@@ -319,18 +371,9 @@ partial class InspectedApp
 
     private static async Task LetGoAsync(AgentTurn turn)
     {
-        if (!turn.IsHolding)
+        if (turn.IsHolding)
         {
-            return;
-        }
-
-        try
-        {
-            await turn.RunAsync(_ => turn.LetGo(), CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is AgentBrokenException or TimeoutException)
-        {
-            // It is let go already, or the window thread does it when it can.
+            await turn.LetGoAsync().ConfigureAwait(false);
         }
     }
 
@@ -346,9 +389,16 @@ partial class InspectedApp
     /// <summary>Decides how fast it goes, on the UI thread.</summary>
     private void Prepare(AgentTurn turn, Window window, string? pace, string? pointer)
     {
+        var isDown = turn.Buttons != PointerButtons.None;
+        var kind = Parse(pointer, isDown ? turn.PointerKind : PointerKind.Mouse);
+        if (isDown && kind != turn.PointerKind)
+        {
+            throw Refuse($"The {turn.PointerKind.ToString().ToLowerInvariant()} holds a button down, so nothing else can go on with the gesture. It is canceled now.");
+        }
+
         turn.Window = window;
         turn.IsSeen = HasPointer;
-        turn.PointerKind = Parse(pointer, turn.IsHolding ? turn.PointerKind : PointerKind.Mouse);
+        turn.PointerKind = kind;
 
         // The clock of a test stands still while nobody moves it.
         var hasTime = ReferenceEquals(application.TimeProvider, TimeProvider.System) || application.TimeProvider is IPlayedClock;
@@ -369,6 +419,8 @@ partial class InspectedApp
             return await act().ConfigureAwait(false);
         }
 
+        // It needs no pointer, but it can move the keyboard away from what another agent writes now.
+        await _desk.WaitForOthersAsync(agent, _desk.Patience, cancellationToken).ConfigureAwait(false);
         var (turn, _) = await _desk.BeginAsync(agent, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
         if (turn is null || turn.IsHolding)
         {
@@ -495,8 +547,14 @@ partial class InspectedApp
     }
 
     /// <summary>Does one step.</summary>
+    /// <param name="turn">The turn.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="window">The window of a place without a node.</param>
+    /// <param name="target">The node of an action, or none.</param>
+    /// <param name="cancellationToken">Ends it.</param>
+    /// <param name="writer">The number of the only visual that may get the text, or 0.</param>
     /// <returns>Whether the window was there.</returns>
-    private async Task<bool> PlayAsync(AgentTurn turn, InputStep step, Window window, NodeRef target, CancellationToken cancellationToken)
+    private async Task<bool> PlayAsync(AgentTurn turn, InputStep step, Window window, NodeRef target, CancellationToken cancellationToken, int writer = 0)
     {
         var plan = await CallAsync(inspector => Plan(inspector, turn, step, window, target), cancellationToken).ConfigureAwait(false);
         if (plan.Window.View is null)
@@ -511,6 +569,10 @@ partial class InspectedApp
             await PlayAsync(turn, new InputStep(InputStepKind.Click, X: plan.Place!.Value.X, Y: plan.Place.Value.Y), plan.Window, target, cancellationToken).ConfigureAwait(false);
             await FinishTurnAsync(plan.Window, cancellationToken).ConfigureAwait(false);
             plan = await CallAsync(inspector => Plan(inspector, turn, step, window, target), cancellationToken).ConfigureAwait(false);
+            if (plan.NeedsClick)
+            {
+                throw Refuse("The field did not get the keyboard after a click on it, so nothing was written.");
+            }
         }
 
         turn.StepModifiers = Parse(step.Modifiers, KeyModifiers.None);
@@ -557,19 +619,19 @@ partial class InspectedApp
             case InputStepKind.Key:
                 for (var i = 0; i < step.Count && plan.Window.View is not null; i++)
                 {
-                    await turn.KeyDownAsync(plan.Window, plan.Key, cancellationToken).ConfigureAwait(false);
+                    await turn.KeyDownAsync(plan.Window, plan.Key, plan.IsSecret, cancellationToken).ConfigureAwait(false);
                     await turn.KeyUpAsync(plan.Window, plan.Key, cancellationToken).ConfigureAwait(false);
                 }
 
                 break;
             case InputStepKind.KeyDown:
-                await turn.KeyDownAsync(plan.Window, plan.Key, cancellationToken).ConfigureAwait(false);
+                await turn.KeyDownAsync(plan.Window, plan.Key, plan.IsSecret, cancellationToken).ConfigureAwait(false);
                 break;
             case InputStepKind.KeyUp:
                 await turn.KeyUpAsync(plan.Window, plan.Key, cancellationToken).ConfigureAwait(false);
                 break;
             case InputStepKind.Text:
-                await turn.TextAsync(plan.Window, plan.Letters!, cancellationToken).ConfigureAwait(false);
+                await turn.TextAsync(plan.Window, plan.Letters!, writer, cancellationToken).ConfigureAwait(false);
                 break;
             case InputStepKind.Wait:
                 await turn.WaitAsync(TimeSpan.FromSeconds(step.Seconds), cancellationToken).ConfigureAwait(false);
@@ -603,6 +665,10 @@ partial class InspectedApp
         VerifyCount(step.Count);
         var visual = step.Node is null ? null : inspector.GetVisual(Resolve(inspector, step.Node))!;
         window = visual?.Window ?? window;
+        var isForKeyboard = step.Kind is InputStepKind.Text or InputStepKind.Key or InputStepKind.KeyDown or InputStepKind.KeyUp;
+
+        // Before anything can fail: also what was only meant for a secret is written down nowhere.
+        turn.IsAboutSecret |= isForKeyboard && ((visual is not null && SnapshotBuilder.IsSecret(visual)) || HasSecretKeyboard(window));
         var place = default(PointF64?);
         IReadOnlyList<(InputEvent? Key, TextInputEvent Text)>? letters = null;
         var key = default(InputEvent);
@@ -654,9 +720,15 @@ partial class InspectedApp
                     throw Refuse("Give a node, or both x and y.");
                 }
 
-                if (place is null && !turn.IsHolding && step.Kind is InputStepKind.Click or InputStepKind.Press or InputStepKind.Wheel && turn.LastPosition is null)
+                if (place is null && turn.Buttons == PointerButtons.None && step.Kind is InputStepKind.Click or InputStepKind.Press or InputStepKind.Wheel)
                 {
-                    throw Refuse("Give a node, or both x and y.");
+                    // Where this agent has left it. The mouse of the user can have moved the pointer meanwhile, so it goes there again.
+                    if (agent.LastPlace is not ({ View: not null } last, var there) || !IsInWindow(last, there))
+                    {
+                        throw Refuse("Give a node, or both x and y.");
+                    }
+
+                    (window, place) = (last, there);
                 }
 
                 if (step.Kind == InputStepKind.Release && (turn.Buttons & AgentTurn.GetFlag(Parse(step.Button, PointerButton.Left))) == 0)
@@ -672,18 +744,19 @@ partial class InspectedApp
         RectF64? shown = null;
         if (turn.IsSeen)
         {
-            var isForKeyboard = letters is not null || step.Kind is InputStepKind.Key or InputStepKind.KeyDown or InputStepKind.KeyUp;
             var used = visual ?? (target.IsNone ? null : inspector.GetVisual(target)) ?? (isForKeyboard ? window.FocusedVisual : place is { } at ? FindTarget(window, at) : null);
             shown = used is null or Window ? null : GetShown(used, window);
             if (place is null && isForKeyboard && shown is { } bounds && !turn.IsHolding)
             {
                 // The pointer rests beside the caret or in the node, so that the user sees where the keys go. It is there already after a click.
-                place = turn.LastPosition is { } last && bounds.Contains(last) ? last : bounds.Center;
+                place = agent.LastPlace is ({ } last, var there) && ReferenceEquals(last, window) && bounds.Contains(there) ? there : bounds.Center;
             }
         }
 
         var keys = shortcut is null || !HasPointer ? null : AgentPainter.CreateLabel(application.Texts, shortcut, agent.Color, (window.Scope?.Theme ?? Theme.Nocturne).Sizes.TextScale);
-        return new StepPlan(window, place, shown, letters, key, CreateLabel(window), keys, needsClick);
+        return new StepPlan(window, place, shown, letters, key, CreateLabel(window), keys, needsClick, isForKeyboard && HasSecretKeyboard(window));
+
+        static bool HasSecretKeyboard(Window window) => window.FocusedVisual is { } focused && SnapshotBuilder.IsSecret(focused);
     }
 
     /// <summary>Makes the name beside the pointer, on the UI thread, which has the fonts.</summary>
@@ -723,9 +796,18 @@ partial class InspectedApp
     /// <summary>Gets whether a click at a place goes to a visual, and not to something over it or a control in it.</summary>
     private static bool Reaches(AppInspector inspector, Window window, Visual visual, PointF64 place)
     {
-        if (window.IsBlocked || !visual.IsEffectivelyEnabled || !IsInWindow(window, place))
+        if (window.IsBlocked || !visual.IsEffectivelyEnabled || !IsInWindow(window, place) || IsBehindMenu())
         {
             return false;
+        }
+
+        for (var part = visual; part is not null; part = part.Parent)
+        {
+            if (!part.IsHitTestVisible)
+            {
+                // The click would go through it.
+                return false;
+            }
         }
 
         for (var found = SnapshotBuilder.FindVisual(window, place); found is not null; found = found.Parent)
@@ -742,6 +824,26 @@ partial class InspectedApp
         }
 
         return false;
+
+        // An open menu takes the first click outside of it, and only closes.
+        bool IsBehindMenu()
+        {
+            for (var i = window.Layers.Count - 1; i >= 0; i--)
+            {
+                var layer = window.Layers[i];
+                if (layer.IsSelfOrAround(visual))
+                {
+                    return false;
+                }
+
+                if (layer is { IsPointerTarget: true, PassesPress: false })
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>Finds where a click does the same as an action.</summary>

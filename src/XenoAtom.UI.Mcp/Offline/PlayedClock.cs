@@ -53,15 +53,31 @@ internal abstract class PlayedClock : TimeProvider
     /// </summary>
     public void RunDueTimers()
     {
-        long last;
-        lock (_lock)
-        {
-            last = _lastOrder;
-        }
-
+        var last = LastOrder;
         while (TakeDueTimer(last) is { } timer)
         {
             timer.Run();
+        }
+    }
+
+    /// <summary>Takes the same timers one after the other. What one does can still set or end those after it.</summary>
+    protected IEnumerable<Action> TakeDueTimers()
+    {
+        var last = LastOrder;
+        while (TakeDueTimer(last) is { } timer)
+        {
+            yield return timer.Run;
+        }
+    }
+
+    private long LastOrder
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _lastOrder;
+            }
         }
     }
 

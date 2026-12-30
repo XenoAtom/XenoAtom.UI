@@ -112,7 +112,7 @@ internal sealed partial class InspectedApp
 
                 var (view, position) = windows.FindPointerView(root, place);
                 var time = ApplicationInfo.GetTime(application.TimeProvider);
-                view.Drag(new InputEvent { Kind = kind, Position = position, Time = time }, kind == InputEventKind.Dropped ? content : null);
+                view.Drag(new InputEvent { Kind = kind, Position = position, Time = time, IsFromProgram = true }, kind == InputEventKind.Dropped ? content : null);
                 sent.TrySetResult(true);
             });
             if (!await sent.Task.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false))

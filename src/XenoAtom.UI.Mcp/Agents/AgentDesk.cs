@@ -21,6 +21,7 @@ internal sealed class AgentDesk : WindowTool
 
     // How often somebody who waits for the user looks again.
     private static readonly TimeSpan s_look = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan s_timeToInstall = TimeSpan.FromSeconds(1);
 
     private readonly Application _application;
     private readonly Lock _lock = new();
@@ -31,6 +32,11 @@ internal sealed class AgentDesk : WindowTool
     private ITimer? _timer;
     private bool _hasEnded;
     private volatile bool _isMouseDown;
+    private PointerKind _downKind;
+
+    // Whether the desk sees the input of the user. A button can be down since before.
+    private readonly TaskCompletionSource _isInstalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _isOver = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // Somebody has a picture with the pointers, and hears once when it is old. So nobody who only looks at the app hears of each step of a pointer.
     // Who follows the pointers asks for the next picture before that. Who has gone asks for none.
@@ -222,6 +228,13 @@ internal sealed class AgentDesk : WindowTool
     public async Task<(AgentTurn? Turn, string? Refusal)> BeginAsync(Agent agent, TimeSpan patience, CancellationToken cancellationToken)
     {
         var end = Environment.TickCount64 + (long)patience.TotalMilliseconds;
+        if (!_isInstalled.Task.IsCompleted)
+        {
+            Post(static _ => { });
+            await _isInstalled.Task.WaitAsync(s_timeToInstall, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
         while (true)
         {
             Task waiting;
@@ -241,7 +254,7 @@ internal sealed class AgentDesk : WindowTool
                 refusal = _turn is { } turn
                     ? $"\"{turn.Agent.Name}\" uses the pointer{turn.DescribeHeld()}. Try again when it is done."
                     : "The user holds a button of the mouse. Try again when it is up.";
-                waiting = _turn is null ? Task.Delay(s_look, cancellationToken) : (_turnEnded ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+                waiting = _turn is null ? Task.Delay(s_look, cancellationToken) : GetTurnEnded();
             }
 
             var rest = end - Environment.TickCount64;
@@ -261,10 +274,54 @@ internal sealed class AgentDesk : WindowTool
         }
     }
 
+    /// <summary>Waits until no call of another agent uses the pointer or the keyboard, for an act that needs neither. One that waits with a button down does not count.</summary>
+    /// <param name="agent">Who acts.</param>
+    /// <param name="patience">How long to wait at most.</param>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    public async Task WaitForOthersAsync(Agent agent, TimeSpan patience, CancellationToken cancellationToken)
+    {
+        var end = Environment.TickCount64 + (long)patience.TotalMilliseconds;
+        while (true)
+        {
+            Task waiting;
+            lock (_lock)
+            {
+                if (_turn is not { IsRunning: true } turn || ReferenceEquals(turn.Agent, agent))
+                {
+                    return;
+                }
+
+                waiting = GetTurnEnded();
+            }
+
+            var rest = end - Environment.TickCount64;
+            if (rest <= 0)
+            {
+                return;
+            }
+
+            await waiting.WaitAsync(TimeSpan.FromMilliseconds(rest), cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+    }
+
+    /// <summary>Tells those who wait that they should look again: a turn has ended, or waits for the next call of its agent.</summary>
+    public void LookAgain()
+    {
+        TaskCompletionSource? ended;
+        lock (_lock)
+        {
+            (ended, _turnEnded) = (_turnEnded, null);
+        }
+
+        ended?.TrySetResult();
+    }
+
+    private Task GetTurnEnded() => (_turnEnded ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
     /// <summary>Gives the pointer and the keyboard to the next one.</summary>
     public void End(AgentTurn turn)
     {
-        TaskCompletionSource? ended;
         lock (_lock)
         {
             if (!ReferenceEquals(_turn, turn))
@@ -273,10 +330,9 @@ internal sealed class AgentDesk : WindowTool
             }
 
             _turn = null;
-            (ended, _turnEnded) = (_turnEnded, null);
         }
 
-        ended?.TrySetResult();
+        LookAgain();
     }
 
     /// <summary>Runs something on the window thread, unless the application has ended.</summary>
@@ -291,8 +347,14 @@ internal sealed class AgentDesk : WindowTool
 
             _application.WindowLoop.Post(() =>
             {
+                if (_windows is null)
+                {
+                    _isMouseDown = _application.WindowLoop.HasButtonDown;
+                }
+
                 _windows = _application.WindowLoop;
                 _windows.Tool = this;
+                _isInstalled.TrySetResult();
                 action(_windows);
             });
         }
@@ -364,6 +426,12 @@ internal sealed class AgentDesk : WindowTool
                     return false;
                 }
 
+                if (_isMouseDown && input is { Kind: InputEventKind.PointerMoved, HeldButtons: PointerButtons.None } && input.PointerKind == _downKind)
+                {
+                    // A drag of the system has taken the button, and nobody has told when it went up.
+                    _isMouseDown = false;
+                }
+
                 if (turn is not null && !_isMouseDown)
                 {
                     // It would pull the pointer away from the agent. The mouse gets its place back when the agent rests.
@@ -373,7 +441,7 @@ internal sealed class AgentDesk : WindowTool
                 _agentView = null;
                 return false;
             case InputEventKind.PointerPressed or InputEventKind.PointerScrolled:
-                _isMouseDown = input.HeldButtons != 0;
+                (_isMouseDown, _downKind) = (input.HeldButtons != 0, input.PointerKind);
                 turn?.Break(UserActed);
                 _agentView = null;
                 return false;
@@ -469,7 +537,11 @@ internal sealed class AgentDesk : WindowTool
 
             recorded.TrySetResult(recorder.IsEmpty ? null : recorder.Finish());
         });
-        return recorded.Task;
+
+        // The window thread does nothing any more after the end.
+        return GetAsync();
+
+        async Task<Picture?> GetAsync() => await Task.WhenAny(recorded.Task, _isOver.Task).ConfigureAwait(false) == recorded.Task ? await recorded.Task.ConfigureAwait(false) : null;
     }
 
     /// <summary>Gives the pointer of the application back to the mouse of the user, when an agent had it and now rests.</summary>
@@ -580,6 +652,8 @@ internal sealed class AgentDesk : WindowTool
             turn = _turn;
         }
 
+        _isOver.TrySetResult();
+        _isInstalled.TrySetResult();
         turn?.Abandon();
     }
 }

@@ -487,6 +487,13 @@
             "description": "The beginning of the newest message, when there are some.",
             "type": ["string", "null"],
             "default": null
+          },
+          "stepsDone": {
+            "description": "How many steps of a gesture were done, when these are not all.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
           }
         },
         "required": [
@@ -502,7 +509,8 @@
           "way",
           "note",
           "held",
-          "message"
+          "message",
+          "stepsDone"
         ]
       },
       "AgentEntry": {
@@ -631,7 +639,7 @@
             "type": ["string", "null"]
           },
           "start": {
-            "description": "When it began.",
+            "description": "When it began. No other step of the same reader has this time.",
             "type": "integer",
             "format": "int64"
           },
