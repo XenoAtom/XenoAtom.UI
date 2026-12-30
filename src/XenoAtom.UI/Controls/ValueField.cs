@@ -64,6 +64,9 @@ public abstract partial class ValueField<T> : TextField
     /// <summary>Gets what is wrong with a value, or <see langword="null"/>.</summary>
     private protected virtual string? GetError(T value) => _check?.Invoke(value);
 
+    /// <summary>Gets whether the text can stand for a value now. The app can have changed what is valid since it was there.</summary>
+    private protected virtual bool CanTake(T value) => true;
+
     private protected void SetCheck(Func<T, string?> check)
     {
         ArgumentNullException.ThrowIfNull(check);
@@ -100,13 +103,18 @@ public abstract partial class ValueField<T> : TextField
     /// <inheritdoc/>
     private protected override void TellUndone()
     {
-        if (_exact?.FindIndex(IsHere) is >= 0 and var index)
+        if (!TryGetExact(out var exact))
         {
-            Take(_exact[index].Value);
-            return;
+            TellText();
         }
-
-        TellText();
+        else if (CanTake(exact))
+        {
+            Take(exact);
+        }
+        else
+        {
+            IsValid = false;
+        }
     }
 
     /// <inheritdoc/>
@@ -123,14 +131,14 @@ public abstract partial class ValueField<T> : TextField
         {
             var value = ValueProperty.GetValue();
             var text = Write(value) ?? "";
-            if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
+            if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()) && !(TryGetExact(out var exact) && EqualityComparer<T>.Default.Equals(exact, value)))
             {
                 // Undo still brings back what was written before.
                 WriteFinished(text);
             }
 
             (_known, _isKnown) = (value, true);
-            KeepExact(value, text);
+            KeepExact(value);
             ShowText();
         }
     }
@@ -154,7 +162,7 @@ public abstract partial class ValueField<T> : TextField
         }
 
         // A wrong text comes with the last good value.
-        Editor.Load(box.Editor.Text.ToString()!);
+        Load(box.Editor.Text.ToString()!);
         Take(box.ValueProperty.GetValue());
         IsValid = box.IsValid;
     }
@@ -176,30 +184,54 @@ public abstract partial class ValueField<T> : TextField
         var text = Write(value) ?? "";
         if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
         {
-            Editor.Load(text);
-            _exact?.Clear();
+            Load(text);
         }
 
-        KeepExact(value, text);
+        KeepExact(value);
     }
 
-    /// <summary>Keeps a value that has just been written as a text, when the text says less.</summary>
-    private protected void KeepExact(T value, string text)
+    /// <summary>Begins with another text, without anything to undo.</summary>
+    private void Load(string text)
+    {
+        Editor.Load(text);
+        _exact?.Clear();
+    }
+
+    /// <summary>Keeps the value of the text that has just been written, when the text says less.</summary>
+    private protected void KeepExact(T value)
     {
         ForgetExact();
-        if (!TryRead(text, out var read) || !EqualityComparer<T>.Default.Equals(read, value))
+        if (!TryRead(Editor.Text.ToString()!, out var read) || !EqualityComparer<T>.Default.Equals(read, value))
         {
             (_exact ??= []).Add((Document.UndoCount, value));
         }
     }
 
+    /// <summary>Forgets the value of the text that is there, and of those that cannot come again.</summary>
     private void ForgetExact()
     {
-        if (_exact?.FindIndex(IsHere) is >= 0 and var index)
+        for (var i = (_exact?.Count ?? 0) - 1; i >= 0; i--)
         {
-            _exact.RemoveAt(index);
+            var steps = _exact![i].Steps;
+            if (steps == Document.UndoCount || (steps > Document.UndoCount && !Document.CanRedo))
+            {
+                _exact.RemoveAt(i);
+            }
         }
     }
 
-    private bool IsHere((int Steps, T Value) exact) => exact.Steps == Document.UndoCount;
+    private bool TryGetExact([MaybeNullWhen(false)] out T value)
+    {
+        for (var i = 0; i < _exact?.Count; i++)
+        {
+            if (_exact[i].Steps == Document.UndoCount)
+            {
+                value = _exact[i].Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
 }

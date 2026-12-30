@@ -176,7 +176,7 @@ public abstract partial class TextField
         }
 
         // The answer can take a while, because another program gives it. What somebody writes until then stays behind the text.
-        var request = new PasteRequest(this, Editor.Mark());
+        var request = new PasteRequest(this, Editor.Mark(), Window?.PersonActedAt is null);
         (_pastes ??= []).Add(request);
         Paste(clipboard, request);
     }
@@ -209,7 +209,11 @@ public abstract partial class TextField
             {
                 BeginEdit();
                 var time = GetTime();
+                var isOfProgram = _isOfProgram || request.IsOfProgram;
                 Edit(Editor.Insert(request.Mark, text, time), time);
+
+                // The system gives the text later, but who has pasted it did so.
+                _isOfProgram = _isEdited && isOfProgram;
             }
         }
         finally
@@ -243,8 +247,10 @@ public abstract partial class TextField
     }
 
     /// <summary>A text of the clipboard that is on its way.</summary>
-    private sealed class PasteRequest(TextField field, TextMark mark)
+    private sealed class PasteRequest(TextField field, TextMark mark, bool isOfProgram)
     {
+        public bool IsOfProgram { get; } = isOfProgram;
+
         /// <summary>Gets or sets the field that wants it, or <see langword="null"/> when none does any more.</summary>
         public TextField? Field { get; set; } = field;
 

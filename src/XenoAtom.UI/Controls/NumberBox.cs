@@ -38,16 +38,17 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     // Whether the keyboard has just come, by the press that comes next. Then the hand can drag the number. Later it selects the text.
     private bool _isNew;
 
-    // While the hand holds the number: where it was last, the rest of a step, and the value before.
+    // While the hand holds the number: where it was last, and the value before, with whether the text stood for it.
     private bool _isHeld;
     private double _hand;
     private T _before;
+    private bool _wasValid;
 
     // The rest of a step, of the hand or of a wheel that goes finer than its steps.
     private double _rest;
 
-    // The key that changes the value while it is down, or None.
-    private Key _key;
+    // The key that changes the value while it is down.
+    private HeldKey _key;
 
     // Steps without an end between them are one for Undo: how many it had before them, and the text after the last one.
     private int? _stepsBefore;
@@ -201,14 +202,14 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
             return;
         }
 
-        (e.IsHandled, _key) = (true, e.Key);
+        (e.IsHandled, _key) = (true, new HeldKey(e));
         StepBy(way);
     }
 
     /// <inheritdoc/>
     protected internal override void OnKeyUp(ref KeyEvent e)
     {
-        if (_key != Key.None && e.Key == _key)
+        if (_key.IsOf(e))
         {
             // A key that is held changes the value again and again, and this is one change. Another key does not end it.
             e.IsHandled = true;
@@ -219,7 +220,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnKeyCanceled()
     {
-        if (_key != Key.None)
+        if (_key.IsDown)
         {
             EndSteps();
         }
@@ -244,7 +245,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         }
 
         CancelComposition();
-        (_isHeld, _hand, _rest, _before) = (true, e.Position.X, 0, Value);
+        (_isHeld, _hand, _rest, _before, _wasValid) = (true, e.Position.X, 0, Value, IsValid);
         e.IsHandled = true;
     }
 
@@ -316,14 +317,14 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
-        (_isNew, _key, _rest, _stepsBefore) = (false, Key.None, 0, null);
+        (_isNew, _key, _rest, _stepsBefore) = (false, default, 0, null);
         base.OnFocusLost();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        (_isNew, _isHeld, _key, _rest, _stepsBefore) = (false, false, Key.None, 0, null);
+        (_isNew, _isHeld, _key, _rest, _stepsBefore) = (false, false, default, 0, null);
         base.OnDetached();
     }
 
@@ -391,8 +392,16 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
 
     private void EndSteps()
     {
-        (_key, _rest, _stepsBefore) = (Key.None, 0, null);
+        (_key, _rest, _stepsBefore) = (default, 0, null);
         Commit(isEnter: false);
+    }
+
+    /// <inheritdoc/>
+    private protected override void FinishText()
+    {
+        // What was finished is a step of its own for Undo, also while a key is still down.
+        _stepsBefore = null;
+        base.FinishText();
     }
 
     /// <summary>Goes a part of a step. The value changes when it is a whole one.</summary>
@@ -428,9 +437,8 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         }
 
         TakeStepsBack();
-        var text = Write(Value);
-        ReplaceText(text);
-        KeepExact(Value, text);
+        ReplaceText(Write(Value));
+        KeepExact(Value);
         _stepsVersion = Document.Version;
     }
 
@@ -446,16 +454,27 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     private void GoBack()
     {
         _isHeld = false;
-        if (Value != _before && CanEdit)
+        if (CanEdit && _stepsBefore is not null && Document.Version == _stepsVersion)
         {
-            Change(_before);
+            CancelComposition();
+            Take(_before);
             TakeStepsBack();
             Document.ForgetUndone();
+            IsValid = _wasValid;
+            ShowText();
+        }
+        else if (CanEdit && !Value.Equals(_before))
+        {
+            // The app has written another value meanwhile.
+            Change(_before);
         }
 
         _stepsBefore = null;
         ForgetEdit();
     }
+
+    /// <inheritdoc/>
+    private protected override bool CanTake(T value) => IsInRange(value);
 
     private bool IsInRange(T value) => value >= Minimum && value <= Maximum;
 }

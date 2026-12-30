@@ -28,7 +28,7 @@ public sealed partial class Slider : Control
     private bool _isOfProgram;
 
     // The key that changes the value while it is down.
-    private Key _key;
+    private HeldKey _key;
 
     // Where the hand holds the cap, from its center.
     private double _grip;
@@ -294,7 +294,7 @@ public sealed partial class Slider : Control
         };
         if (steps is { } way && CanWrite)
         {
-            (e.IsHandled, _key) = (true, e.Key);
+            (e.IsHandled, _key) = (true, new HeldKey(e));
             Change(way == 0 ? e.Key == Key.Home ? Minimum : Math.Max(Minimum, Maximum) : RangeMath.StepBy(Value, way, Minimum, Maximum, KeyStep));
         }
     }
@@ -303,7 +303,7 @@ public sealed partial class Slider : Control
     protected internal override void OnKeyUp(ref KeyEvent e)
     {
         // A key that is held changes the value again and again, and this is one change. Another key does not end it.
-        if (!IsPressed && _isChanging && e.Key == _key)
+        if (!IsPressed && _isChanging && _key.IsOf(e))
         {
             e.IsHandled = true;
             Commit();

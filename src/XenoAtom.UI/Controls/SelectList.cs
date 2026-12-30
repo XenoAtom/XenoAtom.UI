@@ -338,6 +338,12 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
             }
         }
 
+        if (Window is not null && kept != current)
+        {
+            // The row under the button has another number now, or nobody knows which one.
+            _pressed = _pressed == current ? kept : -1;
+        }
+
         _rows.SetCount(_select, count);
         if (Window is not null && kept >= 0 && kept != current && current >= 0)
         {

@@ -34,7 +34,13 @@ internal static class NumberMath
                 return Clamp(T.CreateSaturating(exact + (exactStep * steps)), minimum, maximum);
             }
 
-            // One after the other: all steps together can be larger than the type, also when the result is not.
+            if (TryMultiply(step, Math.Abs((long)steps), out var way))
+            {
+                // All at once: a small step alone does not change a large number.
+                return Clamp(checked(steps > 0 ? value + way : value - way), minimum, maximum);
+            }
+
+            // One after the other: all steps together are larger than the type, but the result can be in it.
             for (var i = Math.Abs((long)steps); i > 0; i--)
             {
                 var next = steps > 0 ? value + step : value - step;
@@ -52,10 +58,24 @@ internal static class NumberMath
         }
         catch (OverflowException)
         {
-            // A decimal says that it is at its end.
+            // It is at the end of the type.
         }
 
         return steps > 0 ? Clamp(maximum, minimum, maximum) : minimum;
+    }
+
+    private static bool TryMultiply<T>(T step, long count, out T result) where T : struct, INumber<T>
+    {
+        try
+        {
+            result = checked(step * T.CreateChecked(count));
+            return T.IsFinite(result);
+        }
+        catch (OverflowException)
+        {
+            result = default;
+            return false;
+        }
     }
 
     /// <summary>Gets the decimal that a person sees for a number: 0.1, and not the 0.1000000000000000055 that a double has for it.</summary>

@@ -295,26 +295,29 @@ public partial class Window
     /// <summary>Finds the control in a scope to which the keyboard comes back, or the first one.</summary>
     private Visual? FindIn(Visual scope)
     {
-        var group = scope as IItemGroup;
-        if (group?.Entry is { } entry && CanFocus(entry))
+        // A group in a group can have items that belong to the one around it.
+        var (isGroup, root) = (HasScope(scope, FocusScope.Group), GetFocusRoot());
+        if (scope is IItemGroup { Entry: { } entry } && CanFocus(entry))
         {
             return entry;
         }
 
-        if (scope.Input?.LastFocused is { } last && IsInPlace(scope, last) && CanFocus(last) && group?.HasItem(last) != false)
+        if (scope.Input?.LastFocused is { } last && IsInPlace(scope, last) && CanFocus(last) && Belongs(last))
         {
             return last;
         }
 
         for (var visual = scope; visual is not null; visual = GetNext(visual, scope))
         {
-            if (CanStopAt(visual) && group?.HasItem(visual) != false)
+            if (CanStopAt(visual) && Belongs(visual))
             {
                 return visual;
             }
         }
 
         return null;
+
+        bool Belongs(Visual visual) => !isGroup || ReferenceEquals(FindGroup(visual, root), scope);
     }
 
     /// <summary>Finds the outer group around a visual. What is in it is one stop.</summary>
