@@ -21,6 +21,43 @@ public sealed class FramePaceTests
     public void ADriverThatWaitsOnce_LosesNoFrame()
         => Assert.IsGreaterThanOrEqualTo(998, Run(TimeSpan.FromSeconds(10), static frame => frame == 500 ? 4 : 0));
 
+    [TestMethod]
+    public void AFrameThatIsDue_HasRoom()
+    {
+        var pace = new FramePace { Interval = s_interval };
+        for (var time = 0; time < 50; time += 10)
+        {
+            pace.Begin(Ms(time), Ms(time));
+            pace.OnPresented(Ms(time), TimeSpan.Zero);
+        }
+
+        // There is no image, and then the display tells that it is slower than the system says.
+        pace.OnLate(Ms(50));
+        for (var i = 0; i < 4; i++)
+        {
+            pace.OnShown(Ms(i * 10), Ms((i + 1) * 20), Ms(82));
+        }
+
+        Assert.IsFalse(pace.CanPresent(Ms(82)));
+        var due = pace.GetNext(Ms(82));
+        Assert.IsGreaterThan(Ms(82), due, "Without this, the window asks again and again.");
+        Assert.IsTrue(pace.CanPresent(due));
+    }
+
+    [TestMethod]
+    public void AnotherDisplay_HasItsOwnPace()
+    {
+        var pace = new FramePace { Interval = s_interval };
+        pace.Begin(Ms(60), Ms(60));
+        pace.OnPresented(Ms(60), TimeSpan.Zero);
+        Assert.AreEqual(Ms(70), pace.GetNext(Ms(60)));
+        pace.Interval = Ms(5);
+        Assert.AreEqual(Ms(65), pace.GetNext(Ms(60)));
+        Assert.IsTrue(pace.CanPresent(Ms(65)));
+    }
+
+    private static TimeSpan Ms(double time) => TimeSpan.FromMilliseconds(time);
+
     private static int Run(TimeSpan length, Func<int, double> getWait)
     {
         var pace = new FramePace { Interval = s_interval };

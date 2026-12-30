@@ -250,6 +250,19 @@ On a display with 60 Hz of which the system says 144, with 1,000 moves a second 
 
 A real display and the compositor of the system add their own time. [`Delay` in the overlay](diagnostics.md) has the number of your app.
 
+#### When a window becomes larger
+
+The user pulls an edge, and the system makes the window larger at once. Its next picture comes a moment later. Until then the last picture stays as it is in the upper left corner, and the new part beside it has `Window.Background` of the window, not black. The same color is there before the first frame, when the window fills the display, and after a change of the theme. The windows of SDL give it to the system, which paints it:
+
+| | |
+| :--- | :--- |
+| Windows | The answer to `WM_ERASEBKGND`, which comes before the window hears of its size. Nobody has looked at it on Windows yet |
+| macOS | The background of the layer with the pictures. Without it, macOS would stretch the last picture |
+| X11 | The background of the window, and its gravity: the server would drop the last picture |
+| Wayland | Nothing: a window is as large as its picture |
+
+A popup that is transparent has no such color. For a window system of your own, `WindowFrame.Background` has it with each frame.
+
 #### What a platform tells
 
 A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. The windows of SDL do not have the feature, because not each driver knows it. Where one does, they call `FrameShown` all the same, for the [numbers of the frames](diagnostics.md).

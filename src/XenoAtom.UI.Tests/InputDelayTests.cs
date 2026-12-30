@@ -69,6 +69,25 @@ public sealed class InputDelayTests
     }
 
     [TestMethod]
+    public void AThumbWhoseFrameNobodySees_HasNoTime()
+    {
+        using var app = new Shown(new ScrollViewer(new Probe(50, 1000)));
+        app.Send(InputEventKind.PointerPressed, 295, 10);
+        app.Run.Turn();
+        app.Screen.CanPresent = false;
+        app.Send(InputEventKind.PointerMoved, 295, 20);
+        app.Screen.Answers.Enqueue(PresentResult.Later);
+        app.Free();
+        app.Screen.Sink.StateChanged(WindowState.Hidden);
+        app.Run.Turn();
+        app.Wait(30_000);
+        app.Screen.Sink.StateChanged(WindowState.None);
+        app.Screen.Sink.Exposed();
+        app.Free();
+        Assert.IsLessThan(Ms(1000), app.Statistics.InputTime.Worst);
+    }
+
+    [TestMethod]
     public void SomethingThatComesUnderAPointerAtRest_HasNoOldTime()
     {
         var (place, other) = (new State<double>(0), new State<double>(0));
