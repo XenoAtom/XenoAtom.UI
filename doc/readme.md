@@ -7,7 +7,7 @@
 | [Controls](controls.md) | A visual or a control of your own |
 | [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, lists of choices, sliders and numbers |
 | [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
-| [Lists](lists.md) | Very many items in rows: `ListView`, the selection, groups, a filter with a `SearchBox`, rows that go from one item to the next |
+| [Lists](lists.md) | Very many items in rows: `ListView`, the selection, check boxes with a `SelectionList`, groups, a filter with a `SearchBox`, rows that go from one item to the next |
 | [Trees](trees.md) | Items with others in them: `TreeView`, what is read when somebody opens an item, names that somebody writes |
 | [Data grids](grids.md) | Items in rows with a column for each value: `DataGrid`, its columns, sorting, filters, writing in a cell |
 | [Logs](logs.md) | `LogView` and `LogDocument`: lines from any thread, 100,000 each second, with a filter, a search and copy |
@@ -19,8 +19,8 @@
 | [Drag and drop](drag-and-drop.md) | What the user drags in the app, between its windows, and from other apps |
 | [Long work](long-work.md) | Work that takes long: its progress, cancel, errors, and a window that closes meanwhile |
 | [Languages](languages.md) | The words of the framework in another language, numbers and dates, the direction |
-| [Popups, menus, dialogs and hints](popups.md) | What floats above a window: popups, menus, a bar with menus, the palette with all commands, the menu of the right button, dialogs, tooltips and toasts |
-| [Around the work](around.md) | Tool bars, the places of an app, documents in tabs, the lowest line of a window, and keys as caps |
+| [Popups, menus, dialogs and hints](popups.md) | What floats above a window: popups, menus, a button with a menu, a bar with menus, the palette with all commands, the menu of the right button, dialogs, tooltips and toasts |
+| [Around the work](around.md) | Tool bars, the places of an app, documents in tabs, parts that open and close, the lowest line of a window, and keys as caps |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |
 | [Scrolling](scrolling.md) | `ScrollViewer`, which scrolls while the app works |
 | [Analyzers](analyzers.md) | The warnings of the compiler for mistakes with visuals and renderers |

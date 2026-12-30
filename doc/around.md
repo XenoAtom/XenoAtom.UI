@@ -76,6 +76,23 @@ One document is open, and the others are only names. `SelectedTab` is the open o
 - **No room:** the open tab stays the longest. A button at the end says how many are hidden, and opens a list of all tabs.
 - **The keys:** Ctrl+Tab and Ctrl+Page Down open the next tab from everywhere in the view, with Shift and Ctrl+Page Up the one before. On the tabs the arrows, Home and End open one, and Enter goes into its content.
 
+## Collapsible and Accordion
+
+```csharp
+new Plate(new Accordion(
+    new Collapsible("Restart", () => new RestartOptions(service)) { IsExpanded = true }.Summary(() => $"at most {service.Attempts} times"),
+    new Collapsible("Environment", CreateEnvironment) { Summary = "empty" }))
+```
+
+A `Collapsible` has a title that opens and closes what is below it. `Summary` says at the end of the title what is in it, so somebody need not open it to know.
+
+- **The content** is made when it opens for the first time. While it is closed it stays in memory with all that the user has done in it, but it is not in the tree: nothing in it runs, and a search by name does not find it. When the keyboard was in it, the title gets it.
+- **`Toggled`** tells when somebody has opened or closed it. When `IsExpanded` follows a function, a press does not change it, and the app does it there.
+- **An `Accordion`** has several below each other, with a line between them. When somebody opens one, the others close. What the app opens itself closes nothing. With `AllowsSeveral` they are independent.
+- **The keys:** Enter and Space open and close. In an accordion the arrows, Home and End go from title to title, and Tab also goes into the content.
+
+For a part of a page that is always open, use a [`Group`](display.md#plate-and-group).
+
 ## StatusBar
 
 ```csharp
@@ -104,4 +121,4 @@ It shows <kbd>Ctrl</kbd> <kbd>K</kbd> then <kbd>S</kbd> on Windows and Linux, an
 
 ## How they look
 
-`Skin.GetToolBar`, `GetNavigationRow`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.
+`Skin.GetToolBar`, `GetNavigationRow`, `GetCollapsible`, `GetCollapsibleHeader`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.
