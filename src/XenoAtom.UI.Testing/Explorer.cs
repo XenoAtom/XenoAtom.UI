@@ -13,7 +13,7 @@ using XenoAtom.UI.Inspection;
 namespace XenoAtom.UI.Testing;
 
 /// <summary>Uses an application as a person does who tries everything, and looks after it for what is wrong in each application.</summary>
-internal sealed class Explorer(TestApplication app, bool looksAtFocus)
+internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool looksAtFocus)
 {
     // An update that was forgotten shows only in the picture then, and this costs more than all the rest.
     private const int StepsPerCheck = 8;
@@ -116,7 +116,8 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         using var app = new TestApplication(create, options with { RecordFolder = null });
         try
         {
-            var explorer = new Explorer(app, looksAtFocus);
+            var updates = new UpdateCheck(app.Inspector);
+            var explorer = new Explorer(app, updates, looksAtFocus);
             explorer.VerifyRest();
             explorer.VerifyLayout();
             for (var i = 0; i < actions.Count && app.IsRunning; i++)
@@ -382,6 +383,11 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         if (app.FrameCount != frames)
         {
             throw new TestFailedException("The application draws again although nothing has happened.");
+        }
+
+        foreach (var window in app.Application.Windows)
+        {
+            updates.Verify(window, app.Platform.IsMoving(window));
         }
     }
 

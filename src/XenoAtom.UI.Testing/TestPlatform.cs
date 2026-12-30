@@ -21,6 +21,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     private readonly List<PlatformWindow> _windows = [];
     private readonly List<PlatformWindow> _popups = [];
     private readonly object _lock = new();
+    private readonly TestMeter.Shared _meters = new();
 
     // The window or the popup with the pointer. While a button is down there, all events go to it.
     private PlatformWindow? _pointerWindow;
@@ -40,8 +41,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     /// <summary>Gets the windows in the order in which they were created.</summary>
     public IReadOnlyList<PlatformWindow> Windows => _windows;
 
-    /// <summary>Gets how many popups have a window of their own.</summary>
-    public int PopupCount => _popups.Count;
+    /// <summary>Gets the popups that have a window of their own.</summary>
+    public IReadOnlyList<PlatformWindow> Popups => _popups;
 
     /// <summary>Gets whether the next turn has something to do. A frame that comes later is not work for now.</summary>
     public bool HasWork
@@ -339,10 +340,13 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         private WindowRequest _request = request;
         private WindowMetrics _metrics = platform.CreateMetrics(request);
         private long _shownFrame;
+        private TestMeter? _meter;
 
         public IWindowSink Sink => sink;
 
         public WindowMetrics? Metrics => _metrics;
+
+        public IFrameMeter Meter => _meter ??= new TestMeter(platform._meters, GetLastFrame);
 
         public double Scale => _metrics.Scale;
 
@@ -480,6 +484,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             _background = frame.Background;
             HasSecret = (sink as WindowView)?.Scenes.Front.HasSecret == true;
             _frameMetrics = frame.Metrics;
+            _meter?.Present(_frame, GetOptions(frame.Metrics), frame.Metrics.Pixels, frame.WantsShown);
             return PresentResult.Shown;
         }
 
@@ -501,8 +506,15 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
         public Bitmap Capture()
         {
             var metrics = _frameMetrics ?? throw new TestFailedException("There is no picture: the window has shown no frame yet.");
-            var renderOptions = new RenderOptions { Background = _background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
-            return _frame.ToBitmap(metrics.Pixels, renderOptions);
+            return _frame.ToBitmap(metrics.Pixels, GetOptions(metrics));
+        }
+
+        private RenderOptions GetOptions(in WindowMetrics metrics) => new() { Background = _background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
+
+        private PictureRecorder? GetLastFrame(out RenderOptions renderOptions, out Size32 size)
+        {
+            (renderOptions, size) = _frameMetrics is { } metrics ? (GetOptions(metrics), metrics.Pixels) : default;
+            return _frameMetrics is null ? null : _frame;
         }
 
         public void Dispose()

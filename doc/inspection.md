@@ -36,6 +36,26 @@ Window "Counter" [1]
 - **`Perform`** does one of the actions that a node offers, and says who asks. `ActionOrigin.IsFromProgram` is true for each test and each agent. A visual gets the origin in `OnAction`.
 - **`TurnEnded`** is called after each turn in which something ran, also when nothing was drawn.
 
+## Only what has changed
+
+`Semantics.Listen` tells each change of the semantic tree, so nobody has to compare snapshots. A bridge to a screen reader uses it, and a tool that waits for something:
+
+```csharp
+using var listening = inspector.Semantics.Listen(update =>
+{
+    foreach (var node in update.Nodes)
+    {
+        Console.WriteLine($"{(update.IsWhole ? "is" : "is now")} {node}");
+    }
+});
+```
+
+- **The first update** of each window is its whole tree. It comes before `Listen` returns. Later ones come at the end of a turn, and only when something has changed.
+- **An update** has the nodes that are new or another one, for each node with other nodes in it the whole list of them in their order, and the nodes that are gone. `Window.Focus` is always a node of the tree.
+- **A place is one in the node around it,** at the end of a motion. So a panel that moves is one node, and nobody hears of each step.
+- **A reader that comes back** gets the whole tree again, and so does one that has thrown an exception.
+- **It costs nothing while nobody listens.** With a reader, each visual is described once, and again when a value has changed that `Describe` has read. An app at rest does nothing.
+
 ## Pictures
 
 `Render` draws the last scene of a window again with the CPU, so it needs no display and no GPU. `RenderAsync` waits until all changes are in a scene, and makes the pixels on another thread, so it holds up no handler.
@@ -79,6 +99,7 @@ inspector.SetProperty(target, "Kind", "Primary");
 
   A function that has read nothing which can change says so: its value stays as it is for ever, and most often this is an error. A function that fails has its exception in `Error`.
 - **`Reads`** tells which values of the app the layout and the group of a visual have read. A change of one of them wakes them. The properties of the visuals themselves, such as `Width`, are not there, because all of them count anyway.
+- **`IsDefault`** and `Default` compare a property with the value in its declaration, so the ones that somebody has set are found at once. A control can state another default with `[DefaultValue(…)]`, when its constructor sets the property. Both are `null` when the declaration has no constant, such as `= new()`. The range of a number is in `Node.Range`.
 - **`SetProperty`** writes as code does. A property that follows a `State` writes to the `State`. One that follows a function refuses.
 - **`OverrideProperty`** gives also such a property another value, until `ResetProperty` gives the function back or the app binds the property again.
 - **Text** is the same in each culture. `null` is `null`, and an empty string is an empty text.
@@ -87,3 +108,5 @@ inspector.SetProperty(target, "Kind", "Primary");
 ## What a visual tells
 
 `Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual. A help text or an error that has the value in it is only `•••`. A layer that belongs to it or stands at it, such as a list of suggestions, is as secret as the visual.
+
+Read only what notifies its readers there: a bindable property, a `State`, or something that comes from them. A screen reader does not hear of a plain field that changes. [`Explore`](testing.md#explore-an-app) finds this.

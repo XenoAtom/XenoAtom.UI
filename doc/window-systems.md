@@ -24,6 +24,7 @@ Application.Current.Show(editor);
 - **Closing:** `Closing` can say no, also after an `await`. A user who tries it again meanwhile gets no second question. `RequestClose` asks as the user does, and `Close` closes without a question. When the system ends the app, nobody is asked.
 - **Place:** with a `PlacementKey` and an `AppId`, a window opens where it was closed, with its size. The app never learns the place. SDL keeps it in `windows.txt` in the folder for settings. A window whose display is gone opens on another one. With Wayland only the size comes back.
 - **Errors:** a window that cannot be created, or a frame that cannot be drawn, is an error of the app like others: `Application.Failed` gets it, or `Application.Run` throws it.
+- **Signals:** SIGTERM and SIGINT, such as Ctrl+C in a terminal, close the windows like the command of the system that ends an app, with `CloseReason.System` for `Closing`. The program goes on after `Application.Run`. A second signal ends it at once when the thread of the windows hangs. A platform of your own does this itself, as the one of SDL does.
 
 ## A question that matters
 
@@ -178,5 +179,7 @@ A change is drawn at once. While something moves, the window asks for one frame 
 | `Again` | The window has changed meanwhile. The same frame comes once more, and after a second `Again` at the next `FrameDue` |
 | `Later` | No image is free. The newest frame comes at the next `FrameDue` |
 | `Hidden` | Nobody can see the window. A frame comes after `StateChanged`, `Exposed` or `Resized` |
+
+**What a frame costs** is told by `Meter`, an `IFrameMeter`. The [log of the frames](diagnostics.md#what-a-frame-costs) turns it on for each window while somebody listens. A window of `XenoAtom.UI.Vulkan` gives the one of its `VulkanPresenter`. For your own renderer, add up all calls that one frame needs, and give the times of the GPU with the `FrameId` of their frame when they are there. Without a `Meter` these numbers are left out.
 
 A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. SDL does not have it yet.

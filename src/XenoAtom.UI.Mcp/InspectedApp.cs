@@ -235,8 +235,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 property.IsSecret,
                 Cut(property.Value, MaxValueLength),
                 Cut(property.Error, MaxTextLength),
-                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null));
-            size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin);
+                WriteOrigin(property.Origin) ?? (content.HasTextSource ? DescribeText(property.Name) : null),
+                property is { IsDefault: false, IsBound: false, CanSet: true } ? Cut(property.Default ?? "null", MaxTextLength) : null);
+            size += 150 + GetSize(info.Name) + GetSize(info.Type) + GetSize(info.Value) + GetSize(info.Error) + GetSize(info.Origin) + GetSize(info.Default);
 
             // The first page can be full before the first property. Each other one has at least one.
             if (size > MaxPageBytes && (isFirst || properties.Count > 0))
@@ -473,8 +474,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
         }
 
-        // It looks after each turn, and not from time to time.
+        // It looks when something has changed, and not from time to time. Only a panel is not in the updates, so for one it looks after each turn.
         var found = new TaskCompletionSource<WaitResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IDisposable? listening = null;
         void Look()
         {
             try
@@ -490,6 +492,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             }
         }
 
+        void Hear(SemanticUpdate update)
+        {
+            // The first update is the tree in which it was not found.
+            if (listening is not null && (query.IsGone || update.Nodes.Any(node => Matches(filter, node))))
+            {
+                Look();
+            }
+        }
+
         void End() => found.TrySetException(CreateEnded());
 
         try
@@ -500,7 +511,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                     var first = Check(inspector);
                     if (!first.IsMet)
                     {
-                        inspector.TurnEnded += Look;
+                        if (filter.NeedsVisualTree)
+                        {
+                            inspector.TurnEnded += Look;
+                        }
+                        else
+                        {
+                            listening = inspector.Semantics.Listen(Hear);
+                        }
+
                         application.Ended += End;
                     }
 
@@ -519,6 +538,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 application,
                 () =>
                 {
+                    listening?.Dispose();
                     application.TurnEnded -= Look;
                     application.Ended -= End;
                 });

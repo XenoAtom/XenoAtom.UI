@@ -46,8 +46,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
     private static readonly ThemeText s_style = new(10, LineHeight, 450, IsMono: true);
     private Segment? _segment;
 
-    // The frames around visuals. Their places are those of the window.
-    private Segment? _mark;
+    // What is drawn over visuals, one picture for the window and one for each popup with a window of its own. All places are those of the window.
+    private List<(Layer? Popup, Segment Segment)> _marks = [];
 
     // The roots of the groups that were recorded since the app was at rest: how many times, and whether since the last picture.
     private readonly Dictionary<Visual, (int Count, bool IsNew)> _redraws = [];
@@ -125,17 +125,36 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
     public override void AddTo(Scene scene)
     {
-        if (_mark is { } mark)
+        foreach (var (popup, segment) in _marks)
         {
-            scene.Add(mark, default);
+            if (popup is null)
+            {
+                scene.Add(segment, default);
+            }
         }
 
         // An app has the least at the lower right.
-        if (_segment is { } segment)
+        if (_segment is { } panel)
         {
             var (window, size) = (_window.Size, _size);
-            scene.Add(segment, new PointF64(Math.Max(0, Math.Floor(window.Width - size.Width - Distance)), Math.Max(0, Math.Floor(window.Height - size.Height - Distance))));
+            scene.Add(panel, new PointF64(Math.Max(0, Math.Floor(window.Width - size.Width - Distance)), Math.Max(0, Math.Floor(window.Height - size.Height - Distance))));
         }
+    }
+
+    public override bool HasMarksIn(Layer popup) => _marks.Exists(mark => ReferenceEquals(mark.Popup, popup));
+
+    public override bool AddTo(Scene scene, Layer popup)
+    {
+        foreach (var (owner, segment) in _marks)
+        {
+            if (ReferenceEquals(owner, popup) && popup.WindowPlace is { } place)
+            {
+                scene.Add(segment, new PointF64(-place.Left, -place.Top));
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public override void OnSceneMade()
@@ -165,8 +184,16 @@ internal sealed class StatisticsOverlay : SceneOverlay
 
             _listening.Dispose();
             _segment?.Release();
-            _mark?.Release();
-            (_segment, _mark) = (null, null);
+            Release(_marks);
+            (_segment, _marks) = (null, []);
+        }
+    }
+
+    private static void Release(List<(Layer? Popup, Segment Segment)> marks)
+    {
+        foreach (var (_, segment) in marks)
+        {
+            segment.Release();
         }
     }
 
@@ -290,7 +317,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
     private void Refresh()
     {
         var (start, allocated) = (_application.TimeProvider.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
-        var (segment, mark) = (_window.Segments.Rent(), (Segment?)null);
+        var (segment, marks) = (_window.Segments.Rent(), new List<(Layer? Popup, Segment Segment)>());
         try
         {
             var visual = default(MarkedVisual?);
@@ -304,16 +331,23 @@ internal sealed class StatisticsOverlay : SceneOverlay
                 visual = new MarkedVisual { Name = $"failed, {exception.GetType().Name}" };
             }
 
-            if (_redraws.Count > 0)
+            if (Shows(OverlayContent.Redraws))
             {
-                mark = _window.Segments.Rent();
-                DrawRedraws(mark.Recorder);
+                DrawChanges(_view, popup: null, _window.Bounds);
+                foreach (var layer in _window.Layers)
+                {
+                    if (layer is { View: { } view, WindowPlace: { } place })
+                    {
+                        DrawChanges(view, layer, place);
+                    }
+                }
+
+                DrawRedraws(GetRecorder);
             }
 
             if (visual is { HasPlace: true } marked)
             {
-                mark ??= _window.Segments.Rent();
-                DrawMark(mark.Recorder, marked, _window.Scope!.Theme);
+                DrawMark(GetRecorder(marked.Popup), marked, _window.Scope!.Theme);
             }
 
             Draw(segment.Recorder, visual);
@@ -321,21 +355,73 @@ internal sealed class StatisticsOverlay : SceneOverlay
         catch
         {
             segment.Release();
-            mark?.Release();
+            Release(marks);
             throw;
         }
 
         segment = _window.Segments.Fit(segment);
-        mark = mark is null ? null : _window.Segments.Fit(mark);
+        for (var i = 0; i < marks.Count; i++)
+        {
+            marks[i] = (marks[i].Popup, _window.Segments.Fit(marks[i].Segment));
+        }
+
 
         // The scenes that show the old picture still use it.
         _segment?.Release();
-        _mark?.Release();
-        (_segment, _mark) = (segment, mark);
+        Release(_marks);
+        (_segment, _marks) = (segment, marks);
         Version++;
         _wakes = 0;
         _window.InvalidateOverlay();
         (_ownTime, _ownBytes) = (_application.TimeProvider.GetElapsedTime(start), GC.GetAllocatedBytesForCurrentThread() - allocated);
+
+        PictureRecorder GetRecorder(Layer? popup)
+        {
+            foreach (var (owner, mark) in marks)
+            {
+                if (ReferenceEquals(owner, popup))
+                {
+                    return mark.Recorder;
+                }
+            }
+
+            var next = _window.Segments.Rent();
+            marks.Add((popup, next));
+            return next.Recorder;
+        }
+
+        // Colors what the last frame of the app has changed on the screen.
+        void DrawChanges(WindowView view, Layer? popup, RectF64 place)
+        {
+            if (FrameLog.GetLastChanges(view, out var size) is not { } area || size != view.Metrics.Pixels)
+            {
+                return;
+            }
+
+            var (scale, color) = (view.Metrics.Scale, _window.Scope!.Theme[ThemeColor.Fault].WithAlpha(.25));
+            for (var i = 0; i < area.Count; i++)
+            {
+                var pixels = Rect32.Intersect(area[i], new Rect32(Point32.Zero, size));
+                if (!pixels.IsEmpty)
+                {
+                    GetRecorder(popup).FillRect(RectF64.FromSize(place.Left + (pixels.Left / scale), place.Top + (pixels.Top / scale), pixels.Width / scale, pixels.Height / scale), color);
+                }
+            }
+        }
+    }
+
+    /// <summary>Gets the popup with a window of its own in which a visual is, or <see langword="null"/>.</summary>
+    private static Layer? GetPopup(Visual visual)
+    {
+        for (var around = visual; around is not null; around = around.Parent)
+        {
+            if (around is Layer { WindowPlace: not null } layer)
+            {
+                return layer;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Asks the visual at a place all that the panel shows of it.</summary>
@@ -354,6 +440,8 @@ internal sealed class StatisticsOverlay : SceneOverlay
         {
             Name = $"[{visual.GetNodeRef()}] {SnapshotBuilder.GetTypeName(visual)}{id}",
             HasPlace = true,
+            Popup = GetPopup(visual),
+            Surface = SnapshotBuilder.GetSurface(visual),
             Bounds = SnapshotBuilder.GetBounds(visual),
             Margin = visual.Margin,
             Padding = padding,
@@ -403,7 +491,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
     }
 
     /// <summary>Draws a frame around each group that was recorded, with how many times.</summary>
-    private void DrawRedraws(PictureRecorder recorder)
+    private void DrawRedraws(Func<Layer?, PictureRecorder> getRecorder)
     {
         var theme = _window.Scope!.Theme;
         foreach (var (root, (count, isNew)) in _redraws)
@@ -421,6 +509,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
                 continue;
             }
 
+            var recorder = getRecorder(GetPopup(root));
             var color = theme[isNew ? ThemeColor.Caution : ThemeColor.InkSoft];
             recorder.StrokeRect(bounds.Deflate(1), new Stroke(2), color);
             var text = _application.Texts.Create(count.ToString(CultureInfo.InvariantCulture), s_style);
@@ -446,7 +535,9 @@ internal sealed class StatisticsOverlay : SceneOverlay
         var bounds = visual.Bounds;
         FillBetween(bounds.Inflate(visual.LaidOutMargin), bounds, theme[ThemeColor.Caution].WithAlpha(.3));
         FillBetween(bounds, bounds.Deflate(visual.LaidOutPadding), theme[ThemeColor.Ok].WithAlpha(.3));
-        recorder.StrokeRect(bounds.Inflate(.5), new Stroke(1), theme[ThemeColor.Signal]);
+
+        // One that fills its window has no room around it.
+        recorder.StrokeRect(RectF64.Intersect(bounds.Inflate(.5), visual.Surface.Deflate(.5)), new Stroke(1), theme[ThemeColor.Signal]);
 
         void FillBetween(RectF64 outer, RectF64 inner, Color color)
         {
@@ -541,8 +632,23 @@ internal sealed class StatisticsOverlay : SceneOverlay
             if (statistics is { LateFrames: { } late, RefreshInterval: { } interval })
             {
                 var missed = statistics.MissedFrames is > 0 and { } count ? Text($" · {count} missed") : "";
-                var last = late > 0 && _log.GetLateFrames(_window, s_span) is [.., { } frame] ? $" · {(frame.Step == FrameStep.Draw ? "draw" : "present")} {Ms(frame.Step == FrameStep.Draw ? frame.DrawTime : frame.PresentTime)} ms" : "";
+                var last = late > 0 && _log.GetLateFrames(_window, s_span) is [.., { } frame] ? $" · {GetSlowest(frame)} ms" : "";
                 Add("Late", dropsFirst: false, Text($"{late} of {statistics.Frames} frames{missed}{last}"), $"{Ms(interval)} ms each");
+            }
+
+            if (statistics.GpuTime is { } gpu)
+            {
+                Add("GPU", dropsFirst: true, $"p50 {Ms(gpu.P50)}", $"p95 {Ms(gpu.P95)}", $"p99 {Ms(gpu.P99)} ms");
+            }
+
+            if (statistics.LastDrawing is { } drawing)
+            {
+                var drawn = drawing.DrawnPixels == drawing.ChangedPixels ? "" : Text($", {Percent(drawing.DrawnPixels)} drawn");
+                var made = drawing.NewGlyphs + drawing.NewShapes == 0 ? "" : $" · new: {Count(drawing.NewGlyphs, "glyph")}, {Count(drawing.NewShapes, "shape")}";
+                var layers = drawing.Layers == 0 ? "" : $" · {Count(drawing.Layers, "layer")}";
+                Add("Pixels", dropsFirst: false, $"{Percent(drawing.ChangedPixels)} changed{drawn}", $"{Count(drawing.DrawCalls, "draw call")}{layers}{made}");
+
+                string Percent(long pixels) => Text($"{pixels * 100.0 / drawing.WindowPixels:0.#} %");
             }
 
             if (statistics.LastInput is { } input)
@@ -563,6 +669,13 @@ internal sealed class StatisticsOverlay : SceneOverlay
             {
                 var collections = statistics.Collections > 0 ? Text($" · {statistics.Collections} GC in {Ms(statistics.PauseTime)} ms") : "";
                 Add("Memory", dropsFirst: false, Text($"{statistics.AllocatedByUpdates / statistics.Scenes:N0} B an update"), Text($"{statistics.AllocatedByFrames / (statistics.Frames + statistics.HiddenFrames):N0} B a frame{collections}"));
+            }
+
+            if (statistics.RendererMemory is { } memory)
+            {
+                Add("Caches", dropsFirst: false, $"{MB(memory.Shapes)} shapes", $"{MB(memory.Images)} images", $"{MB(memory.Layers)} layers");
+
+                static string MB(CacheStatistics cache) => Text($"{cache.Bytes / (1024.0 * 1024):0.0} MB");
             }
 
             if (_isAtRest)
@@ -647,6 +760,13 @@ internal sealed class StatisticsOverlay : SceneOverlay
         var ms => ms.ToString("0", CultureInfo.InvariantCulture),
     };
 
+    private static string GetSlowest(LateFrame frame) => frame.Step switch
+    {
+        FrameStep.Draw => $"draw {Ms(frame.DrawTime)}",
+        FrameStep.Gpu => $"GPU {Ms(frame.GpuTime ?? default)}",
+        _ => $"present {Ms(frame.PresentTime)}",
+    };
+
     private static string Insets(InsetsF64 insets) => insets.Left == insets.Right && insets.Top == insets.Bottom
         ? insets.Left == insets.Top ? Text($"{insets.Left:0.##}") : Text($"{insets.Left:0.##} {insets.Top:0.##}")
         : Text($"{insets.Left:0.##} {insets.Top:0.##} {insets.Right:0.##} {insets.Bottom:0.##}");
@@ -661,6 +781,10 @@ internal sealed class StatisticsOverlay : SceneOverlay
         public required string Name { get; init; }
 
         public bool HasPlace { get; init; }
+
+        public Layer? Popup { get; init; }
+
+        public RectF64 Surface { get; init; }
 
         public RectF64 Bounds { get; init; }
 

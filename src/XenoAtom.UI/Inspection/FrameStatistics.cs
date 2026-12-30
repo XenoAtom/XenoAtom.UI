@@ -8,7 +8,9 @@ namespace XenoAtom.UI.Inspection;
 /// <remarks>A window with nothing to show draws no frames, so all numbers can be 0.</remarks>
 public readonly record struct FrameStatistics
 {
-    /// <summary>Gets the number of frames that the window system has taken. A scene can have more than one.</summary>
+    /// <summary>
+    /// Gets the number of frames that the window system has taken. A scene can have more than one: something in it moves, or a popup has a window of its own, which has frames of its own.
+    /// </summary>
     public int Frames { get; init; }
 
     /// <summary>Gets the number of frames that were drawn, but could not be shown, for example because the window was minimized or has changed meanwhile.</summary>
@@ -21,7 +23,7 @@ public readonly record struct FrameStatistics
     public TimeSpan? RefreshInterval { get; init; }
 
     /// <summary>
-    /// Gets the number of frames that took longer than the display waits between two frames, or <see langword="null"/> when nobody knows it. When the display
+    /// Gets the number of frames that took longer than the display waits between two frames, on the window thread or on the GPU, or <see langword="null"/> when nobody knows it. When the display
     /// has changed meanwhile, each frame counts with the time that was right for it.
     /// </summary>
     public int? LateFrames { get; init; }
@@ -58,6 +60,27 @@ public readonly record struct FrameStatistics
 
     /// <summary>Gets the time in the window system, which draws the frame and shows it. When it waits for the display, this counts too.</summary>
     public TimeDistribution PresentTime { get; init; }
+
+    /// <summary>
+    /// Gets the time of the GPU for the frames, or <see langword="null"/> when nobody knows it: there is no GPU, or it cannot measure. It works while the window thread goes on, so it is no
+    /// part of <see cref="FrameTime"/>. It is known some frames later.
+    /// </summary>
+    public TimeDistribution? GpuTime { get; init; }
+
+    /// <summary>Gets what the renderer did for the frames of this time together, or <see langword="null"/> when the window system does not tell it.</summary>
+    public DrawStatistics? Drawings { get; init; }
+
+    /// <summary>
+    /// Gets what it did for the newest frame in which something was drawn, or <see langword="null"/> when there was none, or when the window system does not tell it. A frame in which the
+    /// overlay has another picture too is left out.
+    /// </summary>
+    public DrawStatistics? LastDrawing { get; init; }
+
+    /// <summary>Gets what the renderer did for all frames together since the start of the log.</summary>
+    public DrawStatistics AllDrawings { get; init; }
+
+    /// <summary>Gets what the renderer kept after the newest frame in which something was drawn, or <see langword="null"/> when nobody knows it.</summary>
+    public RendererMemory? RendererMemory { get; init; }
 
     /// <summary>Gets the number of scenes that the UI thread has made.</summary>
     public int Scenes { get; init; }

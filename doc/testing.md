@@ -156,7 +156,7 @@ app.RequestClose();                                       // the user closes the
 
 - **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.
 - **Allocations:** `Allocations` counts the bytes that an action creates on the managed heap, for the UI thread and the window thread together. With `TestThreads.Two`, `AllocationsByThread` tells the bytes of each. The method describes how to compile such a test, because code that is not optimized creates more. `Press` and the other actions of a screen reader cannot be counted: use the pointer, a key or `app.Run`.
-- **Work:** `CountWork` counts scenes, frames, measured visuals and recorded groups for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`.
+- **Work:** `CountWork` counts scenes, frames, measured visuals, recorded groups and drawn pixels for an action. These numbers are the same on each computer, and times are not: `Assert.AreEqual(1, app.CountWork(button.Hover).RecordedGroups)`. A renderer without a GPU draws the frames for `DrawnPixels`. While an earlier hover still fades there are more, so call `FinishMotion` first.
 - **Memory:** `app.ExpectCollected(reference)` fails when something keeps a closed window or another object.
 - **Many tests:** an app belongs to its test, so tests run at the same time. 1,000 apps with a button and a click take less than a second on an Apple M4 Pro.
 
@@ -220,7 +220,7 @@ An agent can [write such a test](agents.md) from what it has just done.
 TestApplication.Explore(() => CreateWindow(new FakeNetwork()), seed: 1, actions: 500);
 ```
 
-After the actions no exception has come, the app rests, the layout and the picture are those of a new window, and Tab has only gone to what can be seen. When something is wrong, the message has a short list of actions that still shows it, and none of them can be left out. You can write a test from it:
+After the actions no exception has come, the app rests, the layout and the picture are those of a new window, a screen reader was told of each change, and Tab has only gone to what can be seen. When something is wrong, the message has a short list of actions that still shows it, and none of them can be left out. You can write a test from it:
 
 ```text
 The application fails after 3 actions of the seed 1: Three times

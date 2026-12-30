@@ -15,6 +15,9 @@ public interface IPlatformWindow : IDisposable
     /// </summary>
     WindowMetrics? Metrics { get; }
 
+    /// <summary>Gets what tells how much work the frames are, or <see langword="null"/> when the platform does not know it. It is the same object each time.</summary>
+    IFrameMeter? Meter => null;
+
     /// <summary>Changes what the application asks for. The kind, the key, the owner and the state stay as they are, and the size of a window
     /// too, except with <see cref="WindowRequest.SizeToContent"/>. <see cref="SetSize"/> changes it.</summary>
     /// <param name="request">All that it asks for now. The platform finds out what differs.</param>

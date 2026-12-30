@@ -41,6 +41,9 @@ internal abstract class WindowSurface : IDisposable
     /// <summary>Gets whether what is behind the window is seen, or <see langword="null"/> while nobody knows it.</summary>
     public abstract bool? IsTransparent { get; }
 
+    /// <summary>Gets what tells how much work the frames are.</summary>
+    public abstract IFrameMeter Meter { get; }
+
     /// <summary>The window has lost its pixels.</summary>
     public abstract void Invalidate();
 
