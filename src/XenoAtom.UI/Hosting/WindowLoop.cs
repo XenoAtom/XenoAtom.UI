@@ -125,23 +125,25 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
     public void Remove(WindowView view) => _views.Remove(view);
 
-    /// <summary>Finds the popup that lies on top at a place, among those of one window.</summary>
+    /// <summary>Finds what is at a place in the popups of one window, the one on top first. Around what a popup shows is room for its shadow, and there the next one counts.</summary>
     /// <param name="view">The window, or a popup of it.</param>
     /// <param name="position">The place in it.</param>
-    /// <returns>The popup, and the place in it.</returns>
-    public (WindowView View, PointF64 Position)? FindPopup(WindowView view, PointF64 position)
+    /// <param name="isFinger">Whether a finger is there.</param>
+    /// <returns>The number of the visual, or 0.</returns>
+    public int HitTestPopups(WindowView view, PointF64 position, bool isFinger)
     {
         var (root, origin) = view.GetPlace();
         for (var i = _views.Count - 1; i >= 0; i--)
         {
             if (_views[i].Popup is not null && _views[i].GetPlace() is var (otherRoot, place) && ReferenceEquals(otherRoot, root)
-                && new PointF64(origin.X + position.X - place.X, origin.Y + position.Y - place.Y) is var inPopup && _views[i].IsOver(inPopup))
+                && new PointF64(origin.X + position.X - place.X, origin.Y + position.Y - place.Y) is var inPopup && _views[i].IsOver(inPopup)
+                && _views[i].Scenes.Shown.HitTest(inPopup, isFinger) is not 0 and var target)
             {
-                return (_views[i], inPopup);
+                return target;
             }
         }
 
-        return null;
+        return 0;
     }
 
     /// <summary>

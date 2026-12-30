@@ -214,11 +214,13 @@ internal sealed partial class OverflowRow : Panel
         }
 
         SetRules(items, isShown);
+        var hasBefore = false;
         for (var i = 0; i < items.Length; i++)
         {
             if (isShown[i] && !items[i].IsCollapsed)
             {
-                width += context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Constraints.MaxHeight)).Natural.Width + (width > 0 ? spacing : 0);
+                width += context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Constraints.MaxHeight)).Natural.Width + (hasBefore ? spacing : 0);
+                hasBefore = true;
             }
         }
 
@@ -364,13 +366,14 @@ internal sealed partial class OverflowRow : Panel
 
     private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing, bool ofMin = false)
     {
-        double width = 0;
+        var (width, hasBefore) = (0d, false);
         for (var i = 0; i < items.Length; i++)
         {
             if (isShown[i] && !items[i].IsCollapsed)
             {
                 var hints = context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height));
-                width += (ofMin ? hints.Min : hints.Natural).Width + (width > 0 ? spacing : 0);
+                width += (ofMin ? hints.Min : hints.Natural).Width + (hasBefore ? spacing : 0);
+                hasBefore = true;
             }
         }
 

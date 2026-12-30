@@ -394,8 +394,10 @@ public partial class Window
     }
 
     /// <summary>Closes the layers over which the user has pressed, down to one that is below the pointer.</summary>
+    /// <param name="target">What is below the pointer. What is open can give the press to another visual.</param>
+    /// <param name="position">The place in the window.</param>
     /// <returns>Whether the press is used up.</returns>
-    private bool DismissLayers(Visual? target, PointF64 position)
+    private bool DismissLayers(ref Visual? target, PointF64 position)
     {
         if (target is null)
         {
@@ -416,9 +418,10 @@ public partial class Window
             return false;
         }
 
-        if (target is Layer { Content: IHearsOutside content } && content.OnPressedOutside(position))
+        if (target is Layer { Content: IHearsOutside content } && content.OnPressedOutside(position, out var next))
         {
-            return true;
+            target = next;
+            return next is null;
         }
 
         // The one that a handler opens for the one that closes stays.
@@ -460,6 +463,9 @@ public partial class Window
 
     /// <summary>The user works with another window or with a menu of the system, so what is only open for a moment closes.</summary>
     internal void DismissLayers() => CloseLayers(static layer => layer.IsDismissedOutside);
+
+    /// <summary>The keyboard goes to a bar with menus, so what is only open for a moment closes, but not a popup with the bar in it.</summary>
+    internal void DismissLayersBeside(Visual visual) => CloseLayers(layer => layer.IsDismissedOutside && !layer.IsSelfOrAround(visual));
 
     /// <summary>
     /// Closes the layers of one kind, the inner ones first. One that a handler opens meanwhile stays: with one that opens itself again there would be no end. An

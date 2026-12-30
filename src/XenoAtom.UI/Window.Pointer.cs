@@ -113,7 +113,7 @@ public partial class Window
         var isFirst = !_press.IsDown;
         if (isFirst)
         {
-            if (DismissLayers(target, input.Position))
+            if (DismissLayers(ref target, input.Position))
             {
                 return;
             }

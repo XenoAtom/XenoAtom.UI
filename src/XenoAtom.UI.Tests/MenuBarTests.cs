@@ -347,6 +347,273 @@ public sealed class MenuBarTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PressOnAnotherName_GoesOnIntoItsMenu(bool hasWindows)
+    {
+        using var app = Show(hasWindows);
+        _box.Focus();
+        app.MovePointer(GetCenter(_edit));
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        Assert.AreEqual("File", GetOpen());
+        Press(app);
+        Assert.AreEqual("Edit", GetOpen());
+        app.Turn();
+        Drag(app, app.Find(Role.MenuItem, "Copy").Bounds.Center);
+        Release(app);
+        Assert.AreEqual("Copy for Text", string.Join(", ", _log));
+    }
+
+    [TestMethod]
+    public void Escape_EndsAHeldPress()
+    {
+        using var app = Show(hasWindows: false);
+        app.MovePointer(GetCenter(_file));
+        Press(app);
+        app.PressKey(Key.Escape);
+        Assert.IsNull(GetOpen());
+        Drag(app, GetCenter(_edit));
+        Assert.IsNull(GetOpen());
+        Release(app);
+        Assert.IsNull(GetOpen());
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PressInAMenu_GoesOnIntoTheNextOne_AndBack(bool hasWindows)
+    {
+        using var app = Show(hasWindows);
+        app.MovePointer(GetCenter(_file));
+        Press(app);
+        Release(app);
+        app.Turn();
+
+        // The next menu opens with the press, and its shadow lies over the first one.
+        app.MovePointer(app.Find(Role.MenuItem, "Recent").Bounds.Center);
+        Press(app);
+        app.Turn();
+        Drag(app, app.Find(Role.MenuItem, "Two").Bounds.Center);
+        Assert.AreEqual("Two", GetChosen(app));
+        var quit = app.Find(Role.MenuItem, "Quit").Bounds;
+        Drag(app, new PointF64(quit.Right - 2, quit.Center.Y));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual("Quit", GetChosen(app));
+        Press(app);
+        app.MovePointer(app.Find(Role.MenuItem, "Recent").Bounds.Center);
+        Press(app);
+        app.Turn();
+        Drag(app, app.Find(Role.MenuItem, "Two").Bounds.Center);
+        Release(app);
+        Assert.AreEqual("Two", _log[^1].Split(' ')[0]);
+    }
+
+    [TestMethod]
+    public void HeldButton_FindsTheFirstMenuBelowTheShadowOfTheNext()
+    {
+        using var app = Show(hasWindows: true);
+        app.MovePointer(GetCenter(_file));
+        Press(app);
+        app.Turn();
+        Drag(app, app.Find(Role.MenuItem, "Recent").Bounds.Center);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.HasCount(2, app.Window.Layers);
+        var quit = app.Find(Role.MenuItem, "Quit").Bounds;
+        Drag(app, new PointF64(quit.Right - 2, quit.Center.Y));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual("Quit", GetChosen(app));
+        Release(app);
+        Assert.HasCount(1, _log);
+    }
+
+    [TestMethod]
+    public void NarrowBar_KeepsTheKeyboard()
+    {
+        var width = new State<double>(400);
+        using var app = Show(hasWindows: false, content: new VStack(new Button("First"), new HStack(_bar).Width(() => width.Value), _box));
+        _box.Focus();
+        app.PressKey(Key.F10);
+        app.PressKey(Key.End);
+        Assert.IsTrue(_find.IsFocused);
+        width.Value = 60;
+        app.Turn();
+        Assert.AreEqual("More", app.Find(Role.MenuItem, "More").Name);
+        Assert.IsTrue(app.Find(Role.MenuItem, "More").IsFocused);
+        width.Value = 400;
+        app.Turn();
+        Assert.IsTrue(app.Window.FocusedVisual is MenuBarItem { IsMore: false }, $"{app.Window.FocusedVisual}");
+        app.PressKey(Key.Escape);
+        Assert.IsTrue(_box.IsFocused);
+
+        // The same while a menu is open.
+        app.PressKey(Key.F10);
+        app.PressKey(Key.End);
+        app.PressKey(Key.Down);
+        Assert.AreEqual("Find", GetOpen());
+        width.Value = 60;
+        app.Turn();
+        Assert.IsTrue(app.Find(Role.MenuItem, "More").IsFocused, $"{app.Window.FocusedVisual}");
+        app.PressKey(Key.Escape);
+        Assert.IsTrue(_box.IsFocused);
+    }
+
+    [TestMethod]
+    public void OnlyOneOfTwoBars_HearsOfAKey()
+    {
+        var other = new MenuBar(new MenuBarItem("Format", new MenuItem("Bold", static () => { })));
+        using var app = Show(hasWindows: false, content: new VStack(_bar, other, _box));
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        Assert.HasCount(1, app.Window.Layers);
+        app.PressKey(Key.F10);
+        Assert.IsEmpty(app.Window.Layers);
+        app.PressKey(Key.E, KeyModifiers.Alt);
+        Assert.AreEqual("Edit", GetOpen());
+        Assert.HasCount(1, app.Window.Layers);
+    }
+
+    [TestMethod]
+    public void ShortcutOfTheApplication_ComesBeforeALetter()
+    {
+        using var app = Show(hasWindows: false);
+        app.Application.Commands.Add(new Command("Fast", () => _log.Add("fast")) { Gesture = new KeyGesture(Key.F, KeyModifiers.Alt) });
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        Assert.AreEqual("fast", string.Join(", ", _log));
+        Assert.IsNull(GetOpen());
+        app.PressKey(Key.E, KeyModifiers.Alt);
+        Assert.AreEqual("Edit", GetOpen());
+    }
+
+    [TestMethod]
+    public void LetterThatIsNotLatin_ComesAsText()
+    {
+        (_file.Text, _edit.Text) = ("Файл", "Правка");
+        using var app = Show(hasWindows: false);
+        app.PressKey(Key.F10);
+
+        // The key is where a keyboard of another country has G.
+        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.G, PhysicalKey = PhysicalKey.G });
+        app.Type("п");
+        app.Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = Key.G, PhysicalKey = PhysicalKey.G });
+        Assert.IsTrue(_edit.IsOpen);
+        Assert.HasCount(1, app.Window.Layers);
+    }
+
+    [TestMethod]
+    public void NameThatIsHidden_HasNoLetter()
+    {
+        _file.IsVisible = false;
+        using var app = Show(hasWindows: false);
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        Assert.AreEqual("Find", GetOpen());
+    }
+
+    [TestMethod]
+    public void SameChosenLetters_GoFromOneToTheNext()
+    {
+        (_file.Letter, _edit.Letter, _find.Letter) = ('I', 'I', '\u00AD');
+        using var app = Show(hasWindows: false);
+        app.PressKey(Key.F10);
+        app.Type("i");
+        Assert.AreEqual("Edit", GetOpen(), "The first one has the keyboard.");
+        app.PressKey(Key.Escape);
+        app.Type("i");
+        Assert.AreEqual("File", GetOpen());
+    }
+
+    [TestMethod]
+    public void NameWithoutText_HasNoLetter()
+    {
+        (_file.Text, _file.Letter) = ("", '\u00AD');
+        using var app = Show(hasWindows: false);
+        app.PressKey(Key.E, KeyModifiers.Alt);
+        Assert.AreEqual("Edit", GetOpen());
+    }
+
+    [TestMethod]
+    public void BarThatGoesWhenItGetsTheKeyboard_OpensNothing()
+    {
+        var place = new VStack(_bar, _box);
+        var leaving = new LeavingBox(() => place.Remove(_bar));
+        place.Add(leaving);
+        using var app = Show(hasWindows: false, content: place);
+        leaving.Focus();
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        Assert.IsNull(_bar.Window);
+        Assert.IsEmpty(app.Window.Layers);
+    }
+
+    [TestMethod]
+    public void DialogThatOpensWhenAMenuCloses_StaysOnTop()
+    {
+        using var app = Show(hasWindows: false);
+        _file.Menu.Closed += (_, _) => _ = new Dialog("Really?", "It cannot be undone.").ShowAsync(_box);
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        app.PressKey(Key.Right);
+        app.Turn();
+        Assert.IsNull(GetOpen());
+        Assert.HasCount(1, app.Window.Layers);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void OpenPopup_ClosesWhenTheBarGetsTheKeyboard(bool withLetter)
+    {
+        var button = new Button("Open");
+        var popup = new Popup(new TextBox { Name = "In the popup" });
+        using var app = Show(hasWindows: false, content: new VStack(_bar, _box, button));
+        _box.Focus();
+        popup.Open(button);
+        app.Turn();
+        if (withLetter)
+        {
+            app.PressKey(Key.E, KeyModifiers.Alt);
+            Assert.AreEqual("Edit", GetOpen());
+            app.PressKey(Key.Escape);
+        }
+        else
+        {
+            app.PressKey(Key.F10);
+            Assert.IsTrue(_file.IsFocused);
+        }
+
+        Assert.IsFalse(popup.IsOpen);
+        app.PressKey(Key.Escape);
+        Assert.IsTrue(_box.IsFocused, $"{app.Window.FocusedVisual}");
+    }
+
+    [TestMethod]
+    public void RightAlt_IsAnAltToo()
+    {
+        using var app = Show(hasWindows: false);
+        Send(isDown: true);
+        Assert.IsNotNull(_file.LetterArea);
+        Send(isDown: false);
+        Assert.IsTrue(_file.IsFocused);
+
+        void Send(bool isDown)
+        {
+            app.Send(new InputEvent { Kind = isDown ? InputEventKind.KeyDown : InputEventKind.KeyUp, PhysicalKey = PhysicalKey.AltRight, Modifiers = isDown ? KeyModifiers.Alt : KeyModifiers.None });
+            app.Turn();
+        }
+    }
+
+    [TestMethod]
+    public void HeldEscape_ClosesOnlyOneMenu()
+    {
+        using var app = Show(hasWindows: false);
+        _box.Focus();
+        app.PressKey(Key.F, KeyModifiers.Alt);
+        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Escape });
+        Assert.IsNull(GetOpen());
+        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Escape, IsRepeat = true });
+        Assert.IsTrue(_file.IsFocused);
+        app.Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = Key.Escape });
+        app.PressKey(Key.Escape);
+        Assert.IsTrue(_box.IsFocused);
+    }
+
+    [TestMethod]
     public void WindowThatLosesTheKeyboard_LeavesTheBar()
     {
         using var app = Show(hasWindows: false);
@@ -419,4 +686,11 @@ public sealed class MenuBarTests
     private TestApplication Show(bool hasWindows, KeyboardStyle style = KeyboardStyle.Windows, Visual? content = null) => new(
         () => new Window("Test") { Width = 400, Height = hasWindows ? 70 : 300, Content = content ?? new VStack(_bar, _box) },
         new TestOptions { KeyboardStyle = style });
+
+    private sealed class LeavingBox(Action left) : Visual
+    {
+        protected internal override bool IsFocusable => true;
+
+        protected internal override void OnFocusLost() => left();
+    }
 }

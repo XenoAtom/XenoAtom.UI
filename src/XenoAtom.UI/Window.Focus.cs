@@ -177,7 +177,7 @@ public partial class Window
         }
 
         // It has only moved to another place.
-        if (SetFocus(lost))
+        if (SetFocus(lost) || (lost.FocusHeir is { } heir && SetFocus(heir)))
         {
             return true;
         }
