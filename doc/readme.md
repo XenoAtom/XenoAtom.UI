@@ -6,7 +6,7 @@
 | [Looks](looks.md) | Themes, skins, styles, and renderers from outside of a control |
 | [Controls](controls.md) | A visual or a control of your own |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |
-| [Text input](text.md) | Fields, the keys in them, input methods and passwords |
+| [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
 | [Popups, menus, dialogs and hints](popups.md) | What floats above a window: popups, menus, the menu of the right button, dialogs, tooltips and toasts |
 | [Motion](motion.md) | What moves, how long, and the formula behind it |
 | [Scrolling](scrolling.md) | `ScrollViewer`, which scrolls while the app works |

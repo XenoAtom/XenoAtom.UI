@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Testing;
 
@@ -24,6 +25,9 @@ public sealed class LiveTextTests
         ["in a narrow column", (Func<TextBlock, Visual>)(static text => new HStack(new Grid().Columns(Track.Auto.Max(90)).Cell(0, 0, text), new Probe(150, 10)))],
         ["on a button", (Func<TextBlock, Visual>)(static text => new Button(text))],
         ["capitals", (Func<TextBlock, Visual>)(static text => new VStack(text.Kind(TextKind.Overline)))],
+        ["one line", (Func<TextBlock, Visual>)(static text => new VStack(text.Wrapping(TextWrapping.NoWrap)) { Width = 120 })],
+        ["two lines in the middle", (Func<TextBlock, Visual>)(static text => new VStack(text.MaxLines(2).TextAlign(TextAlign.Center)) { Width = 120 })],
+        ["start and end", (Func<TextBlock, Visual>)(static text => new VStack(text.MaxLines(1).Trimming(TextTrimming.Middle)) { Width = 70 })],
         ["right to left", (Func<TextBlock, Visual>)(static text => new VStack(text) { FlowDirection = FlowDirection.RightToLeft })],
     ];
 

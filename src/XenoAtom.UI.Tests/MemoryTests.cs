@@ -32,11 +32,19 @@ public sealed class MemoryTests
             Assert.Inconclusive("The check remembers each read, which needs memory.");
         }
 
+        // What the first ones need for all does not count, such as glyphs and pools.
+        _ = Measure(create);
+        var bytes = Measure(create);
+        Assert.IsTrue(bytes <= budget, $"{name} takes {bytes} bytes, and {budget} are planned.");
+        Assert.IsTrue(bytes > budget / 2, $"{name} takes {bytes} bytes. Lower the budget of {budget}.");
+    }
+
+    private static long Measure(Func<Visual> create)
+    {
         const int Count = 500;
         var stack = new VStack();
         using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = stack });
 
-        // What the first ones need for all does not count, such as glyphs and pools.
         stack.Add(create());
         app.Turn();
         var before = GC.GetTotalMemory(forceFullCollection: true);
@@ -46,9 +54,7 @@ public sealed class MemoryTests
         }
 
         app.Turn();
-        var bytes = (GC.GetTotalMemory(forceFullCollection: true) - before) / Count;
-        Assert.IsTrue(bytes <= budget, $"{name} takes {bytes} bytes, and {budget} are planned.");
-        Assert.IsTrue(bytes > budget / 2, $"{name} takes {bytes} bytes. Lower the budget of {budget}.");
+        return (GC.GetTotalMemory(forceFullCollection: true) - before) / Count;
     }
 
     private sealed class Quiet : Visual

@@ -18,30 +18,34 @@ internal sealed class TextService : IDisposable
         return FontFace.Load(stream);
     });
 
-    private readonly TextLayoutBuilder _builder = new();
+    private readonly Builders _builders = new(FontCollection.System);
 
-    // For the texts that change all the time. It remembers no text: a cache would need memory for each new one until it is full, and hardly one comes again.
-    private readonly TextLayoutBuilder _builderOfChanges = new(cacheBudget: 0);
+    // For the fonts of themes. An app has one or two.
+    private readonly Dictionary<ThemeFonts, Builders> _buildersOfFonts = [];
     private readonly Dictionary<ThemeText, (TextStyle Style, TextLayoutOptions Options)> _styles = [];
+
+    // The numbers of the colors come from the text, so all texts share these.
+    private readonly Dictionary<(ThemeText Style, TextDecorations Decorations, int Color), TextStyle> _spanStyles = [];
+
+    /// <summary>What stands for a part that is not shown.</summary>
+    public const string Ellipsis = "\u2026";
 
     // Many texts have the same width, and one that changes in a column of its own size comes back to the same few.
     private const int MaxOptions = 256;
-    private readonly Dictionary<(ThemeText Style, double MaxWidth, bool IsAtRight), TextLayoutOptions> _options = [];
+    private readonly Dictionary<(ThemeText Style, double MaxWidth, TextRules Rules), TextLayoutOptions> _options = [];
 
     /// <summary>Gets how a text is broken into lines.</summary>
     /// <param name="style">How the text looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
-    /// <param name="isAtRight">
-    /// Whether the lines end at the same place. Otherwise they start at 0, also those of a text from right to left: the visual around decides on the side.
-    /// </param>
-    public TextLayoutOptions GetOptions(in ThemeText style, double maxWidth, bool isAtRight)
+    /// <param name="rules">The rules for the lines.</param>
+    public TextLayoutOptions GetOptions(in ThemeText style, double maxWidth, in TextRules rules)
     {
-        if (double.IsPositiveInfinity(maxWidth) && !isAtRight)
+        if (double.IsPositiveInfinity(maxWidth) && rules == default)
         {
             return GetStyle(style).Options;
         }
 
-        if (!_options.TryGetValue((style, maxWidth, isAtRight), out var options))
+        if (!_options.TryGetValue((style, maxWidth, rules), out var options))
         {
             // A window whose size changes leaves widths behind that nobody needs again.
             if (_options.Count == MaxOptions)
@@ -49,28 +53,43 @@ internal sealed class TextService : IDisposable
                 _options.Clear();
             }
 
-            options = GetStyle(style).Options with { MaxWidth = maxWidth, Alignment = isAtRight ? TextAlignment.Right : TextAlignment.Left };
-            _options.Add((style, maxWidth, isAtRight), options);
+            options = GetStyle(style).Options with
+            {
+                MaxWidth = maxWidth,
+                Alignment = rules.Side switch
+                {
+                    TextSide.Left => TextAlignment.Left,
+                    TextSide.Center => TextAlignment.Center,
+                    _ => TextAlignment.Right,
+                },
+                Wrapping = rules.Wrapping,
+                MaxLines = rules.MaxLines > 0 ? rules.MaxLines : int.MaxValue,
+                Ellipsis = rules.CanTrim ? Ellipsis : null,
+            };
+            _options.Add((style, maxWidth, rules), options);
         }
 
         return options;
     }
 
-    /// <summary>Makes the glyphs of a text that stays.</summary>
-    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight) => Build(text, style, GetOptions(style, maxWidth, isAtRight));
+    /// <summary>Makes the glyphs of a text in one line that stays.</summary>
+    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style) => Build(new TextParts(text, style), GetStyle(style).Options);
+
+    /// <summary>Gets how wide a text is in one line.</summary>
+    public double Measure(in TextParts parts) => Append(GetBuilders(parts.Style.Fonts).OfChanges, parts).Measure(GetStyle(parts.Style).Options).Width;
 
     /// <summary>Makes the glyphs of a text that stays, with options that are there already.</summary>
-    public TextLayout Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options) => Append(_builder, text, style).Build(options);
+    public TextLayout Build(in TextParts parts, TextLayoutOptions options) => Append(GetBuilders(parts.Style.Fonts).OfTexts, parts).Build(options);
 
     /// <summary>Makes the glyphs of a text that changes often, in the memory of the last ones.</summary>
-    public void Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options, ReusableTextLayout layout)
-        => Append(_builderOfChanges, text, style).Build(options, layout);
+    public void Build(in TextParts parts, TextLayoutOptions options, ReusableTextLayout layout)
+        => Append(GetBuilders(parts.Style.Fonts).OfChanges, parts).Build(options, layout);
 
     /// <summary>
     /// Makes the glyphs of a text that somebody writes, in the memory of the last ones. It is never in capitals, because the caret would stand in another text.
     /// </summary>
-    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight, ReusableTextLayout layout)
-        => _builderOfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, isAtRight), layout);
+    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, ReusableTextLayout layout)
+        => GetBuilders(style.Fonts).OfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, default), layout);
 
     /// <summary>Gets whether a layout has been made from a text.</summary>
     public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
@@ -78,22 +97,109 @@ internal sealed class TextService : IDisposable
 
     public void Dispose()
     {
-        _builder.Dispose();
-        _builderOfChanges.Dispose();
+        _builders.Dispose();
+        foreach (var builders in _buildersOfFonts.Values)
+        {
+            builders.Dispose();
+        }
     }
 
-    private TextLayoutBuilder Append(TextLayoutBuilder builder, ReadOnlySpan<char> text, in ThemeText style)
+    private Builders GetBuilders(ThemeFonts? fonts)
     {
-        builder.Clear();
-        if (!style.IsCapitals)
+        if (fonts is null)
         {
-            return builder.Append(text, GetStyle(style).Style);
+            return _builders;
         }
 
-        // The casing of .NET keeps the number of characters.
-        using var capitals = new PooledBuffer<char>(text.Length);
-        var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
-        return builder.Append(capitals.Span[..length], GetStyle(style).Style);
+        if (!_buildersOfFonts.TryGetValue(fonts, out var builders))
+        {
+            builders = new Builders(GetCollection(fonts));
+            _buildersOfFonts.Add(fonts, builders);
+        }
+
+        return builders;
+    }
+
+    private static FontCollection GetCollection(ThemeFonts fonts)
+        => fonts.Collection is { } own ? FontCollection.Combine(own, FontCollection.System) : FontCollection.System;
+
+    private TextLayoutBuilder Append(TextLayoutBuilder builder, in TextParts parts)
+    {
+        builder.Clear();
+        var (style, place, length) = (GetStyle(parts.Style).Style, 0, parts.Text.Length);
+        if (parts.Spans is { } spans)
+        {
+            for (var i = 0; i < spans.Count; i++)
+            {
+                // The text can be another one than the app had in mind, for example one that a user writes.
+                var span = spans[i];
+                var start = Math.Clamp(span.Start, place, length);
+                var end = (int)Math.Clamp((long)span.Start + span.Length, start, length);
+                if (start < end)
+                {
+                    AppendPart(builder, parts, place, start, style);
+                    AppendPart(builder, parts, start, end, GetSpanStyle(parts, span));
+                    place = end;
+                }
+            }
+        }
+
+        AppendPart(builder, parts, place, length, style);
+        return builder;
+    }
+
+    private static void AppendPart(TextLayoutBuilder builder, in TextParts parts, int start, int end, TextStyle style)
+    {
+        if (parts.Hidden is { } hidden)
+        {
+            if (start <= hidden.Start && hidden.Start < end)
+            {
+                Write(builder, parts, start, hidden.Start, style);
+                builder.Append(Ellipsis, style);
+            }
+
+            if (start < hidden.End)
+            {
+                (start, end) = end <= hidden.Start ? (start, end) : (hidden.End, Math.Max(hidden.End, end));
+            }
+        }
+
+        Write(builder, parts, start, end, style);
+
+        static void Write(TextLayoutBuilder builder, in TextParts parts, int start, int end, TextStyle style)
+        {
+            // A style without a character costs memory. Only an empty text needs one, for its height.
+            var text = parts.Text[start..end];
+            if (text.IsEmpty && !parts.Text.IsEmpty)
+            {
+                return;
+            }
+
+            if (!parts.Style.IsCapitals)
+            {
+                builder.Append(text, style);
+                return;
+            }
+
+            // The casing of .NET keeps the number of characters.
+            using var capitals = new PooledBuffer<char>(text.Length);
+            var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
+            builder.Append(capitals.Span[..length], style);
+        }
+    }
+
+    private TextStyle GetSpanStyle(in TextParts parts, in TextSpan span)
+    {
+        var style = parts.Style;
+        style = style with { Weight = span.Weight > 0 ? span.Weight : style.Weight, IsMono = style.IsMono || span.IsMono };
+        var number = parts.Colors!.GetNumber(span.Color);
+        if (!_spanStyles.TryGetValue((style, span.Decorations, number), out var found))
+        {
+            found = GetStyle(style).Style with { Color = SpanColors.FromNumber(number), Decorations = span.Decorations };
+            _spanStyles.Add((style, span.Decorations, number), found);
+        }
+
+        return found;
     }
 
     private (TextStyle Style, TextLayoutOptions Options) GetStyle(in ThemeText style)
@@ -107,9 +213,36 @@ internal sealed class TextService : IDisposable
         return found;
     }
 
-    private static TextStyle CreateStyle(in ThemeText style)
+    private TextStyle CreateStyle(in ThemeText style) => new(CreateFont(style)) { LetterSpacing = style.LetterSpacing };
+
+    private Font CreateFont(in ThemeText style)
     {
-        var options = new FontOptions { Variations = [new FontVariation("wght", style.Weight), new FontVariation("MONO", style.IsMono ? 1 : 0)] };
-        return new TextStyle(new Font(s_face.Value, style.Size, options)) { LetterSpacing = style.LetterSpacing };
+        if (style.Fonts is { } fonts && (style.IsMono ? fonts.Mono : fonts.Text) is { Length: > 0 } family
+            && GetBuilders(fonts).Fonts.TryGetFont(family, style.Size, new FontStyle((FontWeight)style.Weight), out var font))
+        {
+            // Recursive has only digits of the same width. Other fonts offer them.
+            return new Font(font.Face, font.Size, font.Options with { Features = [new FontFeature("tnum")] });
+        }
+
+        return new Font(s_face.Value, style.Size, new FontOptions { Variations = [new FontVariation("wght", style.Weight), new FontVariation("MONO", style.IsMono ? 1 : 0)] });
+    }
+
+    /// <summary>What makes glyphs with the same fonts.</summary>
+    private sealed class Builders(FontCollection fonts) : IDisposable
+    {
+        public FontCollection Fonts => fonts;
+
+        public TextLayoutBuilder OfTexts { get; } = new(fonts);
+
+        /// <summary>
+        /// For the texts that change all the time. It remembers no text: a cache would need memory for each new one until it is full, and hardly one comes again.
+        /// </summary>
+        public TextLayoutBuilder OfChanges { get; } = new(fonts, cacheBudget: 0);
+
+        public void Dispose()
+        {
+            OfTexts.Dispose();
+            OfChanges.Dispose();
+        }
     }
 }

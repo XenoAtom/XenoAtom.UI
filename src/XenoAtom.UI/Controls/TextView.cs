@@ -124,7 +124,7 @@ internal sealed partial class TextView : Visual
     }
 
     private void SetLook(ThemeSizes sizes)
-        => Editor.Look = new EditorLook(Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity, IsAtRight: false);
+        => Editor.Look = new EditorLook(Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
     private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window!.Scale);
@@ -137,13 +137,13 @@ internal sealed partial class TextView : Visual
         }
 
         var look = Editor.Look;
-        if (last?.AreFor(text, look.Style, double.PositiveInfinity, isAtRight: false) == true)
+        if (last?.AreFor(text, new TextLook(look.Style), double.PositiveInfinity) == true)
         {
             return last;
         }
 
         var lines = new TextLines(isReusable: false);
-        lines.Fill(look.Texts, text, look.Style, double.PositiveInfinity, isAtRight: false, version: 0);
+        lines.Fill(look.Texts, text, new TextLook(look.Style), double.PositiveInfinity, version: 0);
         return lines;
     }
 
@@ -157,7 +157,7 @@ internal sealed partial class TextView : Visual
 
         // The width of a line does not count the spaces at its end, and somebody who writes one wants to see it.
         var width = Math.Max(layout.Width, layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left);
-        if (width <= room || !_field.Bind.IsFocused.Peek())
+        if (width <= room || !_field.IsUsed)
         {
             // While nobody writes, the start is what tells the most.
             return isAtRight ? room - width : 0;

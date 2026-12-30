@@ -292,7 +292,7 @@ public sealed class TextEditorTests
         {
             IsMultiline = isMultiline,
             IsSecret = text is SecretText,
-            Look = new EditorLook(_app.Application.Texts, Theme.Nocturne.Sizes.GetText(TextKind.Body), double.PositiveInfinity, IsAtRight: false),
+            Look = new EditorLook(_app.Application.Texts, Theme.Nocturne.Sizes.GetText(TextKind.Body), double.PositiveInfinity),
         };
 
         public void Dispose() => _app.Dispose();

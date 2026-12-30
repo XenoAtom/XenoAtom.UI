@@ -370,7 +370,7 @@ public sealed partial class ScrollViewer : Control
             return false;
         }
 
-        if (visual.IsFocusable && visual.IsEnabled)
+        if (visual is { IsFocusable: true, IsFocusStop: true, IsEnabled: true })
         {
             return true;
         }
