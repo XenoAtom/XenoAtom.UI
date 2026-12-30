@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
-using System.Numerics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -264,6 +263,7 @@ public sealed class Application
     public Application Use(Theme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
+        Dispatcher.VerifyAccess();
         _theme = theme;
         FollowSystem &= ~(SystemLook.Mode | SystemLook.Accent);
         return this;
@@ -278,6 +278,7 @@ public sealed class Application
     {
         ArgumentNullException.ThrowIfNull(light);
         ArgumentNullException.ThrowIfNull(dark);
+        Dispatcher.VerifyAccess();
         (_lightTheme, _darkTheme) = (light, dark);
         FollowSystem = (FollowSystem | SystemLook.Mode) & ~SystemLook.Accent;
         return this;
@@ -339,7 +340,7 @@ public sealed class Application
         }
 
         // The system can say anything, and an app does not end because of it.
-        if (Follows(SystemLook.Accent) && settings.Accent is { } accent && Vector4.AllWhereAllBitsSet(Vector4.IsFinite(accent.ToLinear())))
+        if (Follows(SystemLook.Accent) && settings.Accent is { } accent && ThemeColors.IsFinite(accent))
         {
             theme = theme.WithAccent(accent);
         }
@@ -349,9 +350,9 @@ public sealed class Application
             theme = theme with { TextScale = Math.Clamp(textScale, .5, 3) };
         }
 
-        if (Follows(SystemLook.Density) && theme.Density == Density.Regular && settings.Density is { } density)
+        if (Follows(SystemLook.Density) && theme.Density == Density.Regular && settings.Density is Density.Compact or Density.Touch)
         {
-            theme = theme with { Density = density };
+            theme = theme with { Density = settings.Density.Value };
         }
 
         FadeLook(Scope.Use(theme));

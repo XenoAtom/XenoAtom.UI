@@ -17,6 +17,9 @@ internal sealed partial class TextView : Visual
     private const double Inset = 2;
     private const double CaretWidth = 1.5;
 
+    // Some users set a very large number, so that the caret stands still.
+    private static readonly TimeSpan s_longestBlink = TimeSpan.FromMinutes(1);
+
     private readonly TextField _field;
 
     public TextView(TextField field)
@@ -117,7 +120,7 @@ internal sealed partial class TextView : Visual
             var height = Math.Min(caret.Height, 16 * context.Theme.Sizes.TextScale);
             caret = RectF64.FromSize(caret.Left - (CaretWidth / 2), caret.Top + ((caret.Height - height) / 2), CaretWidth, height);
             var time = Window!.Application!.SystemSettings.CaretBlinkTime ?? TimeSpan.FromSeconds(.5);
-            if (time <= TimeSpan.Zero)
+            if (time <= TimeSpan.Zero || time > s_longestBlink)
             {
                 context.Fill(caret, ThemeColor.Accent);
                 return;

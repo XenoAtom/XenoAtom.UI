@@ -120,7 +120,10 @@ public sealed record Theme
     /// <returns>The new theme. The one with a high contrast stays as it is.</returns>
     /// <exception cref="ArgumentException">The color has a number that is not finite.</exception>
     public Theme WithAccent(Color accent)
-        => Mode == ThemeMode.HighContrast ? this : this with { Colors = Colors.WithAccent(Mode == ThemeMode.Dark, accent) };
+    {
+        ThemeColors.VerifyIsFinite(accent);
+        return Mode == ThemeMode.HighContrast ? this : this with { Colors = Colors.WithAccent(Mode == ThemeMode.Dark, accent) };
+    }
 
     /// <summary>
     /// Gets how the edges of a shape look: lights, shades and lines. The inner ones lie on the shape, and the others are behind it.

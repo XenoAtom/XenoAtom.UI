@@ -84,7 +84,7 @@ public class UIStrings
     public virtual string Close => "Close";
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
-    /// <param name="visual">The visual. One that is in no window yet has the English words.</param>
+    /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>
     /// <returns>The words.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="visual"/> is <see langword="null"/>.</exception>
     public static UIStrings Of(Visual visual)

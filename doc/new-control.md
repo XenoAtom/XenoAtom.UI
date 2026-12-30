@@ -45,7 +45,7 @@ public sealed partial class Lever : Pressable
 - **Properties** are `[Bindable]`. A type from outside, such as a list, is not copied.
 - **Who changes the value** also raises the event. A write from the app raises nothing.
 - **Parts that the app gives**, such as the content of a button, are children of the control. The renderer finds them through a property and gives them their place.
-- **`FadingStates`** has one bit for each state that fades. `Hover` has the 1 and `IsPressed` the 2.
+- **`FadingStates`** has one bit for each state that fades. `IsHovered` has the 1 and `IsPressed` the 2.
 
 ## 2. The renderer in Timbre
 

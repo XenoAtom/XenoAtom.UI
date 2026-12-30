@@ -92,7 +92,7 @@ public static class Icons
     public static global::XenoAtom.UI.IconData Check => field ??= new("M3.5 8.2 6.6 11.3 12.5 4.8");
 
     /// <summary>Gets the icon <c>checklist</c>.</summary>
-    public static global::XenoAtom.UI.IconData Checklist => field ??= new("M7.5 4.2h6M7.5 11.8h6M2.4 4.2l1.2 1.2 2.2-2.5M2.4 11.8l1.2 1.2 2.2-2.5") { IsDirectional = true };
+    public static global::XenoAtom.UI.IconData Checklist => field ??= new("M7.5 4.2h6M7.5 11.8h6M2.4 4.2l1.2 1.2 2.2-2.5M2.4 11.8l1.2 1.2 2.2-2.5");
 
     /// <summary>Gets the icon <c>chevron-down</c>.</summary>
     public static global::XenoAtom.UI.IconData ChevronDown => field ??= new("M4 6l4 4 4-4");
@@ -278,7 +278,7 @@ public static class Icons
     public static global::XenoAtom.UI.IconData List => field ??= new("M5.5 4h8M5.5 8h8M5.5 12h8M2.7 4h.01M2.7 8h.01M2.7 12h.01") { IsDirectional = true };
 
     /// <summary>Gets the icon <c>list-numbered</c>.</summary>
-    public static global::XenoAtom.UI.IconData ListNumbered => field ??= new("M7.5 4.5h6M7.5 11.5h6M2.3 3.2l1.4-.9v4.2M2.1 10c0-1.8 2.8-1.8 2.8 0 0 1.2-2.8 2.2-2.8 3.5h2.9") { IsDirectional = true };
+    public static global::XenoAtom.UI.IconData ListNumbered => field ??= new("M7.5 4.5h6M7.5 11.5h6M2.3 3.2l1.4-.9v4.2M2.1 10c0-1.8 2.8-1.8 2.8 0 0 1.2-2.8 2.2-2.8 3.5h2.9");
 
     /// <summary>Gets the icon <c>lock</c>.</summary>
     public static global::XenoAtom.UI.IconData Lock => field ??= new("M3.5 7.2h9v6.1h-9zM5.2 7.2V5.3a2.8 2.8 0 0 1 5.6 0v1.9");

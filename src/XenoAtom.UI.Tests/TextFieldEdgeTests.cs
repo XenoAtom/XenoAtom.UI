@@ -171,6 +171,19 @@ public sealed class TextFieldEdgeTests
     }
 
     [TestMethod]
+    [DataRow("ar-SA")]
+    [DataRow("sv-SE")]
+    [DataRow("en-US")]
+    public void MinusOfAnExponent_IsReadInEachCulture(string culture)
+    {
+        var box = TextBox.For<double>();
+        using var app = TextFieldTests.Start(box, new TestOptions { Culture = CultureInfo.GetCultureInfo(culture) });
+        app.PressKey(Key.Tab);
+        app.Type("-1e-5");
+        Assert.AreEqual((-1e-5, null), (box.Value, box.Error));
+    }
+
+    [TestMethod]
     public void TextAroundTheCaret_HasTheCaret_InTheMiddleOfALongCharacter()
     {
         var box = new TextBox().Text(new string('\u0301', 80));

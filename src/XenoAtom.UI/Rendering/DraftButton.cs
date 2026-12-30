@@ -16,7 +16,7 @@ public class DraftButton : ControlRenderer<Button>
     public override SizeHints Measure(Button control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        return KeyShape.Measure(control, context, KeyShape.GetSidePadding(control.Content, context.Sizes) + (control.Kind == ButtonKind.Primary ? 8 : 0), TextKind.Numeric);
+        return KeyShape.Measure(control, context, KeyShape.GetSidePadding(control.Content, context.Sizes) + (control is { Kind: ButtonKind.Primary, Content: not Icon } ? 8 : 0), TextKind.Numeric);
     }
 
     /// <inheritdoc/>
@@ -88,7 +88,10 @@ public class DraftButton : ControlRenderer<Button>
         return control switch
         {
             { IsEffectivelyEnabled: false } => ThemeColor.InkOff,
-            { Kind: ButtonKind.Primary } or { IsChecked: true } => ThemeColor.AccentInk,
+
+            // On its ground, no colored text can be read with each accent.
+            { IsPressed: true } or { IsHovered: true } or { IsChecked: true } => ThemeColor.Ink,
+            { Kind: ButtonKind.Primary } => ThemeColor.AccentInk,
             { Kind: ButtonKind.Danger } => ThemeColor.FaultInk,
             _ => ThemeColor.Ink,
         };

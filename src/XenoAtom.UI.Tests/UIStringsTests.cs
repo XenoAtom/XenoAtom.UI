@@ -46,6 +46,74 @@ public sealed class UIStringsTests
     }
 
     [TestMethod]
+    public void KeysOfAnOpenMenuAndTooltip_TakeNewWords()
+    {
+        var command = new Command("Remove", static () => { }) { Gesture = new KeyGesture(Key.Delete, KeyModifiers.Control) };
+        var button = new Button(command);
+        using var app = new TestApplication(() => new Window("Words") { Width = 300, Height = 200, Content = new VStack(button) });
+        app.Run(() => new Menu(new MenuItem(command)).Open(button));
+        app.Find<TextBlock>(static text => text.Text == "Ctrl+Del");
+        app.Application.Use(new German());
+        app.Find<TextBlock>(static text => text.Text == "Strg+Entf");
+        app.PressKey(Key.Escape);
+
+        app.MovePointer(button.Bounds.Center);
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Find<TextBlock>(static text => text.Text == "Strg+Entf");
+        app.Application.Use(UIStrings.English);
+        app.Find<TextBlock>(static text => text.Text == "Ctrl+Del");
+    }
+
+    [TestMethod]
+    public void DialogThatOpensAgain_HasTheWordsOfItsNewPlace()
+    {
+        var (german, english) = (new Plate(new Button("A")).Use(new German()), new Plate(new Button("B")));
+        var dialog = new Dialog("Save?", null, DialogButton.Save, DialogButton.Cancel);
+        using var app = new TestApplication(() => new Window("Words") { Content = new VStack(german, english) });
+        foreach (var (place, word) in new[] { (german, "Abbrechen"), (english, "Cancel"), (german, "Abbrechen") })
+        {
+            app.Run(() => _ = dialog.ShowAsync(place));
+            app.Find(Role.Button, word).Click();
+            app.FinishMotion();
+        }
+    }
+
+    [TestMethod]
+    public void MenuOfAPasswordBox_HasOneLanguage()
+    {
+        var box = new PasswordBox { Name = "Password" }.Use(new German());
+        using var app = new TestApplication(() => new Window("Words") { Width = 300, Height = 200, Content = new VStack(box) });
+        app.Run(() => box.Focus());
+        app.PressKey(Key.Menu);
+        app.Find(Role.MenuItem, "Alles auswählen");
+        app.Find<TextBlock>(static text => text.Text == "Strg+V");
+    }
+
+    [TestMethod]
+    public void Culture_ComesBack_WhenAnAppEndsOrCannotBegin()
+    {
+        var before = CultureInfo.CurrentCulture;
+        var info = new ApplicationInfo { Culture = CultureInfo.GetCultureInfo("de-DE") };
+        using (var runner = new ApplicationRunner(new ScriptedPlatform(), info, static () => new Window("Words")))
+        {
+            Assert.AreEqual("de-DE", CultureInfo.CurrentCulture.Name);
+        }
+
+        Assert.AreSame(before, CultureInfo.CurrentCulture);
+        Assert.ThrowsExactly<InvalidOperationException>(() => new ApplicationRunner(new ScriptedPlatform(), info, static () => throw new InvalidOperationException("No.")));
+        Assert.AreSame(before, CultureInfo.CurrentCulture);
+        Assert.ThrowsExactly<InvalidOperationException>(() => new TestApplication(static () => throw new InvalidOperationException("No."), new TestOptions { Culture = CultureInfo.GetCultureInfo("fr-FR") }));
+        Assert.AreSame(before, CultureInfo.CurrentCulture);
+    }
+
+    [TestMethod]
+    public void ButtonWithoutAText_IsRefused()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(static () => new DialogButton(null!));
+        Assert.ThrowsExactly<ArgumentNullException>(static () => DialogButton.OK with { Text = null! });
+    }
+
+    [TestMethod]
     public void NearestWords_Count()
     {
         var (inside, outside) = (TextBox.For<int>().Name("Inside"), TextBox.For<int>().Name("Outside"));

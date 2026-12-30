@@ -132,14 +132,13 @@ public readonly ref struct DrawContext
             return;
         }
 
-        // From a whole pixel on, so that the same icon looks the same everywhere.
+        // From a whole pixel on, so that the same icon looks the same everywhere. One that is mirrored begins at the right.
         var pixels = _visual.Window!.Scale;
-        var left = Math.Round((_offset.X + place.Left + ((place.Width - side) / 2)) * pixels) / pixels;
+        var isMirrored = icon.IsDirectional && _visual.IsRightToLeft;
+        var start = Math.Round((_offset.X + place.Left + ((place.Width + (isMirrored ? side : -side)) / 2)) * pixels) / pixels;
         var top = Math.Round((_offset.Y + place.Top + ((place.Height - side) / 2)) * pixels) / pixels;
         var scale = side / icon.Grid;
-        var transform = icon.IsDirectional && _visual.IsRightToLeft
-            ? new Matrix3x2F64(-scale, 0, 0, scale, left + side, top)
-            : new Matrix3x2F64(scale, 0, 0, scale, left, top);
+        var transform = new Matrix3x2F64(isMirrored ? -scale : scale, 0, 0, scale, start, top);
         if (icon.IsFilled)
         {
             Recorder.Fill(icon.Shape, GetColor(color), transform);

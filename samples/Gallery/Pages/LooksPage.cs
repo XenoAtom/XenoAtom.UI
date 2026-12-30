@@ -16,8 +16,8 @@ internal static class LooksPage
     public static Visual Create()
     {
         var rows = new VStack { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
-        rows.Add(Row("Another accent", "row.Use(Theme.Nocturne.WithAccent(color))", static row => row.Use(Theme.Nocturne.WithAccent(Color.FromOklch(.74, .15, 152)))));
-        rows.Add(Row("Another density", "row.Use(theme with { Density = Density.Touch })", static row => row.Use(Theme.Nocturne with { Density = Density.Touch })));
+        rows.Add(Row("Another accent", "row.Use(theme.WithAccent(color))", static row => row.Use(Application.Current.Theme.WithAccent(Color.FromOklch(.74, .15, 152)))));
+        rows.Add(Row("Another density", "row.Use(theme with { Density = Density.Touch })", static row => row.Use(Application.Current.Theme with { Density = Density.Touch })));
         rows.Add(Row("The numbers of a button", "row.Use(new ButtonStyle { Radius = 14 })", static row => row.Use(new ButtonStyle { Radius = 14 })));
         rows.Add(Row("One part of a button", "row.Use(new FlatButton())", static row => row.Use(new FlatButton())));
         rows.Add(Row("The drawing of a button", "row.Use(RailButton.Default)", static row => row.Use(RailButton.Default)));

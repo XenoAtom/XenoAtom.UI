@@ -82,10 +82,13 @@ internal sealed record GalleryOptions
         return true;
     }
 
-    // A number is a value of an enum for .NET, and none for a person.
+    // Only the names. .NET also takes numbers, and several names at once.
     private static bool TryRead<T>(string text, out T value)
         where T : struct, Enum
-        => Enum.TryParse(text, ignoreCase: true, out value) && Enum.IsDefined(value) && !char.IsAsciiDigit(text[0]);
+    {
+        value = default;
+        return Array.Exists(Enum.GetNames<T>(), name => name.Equals(text, StringComparison.OrdinalIgnoreCase)) && Enum.TryParse(text, ignoreCase: true, out value);
+    }
 
     private static bool TryReadNumber(string text, int min, int max, out int value)
         => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= min && value <= max;

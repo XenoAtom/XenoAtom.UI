@@ -67,11 +67,11 @@ An app that says nothing about its theme follows the system, also while it runs:
 | `app.Use(light, dark)` | The same, and which of the two themes counts |
 | `app.FollowSystem = SystemLook.None` | Nothing |
 
-- **Strong contrasts** mean `Theme.Marcato`, with the density, fonts and tempo of the theme of the app. Leave this on: who asks for it cannot read the app without it.
+- **Strong contrasts** mean `Theme.Marcato`, with the density, size of texts, fonts and tempo of the theme of the app. Leave this on: who asks for it cannot read the app without it.
 - **A size or a density that the app chooses** counts more than that of the system: `Theme.Nocturne with { TextScale = 1.25 }`.
 - **A part with a theme of its own** keeps it.
 - **Less motion** is not a part of the look. `app.ReducesMotion` is `null` by default, so the system decides. An app with a setting for it says `true` or `false`.
-- **Back to the system:** `app.FollowSystem = SystemLook.All`.
+- **Back to the system:** `app.FollowSystem = SystemLook.All`. After `app.Use(light, dark)` these two stay its themes, and `app.Use(Theme.Aubade, Theme.Nocturne)` brings back the usual ones.
 
 What the windows of `XenoAtom.UI.Sdl` know:
 
@@ -153,7 +153,7 @@ sealed class BadgeButton : ComposedRenderer<Button>
 
     protected override Visual Build(Button button) => new HStack(
         new TextBlock(() => button.IsHovered ? "●" : "○"),
-        Part(button, () => button.Content)).Spacing(6).Margin(8, 4);
+        Part(button, () => button.Content)) { Spacing = 6, Margin = new InsetsF64(8, 4) };
 }
 ```
 

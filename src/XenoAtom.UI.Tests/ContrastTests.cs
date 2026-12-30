@@ -93,6 +93,8 @@ public sealed partial class ContrastTests
         foreach (var value in new[] { double.NaN, double.PositiveInfinity })
         {
             Assert.ThrowsExactly<ArgumentException>(() => theme.WithAccent(Color.FromLinear(value, 0, 0)));
+            Assert.ThrowsExactly<ArgumentException>(() => theme.WithAccent(Colors.Red.WithAlpha(value)));
+            Assert.ThrowsExactly<ArgumentException>(() => Theme.Marcato.WithAccent(Color.FromLinear(0, value, 0)));
             Assert.ThrowsExactly<ArgumentException>(() => Theme.FromSeed(Colors.Red, Color.FromLinear(value, 0, 0), isDark));
         }
     }
@@ -134,7 +136,10 @@ public sealed partial class ContrastTests
 
         foreach (var ground in s_groundsOfRows)
         {
-            Assert.IsGreaterThanOrEqualTo(4.5, GetContrast(theme[ThemeColor.AccentInk], Over(theme[ThemeColor.Hover], theme[ground])), $"accent-ink on a row on {ground} in {theme.Mode} with {name}");
+            foreach (var ink in new[] { ThemeColor.AccentInk, ThemeColor.SignalInk })
+            {
+                Assert.IsGreaterThanOrEqualTo(4.5, GetContrast(theme[ink], Over(theme[ThemeColor.Hover], theme[ground])), $"{ink} on a row on {ground} in {theme.Mode} with {name}");
+            }
         }
     }
 

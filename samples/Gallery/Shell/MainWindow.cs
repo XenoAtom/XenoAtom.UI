@@ -32,7 +32,7 @@ internal static class MainWindow
         var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * GetScale());
 
         ScrollViewer? body = null;
-        var search = CreateSearch(pages, filter, page);
+        var search = CreateSearch(pages, filter, Open);
         var shelf = new Shelf(pages, look, Open);
         var toggleLook = new Command("Look", () => wantsLook.Value = !showsLook.Value) { Icon = Icons.Palette, Gesture = KeyGesture.Primary(Key.L), CheckedWhen = () => showsLook.Value };
         var find = new Command("Find a page", () => search.Focus()) { Gesture = KeyGesture.Primary(Key.F), CanExecute = () => showsList.Value };
@@ -56,7 +56,7 @@ internal static class MainWindow
         double GetScale() => look.TextSize.Value / 100d;
     }
 
-    private static TextBox CreateSearch(GalleryPage[] pages, State<string> filter, State<GalleryPage> page)
+    private static TextBox CreateSearch(GalleryPage[] pages, State<string> filter, Action<GalleryPage> open)
     {
         var search = new TextBox { Name = "Find a page", Placeholder = "Find a page", Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
 
@@ -65,7 +65,7 @@ internal static class MainWindow
         {
             if (filter.Value.Length > 0 && Array.Find(pages, other => Matches(other, filter.Value)) is { } first)
             {
-                page.Value = first;
+                open(first);
             }
         };
         return search;
