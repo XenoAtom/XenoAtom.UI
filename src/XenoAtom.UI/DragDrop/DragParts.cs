@@ -45,7 +45,14 @@ internal sealed class DragParts : DragPart
 
     public void AddTarget(DropTarget target, Visual visual)
     {
-        Targets.Add(target);
+        // Those for the rows of a list come before the one for all of it.
+        var place = Targets.Count;
+        while (place > 0 && Targets[place - 1].Order > target.Order)
+        {
+            place--;
+        }
+
+        Targets.Insert(place, target);
         AttachNow(visual);
     }
 
@@ -70,28 +77,35 @@ internal sealed class DragParts : DragPart
 /// <summary>What a visual does with one type of what is dropped.</summary>
 internal abstract class DropTarget
 {
+    /// <summary>Gets which target of a visual is asked first: the one with the lowest number.</summary>
+    public virtual int Order => 2;
+
     /// <summary>Finds what this target knows.</summary>
     /// <param name="data">What is dragged, or <see langword="null"/> when another application drags it and the system does not tell what it is.</param>
     /// <param name="content">What it knows, or <see langword="null"/> when nobody knows yet.</param>
     /// <returns>Whether the target can take it.</returns>
     public abstract bool TryFind(DragData? data, out object? content);
 
-    public abstract void Over(DropEvent e, object? content);
+    public abstract void Over(DropEvent e, DragData? data, object? content);
 
-    public abstract void Drop(DropEvent e, object content);
+    /// <summary>The user has dropped it. The effect of the event is afterwards what the source hears.</summary>
+    public abstract void Drop(DropEvent e, DragData data, object content);
 }
 
 /// <inheritdoc/>
 internal sealed class DropTarget<T>(Action<DropEvent, T?>? over, Action<DropEvent, T> drop) : DropTarget
     where T : class
 {
-    public override bool TryFind(DragData? data, out object? content)
+    public override bool TryFind(DragData? data, out object? content) => CanFind(data, out content);
+
+    /// <summary>Finds what a target for this type knows, see <see cref="DropTarget.TryFind"/>.</summary>
+    public static bool CanFind(DragData? data, out object? content)
     {
         content = data?.Find<T>();
         return content is not null || (data is null && ((object)FileList.Empty is T || (object)"" is T));
     }
 
-    public override void Over(DropEvent e, object? content) => over?.Invoke(e, (T?)content);
+    public override void Over(DropEvent e, DragData? data, object? content) => over?.Invoke(e, (T?)content);
 
-    public override void Drop(DropEvent e, object content) => drop(e, (T)content);
+    public override void Drop(DropEvent e, DragData data, object content) => drop(e, (T)content);
 }

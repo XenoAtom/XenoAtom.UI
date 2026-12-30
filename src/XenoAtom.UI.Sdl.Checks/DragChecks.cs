@@ -19,6 +19,7 @@ internal static class DragChecks
         ("drag-files", static options => TakesFromAnotherProgram(options, "files", ["/tmp/a b.txt", "/tmp/é.txt"])),
         ("drag-text", static options => TakesFromAnotherProgram(options, "text", ["First line", "Second line"])),
         ("drag-windows", DragsBetweenWindows),
+        ("drag-rows", MovesARow),
         ("window-on-top", FindsTheWindowOnTop),
     ];
 
@@ -93,6 +94,34 @@ internal static class DragChecks
             await run.Until(() => said.Exists(static text => text.StartsWith("ended", StringComparison.Ordinal)));
             CheckRun.AreEqual("ended None", said[^1]);
             CheckRun.IsTrue(!said.Exists(static text => text.StartsWith("text", StringComparison.Ordinal)));
+        });
+    }
+
+    /// <summary>A row goes to a place that can only be seen after the list has scrolled below the pointer.</summary>
+    private static void MovesARow(CheckOptions options)
+    {
+        const double Height = 24;
+        var items = new BindableList<int>(Enumerable.Range(0, 200));
+        var list = new ListView<int, int>(items, static item => item, static item => new TextBlock(() => $"Item {item.Value}")) { RowHeight = Height, Width = 200, Height = 144 }.CanMoveItems();
+        CheckRun.Start(options, () => Create("Rows", list), async (run, window) =>
+        {
+            RequireLinux(run);
+            await Place(run, window, Left);
+            var origin = list.ScrollPart.GetPositionInWindow();
+            var viewport = list.ScrollPart.Viewport;
+            var from = new PointF64(origin.X + 60, origin.Y + (2.5 * Height));
+            var edge = new PointF64(from.X, origin.Y + viewport.Bottom - 4);
+            await Drag(run, window, from, edge);
+            await run.Until(() => list.ScrollPart.Offset.Y > 20 * Height);
+            await Move(run, window, edge, new PointF64(from.X, origin.Y + (viewport.Height / 2)));
+            await run.Settle();
+            await run.ShowsItsScene(window);
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => items[2] != 2);
+            var place = items.IndexOf(2);
+            CheckRun.IsTrue(place > 20, $"{place}");
+            var seen = (place * Height) - list.ScrollPart.Offset.Y;
+            CheckRun.IsTrue(seen >= 0 && seen < viewport.Height, $"{seen}");
         });
     }
 

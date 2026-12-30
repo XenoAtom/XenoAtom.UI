@@ -11,6 +11,7 @@ namespace XenoAtom.UI;
 public sealed class DropEvent
 {
     private PointF64 _position;
+    private DropEffect _effect;
 
     internal DropEvent()
     {
@@ -33,12 +34,13 @@ public sealed class DropEvent
 
     /// <summary>
     /// Gets or sets what a drop here does. At first this is what the user wants with the keys, otherwise a move in the application, and a copy from outside. Set
-    /// <see cref="DropEffect.None"/> to take nothing: then the target around this one is asked. What is not <see cref="Allowed"/> becomes <see cref="DropEffect.None"/>.
+    /// <see cref="DropEffect.None"/> to take nothing: then the target around this one is asked. What is not <see cref="Allowed"/> becomes <see cref="DropEffect.None"/>. After the drop the
+    /// source hears of it, so a drop that has failed sets <see cref="DropEffect.None"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The value has more than one effect.</exception>
     public DropEffect Effect
     {
-        get;
+        get => _effect;
         set
         {
             if (BitOperations.PopCount((uint)value) > 1)
@@ -46,7 +48,7 @@ public sealed class DropEvent
                 throw new ArgumentException("A drop does one thing.", nameof(value));
             }
 
-            field = value & Allowed;
+            _effect = value & Allowed;
         }
     }
 
@@ -93,6 +95,9 @@ public sealed class DropEvent
             : (allowed & DropEffect.Move) != 0 ? DropEffect.Move
             : allowed & DropEffect.Link;
     }
+
+    /// <summary>The rows of a list go to another place in it. This is a move also when the source allows none to others.</summary>
+    internal void SetMove() => _effect = DropEffect.Move;
 
     /// <summary>Lets go of the visual.</summary>
     internal void End() => Target = null!;

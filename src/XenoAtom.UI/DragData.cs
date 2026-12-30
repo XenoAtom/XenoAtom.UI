@@ -10,18 +10,19 @@ public sealed class DragData
     private readonly object[] _contents;
 
     /// <summary>Initializes a new instance of the <see cref="DragData"/> class.</summary>
-    /// <param name="contents">
-    /// What is dragged, such as an item of the app or a <see cref="FileList"/>. Several say the same in different ways: a target takes the first one that it knows.
-    /// </param>
-    /// <exception cref="ArgumentException">There is none, or one of them is <see langword="null"/>.</exception>
-    public DragData(params ReadOnlySpan<object> contents)
+    /// <param name="content">What is dragged, such as an item of the app or a <see cref="FileList"/>. An array is one content.</param>
+    /// <param name="others">Others that say the same in another way: a target takes the first one that it knows.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">One of the <paramref name="others"/> is <see langword="null"/>.</exception>
+    public DragData(object content, params ReadOnlySpan<object> others)
     {
-        if (contents.IsEmpty || contents.Contains(null!))
+        ArgumentNullException.ThrowIfNull(content);
+        if (others.Contains(null!))
         {
-            throw new ArgumentException("A drag has at least one content, and none is null.", nameof(contents));
+            throw new ArgumentException("No content is null.", nameof(others));
         }
 
-        _contents = contents.ToArray();
+        _contents = [content, .. others];
     }
 
     /// <summary>Gets what a target can do with it. By default it moves or copies.</summary>
@@ -38,6 +39,12 @@ public sealed class DragData
     /// Gets what is called once at the end, after the drop: with what the target has done, or with <see cref="DropEffect.None"/> when the user has canceled or nobody has taken it.
     /// </summary>
     public Action<DropEffect>? Ended { get; init; }
+
+    /// <summary>Gets or sets which rows of a list these are, or <see langword="null"/> for something else.</summary>
+    internal object? Rows { get; set; }
+
+    /// <summary>Gets or sets the text beside the pointer when neither the app nor the contents have one.</summary>
+    internal string? DefaultText { get; set; }
 
     /// <summary>Finds what a target knows.</summary>
     /// <typeparam name="T">The type that it knows.</typeparam>

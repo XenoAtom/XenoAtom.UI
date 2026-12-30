@@ -308,7 +308,7 @@ internal sealed class DragSession : DragController
                 }
 
                 _event.Begin(visual, _position, _modifiers, _data?.Allowed ?? DropEffect.Copy, _isFromOutside, _application.KeyboardStyle);
-                targets[i].Over(_event, content);
+                targets[i].Over(_event, _data, content);
                 if (_event.Effect != DropEffect.None && ReferenceEquals(visual.Window, window))
                 {
                     (_target, _content) = (targets[i], content);
@@ -332,8 +332,8 @@ internal sealed class DragSession : DragController
     /// <summary>The user has let it go here.</summary>
     private void Drop()
     {
-        var (target, content, effect, data) = (_target, _content, _event.Effect, _data);
-        if (target is null || content is null)
+        var (target, content, data) = (_target, _content, _data);
+        if (target is null || content is null || data is null)
         {
             End(DropEffect.None);
             return;
@@ -342,19 +342,16 @@ internal sealed class DragSession : DragController
         // The picture goes first: the app can open a dialog, or work for a while.
         _data = null;
         End(DropEffect.None);
+        var effect = DropEffect.None;
         try
         {
-            target.Drop(_event, content);
-        }
-        catch
-        {
-            effect = DropEffect.None;
-            throw;
+            target.Drop(_event, data, content);
+            effect = _event.Effect;
         }
         finally
         {
             _event.End();
-            data?.Ended?.Invoke(effect);
+            data.Ended?.Invoke(effect);
         }
     }
 

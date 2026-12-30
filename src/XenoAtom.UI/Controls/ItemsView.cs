@@ -32,11 +32,14 @@ public abstract partial class ItemsView : Control, IItemList
 
     private Visual? _lastFocused;
 
-    // The row on which a press has begun with a finger. It is selected when the finger goes up, because it can scroll too. Until then no other item gets the row.
-    private ItemRow? _touched;
+    // The row whose press counts when the button goes up: a finger can scroll too, and who presses one of several selected rows can drag all of them.
+    private ItemRow? _waiting;
 
     /// <summary>Gets or sets a row that changes move with its item, also when the item has another key after them. It is -1 when the item has gone.</summary>
     private protected int FollowedRow { get; set; } = -1;
+
+    /// <summary>Gets or sets what lets the user drag the rows and drop something on them, or <see langword="null"/> when the app wants neither.</summary>
+    private protected RowDrag? RowDrag { get; set; }
 
     private protected ItemsView()
     {
@@ -215,6 +218,9 @@ public abstract partial class ItemsView : Control, IItemList
     private protected abstract int GetRow(int item);
 
     private protected abstract bool IsItemSelected(int index);
+
+    /// <summary>Gets whether more than one item is selected.</summary>
+    private protected abstract bool HasSeveralSelected { get; }
 
     /// <summary>Selects one item and no other one.</summary>
     private protected abstract void SelectOnly(int index);
@@ -486,7 +492,9 @@ public abstract partial class ItemsView : Control, IItemList
         Sync();
         var row = FindRow(e.Source);
         var index = row?.Bind.Index.Peek() ?? -1;
-        if (index < 0 || !CanUse(index))
+        var isRow = index >= 0 && CanUse(index);
+        RowDrag?.Press(isRow && e.Button == PointerButton.Left ? index : -1);
+        if (!isRow)
         {
             return;
         }
@@ -510,9 +518,9 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         e.IsHandled = true;
-        if (e.Kind == PointerKind.Touch)
+        if (e.Kind == PointerKind.Touch || (e.ClickCount == 1 && (e.Modifiers & KeyModifiers.Shift) == 0 && RowDrag is { CanDrag: true } && WouldTakeOut(index, (e.Modifiers & PrimaryKey) != 0)))
         {
-            _touched = row;
+            _waiting = row;
             return;
         }
 
@@ -522,8 +530,8 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override void OnPointerReleased(ref PointerEvent e)
     {
-        var row = _touched;
-        _touched = null;
+        var row = _waiting;
+        _waiting = null;
         if (row is null || e.Button != PointerButton.Left || !e.IsInside || e.IsDragging)
         {
             return;
@@ -538,13 +546,19 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <inheritdoc/>
-    protected internal override void OnPointerCanceled() => _touched = null;
+    protected internal override void OnPointerCanceled() => _waiting = null;
 
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
         Sync();
         var (current, modifiers) = (Bind.CurrentIndex.Peek(), e.Modifiers);
+        if (modifiers == KeyModifiers.Alt && e.Key is (Key.Up or Key.Down) && IsFocused && current >= 0 && RowDrag?.Move(e.Key == Key.Up ? -1 : 1) == true)
+        {
+            e.IsHandled = true;
+            return;
+        }
+
         if ((modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0 && FindWithKey(current, e.Key) is >= 0 and var next)
         {
             e.IsHandled = true;
@@ -611,6 +625,9 @@ public abstract partial class ItemsView : Control, IItemList
         using var untracked = Run.Untracked();
         SyncItems();
     }
+
+    /// <summary>Gets whether a press on a row would take it, or others, out of the selection.</summary>
+    private bool WouldTakeOut(int index, bool toggles) => SelectionMode != SelectionMode.None && IsSelectedNow(index) && (toggles || HasSeveralSelected);
 
     private bool IsSelectedNow(int index)
     {
@@ -703,7 +720,11 @@ public abstract partial class ItemsView : Control, IItemList
             Choose(index, isPrimary);
         }
 
-        if (!OnRowPressed(row, e) && activation is not null)
+        if (OnRowPressed(row, e))
+        {
+            RowDrag?.Press(-1);
+        }
+        else if (activation is not null)
         {
             Activate(activation);
         }

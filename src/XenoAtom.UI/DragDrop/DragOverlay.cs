@@ -135,7 +135,7 @@ internal sealed partial class DragOverlay : Visual
         }
 
         // Of a long text only the beginning says what it is.
-        return Create(data.Find<string>() is { } content ? content.Trim() is { Length: > 80 } trimmed ? trimmed[..80] : content.Trim() : "");
+        return Create(data.Find<string>() is { } content ? content.Trim() is { Length: > 80 } trimmed ? trimmed[..80] : content.Trim() : data.DefaultText ?? "");
 
         static TextBlock Create(string text) => new(text) { MaxWidth = 240, MaxLines = 1 };
     }

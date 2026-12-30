@@ -106,6 +106,11 @@ public class UIStrings
     /// <returns>The text.</returns>
     public virtual string GetFileCount(string count) => $"{count} files";
 
+    /// <summary>Gets what stands beside the pointer while the user drags rows of a list, when there is no other text for them.</summary>
+    /// <param name="count">How many, as it is written.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetItemCount(string count) => count == "1" ? "1 item" : $"{count} items";
+
     /// <summary>Gets what a window says to a tool while a <see cref="FileDialog"/> is open over it.</summary>
     public virtual string SystemDialogIsOpen => "A dialog of the system is open.";
 
