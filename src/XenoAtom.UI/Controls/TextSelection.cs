@@ -37,14 +37,7 @@ internal sealed class TextSelection
         get
         {
             var range = _range.Value;
-            var text = _owner.Shown is { } lines ? lines.Text : default;
-            return new TextRange(Clamp(range.Start, text), Clamp(range.End, text));
-
-            // The place can be in the middle of a pair now.
-            static int Clamp(int index, ReadOnlySpan<char> text)
-                => index >= text.Length ? text.Length
-                : index > 0 && char.IsLowSurrogate(text[index]) && char.IsHighSurrogate(text[index - 1]) ? index - 1
-                : index;
+            return _owner.Shown is { } lines ? new TextRange(lines.FindCharacterStart(range.Start), lines.FindCharacterStart(range.End)) : default;
         }
     }
 
