@@ -535,6 +535,20 @@ public sealed class AppInspector
         return _secrets.IsQuotedIn(text);
     }
 
+    /// <summary>
+    /// Remembers from now on each secret that leaves its window. A handler can close a dialog and quote its password after that. Who keeps messages calls this once.
+    /// </summary>
+    internal void RememberSecrets()
+    {
+        _application.Leaving += visual =>
+        {
+            if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
+            {
+                _foundSecrets++;
+            }
+        };
+    }
+
     private void FindSecrets()
     {
         if (_secrets.Find(_application))
@@ -629,6 +643,9 @@ public sealed class AppInspector
                 completion.TrySetException(exception);
             }
         }
+
+        // The turn has ended for the log already, and this work ends here.
+        _application.Changes?.EndInput();
     }
 
     private void CancelWaiting()

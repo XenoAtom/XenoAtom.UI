@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Globalization;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Mcp;
@@ -75,14 +76,21 @@ return 0;
 
 void Crash(McpEndpoint endpoint)
 {
-    if (args is ["linger"])
+    if (args is ["mute"])
+    {
+        // Only the endpoint goes away.
+        endpoint.Dispose();
+        return;
+    }
+
+    if (args is ["linger", ..])
     {
         // The system closes the pipe of a process that crashes, and the process is there for a moment longer, for example to write a dump. Its file stays.
         var path = Path.Combine(RunningApp.DefaultFolder, endpoint.App.Instance + ".json");
         var file = File.ReadAllBytes(path);
         endpoint.Dispose();
         File.WriteAllBytes(path, file);
-        Thread.Sleep(700);
+        Thread.Sleep(args is [_, var time] ? int.Parse(time, CultureInfo.InvariantCulture) : 700);
     }
 
     Console.Error.WriteLine("This app has crashed.");

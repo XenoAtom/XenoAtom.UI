@@ -89,6 +89,7 @@ if (last.LastUpdate is { } update)
 - **A popup with a window of its own** has its frames in the log of its owner. A change in it is one more frame of the same scene.
 - **From an input to its picture:** `LastInput` has the way of the last one that changed something: queue, handler, update, wait, draw, present, and `Display` where the window system tells when a frame was shown. `Gpu` is not a step of its own, because most of it is a part of `Display`. `InputTime` has the percentiles. `Kind` is `null` for a text that was typed.
 - **The slowest group** is in `SlowestGroup`, with its node and its time.
+- **The log keeps the newest 1,000 frames and scenes.** `IsCut` says that there were more in this time.
 - **Percentiles** come from single frames, and not from averages. `Worst` is the one that a person notices.
 - **Is it quiet?** `frames.GetWakes(span)` counts how often the UI thread has run, and why: input, the window system, or code such as a timer. `Quiet` is the time since then.
 - **What is there?** `AppInspector.CountTree()` counts windows, visuals, groups and runs. It visits each visual, so do not call it for each frame.

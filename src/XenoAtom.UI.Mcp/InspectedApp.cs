@@ -43,6 +43,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private static readonly TimeSpan s_maxTimeToDraw = TimeSpan.FromSeconds(20);
 
     private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_input = [];
+    private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_look = [];
 
     // Pictures need the most memory. The same reader gets one after the other.
     private readonly SemaphoreSlim _drawing = new(1);
@@ -98,12 +99,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         inspector =>
         {
             var window = FindWindow(inspector, request.Node);
+            var windowNode = inspector.GetNode(window).ToString();
             var visual = request.Place is { } place ? SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y))
                 : request is { Node: { } node, IsFocused: false } ? inspector.GetVisual(Resolve(inspector, node))
                 : window.FocusedVisual;
             if (visual is null)
             {
-                return new ProbeResult(WindowState: window.State.ToString());
+                return new ProbeResult(Window: windowNode, WindowState: window.State.ToString(), WindowCount: application.Windows.Count);
             }
 
             // The visuals under the pointer are around each other, and the inner one comes later in the tree.
@@ -122,8 +124,10 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 visual.IsEffectivelyEnabled,
                 visual.IsHovered,
                 GetText(over),
+                windowNode,
                 window.State.ToString(),
-                request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null);
+                request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null,
+                application.Windows.Count);
         },
         cancellationToken);
 
@@ -140,7 +144,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         var id = found is { } semantic ? semantic.Id : visual.Id;
-        id = id is null || id.Length > MaxTextLength || inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = AllNodes, MaxTextLength = 1 }).DuplicateIds.Contains(id) ? null : id;
+
+        // A test looks in all windows.
+        id = id is null || id.Length > MaxTextLength || inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = AllNodes, MaxTextLength = 1 }).Nodes.Count(node => node.Id == id) > 1 ? null : id;
         if (found is not { } known)
         {
             return new NodeLocator(nameof(Role.None), Name: null, id, Index: 0, Count: 0, isSecret);
@@ -162,29 +168,37 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             inspector =>
             {
                 var window = FindWindow(inspector, request.Window);
-                var snapshot = inspector.Capture(new SnapshotOptions
-                {
-                    Tree = request.IsVisual ? SnapshotTree.Visual : SnapshotTree.Semantic,
-                    Target = inspector.GetNode(window),
-                    MaxNodes = AllNodes,
-                    MaxTextLength = MaxTextLength,
-                });
-                var nodes = snapshot.Nodes.ToDictionary(static node => node.Target);
-                return new PickResult([.. request.Places.Select(place =>
-                {
-                    // A panel and the label of a button are not in the semantic tree, but what is around them is.
-                    for (var visual = SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y)); visual is not null; visual = visual.Parent)
-                    {
-                        if (nodes.TryGetValue(inspector.GetNode(visual), out var node))
-                        {
-                            return CreateInfo(node);
-                        }
-                    }
+                var found = Find(inspector, window, MaxTextLength);
 
-                    return null;
-                })]);
+                // Long texts at each place are too much for one answer, and their start says which node it is.
+                return new PickResult(found.Sum(static node => node is null ? 0 : GetSize(node)) <= MaxPageBytes ? found : Find(inspector, window, MaxTextLength / 10));
             },
             cancellationToken);
+
+        NodeInfo?[] Find(AppInspector inspector, Window window, int maxTextLength)
+        {
+            var snapshot = inspector.Capture(new SnapshotOptions
+            {
+                Tree = request.IsVisual ? SnapshotTree.Visual : SnapshotTree.Semantic,
+                Target = inspector.GetNode(window),
+                MaxNodes = AllNodes,
+                MaxTextLength = maxTextLength,
+            });
+            var nodes = snapshot.Nodes.ToDictionary(static node => node.Target);
+            return [.. request.Places.Select(place =>
+            {
+                // A panel and the label of a button are not in the semantic tree, but what is around them is.
+                for (var visual = SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y)); visual is not null; visual = visual.Parent)
+                {
+                    if (nodes.TryGetValue(inspector.GetNode(visual), out var node))
+                    {
+                        return CreateInfo(node);
+                    }
+                }
+
+                return null;
+            })];
+        }
     }
 
     public async Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
@@ -268,7 +282,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             return null;
         }
 
-        return Cut(string.Join('\n', text[(end + 1)..].Split('\n').Select(static line => line[2..])), MaxOriginLength);
+        return Cut(string.Join('\n', text[(end + 1)..].Split('\n').Select(static line => line.StartsWith("  ", StringComparison.Ordinal) ? line[2..] : line)), MaxOriginLength);
     }
 
     private static List<string>? WriteCommands(IReadOnlyList<CommandInfo>? commands)
@@ -323,12 +337,20 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     public Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default)
     {
-        if (!Enum.TryParse<SemanticActions>(request.Action, ignoreCase: true, out var action))
+        if (!EnumNames.TryParse<SemanticActions>(request.Action, out var action))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no action \"{request.Action}\". The actions are {string.Join(", ", Enum.GetNames<SemanticActions>().Skip(1))}.");
         }
 
-        return ChangeAsync(inspector => Perform(inspector, Resolve(inspector, request.Node), action, request.Value), afterChange: null, cancellationToken);
+        return ChangeAsync(
+            inspector =>
+            {
+                var target = Resolve(inspector, request.Node);
+                var isSecret = SnapshotBuilder.IsSecret(inspector.GetVisual(target)!);
+                return (Perform(inspector, target, action, request.Value), isSecret);
+            },
+            afterChange: null,
+            cancellationToken);
     }
 
     public async Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
@@ -344,7 +366,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 inspector =>
                 {
                     (window, events) = CreateInput(inspector, request);
-                    return true;
+                    return (true, window.FocusedVisual is { } focused && SnapshotBuilder.IsSecret(focused));
                 },
                 () => SendAsync(window!, events, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
@@ -369,6 +391,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 if (i > 0 && kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
                 {
                     await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
+                }
+                else if (i > 0 && kind == InputEventKind.PointerPressed && events[i - 1].Input?.Kind == InputEventKind.PointerReleased)
+                {
+                    // A person is slower than the app, so the second click goes to what the first one has opened.
+                    await FinishTurnAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 release = kind switch
@@ -531,15 +558,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 var visual = query.Node is null ? window : inspector.GetVisual(Resolve(inspector, query.Node))!;
                 var maxLines = query.MaxLines == 0 ? DefaultExplainedLines : query.MaxLines;
                 return Limit(inspector.Read(_ => ReferenceEquals(visual, window)
-                    ? ExplanationWriter.WriteWindow(inspector, window, GetSpan(), maxLines)
+                    ? ExplanationWriter.WriteWindow(inspector, window, GetSpan(window), maxLines)
                     : ExplanationWriter.WriteNode(inspector, visual, inspector.GetDetails(inspector.GetNode(visual))!, maxLines)));
             },
             cancellationToken);
 
-        TimeSpan GetSpan()
+        TimeSpan GetSpan(Window window)
         {
             var span = TimeSpan.FromSeconds(query.Seconds ?? ExplainQuery.DefaultSeconds);
-            return query.Seconds is null && application.Changes?.TimeSinceCause is { } time && time > span ? time + span : span;
+            return query.Seconds is null && application.Changes?.GetTimeSinceCause(window) is { } time && time > span ? time + span : span;
         }
 
         static Explanation Limit(List<string> lines)
@@ -564,8 +591,24 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     public async Task<Explanation> LookAsync(LookRequest request, CancellationToken cancellationToken = default)
     {
+        // The next request needs the size that this one has got, also when it only gives the other length.
+        var turn = s_look.GetValue(application, static _ => new SemaphoreSlim(1));
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ChangeLookAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            turn.Release();
+        }
+    }
+
+    private async Task<Explanation> ChangeLookAsync(LookRequest request, CancellationToken cancellationToken)
+    {
         var isQuiet = true;
-        if (request with { Node = null } != new LookRequest())
+        var hasChanged = request with { Node = null } != new LookRequest();
+        if (hasChanged)
         {
             var result = await ChangeAsync(
                 inspector =>
@@ -585,14 +628,14 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                         application.Changes?.EndInput();
                     }
 
-                    return true;
+                    return (true, false);
                 },
                 WaitForSizesAsync,
                 cancellationToken).ConfigureAwait(false);
             isQuiet = result.IsQuiet;
         }
 
-        var lines = await CallAsync(inspector => LookEditor.Get(application).Write(inspector), cancellationToken).ConfigureAwait(false);
+        var lines = await CallAsync(inspector => LookEditor.Get(application).Write(inspector, hasChanged), cancellationToken).ConfigureAwait(false);
         if (!isQuiet)
         {
             lines.Add("The app still changes or moves something. Wait with ui_wait before a picture.");
@@ -616,7 +659,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     public Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default) => CallAsync(
         inspector =>
         {
-            var lines = MessageLog.Get(application).Write(inspector);
+            var (lines, omitted) = MessageLog.Get(application).Write(inspector);
 
             // The newest ones say what is wrong now.
             var first = lines.Count;
@@ -624,7 +667,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             {
             }
 
-            return new Explanation(first == 0 ? lines : [string.Create(CultureInfo.InvariantCulture, $"… {first} older ones"), .. lines.Skip(first)]);
+            omitted += first;
+            return new Explanation(omitted == 0 ? lines : [string.Create(CultureInfo.InvariantCulture, $"… {omitted} older ones"), .. lines.Skip(first)]);
         },
         cancellationToken);
 
@@ -632,16 +676,20 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     {
         return ChangeAsync(Change, afterChange: null, cancellationToken);
 
-        bool Change(AppInspector inspector)
+        (bool IsDone, bool IsSecret) Change(AppInspector inspector)
         {
             var target = Resolve(inspector, request.Node);
-            return request.Change switch
+
+            // A label can follow the same state as a field for a password.
+            var isSecret = request.Value is not null && inspector.GetDetails(target)?.Properties.Any(property => property.Name == request.Property && property.IsSecret) == true;
+            var isDone = request.Change switch
             {
                 PropertyChange.Set => inspector.SetProperty(target, request.Property, request.Value),
                 PropertyChange.Override => inspector.OverrideProperty(target, request.Property, request.Value),
                 PropertyChange.Reset => inspector.ResetProperty(target, request.Property),
                 _ => throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no change {request.Change}."),
             };
+            return (isDone, isSecret);
         }
     }
 
@@ -740,7 +788,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         var start = GetPlace(inspector, window, request);
         var move = new InputEvent { Kind = InputEventKind.PointerMoved, Position = start, Modifiers = modifiers };
-        events.Add(move);
+
+        // A pointer that is there already does not move before a click.
+        if (request.Kind == InputKind.Hover || window.PointerPosition != start)
+        {
+            events.Add(move);
+        }
+
         switch (request.Kind)
         {
             case InputKind.Click:
@@ -781,10 +835,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 events.Add(move with { Kind = InputEventKind.PointerPressed, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
 
                 // A person does not jump, and what starts a drag waits for a small way.
-                const int Steps = 10;
-                for (var i = 1; i <= Steps; i++)
+                for (var i = 1; i <= InputRequest.DragSteps; i++)
                 {
-                    var place = new PointF64(start.X + ((toX - start.X) * i / Steps), start.Y + ((toY - start.Y) * i / Steps));
+                    var place = new PointF64(start.X + ((toX - start.X) * i / InputRequest.DragSteps), start.Y + ((toY - start.Y) * i / InputRequest.DragSteps));
                     events.Add(move with { Position = place, HeldButtons = PointerButtons.Left });
                 }
 
@@ -857,8 +910,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             return missing;
         }
 
-        // A number is no name.
-        return !char.IsAsciiDigit(text[0]) && text[0] is not ('-' or '+') && Enum.TryParse<T>(text, ignoreCase: true, out var value)
+        return EnumNames.TryParse<T>(text, out var value) || (typeof(T) == typeof(KeyModifiers) && EnumNames.TryParseFlags(text, out value))
             ? value
             : throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no {typeof(T).Name} \"{Cut(text, 100)}\". There are {string.Join(", ", Enum.GetNames<T>())}.");
     }
@@ -889,13 +941,18 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"There was no picture after {GetSeconds(s_maxTimeToDraw)} seconds. The app always changes something, or its UI thread hangs.{WriteActivity()}");
         }
-        catch (ArgumentException exception)
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, exception.Message);
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is InvalidOperationException or OperationCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw CreateEnded();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The picture is too large, or the code of the application that draws has failed. When the application has ended, this call says so.
+            throw await CallAsync(
+                inspector => exception is ArgumentException && !inspector.QuotesSecret(exception.Message)
+                    ? new JsonRpcException(InspectedAppErrors.Refused, exception.Message)
+                    : CreateFailed(inspector, exception),
+                cancellationToken).ConfigureAwait(false);
         }
 
         return result.Status switch
@@ -954,10 +1011,10 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     }
 
     /// <summary>Changes something, waits until the application is at rest, and compares the trees.</summary>
-    /// <param name="change">Runs on the UI thread, and returns whether it was done.</param>
+    /// <param name="change">Runs on the UI thread, and returns whether it was done, and whether it was about a secret.</param>
     /// <param name="afterChange">What follows outside of the UI thread and returns whether it was done, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Ends the call.</param>
-    private async Task<ActResult> ChangeAsync(Func<AppInspector, bool> change, Func<Task<bool>>? afterChange, CancellationToken cancellationToken)
+    private async Task<ActResult> ChangeAsync(Func<AppInspector, (bool IsDone, bool IsSecret)> change, Func<Task<bool>>? afterChange, CancellationToken cancellationToken)
     {
         if (options.IsReadOnly)
         {
@@ -967,15 +1024,22 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var turns = new TurnCounter();
         var isDone = false;
         var scene = "";
+        var isSecret = false;
         var messages = 0L;
+
+        // The focus can go on to a secret while keys are on their way.
+        ChangeRecorder? recorder = null;
+        var secretInputs = 0L;
         try
         {
-            (isDone, var before) = await CallAsync(
+            ((isDone, isSecret), var before) = await CallAsync(
                 inspector =>
                 {
                     var before = CaptureAll(inspector);
                     inspector.TurnEnded += turns.OnTurnEnded;
                     messages = MessageLog.Get(application).Total;
+                    recorder = application.Changes;
+                    secretInputs = recorder?.SecretInputs ?? 0;
                     return (change(inspector), before);
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -998,17 +1062,17 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 }
             }
 
-            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, HasMessages: hasMessages);
+            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, IsAboutSecret(), HasMessages: hasMessages);
         }
         catch (JsonRpcException exception) when (isDone)
         {
             // Nothing may say now that it was not done.
             return exception.Code switch
             {
-                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0, HasEnded: true),
+                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0, IsAboutSecret(), HasEnded: true),
                 InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown
                     => throw new JsonRpcException(InspectedAppErrors.Unknown, $"It was done, but then the UI thread of the app did not answer any more: a handler works or hangs.{WriteActivity()}"),
-                _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
+                _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0, IsAboutSecret()),
             };
         }
         catch (TimeoutException)
@@ -1019,6 +1083,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             StopListening(turns.OnTurnEnded);
         }
+
+        bool IsAboutSecret() => isSecret || recorder is null || recorder.SecretInputs != secretInputs;
     }
 
     // A call that was cancelled can still be about to add it on the UI thread, so it is taken out there, after the call.
@@ -1044,6 +1110,28 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         while (Environment.TickCount64 < end);
         return false;
+    }
+
+    /// <summary>Waits for the end of a turn, when the scenes have all that was sent before.</summary>
+    private async Task FinishTurnAsync(CancellationToken cancellationToken)
+    {
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await CallAsync(
+            _ =>
+            {
+                application.SceneIsReady += End;
+                application.Ended += End;
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+        await ending.Task.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+
+        void End()
+        {
+            application.SceneIsReady -= End;
+            application.Ended -= End;
+            ending.TrySetResult();
+        }
     }
 
     /// <summary>Gets whether something moves by itself. A window thread that does not answer moves nothing.</summary>

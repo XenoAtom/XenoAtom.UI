@@ -44,9 +44,42 @@ public sealed class FadePictureTests
         using var app = Show(buttons);
         var pool = app.Window.Segments;
         PressAll(app, buttons, TimeSpan.FromMilliseconds(300));
-        Assert.IsLessThan(1100 * Kilobyte, pool.UsedSize + pool.FreeSize);
+        Assert.IsLessThan(500 * Kilobyte, pool.UsedSize + pool.FreeSize);
         PressAll(app, buttons, TimeSpan.FromMilliseconds(300));
-        Assert.IsLessThan(1100 * Kilobyte, pool.UsedSize + pool.FreeSize);
+        Assert.IsLessThan(500 * Kilobyte, pool.UsedSize + pool.FreeSize);
+    }
+
+    [TestMethod]
+    public void PicturesWithoutAChange_AreSharedWithTheLastScene()
+    {
+        var buttons = CreateButtons(200);
+        using var app = Show(buttons);
+        for (var i = 100; i < 110; i++)
+        {
+            var before = GetPictures(app);
+            app.MovePointer(GetMiddle(buttons[i]));
+            app.FinishMotion();
+            var after = GetPictures(app);
+            Assert.IsGreaterThanOrEqualTo(3, after.Intersect(before).Count(), $"{i}: {before.Length} pictures, then {after.Length}. A cut comes after each 32 visuals.");
+        }
+
+        // Another place in the group is no change of the picture before it.
+        var last = GetPictures(app);
+        buttons[199].Content = new TextBlock("Other");
+        app.Turn();
+        Assert.IsTrue(last.Contains(GetPictures(app)[0]));
+
+        static Segment[] GetPictures(TestApplication app)
+        {
+            var nodes = app.Window.View!.Scenes.Front.Nodes;
+            var pictures = new Segment[nodes.Length];
+            for (var i = 0; i < pictures.Length; i++)
+            {
+                pictures[i] = nodes[i].Segment;
+            }
+
+            return pictures;
+        }
     }
 
     [TestMethod]

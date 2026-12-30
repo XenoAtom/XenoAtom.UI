@@ -49,6 +49,9 @@ public readonly record struct FrameStatistics
     /// <summary>Gets how long they have stopped all threads together.</summary>
     public TimeSpan PauseTime { get; init; }
 
+    /// <summary>Gets whether more has happened in this time than the log keeps. The newest 1,000 frames and scenes count then, and the older ones are missing.</summary>
+    public bool IsCut { get; init; }
+
     /// <summary>Gets the time of the frames on the window thread: <see cref="DrawTime"/> and <see cref="PresentTime"/> together.</summary>
     public TimeDistribution FrameTime { get; init; }
 

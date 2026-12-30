@@ -24,7 +24,14 @@ internal sealed class SegmentPool
     private const int MaxWaste = 2;
     private const long MinFreeSize = 64 * 1024;
 
+    // A state cuts a picture into up to five, so the next one that is the same can be some places further.
+    private const int MaxSkipped = 8;
+
     private readonly UnsafeList<Segment>[] _free = new UnsafeList<Segment>[ClassCount];
+
+    // What the group that is recorded had before, and the first one of it that can come next.
+    private UnsafeList<Segment> _last = new();
+    private int _nextLast;
 
     public SegmentPool()
     {
@@ -61,6 +68,50 @@ internal sealed class SegmentPool
         SetRoom(fitting, used);
         segment.Release();
         return fitting;
+    }
+
+    /// <summary>Keeps a segment that a group had until <see cref="EndGroup"/>, so that <see cref="Share"/> finds it.</summary>
+    public void AddLast(Segment segment)
+    {
+        segment.AddUse();
+        _last.Add(segment);
+    }
+
+    /// <summary>
+    /// Finds the last picture that is the same as a finished one. When one visual of a group changes, most pictures of the group stay the same, and each scene that
+    /// is still in use would keep a copy of them.
+    /// </summary>
+    /// <param name="segment">The segment, which nobody else has yet. It is released when it is not needed.</param>
+    /// <returns>The segment with the picture. When there is no other one, it fits like one of <see cref="Fit"/>.</returns>
+    public Segment Share(Segment segment)
+    {
+        var end = Math.Min(_last.Count, _nextLast + MaxSkipped);
+        for (var i = _nextLast; i < end; i++)
+        {
+            var last = _last[i];
+            if (last.HasSameContent(segment))
+            {
+                _nextLast = i + 1;
+                last.AddUse();
+                SetRoom(segment, segment.RecordedBytes);
+                segment.Release();
+                return last;
+            }
+        }
+
+        return Fit(segment);
+    }
+
+    /// <summary>The group is recorded.</summary>
+    public void EndGroup()
+    {
+        foreach (var segment in _last.AsSpan())
+        {
+            segment.Release();
+        }
+
+        _last.Clear();
+        _nextLast = 0;
     }
 
     /// <summary>Takes back an empty segment.</summary>

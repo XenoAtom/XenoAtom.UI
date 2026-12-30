@@ -419,7 +419,7 @@ public sealed partial class FrameLog
             // The frames first: each scene that they name is then among the scenes, unless it is too old.
             var now = owner.Clock.GetTimestamp();
             var allFrames = _frames.CopyTo(frameBuffer.Span, out var hasLostFrames);
-            var allScenes = _scenes.CopyTo(sceneBuffer.Span, out _);
+            var allScenes = _scenes.CopyTo(sceneBuffer.Span, out var hasLostScenes);
             var frames = allFrames[GetStart(allFrames, static (in FrameEntry entry) => entry.End, now, span)..];
             var scenes = allScenes[GetStart(allScenes, static (in SceneEntry entry) => entry.End, now, span)..];
 
@@ -482,6 +482,7 @@ public sealed partial class FrameLog
 
             return new FrameStatistics
             {
+                IsCut = (hasLostFrames && frames.Length == allFrames.Length) || (hasLostScenes && scenes.Length == allScenes.Length),
                 MissedFrames = interval > TimeSpan.Zero ? CountMissed(frames, shownFrames) : null,
                 GpuTime = gpuCount > 0 ? gpuDistribution : null,
                 Drawings = drawings,

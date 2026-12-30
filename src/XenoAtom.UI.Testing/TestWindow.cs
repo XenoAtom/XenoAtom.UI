@@ -39,6 +39,11 @@ public sealed class TestWindow : TestScope
 
     internal override string? Description => _title is null ? "the only window" : $"Window \"{_title}\"";
 
+    /// <summary>Moves the pointer to a place in the window.</summary>
+    /// <param name="position">The place, in units of the window.</param>
+    /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
+    public void MovePointer(PointF64 position) => _driver.MovePointer(GetTarget(), position);
+
     /// <summary>Changes the size, as a user does.</summary>
     /// <param name="size">The new size.</param>
     /// <exception cref="ArgumentOutOfRangeException">A length is not a positive number.</exception>
