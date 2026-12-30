@@ -15,7 +15,12 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
 
     public override void MoveOnScreen(int x, int y) => Execute("xdotool", "mousemove", Text(x), Text(y));
 
-    public override void Press(PointerButton button) => Execute("xdotool", "mousedown", GetButton(button));
+    public override void Press(PointerButton button)
+    {
+        // SDL takes a press within 10 ms after the window has got the keyboard for the one that has activated it, and drops it. No person is so quick.
+        Thread.Sleep(20);
+        Execute("xdotool", "mousedown", GetButton(button));
+    }
 
     public override void Release(PointerButton button) => Execute("xdotool", "mouseup", GetButton(button));
 
