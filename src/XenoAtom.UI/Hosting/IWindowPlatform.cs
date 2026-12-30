@@ -30,6 +30,14 @@ public interface IWindowPlatform : IDisposable
     /// </summary>
     AppIdentity? Identity => null;
 
+    /// <summary>
+    /// Connects the windows with the screen readers of the system. It is called at most once, before <see cref="Start"/>. An application uses a method of the
+    /// package with the bridge, such as <c>WithScreenReaders</c>.
+    /// </summary>
+    /// <param name="bridge">The bridge.</param>
+    /// <exception cref="NotSupportedException">This window system cannot do it.</exception>
+    void UseScreenReaders(IScreenReaderBridge bridge) => throw new NotSupportedException($"{GetType().Name} does not connect its windows with screen readers.");
+
     /// <summary>Starts the window system on the window thread. It is called once, before the first window and before the application runs.</summary>
     /// <param name="sink">What the platform tells about the application. It can be called from here on.</param>
     void Start(IPlatformSink sink);

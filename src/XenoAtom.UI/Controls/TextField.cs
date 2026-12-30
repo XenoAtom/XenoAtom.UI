@@ -156,6 +156,17 @@ public abstract partial class TextField : Control
         _view.Update();
     }
 
+    /// <summary>Selects what a screen reader asks for.</summary>
+    internal void Select(SemanticSelection selection)
+    {
+        CancelComposition();
+        BeginEdit();
+        var start = Editor.FindCharacterStart(Math.Clamp(selection.Start, 0, Editor.Text.Length));
+        var end = Editor.FindCharacterStart((int)Math.Clamp((long)selection.Start + selection.Length, start, Editor.Text.Length));
+        Editor.Select(selection.IsBackward ? end : start, new TextPosition(selection.IsBackward ? start : end));
+        _view.Update();
+    }
+
     /// <summary>Deletes the text, as an act of the user. It can be undone.</summary>
     internal bool ClearByUser()
     {
@@ -197,7 +208,7 @@ public abstract partial class TextField : Control
         semantics.Value = Editor.Text.ToString();
         if (IsFocused)
         {
-            semantics.Selection = new SemanticSelection(Editor.Selection.Start, Editor.Selection.Length);
+            semantics.Selection = new SemanticSelection(Editor.Selection.Start, Editor.Selection.Length) { IsBackward = Editor.Selection.Caret.Index < Editor.Selection.Anchor };
         }
     }
 

@@ -85,6 +85,9 @@ public sealed record TestOptions
     /// <summary>Gets what the user has chosen for all applications, before this one starts. <see cref="TestApplication.System"/> changes it later.</summary>
     public SystemSettings SystemSettings { get; init; }
 
+    /// <summary>Gets what connects each window with a screen reader, to test this library, or <see langword="null"/>.</summary>
+    internal IScreenReaderBridge? ScreenReaders { get; init; }
+
     /// <summary>Gets what runs for each frame on the window thread, to test this library.</summary>
     internal Action? Presenting { get; init; }
 

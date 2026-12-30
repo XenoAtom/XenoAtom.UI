@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using XenoAtom.UI.Accessibility;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -40,6 +41,9 @@ public sealed class SemanticUpdate
 
     /// <summary>Gets the nodes that are gone. What was in one of them is here too.</summary>
     public ImmutableArray<NodeRef> Removed { get; internal init; } = [];
+
+    /// <summary>Gets what a screen reader has to say, in the order in which the application has asked for it.</summary>
+    public ImmutableArray<SemanticAnnouncement> Announcements { get; internal set; } = [];
 
     /// <summary>Creates the last update of a window.</summary>
     /// <param name="window">The window as the reader knows it.</param>

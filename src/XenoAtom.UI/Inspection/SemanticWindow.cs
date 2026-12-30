@@ -20,6 +20,7 @@ internal sealed class SemanticWindow(SemanticUpdates updates, Window window)
     private Tree _tree = new();
     private Tree _next = new();
     private SnapshotWindow _state;
+    private ImmutableArray<SemanticAnnouncement> _announcements = [];
     private int _version;
     private bool _isInvalid = true;
 
@@ -32,6 +33,13 @@ internal sealed class SemanticWindow(SemanticUpdates updates, Window window)
     public void Invalidate()
     {
         _isInvalid = true;
+        updates.OnInvalidated();
+    }
+
+    /// <summary>The next update has something to say.</summary>
+    public void Announce(in SemanticAnnouncement announcement)
+    {
+        _announcements = _announcements.Add(announcement);
         updates.OnInvalidated();
     }
 
@@ -66,8 +74,20 @@ internal sealed class SemanticWindow(SemanticUpdates updates, Window window)
     }
 
     /// <summary>Brings the tree up to date.</summary>
-    /// <returns>What has changed, or <see langword="null"/>.</returns>
+    /// <returns>What has changed and what is to say, or <see langword="null"/>.</returns>
     public SemanticUpdate? Update()
+    {
+        var update = UpdateTree();
+        if (!_announcements.IsEmpty)
+        {
+            (update ??= new SemanticUpdate(_state)).Announcements = _announcements;
+            _announcements = [];
+        }
+
+        return update;
+    }
+
+    private SemanticUpdate? UpdateTree()
     {
         if (!HasOtherLayers() && !_isInvalid)
         {
