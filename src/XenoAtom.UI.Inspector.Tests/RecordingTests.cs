@@ -314,6 +314,7 @@ public class RecordingTests
         using var app = new WatchedApp("Shop", Shop.Create);
         using var bench = new InspectorBench(new SizeF64(width, 640), isDark ? Theme.Nocturne : Theme.Aubade, app);
         app.Do(static test => test.Find("save").Click());
+        bench.WaitUntil(() => bench.HasRow("TextBlock #price 39"));
         bench.App.PressKey(Key.S, KeyModifiers.Control);
         bench.WaitUntil(() => bench.App.Exists(Role.Dialog));
         bench.App.Find(Role.CheckBox, static node => node.Name!.StartsWith("Values", StringComparison.Ordinal)).Click();
