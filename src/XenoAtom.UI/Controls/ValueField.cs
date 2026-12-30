@@ -131,6 +131,8 @@ public abstract partial class ValueField<T> : TextField
     /// <inheritdoc/>
     private protected override void FinishText()
     {
+        // What was finished is a step of its own for Undo, also while a key is still down.
+        _stepsBefore = null;
         using var untracked = Run.Untracked();
         if (!IsValid)
         {
