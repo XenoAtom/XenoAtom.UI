@@ -10,6 +10,9 @@ namespace XenoAtom.UI;
 
 public partial class Window
 {
+    // The first number of the groups around a layer, among the parts of it.
+    private const int AroundPart = -4;
+
     // In the order in which they are drawn: the last one is on top.
     private readonly List<Layer> _layers = [];
 
@@ -74,19 +77,22 @@ public partial class Window
         {
             if (layer.WindowPlace is not null)
             {
+                // What moves in it has its place in the other window.
                 Motions.LookAt(layer);
-                AddPopupTo(scene, layer, layer.Frame.GetPositionInWindow(), cover);
+                scene.BeginGroup(new SceneGroup { Number = layer.Number, Part = AroundPart, Opacity = 1, Offset = layer.Frame.GetPositionInWindow() });
+                AddPopupTo(scene, layer, cover);
+                scene.EndGroup();
             }
         }
     }
 
     /// <summary>Adds the content of a layer that has a window of its own.</summary>
-    internal void AddPopupTo(Scene scene, Layer layer, PointF64 offset, SecretCover? cover)
+    internal void AddPopupTo(Scene scene, Layer layer, SecretCover? cover)
     {
         if (layer.Frame.Group is { } group)
         {
             LeavingPicture.HandBack(Motions, Motions.Leaving);
-            AddTo(scene, group, layer, offset, cover);
+            AddTo(scene, group, layer, default, cover);
             LeavingPicture.AddTo(scene, Motions.Leaving);
         }
     }
@@ -123,14 +129,13 @@ public partial class Window
     /// <returns>The number of groups that have begun.</returns>
     private static int BeginFollowing(Scene scene, Layer layer)
     {
-        const int part = -4;
         var count = 0;
         Visual? visual = null;
         while (layer.NextScroller(ref visual) is { } scroller)
         {
             ref readonly var scroll = ref scroller.Scroll;
             var shift = scroller.GetShift(scroll.Target);
-            var group = new SceneGroup { Number = layer.Number, Part = part - count, Opacity = 1, Offset = new PointF64(-shift.Width, -shift.Height), Scroll = scene.FindScroll(scroll.Number) };
+            var group = new SceneGroup { Number = layer.Number, Part = AroundPart - count, Opacity = 1, Offset = new PointF64(-shift.Width, -shift.Height), Scroll = scene.FindScroll(scroll.Number) };
             if (group.Scroll == 0)
             {
                 continue;
