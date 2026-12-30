@@ -39,6 +39,14 @@ public sealed partial class PropertyDefaultTests
     }
 
     [TestMethod]
+    public void WindowsAndScrollViewers_BeginWithTheirDefaults()
+    {
+        using var app = new TestApplication(static () => new Window("Mixer") { Content = new ScrollViewer(new Made()) { Id = "scroll" } });
+        Assert.AreEqual((nameof(ScrollDirections.Vertical), true), Tell(Get(app, "scroll"), nameof(ScrollViewer.Directions)));
+        Assert.AreEqual((ThemeColor.Plate.ToString(), true), Tell(app.Inspector.GetDetails(app.Inspector.GetNode(app.Window))!, nameof(Window.Background)));
+    }
+
+    [TestMethod]
     public void Default_FollowsAChange()
     {
         using var app = new TestApplication(static () => new Window("Mixer") { Content = new Button("Save") { Id = "save" } });

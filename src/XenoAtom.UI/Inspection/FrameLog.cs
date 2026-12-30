@@ -200,6 +200,27 @@ public sealed partial class FrameLog
         private readonly FrameRing<WakeEntry> _wakes = new();
         private readonly long _start = application.TimeProvider.GetTimestamp();
 
+        // What the renderer has now, which all windows share. The window thread writes it, and each thread reads it.
+        private readonly Lock _memoryLock = new();
+
+        public RendererMemory? Memory
+        {
+            get
+            {
+                lock (_memoryLock)
+                {
+                    return field;
+                }
+            }
+            set
+            {
+                lock (_memoryLock)
+                {
+                    field = value;
+                }
+            }
+        }
+
         public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this, window.View!);
 
         public override void EndTurn(WakeReasons reasons)
@@ -462,7 +483,6 @@ public sealed partial class FrameLog
             }
 
             var gpuDistribution = TimeDistribution.Create(timeBuffer.Span[..gpuCount]);
-            var allDrawings = GetDrawings();
 
             foreach (ref readonly var scene in scenes)
             {
@@ -490,8 +510,8 @@ public sealed partial class FrameLog
                 GpuTime = gpuCount > 0 ? gpuDistribution : null,
                 Drawings = drawings,
                 LastDrawing = lastDrawing,
-                AllDrawings = allDrawings.All,
-                RendererMemory = allDrawings.Memory,
+                AllDrawings = GetAllDrawings(),
+                RendererMemory = owner.Memory,
                 InputTime = TimeDistribution.Create(inputBuffer.Span[..inputs]),
                 LastInput = lastInput,
                 SlowestGroup = slowest.Target.IsNone ? null : slowest,

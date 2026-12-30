@@ -218,6 +218,7 @@ public sealed class VisitPropertiesGeneratorTests
     [DataRow("int", " = Settings.Count", null, DisplayName = "Field of the app")]
     [DataRow("string", " = string.Empty", "string.@Empty", DisplayName = "Empty text")]
     [DataRow("object", " = 1L", "(long)(1)", DisplayName = "Number as an object")]
+    [DataRow("Size", " = (byte)1", "(byte)(1)", DisplayName = "Number that is converted")]
     [DataRow("int?", " = default(int?)", "default(int?)", DisplayName = "Default of a type")]
     [DataRow("DateTime", " = default(DateTime)", "default(global::System.DateTime)", DisplayName = "Default of another type")]
     public void Default_IsWrittenAsCode(string type, string initializer, string? expected)
@@ -227,6 +228,11 @@ public sealed class VisitPropertiesGeneratorTests
             {
                 private const double Limit = .75;
                 [Bindable] public partial {{type}} Value { get; set; }{{initializer}}{{(initializer.Length > 0 ? ";" : "")}}
+            }
+            public readonly struct Size
+            {
+                public static implicit operator Size(byte value) => default;
+                public static implicit operator Size(sbyte value) => default;
             }
             file static class Settings
             {

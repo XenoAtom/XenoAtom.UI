@@ -135,6 +135,7 @@ public sealed class FrameDrawingTests
         Assert.AreEqual(1, app.Log.GetStatistics(app.Window, s_ever).LateFrames);
         var late = app.Log.GetLateFrames(app.Window, s_ever).Single();
         Assert.AreEqual((FrameStep.Gpu, TimeSpan.FromMilliseconds(9)), (late.Step, late.GpuTime!.Value));
+        Assert.AreEqual(FrameStep.Draw, (late with { DrawTime = TimeSpan.FromMilliseconds(5), PresentTime = TimeSpan.FromMilliseconds(4), GpuTime = TimeSpan.FromMilliseconds(6) }).Step, "The GPU was in time.");
     }
 
     [TestMethod]
@@ -341,6 +342,61 @@ public sealed class FrameDrawingTests
         var before = app.Platform.Windows[0].FrameCount;
         var work = app.CountWork(() => app.Run(() => HotReload.Reload(app.Application)));
         Assert.AreEqual((0L, app.Platform.Windows[0].FrameCount - before), (work.DrawnPixels, work.Frames), "It looks the same.");
+    }
+
+    [TestMethod]
+    public void TheMemoryOfTheRenderer_IsTheSameForEachWindow()
+    {
+        using var app = TestApplication.Show(new Button("Click"));
+        using var listening = app.Inspector.Frames.Listen();
+        app.Find(Role.Button).Hover();
+        var before = app.Inspector.Frames.GetStatistics(app.Window, s_ever).RendererMemory!.Value.Bytes;
+        var other = new Window("Other") { Width = 300, Height = 200, Content = "Words that need new glyphs" };
+        app.Run(() => app.Application.Show(other));
+        var after = app.Inspector.Frames.GetStatistics(app.Window, s_ever).RendererMemory!.Value;
+        Assert.IsGreaterThan(before, after.Bytes);
+        Assert.AreEqual(after, app.Inspector.Frames.GetStatistics(other, s_ever).RendererMemory);
+    }
+
+    [TestMethod]
+    public void Changes_AreThoseOfTheLastScene_InEachWindow()
+    {
+        var (probe, item) = (new Probe(80, 20), new Probe(80, 300));
+        var layer = new Layer { Content = item, Anchor = probe };
+        using var app = TestApplication.Show(probe);
+        app.Resize(new SizeF64(120, 80));
+        layer.Open(probe);
+        app.Turn();
+        using var listening = app.Inspector.Frames.Listen();
+        app.Turn();
+        probe.Fill = ThemeColor.Ink;
+        app.Turn();
+        Assert.AreEqual((true, false), Get());
+        item.Fill = ThemeColor.Ink;
+        app.Turn();
+        Assert.AreEqual((false, true), Get());
+
+        // The same scene again changes nothing.
+        app.Platform.Do(app.Window.View!.Exposed);
+        app.Turn();
+        Assert.AreEqual((false, true), Get());
+
+        (bool Window, bool Popup) Get() => (FrameLog.GetLastChanges(app.Window, app.Window.View!, out _) is not null, FrameLog.GetLastChanges(app.Window, layer.View!, out _) is not null);
+    }
+
+    [TestMethod]
+    public void FramesOfTheOverlayAlone_AskNobodyForTheirTime()
+    {
+        using var app = new MeteredRun(features: PlatformFeatures.FrameShown);
+        using var listening = app.Log.Listen();
+        app.Change();
+        Assert.IsTrue(app.Screen.Frames[^1].WantsShown);
+        app.Meter.MeasuresGpu = true;
+        AppInspector.Get(app.Window.Application!).ShowOverlay(app.Window);
+        var requests = app.Screen.Requests;
+        app.Run.Turn();
+        Assert.IsFalse(app.Screen.Frames[^1].WantsShown);
+        Assert.AreEqual(requests, app.Screen.Requests);
     }
 
     private static RenderStatistics Create(int pixels, int drawCalls) => new()

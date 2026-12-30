@@ -670,7 +670,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
-                WantsShown = canTellShown && (isAwaited || frames is not null),
+                WantsShown = canTellShown && (isAwaited || (frames is not null && isFrameOfApp)),
                 Parts = GetParts(scene),
             });
             if (frames?.EndFrame(result) == true && result == PresentResult.Shown)

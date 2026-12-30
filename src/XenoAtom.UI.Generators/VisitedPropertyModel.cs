@@ -92,8 +92,10 @@ internal sealed record VisitedPropertyModel(VisitedTypeModel Type, string Name, 
             var type = semantics.GetTypeInfo(value, cancellationToken).Type;
             var written = WriteConstant(constant, type);
 
-            // In an object, 1L is another value than 1.
-            return constant is not null && type is { IsValueType: true, TypeKind: not TypeKind.Enum } && property.Type.IsReferenceType ? $"({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({written})" : written;
+            // In an object, 1L is another value than 1. And a type of the app can convert a byte in another way than an int.
+            return constant is sbyte or byte or short or ushort or uint or long or ulong && type is { TypeKind: not TypeKind.Enum } && !SymbolEqualityComparer.Default.Equals(type, property.Type)
+                ? $"({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({written})"
+                : written;
         }
 
         if (value is DefaultExpressionSyntax { Type: var named } && semantics.GetTypeInfo(named, cancellationToken).Type is { } itself)

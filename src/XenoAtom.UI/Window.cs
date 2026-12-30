@@ -43,7 +43,6 @@ public sealed partial class Window : Visual
         ArgumentNullException.ThrowIfNull(title);
         Motions = new WindowMotions(this);
         Title = title;
-        Background = ThemeColor.Plate;
         Scale = 1;
     }
 
@@ -53,7 +52,7 @@ public sealed partial class Window : Visual
 
     /// <summary>Gets or sets the color behind everything. By default <see cref="ThemeColor.Plate"/>.</summary>
     [Bindable]
-    public partial ThemeColor Background { get; set; }
+    public partial ThemeColor Background { get; set; } = ThemeColor.Plate;
 
     /// <summary>Gets or sets what is in the window.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
