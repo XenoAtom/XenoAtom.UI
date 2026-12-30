@@ -13,6 +13,9 @@ namespace Gallery.Shell;
 /// <param name="Editor">The editor.</param>
 internal sealed record Knob(string Name, Visual Editor)
 {
+    /// <summary>What a person reads for a property without a value.</summary>
+    public const string NotSet = "Not set";
+
     public static Knob Switch(string name, Binding<bool> property)
         => new(name, new Switch { Name = name, HorizontalAlignment = HorizontalAlignment.Start }.IsOn(property));
 
@@ -34,4 +37,10 @@ internal sealed record Knob(string Name, Visual Editor)
 
     /// <summary>Something that can only be seen.</summary>
     public static Knob Value(string name, Func<string> read) => new(name, new TextBlock(() => read()).Kind(TextKind.Code).Color(ThemeColor.InkSoft));
+
+    /// <inheritdoc cref="Value(string, Func{string})"/>
+    public static Knob Value(string name, Func<bool> read) => Value(name, () => read() ? "Yes" : "No");
+
+    /// <summary>The place of an item that can only be seen.</summary>
+    public static Knob Index(string name, Func<int> read) => Value(name, () => read() is >= 0 and var index ? $"{index}" : "None");
 }
