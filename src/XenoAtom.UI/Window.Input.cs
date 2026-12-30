@@ -43,12 +43,15 @@ public partial class Window
         var application = Application!;
         application.Changes?.BeginText(this);
         Frames?.BeginInput(kind: null, input.Time);
+        var actedAt = PersonActedAt;
+        PersonActedAt = input.IsFromProgram ? null : input.Time;
         try
         {
             Dispatch(input);
         }
         finally
         {
+            PersonActedAt = actedAt;
             Frames?.EndInput();
             application.Changes?.EndInput();
         }

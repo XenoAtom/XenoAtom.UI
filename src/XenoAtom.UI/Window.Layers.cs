@@ -76,7 +76,7 @@ public partial class Window
     {
         foreach (var layer in _layers)
         {
-            if (layer.WindowPlace is { } place)
+            if (layer.WindowPlace is { } place && layer.IsEffectivelyVisible)
             {
                 // What moves in it has its place in the other window.
                 Motions.LookAt(layer);

@@ -40,41 +40,40 @@ internal static class ChangeWriter
     /// <summary>Takes what has led to a scene of a window. What another window does stays, with its causes, until this one has a scene too.</summary>
     private static List<ChangeEntry> TakeFor(int window, List<ChangeEntry> waiting)
     {
-        // A cause comes before what it has caused.
-        var ofOthers = new HashSet<long>();
-        foreach (var entry in waiting)
-        {
-            if ((entry.Window != 0 && entry.Window != window) || ofOthers.Contains(entry.Cause))
-            {
-                ofOthers.Add(entry.Number);
-            }
-        }
-
-        var taken = new List<ChangeEntry>(waiting);
-        if (ofOthers.Count == 0)
-        {
-            waiting.Clear();
-            return taken;
-        }
-
-        var (causesHere, causesOfOthers) = (new HashSet<long>(), new HashSet<long>());
+        // The windows on which each entry has an effect. A cause comes before what it has caused.
+        var windows = new Dictionary<long, HashSet<int>>();
         for (var i = waiting.Count - 1; i >= 0; i--)
         {
             var entry = waiting[i];
-            var isOfOthers = ofOthers.Contains(entry.Number);
-            if (isOfOthers || causesOfOthers.Contains(entry.Number))
+            var own = windows.GetValueOrDefault(entry.Number) ?? [];
+            if (entry.Window != 0 && (own.Count == 0 || entry.Kind == ChangeKind.Run))
             {
-                causesOfOthers.Add(entry.Cause);
+                own.Add(entry.Window);
             }
 
-            if (!isOfOthers && (entry.Window != 0 || causesHere.Contains(entry.Number)))
+            windows[entry.Number] = own;
+            if (own.Count > 0 && entry.Cause != 0)
             {
-                causesHere.Add(entry.Cause);
+                if (!windows.TryGetValue(entry.Cause, out var ofCause))
+                {
+                    windows.Add(entry.Cause, ofCause = []);
+                }
+
+                ofCause.UnionWith(own);
             }
         }
 
-        taken.RemoveAll(entry => ofOthers.Contains(entry.Number) || (causesOfOthers.Contains(entry.Number) && !causesHere.Contains(entry.Number)));
-        waiting.RemoveAll(entry => !ofOthers.Contains(entry.Number) && !causesOfOthers.Contains(entry.Number));
+        foreach (var entry in waiting)
+        {
+            // What has done nothing stands beside what else its cause has done.
+            if (windows[entry.Number].Count == 0 && windows.TryGetValue(entry.Cause, out var ofCause))
+            {
+                windows[entry.Number] = ofCause;
+            }
+        }
+
+        var taken = waiting.FindAll(entry => windows[entry.Number] is var own && (own.Count == 0 || own.Contains(window)));
+        waiting.RemoveAll(entry => windows[entry.Number].All(other => other == window));
         return taken;
     }
 
