@@ -20,6 +20,7 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
     public override WindowSurface Create(nint window, bool isTransparent)
     {
+        // The driver of SDL for Wayland has no pixels of its own, and needs OpenGL to show ours.
         if (SDL.GetCurrentVideoDriver() == "x11")
         {
             // Otherwise SDL draws the pixels with OpenGL, which can still have the old size of a window that has just got another one. Then the picture
