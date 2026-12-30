@@ -67,9 +67,18 @@ public sealed partial class Button : Control
     public void Press()
     {
         VerifyAccess();
-        if (IsEffectivelyEnabled)
+
+        // The code can run because of something else that a person has done.
+        var window = Window;
+        var actedAt = window?.PersonActedAt;
+        window?.PersonActedAt = null;
+        try
         {
-            Clicked?.Invoke(this, EventArgs.Empty);
+            OnPressed();
+        }
+        finally
+        {
+            window?.PersonActedAt = actedAt;
         }
     }
 
@@ -99,7 +108,7 @@ public sealed partial class Button : Control
             return base.OnAction(request);
         }
 
-        Press();
+        OnPressed();
         return true;
     }
 
@@ -151,7 +160,7 @@ public sealed partial class Button : Control
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
-                    Press();
+                    OnPressed();
                 }
 
                 break;
@@ -182,6 +191,14 @@ public sealed partial class Button : Control
     /// <inheritdoc/>
     protected override void OnDetached() => (_pressedBy, IsPressed) = (Presser.None, false);
 
+    private void OnPressed()
+    {
+        if (IsEffectivelyEnabled)
+        {
+            Clicked?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     private void Down(Presser presser) => (_pressedBy, IsPressed) = (presser, true);
 
     private void Up(bool isClick)
@@ -190,7 +207,7 @@ public sealed partial class Button : Control
         (_pressedBy, IsPressed) = (Presser.None, false);
         if (isClick)
         {
-            Press();
+            OnPressed();
         }
     }
 

@@ -41,6 +41,9 @@ internal sealed partial class Layer
         }
     }
 
+    /// <summary>Gets or sets whether the system has said that nobody can see the window of the content.</summary>
+    internal bool IsWindowCovered { get; set; }
+
     [Bindable]
     private partial WindowMetrics WindowMetrics { get; set; }
 
@@ -154,7 +157,7 @@ internal sealed partial class Layer
     {
         var view = View;
         (View, HasWindow, WindowMetrics) = (null, false, default);
-        (_wantsWindow, _hasScene) = (false, false);
+        (_wantsWindow, _hasScene, IsWindowCovered) = (false, false, false);
         return view;
     }
 

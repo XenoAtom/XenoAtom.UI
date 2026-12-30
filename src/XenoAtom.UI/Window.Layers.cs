@@ -220,6 +220,13 @@ public partial class Window
             case UIMessageKind.Resized:
                 layer.OnWindowResized(message.Metrics, message.MetricsVersion);
                 break;
+            case UIMessageKind.StateChanged:
+                layer.IsWindowCovered = (message.State & (WindowState.Hidden | WindowState.Covered)) != 0;
+                WatchState();
+                break;
+            case UIMessageKind.SceneSeen:
+                OnSceneSeen(message.View, message.SceneNumber, message.Time);
+                break;
             case UIMessageKind.CloseRequested:
                 layer.Close(CloseReason.Dismissed);
                 break;

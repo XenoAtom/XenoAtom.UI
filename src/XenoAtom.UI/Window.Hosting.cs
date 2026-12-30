@@ -61,6 +61,7 @@ public partial class Window
             if (View is { } view)
             {
                 view.SetState(_wantedState);
+                WatchState();
             }
         }
     }
