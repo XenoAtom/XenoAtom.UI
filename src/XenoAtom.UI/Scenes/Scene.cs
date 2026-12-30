@@ -281,18 +281,23 @@ internal sealed class Scene
     }
 
     /// <summary>Finds the visual at a place of the window, in the last frame that the user has seen.</summary>
+    /// <param name="position">The place.</param>
+    /// <param name="isFinger">Whether it is a finger, which also finds a small control beside it, when nothing else that can be used is there.</param>
     /// <returns>The number of the visual on top, or 0.</returns>
-    public int HitTest(PointF64 position)
+    public int HitTest(PointF64 position, bool isFinger = false)
     {
+        var (near, nearest, nearBounds) = (0, double.PositiveInfinity, default(RectF64));
         var nodes = _nodes.AsSpan();
         var places = _shownPlaces.AsSpan();
         for (var i = nodes.Length - 1; i >= 0; i--)
         {
             ref readonly var node = ref nodes[i];
             var local = position;
+            var (origin, scale) = (default(PointF64), 1.0);
             if (node.Group >= 0)
             {
                 ref readonly var place = ref places[node.Group];
+                (origin, scale) = (place.Offset, place.Scale);
                 if (!place.TakesPointer || (place.IsClipped && !place.Clip.Contains(position)))
                 {
                     continue;
@@ -306,18 +311,32 @@ internal sealed class Scene
                 continue;
             }
 
-            local = new PointF64(local.X - node.Offset.X, local.Y - node.Offset.Y);
+            var nodeOffset = node.Offset;
+            local = new PointF64(local.X - nodeOffset.X, local.Y - nodeOffset.Y);
             var areas = node.Segment.Areas.AsSpan();
             for (var j = areas.Length - 1; j >= 0; j--)
             {
-                if (areas[j].Bounds.Contains(local))
+                ref readonly var area = ref areas[j];
+                if (area.Contains(local))
                 {
-                    return areas[j].Visual;
+                    // A control in a row is nearer than the row.
+                    return near != 0 && (!area.IsControl || GetBounds(area).Contains(nearBounds)) ? near : area.Visual;
                 }
+
+                if (isFinger && area.IsNear(local, out var distance) && distance * scale < nearest)
+                {
+                    (near, nearest, nearBounds) = (area.Visual, distance * scale, GetBounds(area));
+                }
+            }
+
+            RectF64 GetBounds(in PointerArea area)
+            {
+                var bounds = area.Bounds.Offset(new SizeF64(nodeOffset.X, nodeOffset.Y));
+                return RectF64.FromSize(origin.X + bounds.Left * scale, origin.Y + bounds.Top * scale, bounds.Width * scale, bounds.Height * scale);
             }
         }
 
-        return 0;
+        return near;
     }
 
     /// <summary>Gets where something is in the last frame that the user has seen.</summary>

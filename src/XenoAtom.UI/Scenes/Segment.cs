@@ -53,4 +53,38 @@ internal sealed class Segment(SegmentPool pool)
 /// <param name="Bounds">The place in the picture.</param>
 /// <param name="Visual">The number of the visual.</param>
 /// <param name="Part">What it is for the window system, or <see langword="null"/> for something that only lies over the window.</param>
-internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content);
+internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPart? Part = WindowPart.Content)
+{
+    // A finger does not hit something smaller.
+    private const double FingerSize = 44;
+
+    /// <summary>Gets the radius of the corners, in which the pointer finds what is behind.</summary>
+    public double Radius { get; init; }
+
+    /// <summary>Gets whether it can have the keyboard. A finger finds it also beside its bounds when it is small.</summary>
+    public bool IsControl { get; init; }
+
+    public bool Contains(PointF64 position)
+    {
+        if (!Bounds.Contains(position))
+        {
+            return false;
+        }
+
+        var radius = Math.Min(Radius, Math.Min(Bounds.Width, Bounds.Height) / 2);
+        var x = Math.Max(0, Math.Max(Bounds.Left + radius - position.X, position.X - (Bounds.Right - radius)));
+        var y = Math.Max(0, Math.Max(Bounds.Top + radius - position.Y, position.Y - (Bounds.Bottom - radius)));
+        return x == 0 || y == 0 || x * x + y * y <= radius * radius;
+    }
+
+    /// <summary>Gets whether a finger beside it means it.</summary>
+    /// <param name="position">The place of the finger.</param>
+    /// <param name="distance">How far it is from the bounds.</param>
+    public bool IsNear(PointF64 position, out double distance)
+    {
+        var x = Math.Max(0, Math.Max(Bounds.Left - position.X, position.X - Bounds.Right));
+        var y = Math.Max(0, Math.Max(Bounds.Top - position.Y, position.Y - Bounds.Bottom));
+        distance = Math.Sqrt(x * x + y * y);
+        return IsControl && x <= Math.Max(0, (FingerSize - Bounds.Width) / 2) && y <= Math.Max(0, (FingerSize - Bounds.Height) / 2);
+    }
+}

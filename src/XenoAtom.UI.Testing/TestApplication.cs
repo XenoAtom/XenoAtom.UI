@@ -117,6 +117,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <summary>Gets the number of frames that were shown until now. An application with nothing to do shows none.</summary>
     public int FrameCount => _platform.FrameCount;
 
+    /// <summary>Gets the picture that the pointer has now. Outside of all windows it is <see cref="CursorShape.Default"/>.</summary>
+    public CursorShape Cursor => _platform.Cursor;
+
     private protected override ITestDriver Driver => this;
 
     internal override string? Description => null;

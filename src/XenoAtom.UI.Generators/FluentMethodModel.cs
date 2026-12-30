@@ -40,7 +40,7 @@ internal sealed record FluentMethodModel(FluentTypeModel Type, string Name, stri
             : null;
     }
 
-    private static bool IsVisual(INamedTypeSymbol type)
+    public static bool IsVisual(INamedTypeSymbol type)
     {
         for (var current = type; current is not null; current = current.BaseType)
         {

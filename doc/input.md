@@ -1,0 +1,76 @@
+# Input
+
+## Events
+
+An event of the pointer or the keyboard goes down from the window to the visual where it happens, and up again, until somebody sets `IsHandled`.
+
+```mermaid
+flowchart LR
+    W["Window"] -- "1 PreviewKeyDown" --> F["Form"] -- "2" --> T["Field"]
+    T -- "3 KeyDown" --> F -- "4" --> W
+```
+
+```csharp
+var form = new VStack(new Button("Save"), new Button("Cancel"))
+    .OnPreviewKeyDown((sender, ref e) => e.IsHandled = isBusy.Value)     // before the buttons
+    .OnPointerClicked((sender, ref e) => Select(e.ClickCount == 2));     // what no button has used
+```
+
+| Event | When |
+| :--- | :--- |
+| `PointerPressed`, `PointerMoved`, `PointerReleased`, `PointerScrolled` | The mouse, a finger or a pen. `PreviewPointerPressed` and `PreviewPointerMoved` come on the way down |
+| `PointerClicked` | The left button, a finger or a pen went down and up at the same visual, and nobody has used it |
+| `ContextRequested` | The user asks what can be done here: the right button, Shift+F10, the key for a menu, or a screen reader |
+| `KeyDown`, `KeyUp`, `PreviewKeyDown` | A key, at the visual with the keyboard |
+
+- **Way:** it is fixed when the event begins. A visual that a handler removes does not hear of the event any more, and those around it still do.
+- **Popups:** the pointer in a menu is not over the button that has opened it, so its events stay in the menu. Keys go on to the button, but not out of a dialog.
+- **Order:** at each visual, its own method such as `OnPointerPressed` comes first, and then the handlers from outside. A preview is for what has to come before the control.
+- **`await`:** the events of the pointer and the keyboard are only valid during the call, and the compiler refuses an `async` handler. An event of a control, such as `Clicked`, can be kept.
+- **Origin:** `IsFromProgram` says whether a test, an agent, a timer or other code has caused the event, up to the last handler. When a person lets go what a program has pressed, it counts as the program.
+
+## A press
+
+Who sets `IsHandled` when a button goes down gets all events until it goes up, also outside of its bounds. Others are not hovered meanwhile, and other fingers do nothing. `CapturePointer` takes the pointer later, for example when a visual finds out that the user scrolls: the one that had it gets no click.
+
+`OnPointerCanceled` ends a press without a result. It comes when the visual leaves the window, is hidden or disabled, when a dialog opens, and when the user goes to another window.
+
+`PointerEvent` says more about the press:
+
+- `ClickCount` is 2 for a double click.
+- `IsDragging` is `true` when the pointer has moved more than a hand does that is not steady: 4 units, and 16 for a finger.
+- `PressPosition` is where it began.
+
+## What the pointer finds
+
+- `visual.Cursor(CursorShape.Hand)` sets the picture of the pointer. It counts for what is in the visual too. While a visual holds the pointer, its picture stays.
+- `visual.IsHitTestVisible(false)` lets the pointer through to what is behind.
+- A control overrides `PointerRadius` when its corners are round.
+- A finger finds a small control up to 22 units from its center, when no other control is there.
+
+## Events of your own
+
+```csharp
+public sealed class TurnedEventArgs(double angle) : RoutedEventArgs
+{
+    public double Angle { get; } = angle;
+}
+
+public sealed partial class Dial : Visual
+{
+    [RoutedEvent]
+    public partial event EventHandler<TurnedEventArgs>? Turned;
+
+    private void Turn(double angle)
+    {
+        if (HasListener(TurnedEvent))
+        {
+            Raise(TurnedEvent, new TurnedEventArgs(angle));
+        }
+    }
+}
+```
+
+The generator writes the event, the field `TurnedEvent` and the method for a tree: `new Dial().OnTurned(e => gain.Value = e.Angle)`. A visual around hears of all dials in it with `panel.AddHandler(Dial.TurnedEvent, ...)`. `[RoutedEvent(RoutingStrategy.Direct)]` is for an event that only the visual itself tells.
+
+A visual without a handler has no memory for them, and an event that nobody hears creates nothing.

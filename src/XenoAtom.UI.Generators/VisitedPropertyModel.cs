@@ -147,6 +147,14 @@ internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string>
 
     private static VisitedTypeModel Create(INamedTypeSymbol type, string modifiers, bool callsBase)
     {
+        var (containingNamespace, declarations, fileName) = GetPlace(type);
+        return new VisitedTypeModel(containingNamespace, declarations, fileName, modifiers, callsBase);
+    }
+
+    /// <summary>Gets what a file has to say to add members to a class.</summary>
+    /// <returns>The namespace, the declarations of the class and those around it from the outside, and a name for the file.</returns>
+    public static (string Namespace, EquatableArray<string> Declarations, string FileName) GetPlace(INamedTypeSymbol type)
+    {
         var declarations = new List<string>();
         var fileName = "";
         for (var current = type; current is not null; current = current.ContainingType)
@@ -156,12 +164,7 @@ internal sealed record VisitedTypeModel(string Namespace, EquatableArray<string>
         }
 
         var containingNamespace = type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString();
-        return new VisitedTypeModel(
-            containingNamespace,
-            new EquatableArray<string>([.. declarations]),
-            (containingNamespace.Length == 0 ? fileName : $"{containingNamespace}.{fileName}").Replace("@", ""),
-            modifiers,
-            callsBase);
+        return (containingNamespace, new EquatableArray<string>([.. declarations]), (containingNamespace.Length == 0 ? fileName : $"{containingNamespace}.{fileName}").Replace("@", ""));
     }
 
     /// <summary>

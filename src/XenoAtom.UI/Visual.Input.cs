@@ -47,6 +47,12 @@ public partial class Visual
     protected internal virtual bool IsPointerTarget => false;
 
     /// <summary>
+    /// Gets the radius of the corners in which the pointer finds what is behind this visual, such as half the height for a round button. By default 0. A run that
+    /// draws reads it, so it can come from a bindable property.
+    /// </summary>
+    protected internal virtual double PointerRadius => 0;
+
+    /// <summary>
     /// Gets what this visual is for the window system, in a window whose <see cref="Window.FrameKind"/> is <see cref="WindowFrameKind.Content"/>. The user moves the
     /// window at a <see cref="Hosting.WindowPart.Title"/>. It counts only where <see cref="IsPointerTarget"/> is <see langword="true"/>. By default
     /// <see cref="Hosting.WindowPart.Content"/>.
@@ -67,14 +73,16 @@ public partial class Visual
     public bool Focus() => Window is { } window && window.SetFocus(this);
 
     /// <summary>
-    /// Gets all events of the pointer until its button is released, also those outside of this visual. Call it in <see cref="OnPointerPressed"/>.
+    /// Gets all events of the pointer until its button is released, also those outside of this visual, and takes them from the visual that has them. Who sets
+    /// <see cref="PointerEvent.IsHandled"/> in <see cref="OnPointerPressed"/> has them already. This is for a visual that finds out later that the user means it, such as one that
+    /// scrolls. It does nothing while no button is down.
     /// </summary>
     /// <exception cref="InvalidOperationException">The visual is not in a window.</exception>
     protected void CapturePointer()
         => (Window ?? throw new InvalidOperationException($"{this} is not in a window.")).Capture(this);
 
     /// <summary>Called when a button of the pointer goes down over this visual, or over one in it that has not handled it.</summary>
-    /// <param name="e">The event.</param>
+    /// <param name="e">The event. Who handles it gets all events of the pointer until the button goes up.</param>
     protected internal virtual void OnPointerPressed(ref PointerEvent e)
     {
     }
@@ -98,8 +106,17 @@ public partial class Visual
     }
 
     /// <summary>
-    /// Called instead of <see cref="OnPointerReleased"/> when the button will not go up for this visual, which has captured the pointer: it leaves
-    /// the window, or the system takes the pointer away.
+    /// Called when the left button, a finger or a pen has gone down and up at this visual, or at one in it that has not used that. A visual that uses the release gets no
+    /// click.
+    /// </summary>
+    /// <param name="e">The event, with <see cref="PointerEvent.ClickCount"/>.</param>
+    protected internal virtual void OnPointerClicked(ref PointerEvent e)
+    {
+    }
+
+    /// <summary>
+    /// Called instead of <see cref="OnPointerReleased"/> when the button will not go up for this visual, which holds the pointer: it leaves the window, is
+    /// hidden or disabled, another visual takes the pointer, or the system does.
     /// </summary>
     protected internal virtual void OnPointerCanceled()
     {

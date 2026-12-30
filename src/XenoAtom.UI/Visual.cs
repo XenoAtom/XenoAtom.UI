@@ -298,7 +298,12 @@ public abstract partial class Visual : DispatcherObject
     /// <summary>Does what a screen reader or a test asks for.</summary>
     /// <param name="request">One of the actions that <see cref="Describe"/> has named, and who asks.</param>
     /// <returns>Whether it was done.</returns>
-    protected internal virtual bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.Focus && Focus();
+    protected internal virtual bool OnAction(in SemanticRequest request) => request.Action switch
+    {
+        SemanticActions.Focus => Focus(),
+        SemanticActions.ShowMenu => RequestContext(position: null),
+        _ => false,
+    };
 
     /// <summary>Gets whether this visual, or one around it, is on its way out of the window.</summary>
     internal bool IsLeaving

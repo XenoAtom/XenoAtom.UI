@@ -252,6 +252,8 @@ public sealed partial class Window : Visual
             _isInFrame = false;
         }
 
+        // What the pointer shows can follow a value of the app.
+        UpdateCursor();
         frames?.EndUpdate();
         if (FitContent())
         {

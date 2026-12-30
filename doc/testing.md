@@ -132,6 +132,8 @@ app.SetScale(2);                                          // the window moves to
 app.RequestClose();                                       // the user closes the window
 ```
 
+`app.Cursor` is the picture that the pointer has now.
+
 ## Pictures and allocations
 
 - **Pictures:** `Capture` draws the window with the CPU, one control with `button.Capture()`, or a region. `CaptureOptions` has a scale to see the details, and masks for places that change. A secret such as a password is covered, also in the files of `Verify`: `ShowSecrets` shows it for a test of the look. The font is in the library, so the picture is the same on each computer but for rounding.

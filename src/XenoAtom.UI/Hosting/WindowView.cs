@@ -78,6 +78,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private InputEvent _pointer;
     private bool _hasPointer;
 
+    // The UI thread writes it.
+    private volatile CursorShape _cursor;
+    private Action? _applyCursor;
+
     /// <summary>Gets or sets the window of the app. Hot reload puts another one into its place, on the UI thread.</summary>
     public Window Window
     {
@@ -214,6 +218,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Called on the UI thread.</summary>
     public void SetState(WindowState state) => windows.Post(() => _platformWindow?.SetState(state));
 
+    /// <summary>Called on the UI thread, for the picture of the pointer over this window.</summary>
+    public void SetCursor(CursorShape cursor)
+    {
+        if (_cursor != cursor)
+        {
+            _cursor = cursor;
+            windows.Post(_applyCursor ??= () => _platformWindow?.SetCursor(_cursor));
+        }
+    }
+
     /// <summary>Called on the UI thread.</summary>
     public void Activate() => windows.Post(() => _platformWindow?.Activate());
 
@@ -282,7 +296,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
-        var pointer = input with { Target = isOver ? Scenes.Shown.HitTest(input.Position) : 0 };
+        var pointer = input with { Target = isOver ? Scenes.Shown.HitTest(input.Position, input.PointerKind == PointerKind.Touch) : 0 };
         ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {

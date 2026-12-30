@@ -29,7 +29,8 @@ public sealed partial class Button : Control
     public Button(Visual content) => Content = content;
 
     /// <summary>Called when the button was pressed: with the pointer, with a key, or by a screen reader.</summary>
-    public event EventHandler? Clicked;
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? Clicked;
 
     private enum Presser
     {
@@ -69,7 +70,7 @@ public sealed partial class Button : Control
         VerifyAccess();
         if (IsEffectivelyEnabled)
         {
-            Clicked?.Invoke(this, EventArgs.Empty);
+            Raise(ClickedEvent);
         }
     }
 
@@ -109,7 +110,6 @@ public sealed partial class Button : Control
         if (e.Button == PointerButton.Left && _pressedBy == Presser.None)
         {
             Down(Presser.Pointer);
-            CapturePointer();
             e.IsHandled = true;
         }
     }
