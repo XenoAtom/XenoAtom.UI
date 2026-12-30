@@ -66,14 +66,23 @@ internal sealed class SegmentPool
         var needed = GetClass(used);
         if (GetClass(segment.Room) <= needed + MaxWaste)
         {
+            Keep(segment);
             return segment;
         }
 
         var fitting = TakeAtMost(needed + MaxWaste, needed) ?? Create();
         fitting.CopyFrom(segment);
         SetRoom(fitting, used);
+        Keep(fitting);
         segment.Release();
         return fitting;
+    }
+
+    /// <summary>A finished picture stays in a segment. One that was only rented for a recording is the largest one, and is no reason to keep it.</summary>
+    private void Keep(Segment segment)
+    {
+        ref var sizeClass = ref _classes[GetClass(segment.Room)];
+        sizeClass.Peak = Math.Max(sizeClass.Peak, sizeClass.Used);
     }
 
     /// <summary>Keeps a segment that a group had until <see cref="EndGroup"/>, so that <see cref="Share"/> finds it.</summary>
@@ -166,7 +175,7 @@ internal sealed class SegmentPool
         for (var i = ClassCount - 1; i >= 0 && FreeSize > most;)
         {
             ref var sizeClass = ref _classes[i];
-            if (sizeClass.Free.Count <= Math.Max(sizeClass.Peak, sizeClass.LastPeak) - sizeClass.Used)
+            if (sizeClass.Free.Count <= Math.Max(0, Math.Max(sizeClass.Peak, sizeClass.LastPeak) - sizeClass.Used))
             {
                 i--;
                 continue;
@@ -186,7 +195,7 @@ internal sealed class SegmentPool
             {
                 var segment = sizeClass.Free.Pop();
                 segment.AddUse();
-                sizeClass.Use();
+                sizeClass.Used++;
                 FreeSize -= EmptySize + segment.Room;
                 UsedSize += EmptySize + segment.Room;
                 return segment;
@@ -200,7 +209,7 @@ internal sealed class SegmentPool
     {
         var segment = new Segment(this);
         segment.AddUse();
-        _classes[0].Use();
+        _classes[0].Used++;
         UsedSize += EmptySize;
         return segment;
     }
@@ -212,7 +221,7 @@ internal sealed class SegmentPool
         {
             UsedSize += used - segment.Room;
             _classes[GetClass(segment.Room)].Used--;
-            _classes[GetClass(used)].Use();
+            _classes[GetClass(used)].Used++;
             segment.Room = used;
         }
     }
@@ -226,10 +235,8 @@ internal sealed class SegmentPool
 
         public int Used;
 
-        // The most that were in use at the same time: since the last count of the scenes, and in the scenes before it.
+        // The most that finished pictures had in use at the same time: since the last count of the scenes, and in the scenes before it.
         public int Peak;
         public int LastPeak;
-
-        public void Use() => Peak = Math.Max(Peak, ++Used);
     }
 }
