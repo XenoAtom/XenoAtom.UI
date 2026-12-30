@@ -5,7 +5,7 @@
 using System.Reflection;
 using XenoAtom.UI.Inspector.Model;
 using XenoAtom.UI.Mcp;
-using Recording = XenoAtom.UI.Inspector.Model.Recording;
+using Recording = XenoAtom.UI.Mcp.Recordings.Recording;
 
 namespace XenoAtom.UI.Inspector.Tests;
 

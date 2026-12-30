@@ -325,7 +325,7 @@ internal sealed class InspectorSession : IDisposable
 
         try
         {
-            var link = recorded?.Connect() ?? await _source.ConnectAsync(app, run.Token);
+            var link = recorded is not null ? new AppLink(recorded, recorded.Closed, recorded) : await _source.ConnectAsync(app, run.Token);
             if (run.Token.IsCancellationRequested)
             {
                 await link.Connection.DisposeAsync();
@@ -433,25 +433,21 @@ internal sealed class InspectorSession : IDisposable
 
         var scene = history.Frames[index].Frame.Scene;
         var run = _run.Peek()!;
-        var changes = new List<ChangeInfo>();
+        FrameCauses causes;
         try
         {
-            await run.ReadChangesAsync(new ChangeQuery(0, history.Window, scene), page =>
-            {
-                changes.AddRange(page);
-                return _selectedFrame.Peek() == key;
-            });
+            causes = await run.ReadCausesAsync(history.Window, scene, () => _selectedFrame.Peek() == key);
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             // Then only the recording knows them.
+            causes = run.GetKeptCauses(history.Window, scene);
         }
 
         // The same number can be a frame of another window by now.
         if (_selectedFrame.Peek() == key && ReferenceEquals(_frames.Peek(), history))
         {
-            // The app keeps only its last changes, so it can have forgotten some of them.
-            _causes.Value = new FrameCauses(scene, AppRun.Join(FrameCauses.Select(run.Kept, history.Window, scene), changes));
+            _causes.Value = causes;
         }
     }
 
@@ -842,7 +838,7 @@ internal sealed class InspectorSession : IDisposable
 
                 // Somebody can have chosen another window meanwhile.
                 run.HasNewFrames = false;
-                await (_isRecording.Peek() ? ReadAllFramesAsync(run) : run.ReadFramesAsync(_frames.Peek() ?? history));
+                await (_isRecording.Peek() ? run.ReadAllFramesAsync(_state.Peek()?.Windows ?? []) : run.ReadFramesAsync(_frames.Peek() ?? history));
             }
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -852,21 +848,6 @@ internal sealed class InspectorSession : IDisposable
         finally
         {
             run.IsReadingFrames = false;
-        }
-    }
-
-    private async Task ReadAllFramesAsync(AppRun run)
-    {
-        foreach (var window in _state.Peek()?.Windows ?? [])
-        {
-            try
-            {
-                await run.ReadFramesAsync(run.GetHistory(window.Window));
-            }
-            catch (JsonRpcException exception) when (exception.Code == InspectedAppErrors.NotFound)
-            {
-                // It has closed meanwhile. Its frames until now stay.
-            }
         }
     }
 
@@ -881,26 +862,7 @@ internal sealed class InspectorSession : IDisposable
         run.IsKeeping = true;
         try
         {
-            var kept = run.Kept;
-            if (_state.Peek()?.Change is { } newest && (kept is [.., var last] ? last.Number : 0) is var after && newest > after)
-            {
-                await run.ReadChangesAsync(new ChangeQuery(after), page =>
-                {
-                    if (!_isRecording.Peek())
-                    {
-                        return false;
-                    }
-
-                    kept.AddRange(page.Select(RecordingDraft.WithoutValues));
-                    if (kept.Count > RecordingFile.MaxEntries)
-                    {
-                        kept.RemoveRange(0, kept.Count - (RecordingFile.MaxEntries * 9 / 10));
-                    }
-
-                    // What comes after this is told by another state.
-                    return page[^1].Number < newest;
-                });
-            }
+            await run.KeepChangesAsync(_state.Peek()?.Change ?? 0, _isRecording.Peek);
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -923,50 +885,8 @@ internal sealed class InspectorSession : IDisposable
             return null;
         }
 
-        var changes = new List<ChangeInfo>();
-        IReadOnlyList<string> messages = [];
-        List<RecordedNode>? nodes = null;
-        var hasApp = false;
-        try
-        {
-            if (run.CanAsk)
-            {
-                await ReadAllFramesAsync(run);
-                nodes = [.. (await run.AskAsync(static (client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: true, MaxNodes: MostNodes), token))).Nodes.Select(RecordingDraft.CreateNode)];
-                await run.ReadChangesAsync(new ChangeQuery(), page =>
-                {
-                    changes.AddRange(page);
-                    return changes.Count < RecordingFile.MaxEntries;
-                });
-                messages = (await run.AskAsync(static (client, token) => client.GetMessagesAsync(token))).Lines;
-                hasApp = true;
-            }
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            // Without the app there is no text of it.
-            (changes, messages) = ([], []);
-        }
-
-        if (!ReferenceEquals(run, _run.Peek()))
-        {
-            return null;
-        }
-
-        var all = AppRun.Join(run.Kept, changes);
-        var histories = run.Histories.Where(static history => history.Frames.Count > 0).ToArray();
-        return new RecordingDraft(
-            new Recording(
-                Recording.FormatName,
-                Recording.NewestVersion,
-                RecordingDraft.Cut(run.App.Name),
-                _state.Peek()?.Windows ?? [],
-                [.. histories.Select(history => RecordingDraft.CreateFrames(history, RecordingFile.MaxEntries / histories.Length))],
-                [.. all.Skip(all.Count - RecordingFile.MaxEntries)],
-                [.. messages.Select(RecordingDraft.Cut)],
-                nodes ?? (_isVisual.Peek() ? Tree.GetAll().ConvertAll(RecordingDraft.CreateNode) : [])),
-            hasApp)
-        { Run = run };
+        var draft = await run.CreateDraftAsync(() => _state.Peek()?.Windows ?? [], () => _isVisual.Peek() ? Tree.GetAll().ConvertAll(RecordingDraft.CreateNode) : [], IsExpected);
+        return ReferenceEquals(run, _run.Peek()) ? draft : null;
     }
 
     /// <summary>Writes a recording into a file.</summary>

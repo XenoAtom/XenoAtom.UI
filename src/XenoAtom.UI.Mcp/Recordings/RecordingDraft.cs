@@ -4,9 +4,8 @@
 
 using System.Globalization;
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>What could be saved now, with all texts. A person sees these before anything is written.</summary>
 /// <param name="Recording">The recording with all its texts.</param>
@@ -43,7 +42,7 @@ internal sealed record RecordingDraft(Recording Recording, bool HasApp)
     public static string Cut(string text) => text.Length <= RecordingFile.MaxTextLength ? text : $"{text.AsSpan(0, RecordingFile.MaxTextLength - 2)}…";
 
     /// <summary>Gets whether something that a person may not want to give away is in a change.</summary>
-    private static bool HasValue(ChangeInfo change) => (change.OldValue ?? change.NewValue) is not null || WithoutValues(change).Name != change.Name;
+    private static bool HasValue(ChangeInfo change) => change != WithoutValues(change);
 
     /// <summary>Gets the type from <c>State&lt;Int32&gt; "count"</c>. The type is in the program, and the name can come from anywhere.</summary>
     private static string GetType(string subject) => subject.IndexOf(" \"", StringComparison.Ordinal) is >= 0 and var end ? subject[..end] : subject;

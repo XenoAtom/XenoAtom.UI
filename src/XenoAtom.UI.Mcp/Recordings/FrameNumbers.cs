@@ -2,7 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>The time in the middle of the last frames, in microseconds. One that nobody has told is <see langword="null"/>.</summary>
 internal sealed record FrameNumbers(long? UI, long? Window, long? Gpu, long? Latency)

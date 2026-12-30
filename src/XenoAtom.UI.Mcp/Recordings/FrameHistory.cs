@@ -2,9 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.UI.Mcp;
+using XenoAtom.Reactive;
 
-namespace XenoAtom.UI.Inspector.Model;
+namespace XenoAtom.UI.Mcp.Recordings;
 
 /// <summary>The frames of one window that the inspector has seen, the oldest one first. Their parts come one by one, and in any order.</summary>
 internal sealed class FrameHistory(string window)
@@ -65,6 +65,9 @@ internal sealed class FrameHistory(string window)
     /// <summary>Gets a number that is another one after each change.</summary>
     public int Version => _version.Value;
 
+    /// <summary>Gets the time of the last answer, or 0 for a recording.</summary>
+    public long Now { get; private set; }
+
     /// <summary>Gets where the next call goes on.</summary>
     public FrameQuery Next { get; private set; } = new(window);
 
@@ -96,6 +99,7 @@ internal sealed class FrameHistory(string window)
         HasLost |= page.HasLost && Frames.Count > 0;
 
         // Of two answers that were on their way together, the later one can be the older one.
+        Now = Math.Max(Now, page.Now);
         Next = new FrameQuery(window, Math.Max(Next.Scenes, page.NextScenes), Math.Max(Next.Frames, page.NextFrames), Math.Max(Next.GpuTimes, page.NextGpuTimes), Math.Max(Next.ShownTimes, page.NextShownTimes));
         foreach (var scene in page.Scenes)
         {

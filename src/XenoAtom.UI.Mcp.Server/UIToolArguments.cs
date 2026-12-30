@@ -107,6 +107,11 @@ public sealed class UIToolArguments
             : throw new UIToolException($"\"{name}\" must be a list of texts.");
     }
 
+    /// <summary>Gets whether an argument is there, also an empty one.</summary>
+    /// <param name="name">The name of the argument.</param>
+    /// <returns>Whether it is there.</returns>
+    public bool Has(string name) => Get(name) is not null;
+
     private JsonElement? Get(string name)
     {
         foreach (var (other, value) in _values)
