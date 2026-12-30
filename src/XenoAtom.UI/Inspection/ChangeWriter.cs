@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 
@@ -42,6 +43,28 @@ internal static class ChangeWriter
         }
 
         return text.ToString();
+    }
+
+    /// <summary>Selects the scenes of one window, with what has led to them and what waits for the next one.</summary>
+    public static ImmutableArray<ChangeEntry> Select(IReadOnlyList<ChangeEntry> entries, int window)
+    {
+        var selected = ImmutableArray.CreateBuilder<ChangeEntry>();
+        var waiting = new List<ChangeEntry>();
+        foreach (var entry in entries)
+        {
+            if (entry.Kind != ChangeKind.Scene)
+            {
+                waiting.Add(entry);
+            }
+            else if (TakeFor(entry.Target.Number, waiting) is var taken && entry.Target.Number == window)
+            {
+                selected.AddRange(taken);
+                selected.Add(entry);
+            }
+        }
+
+        selected.AddRange(TakeFor(window, waiting));
+        return selected.DrainToImmutable();
     }
 
     /// <summary>Takes what has led to a scene of a window. What another window does stays, with its causes, until this one has a scene too.</summary>
@@ -185,7 +208,15 @@ internal static class ChangeWriter
 
     private static void Line(StringBuilder text, int depth, in ChangeEntry entry) => Write(Line(text, depth), entry);
 
+    /// <summary>Writes an entry in one line, also when a name or an id has several.</summary>
     private static void Write(StringBuilder text, in ChangeEntry entry)
+    {
+        var start = text.Length;
+        WriteEntry(text, entry);
+        text.Replace('\n', ' ', start, text.Length - start);
+    }
+
+    private static void WriteEntry(StringBuilder text, in ChangeEntry entry)
     {
         var culture = CultureInfo.InvariantCulture;
         switch (entry.Kind)

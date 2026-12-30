@@ -28,6 +28,7 @@ namespace XenoAtom.UI.Testing;
 /// <para>
 /// Nobody gets the visuals themselves, so <c>Find&lt;T&gt;</c> throws a <see cref="NotSupportedException"/>, and so does what only a test platform can do: the
 /// scale and the state of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
+/// A control gets each action from an agent, <see cref="ActionSource.Agent"/>, because it comes through the endpoint for them.
 /// </para>
 /// </remarks>
 /// <example>
@@ -104,7 +105,16 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             }
 
             async Task<IInspectedApp> ConnectAsync(RunningApp app, CancellationToken cancellationToken)
-                => (connection ??= await app.ConnectAsync(cancellationToken).ConfigureAwait(false)).GetClient<IInspectedApp>();
+            {
+                if (connection is { Closed.IsCancellationRequested: true } closed)
+                {
+                    connection = null;
+                    await closed.DisposeAsync().ConfigureAwait(false);
+                }
+
+                connection ??= await app.ConnectAsync(cancellationToken).ConfigureAwait(false);
+                return connection.GetClient<IInspectedApp>();
+            }
         }
     }
 
@@ -196,7 +206,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     /// <summary>Moves the pointer. It works while one window is open.</summary>
     /// <param name="position">The place in the window.</param>
     /// <exception cref="TestFailedException">The place is outside of the window, or there is not exactly one window.</exception>
-    public void MovePointer(PointF64 position) => Input(new InputRequest(InputKind.Hover, OnlyWindow.GetTarget().ToString(), position.X, position.Y));
+    public void MovePointer(PointF64 position) => OnlyWindow.MovePointer(position);
 
     /// <summary>Presses a key and lets it go. The active window gets it.</summary>
     /// <param name="key">The key.</param>
@@ -340,11 +350,18 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             throw new NotSupportedException("An application that runs elsewhere never shows its secrets in a picture.");
         }
 
+        PictureDrawing.Verify(request);
         var region = request.Region is { } part ? new Box(part.Left, part.Top, part.Width, part.Height) : null;
         var query = new CaptureRequest(request.Target.IsNone ? null : request.Target.ToString(), region, request.Scale, request.ShowNumbers, PictureRequest.MaxPixels, request.Padding);
         try
         {
             var (data, info) = Call(client => client.ReadPictureAsync(query, CancellationToken.None));
+            if (request.Scale > 0 && info.Scale < request.Scale * .999)
+            {
+                // An agent gets a smaller picture, and a test one that it has not asked for.
+                throw new ArgumentException($"A picture with the scale {request.Scale.ToString(CultureInfo.InvariantCulture)} is too large. The limit is {PictureRequest.MaxPixels} pixels.", nameof(request));
+            }
+
             return new PictureResult(PictureStatus.Ready)
             {
                 Bitmap = Bitmap.Decode(data),
@@ -413,8 +430,12 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             : new NodeRef(int.Parse(node.AsSpan(0, dot), CultureInfo.InvariantCulture), int.Parse(node.AsSpan(dot + 1), CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Reads names of an enum. An application with a newer version can have one that is not known here.</summary>
-    private static T ParseNames<T>(string? names) where T : struct, Enum => Enum.TryParse<T>(names, out var value) ? value : default;
+    /// <summary>Reads names of an enum. An application with a newer version can have one that is not known here, and the others still count.</summary>
+    private static T ParseNames<T>(string? names) where T : struct, Enum
+    {
+        _ = EnumNames.TryParseFlags<T>(names, out var value);
+        return value;
+    }
 
     private static bool IsGone(TestFailedException exception) => GetCode(exception) == InspectedAppErrors.NotFound;
 
@@ -459,29 +480,30 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
         }
         catch (TestFailedException exception) when (GetCode(exception) == JsonRpcErrorCodes.Unavailable && _connection.Closed.IsCancellationRequested)
         {
-            VerifyEnd();
+            // It has not said that it ends. Without a code this can be a crash.
+            VerifyEnd(hasTold: false);
             return true;
         }
 
         if (result.HasEnded)
         {
-            VerifyEnd();
+            VerifyEnd(hasTold: true);
         }
 
         return result.IsDone;
     }
 
-    private void VerifyEnd()
+    private void VerifyEnd(bool hasTold)
     {
         _hasEnded = true;
-        if (GetExitCode() is not (null or 0))
+        if (_process is not null && FindEnd() is { } end && (end.Code ?? (hasTold ? 0 : -1)) != 0)
         {
             throw CreateEnded(innerException: null);
         }
     }
 
-    /// <summary>Gets the code of the process that has ended, or <see langword="null"/> when nobody knows it. The connection ends before the process.</summary>
-    private int? GetExitCode()
+    /// <summary>Gets the end of the process, or <see langword="null"/> when it goes on or somebody else has started it. The connection ends before the process.</summary>
+    private AppEnd? FindEnd()
     {
         if (_process is null)
         {
@@ -489,16 +511,17 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
         }
 
         Wait(() => AppProcess.WaitForEndAsync(_process.App.ProcessId, CancellationToken.None));
-        return Wait(() => _process.FindExitCodeAsync(CancellationToken.None));
+        return Wait(() => _process.FindEndAsync(CancellationToken.None));
     }
 
-    private TestFailedException CreateEnded(Exception? innerException)
-    {
-        var code = GetExitCode();
-        return new TestFailedException(
-            code is null ? "The application has ended." : string.Create(CultureInfo.InvariantCulture, $"The application has ended with the code {code}. Its last lines:\n{_process!.GetOutput()}"),
-            innerException);
-    }
+    private TestFailedException CreateEnded(Exception? innerException) => new(
+        FindEnd() switch
+        {
+            null => "The application has ended.",
+            { Code: { } code } => string.Create(CultureInfo.InvariantCulture, $"The application has ended with the code {code}. Its last lines:\n{_process!.GetOutput()}"),
+            _ => $"The application has ended, and nobody knows with which code, because the program that has started it was gone before. Its last lines:\n{_process!.GetOutput()}",
+        },
+        innerException);
 
     private T Call<T>(Func<IInspectedApp, Task<T>> call)
     {

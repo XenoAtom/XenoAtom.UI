@@ -256,16 +256,20 @@ public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool
 /// <param name="IsEnabled">Whether neither it nor something around it is disabled.</param>
 /// <param name="HasPointer">Whether the pointer is over it or something in it.</param>
 /// <param name="PointerTarget">The innermost node under the pointer in its window, or <see langword="null"/>.</param>
+/// <param name="Window">Its window.</param>
 /// <param name="WindowState">The state of its window, names of <see cref="Hosting.WindowState"/>.</param>
 /// <param name="Locator">How a test finds it.</param>
+/// <param name="WindowCount">The number of windows that are open.</param>
 public sealed record ProbeResult(
     string? Node = null,
     bool IsShown = false,
     bool IsEnabled = false,
     bool HasPointer = false,
     string? PointerTarget = null,
+    string? Window = null,
     string? WindowState = null,
-    NodeLocator? Locator = null);
+    NodeLocator? Locator = null,
+    int WindowCount = 0);
 
 /// <summary>How a test finds a node: by its role and name, by its id, or as one of several.</summary>
 /// <param name="Role">Its role, or <c>None</c> when a person does not perceive it.</param>
@@ -299,7 +303,7 @@ public sealed record PickRequest(IReadOnlyList<Place> Places, string? Window = n
 public sealed record Place(double X, double Y);
 
 /// <summary>What is at some places.</summary>
-/// <param name="Nodes">The topmost node at each place, or <see langword="null"/> outside of the window.</param>
+/// <param name="Nodes">The topmost node at each place, or <see langword="null"/> outside of the window. Their texts are cut when all together are too long.</param>
 public sealed record PickResult(IReadOnlyList<NodeInfo?> Nodes);
 
 /// <summary>Asks for the details of a node.</summary>
@@ -485,6 +489,9 @@ public sealed record InputRequest(
 
     /// <summary>The largest length of <see cref="Text"/>. Each character is a key, so a long text comes at once with <see cref="Accessibility.SemanticActions.SetValue"/>.</summary>
     public const int MaxTextLength = 1000;
+
+    /// <summary>The number of movements from the start of a drag to its end.</summary>
+    internal const int DragSteps = 4;
 }
 
 /// <summary>Which nodes to find. All that is given must match, and case does not count but for the id.</summary>
@@ -578,7 +585,7 @@ public sealed record Explanation(IReadOnlyList<string> Lines);
 /// the size that the window has then.
 /// </param>
 /// <param name="Height">Its height.</param>
-/// <param name="IsReset">Whether to give back first what was there before the changes of a tool.</param>
+/// <param name="IsReset">Whether to give back first what was there before the changes of a tool. For a node this is its own look, and the size of its window.</param>
 public sealed record LookRequest(
     string? Node = null,
     string? Theme = null,
@@ -599,9 +606,10 @@ public sealed record LookRequest(
 /// <param name="FirstScene">The scene from before. What came of the action are those after it.</param>
 /// <param name="Changes">What has changed in the semantic tree: <c>+</c> is new, <c>-</c> is gone, <c>~</c> is different.</param>
 /// <param name="OmittedChanges">The number of changes that are left out.</param>
+/// <param name="IsSecret">Whether a text, a key or a value has gone to a secret, or nobody knows where. Then it is written down nowhere.</param>
 /// <param name="HasEnded">Whether the application has ended because of it, for example with its last window.</param>
 /// <param name="HasMessages">Whether the application has reported an exception or a warning meanwhile, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool HasEnded = false, bool HasMessages = false);
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false);
 
 /// <summary>The JSON of <see cref="IInspectedApp"/>, without reflection.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]

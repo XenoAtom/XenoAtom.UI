@@ -18,11 +18,17 @@ internal sealed class AppProcess
 
     private readonly string _folder;
     private readonly Process _process;
+    private readonly int _processId;
     private readonly Queue<string> _lines = new();
+    private readonly Lock _lock = new();
+    private readonly TaskCompletionSource<int> _code = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Task _wholeEnd;
+    private bool _isOnlyStarter;
+    private bool _goesOnAlone;
 
-    private AppProcess(string folder, Process process)
+    private AppProcess(string folder, Process process, IReadOnlyList<string> arguments)
     {
-        (_folder, _process) = (folder, process);
+        (_folder, _process, _processId, Arguments) = (folder, process, process.Id, arguments);
 
         // It must not read what the agent sends to this tool.
         process.StandardInput.Close();
@@ -30,13 +36,22 @@ internal sealed class AppProcess
         process.ErrorDataReceived += (_, line) => Add(line.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+        process.Exited += (_, _) => End();
+        process.EnableRaisingEvents = true;
+        _wholeEnd = WaitForWholeEndAsync();
     }
 
     /// <summary>Gets the application. It can be in another process than the one that was started, when this is only a starter such as "dotnet run".</summary>
     public RunningApp App { get; private set; } = null!;
 
-    /// <summary>Gets whether the application is there. Its file has the start of its process, so another process with the same number does not count.</summary>
-    public bool IsAppRunning => App is not null && RunningApp.Find(_folder).Any(app => app.Instance == App.Instance);
+    /// <summary>Gets when it was started, for <see cref="Stopwatch"/>.</summary>
+    public long Start { get; } = Stopwatch.GetTimestamp();
+
+    /// <summary>Gets the arguments with which it was started.</summary>
+    public IReadOnlyList<string> Arguments { get; }
+
+    /// <summary>Gets whether the process of the application is there, also when it has closed its endpoint.</summary>
+    public bool IsAppRunning => App is { } app && app.IsRunning();
 
     /// <summary>Starts a program or a project, and waits for its first picture.</summary>
     /// <param name="folder">The folder with the files of the running applications.</param>
@@ -70,7 +85,7 @@ internal sealed class AppProcess
         AppProcess started;
         try
         {
-            started = new AppProcess(folder, Process.Start(start)!);
+            started = new AppProcess(folder, Process.Start(start)!, arguments);
         }
         catch (Win32Exception exception)
         {
@@ -91,16 +106,17 @@ internal sealed class AppProcess
                     {
                         if (await HasPictureAsync(app, connect, end.Token).ConfigureAwait(false))
                         {
-                            started.App = app;
+                            started.SetApp(app);
                             isKept = true;
                             return started;
                         }
                     }
-                    else if (started._process.HasExited)
+                    else if (started._code.Task.IsCompleted)
                     {
                         // The last lines come after the end.
-                        await started._process.WaitForExitAsync(end.Token).ConfigureAwait(false);
-                        throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {started._process.ExitCode} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
+                        await started._wholeEnd.WaitAsync(end.Token).ConfigureAwait(false);
+                        var code = await started._code.Task.ConfigureAwait(false);
+                        throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {code} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
                     }
 
                     await Task.Delay(50, end.Token).ConfigureAwait(false);
@@ -115,7 +131,11 @@ internal sealed class AppProcess
         {
             if (!isKept)
             {
-                started.App = RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id)!;
+                if (RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id) is { } app)
+                {
+                    started.SetApp(app);
+                }
+
                 await started.StopAsync().ConfigureAwait(false);
             }
         }
@@ -154,44 +174,50 @@ internal sealed class AppProcess
     public string GetOutput() => GetLines() is { Length: > 0 } lines ? lines : "(none)";
 
     /// <summary>
-    /// Finds out whether the application has ended, and with which code. The system says first that it is gone. This process hears of the code a moment later, and
-    /// the last lines come after that, so it waits for both.
+    /// Finds out whether the application has ended, and with which code. Its endpoint is gone first, then its process. This process hears of the code a moment
+    /// later, and the last lines come after that, so it waits for all of them.
     /// </summary>
-    /// <returns>The code, or <see langword="null"/> while the application runs.</returns>
-    public async Task<int?> FindExitCodeAsync(CancellationToken cancellationToken)
+    /// <returns>The end, or <see langword="null"/> while the application runs.</returns>
+    public async Task<AppEnd?> FindEndAsync(CancellationToken cancellationToken)
     {
         if (IsAppRunning)
         {
-            return null;
+            if (_goesOnAlone || RunningApp.Find(_folder).Any(app => app.Instance == App.Instance))
+            {
+                return null;
+            }
+
+            if (!await WaitForEndAsync(App.ProcessId, cancellationToken).ConfigureAwait(false))
+            {
+                // It has only closed its endpoint. Nobody waits for it again.
+                _goesOnAlone = true;
+                return null;
+            }
         }
 
         try
         {
             // What it has started can keep its output open. Then the lines until now have to do.
-            await _process.WaitForExitAsync(cancellationToken).WaitAsync(s_endTime, cancellationToken).ConfigureAwait(false);
+            await _wholeEnd.WaitAsync(s_endTime, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
         }
-        catch (InvalidOperationException)
+
+        lock (_lock)
         {
-            // Somebody has stopped it at the same time, and it is let go.
-            return null;
+            // The code of a starter that waits, such as "dotnet run", is that of the application.
+            return new AppEnd(_isOnlyStarter || !_code.Task.IsCompletedSuccessfully ? null : _code.Task.Result);
         }
-
-        return GetExitCode();
     }
-
-    // The code of a starter such as "dotnet run" is that of the application.
-    private int? GetExitCode() => _process.HasExited ? _process.ExitCode : null;
 
     /// <summary>Ends the process, those that it has started, and the application, also when the process between them has ended before.</summary>
     /// <returns>Whether the process and the application have ended.</returns>
     public async Task<bool> StopAsync()
     {
         Kill(_process);
-        var hasEnded = await WaitForEndAsync(_process.Id, CancellationToken.None).ConfigureAwait(false);
-        if (App is { } app && app.ProcessId != _process.Id && IsAppRunning)
+        var hasEnded = _code.Task.IsCompleted || await WaitForEndAsync(_processId, CancellationToken.None).ConfigureAwait(false);
+        if (App is { } app && app.ProcessId != _processId && IsAppRunning)
         {
             try
             {
@@ -206,12 +232,39 @@ internal sealed class AppProcess
             hasEnded &= await WaitForEndAsync(app.ProcessId, CancellationToken.None).ConfigureAwait(false);
         }
 
-        if (hasEnded)
-        {
-            _process.Dispose();
-        }
-
         return hasEnded;
+    }
+
+    private void SetApp(RunningApp app)
+    {
+        lock (_lock)
+        {
+            App = app;
+            _isOnlyStarter = _code.Task.IsCompleted && app.IsRunning();
+        }
+    }
+
+    /// <summary>Keeps the code of the process that was started. When the application goes on without it, this is not the code of the application.</summary>
+    private void End()
+    {
+        lock (_lock)
+        {
+            if (_code.Task.IsCompleted)
+            {
+                return;
+            }
+
+            _isOnlyStarter = IsAppRunning;
+            _code.SetResult(_process.ExitCode);
+        }
+    }
+
+    /// <summary>Waits for the end of the process and of its output, and then lets it go. Nobody else does this, because others can ask about it at any time.</summary>
+    private async Task WaitForWholeEndAsync()
+    {
+        await _process.WaitForExitAsync().ConfigureAwait(false);
+        End();
+        _process.Dispose();
     }
 
     private static ProcessStartInfo CreateStartInfo(string path, IReadOnlyList<string> arguments, string? configuration)
@@ -309,6 +362,10 @@ internal sealed class AppProcess
         }
     }
 }
+
+/// <summary>The end of an application.</summary>
+/// <param name="Code">The code of its process, or <see langword="null"/> when nobody knows it, because the program that has started it was gone before.</param>
+internal sealed record AppEnd(int? Code);
 
 /// <summary>An application did not start. The message says why, and what it has written.</summary>
 internal sealed class AppStartException(string message) : Exception(message);

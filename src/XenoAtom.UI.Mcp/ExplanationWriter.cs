@@ -22,7 +22,7 @@ internal static class ExplanationWriter
     {
         var lines = new List<string>();
         WriteFrames(lines, inspector, window, span);
-        WriteChanges(lines, "What has led to the newest frames, the newest one last:", inspector.Changes.GetEntries(), maxLines);
+        WriteChanges(lines, "What has led to the newest frames, the newest one last:", ChangeWriter.Select(inspector.Changes.GetEntries(), inspector.GetNode(window).Number), maxLines);
         return lines;
     }
 
@@ -66,6 +66,11 @@ internal static class ExplanationWriter
     {
         var frames = inspector.Frames.GetStatistics(window, span);
         Add($"In the last {span.TotalSeconds:0.###} seconds:");
+        if (frames.IsCut)
+        {
+            lines.Add("There were very many frames. The log keeps the newest 1000 of them, and older ones are missing here. Ask for fewer seconds.");
+        }
+
         Add($"{frames.Frames} frames shown, {frames.HiddenFrames} hidden: {Write(frames.FrameTime)}, {frames.AllocatedByFrames} bytes allocated by all");
         if (frames.Frames > 0)
         {
@@ -165,6 +170,7 @@ internal static class ExplanationWriter
 
         // The first one makes the whole window. It is always slow, and nobody asks for it.
         if (all.Length <= maxLines
+            || scenes.Length == 0
             || scenes.Where(static scene => scene.Scene > 1).DefaultIfEmpty().MaxBy(static scene => scene.Time) is var slowest && slowest.Time <= 2 * scenes[^1].Time)
         {
             return maxLines;

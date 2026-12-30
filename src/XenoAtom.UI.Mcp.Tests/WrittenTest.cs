@@ -26,7 +26,8 @@ internal static class WrittenTest
     public static void Run(string code, string name)
     {
         var compilation = CSharpCompilation.Create(
-            name,
+            // One process keeps each assembly, and several tests can write the same name.
+            $"{name}-{Guid.NewGuid():N}",
             [CSharpSyntaxTree.ParseText(code)],
             s_references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));

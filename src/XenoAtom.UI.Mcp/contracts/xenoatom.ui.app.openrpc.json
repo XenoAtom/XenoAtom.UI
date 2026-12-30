@@ -340,6 +340,10 @@
             "minimum": -2147483648,
             "maximum": 2147483647
           },
+          "isSecret": {
+            "description": "Whether a text, a key or a value has gone to a secret, or nobody knows where. Then it is written down nowhere.",
+            "type": "boolean"
+          },
           "hasEnded": {
             "description": "Whether the application has ended because of it, for example with its last window.",
             "type": "boolean",
@@ -358,6 +362,7 @@
           "firstScene",
           "changes",
           "omittedChanges",
+          "isSecret",
           "hasEnded",
           "hasMessages"
         ]
@@ -904,7 +909,7 @@
             "default": null
           },
           "isReset": {
-            "description": "Whether to give back first what was there before the changes of a tool.",
+            "description": "Whether to give back first what was there before the changes of a tool. For a node this is its own look, and the size of its window.",
             "type": "boolean",
             "default": false
           }
@@ -1295,7 +1300,7 @@
         "type": "object",
         "properties": {
           "nodes": {
-            "description": "The topmost node at each place, or null outside of the window.",
+            "description": "The topmost node at each place, or null outside of the window. Their texts are cut when all together are too long.",
             "type": "array",
             "items": {
               "anyOf": [
@@ -1397,6 +1402,11 @@
             "type": ["string", "null"],
             "default": null
           },
+          "window": {
+            "description": "Its window.",
+            "type": ["string", "null"],
+            "default": null
+          },
           "windowState": {
             "description": "The state of its window, names of WindowState.",
             "type": ["string", "null"],
@@ -1413,6 +1423,13 @@
               }
             ],
             "default": null
+          },
+          "windowCount": {
+            "description": "The number of windows that are open.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
           }
         },
         "required": [
@@ -1421,8 +1438,10 @@
           "isEnabled",
           "hasPointer",
           "pointerTarget",
+          "window",
           "windowState",
-          "locator"
+          "locator",
+          "windowCount"
         ]
       },
       "PropertyInfo": {
