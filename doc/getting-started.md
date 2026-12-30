@@ -242,6 +242,7 @@ dotnet run --project samples/Gallery -- --page Button --theme Aubade --density C
 | `--text` | The size of texts in percent, such as `150` |
 | `--skin` | `Timbre`, `Draft` |
 | `--tempo` | Beats per minute, such as `120` |
+| `--animated` | [Controls glide and fade](motion.md). Otherwise they answer at once |
 | `--motion` | `System`, `Full`, `Less` |
 | `--rtl` | From right to left |
 | `--software` | Without the GPU |

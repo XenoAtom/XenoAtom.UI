@@ -35,6 +35,7 @@ internal sealed class GalleryLook
         TextSize = new(options.TextSize);
         Skin = new(options.Skin);
         Tempo = new(options.Tempo);
+        AnimatesControls = new(options.AnimatesControls);
         Motion = new(options.Motion);
         IsRightToLeft = new(options.IsRightToLeft);
         Apply();
@@ -53,6 +54,10 @@ internal sealed class GalleryLook
 
     public State<int> Tempo { get; }
 
+    /// <summary>Gets whether controls glide and fade by themselves. Otherwise they answer at once.</summary>
+    public State<bool> AnimatesControls { get; }
+
+    /// <summary>Gets whether anything moves at all, also what a page asks for.</summary>
     public State<MotionChoice> Motion { get; }
 
     public State<bool> IsRightToLeft { get; }
@@ -89,7 +94,7 @@ internal sealed class GalleryLook
 
         Theme Create(Theme theme)
         {
-            theme = theme with { Density = Density.Value, TextScale = TextSize.Value / 100d, Tempo = Tempo.Value };
+            theme = theme with { Density = Density.Value, TextScale = TextSize.Value / 100d, Tempo = Tempo.Value, AnimatesControls = AnimatesControls.Value };
             return accent is { } color ? theme.WithAccent(color) : theme;
         }
     }

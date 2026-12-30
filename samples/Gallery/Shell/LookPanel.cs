@@ -29,7 +29,8 @@ internal static class LookPanel
             Row("Skin", Choices(look, look.Skin, SkinChoice.Timbre, SkinChoice.Draft)),
             Row("Direction", Choices(look, new SegmentedControl<bool>(look.IsRightToLeft, static value => value ? "Right to left" : "Left to right", false, true))),
             Row("Tempo", Choices(look, look.Tempo, 60, 90, 120, 144)),
-            Row("Motion", Choices(look, look.Motion, MotionChoice.System, MotionChoice.Full, MotionChoice.Less)))
+            Row("Controls", Choices(look, new SegmentedControl<bool>(look.AnimatesControls, static value => value ? "Animated" : "At once", false, true))),
+            Row("All motion", Choices(look, look.Motion, MotionChoice.System, MotionChoice.Full, MotionChoice.Less)))
         {
             Spacing = 16,
             Padding = new InsetsF64(16),
