@@ -17,6 +17,7 @@
 | [Live values](live-values.md) | What changes all the time: levels and curves of memory, disks and processors |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
 | [Large texts](documents.md) | `TextDocument`: a text of any size with undo, its file, and snapshots for other threads |
+| [Editors](editors.md) | `CodeEditor`, an editor for code of any size, its carets, and an editor of your own |
 | [Files](files.md) | Files from the user: the dialogs of the system, other apps, the trash, icons for kinds of files |
 | [Drag and drop](drag-and-drop.md) | What the user drags in the app, between its windows, and from other apps |
 | [Long work](long-work.md) | Work that takes long: its progress, cancel, errors, and a window that closes meanwhile |
@@ -64,4 +65,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Meter`, `Sparkline`, `Scope`, `Image`, `Paragraph`, `TextSelectionArea`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `ComboBox`, `Slider`, `NumberBox`, `DatePicker`, `TimePicker`, `ColorPicker`, `TextBlock`, `TextBox`, `PasswordBox`, `SearchBox`, `Field`, `Form`, `PropertyGrid`, `ScrollViewer`, `ListView`, `DataGrid`, `LogView`, `Splitter`, `TitleBar`, `ToolBar`, `StatusBar`, `KeyCap`, `NavigationList`, `TabView`, `Menu`, `MenuBar`, `CommandPalette`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Meter`, `Sparkline`, `Scope`, `Image`, `Paragraph`, `TextSelectionArea`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `ComboBox`, `Slider`, `NumberBox`, `DatePicker`, `TimePicker`, `ColorPicker`, `TextBlock`, `TextBox`, `PasswordBox`, `SearchBox`, `Field`, `Form`, `PropertyGrid`, `ScrollViewer`, `ListView`, `DataGrid`, `LogView`, `CodeEditor`, `Splitter`, `TitleBar`, `ToolBar`, `StatusBar`, `KeyCap`, `NavigationList`, `TabView`, `Menu`, `MenuBar`, `CommandPalette`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

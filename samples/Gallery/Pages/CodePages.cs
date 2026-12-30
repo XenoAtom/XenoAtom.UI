@@ -1,0 +1,48 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.Drawing;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Text;
+
+namespace Gallery.Pages;
+
+/// <summary>Large texts and code.</summary>
+internal static class CodePages
+{
+    private const string Group = "Edit";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("Code editor", Group, Icons.Edit, "Code of any size. A file of 100 MB opens at once, and a letter in it is there in the next frame.")
+        {
+            Stage = static () =>
+            {
+                var editor = new CodeEditor(new TextDocument(SampleText.Read("CodeEditorSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code" };
+                return new Stage(
+                    new Plate(editor) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch },
+                    Knob.Switch("WrapsLines", editor.Bind.WrapsLines),
+                    Knob.Switch("ShowsLineNumbers", editor.Bind.ShowsLineNumbers),
+                    Knob.Choice("TabSize", editor.Bind.TabSize, ("2", 2), ("4", 4), ("8", 8)),
+                    Knob.Switch("IsReadOnly", editor.Bind.IsReadOnly),
+                    Knob.Switch("IsEnabled", editor.Bind.IsEnabled),
+                    Knob.Value("Line", () => $"{editor.Line}"),
+                    Knob.Value("Column", () => $"{editor.Column}")) { FillsWidth = true };
+            },
+            Sample = ("CodeEditorSample.cs", CodeEditorSample.Create),
+            Keys =
+            [
+                ("Alt + click", "Adds a caret, or takes one away"),
+                ("Shift + Alt + drag", "Selects a block"),
+                ("Double click, triple click", "Selects a word, a line"),
+                ("Home", "Goes to the first letter, and then to the start of the line"),
+                ("Esc", "Goes back to one caret"),
+            ],
+            Doc = "doc/editors.md",
+        },
+    ];
+}
