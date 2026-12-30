@@ -162,4 +162,6 @@ A change is drawn at once. While something moves, the window asks for one frame 
 | `Later` | No image is free. The newest frame comes at the next `FrameDue` |
 | `Hidden` | Nobody can see the window. A frame comes after `StateChanged`, `Exposed` or `Resized` |
 
+**What a frame costs** is told by `Meter`, an `IFrameMeter`. The [log of the frames](diagnostics.md#what-a-frame-costs) turns it on for each window while somebody listens. A window of `XenoAtom.UI.Vulkan` gives the one of its `VulkanPresenter`. For your own renderer, add up all calls that one frame needs, and give the times of the GPU with the `FrameId` of their frame when they are there. Without a `Meter` these numbers are left out.
+
 A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. SDL does not have it yet.

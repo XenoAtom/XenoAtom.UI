@@ -579,6 +579,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
                 Arranged = work.Arranged + end.Arranged - start.Arranged,
                 RecordedGroups = work.RecordedGroups + end.RecordedGroups - start.RecordedGroups,
                 ReusedGroups = work.ReusedGroups + end.ReusedGroups - start.ReusedGroups,
+                DrawnPixels = work.DrawnPixels + end.DrawnPixels - start.DrawnPixels,
             };
         }
 
@@ -596,6 +597,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
                 Arranged = statistics.AllUpdates.Arranged,
                 RecordedGroups = statistics.AllUpdates.RecordedGroups,
                 ReusedGroups = statistics.AllUpdates.ReusedGroups,
+                DrawnPixels = statistics.AllDrawings.DrawnPixels,
             };
         }
     }

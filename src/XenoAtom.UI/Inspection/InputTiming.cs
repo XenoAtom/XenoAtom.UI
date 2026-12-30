@@ -37,6 +37,12 @@ public readonly record struct InputTiming
     /// <summary>Gets the time from there until the display showed the frame, or <see langword="null"/> when the window system does not tell it.</summary>
     public TimeSpan? Display { get; init; }
 
+    /// <summary>
+    /// Gets how long the GPU took for the frame, or <see langword="null"/> when nobody knows it. It works while the window system goes on, so this is no step of its own: most of it is a part of
+    /// <see cref="Display"/>.
+    /// </summary>
+    public TimeSpan? Gpu { get; init; }
+
     /// <summary>Gets the time of all steps together.</summary>
     public TimeSpan Total => Queue + Handler + Update + Wait + Draw + Present + (Display ?? TimeSpan.Zero);
 }

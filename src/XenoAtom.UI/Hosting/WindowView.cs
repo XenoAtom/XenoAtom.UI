@@ -35,6 +35,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // The scene that the window shows, and whether the next frame is one of the app. It is not when only the overlay of a tool has another picture.
     private long _shownScene;
     private bool _isFrameOfApp = true;
+    private long _shownOverlay;
+
+    // What writes the frames of this window into the log, while there is one.
+    private volatile ViewFrameRecorder? _recorder;
 
     // Whether somebody who listens has asked how often the display shows a frame. Another size can come with another display.
     private bool _hasAskedInterval;
@@ -210,7 +214,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         if (_platformWindow is { } platformWindow)
         {
-            _platformWindow = null;
+            _recorder?.End();
+            (_platformWindow, _recorder) = (null, null);
             windows.Remove(this);
             platformWindow.Dispose();
         }
@@ -362,6 +367,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _due = timing.Time;
         _isStale |= IsMoving;
         _isFrameOfApp |= IsMoving;
+        if (_recorder?.FrameDue() == true)
+        {
+            RequestFrame();
+        }
+
         if (_isTickWanted)
         {
             _isTickWanted = false;
@@ -383,8 +393,41 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>The user has scrolled something. As a change of the app, it does not wait for the time of a frame.</summary>
     public void OnScrolled() => _isScrolled = _isStale = _isFrameOfApp = true;
 
-    /// <summary>Gets the log of the window. One that was opened again has another view, and this one writes nothing into its log. A popup has no log.</summary>
-    private WindowFrameRecorder? GetFrames() => _window.Frames is { } frames && ReferenceEquals(frames.View, this) ? frames : null;
+    /// <summary>
+    /// Gets what writes into the log of the window. A popup writes into the one of its window. A window that was opened again has another view, and this one writes nothing
+    /// into its log.
+    /// </summary>
+    private ViewFrameRecorder? GetFrames()
+    {
+        var main = this;
+        while (main is { Popup: not null, Owner: { } next })
+        {
+            main = next;
+        }
+
+        if (_window.Frames is not { } frames || !ReferenceEquals(frames.View, main))
+        {
+            return null;
+        }
+
+        if (_recorder is not { } recorder || !ReferenceEquals(recorder.Owner, frames))
+        {
+            _recorder?.End();
+            _recorder = recorder = frames.OpenView(this);
+        }
+
+        return recorder;
+    }
+
+    /// <summary>Called on the UI thread when nobody listens any more.</summary>
+    public void EndRecording() => windows.Post(() =>
+    {
+        if (_window.Frames is null)
+        {
+            _recorder?.End();
+            _recorder = null;
+        }
+    });
 
     public void Input(in InputEvent input)
     {
@@ -584,7 +627,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             // Another window can come into the place of this one while the frame is drawn. It is still a frame of this one.
             var frames = GetFrames();
-            frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
+            frames?.BeginFrame(
+                platformWindow, scene.Number, !_isFrameOfApp ? OverlayPart.All : scene.OverlayVersion != _shownOverlay ? OverlayPart.Some : OverlayPart.None, Timing.Interval);
             var hasMoved = IsMoving || _isScrolled;
             _isScrolled = false;
             var frameTime = GetFrameTime();
@@ -623,7 +667,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 WantsShown = canTellShown && (isAwaited || frames is not null),
                 Parts = GetParts(scene),
             });
-            frames?.EndFrame(isShown: result == PresentResult.Shown);
+            if (frames?.EndFrame(result) == true && result == PresentResult.Shown)
+            {
+                RequestFrame();
+            }
+
             if (result == PresentResult.Hidden)
             {
                 frames?.Pause();
@@ -631,7 +679,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _isFrameOfApp) = (scene.Number, false);
+                (_shownScene, _shownOverlay, _isFrameOfApp) = (scene.Number, scene.OverlayVersion, false);
                 scene.MarkShown();
                 _look.MarkShown();
 

@@ -12,4 +12,7 @@ public enum FrameStep
 
     /// <summary>The window system draws the frame and shows it. When it waits for the display or for the GPU, this counts too.</summary>
     Present,
+
+    /// <summary>The GPU draws the frame, while the window thread goes on.</summary>
+    Gpu,
 }

@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Sdl.Tests;
 
 /// <summary>Frames of a GPU without a window. On a computer without Vulkan these tests are skipped.</summary>
 [TestClass]
-public sealed class VulkanTests
+public sealed partial class VulkanTests
 {
     private static readonly WindowMetrics s_metrics = new(new SizeF64(16, 16), new Size32(16, 16), 1);
 
@@ -242,11 +242,15 @@ public sealed class VulkanTests
 
         public FakeSwapchain Swapchain { get; private set; } = null!;
 
+        public IFrameMeter Meter => _presenter.Meter;
+
+        public long FrameId { get; private set; }
+
         public PresentResult Present(bool wantsShown = false)
         {
             _picture.Clear();
             _picture.FillRect(new RectF64(0, 0, 8, 8), Color);
-            return _presenter.Present(new WindowFrame { Picture = _picture, Metrics = s_metrics, WantsShown = wantsShown }, s_metrics);
+            return _presenter.Present(new WindowFrame { Picture = _picture, Metrics = s_metrics, FrameId = ++FrameId, WantsShown = wantsShown }, s_metrics);
         }
 
         public void Dispose() => _presenter.Dispose();

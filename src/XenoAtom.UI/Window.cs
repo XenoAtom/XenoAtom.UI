@@ -372,6 +372,7 @@ public sealed partial class Window : Visual
         }
 
         Overlay?.AddTo(scene);
+        scene.OverlayVersion = Overlay?.Version ?? 0;
         if (isNew)
         {
             WatchScene(view);

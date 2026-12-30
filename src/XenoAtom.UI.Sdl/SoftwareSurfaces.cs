@@ -12,6 +12,9 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 {
     private readonly BitmapRenderer _renderer = new();
 
+    // How many windows measure their frames.
+    private int _meters;
+
     public override SDL.WindowFlags WindowFlags => 0;
 
     public override WindowSurface Create(nint window, bool isTransparent)
@@ -23,14 +26,14 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             SDL.SetHint(SDL.Hints.FramebufferAcceleration, "0");
         }
 
-        return new Surface(_renderer, window, isTransparent);
+        return new Surface(this, window, isTransparent);
     }
 
     public override void Dispose()
     {
     }
 
-    private sealed unsafe class Surface(BitmapRenderer renderer, nint window, bool isTransparent) : WindowSurface
+    private sealed unsafe class Surface(SoftwareSurfaces surfaces, nint window, bool isTransparent) : WindowSurface
     {
         private readonly RedrawHistory _history = new();
 
@@ -40,9 +43,13 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
         public override bool? IsTransparent => _isTransparent;
 
         private bool? _isTransparent;
+        private SurfaceMeter? _meter;
+
+        public override IFrameMeter Meter => _meter ??= new SurfaceMeter(surfaces);
 
         public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
         {
+            _meter?.Forget();
             if (metrics.Pixels.Width <= 0 || metrics.Pixels.Height <= 0)
             {
                 return PresentResult.Hidden;
@@ -73,7 +80,8 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             _isTransparent = isTransparent && (surface.Format is SDL.PixelFormat.ARGB8888 or SDL.PixelFormat.ABGR8888 || SDL.GetCurrentVideoDriver() == "x11");
             var area = _history.GetArea(size, age: 1);
             var target = new BitmapSpan(size, format, _isTransparent == true ? BitmapAlpha.PremultipliedEncoded : BitmapAlpha.Opaque, new Span<byte>((void*)surface.Pixels, checked(surface.Pitch * surface.Height)), surface.Pitch);
-            var result = renderer.Render(target, frame.Picture, options with { Area = area });
+            var result = surfaces._renderer.Render(target, frame.Picture, options with { Area = area });
+            _meter?.Take(area);
             Show(area, size);
             _history.EndFrame(result);
             return PresentResult.Shown;
@@ -81,9 +89,7 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
         public override void Invalidate() => _history.Invalidate();
 
-        public override void Dispose()
-        {
-        }
+        public override void Dispose() => _meter?.IsOn = false;
 
         private void Show(in PixelArea area, Size32 size)
         {
@@ -101,6 +107,43 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             }
 
             SdlException.Check(SDL.UpdateWindowSurfaceRects(window, rects, rects.Length));
+        }
+    }
+
+    /// <summary>Tells what the renderer did for a window. It draws one frame after the other, and only the pixels that change.</summary>
+    private sealed class SurfaceMeter(SoftwareSurfaces surfaces) : IFrameMeter
+    {
+        public bool IsOn
+        {
+            get;
+            set
+            {
+                if (field != value)
+                {
+                    field = value;
+                    surfaces._meters += value ? 1 : -1;
+                    surfaces._renderer.CollectsStatistics = surfaces._meters > 0;
+                    LastFrame = null;
+                }
+            }
+        }
+
+        public RenderStatistics? LastFrame { get; private set; }
+
+        public PixelArea LastChanges { get; private set; }
+
+        public bool AwaitsGpuTimes => false;
+
+        public int ReadGpuTimes(Span<FrameGpuTime> times) => 0;
+
+        public void Forget() => LastFrame = null;
+
+        public void Take(in PixelArea area)
+        {
+            if (IsOn)
+            {
+                (LastFrame, LastChanges) = (surfaces._renderer.LastStatistics, area);
+            }
         }
     }
 }

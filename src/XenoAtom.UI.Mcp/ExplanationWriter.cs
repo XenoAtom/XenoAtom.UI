@@ -72,13 +72,32 @@ internal static class ExplanationWriter
             Add($"  to draw: {Write(frames.DrawTime)}. In the window system: {Write(frames.PresentTime)}");
         }
 
+        if (frames.GpuTime is { } gpu)
+        {
+            Add($"  on the GPU, while the app goes on: {Write(gpu)}");
+        }
+
+        if (frames.Drawings is { Frames: > 0 } drawings)
+        {
+            Add($"In {drawings.Frames} of all frames something was drawn: {WriteDrawing(drawings)}");
+            if (frames.LastDrawing is { } last)
+            {
+                Add($"  the newest one: {WriteDrawing(last)}");
+            }
+        }
+
+        if (frames.RendererMemory is { } memory)
+        {
+            Add($"The renderer keeps {WriteBytes(memory.Bytes)} for all windows: {WriteBytes(memory.Images.Bytes)} for images, {WriteBytes(memory.Shapes.Bytes)} for shapes and glyphs, {WriteBytes(memory.Layers.Bytes)} for layers");
+        }
+
         if (frames.RefreshInterval is { } interval)
         {
             Add($"The display shows one each {interval.TotalMilliseconds:0.##} ms: {frames.LateFrames ?? 0} frames were late, and a motion has missed {frames.MissedFrames ?? 0}");
             var late = inspector.Frames.GetLateFrames(window, span);
             foreach (var frame in late.TakeLast(MaxLateFrames))
             {
-                Add($"  late: frame {frame.Scene}, {frame.Age.TotalSeconds:0.#} s ago, {Write(frame.DrawTime)} to draw and {Write(frame.PresentTime)} in the window system");
+                Add($"  late: frame {frame.Scene}, {frame.Age.TotalSeconds:0.#} s ago, {Write(frame.DrawTime)} to draw and {Write(frame.PresentTime)} in the window system{(frame.GpuTime is { } time ? $", {Write(time)} on the GPU" : "")}");
             }
         }
 
@@ -97,8 +116,9 @@ internal static class ExplanationWriter
         if (frames.LastInput is { } input)
         {
             var display = input.Display is { } time ? $", {Write(time)} until the display showed it" : "";
+            var onGpu = input.Gpu is { } gpuTime ? $". The GPU worked for {Write(gpuTime)}" : "";
             Add($"From an input to its picture: {Write(frames.InputTime)}");
-            Add($"  the newest one, {input.Kind?.ToString() ?? "a text"}, made frame {input.Scene} in {Write(input.Total)}: {Write(input.Queue)} in the queue, {Write(input.Handler)} in handlers, {Write(input.Update)} to update, {Write(input.Wait)} until the frame began, {Write(input.Draw)} to draw, {Write(input.Present)} in the window system{display}");
+            Add($"  the newest one, {input.Kind?.ToString() ?? "a text"}, made frame {input.Scene} in {Write(input.Total)}: {Write(input.Queue)} in the queue, {Write(input.Handler)} in handlers, {Write(input.Update)} to update, {Write(input.Wait)} until the frame began, {Write(input.Draw)} to draw, {Write(input.Present)} in the window system{display}{onGpu}");
         }
 
         if (frames.Collections > 0)
@@ -111,6 +131,12 @@ internal static class ExplanationWriter
 
         void Add(FormattableString text) => lines.Add(text.ToString(s_culture));
     }
+
+    private static string WriteDrawing(in DrawStatistics drawing) => string.Create(
+        s_culture,
+        $"{drawing.ChangedPixels} pixels can have changed, and {drawing.DrawnPixels} of {drawing.WindowPixels} were drawn, with {drawing.DrawCalls} draw calls, {drawing.Layers} layers, {drawing.NewGlyphs} new glyphs and {drawing.NewShapes} new shapes");
+
+    private static string WriteBytes(long bytes) => string.Create(s_culture, $"{bytes / (1024.0 * 1024):0.0} MB");
 
     /// <summary>Writes the newest scenes that have a place, because the newest one is what somebody asks about.</summary>
     internal static void WriteChanges(List<string> lines, string title, ImmutableArray<ChangeEntry> entries, int maxLines)

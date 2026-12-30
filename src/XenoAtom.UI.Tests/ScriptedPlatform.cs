@@ -83,6 +83,9 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
 
     public Exception? Error { get; set; }
 
+    /// <summary>Gets or sets what tells how much work a frame is.</summary>
+    public IFrameMeter? Meter { get; set; }
+
     /// <summary>Gets the parts of the last frame.</summary>
     public WindowPartArea[] Parts { get; private set; } = [];
 
