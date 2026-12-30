@@ -20,9 +20,12 @@ public sealed class FileList : IReadOnlyList<FileGrant>
     {
         ArgumentNullException.ThrowIfNull(files);
         _files = [.. files];
-        if (_files.Contains(null!))
+        foreach (var file in _files)
         {
-            throw new ArgumentException("A file is null.", nameof(files));
+            if (file is null)
+            {
+                throw new ArgumentException("A file is null.", nameof(files));
+            }
         }
     }
 
@@ -33,7 +36,13 @@ public sealed class FileList : IReadOnlyList<FileGrant>
     public FileList(IEnumerable<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        _files = [.. paths.Select(static path => new FileGrant(path))];
+        var files = ImmutableArray.CreateBuilder<FileGrant>();
+        foreach (var path in paths)
+        {
+            files.Add(new FileGrant(path));
+        }
+
+        _files = files.DrainToImmutable();
     }
 
     private FileList() => _files = [];
