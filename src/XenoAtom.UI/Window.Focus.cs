@@ -41,6 +41,7 @@ public partial class Window
             }
 
             (_focusPlace, _lostFocus) = (null, null);
+            visual.MarkUsed();
         }
 
         if (ReferenceEquals(visual, _focused))
@@ -496,7 +497,7 @@ public partial class Window
     /// <summary>Gets the next visual in the order of the tree, or <see langword="null"/> after the last one. What cannot be used has none in it.</summary>
     private static Visual? GetNext(Visual visual, Visual root, bool skipsChildren = false)
     {
-        if (!skipsChildren && visual.Bind.IsVisible.Peek() && visual.Bind.IsEnabled.Peek() && visual.UntrackedChildren is [var first, ..])
+        if (!skipsChildren && visual.HasTabStops && visual.Bind.IsVisible.Peek() && visual.Bind.IsEnabled.Peek() && visual.UntrackedChildren is [var first, ..])
         {
             return first;
         }
@@ -529,7 +530,7 @@ public partial class Window
 
     private static Visual GetLast(Visual visual)
     {
-        while (visual.UntrackedChildren is [.., var last])
+        while (visual.HasTabStops && visual.UntrackedChildren is [.., var last])
         {
             visual = last;
         }

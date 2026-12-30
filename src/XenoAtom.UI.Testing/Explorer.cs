@@ -291,7 +291,14 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         var node = nodes[action.What % nodes.Length];
         var actions = s_actions.Where(one => (node.Actions & one) != 0).ToArray();
         var what = actions[action.Value % actions.Length];
-        var value = what == SemanticActions.SetValue ? s_texts[action.Value / 7 % s_texts.Length] : null;
+        var value = what switch
+        {
+            SemanticActions.SetValue => s_texts[action.Value / 7 % s_texts.Length],
+
+            // Also one after the last item, which the list refuses.
+            SemanticActions.GoToItem => (action.Value / 7 % ((node.ItemCount ?? 0) + 1)).ToString(CultureInfo.InvariantCulture),
+            _ => null,
+        };
         steps.Add($"{what}{(value is null ? "" : $" \"{value.ReplaceLineEndings("\\n")}\"")} as a screen reader, on {node}");
 
         // A control can refuse.

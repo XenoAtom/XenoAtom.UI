@@ -95,9 +95,12 @@ internal static class TestWriter
             return CreateNote($"{action} on a node without a role and an id. Give it an id, so that a test finds it.");
         }
 
-        return action == SemanticActions.SetValue
-            ? new TestStep(isSecret || locator!.IsSecret ? $"{find}.Fill({Secret});{SecretNote}" : $"{find}.Fill({Quote(value ?? "")});")
-            : new TestStep($"{find}.{action}();");
+        return action switch
+        {
+            SemanticActions.SetValue => new TestStep(isSecret || locator!.IsSecret ? $"{find}.Fill({Secret});{SecretNote}" : $"{find}.Fill({Quote(value ?? "")});"),
+            SemanticActions.GoToItem => new TestStep($"{find}.GoToItem({value});"),
+            _ => new TestStep($"{find}.{action}();"),
+        };
     }
 
     /// <summary>Writes input.</summary>

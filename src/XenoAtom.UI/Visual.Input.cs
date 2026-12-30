@@ -70,6 +70,9 @@ public partial class Visual
     /// <summary>Gets whether Tab, the arrows and a dialog that opens can give the keyboard to this visual. Otherwise only a click or the app does.</summary>
     internal virtual bool IsFocusStop => true;
 
+    /// <summary>Gets whether Tab goes to the controls in this visual. In a list it goes only to those of the current row.</summary>
+    internal virtual bool HasTabStops => true;
+
     /// <summary>Gets whether a press gives the keyboard to this visual. Otherwise it stays where it is.</summary>
     internal virtual bool IsFocusedByPress => true;
 

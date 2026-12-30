@@ -723,7 +723,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] does not have the action {action}. It has {(actions == SemanticActions.None ? "none" : actions)}.");
         }
 
-        if ((action == SemanticActions.SetValue) != (value is not null))
+        if ((action is SemanticActions.SetValue or SemanticActions.GoToItem) != (value is not null))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, "A value belongs to fill, and to no other action.");
         }

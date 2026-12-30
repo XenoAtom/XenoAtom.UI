@@ -123,6 +123,7 @@ public partial class Window
             _lastPress = _press with { Source = null };
         }
 
+        target?.MarkUsed();
         var e = new PointerEvent(GetSource(target), input, IsInside(target), _press);
         try
         {

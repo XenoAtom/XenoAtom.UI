@@ -155,4 +155,8 @@ internal sealed class ViewMotions
 /// <param name="Version">The last write of the app that the window thread knows.</param>
 /// <param name="Serial">The number of the scroll.</param>
 /// <param name="Offset">Where the content goes.</param>
-internal readonly record struct ToldScroll(int Number, long Version, long Serial, PointF64 Offset);
+internal readonly record struct ToldScroll(int Number, long Version, long Serial, PointF64 Offset)
+{
+    /// <summary>Gets the <see cref="SceneScroll.Origin"/> from which the offset counts.</summary>
+    public double Origin { get; init; }
+}

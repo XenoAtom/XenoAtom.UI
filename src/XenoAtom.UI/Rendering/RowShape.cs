@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Controls;
+
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>What the rows of all lists that float have in common: a mark or an icon, and a text.</summary>
@@ -18,6 +20,21 @@ internal static class RowShape
     {
         var (bounds, side) = (context.Bounds, context.Theme.Sizes.SmallIcon);
         return RectF64.FromSize(isRight ? bounds.Width - Side - side : Side, (bounds.Height - side) / 2, side, side);
+    }
+
+    /// <summary>Draws what is behind a row of a list: a selected one has the accent only while the list has the keyboard.</summary>
+    public static void DrawFace(DrawContext context, ItemRow row)
+    {
+        var radius = context.Theme.Sizes.ControlRadius;
+        if (row.IsSelected)
+        {
+            var isFocused = row.IsListFocused;
+            context.Surface(context.Bounds, radius, isFocused ? ThemeColor.AccentSoft : ThemeColor.Choice, isFocused ? Relief.Selection : Relief.Choice);
+        }
+        else if (row.IsHovered)
+        {
+            context.Fill(context.Bounds, radius, ThemeColor.Hover);
+        }
     }
 
     /// <summary>Draws what is behind the row to which somebody has gone.</summary>
