@@ -25,7 +25,7 @@ internal abstract class WindowSurfaces : IDisposable
     }
 
     /// <summary>Gets what SDL has to know when it creates a window.</summary>
-    public abstract SDL.WindowFlags WindowFlags { get; }
+    public abstract SDL_WindowFlags WindowFlags { get; }
 
     /// <summary>Called when all windows have lost their pixels, inside of the frame of one of them.</summary>
     public event Action? Lost;
@@ -33,7 +33,7 @@ internal abstract class WindowSurfaces : IDisposable
     /// <summary>Creates what shows the frames of a window.</summary>
     /// <param name="window">The window of SDL.</param>
     /// <param name="isTransparent">Whether it was made to show what is behind it.</param>
-    public abstract WindowSurface Create(nint window, bool isTransparent);
+    public abstract WindowSurface Create(SDL_Window window, bool isTransparent);
 
     /// <summary>Called after all windows are closed.</summary>
     public abstract void Dispose();

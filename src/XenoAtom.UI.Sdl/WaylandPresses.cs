@@ -67,7 +67,7 @@ internal sealed unsafe class WaylandPresses : IDisposable
     {
         try
         {
-            return new WaylandPresses(platform, Check(SDL.GetPointerProperty(SDL.GetGlobalProperties(), SDL.Props.GlobalVideoWaylandWLDisplayPointer, 0)));
+            return new WaylandPresses(platform, Check((nint)SDL_GetPointerProperty(SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, null)));
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or PlatformNotSupportedException)
         {
@@ -143,7 +143,7 @@ internal sealed unsafe class WaylandPresses : IDisposable
         var seat = GCHandle<Seat>.FromIntPtr(data).Target;
         if (button == LeftButton && seat.Surface != 0)
         {
-            seat.Owner._platform.TellPress(seat.Surface, seat.Owner._clock.GetTime(time, SDL.GetTicksNS()), (int)seat.Name, isDown: state != 0);
+            seat.Owner._platform.TellPress(seat.Surface, seat.Owner._clock.GetTime(time, SDL_GetTicksNS()), (int)seat.Name, isDown: state != 0);
         }
     }
 

@@ -101,17 +101,26 @@ public sealed class DisplayWatchTests
             Read(watch);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        // The first time that a thread has to wait for a lock, .NET makes an event of 56 bytes, which the lock keeps. It can happen in the first run, and never in both.
+        if (Run() != 0)
         {
-            watch.Add(null!, 1, i);
-            while (!watch.TryRead(out _, out _))
-            {
-                Thread.Yield();
-            }
+            Assert.AreEqual(0, Run());
         }
 
-        Assert.AreEqual(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        long Run()
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++)
+            {
+                watch.Add(null!, 1, i);
+                while (!watch.TryRead(out _, out _))
+                {
+                    Thread.Yield();
+                }
+            }
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
     }
 
     private static long Read(DisplayWatch watch)

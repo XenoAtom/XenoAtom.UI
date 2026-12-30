@@ -242,7 +242,7 @@ internal static class WindowChecks
             await run.Until(() => window.Size == size);
 
             window.State = WindowState.Hidden;
-            await run.Until(() => run.Platform.Do(() => (SDL.GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL.WindowFlags.Minimized) != 0).Result);
+            await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) != 0).Result);
             await run.Settle();
             var (before, frames) = (measured, run.Platform.GetFrames(window));
             text.Value = "two";

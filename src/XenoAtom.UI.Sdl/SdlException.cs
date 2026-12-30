@@ -18,9 +18,10 @@ public sealed class SdlException : Exception
     {
         if (!isSuccess)
         {
-            throw new SdlException(SDL.GetError());
+            throw new SdlException(SDL_GetError() ?? "");
         }
     }
 
-    internal static nint Check(nint value) => value != 0 ? value : throw new SdlException(SDL.GetError());
+    /// <summary>Checks a handle or a pointer, which is 0 after a failure.</summary>
+    internal static T Check<T>(T value) where T : unmanaged, IEquatable<T> => !value.Equals(default) ? value : throw new SdlException(SDL_GetError() ?? "");
 }

@@ -23,10 +23,10 @@ internal sealed partial class WindowsBackground : WindowBackground
     private nint _brush;
     private bool _isDisposed;
 
-    public WindowsBackground(nint window)
+    public WindowsBackground(SDL_Window window)
     {
         _procedure = Handle;
-        _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window), SDL.Props.WindowWin32HWNDPointer, 0);
+        _native = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER);
         _next = WindowsFrame.SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
     }
 

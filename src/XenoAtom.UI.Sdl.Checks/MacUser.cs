@@ -139,7 +139,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     public override void Resize(Window window, SizeF64 size)
     {
         var handle = GetHandle(window);
-        Do(() => SDL.SetWindowSize(handle, (int)size.Width, (int)size.Height));
+        Do(() => SDL_SetWindowSize(handle, (int)size.Width, (int)size.Height));
     }
 
     // Nobody can take a picture of a locked screen. So this reads what the system does with the layer that has the pictures.
@@ -151,11 +151,11 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         {
             if (size is { } wanted)
             {
-                SDL.SetWindowSize(handle, (int)wanted.Width, (int)wanted.Height);
+                SDL_SetWindowSize(handle, (int)wanted.Width, (int)wanted.Height);
             }
             else
             {
-                SDL.MaximizeWindow(handle);
+                SDL_MaximizeWindow(handle);
             }
         });
         Verify();
@@ -179,7 +179,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     public override void Restore(Window window)
     {
         var handle = GetHandle(window);
-        Do(() => SDL.RestoreWindow(handle));
+        Do(() => SDL_RestoreWindow(handle));
     }
 
     public override void Close(Window window) => Do(() => Send(GetWindow(window), "performClose:", 0));
@@ -281,7 +281,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     private static void Post(nint e) => SendPost(GetApplication(), sel_registerName("postEvent:atStart:"), e, 0);
 
-    private nint GetWindow(Window window) => SDL.GetPointerProperty(SDL.GetWindowProperties(GetHandle(window)), SDL.Props.WindowCocoaWindowPointer, 0);
+    private nint GetWindow(Window window) => SdlWindow.FindPointer(GetHandle(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER);
 
     private nint GetNumber(Window window) => SendPointer(GetWindow(window), "windowNumber", 0);
 

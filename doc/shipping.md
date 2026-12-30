@@ -83,7 +83,7 @@ eng/ship/linux.sh samples/Gallery/bin/Release/net11.0/linux-x64/publish out \
 A user unpacks it with `tar -xzf gallery-0.1.0-linux-x64.tar.gz -C ~/.local`, and an administrator into `/usr/local`. Then the app is in the menu, and `gallery` is a command. Both need the folder `bin` in the `PATH`: many systems add `~/.local/bin` only at the next login, and some never do.
 
 - **Windows belong to the icon** by the `AppId`: Wayland compares it with the name of the `.desktop` file, and X11 with `StartupWMClass`.
-- **The system** needs glibc 2.38 or later, because of the package of SDL: Debian 13, Ubuntu 24.04, Fedora 39. The bridge to the screen readers needs 2.39 on x64. A native program can also need the glibc of the computer that has built it, so build it on the oldest system that you support.
+- **The system** needs glibc 2.27 or later, for .NET and for SDL. The bridge to the screen readers needs 2.34 on x64, and [without it the app still runs](screen-readers.md). A native program can also need the glibc of the computer that has built it, so build it on the oldest system that you support.
 - **The libraries of the desktop** such as `libX11` and `libwayland-client` are there on each desktop, but not in a container.
 
 Tried with a window on X11 and on Wayland, in containers:
@@ -101,26 +101,26 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 
 | | |
 | :--- | ---: |
-| `Desktop.Software` | 5,805,416 |
-| `Desktop.Vulkan` | 10,102,232 |
-| `Desktop.Default`, with both | 10,615,976 |
+| `Desktop.Software` | 5,822,248 |
+| `Desktop.Vulkan` | 7,659,032 |
+| `Desktop.Default`, with both | 8,172,776 |
 
-Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.5 MB, and the archive of the gallery for Linux on Arm 9.0 MB.
+Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 22.2 MB, and the archive of the gallery for Linux on Arm about 9 MB.
 
 This is in the program with `Desktop.Vulkan`:
 
 | Part | KB |
 | :--- | ---: |
-| The shaders of XenoAtom.Drawing.Vulkan | 3,440 |
-| .NET: the runtime, the garbage collector and the base library | 1,970 |
-| Names, tables and constants that belong to no single part, with the font (150) | 1,677 |
-| XenoAtom.Drawing | 1,000 |
-| XenoAtom.Drawing.Vulkan without its shaders | 418 |
-| XenoAtom.UI, with its bridges to SDL (79) and Vulkan (10) | 422 |
-| XenoAtom.Graphics and the functions of Vulkan | 334 |
-| XenoAtom.Drawing.Text | 289 |
-| XenoAtom.Collections, Interop and Allocators | 222 |
-| XenoAtom.Reactive | 73 |
+| .NET: the runtime, the garbage collector and the base library | 1,758 |
+| Names, tables and constants that belong to no single part, with the font (150) | 1,703 |
+| XenoAtom.Drawing | 1,206 |
+| The shaders of XenoAtom.Drawing.Vulkan, which are compressed | 882 |
+| XenoAtom.UI, with its bridges to SDL (68) and Vulkan (17) | 531 |
+| XenoAtom.Drawing.Vulkan without its shaders | 526 |
+| XenoAtom.Graphics and the functions of Vulkan | 453 |
+| XenoAtom.Drawing.Text | 382 |
+| XenoAtom.Collections, Interop and Allocators | 121 |
+| XenoAtom.Reactive | 98 |
 
 [`eng/native/check.sh`](../eng/native/check.sh) measures it for each change, and fails when `Counter` gets larger than 12 MB and the font, or contains something that it does not use.
 

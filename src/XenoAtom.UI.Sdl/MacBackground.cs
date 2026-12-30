@@ -10,14 +10,14 @@ namespace XenoAtom.UI.Sdl;
 /// The background of a window on macOS. A window shows its pictures in a layer, which stretches the last one over a new size. This class keeps it as it is in the upper
 /// left corner, and gives the rest of the layer a color.
 /// </summary>
-internal sealed partial class MacBackground(nint window) : WindowBackground
+internal sealed partial class MacBackground(SDL_Window window) : WindowBackground
 {
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
     private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 
     // SDL gives this number to each view with a layer for pictures, also to its own one for pictures of the processor.
-    private readonly nint _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window), SDL.Props.WindowCocoaWindowPointer, 0);
-    private readonly nint _tag = (nint)SDL.GetNumberProperty(SDL.GetWindowProperties(window), "SDL.window.cocoa.metal_view_tag", 0);
+    private readonly nint _native = SdlWindow.FindPointer(window, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER);
+    private readonly nint _tag = (nint)SDL_GetNumberProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_METAL_VIEW_TAG_NUMBER, 0);
     private readonly nint _topLeft = GetConstant("kCAGravityTopLeft");
     private readonly nint _contentView = sel_registerName("contentView");
     private readonly nint _viewWithTag = sel_registerName("viewWithTag:");
