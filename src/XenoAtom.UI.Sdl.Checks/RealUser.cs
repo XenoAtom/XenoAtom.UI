@@ -9,8 +9,13 @@ using XenoAtom.UI.Input;
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>Input that comes through the window system, as the one of a person, and pictures of what the system shows.</summary>
-internal abstract class RealUser(CheckRun run)
+internal abstract class RealUser(CheckRun run) : IDisposable
 {
+    /// <summary>Ends what this user has on the computer.</summary>
+    public virtual void Dispose()
+    {
+    }
+
     protected CheckRun Run => run;
 
     /// <summary>Gets the user for the window system that SDL has chosen.</summary>
@@ -43,7 +48,13 @@ internal abstract class RealUser(CheckRun run)
     public abstract void Type(Key key);
 
     /// <summary>Presses a key together with Shift or Control.</summary>
-    public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("Only the X server gets keys with a modifier.");
+    public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("No program presses a key with a modifier here.");
+
+    /// <summary>Gets whether <see cref="HoldAlt"/> works.</summary>
+    public virtual bool CanHoldAlt => false;
+
+    /// <summary>Presses Alt, or lets it go.</summary>
+    public virtual void HoldAlt(bool isDown) => throw new CheckSkippedException("No program presses Alt here.");
 
     /// <summary>Gets or sets the text in the clipboard, with another program.</summary>
     public virtual string Clipboard
@@ -54,6 +65,15 @@ internal abstract class RealUser(CheckRun run)
 
     /// <summary>Changes the size of the content, as a user or the window manager does, in units.</summary>
     public abstract void Resize(Window window, SizeF64 size);
+
+    /// <summary>Changes the size of the content many times, and does not wait until the window has it.</summary>
+    public virtual void Resize(Window window, ReadOnlySpan<SizeF64> sizes)
+    {
+        foreach (var size in sizes)
+        {
+            Resize(window, size);
+        }
+    }
 
     /// <summary>Makes a window larger while it cannot draw, and takes a picture of it.</summary>
     /// <param name="window">The window.</param>

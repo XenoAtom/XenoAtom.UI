@@ -250,7 +250,7 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
     }
 
     /// <summary>Gets the contrast of two opaque colors, as WCAG defines it.</summary>
-    private static double GetContrast(Color first, Color second)
+    internal static double GetContrast(Color first, Color second)
     {
         var (a, b) = (GetLuminance(first), GetLuminance(second));
         return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);

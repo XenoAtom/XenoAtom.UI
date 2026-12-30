@@ -81,9 +81,11 @@ public sealed class SizeToContentTests
                     window.Resize(request.Size.Width, request.Size.Height);
                 },
             };
-            using var test = HostingTests.Start(platform, new Window("Test") { SizeToContent = true, Content = content });
+            var time = new ManualTime();
+            using var test = new ScriptedRun(platform, new Window("Test") { SizeToContent = true, Content = content }, time);
             for (var i = 0; i < 30; i++)
             {
+                time.Advance(TimeSpan.FromSeconds(i / 10));
                 test.Runner.Turn();
             }
 
@@ -147,6 +149,38 @@ public sealed class SizeToContentTests
             app.Turn();
             Assert.AreEqual(content.Wanted, window.Size);
         }
+    }
+
+    [TestMethod]
+    [DataRow(5)]
+    [DataRow(8)]
+    [DataRow(17)]
+    public void ContentThatChangesFasterThanTheWindow_HasItsLastSize(int count)
+    {
+        // The system gives each size, but only after the content has the next one. This is not a content that is never content.
+        var content = new Probe(100, 50);
+        var window = new Window("Test") { SizeToContent = true, Content = content };
+        var time = new ManualTime();
+        using var test = new ScriptedRun(new ScriptedPlatform(), window, time);
+        test.Turn();
+        for (var i = 1; i <= count; i++)
+        {
+            var asked = test.Window.Request.Size;
+            content.Wanted = new SizeF64(100 + (i * 10), 50);
+            test.Window.Resize(asked.Width, asked.Height);
+            test.Turn();
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            test.Turn();
+            var asked = test.Window.Request.Size;
+            test.Window.Resize(asked.Width, asked.Height);
+            test.Turn();
+        }
+
+        Assert.AreEqual(content.Wanted, window.Size);
     }
 
     [TestMethod]

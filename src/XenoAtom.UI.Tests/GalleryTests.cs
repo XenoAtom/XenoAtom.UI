@@ -100,6 +100,29 @@ public sealed class GalleryTests
         app.Capture().Verify(name);
     }
 
+    /// <summary>A page tells the values of a property in words. What C# writes for them belongs into the code of the sample.</summary>
+    [TestMethod]
+    [DynamicData(nameof(Stages))]
+    public void Values_AreWords(string name)
+    {
+        string[] code = ["null", "NaN", "true", "false", "True", "False", "-1"];
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = name }));
+        Visit(FindBody(app));
+
+        void Visit(Visual visual)
+        {
+            if (visual is TextBlock { Text: { } text })
+            {
+                CollectionAssert.DoesNotContain(code, text);
+            }
+
+            foreach (var child in visual.Children)
+            {
+                Visit(child);
+            }
+        }
+    }
+
     [TestMethod]
     public void EachPage_FillsTheRoomBesideTheList()
     {
@@ -108,14 +131,20 @@ public sealed class GalleryTests
             // Without the panel at the right, the room for the page begins behind the list and ends with the window.
             using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page.Name }));
             app.Find(Role.ToggleButton, "Look").Press();
-            foreach (var width in new[] { 700, 1500, 2200, 1200 })
+            foreach (var width in new[] { 700, 1500, 2200, 2800, 1200 })
             {
                 app.Resize(new SizeF64(width, 1000));
                 app.FinishMotion();
-                var body = Find(app.Window.Content!)!;
+                var body = FindBody(app);
                 Assert.IsLessThan(20, width - (body.GetPositionInWindow().X + body.Size.Width), $"{page.Name} in a window with {width} units");
             }
         }
+    }
+
+    /// <summary>Finds what scrolls the page.</summary>
+    internal static ScrollViewer FindBody(TestApplication app)
+    {
+        return Find(app.Window.Content!)!;
 
         static ScrollViewer? Find(Visual visual)
         {

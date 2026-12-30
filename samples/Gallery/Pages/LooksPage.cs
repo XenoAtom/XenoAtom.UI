@@ -15,7 +15,7 @@ internal static class LooksPage
 {
     public static Visual Create()
     {
-        var rows = new VStack { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var rows = new Columns { ColumnWidth = 560, Spacing = 8, LineSpacing = 8 };
         rows.Add(Row("Another accent", "row.Use(theme.WithAccent(color))", static row => row.Use(Application.Current.Theme.WithAccent(Color.FromOklch(.74, .15, 152)))));
         rows.Add(Row("Another density", "row.Use(theme with { Density = Density.Touch })", static row => row.Use(Application.Current.Theme with { Density = Density.Touch })));
         rows.Add(Row("The numbers of a button", "row.Use(new ButtonStyle { Radius = 14 })", static row => row.Use(new ButtonStyle { Radius = 14 })));
@@ -42,15 +42,10 @@ internal static class LooksPage
             return row;
         }).VerticalAlignment(VerticalAlignment.Center);
 
-        // In less room, the switch and the buttons go below the text together.
-        return new Plate(new WrapStack(
+        // In less room, the switch and the buttons go below the text together, in all rows alike.
+        return new Plate(new Beside(
             text,
-            new WrapStack(use, buttons) { Spacing = 12, LineSpacing = 4, VerticalAlignment = VerticalAlignment.Center })
-        {
-            Spacing = 12,
-            LineSpacing = 4,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        })
+            new WrapStack(use, buttons) { Spacing = 12, LineSpacing = 4, VerticalAlignment = VerticalAlignment.Center }) { ColumnWidth = 280, SecondWidth = 264, Spacing = 8 })
         {
             Padding = new InsetsF64(16, 8, 8, 8),
             HorizontalAlignment = HorizontalAlignment.Stretch,

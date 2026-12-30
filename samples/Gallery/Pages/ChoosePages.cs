@@ -89,7 +89,7 @@ internal static class ChoosePages
             Stage = static () =>
             {
                 var control = new SegmentedControl<string>("Day", "Day", "Week", "Month") { Name = "Range" };
-                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Value("ChosenIndex", () => $"{control.ChosenIndex}"), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Index("ChosenIndex", () => control.ChosenIndex), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
             },
             Examples =
             [
@@ -104,7 +104,7 @@ internal static class ChoosePages
             Stage = static () =>
             {
                 var control = new Select<string>("48 kHz", "44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz", "192 kHz") { Name = "Sample rate", Placeholder = "No choice" };
-                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Value("ChosenIndex", () => $"{control.ChosenIndex}"), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Index("ChosenIndex", () => control.ChosenIndex), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
             },
             Examples =
             [

@@ -143,7 +143,7 @@ internal static class DriverChecks
             async Task ShowsItsScene(string what)
             {
                 await run.ShowsItsScene(window);
-                if (run.Platform.Driver == "wayland")
+                if (run.Platform.Driver == "wayland" && PixelChecks.HasWeston)
                 {
                     await PixelChecks.IsOnTheScreen(run, window, window, what);
                 }

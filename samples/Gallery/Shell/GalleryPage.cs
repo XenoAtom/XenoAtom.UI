@@ -28,6 +28,9 @@ internal sealed record GalleryPage(string Name, string Group, IconData Icon, str
     /// <summary>Gets the file under <c>doc/</c> that says more.</summary>
     public string? Doc { get; init; }
 
+    /// <summary>Gets what stands at the top instead of the name.</summary>
+    public Func<Shelf, Visual>? Banner { get; init; }
+
     /// <summary>Gets what a page shows that is not about one control.</summary>
     public Func<Shelf, Visual>? Body { get; init; }
 }
@@ -47,4 +50,8 @@ internal sealed record Example(string Title, string? Text, Func<Visual> Create);
 /// <summary>The control that the person can try, and what can be changed on it.</summary>
 /// <param name="Control">The control.</param>
 /// <param name="Knobs">What can be changed.</param>
-internal sealed record Stage(Visual Control, params Knob[] Knobs);
+internal sealed record Stage(Visual Control, params Knob[] Knobs)
+{
+    /// <summary>Gets whether the control takes the whole width, such as a list. Otherwise it stands in the middle.</summary>
+    public bool FillsWidth { get; init; }
+}

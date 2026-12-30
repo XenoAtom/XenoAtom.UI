@@ -14,16 +14,17 @@ internal static class OverviewPage
 {
     public static Visual Create(Shelf shelf)
     {
-        var content = new VStack(CreateRecorder()) { Spacing = 28, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var content = new Columns { LineSpacing = PageView.Distance };
         foreach (var group in shelf.Pages.Where(static page => page.Name != "Overview").GroupBy(static page => page.Group))
         {
-            var cards = new WrapStack { Spacing = 8, LineSpacing = 8 };
+            var cards = new Columns { ColumnWidth = 168, IsTiled = true, Spacing = 8, LineSpacing = 8 };
             foreach (var page in group)
             {
                 cards.Add(new Button(new HStack(new Icon(page.Icon).Color(ThemeColor.AccentInk), new TextBlock(page.Name)).Spacing(10)).Click(() => shelf.Open(page)).Use(CardButton.Default));
             }
 
-            content.Add(PageView.Section(group.Key, null, cards));
+            var section = PageView.Section(group.Key, null, cards);
+            content.Add(content.Children.Length > 0 ? section : new Beside(CreateRecorder(), section) { ColumnWidth = 400, Spacing = PageView.Distance });
         }
 
         return content;
