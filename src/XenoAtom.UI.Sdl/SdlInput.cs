@@ -204,7 +204,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
             Time = GetTime(e.timestamp),
             Key = SdlKeys.GetKey(e.key, hasDigits: OperatingSystem.IsMacOS() || (e.mod & SDL_Keymod.SDL_KMOD_NUM) != 0),
             PhysicalKey = SdlKeys.GetPhysicalKey(e.scancode),
-            Modifiers = SdlKeys.GetModifiers(e.mod),
+            Modifiers = SdlKeys.GetModifiers(SdlKeys.FindAltGr(e)),
             Locks = SdlKeys.GetLocks(e.mod),
             IsRepeat = e.repeat,
         };

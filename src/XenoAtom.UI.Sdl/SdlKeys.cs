@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl;
@@ -127,6 +128,25 @@ internal static class SdlKeys
         SDL_Scancode.SDL_SCANCODE_APPLICATION or SDL_Scancode.SDL_SCANCODE_MENU => PhysicalKey.Menu,
         _ => PhysicalKey.None,
     };
+
+    // A key without a character has a number beyond Unicode, and one that writes several of them the replacement character.
+    private static Rune GetCharacter(int code) => Rune.TryCreate(code, out var rune) && !Rune.IsControl(rune) && rune != Rune.ReplacementChar ? rune : default;
+
+    /// <summary>Gets the modifiers of a key, with AltGr where it is one.</summary>
+    public static SDL_Keymod FindAltGr(in SDL_KeyboardEvent e)
+        => FindAltGr(e.mod, OperatingSystem.IsWindows(), OperatingSystem.IsWindows() && GetCharacter((int)SDL_GetKeyFromScancode(e.scancode, SDL_Keymod.SDL_KMOD_MODE, false)) != default);
+
+    /// <summary>
+    /// Finds AltGr on Windows. The system sends the left Control before it, which SDL leaves out in most cases. What stays is the right Alt, and only the layout tells
+    /// the two keys apart: AltGr writes something with this key.
+    /// </summary>
+    /// <param name="modifiers">The modifiers of SDL.</param>
+    /// <param name="isWindows">Whether this is Windows.</param>
+    /// <param name="canWrite">Whether the layout has a character for the key with AltGr.</param>
+    internal static SDL_Keymod FindAltGr(SDL_Keymod modifiers, bool isWindows, bool canWrite)
+        => isWindows && canWrite && (modifiers & (SDL_Keymod.SDL_KMOD_ALT | SDL_Keymod.SDL_KMOD_RCTRL)) == SDL_Keymod.SDL_KMOD_RALT
+            ? (modifiers & ~(SDL_Keymod.SDL_KMOD_RALT | SDL_Keymod.SDL_KMOD_LCTRL)) | SDL_Keymod.SDL_KMOD_MODE
+            : modifiers;
 
     public static KeyModifiers GetModifiers(SDL_Keymod modifiers) => GetModifiers(modifiers, OperatingSystem.IsWindows());
 
