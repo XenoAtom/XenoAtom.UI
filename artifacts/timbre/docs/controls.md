@@ -34,10 +34,10 @@
 | Family | Recipes |
 |---|---|
 | Act | `Button`, `Link`, `ToggleButton`, `SegmentedControl`, `SplitButton`, `ToolBar`, `CommandPalette` |
-| Edit | `CheckBox`, `RadioButton`, `Switch`, `Slider`, `NumberBox`, `TextBox`, `SearchBox`, `Select`, `Field`, `DatePicker`, `ColorPicker` |
+| Edit | `CheckBox`, `RadioButton`, `Switch`, `Slider`, `NumberBox`, `TextBox`, `SearchBox`, `Select`, `ComboBox`, `Field`, `DatePicker`, `TimePicker`, `ColorPicker` |
 | Show | `Group`, `Image`, `Lamp`, `ProgressBar`, `Spinner`, `Scope`, `Sparkline`, `Meter`, `Readout`, `KeyCap`, `Icon`, `LineChart`, `BarChart` |
-| Data | `DataGrid`, `ListView`, `TreeView`, `PropertyGrid`, `LogView`, `CodeEditor` |
+| Data | `DataGrid`, `ListView`, `SelectionList`, `TreeView`, `PropertyGrid`, `LogView`, `CodeEditor` |
 | Window | `Plate`, `NavigationList`, `TabView`, `TitleBar`, `ContextMenu`, `MenuBar`, `Tooltip`, `Dialog`, `Toast`, `StatusBar`, `Breadcrumb`, `Collapsible` |
 | Patterns | `Empty place`, `Failed part`, `Message in a plate`, `Inspector`, `Settings page`, `Window` |
 
-55 recipes with HTML and CSS show the look. In an app the controls of XenoAtom.UI draw it, with the same tokens.
+58 recipes with HTML and CSS show the look. In an app the controls of XenoAtom.UI draw it, with the same tokens.
