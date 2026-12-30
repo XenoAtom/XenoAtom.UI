@@ -29,8 +29,8 @@ public sealed class FileTests
         await SaveAsync(source, state.View, new SettingEdit("theme", SettingEditKind.Set, "\"Aubade\""), new SettingEdit("textSize", SettingEditKind.Set, "120"));
         Assert.AreEqual("""{"textSize":120,"theme":"Aubade"}""", Squeeze());
 
-        // Another program can read it at any time, so there is never a part of it, and nothing else in the folder.
-        CollectionAssert.AreEqual(new[] { File1 }, Directory.GetFiles(Path.GetDirectoryName(File1)!));
+        // Another program can read it at any time, so there is never a part of it. Beside it stays only what lets two programs save one after the other.
+        CollectionAssert.AreEquivalent(new[] { File1, $"{File1}.lock" }, Directory.GetFiles(Path.GetDirectoryName(File1)!));
         state = source.Read("look");
         Assert.AreEqual(SettingOrigin.Here, Get(state, "theme").Origin);
         await SaveAsync(source, state.View, new SettingEdit("theme", SettingEditKind.Reset));
@@ -111,6 +111,56 @@ public sealed class FileTests
             Assert.IsTrue(await states.MoveNextAsync());
         }
         while (states.Current.View != "none");
+    }
+
+    [TestMethod]
+    public async Task TwoPrograms_LoseNothing()
+    {
+        // Each counts up what the other has written, so a change that gets lost is missing at the end.
+        const string Schema = """{ "title": "look", "type": "object", "properties": { "count": { "type": "integer", "default": 0 } }, "x-risk": "None" }""";
+        const int Count = 40;
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(async () =>
+        {
+            var source = new FileSettings(new SettingsFile(Schema, File1));
+            for (var saved = 0; saved < Count;)
+            {
+                var state = source.Read("look");
+                var next = SettingJson.ReadNumber(Get(state, "count").Value) + 1;
+                try
+                {
+                    await SaveAsync(source, state.View, new SettingEdit("count", SettingEditKind.Set, SettingJson.Write(next)));
+                    saved++;
+                }
+                catch (SettingsException exception) when (exception.Failure == SettingsFailure.Conflict)
+                {
+                }
+            }
+        })));
+        Assert.AreEqual($$"""{"count":{{3 * Count}}}""", Squeeze());
+    }
+
+    [TestMethod]
+    public async Task OwnSave_IsToldWithoutTheSystem()
+    {
+        var source = Create();
+        using var end = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var states = source.WatchAsync("look", end.Token).GetAsyncEnumerator(end.Token);
+        Assert.IsTrue(await states.MoveNextAsync());
+
+        // A folder that goes and comes again is another one for the watcher of the system.
+        Directory.Delete(Path.GetDirectoryName(File1)!, recursive: true);
+        await SaveAsync(source, "none", new SettingEdit("theme", SettingEditKind.Set, "\"Aubade\""));
+        Assert.IsTrue(await states.MoveNextAsync());
+        Assert.AreEqual("\"Aubade\"", Get(states.Current, "theme").Value);
+    }
+
+    [TestMethod]
+    public void NumberThatIsTooLarge_IsOnlyAProblem()
+    {
+        Write("""{"textSize":1e999}""");
+        var state = Create().Read("look");
+        Assert.AreEqual("100", Get(state, "textSize").Value);
+        Assert.AreEqual("textSize", state.Problems.Single().Path);
     }
 
     [TestMethod]

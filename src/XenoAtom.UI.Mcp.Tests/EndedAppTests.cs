@@ -54,7 +54,7 @@ public sealed class EndedAppTests
         public Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
         {
             _hasEnded |= moment == EndsIn.List;
-            return Task.FromResult<IReadOnlyList<InspectedAppEntry>>(_hasEnded ? [] : [new InspectedAppEntry("7", "Settings")]);
+            return Task.FromResult<IReadOnlyList<InspectedAppEntry>>(_hasEnded ? [] : [new InspectedAppEntry("7", "Settings", IsStartedHere: true)]);
         }
 
         public Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)

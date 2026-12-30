@@ -111,7 +111,22 @@ public enum SettingEditKind
 /// <param name="Path">The setting or the entry.</param>
 /// <param name="Kind">What to do with it.</param>
 /// <param name="Value">The value in JSON for <see cref="SettingEditKind.Set"/>.</param>
-public sealed record SettingEdit(string Path, SettingEditKind Kind, string? Value = null);
+public sealed record SettingEdit(string Path, SettingEditKind Kind, string? Value = null)
+{
+    /// <summary>Gets this change, and those of the settings in an entry that gets all its members.</summary>
+    internal IEnumerable<SettingEdit> GetAll()
+    {
+        yield return this;
+        if (Kind == SettingEditKind.Set && Value!.StartsWith('{'))
+        {
+            using var entry = System.Text.Json.JsonDocument.Parse(Value);
+            foreach (var member in entry.RootElement.EnumerateObject())
+            {
+                yield return new SettingEdit(SettingPath.Append(Path, member.Name), SettingEditKind.Set, SettingJson.Normalize(member.Value));
+            }
+        }
+    }
+}
 
 /// <summary>A password that somebody has typed.</summary>
 /// <param name="Path">The setting.</param>
