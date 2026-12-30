@@ -146,6 +146,7 @@ public sealed class TextInputMethodTests
             window.HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "柿" }, session);
 
             // The composition has ended, so this is a letter from the keyboard.
+            window.HandleInput(app.OnlyView(), new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.X });
             window.HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "x" }, session);
         });
         Assert.AreEqual(("", "x"), (box.Text, next.Text));

@@ -79,4 +79,26 @@ public sealed class TextSecretEdgeTests
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "á" });
         Assert.AreEqual(1, box.Length);
     }
+
+    [TestMethod]
+    public void KeyThatMovesTheFocusTwice_IsInNoLog()
+    {
+        // The first field gives the keyboard to a button and hides it, so the password box is the third one that gets it.
+        var (field, button, box) = (new TextBox(), new Button("Next"), new PasswordBox());
+        using var app = TextFieldTests.Start(new VStack(field, button, box), new TestOptions { RecordsChanges = true });
+        app.PressKey(Key.Tab);
+        app.Type("a");
+        field.Committed += (_, _) =>
+        {
+            button.Focus();
+            button.IsVisible = false;
+        };
+        app.Run(() =>
+        {
+            field.IsVisible = false;
+            app.Window.HandleInput(app.OnlyView(), new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.S });
+        });
+        Assert.IsTrue(box.IsFocused);
+        Assert.DoesNotContain("KeyDown S", app.Inspector.Changes.ToString());
+    }
 }

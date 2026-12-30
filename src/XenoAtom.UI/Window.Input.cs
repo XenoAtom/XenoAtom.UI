@@ -23,9 +23,17 @@ public partial class Window
         var isFromProgram = IsEndOfProgram(input) || input.IsFromProgram;
         if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && GetModalWindow() is null)
         {
-            // The logs ask who gets the key, and leave it out when this is a secret. So the focus moves before they do.
-            ReleaseHidden();
-            FocusNeighbor();
+            // The logs ask who gets the key, and leave it out when this is a secret. So the focus moves before they do, and not again after it. A handler can hide
+            // the next one too, but not without an end.
+            for (var i = 0; i < 100 && (ReleaseHidden() | FocusNeighbor()); i++)
+            {
+            }
+
+            if (View is null)
+            {
+                // A handler of the lost focus has closed the window.
+                return;
+            }
         }
 
         application.Changes?.BeginInput(this, input);
@@ -61,8 +69,12 @@ public partial class Window
             _pointerView = view;
         }
 
-        // It can have been hidden since the last frame.
-        ReleaseHidden();
+        // It can have been hidden since the last frame. For a key, this was done before.
+        if (input.Kind is not (InputEventKind.KeyDown or InputEventKind.KeyUp))
+        {
+            ReleaseHidden();
+        }
+
         if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))
         {
             // The system can keep the input away itself. Not each one does.
@@ -111,7 +123,6 @@ public partial class Window
                 break;
             case InputEventKind.KeyDown:
             case InputEventKind.KeyUp:
-                FocusNeighbor();
                 DispatchKey(input);
                 break;
         }
@@ -179,6 +190,7 @@ public partial class Window
         if (input.Kind != InputEventKind.KeyDown)
         {
             _isKeyUsed = false;
+            EndResults(isDown: false);
             SendKey(KeySource, isDown: false, ref e);
             return;
         }
@@ -196,6 +208,7 @@ public partial class Window
             return;
         }
 
+        EndResults(isDown: true);
         _isKeyUsed = true;
         if (_firstKey is { } first)
         {
