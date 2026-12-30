@@ -261,7 +261,7 @@ internal static class PopupChecks
         return strength;
     }
 
-    private static void RequirePopups(Window window)
+    internal static void RequirePopups(Window window)
     {
         if ((window.Application!.Features & PlatformFeatures.Popups) == 0)
         {
@@ -294,7 +294,7 @@ internal static class PopupChecks
     }
 
     /// <summary>Takes a picture of the content of the popup from the screen, or gets <see langword="null"/> where a program cannot do it.</summary>
-    private static async Task<Bitmap?> TakePopup(CheckRun run, Window window, Layer layer)
+    internal static async Task<Bitmap?> TakePopup(CheckRun run, Window window, Layer layer)
     {
         if (run.User.TakeScreen() is not { } screen)
         {
