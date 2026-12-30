@@ -49,10 +49,50 @@
     Link "Button" (Selected)
   Group
     TabList
-      Tab "Properties", 1 of 4
+      Tab "Properties", 1 of 4 (Selected)
       Tab "Layout", 2 of 4
       Tab "Why", 3 of 4
-      Tab "Picture", 4 of 4 (Selected)
-    TabPanel "Picture"
-      Image "Picture of the window"
-  Splitter "Resize" = 0.4198524480214621 in 0.22132796780684105..0.9087860496311201
+    TabPanel "Properties"
+      Text "2 follow a value"
+      Text "1 set"
+      Text "21 by default"
+      Group
+        SearchBox = "" help "Search"
+        ScrollArea
+          Group "Follow a value"
+            Button "Follow a value" (Expanded)
+            TextBox "Width" = "300"
+            ComboBox "IsVisible" = "True" (Collapsed)
+          Group "Set"
+            Button "Set" (Expanded)
+            TextBox "Name" = "Search or run a command"
+            Button "Reset Name"
+          Group "By default"
+            Button "By default" (Expanded)
+            ComboBox "IsEnabled" = "True" (Collapsed)
+            Text "False" help "This value cannot be changed here."
+            Text "False" help "This value cannot be changed here."
+            TextBox "Margin" = "0, 0, 0, 0"
+            ComboBox "HorizontalAlignment" = "Auto" (Collapsed)
+            ComboBox "VerticalAlignment" = "Auto" (Collapsed)
+            TextBox "Height" = "" help "Not set"
+            TextBox "MinWidth" = "0"
+            TextBox "MaxWidth" = "Infinity"
+            TextBox "MinHeight" = "0"
+            TextBox "MaxHeight" = "Infinity"
+            TextBox "Grow" = "" help "Not set"
+            TextBox "Shrink" = "" help "Not set"
+            ComboBox "ClipToBounds" = "False" (Collapsed)
+            ComboBox "FlowDirection" = "Inherited" (Collapsed)
+            Text "False" help "This value cannot be changed here."
+            Text "300, 28" help "This value cannot be changed here."
+            Text "479, 0" help "This value cannot be changed here."
+            Text "False" help "This value cannot be changed here."
+            ComboBox "Kind" = "Normal" (Collapsed)
+            ComboBox "IsChecked" (Collapsed) help "Not set"
+          Splitter "Resize" = 0.4162642369020502 in 0.1478359908883827..0.8701594533029613
+          ScrollBar = 0 in 0..299
+  Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.8365384615384616
+  Text "Window 1, 1200 × 752"
+  Image "Picture of the window"
+  Splitter "Resize" = 0.5600268276324615 in 0.3145539906103286..0.9839034205231388

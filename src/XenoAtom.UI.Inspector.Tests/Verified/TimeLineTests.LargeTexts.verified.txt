@@ -57,7 +57,7 @@
       Row "1.338, PointerPressed, 3.17, 1.95, 2.30", 28 of 40 (Selected)
       Row "1.354, Motion, 2.10, 2.50", 29 of 40
       Row "1.371, Motion, 1.50, 2.70", 30 of 40
-      ScrollBar = 920 in 0..1368
+      ScrollBar = 932 in 0..1380
     Row
       ColumnHeader "Time", 1 of 5
       ColumnHeader "Reason", 2 of 5
@@ -94,5 +94,5 @@
     Text "1,480 bytes"
     Text "What has led to it"
     Text "The app keeps only its last 1,000 changes, and those of this frame are gone. While you record, the inspector keeps them."
-    ScrollBar = 0 in 0..341
+    ScrollBar = 0 in 0..353
   Splitter "Resize" = 0.5004582951420715 in 0..0.6956920256645279

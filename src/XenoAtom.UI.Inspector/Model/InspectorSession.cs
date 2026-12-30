@@ -229,6 +229,21 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Gets or sets whether the picture is shown beside the details, whatever <see cref="Tab"/> is.</summary>
+    public bool ShowsPicture
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value)
+            {
+                // It is set while the window is built.
+                Post(ReadNow);
+            }
+        }
+    }
+
     /// <summary>Reads the list of the apps that run.</summary>
     public async Task FindAppsAsync()
     {
@@ -1126,7 +1141,8 @@ internal sealed class InspectorSession : IDisposable
     private async Task ReadDetailsAsync(AppRun run)
     {
         var (node, tab) = (_selected.Peek(), _tab.Peek());
-        if (node is null && tab != DetailTab.Picture)
+        var hasPicture = ShowsPicture || tab == DetailTab.Picture;
+        if (node is null && !hasPicture)
         {
             return;
         }
@@ -1135,7 +1151,7 @@ internal sealed class InspectorSession : IDisposable
         {
             var details = node is null ? null : await run.AskAsync((client, token) => client.ReadDetailsAsync(node, token));
             var lines = tab == DetailTab.Why && node is not null ? (await run.AskAsync((client, token) => client.ExplainAsync(new ExplainQuery(node), token))).Lines : null;
-            var picture = tab == DetailTab.Picture ? await ReadPictureAsync(run, node) : null;
+            var picture = hasPicture ? await ReadPictureAsync(run, node) : null;
             if (node != _selected.Peek())
             {
                 return;

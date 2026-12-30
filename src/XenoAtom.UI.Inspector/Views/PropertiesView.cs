@@ -22,7 +22,7 @@ internal static class PropertiesView
         var kind = new Computed<string>(() => session.Details is { } details
             ? $"{session.IsReadOnly}\n{details.Node.Node}\n{string.Join('\n', details.Properties.Select(static property => $"{property.Name} {property.Type} {property.CanSet} {property.CanOverride} {IsFollowing(property)} {property.IsSecret}"))}"
             : "");
-        var grid = new PropertyGrid { ShowsSearch = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Properties(() =>
+        var grid = new PropertyGrid { ShowsSearch = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.MaxWidth(() => 520 * Application.Current.Theme.TextScale).Properties(() =>
         {
             _ = kind.Value;
             using var untracked = Run.Untracked();
@@ -31,7 +31,7 @@ internal static class PropertiesView
         return new DockLayout()
             .Top(new WrapStack(CreateChip(ValueSource.Followed, IsFollowing), CreateChip(ValueSource.Set, static property => !IsFollowing(property) && IsChanged(property)), CreateChip(ValueSource.Default, static property => !IsFollowing(property) && !IsChanged(property))) { Spacing = 6, LineSpacing = 4, Margin = new InsetsF64(0, 0, 0, 8) })
             .Top(new TextBlock("The app is read-only, so its values can only be looked at.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(0, 0, 0, 8) }.IsVisible(() => session.IsReadOnly))
-            .Center(grid);
+            .Center(new HStack(grid.Grow(1)) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch });
 
         Tinted CreateChip(ValueSource source, Func<PropertyInfo, bool> isOf)
         {

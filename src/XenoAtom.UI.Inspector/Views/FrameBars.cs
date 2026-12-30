@@ -16,8 +16,8 @@ internal sealed partial class FrameBars : Visual
     private const double SmallestBar = 4;
     private const double LargestBar = 12;
 
-    // The line of the display is at this part of the height, so that a late frame has room above it.
-    private const double LineShare = .62;
+    // The line of the display is at this part of the height. A late frame can take ten times as long, so what is above the rest is cut.
+    private const double LineShare = .66;
 
     private readonly TimeLine _line;
 
@@ -37,7 +37,7 @@ internal sealed partial class FrameBars : Visual
 
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Image;
 
-    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(200, 52 * context.Sizes.TextScale)) { GrowX = 1, ShrinkX = 1 };
+    protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(200, 60 * context.Sizes.TextScale)) { GrowX = 1, ShrinkX = 1 };
 
     protected override void OnRender(DrawContext context)
     {
@@ -72,6 +72,11 @@ internal sealed partial class FrameBars : Visual
             var (left, right) = ((bar * width) + .5, ((bar + 1) * width) - .5);
             context.Fill(new RectF64(left, bounds.Height - all, right, bounds.Height - ui), worst.IsLate ? ThemeColor.Fault : FrameSteps.Draw);
             context.Fill(new RectF64(left, bounds.Height - ui, right, bounds.Height), FrameSteps.Measure);
+            if (GetCost(worst) * unit > bounds.Height)
+            {
+                // The gap says that the bar goes on.
+                context.Fill(new RectF64(left, 4, right, 6), ThemeColor.Well);
+            }
         }
 
         context.Fill(new RectF64(0, bounds.Height - budget, bounds.Width, bounds.Height - budget + 1), ThemeColor.LineStrong);

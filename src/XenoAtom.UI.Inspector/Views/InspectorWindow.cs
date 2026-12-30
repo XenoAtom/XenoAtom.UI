@@ -16,6 +16,7 @@ internal sealed class InspectorWindow
     // In units with texts of 100 %. Below, the tree and the details take turns, and the button of the palette has only its icon.
     private const double RoomForBoth = 720;
     private const double Places = 6;
+    private const double RoomForPicture = 1240;
     private const double RoomForSearch = 900;
     private const double RoomForNames = 560;
     private const double RoomForTree = 330;
@@ -39,10 +40,11 @@ internal sealed class InspectorWindow
         Session = new InspectorSession(source, _application);
         _window = new Window("Inspector") { Width = 1100, Height = 720, MinSize = new SizeF64(360, 320), PlacementKey = "inspector", Background = ThemeColor.Chassis };
         bool HasBoth() => _window.Size.Width - Places >= RoomForBoth * TextScale;
+        var hasPicture = new Computed<bool>(() => _window.Size.Width >= RoomForPicture * TextScale && !Session.IsRecorded);
         _tree = new TreePage(Session, () => _isDetail.Value = true, HasBoth);
         _timeLine = new TimeLinePage(Session, HasBoth);
         Session.Revealed += _ => Go(InspectorPlace.Tree);
-        _details = new DetailsPage(Session, () => _isDetail.Value = false, HasBoth);
+        _details = new DetailsPage(Session, () => _isDetail.Value = false, HasBoth, () => hasPicture.Value);
         var bar = CreateMenuBar();
         var find = new Command("Run a command", () => _palette.Open(_window)) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.K) };
         _window.Commands.Add(find);
@@ -57,7 +59,7 @@ internal sealed class InspectorWindow
             .Center(new ZStack(
                 new If(() => Session.App is null, () => new Plate(AppsPage.Create(Session, OpenAsync)) { Padding = default }),
                 new If(() => Session.App is not null, () => new ZStack(
-                    new If(() => _place.Value == InspectorPlace.Tree, () => new Splitter(tree, details) { Share = .42, VerticalAlignment = VerticalAlignment.Stretch }) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch },
+                    new If(() => _place.Value == InspectorPlace.Tree, () => new Splitter(new Splitter(tree, details) { Share = .42 }, new If(hasPicture, CreatePicture)) { Share = .56, VerticalAlignment = VerticalAlignment.Stretch }) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch },
                     new If(() => _place.Value == InspectorPlace.TimeLine, () => new Plate(_timeLine.Content) { Padding = default }) { KeepsContent = true })) { KeepsContent = true, VerticalAlignment = VerticalAlignment.Stretch }))
             .Margin(new InsetsF64(3, 0, 3, 3));
         _window.Closing += e =>
@@ -165,9 +167,27 @@ internal sealed class InspectorWindow
         await new Dialog("Exceptions and warnings", new ScrollViewer(new TextBlock(string.Join('\n', lines)) { Kind = TextKind.Code, IsSelectable = true }) { MaxHeight = 400 }, new DialogButton("Close")).ShowAsync(_window);
     }
 
+    /// <summary>The app as a person sees it, all the time while there is room for it.</summary>
+    private Plate CreatePicture()
+    {
+        if (Session.Tab == DetailTab.Picture)
+        {
+            _application.Dispatcher.Post(() => _details.Show(DetailTab.Properties));
+        }
+
+        return new Plate(new DockLayout()
+            .Top(new TextBlock(() => Session.Picture is { } picture ? $"Window {picture.Window}, {TreeLook.GetSize(picture.Info.Width / picture.Info.Scale, picture.Info.Height / picture.Info.Scale)}" : "The window has no picture now") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Margin = new InsetsF64(0, 0, 0, 8) })
+            .Center(new PictureView(Session, isPane: true))) { VerticalAlignment = VerticalAlignment.Stretch };
+    }
+
     private void Show(DetailTab tab)
     {
         Go(InspectorPlace.Tree);
+        if (tab == DetailTab.Picture && Session.ShowsPicture)
+        {
+            return;
+        }
+
         _isDetail.Value = true;
         _details.Show(tab);
     }

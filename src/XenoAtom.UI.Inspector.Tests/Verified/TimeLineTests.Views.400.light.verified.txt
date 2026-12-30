@@ -49,13 +49,11 @@
   Text "GPU"
   Grid "Frames", 40 items
     ScrollArea
-      Row "1.388, Update, 2.59, 1.65", 31 of 40
       Row "1.404, Motion, 1.80", 32 of 40
       Row "1.421, Motion, 1.95", 33 of 40
       Row "1.438, Update, 2.71, 19.70", 34 of 40 (Selected)
       Row "1.454, Motion, 1.50", 35 of 40
-      Row "1.471, Motion, 1.65", 36 of 40
-      ScrollBar = 897 in 0..1069
+      ScrollBar = 901 in 0..1073
     Row
       ColumnHeader "Time", 1 of 4
       ColumnHeader "Reason", 2 of 4
@@ -102,5 +100,5 @@
       Link "[12]" help "node:12"
     Paragraph "      Record of VStack #rows [9], 8 visuals" (ReadOnly)
       Link "[9]" help "node:9"
-    ScrollBar = 0 in 0..488
-  Splitter "Resize" = 0.5028571428571429 in 0..0.9085714285714286
+    ScrollBar = 0 in 0..492
+  Splitter "Resize" = 0.5029940119760479 in 0..0.9041916167664671

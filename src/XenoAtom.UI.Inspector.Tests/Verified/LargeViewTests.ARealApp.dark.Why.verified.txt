@@ -52,28 +52,35 @@
       Tab "Properties", 1 of 4
       Tab "Layout", 2 of 4
       Tab "Why", 3 of 4 (Selected)
-      Tab "Picture", 4 of 4
     TabPanel "Why"
       ScrollArea
         Text "Values"
-        Text "Width ← function in SystemWindow.cs:183 = 300\n  State<Theme> = Theme" (ReadOnly)
+        Paragraph "Width ← function in SystemWindow.cs:183 = 300\n  State<Theme> = Theme" (ReadOnly)
+          Link "SystemWindow.cs:183" help "copy:SystemWindow.cs:183"
         Paragraph "IsVisible ← function in SystemWindow.cs:178 = True\n  Window.Size [1] = 1200 × 752\n  State<Theme> = Theme" (ReadOnly)
+          Link "SystemWindow.cs:178" help "copy:SystemWindow.cs:178"
           Link "[1]" help "node:1"
         Text "Its layout has read"
-        Text "function in SystemWindow.cs:178 = True" (ReadOnly)
+        Paragraph "function in SystemWindow.cs:178 = True" (ReadOnly)
+          Link "SystemWindow.cs:178" help "copy:SystemWindow.cs:178"
         Paragraph "  Window.Size [1] = 1200 × 752" (ReadOnly)
           Link "[1]" help "node:1"
         Text "  State<Theme> = Theme" (ReadOnly)
-        Text "function in SystemWindow.cs:183 = 300" (ReadOnly)
+        Paragraph "function in SystemWindow.cs:183 = 300" (ReadOnly)
+          Link "SystemWindow.cs:183" help "copy:SystemWindow.cs:183"
         Text "  State<Theme> = Theme" (ReadOnly)
         Paragraph "Button.Kind [17] = Normal" (ReadOnly)
           Link "[17]" help "node:17"
-        Text "function in SystemWindow.cs:178 = True" (ReadOnly)
+        Paragraph "function in SystemWindow.cs:178 = True" (ReadOnly)
+          Link "SystemWindow.cs:178" help "copy:SystemWindow.cs:178"
         Paragraph "  Window.Size [1] = 1200 × 752" (ReadOnly)
           Link "[1]" help "node:1"
         Text "  State<Theme> = Theme" (ReadOnly)
         Text "Set around it"
         Text "Nocturne from the app" (ReadOnly)
         Text "Its last runs"
-        Text "It has not run since somebody looks at the app."
-  Splitter "Resize" = 0.4198524480214621 in 0.22132796780684105..0.9087860496311201
+        Text "Not measured or drawn since the inspector connected."
+  Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.8365384615384616
+  Text "Window 1, 1200 × 752"
+  Image "Picture of the window"
+  Splitter "Resize" = 0.5600268276324615 in 0.3145539906103286..0.9839034205231388

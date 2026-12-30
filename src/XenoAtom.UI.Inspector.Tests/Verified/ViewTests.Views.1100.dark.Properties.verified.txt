@@ -84,6 +84,6 @@
             TextBox "MaxLines" = "0"
             ComboBox "Trimming" = "End" (Collapsed)
             ComboBox "TextAlign" = "Start" (Collapsed)
-          Splitter "Resize" = 0.4121222410865875 in 0.1101867572156197..0.9032258064516129
+          Splitter "Resize" = 0.41428000000000004 in 0.1298..0.886
           ScrollBar = 0 in 0..787
   Splitter "Resize" = 0.41979835013748856 in 0.30247479376718606..0.8753437213565536

@@ -16,10 +16,13 @@ namespace XenoAtom.UI.Inspector.Views;
 internal sealed partial class PictureView : Visual
 {
     private readonly InspectorSession _session;
+    private readonly bool _isPane;
 
-    public PictureView(InspectorSession session)
+    /// <param name="session">The app.</param>
+    /// <param name="isPane">Whether it stands beside the details, and not in a tab of them. Then the app is asked for pictures as long as this is there.</param>
+    public PictureView(InspectorSession session, bool isPane = false)
     {
-        _session = session;
+        (_session, _isPane) = (session, isPane);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         Name = "Picture of the window";
@@ -35,6 +38,10 @@ internal sealed partial class PictureView : Visual
     protected internal override bool IsPointerTarget => true;
 
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Image;
+
+    protected override void OnAttached() => Show(true);
+
+    protected override void OnDetached() => Show(false);
 
     protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(240, 160)) { GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
 
@@ -72,6 +79,14 @@ internal sealed partial class PictureView : Visual
             e.IsHandled = true;
             var scale = place.Width / picture.Info.Width * picture.Info.Scale;
             _ = _session.PickAsync(picture, new PointF64(picture.Info.X + ((position.X - place.Left) / scale), picture.Info.Y + ((position.Y - place.Top) / scale)));
+        }
+    }
+
+    private void Show(bool isThere)
+    {
+        if (_isPane)
+        {
+            _session.ShowsPicture = isThere;
         }
     }
 

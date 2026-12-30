@@ -12,7 +12,7 @@ There is no release yet. In a build of this repository, build `src/XenoAtom.UI.M
 
 The button with the name of the app has the menu with other apps and recordings, and Ctrl+K finds each command.
 
-The app needs the [endpoint for agents](agents.md#in-the-app), which belongs only into a Debug build. The inspector uses the same way as an agent, with the same rules, and both can use an app at the same time.
+The app needs the same version of the packages as the inspector, and the [endpoint for agents](agents.md#in-the-app), which belongs only into a Debug build. The inspector uses the same way as an agent, with the same rules, and both can use an app at the same time.
 
 ## The tree
 
@@ -30,8 +30,8 @@ At the top is the way from the window to the node, and a press on a part of it g
 | :--- | :--- |
 | Properties | What follows a value, with orange names, what is set, with blue names, and the rest. The name of a property tells its type and its default when the pointer rests on it |
 | Layout | Its margin, its padding and its size as boxes, its place, the part that can be seen, the size that it wants, and what turns it off or covers it |
-| Why | Where each value comes from, what the layout has read, and what has led to its last runs. A number such as `[12]` goes to this node |
-| Picture | The window with a frame around the node. A click selects what is there |
+| Why | Where each value comes from, what the layout has read, and what has led to its last runs. A number such as `[12]` goes to this node, and a place such as `MainWindow.cs:42` is copied, for the search of your editor |
+| Picture | The window with a frame around the node. A click selects what is there. In a wide window it is beside the details all the time, and needs no tab |
 
 - **To change a property,** write a value and press Enter. It is set as code does, and a `State` that it follows gets the value too. A property that follows a function gets another value for a while, and the dot at its name ends this.
 - **When the app refuses a value,** the row says why.
@@ -40,7 +40,7 @@ At the top is the way from the window to the node, and a press on a part of it g
 
 ## The time line
 
-**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, and **Tree** (Ctrl+T) goes back. At the top are the numbers of the last 300 frames, each one the time in the middle. Below them, each frame is a bar as high as its work, and a line that a frame should not reach: the time between two pictures of the display. Then come the frames in four rows:
+**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, and **Tree** (Ctrl+T) goes back. At the top are the numbers of the last 300 frames, each one the time in the middle. Below them, each frame is a bar as high as its work, and a line that a frame should not reach: the time between two pictures of the display. A bar with a gap at its top goes on above it. Then come the frames in four rows:
 
 | Row | Shows |
 | :--- | :--- |
@@ -54,7 +54,7 @@ At the top is the way from the window to the node, and a press on a part of it g
 - **To move,** press or drag in the bars, drag or turn the wheel, and turn it with Ctrl to see more or less time. **Newest** follows the app again. Two lines stand for a rest that is left out.
 - **The rows below** are the same frames for the keyboard and for screen readers. **Only late** leaves out the others.
 - **The selected frame** tells its steps, the groups that were drawn again, and what has led to it. The app keeps its last 1,000 changes, so the cause of an old frame is gone. While **Record** (Ctrl+E) is on, the inspector keeps them.
-- **The inspector keeps** the last 100,000 frames of each window, also after the app has ended.
+- **The inspector keeps** the last 100,000 frames of each window, also after the window has closed or the app has ended.
 
 ## A recording
 
@@ -63,10 +63,10 @@ At the top is the way from the window to the node, and a press on a part of it g
 | In the file | |
 | :--- | :--- |
 | Always | The name of the app, the size of its windows, the times of the frames, what has changed, and the type and the place of each visual |
-| As you choose | The ids of the visuals. The values that have changed, with the keys that were pressed. The exceptions and warnings |
+| As you choose | The ids of the visuals and the names that the app has given to values, such as a `State`. The values that have changed, with the keys that were pressed. The exceptions and warnings |
 | Never | A secret, a picture, the names and values in the tree, and the path of the program |
 
-- **Before it is saved,** the inspector shows each text that you can choose. Only the ids are chosen at first.
+- **Before it is saved,** the inspector shows each text that you can choose. Only the ids and names are chosen at first.
 - **A value can become a secret later,** when a field for a password begins to follow it. So the inspector asks the app again right before it writes, and leaves out what the app does not tell any more. That is also why an app that has ended gives no values and no messages, and why old changes have no values.
 - **A file of somebody else** cannot do harm by its size or its content: the inspector reads at most 32 MB packed and 256 MB unpacked, and refuses a wrong file as a whole.
 - **The format** is JSON packed with gzip. It begins with `format` and `version`. An inspector refuses a newer version, and ignores a member that it does not know.
@@ -79,6 +79,6 @@ The last state stays, and a line above it says what is wrong. When the UI thread
 
 - **An app at rest stays at rest.** The app tells when something has changed, at most four times a second, and nothing asks it again and again.
 - **A look at the tree** costs what is open in the inspector, and not the whole tree. After each look the inspector waits 19 times as long as the look took, so it takes at most a twentieth of the time. What you select is read at once.
-- **The picture** is only asked for while its tab is open.
+- **The picture** is only asked for while it is shown: in its tab, or beside the details in a wide window. In a smaller window the app draws none for the inspector.
 - **The frames** are only asked for while the time line is open, and this does not need the UI thread of the app.
 - **The [log of changes](diagnostics.md#why-did-this-happen)** is on while the inspector is connected, as with an agent. Measure memory without it.

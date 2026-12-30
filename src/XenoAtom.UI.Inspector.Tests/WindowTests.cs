@@ -6,6 +6,8 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Inspector.Views;
+using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Inspector.Tests;
 
@@ -208,5 +210,39 @@ public class WindowTests
         bench.App.Run(() => _ = bench.Session.OpenAsync(Frames.CreateRecording()));
         bench.WaitUntil(() => bench.Session is { IsRecorded: true, Tree.Roots.Count: > 0 });
         bench.App.Run(() => Assert.IsNull(bench.Session.Picture));
+    }
+
+    [TestMethod]
+    public void InAWideWindow_ThePictureIsAlwaysThere_AndChoosesANode()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var bench = new InspectorBench(new SizeF64(1500, 900), Theme.Nocturne, app);
+        bench.WaitUntil(() => bench.Session.Picture is not null);
+        Assert.AreEqual(DetailTab.Properties, bench.Session.Tab);
+        var before = bench.Session.Picture;
+        app.Do(static test => test.Find("save").Click());
+        bench.WaitUntil(() => bench.Session.Picture != before);
+
+        var place = app.Do(static test => test.Find("save").Bounds);
+        var picture = bench.App.Find(Role.Image, "Picture of the window").Bounds;
+        var position = new PointF64(picture.Left + ((picture.Width - 420) / 2) + place.Left + 5, picture.Top + place.Top + 5);
+        bench.App.MovePointer(position);
+        bench.App.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = position, Button = PointerButton.Left });
+        bench.App.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = position, Button = PointerButton.Left });
+        bench.WaitUntil(() => bench.Session.Details?.Node.Id == "save");
+
+        // Without room it is a tab again, and nobody asks for it while another one is open.
+        bench.App.Resize(new SizeF64(1000, 700));
+        Assert.IsFalse(bench.Session.ShowsPicture);
+    }
+
+    [TestMethod]
+    public void APlaceInTheCode_IsCopied()
+    {
+        var run = NodeText.Split("Text ← function in SystemWindow.cs:183 = 3").Single(static run => run.Link is not null);
+        Assert.AreEqual("SystemWindow.cs:183", run.Text);
+        using var test = TestApplication.Show(NodeText.Create(null!, static () => "function in SystemWindow.cs:183"));
+        test.Find(Role.Link).Click();
+        Assert.AreEqual("SystemWindow.cs:183", test.System.Clipboard.Text);
     }
 }

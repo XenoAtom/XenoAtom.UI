@@ -50,7 +50,6 @@
   Text "GPU"
   Grid "Frames", 240 items
     ScrollArea
-      Row "2.638, Update, 1.89, 2.85, 2.70", 106 of 240
       Row "2.654, Motion, 3.96, 2.90", 107 of 240
       Row "2.671, Motion, 2.91, 2.30", 108 of 240
       Row "2.688, PointerPressed, 2.41, 2.34, 2.50, 9.70", 109 of 240
@@ -89,7 +88,7 @@
       Row "4.121, Update, 1.80, 2.04, 2.70", 142 of 240
       Row "4.138, Motion, 1.95, 2.90", 143 of 240
       Row "4.154, Motion, 2.34, 2.30", 144 of 240
-      ScrollBar = 3231 in 0..6203
+      ScrollBar = 3239 in 0..6211
     Row
       ColumnHeader "Time", 1 of 6
       ColumnHeader "Reason", 2 of 6

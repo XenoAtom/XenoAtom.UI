@@ -52,7 +52,6 @@
       Tab "Properties", 1 of 4
       Tab "Layout", 2 of 4 (Selected)
       Tab "Why", 3 of 4
-      Tab "Picture", 4 of 4
     TabPanel "Layout"
       ScrollArea
         Text "Margin"
@@ -80,4 +79,7 @@
         Text "TimbreButton" (ReadOnly)
         Text "Theme"
         Text "Nocturne" (ReadOnly)
-  Splitter "Resize" = 0.4198524480214621 in 0.22132796780684105..0.8792756539235412
+  Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.7836538461538461
+  Text "Window 1, 1200 × 752"
+  Image "Picture of the window"
+  Splitter "Resize" = 0.5600268276324615 in 0.3440643863179074..0.9839034205231388

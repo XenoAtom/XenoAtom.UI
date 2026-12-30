@@ -58,7 +58,7 @@
       Row "1.438, Update, 2.71, 19.70, 6.20", 34 of 40 (Selected)
       Row "1.454, Motion, 1.50, 2.90", 35 of 40
       Row "1.471, Motion, 1.65, 2.30", 36 of 40
-      ScrollBar = 857 in 0..1029
+      ScrollBar = 861 in 0..1033
     Row
       ColumnHeader "Time", 1 of 6
       ColumnHeader "Reason", 2 of 6
@@ -107,5 +107,5 @@
       Link "[12]" help "node:12"
     Paragraph "      Record of VStack #rows [9], 8 visuals" (ReadOnly)
       Link "[9]" help "node:9"
-    ScrollBar = 0 in 0..376
-  Splitter "Resize" = 0.5019607843137255 in 0..0.9372549019607843
+    ScrollBar = 0 in 0..380
+  Splitter "Resize" = 0.5020242914979757 in 0..0.9352226720647774

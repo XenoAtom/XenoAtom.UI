@@ -18,14 +18,15 @@ internal sealed class DetailsPage
     /// <param name="session">The app.</param>
     /// <param name="goBack">Shows the tree again, where it is not beside the details.</param>
     /// <param name="hasTree">Whether the tree is beside the details.</param>
-    public DetailsPage(InspectorSession session, Action goBack, Func<bool> hasTree)
+    /// <param name="hasPicture">Whether the picture is beside the details, so that it needs no tab.</param>
+    public DetailsPage(InspectorSession session, Action goBack, Func<bool> hasTree, Func<bool> hasPicture)
     {
         _session = session;
         _tabs = new TabView(
             new Tab("Properties", () => OrNothing(() => session is { Details: not null, IsRecorded: false }, GetNothing, () => PropertiesView.Create(session))),
             new Tab("Layout", () => OrNothing(() => session.Details is not null, () => "Select a node in the tree", () => LayoutView.Create(session))),
             new Tab("Why", () => OrNothing(() => session is { Details: not null, IsRecorded: false }, GetNothing, () => WhyView.Create(session))),
-            new Tab("Picture", () => OrNothing(() => session.Picture is not null, () => session.IsRecorded ? "A recording has no picture" : "The window has no picture now", () => new PictureView(session)))) { CanCloseTabs = false, CanMoveTabs = false };
+            new Tab("Picture", () => OrNothing(() => session.Picture is not null, () => session.IsRecorded ? "A recording has no picture" : "The window has no picture now", () => new PictureView(session))).IsVisible(() => !hasPicture())) { CanCloseTabs = false, CanMoveTabs = false };
         _tabs.OnSelectionChanged(_ => session.Tab = (DetailTab)Array.IndexOf([.. _tabs.Tabs], _tabs.SelectedTab));
         var look = new Computed<NodeLook>(() => session.Details?.Node is { } node ? NodeLook.Of(node) : NodeLook.Layout);
         Content = new DockLayout()

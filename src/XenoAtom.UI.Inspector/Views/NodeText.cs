@@ -10,10 +10,13 @@ using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspector.Views;
 
-/// <summary>Makes texts in which each node is a link that shows it in the tree.</summary>
+/// <summary>Makes texts in which each node is a link that shows it in the tree, and each place in the code one that copies it.</summary>
 internal static partial class NodeText
 {
     private const string Scheme = "node";
+
+    // The app tells the name of a file and no folder: that would say how the computer of a developer looks. So a click copies the place, for the search of an editor.
+    private const string Copy = "copy";
 
     /// <summary>Creates a text that somebody can select and copy.</summary>
     /// <param name="session">The app.</param>
@@ -24,6 +27,17 @@ internal static partial class NodeText
         text.LinkOpened += async (_, e) =>
         {
             e.IsHandled = true;
+            if (e.Address.Scheme == Copy)
+            {
+                if (Application.Current.Clipboard is { } clipboard)
+                {
+                    await clipboard.SetTextAsync(e.Address.AbsolutePath);
+                    Toast.Show(text, $"{e.Address.AbsolutePath} is on the clipboard");
+                }
+
+                return;
+            }
+
             await session.RevealAsync(e.Address.AbsolutePath);
         };
         return text;
@@ -40,7 +54,7 @@ internal static partial class NodeText
                 runs.Add(new TextRun(text[end..match.Index]));
             }
 
-            runs.Add(new TextRun(match.Value) { Link = new Uri(string.Create(CultureInfo.InvariantCulture, $"{Scheme}:{match.Groups[1].Value}")) });
+            runs.Add(new TextRun(match.Value) { Link = new Uri(match.Groups[1].Success ? $"{Scheme}:{match.Groups[1].Value}" : $"{Copy}:{match.Value}") });
             end = match.Index + match.Length;
         }
 
@@ -52,6 +66,6 @@ internal static partial class NodeText
         return runs;
     }
 
-    [GeneratedRegex(@"\[([0-9]{1,10}(?:\.[0-9]{1,10})?)\]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\[([0-9]{1,10}(?:\.[0-9]{1,10})?)\]|\b[\w.-]{1,100}\.(?:cs|fs|vb):[0-9]{1,7}\b", RegexOptions.CultureInvariant)]
     private static partial Regex Node { get; }
 }
