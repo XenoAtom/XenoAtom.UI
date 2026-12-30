@@ -14,6 +14,7 @@ namespace XenoAtom.UI.Tests;
 internal sealed class DocumentForm
 {
     private readonly State<bool> _isChanged = new(true);
+    private readonly State<string> _name = new("Prelude");
 
     public DocumentForm()
     {
@@ -27,6 +28,7 @@ internal sealed class DocumentForm
             Gesture = KeyGesture.Primary(Key.S),
             CanExecute = () => _isChanged.Value,
         };
+        Rename = new Command("Rename…", RenameAsync);
         Remove = new Command("Remove…", RemoveAsync);
         Undo = new Command("Undo", () => Log("undone"));
         SaveButton = new Button(Save);
@@ -38,16 +40,18 @@ internal sealed class DocumentForm
         Pdf = new MenuItem("As a picture", () => Log("exported"));
         Export = new MenuItem("Export", new MenuItem("As sound", () => Log("sound")), Pdf);
         RemoveItem = new MenuItem(Remove);
-        Menu = new Menu(new MenuItem(Save), Export, new MenuSeparator(), RemoveItem);
+        RenameItem = new MenuItem(Rename);
+        Menu = new Menu(new MenuItem(Save), RenameItem, Export, new MenuSeparator(), RemoveItem);
         More = new Button("More");
         More.Click(() => Menu.Open(More));
-        Name = new Button("Name");
-        Name.Click(() => Log("name"));
+        Name = new TextBox().Name("Name").Text(_name).Tooltip("How others find the piece");
         Copy = new MenuItem("Copy", () => Log("copied"));
         Name.ContextMenu(new Menu(Copy, new MenuItem("Paste", () => Log("pasted")), new MenuItem("Clear", () => Log("cleared")), new MenuItem("Look up", () => Log("looked up"))));
     }
 
     public Command Save { get; }
+
+    public Command Rename { get; }
 
     public Command Remove { get; }
 
@@ -60,7 +64,10 @@ internal sealed class DocumentForm
     public Button More { get; }
 
     /// <summary>Gets the field of the form.</summary>
-    public Button Name { get; }
+    public TextBox Name { get; }
+
+    /// <summary>Gets the field in the dialog that renames.</summary>
+    public TextBox? NewName { get; private set; }
 
     /// <summary>Gets the first item of the context menu of the field.</summary>
     public MenuItem Copy { get; }
@@ -70,6 +77,8 @@ internal sealed class DocumentForm
     public MenuItem Export { get; }
 
     public MenuItem Pdf { get; }
+
+    public MenuItem RenameItem { get; }
 
     public MenuItem RemoveItem { get; }
 
@@ -105,8 +114,22 @@ internal sealed class DocumentForm
     {
         MenuItem item => item.Command?.Text ?? (item.Label as TextBlock)?.Text,
         Button { Content: TextBlock text } => text.Text,
+        TextBox field => field.Name,
         var other => other?.GetType().Name,
     };
+
+    private async Task RenameAsync(CommandContext context)
+    {
+        var name = NewName = new TextBox { Text = _name.Value }.Name("New name").Tooltip("A short one");
+        Dialog = new Dialog("Rename the piece", name, new DialogButton("Rename") { IsMain = true, CanChoose = () => name.Text.Length > 0 }, DialogButton.Cancel);
+        var answer = await Dialog.ShowAsync(context.Source!);
+        if (answer.IsMain)
+        {
+            _name.Value = name.Text;
+        }
+
+        Log(answer.IsMain ? $"renamed to {name.Text}" : answer.Text);
+    }
 
     private async Task RemoveAsync(CommandContext context)
     {

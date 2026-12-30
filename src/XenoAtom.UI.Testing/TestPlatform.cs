@@ -16,7 +16,7 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     internal const PlatformFeatures AllFeatures = PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency
         | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered;
 
-    private readonly Queue<(PlatformWindow Window, InputEvent Input)> _events = new();
+    private readonly Queue<(PlatformWindow Window, InputEvent Input, TextInputEvent? Text)> _events = new();
     private readonly List<PlatformWindow> _windows = [];
     private readonly List<PlatformWindow> _popups = [];
     private readonly object _lock = new();
@@ -132,18 +132,20 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
             // There is one pointer. It leaves a window when it comes to another one.
             if (_pointerWindow is { } old && old != target)
             {
-                _events.Enqueue((old, new InputEvent { Kind = InputEventKind.PointerLeft, Time = input.Time }));
+                _events.Enqueue((old, new InputEvent { Kind = InputEventKind.PointerLeft, Time = input.Time }, null));
             }
 
             _pointerWindow = target;
             _isHeld = input.Kind == InputEventKind.PointerPressed || (_isHeld && input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled);
             var place = target.Place;
-            _events.Enqueue((target, input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) }));
+            _events.Enqueue((target, input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) }, null));
             return;
         }
 
-        _events.Enqueue((window, input));
+        _events.Enqueue((window, input, null));
     }
+
+    public void Send(PlatformWindow window, in TextInputEvent text) => _events.Enqueue((window, default, text));
 
     private PlatformWindow? FindPopup(PlatformWindow window, PointF64 position)
     {
@@ -172,7 +174,14 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         while (_events.TryDequeue(out var item))
         {
-            item.Window.Sink.Input(item.Input);
+            if (item.Text is { } text)
+            {
+                item.Window.Sink.TextInput(text);
+            }
+            else
+            {
+                item.Window.Sink.Input(item.Input);
+            }
         }
 
         foreach (var window in _windows)
@@ -305,9 +314,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
         public void SetCursor(CursorShape cursor) => Cursor = cursor;
 
-        public void SetTextInput(in TextInputRequest? textRequest)
-        {
-        }
+        /// <summary>Gets where the text goes that the user writes, or <see langword="null"/>.</summary>
+        public TextInputRequest? TextInput { get; private set; }
+
+        public void SetTextInput(in TextInputRequest? textRequest) => TextInput = textRequest;
 
         /// <summary>Tells what became of the last frame, and that it is time for the next one.</summary>
         public void TellFrames()

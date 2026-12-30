@@ -79,6 +79,12 @@ dotnet build src/XenoAtom.UI.Sdl.Checks -c Release
 eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --pictures pictures
 ```
 
+The check `input-method` types Chinese with a real input method, IBus with Pinyin:
+
+```sh
+eng/windows/check-x11.sh eng/windows/with-ibus.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll input-method
+```
+
 On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.
 
 ## NativeAOT

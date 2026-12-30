@@ -51,6 +51,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-x11.sh $CHECKS software --pictures pictures/software
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: eng/windows/check-x11.sh eng/windows/with-ibus.sh $CHECKS software input-method --pictures pictures/input-method
       - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS software platform

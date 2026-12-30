@@ -55,6 +55,7 @@ internal sealed class DialogPanel : Visual
         {
             if (visual.Focus())
             {
+                visual.OnReachedByTab();
                 return true;
             }
 

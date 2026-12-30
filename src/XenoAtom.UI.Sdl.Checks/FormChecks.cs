@@ -101,18 +101,29 @@ internal static class FormChecks
             await IsClosed(run, window);
 
             run.User.Type(Key.Tab, KeyModifiers.Shift);
-            await HasTheKeyboard("Save");
+            await HasTheKeyboard("New");
             await Type(Key.End, "More");
-            await Type(Key.Enter, "Export");
+            await Type(Key.Enter, "Rename…");
             await MenuChecks.IsShown(run, window, 1);
+            await Type(Key.Down, "Export");
             await Type(Key.Right, "As sound");
             await MenuChecks.IsShown(run, window, 2);
             await Type(Key.Down, "As a picture");
             await Type(Key.Enter, "More", "exported");
             await IsClosed(run, window);
 
+            // A field in a dialog has the keyboard and its text selected, and Enter gives the main answer.
+            await Type(Key.Enter, "Rename…");
+            await Type(Key.Enter, "New name");
+            await ShowsADialog(run, window, form);
+            run.User.Type(Key.F);
+            run.User.Type(Key.U);
+            await run.Until(() => form.NewName!.Text == "fu");
+            await Type(Key.Enter, "More", "renamed to fu");
+            CheckRun.AreEqual("fu", form.Name.Text);
+
             // Escape gives the safe answer.
-            await Type(Key.Enter, "Export");
+            await Type(Key.Enter, "Rename…");
             await Type(Key.End, "Remove…");
             await Type(Key.Enter, "Keep");
             await ShowsADialog(run, window, form);
@@ -120,7 +131,7 @@ internal static class FormChecks
             CheckRun.IsTrue(form.Dialog!.IsAnsweredByPerson);
             await IsClosed(run, window);
 
-            await Type(Key.Enter, "Export");
+            await Type(Key.Enter, "Rename…");
             await Type(Key.End, "Remove…");
             await Type(Key.Enter, "Keep");
             await Type(Key.Tab, "Remove");
@@ -137,7 +148,17 @@ internal static class FormChecks
                 await HasTheKeyboard(focused);
             }
 
-            Task HasTheKeyboard(string name) => run.Until(() => DocumentForm.GetFocused(window) == name, $"{name} has the keyboard, and not {DocumentForm.GetFocused(window)}");
+            async Task HasTheKeyboard(string name)
+            {
+                try
+                {
+                    await run.Until(() => DocumentForm.GetFocused(window) == name);
+                }
+                catch (CheckFailedException)
+                {
+                    throw new CheckFailedException($"{name} has the keyboard, and not {DocumentForm.GetFocused(window)}");
+                }
+            }
         });
     }
 

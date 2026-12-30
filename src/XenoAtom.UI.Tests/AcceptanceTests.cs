@@ -42,15 +42,16 @@ public sealed class AcceptanceTests
         Assert.AreEqual("New", DocumentForm.GetFocused(app.Window));
         Type(Key.End, "More");
 
-        Type(Key.Enter, "Export");
-        Assert.AreEqual(hasWindows ? 1 : 0, CountWindows(app), "What can be saved is off, so the first one is Export.");
+        Type(Key.Enter, "Rename…");
+        Assert.AreEqual(hasWindows ? 1 : 0, CountWindows(app), "Everything is saved, so the first item is off.");
+        Type(Key.Down, "Export");
         Type(Key.Right, "As sound");
         Type(Key.Down, "As a picture");
         Type(Key.Enter, "More", "exported");
         Assert.IsEmpty(app.Window.Layers);
 
         // The dialog has the safe answer chosen, and Escape gives it.
-        Type(Key.Enter, "Export");
+        Type(Key.Enter, "Rename…");
         Type(Key.End, "Remove…");
         Type(Key.Enter, "Keep");
         Assert.HasCount(1, app.Window.Layers, "The menus have closed before.");
@@ -60,7 +61,22 @@ public sealed class AcceptanceTests
         Type(Key.Escape, "More", "Keep");
         Assert.IsTrue(_form.Dialog!.IsAnsweredByPerson);
 
-        Type(Key.Enter, "Export");
+        // A form in a dialog: the field has the keyboard, and Enter gives the main answer.
+        Type(Key.Enter, "Rename…");
+        Type(Key.Enter, "New name");
+        app.PressKey(Key.Backspace);
+        Assert.AreEqual("", _form.NewName!.Text, "All of the old name was selected.");
+        Type(Key.Enter, "New name");
+        Assert.IsTrue(_form.Dialog.IsOpen, "A name is missing.");
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "とう", Caret = 2 });
+        Type(Key.Enter, "New name");
+        Type(Key.Escape, "New name");
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "東", Caret = 1 });
+        app.Type(" Fugue");
+        Type(Key.Enter, "More", "renamed to 東 Fugue");
+        Assert.AreEqual("東 Fugue", _form.Name.Text);
+
+        Type(Key.Enter, "Rename…");
         Type(Key.R, "Remove…");
         Type(Key.Enter, "Keep");
         app.PressKey(Key.Tab, KeyModifiers.Shift);
@@ -91,8 +107,8 @@ public sealed class AcceptanceTests
         Assert.IsTrue(app.Window.Layers is [{ IsPassive: true }], "The hint of the button.");
         Click(Role.Button, "Save", "saved");
         Assert.IsEmpty(app.Window.Layers);
-        Click(Role.Button, "Name", "name");
-        app.Find(Role.Button, "Name").RightClick();
+        Click(Role.TextBox, "Name");
+        app.Find(Role.TextBox, "Name").RightClick();
         app.Turn();
         Click(Role.MenuItem, "Copy", "copied");
 

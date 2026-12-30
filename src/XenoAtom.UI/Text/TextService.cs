@@ -66,6 +66,12 @@ internal sealed class TextService : IDisposable
     public void Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options, ReusableTextLayout layout)
         => Append(_builderOfChanges, text, style).Build(options, layout);
 
+    /// <summary>
+    /// Makes the glyphs of a text that somebody writes, in the memory of the last ones. It is never in capitals, because the caret would stand in another text.
+    /// </summary>
+    public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight, ReusableTextLayout layout)
+        => _builderOfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, isAtRight), layout);
+
     /// <summary>Gets whether a layout has been made from a text.</summary>
     public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
         => style.IsCapitals ? text.Equals(laidOut, StringComparison.CurrentCultureIgnoreCase) : text.SequenceEqual(laidOut);

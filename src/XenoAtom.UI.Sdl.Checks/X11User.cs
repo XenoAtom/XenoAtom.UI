@@ -34,6 +34,9 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         Key.Enter => "Return",
         Key.Backspace => "BackSpace",
         Key.Space => "space",
+
+        // By its name, xdotool presses Alt too. These are the numbers of the keys.
+        >= Key.F1 and <= Key.F10 => Text(67 + (key - Key.F1)),
         >= Key.A and <= Key.Z => ((char)('a' + (key - Key.A))).ToString(),
         _ => key.ToString(),
     });

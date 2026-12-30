@@ -337,6 +337,64 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Send(window, input);
     }
 
+    /// <summary>
+    /// Gets where the text goes that the user writes, as the control with the keyboard has told the system. It is <see langword="null"/> when no control takes
+    /// text.
+    /// </summary>
+    public TextInputRequest? TextInput => GetKeyWindow()?.TextInput;
+
+    /// <summary>Writes a text with the keyboard, one character after the other.</summary>
+    /// <param name="text">The text. A letter without a key of its own comes alone, as from an input method.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TestFailedException">No control takes text now.</exception>
+    public void Type(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var characters = StringInfo.GetTextElementEnumerator(text);
+        while (characters.MoveNext())
+        {
+            var character = characters.GetTextElement();
+            var key = character is [var c] ? FindKey(c) : Key.None;
+            var modifiers = character is [>= 'A' and <= 'Z'] ? KeyModifiers.Shift : KeyModifiers.None;
+            if (key != Key.None)
+            {
+                Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
+            }
+
+            Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length });
+            if (key != Key.None)
+            {
+                Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
+            }
+        }
+
+        static Key FindKey(char c) => c switch
+        {
+            >= 'a' and <= 'z' => Key.A + (c - 'a'),
+            >= 'A' and <= 'Z' => Key.A + (c - 'A'),
+            >= '0' and <= '9' => Key.D0 + (c - '0'),
+            ' ' => Key.Space,
+            _ => Key.None,
+        };
+    }
+
+    /// <summary>Gives a text to the window with the keyboard, as an input method does. <see cref="Type"/> is for usual letters.</summary>
+    /// <param name="text">The event. Without a time it gets the one of the clock.</param>
+    /// <exception cref="TestFailedException">No control takes text now, so the system would send none.</exception>
+    public void Send(in TextInputEvent text)
+    {
+        Turn();
+        SyncWindows();
+        var window = GetKeyWindow() ?? throw CreateNoKeyWindow();
+        if (window.TextInput is null)
+        {
+            throw new TestFailedException($"Nobody can write now: the control with the keyboard takes no text. The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}");
+        }
+
+        _platform.Send(window, text.Time == default ? text with { Time = _clock.Now } : text);
+        Turn();
+    }
+
     /// <summary>Changes the size of the window, as a user does. It works while one window is open.</summary>
     /// <param name="size">The new size.</param>
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>

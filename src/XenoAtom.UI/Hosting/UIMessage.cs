@@ -13,6 +13,9 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
 
     public TextInputEvent Text { get; init; }
 
+    /// <summary>Gets the <see cref="WindowView.TextSession"/> of <see cref="Text"/>.</summary>
+    public int TextSession { get; init; }
+
     public WindowMetrics Metrics { get; init; }
 
     public long MetricsVersion { get; init; }
