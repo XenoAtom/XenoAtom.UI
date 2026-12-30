@@ -3,12 +3,14 @@
     The tests of XenoAtom.UI.Tests a second time, with a check in XenoAtom.Reactive: a visual whose property changes, and which forgets to notify a run that has
     read it, is an error that names both. See Visual.Notify.cs. An app would show an old value, and nothing would tell.
 
-    They also run with a real window thread here, see TestThreads. What fails only in this project is about one of the two.
+    They also run with a real window thread here, see TestThreads. What fails only in this project is about one of the two,
+    or it is an allocation that the compiler of the runtime leaves out elsewhere, see Checked.runsettings.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <RootNamespace>XenoAtom.UI.Tests</RootNamespace>
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)Checked.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <ItemGroup>
