@@ -157,7 +157,7 @@ internal sealed partial class TextView : Visual
 
         // The width of a line does not count the spaces at its end, and somebody who writes one wants to see it.
         var width = Math.Max(layout.Width, layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left);
-        if (width <= room || !_field.Bind.IsFocused.Peek())
+        if (width <= room || !_field.IsUsed)
         {
             // While nobody writes, the start is what tells the most.
             return isAtRight ? room - width : 0;

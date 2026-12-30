@@ -23,6 +23,9 @@ public abstract partial class TextField
 
     private IPlatformClipboard? Clipboard => Window?.Application?.Clipboard;
 
+    /// <summary>Gets whether somebody is at this field: it has the keyboard, or its menu has it for a while. It is not observed.</summary>
+    internal bool IsUsed => Bind.IsFocused.Peek() || _menu is not null;
+
     internal override void OnFocusGot() => GetEditCommands();
 
     /// <summary>Shows the menu of the field, except when the app has a handler of its own here.</summary>
@@ -68,7 +71,7 @@ public abstract partial class TextField
     private void OnMenuClosed()
     {
         _menu = null;
-        if (!IsFocused)
+        if (!IsUsed)
         {
             Leave();
         }
