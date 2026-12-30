@@ -81,6 +81,7 @@ public sealed partial class DockLayout : Panel
         var children = Children;
         double usedX = 0, usedY = 0, usedMinX = 0, usedMinY = 0, growX = 0, growY = 0, shrinkX = 0, shrinkY = 0;
         SizeF64 min = default, natural = default;
+        var dependsOnHeight = false;
         foreach (var child in children)
         {
             var edge = GetEdge(child);
@@ -94,6 +95,8 @@ public sealed partial class DockLayout : Panel
             {
                 continue;
             }
+
+            dependsOnHeight |= hints.WidthDependsOnHeight;
 
             // An edge gets its natural size, and only gives something up when all the room is not enough.
             var item = child.GetFlexItem(hints, isVertical: edge is Edge.Top or Edge.Bottom);
@@ -126,6 +129,8 @@ public sealed partial class DockLayout : Panel
             var hints = context.Measure(child, GetRest());
             if (!child.IsCollapsed)
             {
+                dependsOnHeight |= hints.WidthDependsOnHeight;
+
                 // It shares the room with the edges in both directions.
                 var (x, y) = (child.GetFlexItem(hints, isVertical: false), child.GetFlexItem(hints, isVertical: true));
                 Include(new SizeF64(x.Shrink > 0 ? x.Min : x.Natural, y.Shrink > 0 ? y.Min : y.Natural), hints.Natural);
@@ -142,6 +147,7 @@ public sealed partial class DockLayout : Panel
             GrowY = growY,
             ShrinkX = shrinkX,
             ShrinkY = shrinkY,
+            WidthDependsOnHeight = dependsOnHeight,
         }.Inflate(padding);
 
         LayoutConstraints GetRest() => new(Math.Max(0, room.MaxWidth - usedX), Math.Max(0, room.MaxHeight - usedY));
