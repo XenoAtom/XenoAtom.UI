@@ -47,6 +47,23 @@ public partial class Window
     public event Func<WindowClosingEvent, ValueTask>? Closing;
 
     /// <summary>
+    /// Called after <see cref="State"/> has changed, such as when the user goes to another application. What is shown does not need it: a function that reads
+    /// <see cref="State"/> or <see cref="IsActive"/> runs again by itself. It is not called when the window closes.
+    /// </summary>
+    /// <remarks>
+    /// <code>
+    /// window.StateChanged += (_, _) =>
+    /// {
+    ///     if (!window.IsActive)
+    ///     {
+    ///         password.Clear();
+    ///     }
+    /// };
+    /// </code>
+    /// </remarks>
+    public event EventHandler? StateChanged;
+
+    /// <summary>
     /// Gets or sets how the window is shown. An application can set <see cref="WindowState.Hidden"/> to minimize it, <see cref="WindowState.Maximized"/>,
     /// <see cref="WindowState.FullScreen"/> or <see cref="WindowState.None"/>. Only the system sets the others, and it can choose something else.
     /// </summary>
@@ -56,6 +73,7 @@ public partial class Window
         set
         {
             VerifyAccess();
+            var old = Bind.ShownState.Peek();
             _wantedState = value & Choices;
             ShownState = _wantedState | (Bind.ShownState.Peek() & ~Choices);
             if (View is { } view)
@@ -68,6 +86,8 @@ public partial class Window
 
                 WatchState();
             }
+
+            TellState(old);
         }
     }
 
@@ -339,10 +359,20 @@ public partial class Window
 
         WatchState();
 
-        // The last step, because a handler of the application can fail.
+        // The last steps, because a handler of the application can fail.
         if ((old & ~state & WindowState.Active) != 0)
         {
             Deactivate();
+        }
+
+        TellState(old);
+    }
+
+    private void TellState(WindowState old)
+    {
+        if (Bind.ShownState.Peek() != old)
+        {
+            StateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
