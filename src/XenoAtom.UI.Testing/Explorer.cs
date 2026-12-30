@@ -448,9 +448,10 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     private void VerifyLayout()
     {
         // What moves is somewhere else since the last frame. With the next one something else can be under the mouse, and a hint can open. So this one comes first.
+        // The picture lets rest what repeats, but not what passes places at their moments.
         foreach (var window in app.Application.Windows)
         {
-            if (app.Platform.IsMoving(window))
+            if (app.Platform.IsMoving(window) || window.Motions.LastScene is { HasWays: true })
             {
                 window.InvalidateScene();
             }

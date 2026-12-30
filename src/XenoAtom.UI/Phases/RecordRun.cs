@@ -737,7 +737,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     }
 
     /// <summary>Ends the picture that is open. What comes next gets another one.</summary>
-    private void Close()
+    public void Close()
     {
         if (_open is null)
         {

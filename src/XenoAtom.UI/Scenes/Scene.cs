@@ -84,6 +84,9 @@ internal sealed class Scene
     /// </summary>
     public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
 
+    /// <summary>Gets whether something passes places at their moments.</summary>
+    public bool HasWays => _points.Count > 0;
+
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
 

@@ -376,6 +376,12 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>
+    /// Begins another picture for what comes next. A picture that is the same as before is not made again, so what changes often should not share one with something large that does not.
+    /// Get <see cref="Recorder"/> again after it.
+    /// </summary>
+    public void BeginPicture() => _run.Close();
+
     /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it.</summary>
     /// <param name="rect">What is seen.</param>
     /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>
