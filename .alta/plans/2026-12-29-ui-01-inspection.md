@@ -159,6 +159,7 @@ Nobody calls it but the inspector. So NativeAOT removes the method of each contr
 - [x] "Where from" goes on through each `Computed`, up to the values that somebody has written. It tells a function that reads nothing which can change, and one that fails.
 - [ ] The same for `Command.CanExecute`, and "the command is still running". Needs the commands of plan 6.
 - [x] `Semantics.IsSecret` marks a control such as `PasswordBox`. Only the number of its characters is told. Its properties and children are never read or set by name, and no log, snapshot or picture has the text. Input to it works. A picture covers it, unless the caller asks with `ShowSecrets`.
+- [x] What belongs to a secret does not fade out (plan 5): it would stay in the scene when nobody can say any more that it was one. Known limit: when the app takes a secret out of a panel and closes this panel in the same turn, the last picture of the panel still has it while it fades, also in a picture for a tool.
 
 ## 3. Why did this happen?
 
@@ -241,6 +242,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
   - It is a part of the overlay and no property `ShowRedraws`, so it follows the same rules: four times a second, not counted, nothing at rest.
   - It counts from the last rest of the app, and stays at rest. A color that goes after a moment would be over before somebody has looked.
 - [ ] It colors the pixels that the last frame drew. Needs G9.
+- [ ] In a popup with a window of its own (plan 3) there are no marks and no outlines, because the overlay is in the window of its owner. Its frames are not in the log either.
 
 ## 6. Hot reload
 
@@ -250,6 +252,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] The focus finds its visual by `Id`, else by its type and its place among the visuals of this type. The overlay and the frame log go on.
 - [x] Tried on 2026-12-30 with `dotnet watch` and a copy of `samples/Counter` in a window with Vulkan on macOS, driven through the MCP tool: another text, another title, a new visual, code that throws, a compile error, a click and F12 after it. Found on the way: MinVer gave a debug build another version than the design-time build, so Roslyn refused each change in this repository. A debug build has no MinVer now.
 - [ ] Each property that input has changed. No control has one today. The controls of plans 5 (scroll offset), 7 (text, except a secret) and 10 need a way to say which ones; skip those that follow a source.
+- [x] A popup closes with the old visuals, also one with a window of its own.
 - [ ] Not tried: Visual Studio, Rider, Windows and Linux.
 
 ## Tests
@@ -266,3 +269,5 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 ## Ends when
 
 An opt-in `Counter` build prints its two trees, the properties of its button, and the reason and the cost of a hover. The normal native `Counter` is not larger than before by more than 16 KB.
+
+- [x] Done on 2026-12-30 on macOS, in a native program of 6.4 MB. The hover: `PointerMoved` on the button, `IsHovered` from `False` to `True`, one group recorded, nothing measured or arranged, 12 µs. The native `Counter` has 12,181,832 bytes with this plan and on `main` before the merge, so its last parts add nothing.

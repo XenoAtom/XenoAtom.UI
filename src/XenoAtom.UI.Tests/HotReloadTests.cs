@@ -208,6 +208,23 @@ public sealed class HotReloadTests
     }
 
     [TestMethod]
+    public void APopupWithAWindow_ClosesWithTheOldVisuals()
+    {
+        using var app = new Reloaded(static () => new Window("Test") { Width = 100, Height = 100, Content = new Button("Menu") }, features: PlatformFeatures.Popups);
+        var button = app.Window.Content!;
+        var layer = new Layer { Content = new Probe(80, 300), Anchor = button };
+        layer.Open(button);
+        app.Turn();
+        app.Turn();
+        Assert.IsTrue(layer.HasWindow);
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        app.Turn();
+        Assert.IsFalse(layer.IsOpen);
+        Assert.AreEqual("Create Test, Create Test, Close Test", string.Join(", ", app.Platform.Log));
+    }
+
+    [TestMethod]
     public void TheOldWindow_IsNotKept()
     {
         using var app = new Reloaded(static () => new Window("Test") { Content = new Button("One") });
@@ -264,8 +281,9 @@ public sealed class HotReloadTests
     {
         private readonly ApplicationRunner _runner;
 
-        public Reloaded(Func<Window> create, TimeProvider? clock = null)
+        public Reloaded(Func<Window> create, TimeProvider? clock = null, PlatformFeatures features = PlatformFeatures.SeveralWindows)
         {
+            Platform = new ScriptedPlatform { Features = features };
             Create = create;
             _runner = new ApplicationRunner(Platform, new ApplicationInfo { TimeProvider = clock ?? new TestClock() }, () => Create());
             Turn();
@@ -273,7 +291,7 @@ public sealed class HotReloadTests
             Application = Application.Current;
         }
 
-        public ScriptedPlatform Platform { get; } = new();
+        public ScriptedPlatform Platform { get; }
 
         public Func<Window> Create { get; set; }
 
