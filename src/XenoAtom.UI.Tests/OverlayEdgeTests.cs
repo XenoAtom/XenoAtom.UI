@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -36,6 +37,70 @@ public sealed class OverlayEdgeTests
         failing.Fails = false;
         Assert.IsTrue(app.IsRunning);
         Assert.AreEqual((panel + 1, version + 2), (CountPictures(app), app.Window.Overlay.Version), "The panel is there, and the place of the visual, as of a secret. The second picture tells that code has run.");
+    }
+
+    [TestMethod]
+    public void AnOverlayThatComesDuringAMotion_GoesOn()
+    {
+        var probe = new Probe(20, 20).Animate(new Motion(TimeSpan.FromSeconds(10)));
+        using var app = Create(new VStack(probe));
+        using var listening = app.Inspector.Frames.Listen();
+        app.Turn();
+        probe.Margin = new InsetsF64(100, 0, 0, 0);
+        app.Turn();
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Inspector.ShowOverlay(app.Window);
+        app.Turn();
+        var version = app.Window.Overlay!.Version;
+        app.Advance(TimeSpan.FromSeconds(2));
+        Assert.IsGreaterThan(version + 3, app.Window.Overlay.Version);
+        Assert.IsLessThanOrEqualTo(version + 9, app.Window.Overlay.Version, "At most four times a second");
+    }
+
+    [TestMethod]
+    public void AnOverlayThatIsGone_IsNotKept()
+    {
+        using var app = Create(new Probe(20, 20));
+        using var listening = app.Inspector.Frames.Listen();
+        var overlay = ShowAndHide(app);
+
+        // No turn between: the next frame would let go of the overlay, and at rest there is none.
+        for (var i = 0; i < 10 && overlay.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.IsFalse(overlay.IsAlive);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference ShowAndHide(TestApplication app)
+        {
+            app.Inspector.ShowOverlay(app.Window);
+            ((Probe)app.Window.Content!).Fill = ThemeColor.Signal;
+            app.Turn();
+            app.Advance(TimeSpan.FromSeconds(3));
+            var overlay = new WeakReference(app.Window.Overlay);
+            app.Inspector.HideOverlay(app.Window);
+            return overlay;
+        }
+    }
+
+    [TestMethod]
+    public void AGroupThatIsHidden_WasNotRecorded()
+    {
+        var many = new VStack([.. Enumerable.Range(0, 30).Select(static _ => new TextBlock("Other"))]);
+        var panel = new VStack(many);
+        using var app = Create(panel);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Redraws);
+        app.Advance(TimeSpan.FromSeconds(3));
+        app.Run(() =>
+        {
+            many.Group!.Invalidate();
+            panel.IsVisible = false;
+        });
+        app.Turn();
+        Assert.DoesNotContain(many, ((StatisticsOverlay)app.Window.Overlay!).Redraws.Keys);
     }
 
     [TestMethod]

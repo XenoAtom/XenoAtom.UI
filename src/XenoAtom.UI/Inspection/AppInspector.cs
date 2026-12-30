@@ -290,12 +290,18 @@ public sealed class AppInspector
     /// <param name="property">The name of the property.</param>
     /// <returns>Whether there was an override. There is none any more when the app has bound the property since.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="property"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The visual is a secret, or the calling thread is not the UI thread.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The source follows this property meanwhile: the override stays. Or the visual is a secret, or the calling thread is not the UI thread.
+    /// </exception>
     public bool ResetProperty(NodeRef target, string property)
     {
         ArgumentNullException.ThrowIfNull(property);
         var isDone = false;
-        Edit(target, nameof(ResetProperty), property, (_, overrides) => isDone = overrides.Remove(property, out var change) && change.Restore());
+        Edit(target, nameof(ResetProperty), property, (_, overrides) =>
+        {
+            isDone = overrides.TryGetValue(property, out var change) && change.Restore();
+            overrides.Remove(property);
+        });
         return isDone;
     }
 

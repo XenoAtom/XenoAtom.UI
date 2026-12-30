@@ -101,6 +101,23 @@ public sealed partial class PropertyOriginTests
     }
 
     [TestMethod]
+    public void AResetThatFails_CanBeDoneLater()
+    {
+        var button = new Button("Go");
+        var other = new Button("Other") { Width = 40 };
+        button.Bind.Width.BindTo(other.Bind.Width);
+        using var app = Create(new VStack(button, other));
+        var target = app.Inspector.GetNode(button);
+        app.Inspector.OverrideProperty(target, "Width", "80");
+        other.Bind.Width.BindTo(button.Bind.Width);
+        Assert.ThrowsExactly<InvalidOperationException>(() => app.Inspector.ResetProperty(target, "Width"), "Each would follow the other one.");
+        Assert.IsTrue(Get(app, button, "Width").IsOverridden);
+        other.Bind.Width.BindTo(new State<double>(50));
+        Assert.IsTrue(app.Inspector.ResetProperty(target, "Width"));
+        Assert.AreEqual(50, button.Width);
+    }
+
+    [TestMethod]
     public void Override_EndsWhenTheAppBindsAgain()
     {
         var button = new Button("Go") { Width = 40 };
