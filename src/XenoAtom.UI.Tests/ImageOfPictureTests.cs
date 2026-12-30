@@ -183,6 +183,55 @@ public sealed class ImageOfPictureTests
         Assert.AreEqual(frames, app.FrameCount);
     }
 
+    /// <summary>Only another number of pixels is a change. A place that gets wider and narrower beside the picture must not keep it soft for ever.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhileOnlyTheRoomAroundItChanges_ItGetsSharp(bool isNewSource)
+    {
+        var image = new Image(CreateLine(10, 10)) { Width = 100, Height = 40 };
+        using var app = Show(image, 1);
+        app.Run(() => image.Height = 80);
+        for (var i = 0; i < 12; i++)
+        {
+            app.Run(() =>
+            {
+                image.Width = 100 + (i % 2);
+                if (isNewSource)
+                {
+                    var source = (PictureImage)image.Source!;
+                    image.Source = new PictureImage(source.Picture, source.Area, source.Size) { BlendSpace = source.BlendSpace };
+                }
+            });
+            app.Advance(s_frame);
+        }
+
+        Assert.AreEqual(new Size32(80, 80), image.Shown!.Size);
+    }
+
+    /// <summary>A picture has at least one pixel, but a place without a width or a height shows nothing of it.</summary>
+    [TestMethod]
+    [DataRow(ImageFit.Contain, 0, 40)]
+    [DataRow(ImageFit.Cover, 0, 40)]
+    [DataRow(ImageFit.Fill, 0, 40)]
+    [DataRow(ImageFit.Contain, 40, 0)]
+    [DataRow(ImageFit.Cover, 40, 0)]
+    [DataRow(ImageFit.Fill, 40, 0)]
+    public void APlaceWithoutRoom_ShowsNothing(ImageFit fit, double width, double height)
+    {
+        var image = new Image(CreateLine(10, 10)) { Width = width, Height = height, Fit = fit, Margin = new InsetsF64(10) };
+        using var app = Show(image, 1);
+        var picture = app.Capture();
+        for (var y = 0; y < 60; y++)
+        {
+            var row = picture.GetRow(y);
+            for (var x = 0; x < 60; x++)
+            {
+                Assert.IsLessThan(100, row[4 * x], $"{x}, {y}");
+            }
+        }
+    }
+
     [TestMethod]
     public void ASizeThatComesBack_NeedsNoNewPixels()
     {

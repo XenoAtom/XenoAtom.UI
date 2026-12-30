@@ -45,6 +45,10 @@ public class TimbreImage : ControlRenderer<Image>
         }
 
         var bounds = context.Bounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
 
         // The pixels can be fewer, and are rounded then. The shape of the image is not.
         var size = Image.GetSize(control.Fit, control.NaturalSize, bounds.Size);

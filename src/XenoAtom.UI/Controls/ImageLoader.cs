@@ -28,10 +28,11 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     // The path of the file that the app wants again, and not what the cache has.
     private string? _again;
 
-    // The picture with the pixels of its place, the scale for which it was made, and what waits for the size to rest.
+    // The picture with the pixels of its place, the scale for which it was made, and what waits for the size to rest, with the pixels that it waits for.
     private PictureImage? _drawn;
     private double _scale;
     private UITimer? _rest;
+    private Size32? _next;
     private bool _isResting;
 
     public override int Order => Phase.Group.GetOrder(image.Depth);
@@ -109,7 +110,7 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         if (!image.IsEffectivelyVisible || size.Width <= 0 || size.Height <= 0)
         {
             // Nothing is drawn for nobody. When it comes back, it is sharp at once.
-            _rest?.Stop();
+            EndRest();
             (_scale, _isResting) = (0, false);
             return;
         }
@@ -118,21 +119,25 @@ internal sealed class ImageLoader(Image image, Window window) : Run
         var isSame = _drawn is not null && scale == _scale && Image.IsSamePicture(source, _drawn);
         if (isSame && _drawn!.Size == pixels)
         {
-            _rest?.Stop();
+            EndRest();
         }
         else if (isSame && !_isResting)
         {
-            // To draw a file with filters can take longer than a frame.
-            _rest ??= new UITimer(s_rest, () =>
+            // To draw a file with filters can take longer than a frame. What changes without other pixels does not begin the wait again.
+            if (_next != pixels)
             {
-                _isResting = true;
-                Invalidate();
-            });
-            _rest.Start();
+                _next = pixels;
+                _rest ??= new UITimer(s_rest, () =>
+                {
+                    _isResting = true;
+                    Invalidate();
+                });
+                _rest.Start();
+            }
         }
         else
         {
-            _rest?.Stop();
+            EndRest();
             _scale = scale;
             Show(source.Size == pixels ? source : new PictureImage(source.Picture, source.Area, pixels) { BlendSpace = source.BlendSpace });
         }
@@ -192,11 +197,17 @@ internal sealed class ImageLoader(Image image, Window window) : Run
     {
         if (drawn is null)
         {
-            _rest?.Stop();
+            EndRest();
         }
 
         _drawn = drawn;
         image.Show(drawn);
+    }
+
+    private void EndRest()
+    {
+        _rest?.Stop();
+        _next = null;
     }
 
     private void Cancel()
