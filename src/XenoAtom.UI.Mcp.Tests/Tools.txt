@@ -447,7 +447,7 @@ Tells what an app did and why. Without a node, or with a window: what the last f
     },
     "seconds": {
       "type": "number",
-      "description": "How far to look back for the cost of frames. The default is 10, or since the last input or action when this was longer ago."
+      "description": "How far to look back for the cost of frames. The default is 10, or, when the last input or action in the window was longer ago, since 10 seconds before it."
     },
     "lines": {
       "type": "integer",

@@ -303,7 +303,7 @@ public sealed record PickRequest(IReadOnlyList<Place> Places, string? Window = n
 public sealed record Place(double X, double Y);
 
 /// <summary>What is at some places.</summary>
-/// <param name="Nodes">The topmost node at each place, or <see langword="null"/> outside of the window.</param>
+/// <param name="Nodes">The topmost node at each place, or <see langword="null"/> outside of the window. Their texts are cut when all together are too long.</param>
 public sealed record PickResult(IReadOnlyList<NodeInfo?> Nodes);
 
 /// <summary>Asks for the details of a node.</summary>

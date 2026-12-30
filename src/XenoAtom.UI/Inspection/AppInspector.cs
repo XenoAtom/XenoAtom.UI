@@ -643,6 +643,9 @@ public sealed class AppInspector
                 completion.TrySetException(exception);
             }
         }
+
+        // The turn has ended for the log already, and this work ends here.
+        _application.Changes?.EndInput();
     }
 
     private void CancelWaiting()

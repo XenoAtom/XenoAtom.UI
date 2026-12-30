@@ -1300,7 +1300,7 @@
         "type": "object",
         "properties": {
           "nodes": {
-            "description": "The topmost node at each place, or null outside of the window.",
+            "description": "The topmost node at each place, or null outside of the window. Their texts are cut when all together are too long.",
             "type": "array",
             "items": {
               "anyOf": [

@@ -168,29 +168,37 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             inspector =>
             {
                 var window = FindWindow(inspector, request.Window);
-                var snapshot = inspector.Capture(new SnapshotOptions
-                {
-                    Tree = request.IsVisual ? SnapshotTree.Visual : SnapshotTree.Semantic,
-                    Target = inspector.GetNode(window),
-                    MaxNodes = AllNodes,
-                    MaxTextLength = MaxTextLength,
-                });
-                var nodes = snapshot.Nodes.ToDictionary(static node => node.Target);
-                return new PickResult([.. request.Places.Select(place =>
-                {
-                    // A panel and the label of a button are not in the semantic tree, but what is around them is.
-                    for (var visual = SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y)); visual is not null; visual = visual.Parent)
-                    {
-                        if (nodes.TryGetValue(inspector.GetNode(visual), out var node))
-                        {
-                            return CreateInfo(node);
-                        }
-                    }
+                var found = Find(inspector, window, MaxTextLength);
 
-                    return null;
-                })]);
+                // Long texts at each place are too much for one answer, and their start says which node it is.
+                return new PickResult(found.Sum(static node => node is null ? 0 : GetSize(node)) <= MaxPageBytes ? found : Find(inspector, window, MaxTextLength / 10));
             },
             cancellationToken);
+
+        NodeInfo?[] Find(AppInspector inspector, Window window, int maxTextLength)
+        {
+            var snapshot = inspector.Capture(new SnapshotOptions
+            {
+                Tree = request.IsVisual ? SnapshotTree.Visual : SnapshotTree.Semantic,
+                Target = inspector.GetNode(window),
+                MaxNodes = AllNodes,
+                MaxTextLength = maxTextLength,
+            });
+            var nodes = snapshot.Nodes.ToDictionary(static node => node.Target);
+            return [.. request.Places.Select(place =>
+            {
+                // A panel and the label of a button are not in the semantic tree, but what is around them is.
+                for (var visual = SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y)); visual is not null; visual = visual.Parent)
+                {
+                    if (nodes.TryGetValue(inspector.GetNode(visual), out var node))
+                    {
+                        return CreateInfo(node);
+                    }
+                }
+
+                return null;
+            })];
+        }
     }
 
     public async Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
@@ -274,7 +282,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             return null;
         }
 
-        return Cut(string.Join('\n', text[(end + 1)..].Split('\n').Select(static line => line[2..])), MaxOriginLength);
+        return Cut(string.Join('\n', text[(end + 1)..].Split('\n').Select(static line => line.StartsWith("  ", StringComparison.Ordinal) ? line[2..] : line)), MaxOriginLength);
     }
 
     private static List<string>? WriteCommands(IReadOnlyList<CommandInfo>? commands)
@@ -550,15 +558,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 var visual = query.Node is null ? window : inspector.GetVisual(Resolve(inspector, query.Node))!;
                 var maxLines = query.MaxLines == 0 ? DefaultExplainedLines : query.MaxLines;
                 return Limit(inspector.Read(_ => ReferenceEquals(visual, window)
-                    ? ExplanationWriter.WriteWindow(inspector, window, GetSpan(), maxLines)
+                    ? ExplanationWriter.WriteWindow(inspector, window, GetSpan(window), maxLines)
                     : ExplanationWriter.WriteNode(inspector, visual, inspector.GetDetails(inspector.GetNode(visual))!, maxLines)));
             },
             cancellationToken);
 
-        TimeSpan GetSpan()
+        TimeSpan GetSpan(Window window)
         {
             var span = TimeSpan.FromSeconds(query.Seconds ?? ExplainQuery.DefaultSeconds);
-            return query.Seconds is null && application.Changes?.TimeSinceCause is { } time && time > span ? time + span : span;
+            return query.Seconds is null && application.Changes?.GetTimeSinceCause(window) is { } time && time > span ? time + span : span;
         }
 
         static Explanation Limit(List<string> lines)

@@ -58,7 +58,7 @@ public sealed class ChangeLog
             _application.SceneIsReady += recorder.EndTurn;
         }
 
-        _listeners++;
+        Interlocked.Increment(ref _listeners);
         return new Listener(this);
     }
 
@@ -156,7 +156,7 @@ public sealed class ChangeLog
     {
         // After the end of the application its thread can come here once more.
         _application.Loop.Dispatcher?.VerifyAccess();
-        if (--_listeners == 0)
+        if (Interlocked.Decrement(ref _listeners) == 0)
         {
             Stop();
         }
@@ -244,6 +244,7 @@ public sealed class ChangeLog
         // What the UI thread works on, for another thread. It has no values and no keys, so it needs no search for secrets.
         private readonly Lock _activityLock = new();
         private (ChangeEntry What, long Start)? _activity;
+        private readonly ConditionalWeakTable<Window, StrongBox<long>> _lastCauses = [];
         private long? _lastCause;
 
         // The write that is told now.
@@ -306,7 +307,7 @@ public sealed class ChangeLog
                 _ = _isInputSecret && input.Kind == InputEventKind.KeyDown ? _secretKeys.Add(input.Key) : _secretKeys.Remove(input.Key);
             }
 
-            TellCause();
+            TellCause(window);
         }
 
         public override void BeginText(Window window)
@@ -316,7 +317,7 @@ public sealed class ChangeLog
             _isText = true;
             _isInputSecret = _inputTarget is { } target && SnapshotBuilder.IsSecret(target);
             CountSecretInput();
-            TellCause();
+            TellCause(window);
         }
 
         public override long SecretInputs => Volatile.Read(ref _secretInputs);
@@ -335,7 +336,7 @@ public sealed class ChangeLog
         {
             EndInput();
             _tool = (name, visual.GetNodeRef(), SnapshotBuilder.GetTypeName(visual), visual.Id);
-            TellCause();
+            TellCause(visual.Window);
         }
 
         public override void BeginUpdate()
@@ -360,11 +361,18 @@ public sealed class ChangeLog
             }
         }
 
-        public override TimeSpan? TimeSinceCause => _lastCause is { } start ? Clock.GetElapsedTime(start) : null;
+        public override TimeSpan? GetTimeSinceCause(Window window)
+            => (_lastCauses.TryGetValue(window, out var last) ? last.Value : _lastCause) is { } start ? Clock.GetElapsedTime(start) : null;
 
-        private void TellCause()
+        private void TellCause(Window? window)
         {
-            _lastCause = Clock.GetTimestamp();
+            var now = Clock.GetTimestamp();
+            _lastCause = now;
+            if (window is not null)
+            {
+                _lastCauses.GetOrCreateValue(window).Value = now;
+            }
+
             var entry = new Entry { Subject = "" };
             WriteCause(ref entry, hasKey: false);
             SetActivity(Format(entry));
