@@ -18,9 +18,10 @@ The tools `app_…` and `ui_…` come from the MCP server [`xenoatom-ui-mcp`](..
 
 | What is wrong | Ask |
 | :--- | :--- |
-| Something does not update, or stays disabled | `ui_get` of the node: a value without a source follows nothing |
-| A text or a control is cut off | `ui_screenshot` of the node, and `ui_get` for the width, the height and the lines that are set |
-| It is slow, or never at rest | Do the slow thing with `ui_input`, then `ui_explain` without a node: what the frames cost, and what has led to them. `Again:` is a layout that repeats |
+| Something does not update, or stays disabled | `ui_get` of the node: a value without `←` follows nothing. `ui_set` with the mode `override` shows whether the rest works, and `reset` ends it |
+| A text or a control is cut off | `ui_get` says so of a text, and has the width, the height and the lines that are set |
+| It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds |
+| A color is hard to read | Only `ui_screenshot` shows it, in each theme of `ui_look` |
 | It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |
 | Does it hold in another look? | `ui_look` with a light theme, `Marcato`, a larger text, `RightToLeft`, a small window. `reset` at the end |
 
@@ -41,6 +42,8 @@ return new Window("Counter")
 - **The function that builds a window runs once.** What changes later is a `State<T>`, a `BindableList<T>` or a `[Bindable]` property, and who shows it reads it in a function: `() => $"{count.Value}"`. A variable or `$"{count.Value}"` without `() =>` never changes on the screen.
 - **A property** takes a value, a state or a function: `.IsEnabled(false)`, `.IsEnabled(isReady)`, `.IsEnabled(() => name.Value != "")`.
 - **Functions and phases read, and handlers write.** `OnMeasure`, `OnArrange` and `OnRender` never write a value, and create no objects.
+- **Names help you later:** `new State<int>(0) { Name = "count" }`, and a `ToString` for a type of your own, are what the tools show.
+- **What a visual reads while it is drawn** makes it run again. For the offset of a list or the time, put the part that counts into a `Computed<T>`.
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
 - **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`.
