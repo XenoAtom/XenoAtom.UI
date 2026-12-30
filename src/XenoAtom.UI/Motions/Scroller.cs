@@ -19,8 +19,12 @@ internal sealed class Scroller : Run
     private readonly ScrollViewer _viewer;
     private SceneScroll _scroll;
 
-    // The last offset that both threads know. Another one was written by the app.
+    // The last place that both threads know, and the value of the property then. A calculated one can be beyond the end or between two pixels.
     private PointF64 _known;
+    private PointF64 _read;
+
+    // The window thread has scrolled, and the app wants it back.
+    private bool _isRefused;
 
     public Scroller(Window window, ScrollViewer viewer)
     {
@@ -53,7 +57,10 @@ internal sealed class Scroller : Run
     public SizeF64 PeekShift() => GetShift(_viewer.Bind.Offset.Peek());
 
     /// <summary>Gets how far the content is moved in the last frame that the user has seen.</summary>
-    public SizeF64 GetSeenShift(MotionClock clock) => GetShift(clock.Scrolls.IndexOf(_viewer.Number) < 0 ? _viewer.Bind.Offset.Peek() : clock.Scrolls.GetOffset(_scroll, clock.Time, out _));
+    /// <param name="clock">The time of that frame.</param>
+    /// <param name="isElastic">Whether it can be beyond its end. What stands at something in the content does not go there.</param>
+    public SizeF64 GetSeenShift(MotionClock clock, bool isElastic)
+        => GetShift(clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic) : _viewer.Bind.Offset.Peek());
 
     /// <summary>Hears from the window thread where the user has scrolled the content.</summary>
     /// <param name="version">The last write of the app that it knew.</param>
@@ -61,21 +68,23 @@ internal sealed class Scroller : Run
     public void OnScrolled(long version, PointF64 offset)
     {
         var binding = _viewer.Bind.Offset;
-        if (version != _viewer.ScrollVersion || binding.Peek() != _known)
+        if (version != _viewer.ScrollVersion)
         {
-            // The app has written something newer.
+            // The window thread hears of something newer.
             return;
         }
 
-        _known = offset;
-        if (!_viewer.CanWriteOffset)
+        if (binding.Peek() != _read || !_viewer.CanWriteOffset)
         {
-            // The app calculates it, so the content goes back to there.
+            // The app has written something newer, or calculates it. So the content goes to there.
+            _isRefused = true;
             Invalidate();
             return;
         }
 
-        _viewer.Offset = offset;
+        // The content can have become smaller meanwhile.
+        _known = _read = ScrollPlaces.Clamp(offset, _viewer.PeekMaxOffset());
+        _viewer.Offset = _known;
         _window.OnScrolled();
     }
 
@@ -123,22 +132,26 @@ internal sealed class Scroller : Run
         var theme = _viewer.Scope!.Theme;
         var isReduced = _window.Application!.SystemSettings.HasReducedMotion == true;
         var duration = _scroll.Duration;
-        if (offset != _known || _scroll.Number == 0)
+        if (_isRefused || _scroll.Number == 0 || wanted != new PointF64(GetOffset(_known.X, 0, max.X, scale), GetOffset(_known.Y, 0, max.Y, scale)))
         {
             _viewer.ScrollVersion++;
             _window.OnScrolled();
-            duration = isReduced ? TimeSpan.Zero : _viewer.TakeMotion().GetDuration(theme.Tempo);
+            var motion = _viewer.TakeMotion(offset);
+
+            // Nobody can see the way in a window that is hidden.
+            duration = isReduced || _window.IsHidden || _window.Motions.IsUnseen ? TimeSpan.Zero : motion.GetDuration(theme.Tempo);
         }
 
-        _known = wanted;
+        (_known, _read, _isRefused) = (wanted, offset, false);
         if (offset != wanted && _viewer.CanWriteOffset)
         {
-            _viewer.Offset = wanted;
+            _viewer.Offset = _read = wanted;
         }
 
         var scroll = new SceneScroll
         {
             Number = _window.GetNumber(_viewer),
+            IsEnabled = _viewer.IsEffectivelyEnabled,
             Version = _viewer.ScrollVersion,
             Target = wanted,
             Duration = duration,

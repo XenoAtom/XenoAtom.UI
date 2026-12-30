@@ -290,6 +290,7 @@ public sealed class Application
         window.IsOpening = false;
         if (window.IsModal)
         {
+            UpdateBlocked();
             window.Owner?.OnModalOpened();
         }
 
@@ -341,6 +342,7 @@ public sealed class Application
         }
 
         window.IsClosing = false;
+        UpdateBlocked();
         view.Close();
         if (_windows.Count == 0)
         {
@@ -404,6 +406,17 @@ public sealed class Application
             {
                 other.ChangeOwner(window);
             }
+        }
+
+        UpdateBlocked();
+    }
+
+    /// <summary>A modal window has opened or closed, or another one has its owner now.</summary>
+    private void UpdateBlocked()
+    {
+        foreach (var window in _windows)
+        {
+            window.UpdateBlocked();
         }
     }
 

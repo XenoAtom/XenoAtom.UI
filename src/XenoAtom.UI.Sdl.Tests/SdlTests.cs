@@ -114,12 +114,16 @@ public sealed class SdlTests
     {
         const int Count = 100;
         long uiBytes = 0, windowBytes = 0;
+        Window window = null!;
         Dispatcher? dispatcher = null;
         PlayedPlatform.Run(
             () =>
             {
-                dispatcher = Application.Current.Dispatcher;
-                return CreateCounter();
+                // The test waits for the end of 200 fades, so they are short.
+                var app = Application.Current;
+                app.Use(app.Theme with { Tempo = 1200 });
+                dispatcher = app.Dispatcher;
+                return window = CreateCounter();
             },
             Play);
         Assert.AreEqual(0, windowBytes, "Window thread");
@@ -127,9 +131,13 @@ public sealed class SdlTests
 
         IEnumerable<Func<bool>> Play(PlayedPlatform platform)
         {
-            var frames = 0;
             var isMeasured = false;
-            Func<bool> hasNewFrame = () => platform.FrameCount > frames;
+            var view = window.View!;
+            var scene = view.Scenes.Shown.Number;
+
+            // A new picture is not enough, because the fade of the move before draws some too. Then the next move comes too early, and two moves that the
+            // UI thread sees at once change nothing.
+            Func<bool> hasSettled = () => view.Scenes.Shown.Number > scene && !view.IsMoving;
             for (var i = 0; i < 2 * Count; i++)
             {
                 if (i == Count)
@@ -139,9 +147,9 @@ public sealed class SdlTests
                     windowBytes = GC.GetAllocatedBytesForCurrentThread();
                 }
 
-                frames = platform.FrameCount;
+                scene = view.Scenes.Shown.Number;
                 platform.Move(30, i % 2 == 0 ? 50 : 150);
-                yield return hasNewFrame;
+                yield return hasSettled;
             }
 
             windowBytes = GC.GetAllocatedBytesForCurrentThread() - windowBytes;

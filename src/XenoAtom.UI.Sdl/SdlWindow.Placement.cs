@@ -38,31 +38,39 @@ internal sealed partial class SdlWindow
     private void StartPlacement(in WindowRequest request, SdlPlacement? last)
     {
         _key = request.Key;
-        if (last is { } placement && !_platform.IsWayland && IsOnADisplay(placement))
+
+        // The window can fill the display until it is closed. Then it keeps this: its last place, or one on no display, so that the system finds one.
+        _placement = new SdlPlacement(last?.X ?? int.MinValue, last?.Y ?? int.MinValue, request.Size, false);
+        if (last is not null && !_platform.IsWayland && IsOnADisplay(_placement))
         {
-            SDL.SetWindowPosition(_handle, placement.X, placement.Y);
+            SDL.SetWindowPosition(_handle, _placement.X, _placement.Y);
         }
 
-        _placement = new SdlPlacement(0, 0, request.Size, false);
         UpdatePlacement();
     }
 
-    /// <summary>Gets whether a user can take the window at its title: it lies on the upper edge of the content or above it.</summary>
     private static bool IsOnADisplay(SdlPlacement placement)
     {
-        var title = new SDL.Rect { X = placement.X, Y = placement.Y, W = Math.Max(MinVisible, (int)placement.Size.Width), H = 1 };
-        var displays = SDL.GetDisplays(out _) ?? [];
-        foreach (var display in displays)
+        foreach (var display in SDL.GetDisplays(out _) ?? [])
         {
-            if (SDL.GetDisplayUsableBounds(display, out var bounds)
-                && title.Y >= bounds.Y && title.Y < bounds.Y + bounds.H
-                && Math.Min(title.X + title.W, bounds.X + bounds.W) - Math.Max(title.X, bounds.X) >= MinVisible)
+            if (SDL.GetDisplayUsableBounds(display, out var bounds) && IsTitleOn(placement, bounds, SDL.GetDisplayContentScale(display)))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>Gets whether a user can take the window at its title: it lies on the upper edge of the content or above it.</summary>
+    /// <param name="placement">Where the window would be.</param>
+    /// <param name="bounds">The display without its bars, in the coordinates of SDL.</param>
+    /// <param name="scale">The steps of these coordinates in one unit: 1 where they are points.</param>
+    internal static bool IsTitleOn(SdlPlacement placement, SDL.Rect bounds, double scale)
+    {
+        var width = Math.Max(MinVisible, placement.Size.Width * (scale > 0 ? scale : 1));
+        return placement.Y >= bounds.Y && placement.Y < bounds.Y + bounds.H
+            && Math.Min(placement.X + width, bounds.X + bounds.W) - Math.Max(placement.X, bounds.X) >= MinVisible;
     }
 
     /// <summary>The window is at another place or has another size. While it fills the display, the last one before counts.</summary>

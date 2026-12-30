@@ -61,7 +61,7 @@ public sealed class TitleBar : Visual
 | | |
 | :--- | :--- |
 | macOS | The system draws its three round buttons. `Window.SystemButtons` is their place, which the app leaves free |
-| Windows and Linux | `SystemButtons` is empty, and the app draws the buttons. On Windows, a visual with `WindowPart.Maximize` shows the snap layouts. This part is written by the docs of Microsoft and was not tried yet |
+| Windows and Linux | `SystemButtons` is empty, and the app draws the buttons. What a click does is up to the app: a button for the size sets `State`. On Windows 11, it shows the snap layouts when its `WindowPart` is `Maximize`. This part is written by the docs of Microsoft and was not tried yet |
 
 SDL makes the edges of the window work by itself.
 
@@ -110,6 +110,8 @@ dotnet run
 ```
 
 Without a driver, `Application.Run` throws a `PlatformNotSupportedException`. `Desktop.Software` needs none.
+
+A driver that draws with the CPU, such as Lavapipe of Mesa, compiles a shader when it is drawn for the first time. This can take some seconds for one frame, and the window takes no input meanwhile. Mesa keeps the result for the next run. On a computer without a GPU, `Desktop.Software` is the better choice.
 
 The GPU starts on another thread while the app makes its first window, and compiles there what the first frame needs. With an [`AppId`](#about-the-app), the file `pipelines.vulkan` in the folder for caches keeps this for the next run. It can be deleted at any time.
 

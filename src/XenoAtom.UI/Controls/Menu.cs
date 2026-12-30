@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 ///     new MenuItem(open),
 ///     new MenuItem("Open recent", new ForEach&lt;string, string&gt;(files, static file => file, file => new MenuItem(file.Value, () => Open(file.Value)))),
 ///     new MenuSeparator(),
-///     new MenuItem("Quit", app.Quit));
+///     new MenuItem("Quit", app.Shutdown));
 /// button.Click(() => menu.Open(button));
 /// list.ContextMenu(menu);
 /// </code>

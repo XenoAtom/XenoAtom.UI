@@ -137,17 +137,25 @@ public partial class Window
     {
         var count = 0;
         Visual? visual = null;
-        while (layer.NextScroller(ref visual) is { } scroller)
+        var factor = default(SizeF64);
+        while (layer.NextScroller(ref visual, ref factor) is { } scroller)
         {
             ref readonly var scroll = ref scroller.Scroll;
             var shift = scroller.GetShift(scroll.Target);
-            var group = new SceneGroup { Number = layer.Number, Part = AroundPart - count, Opacity = 1, Offset = new PointF64(-shift.Width, -shift.Height), Scroll = scene.FindScroll(scroll.Number) };
-            if (group.Scroll == 0)
+            var group = new SceneGroup
+            {
+                Number = layer.Number,
+                Part = AroundPart - count,
+                Opacity = 1,
+                Offset = new PointF64(-shift.Width * factor.Width, -shift.Height * factor.Height),
+                Scroll = scene.FindScroll(scroll.Number),
+                ScrollFactor = new SizeF64(scroll.IsRightToLeft ? factor.Width : -factor.Width, -factor.Height),
+            };
+            if (group.Scroll == 0 || factor == default)
             {
                 continue;
             }
 
-            group.ScrollFactor = new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1);
             scene.BeginGroup(group);
             count++;
         }
@@ -194,6 +202,9 @@ public partial class Window
                     {
                         return true;
                     }
+
+                    // The one around it sees only this part.
+                    bounds = RectF64.Intersect(bounds, viewport);
                 }
             }
 

@@ -37,7 +37,7 @@ public sealed class SdlPlacementTests
         Assert.AreEqual(first, again.Find("main window ü"));
         Assert.AreEqual(second with { X = 5 }, again.Find("b"));
         Assert.IsNull(again.Find("c"));
-        Assert.HasCount(1, Directory.GetFiles(_folder), "No temporary file is left.");
+        Assert.IsEmpty(Directory.GetFiles(_folder, "*.tmp"), "No temporary file is left.");
     }
 
     [TestMethod]
@@ -54,6 +54,60 @@ public sealed class SdlPlacementTests
     }
 
     [TestMethod]
+    public void TwoInstances_WithTheSameWindow_KeepTheLastPlace()
+    {
+        var place = new SdlPlacement(120, 90, new SizeF64(300, 200), false);
+        var (one, two) = (new SdlPlacements(_folder), new SdlPlacements(_folder));
+        one.Keep("main", place);
+        two.Keep("main", place with { X = 250 });
+
+        // This instance has written the same before, and the file has another place now.
+        one.Keep("main", place);
+        Assert.AreEqual(place, new SdlPlacements(_folder).Find("main"));
+    }
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void InstancesThatCloseAtTheSameTime_LoseNoWindow()
+    {
+        const int instances = 6, windows = 15;
+        using var start = new Barrier(instances);
+        var threads = Enumerable.Range(0, instances).Select(instance => new Thread(() =>
+        {
+            var placements = new SdlPlacements(_folder);
+            start.SignalAndWait();
+            for (var i = 0; i < windows; i++)
+            {
+                placements.Keep($"{instance}-{i}", new SdlPlacement(instance, i, new SizeF64(300, 200), false));
+            }
+        })).ToArray();
+        Array.ForEach(threads, static thread => thread.Start());
+        Array.ForEach(threads, static thread => thread.Join());
+        Assert.HasCount(instances * windows, System.IO.File.ReadAllLines(File));
+        Assert.IsEmpty(Directory.GetFiles(_folder, "*.tmp"));
+    }
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void InstanceThatHangs_StopsNoOther()
+    {
+        Directory.CreateDirectory(_folder);
+        using var held = new FileStream(File + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        new SdlPlacements(_folder).Keep("main", new SdlPlacement(1, 2, new SizeF64(3, 4), false));
+        Assert.IsLessThan(5000, watch.ElapsedMilliseconds);
+        Assert.IsNotNull(new SdlPlacements(_folder).Find("main"));
+    }
+
+    [TestMethod]
+    public void FileThatCannotBeReplaced_LeavesNoOther()
+    {
+        Directory.CreateDirectory(File);
+        new SdlPlacements(_folder).Keep("main", new SdlPlacement(1, 2, new SizeF64(3, 4), false));
+        Assert.IsEmpty(Directory.GetFiles(_folder, "*.tmp"));
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("a")]
     [DataRow("a 1 2 3 4")]
@@ -62,6 +116,9 @@ public sealed class SdlPlacementTests
     [DataRow("a 1 2 1e300 4 0")]
     [DataRow("a 99999999999 2 3 4 0")]
     [DataRow("a 1,5 2 3 4 0")]
+    [DataRow("a 1 2 3 4 2")]
+    [DataRow("a 1 2 3 4 broken")]
+    [DataRow("a 1 2 3 4 ")]
     public void LineThatIsBroken_IsLeftOut(string line)
     {
         Directory.CreateDirectory(_folder);
@@ -124,6 +181,61 @@ public sealed class SdlPlacementTests
             Assert.IsGreaterThanOrEqualTo(0, x);
             Assert.AreEqual(new SizeF64(340, 210), window.Size);
         });
+    }
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void WindowThatFillsTheDisplay_KeepsItsLastPlace()
+    {
+        var place = new SdlPlacement(120, 90, new SizeF64(340, 210), IsMaximized: true);
+        new SdlPlacements(_folder).Keep("main", place);
+        Run(new WindowRequest("Test", new SizeF64(300, 200)) { Key = "main", State = WindowState.FullScreen }, static _ => { });
+        Assert.AreEqual(place with { IsMaximized = false }, new SdlPlacements(_folder).Find("main"));
+
+        // One that never had a place opens where the system wants it, and not in the corner.
+        var places = new List<(int X, int Y)>();
+        Run(new WindowRequest("Test", new SizeF64(300, 200)) { Key = "new", State = WindowState.FullScreen }, static _ => { });
+        foreach (var key in new[] { "new", "another" })
+        {
+            Run(new WindowRequest("Test", new SizeF64(300, 200)) { Key = key }, window =>
+            {
+                SDL.GetWindowPosition(window.NativeWindow, out var x, out var y);
+                places.Add((x, y));
+            });
+        }
+
+        Assert.AreEqual(places[1], places[0]);
+    }
+
+    [TestMethod]
+    [DataRow(-400, 400, 1.0, false)]
+    [DataRow(-400, 400, 2.0, true)] // 800 pixels, of which 400 are on the display
+    [DataRow(-330, 400, 1.0, false)]
+    [DataRow(-320, 400, 1.0, true)]
+    [DataRow(920, 400, 2.0, true)]
+    [DataRow(921, 400, 2.0, false)]
+    public void Title_HasToBeOnTheDisplay(int x, double width, double scale, bool isOn)
+        => Assert.AreEqual(isOn, SdlWindow.IsTitleOn(new SdlPlacement(x, 40, new SizeF64(width, 200), false), new SDL.Rect { X = 0, Y = 30, W = 1000, H = 700 }, scale));
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void WindowThatIsSmallerNow_DoesNotOpenBesideTheDisplay()
+    {
+        // With its last size it would reach the display, and with the one of its content it does not.
+        new SdlPlacements(_folder).Keep("main", new SdlPlacement(-800, 90, new SizeF64(960, 210), false));
+        Run(new WindowRequest("Test", new SizeF64(100, 100)) { Key = "main", SizeToContent = true }, static window =>
+        {
+            SDL.GetWindowPosition(window.NativeWindow, out var x, out _);
+            Assert.IsGreaterThanOrEqualTo(0, x);
+        });
+    }
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void SizeThatIsNotAllowedNow_IsLimited()
+    {
+        new SdlPlacements(_folder).Keep("main", new SdlPlacement(10, 90, new SizeF64(90_000, 90_000), false));
+        Run(new WindowRequest("Test", new SizeF64(100, 100)) { Key = "main", MaxSize = new SizeF64(400, 300) }, static window => Assert.AreEqual(new SizeF64(400, 300), window.Size));
     }
 
     private void Run(WindowRequest request, Action<SdlWindow> use)

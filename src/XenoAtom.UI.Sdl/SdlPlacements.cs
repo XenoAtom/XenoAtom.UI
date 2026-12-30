@@ -2,8 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Globalization;
-using SDL3;
 
 namespace XenoAtom.UI.Sdl;
 
@@ -19,12 +19,27 @@ internal sealed class SdlPlacements(string? folder)
     // Somebody who changes names all the time must not fill the disk.
     private const int MaxCount = 200;
 
+    // Another instance needs some milliseconds to write. One that hangs must not keep this one from closing.
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(1);
+
     private List<(string Key, SdlPlacement Placement)>? _all;
 
     /// <summary>Gets where a window was closed last, or <see langword="null"/>.</summary>
     public SdlPlacement? Find(string key)
     {
-        foreach (var (other, placement) in _all ??= Load())
+        if (_all is null)
+        {
+            try
+            {
+                _all = Load();
+            }
+            catch (Exception exception) when (IsOfDisk(exception))
+            {
+                _all = [];
+            }
+        }
+
+        foreach (var (other, placement) in _all)
         {
             if (other == key)
             {
@@ -38,18 +53,9 @@ internal sealed class SdlPlacements(string? folder)
     /// <summary>Remembers where a window is, and writes the file.</summary>
     public void Keep(string key, SdlPlacement placement)
     {
-        if (folder is null || Find(key) == placement)
+        if (folder is null)
         {
             return;
-        }
-
-        // Another instance of the application can have written the file meanwhile, and its windows count too.
-        _all = Load();
-        _all.RemoveAll(item => item.Key == key);
-        _all.Add((key, placement));
-        if (_all.Count > MaxCount)
-        {
-            _all.RemoveRange(0, _all.Count - MaxCount);
         }
 
         var path = Path.Combine(folder, FileName);
@@ -57,10 +63,34 @@ internal sealed class SdlPlacements(string? folder)
         try
         {
             Directory.CreateDirectory(folder);
-            File.WriteAllLines(temporary, _all.Select(static item => Format(item.Key, item.Placement)));
-            File.Move(temporary, path, overwrite: true);
+            using var gate = TakeLock($"{path}.lock");
+
+            // Another instance of the application can have written the file meanwhile, and its windows count too.
+            _all = Load();
+            if (Find(key) == placement)
+            {
+                return;
+            }
+
+            _all.RemoveAll(item => item.Key == key);
+            _all.Add((key, placement));
+            if (_all.Count > MaxCount)
+            {
+                _all.RemoveRange(0, _all.Count - MaxCount);
+            }
+
+            try
+            {
+                File.WriteAllLines(temporary, _all.Select(static item => Format(item.Key, item.Placement)));
+                File.Move(temporary, path, overwrite: true);
+            }
+            finally
+            {
+                // It is there only after an error.
+                File.Delete(temporary);
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (IsOfDisk(exception))
         {
         }
     }
@@ -77,7 +107,7 @@ internal sealed class SdlPlacements(string? folder)
         if (parts.Length != 6
             || !int.TryParse(parts[1], NumberStyles.Integer, culture, out var x) || !int.TryParse(parts[2], NumberStyles.Integer, culture, out var y)
             || !double.TryParse(parts[3], style, culture, out var width) || !double.TryParse(parts[4], style, culture, out var height)
-            || !(width >= 1 && height >= 1 && width <= 100_000 && height <= 100_000))
+            || !(width >= 1 && height >= 1 && width <= 100_000 && height <= 100_000) || parts[5] is not ("0" or "1"))
         {
             return null;
         }
@@ -85,28 +115,48 @@ internal sealed class SdlPlacements(string? folder)
         return (Uri.UnescapeDataString(parts[0]), new SdlPlacement(x, y, new SizeF64(width, height), parts[5] == "1"));
     }
 
-    private List<(string Key, SdlPlacement Placement)> Load()
+    /// <summary>
+    /// Keeps the other instances from writing until the result is disposed. It is <see langword="null"/> when this is not possible, and then the file is
+    /// written without it. The system frees the file of an instance that has crashed. Nobody deletes it: two instances could then lock two files.
+    /// </summary>
+    private static FileStream? TakeLock(string path)
     {
-        var all = new List<(string, SdlPlacement)>();
-        if (folder is not null)
+        for (var start = Stopwatch.GetTimestamp(); ;)
         {
             try
             {
-                foreach (var line in File.ReadLines(Path.Combine(folder, FileName)).Take(MaxCount))
-                {
-                    if (Parse(line) is { } item)
-                    {
-                        all.Add(item);
-                    }
-                }
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (IOException) when (Stopwatch.GetElapsedTime(start) < s_patience)
             {
+                Thread.Sleep(5);
+            }
+            catch (Exception exception) when (IsOfDisk(exception))
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Reads the file, or nothing when there is none.</summary>
+    private List<(string Key, SdlPlacement Placement)> Load()
+    {
+        var all = new List<(string, SdlPlacement)>();
+        if (folder is not null && Path.Combine(folder, FileName) is var path && Path.Exists(path))
+        {
+            foreach (var line in File.ReadLines(path).Take(MaxCount))
+            {
+                if (Parse(line) is { } item)
+                {
+                    all.Add(item);
+                }
             }
         }
 
         return all;
     }
+
+    private static bool IsOfDisk(Exception exception) => exception is IOException or UnauthorizedAccessException;
 }
 
 /// <summary>Where a window was, when it did not fill the display.</summary>

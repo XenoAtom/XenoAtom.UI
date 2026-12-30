@@ -29,7 +29,7 @@ var menu = new Menu(
     new MenuItem(openCommand),
     new MenuItem("Recent", new ForEach<string, string>(files, static file => file, file => new MenuItem(file.Value, () => Open(file.Value)))),
     new MenuSeparator(),
-    new MenuItem("Quit", app.Quit));
+    new MenuItem("Quit", app.Shutdown));
 
 button.Click(() => menu.Open(button));      // below the button
 list.ContextMenu(menu);                     // at the pointer

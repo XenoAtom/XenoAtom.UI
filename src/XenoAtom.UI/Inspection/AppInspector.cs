@@ -470,21 +470,6 @@ public sealed class AppInspector
         return window.Overlay is not null;
     }
 
-    /// <summary>Reads something for a tool, with all that is a secret now.</summary>
-    /// <param name="read">Reads it, without what it must not tell.</param>
-    internal T Read<T>(Func<SecretValues, T> read)
-    {
-        _secrets.Find(_application);
-        T result;
-        do
-        {
-            // A function of the app can run for this, and then a secret follows another value than before.
-            result = read(_secrets);
-        }
-        while (_secrets.Find(_application));
-        return result;
-    }
-
     private List<CommandInfo> ReadCommands(Window window, SecretValues secrets)
     {
         var infos = new List<CommandInfo>();
@@ -516,6 +501,21 @@ public sealed class AppInspector
             }
         });
         return infos;
+    }
+
+    /// <summary>Reads something for a tool, with all that is a secret now.</summary>
+    /// <param name="read">Reads it, without what it must not tell.</param>
+    internal T Read<T>(Func<SecretValues, T> read)
+    {
+        _secrets.Find(_application);
+        T result;
+        do
+        {
+            // A function of the app can run for this, and then a secret follows another value than before.
+            result = read(_secrets);
+        }
+        while (_secrets.Find(_application));
+        return result;
     }
 
     private void Verify(Window window)

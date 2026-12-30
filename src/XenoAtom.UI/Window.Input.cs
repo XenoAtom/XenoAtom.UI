@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -11,15 +12,15 @@ public partial class Window
 {
     private readonly Dictionary<int, Visual> _targets = [];
 
-    // Whether a program has pressed the key that goes up next.
-    private bool _isKeyOfProgram;
+    // The keys that a program has pressed and that are not up yet. A person can use other ones meanwhile.
+    private UnsafeList<(Key Key, PhysicalKey PhysicalKey)> _keysOfProgram = new();
 
     /// <summary>Handles an event of the window system, and tells the logs which event it is.</summary>
     internal void HandleInput(WindowView view, in InputEvent input)
     {
         // A handler can close this window.
         var application = Application!;
-        var isFromProgram = input.IsFromProgram || IsEndOfProgram(input);
+        var isFromProgram = IsEndOfProgram(input) || input.IsFromProgram;
         application.Changes?.BeginInput(this, input);
         Frames?.BeginInput(input.Kind, input.Time);
         var actedAt = PersonActedAt;
@@ -92,11 +93,6 @@ public partial class Window
             return;
         }
 
-        if (input.Kind == InputEventKind.KeyDown)
-        {
-            _isKeyOfProgram = input.IsFromProgram;
-        }
-
         if (input is { IsPointer: true, PointerKind: PointerKind.Mouse })
         {
             PointerPosition = input.Kind is InputEventKind.PointerLeft or InputEventKind.PointerCanceled ? null : input.Position;
@@ -135,18 +131,45 @@ public partial class Window
     }
 
     /// <summary>Gets whether a person lets go what a program has pressed. Both together are not an act of the person.</summary>
-    private bool IsEndOfProgram(in InputEvent input) => input.Kind switch
+    private bool IsEndOfProgram(in InputEvent input)
     {
-        InputEventKind.PointerReleased => _press.IsOf(input) && _press.IsFromProgram,
-        InputEventKind.KeyUp => _isKeyOfProgram,
-        _ => false,
-    };
+        if (input.Kind is not (InputEventKind.KeyDown or InputEventKind.KeyUp))
+        {
+            return input.Kind == InputEventKind.PointerReleased && _press.IsOf(input) && _press.IsFromProgram;
+        }
+
+        var index = -1;
+        for (var i = 0; i < _keysOfProgram.Count && index < 0; i++)
+        {
+            // The meaning of a key can be another one when it goes up, such as after a change of the layout.
+            var (key, physicalKey) = _keysOfProgram[i];
+            index = (key != Key.None && key == input.Key) || (physicalKey != PhysicalKey.None && physicalKey == input.PhysicalKey) ? i : -1;
+        }
+
+        if (input.Kind == InputEventKind.KeyDown)
+        {
+            if (index < 0 && input.IsFromProgram)
+            {
+                _keysOfProgram.Add((input.Key, input.PhysicalKey));
+            }
+
+            return false;
+        }
+
+        if (index >= 0)
+        {
+            _keysOfProgram.RemoveAt(index);
+        }
+
+        return index >= 0;
+    }
 
     /// <summary>The keyboard goes to another window. The key and the button will go up there.</summary>
     private void Deactivate()
     {
         CancelPointer();
         (_firstKey, _isKeyUsed) = (null, false);
+        _keysOfProgram.Clear();
         _focused?.OnFocusLost();
         DismissLayers();
     }

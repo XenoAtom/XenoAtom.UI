@@ -11,6 +11,12 @@ var isSoftware = args.Contains("software");
 var pictures = Array.IndexOf(args, "--pictures") is var place and >= 0 && place + 1 < args.Length ? args[place + 1] : null;
 var names = args.Where((arg, i) => arg is not ("software" or "--pictures") && !(i > 0 && args[i - 1] == "--pictures")).ToArray();
 (string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. TitleChecks.All, .. PlatformChecks.All];
+if (names.Except(all.Select(static check => check.Name), StringComparer.OrdinalIgnoreCase).ToArray() is [_, ..] unknown)
+{
+    Console.WriteLine($"There is no check {string.Join(", ", unknown)}. There are {string.Join(", ", all.Select(static check => check.Name))}.");
+    return 2;
+}
+
 var failed = 0;
 Trace.Listeners.Add(new ConsoleTraceListener());
 foreach (var (name, run) in all)
