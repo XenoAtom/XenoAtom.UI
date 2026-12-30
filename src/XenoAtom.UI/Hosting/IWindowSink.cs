@@ -30,7 +30,10 @@ public interface IWindowSink
     /// <param name="input">What it was.</param>
     void Input(in InputEvent input);
 
-    /// <summary>The user has written a text. The platform must copy it out of memory that the system uses again.</summary>
+    /// <summary>
+    /// The user has written a text. The platform must copy it out of memory that the system uses again. It comes to the window that got
+    /// <see cref="IPlatformWindow.SetTextInput"/>. A popup never does, because its owner keeps the keyboard.
+    /// </summary>
     /// <param name="input">The text.</param>
     void TextInput(in TextInputEvent input);
 

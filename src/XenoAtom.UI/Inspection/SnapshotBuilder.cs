@@ -4,6 +4,7 @@
 
 using System.Collections.Immutable;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -363,7 +364,7 @@ internal sealed class SnapshotBuilder
 
     /// <summary>A text about a secret, such as the error of a check, can repeat its value.</summary>
     private static string? HideSecret(in Semantics semantics, string? text)
-        => semantics is { IsSecret: true, Value: { Length: > 0 } secret } ? text?.Replace(secret, new string('•', secret.Length), StringComparison.OrdinalIgnoreCase) : text;
+        => semantics is { IsSecret: true, Value: { Length: > 0 } secret } ? SecretText.HideQuote(text, secret) : text;
 
     /// <summary>Removes the texts of a visual from the list.</summary>
     /// <returns>The texts, or <see langword="null"/>.</returns>
