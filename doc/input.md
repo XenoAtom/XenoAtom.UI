@@ -20,7 +20,8 @@ var form = new VStack(new Button("Save"), new Button("Cancel"))
 | :--- | :--- |
 | `PointerPressed`, `PointerMoved`, `PointerReleased`, `PointerScrolled` | The mouse, a finger or a pen. `PreviewPointerPressed` and `PreviewPointerMoved` come on the way down |
 | `PointerClicked` | The left button, a finger or a pen went down and up at the same visual, and nobody has used it |
-| `ContextRequested` | The user asks what can be done here: the right button, Shift+F10, the key for a menu, or a screen reader |
+| `PointerHeld` | The left button, a finger or a pen has been down for half a second at the same place. Who uses it ends the press |
+| `ContextRequested` | The user asks what can be done here: the right button, a finger or a pen that stays down, Shift+F10, the key for a menu, or a screen reader |
 | `KeyDown`, `KeyUp`, `PreviewKeyDown` | A key, at the visual with the keyboard |
 
 - **Way:** it is fixed when the event begins. A visual that a handler removes does not hear of the event any more, and those around it still do.
@@ -104,6 +105,17 @@ var button = new Button(save);                                  // Text, and on 
 - **Keyboards:** a key counts by what is printed on it. A letter that is not Latin, and a digit with a sign on it, count by their place. `Key.Plus` is also the key with `=` and `+`.
 - **Text:** in a field, a letter without Ctrl or Command is no shortcut. A key that a command or a handler has used writes no text.
 - **`gesture.ToString(Application.Current.KeyboardStyle)`** writes the keys as the system does. A test has the style of Windows, unless `TestOptions` says otherwise.
+
+## Timers
+
+```csharp
+var search = new UITimer(TimeSpan.FromMilliseconds(300), Search);
+search.Start();                                                 // A second call begins the time again
+```
+
+A `UITimer` calls a function on the UI thread, once or again and again with `IsRepeating`. It follows the clock of the application, so a test moves it with `Advance`. When the app was busy, a timer that repeats is called once for all the time, and then goes on in its beat.
+
+The application keeps a timer while it runs. So a visual stops its timer in `OnDetached`.
 
 ## Events of your own
 
