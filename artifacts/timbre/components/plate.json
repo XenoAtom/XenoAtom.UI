@@ -3,7 +3,7 @@
   "id": "plate",
   "name": "Plate",
   "category": "Window",
-  "description": "A pane of the window. Plates meet at a seam of 3 units, and the seam around the plate with the keyboard is azure. So one look says where a key will go. A Splitter is the seam itself: it is 3 units to see and 9 to grab.",
+  "description": "A pane of the window. Plates meet at a seam of 3 units, and the seam around the plate with the keyboard is azure. So one look says where a key will go. A Splitter is the seam itself: it is 3 units to see and 9 to grab, and azure under the pointer. With the keyboard it has the ring of all controls. A press on it leaves the keyboard in its plate.",
   "states": [
     "rest",
     "lit",

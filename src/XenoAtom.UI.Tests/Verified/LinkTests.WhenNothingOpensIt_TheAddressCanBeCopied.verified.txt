@@ -1,0 +1,6 @@
+﻿Window "Test"
+  Link "Guide" help "https://example.com/guide"
+    ScrollArea
+      Text "No app opens this address."
+      Text "https://example.com/guide"
+      Button "Copy" (Focused)

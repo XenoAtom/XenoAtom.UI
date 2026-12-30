@@ -131,6 +131,21 @@ var frame = new DockLayout()
 - Each one gets the size that it asks for, and the center gets the rest.
 - `Grow(1)` of the center makes the frame fill the window. Without it, the frame is only as large as it needs to be.
 
+`Splitter` has two parts, and the user moves the seam between them:
+
+```csharp
+var share = new State<double>(.3);
+var panes = new Splitter(
+    new Plate(files) { MinWidth = 120 },
+    new Plate(text) { MinWidth = 200 }).Share(share);
+```
+
+- **`Share`** is what the first part has of the room, from 0 to 1. It stays the same when the window gets larger. The user changes it, so an app can save it.
+- **No part gets smaller** than its `MinWidth` and what its content needs. Put a long content into a `ScrollViewer`.
+- **`IsVertical`** puts one part below the other.
+- **A part that is not visible** leaves its room to the other one. A share that follows a function belongs to the app, and nobody can take the seam then.
+- **Keys:** Tab comes to the seam, and the arrows, Home and End move it. A press with the pointer leaves the keyboard where it is.
+
 `WrapStack` puts visuals into rows, as many as fit into each. With `IsVertical` it makes columns.
 
 ```csharp

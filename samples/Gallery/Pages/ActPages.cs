@@ -69,6 +69,18 @@ internal static class ActPages
             Sample = ("CommandSample.cs", CommandSample.Create),
             Doc = "doc/input.md",
         },
+        new("Link", Group, Icons.Link, "Leads somewhere: to a page of the web, to a mail, or to another place of the app.")
+        {
+            Stage = static () =>
+            {
+                var link = new Link("Read the guide", new Uri("https://xenoatom.github.io"));
+                return new Stage(link, Knob.Choice("Text", link.Bind.Text, ("null", null), ("Read the guide", "Read the guide")), Knob.Switch("IsEnabled", link.Bind.IsEnabled));
+            },
+            Examples = [new("Nothing opens it", "A link opens pages and mails, and nothing else. Of another address it only shows the text, which can be copied.", static () => new Link("A file", new Uri("file:///notes.txt")))],
+            Sample = ("LinkSample.cs", LinkSample.Create),
+            Keys = [("Enter, Space", "Opens the link")],
+            Doc = "doc/display.md",
+        },
         new("Menu", Group, Icons.Menu, "What can be done here, one below the other. It opens from a button or with the right button of the mouse.")
         {
             Examples =

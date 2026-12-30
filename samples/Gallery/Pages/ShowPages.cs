@@ -17,6 +17,16 @@ internal static class ShowPages
 
     public static GalleryPage[] All { get; } =
     [
+        new("Image", Group, Icons.Image, "A photo or another image, from a file or from memory. It loads for the size in which it is shown, and the app never waits.")
+        {
+            Stage = static () =>
+            {
+                var image = new Image(ImageSample.CreateEvening()) { Name = "An evening", Width = 160, Height = 100 };
+                return new Stage(image, Knob.Choice("Fit", image.Bind.Fit), Knob.Number("Width", image.Bind.Width, 20, 300), Knob.Number("Height", image.Bind.Height, 20, 300));
+            },
+            Sample = ("ImageSample.cs", ImageSample.Create),
+            Doc = Doc,
+        },
         new("Lamp", Group, Icons.Power, "A small light with a word that says the state. The color is never alone.")
         {
             Stage = static () =>

@@ -33,6 +33,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     public IPlatformClipboard? Clipboard { get; set; }
 
+    public IPlatformLauncher? Launcher { get; set; }
+
     public int FrameCount { get; private set; }
 
     /// <summary>Gets the windows in the order in which they were created.</summary>
