@@ -38,7 +38,7 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
         DrawFace(control, context);
         if (control.Content is { } content)
         {
-            context.Draw(content, control.IsEffectivelyEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
+            context.Draw(content, !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.IsOnFloat ? ThemeColor.InkFaint : ThemeColor.InkSoft);
         }
     }
 
@@ -47,6 +47,7 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
     /// <param name="context">What it draws with.</param>
     protected virtual void DrawFace(ListHeader control, DrawContext context)
     {
-        context.Fill(context.Bounds, context.Theme.Sizes.ControlRadius, ThemeColor.PlateLow);
+        ArgumentNullException.ThrowIfNull(control);
+        context.Fill(context.Bounds, control.IsOnFloat ? 0 : context.Theme.Sizes.ControlRadius, control.IsOnFloat ? ThemeColor.Float : ThemeColor.PlateLow);
     }
 }

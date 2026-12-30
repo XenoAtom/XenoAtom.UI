@@ -99,7 +99,7 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Gets the row of the current item.</summary>
     [Bindable]
-    private partial ItemRow? CurrentRow { get; set; }
+    internal partial ItemRow? CurrentRow { get; private set; }
 
     internal ItemRows Rows => _rows;
 
@@ -619,6 +619,13 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         return ItemWay.Find(this, current, key, page);
+    }
+
+    /// <summary>Goes through the rows with a key that somebody else has got.</summary>
+    private protected void GoWithKey(Key key)
+    {
+        Sync();
+        Go(FindWithKey(Bind.CurrentIndex.Peek(), key), KeyModifiers.None);
     }
 
     private int FindUsable(int index)

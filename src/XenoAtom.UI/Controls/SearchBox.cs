@@ -86,6 +86,7 @@ public sealed partial class SearchBox : TextBox
     {
         base.Describe(ref semantics);
         semantics.Role = Role.SearchBox;
+        semantics.ActiveItem = (Results as ILeadsKeys)?.ActiveItem;
     }
 
     /// <inheritdoc/>
@@ -105,6 +106,15 @@ public sealed partial class SearchBox : TextBox
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
+        if (Results is ILeadsKeys results)
+        {
+            results.OnKey(ref e);
+            if (e.IsHandled)
+            {
+                return;
+            }
+        }
+
         if (e.Modifiers == KeyModifiers.None && e.Key is Key.Escape or Key.Down)
         {
             e.IsHandled = (e.Key == Key.Escape && CanClear && ClearByUser()) || Results?.Focus() == true;
