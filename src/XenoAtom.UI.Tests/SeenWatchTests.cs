@@ -138,6 +138,32 @@ public sealed class SeenWatchTests
     }
 
     [TestMethod]
+    public void QuestionThatGlides_IsTheSameOneAtTheEnd()
+    {
+        using var app = new Asked();
+        app.Activate();
+        app.Allow.Animate(Motion.Quarter);
+        app.Run.Turn();
+        app.Question.Value = "Two\nlines";
+        app.Run.Turn();
+        app.TellShown();
+        var frames = 0;
+        while (app.Screen.IsFrameWanted)
+        {
+            Assert.IsLessThan(200, ++frames);
+            app.Wait(TimeSpan.FromMilliseconds(8));
+            app.Screen.TellFrame(app.Now.TotalMilliseconds);
+            app.Run.Turn();
+        }
+
+        Assert.IsGreaterThan(20, frames, "It glides.");
+        app.Wait(TimeSpan.FromSeconds(5));
+        app.Send(InputEventKind.KeyDown, Key.Space);
+        app.Send(InputEventKind.KeyUp, Key.Space);
+        Assert.IsTrue(app.Answer);
+    }
+
+    [TestMethod]
     public void PlatformThatCannotTell_SaysSo_AndTheTimeStartsWithTheFrame()
     {
         using var app = new Asked(PlatformFeatures.SeveralWindows);
