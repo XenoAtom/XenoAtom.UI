@@ -27,7 +27,7 @@ namespace XenoAtom.UI.Testing;
 /// </para>
 /// <para>
 /// Nobody gets the visuals themselves, so <c>Find&lt;T&gt;</c> throws a <see cref="NotSupportedException"/>, and so does what only a test platform can do: the
-/// size, the scale and the state of a window. A picture always covers secrets.
+/// scale and the state of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
 /// </para>
 /// </remarks>
 /// <example>
@@ -313,7 +313,15 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
 
     void ITestDriver.Wheel(NodeRef window, PointF64 place, double x, double y) => Input(new InputRequest(InputKind.Wheel, window.ToString(), place.X, place.Y, DeltaX: x, DeltaY: y));
 
-    void ITestDriver.Resize(NodeRef window, SizeF64 size) => throw CreateNotSupported("size");
+    void ITestDriver.Resize(NodeRef window, SizeF64 size)
+    {
+        var look = Call(client => client.LookAsync(new LookRequest(window.ToString(), Width: size.Width, Height: size.Height)));
+        var now = ((ITestDriver)this).Capture(new SnapshotOptions { Target = window, MaxNodes = 1 }).Windows.FirstOrDefault(other => other.Target == window).Size;
+        if (Math.Abs(now.Width - size.Width) >= 1.5 || Math.Abs(now.Height - size.Height) >= 1.5)
+        {
+            throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"The window has not got the size {size.Width} × {size.Height}. The app says:\n{string.Join('\n', look.Lines)}"));
+        }
+    }
 
     void ITestDriver.SetScale(NodeRef window, double scale) => throw CreateNotSupported("scale");
 

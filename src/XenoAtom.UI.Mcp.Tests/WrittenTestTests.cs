@@ -36,6 +36,7 @@ public class WrittenTestTests
         scope.Call("ui_input", """{ "kind": "hover", "x": 5, "y": 5 }""");
         scope.Call("ui_set", """{ "node": "#save", "property": "Width", "value": "200" }""");
         scope.Call("ui_wait", "{}");
+        scope.Call("ui_look", """{ "width": 500 }""");
         scope.Call("ui_look", """{ "theme": "Aubade" }""");
         scope.CallWithError("ui_act", """{ "node": "#save", "action": "expand" }""");
         scope.CallWithError("ui_input", """{ "kind": "key", "key": "Nothing" }""");
@@ -44,6 +45,7 @@ public class WrittenTestTests
         Assert.Contains("app.Find(Role.TextBox, \"Host\").Fill(\"melody\");", code);
         Assert.Contains("app.PressKey(Key.Right, KeyModifiers.Shift);", code);
         Assert.Contains("app.Find(Role.Button, \"Save\").DoubleClick();", code);
+        Assert.Contains(").Resize(new SizeF64(500, ", code);
         Assert.Contains("app.WaitUntil(() => app.Exists(Role.Text, \"Saved melody.local 2 times\"));", code);
         Assert.Contains("Value: \"melody.local\"", code);
         Assert.DoesNotContain("Expand", code);

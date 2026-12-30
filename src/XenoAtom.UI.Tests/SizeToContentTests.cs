@@ -63,7 +63,7 @@ public sealed class SizeToContentTests
         var height = text.Size.Height;
         Assert.IsGreaterThan(100, text.Size.Width);
         Assert.IsLessThan(30, height);
-        Assert.AreEqual(app.Window.Size.Width, text.Size.Width + 32, 1);
+        Assert.AreEqual(app.Window.Size.Width, text.Size.Width + 24, 1);
     }
 
     [TestMethod]

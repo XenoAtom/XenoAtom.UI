@@ -322,7 +322,7 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
 }
 
 # ui_look (changes)
-Shows an app in another look, to see whether it holds: dark, light or high contrast, another accent, larger text, another density, right to left, reduced motion. Without a change it tells the look now, with the size of each window and what has a theme of its own. Take a picture after each change, and reset at the end.
+Shows an app in another look, to see whether it holds: dark, light or high contrast, another accent, larger text, another density, right to left, reduced motion, a small or a large window. Without a change it tells the look now, with the size of each window and what has a theme of its own. Take a picture after each change, and reset at the end.
 {
   "type": "object",
   "properties": {
@@ -372,6 +372,14 @@ Shows an app in another look, to see whether it holds: dark, light or high contr
     },
     "reduced_motion": {
       "type": "boolean"
+    },
+    "width": {
+      "type": "number",
+      "description": "The width of the window in its units. The window is the one with the node, or the only one. The system can refuse a size, so read in the answer which one it has."
+    },
+    "height": {
+      "type": "number",
+      "description": "The height of the window."
     },
     "reset": {
       "type": "boolean",

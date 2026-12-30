@@ -3,7 +3,7 @@
   "id": "progress-bar",
   "name": "ProgressBar",
   "category": "Show",
-  "description": "Marks with the slope of the logo, 3 : 8. The last mark that is on shines. When the length is unknown, a group of marks runs from left to right in one beat. It ends without a flash: the text says that it is done.",
+  "description": "Marks with the slope of the logo, 3 : 8. The last mark that is on shines. When the length is unknown, a group of marks runs from left to right in three beats. It ends without a flash: the text says that it is done.",
   "states": [
     "running",
     "unknown length",

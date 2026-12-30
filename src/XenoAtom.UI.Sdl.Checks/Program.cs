@@ -8,9 +8,15 @@ using XenoAtom.UI.Sdl.Checks;
 // Checks the windows of SDL on the real window system, without a person. MSTest cannot do this: macOS wants windows on the main thread.
 // Arguments: "software" draws with the CPU, "--pictures folder" keeps the pictures, and all others name the checks to run.
 var isSoftware = args.Contains("software");
+if (args.Contains(RemoteChecks.AppArgument))
+{
+    RemoteChecks.RunApp(isSoftware);
+    return 0;
+}
+
 var pictures = Array.IndexOf(args, "--pictures") is var place and >= 0 && place + 1 < args.Length ? args[place + 1] : null;
 var names = args.Where((arg, i) => arg is not ("software" or "--pictures") && !(i > 0 && args[i - 1] == "--pictures")).ToArray();
-(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. MenuChecks.All, .. FormChecks.All, .. TitleChecks.All, .. TextChecks.All, .. SettingsChecks.All, .. PlatformChecks.All];
+(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. MenuChecks.All, .. FormChecks.All, .. TitleChecks.All, .. TextChecks.All, .. RemoteChecks.All, .. SettingsChecks.All, .. PlatformChecks.All];
 if (names.Except(all.Select(static check => check.Name), StringComparer.OrdinalIgnoreCase).ToArray() is [_, ..] unknown)
 {
     Console.WriteLine($"There is no check {string.Join(", ", unknown)}. There are {string.Join(", ", all.Select(static check => check.Name))}.");
