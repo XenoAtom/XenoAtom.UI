@@ -107,7 +107,7 @@ public sealed class ScrollEdgeTests
         using var app = Show(viewer);
         _content.Wanted = new SizeF64(50, 200);
         app.Turn();
-        app.Run(() => viewer.Scroller!.OnScrolled(viewer.ScrollVersion, new PointF64(0, 250)));
+        app.Run(() => viewer.Scroller!.OnScrolled(new ToldScroll(viewer.Number, viewer.ScrollVersion, 1, new PointF64(0, 250))));
         Assert.AreEqual(100, viewer.Offset.Y);
     }
 

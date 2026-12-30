@@ -34,6 +34,9 @@ public partial class Window
     /// <summary>Gets whether a visual cannot be used, because a dialog has to be answered first.</summary>
     internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
 
+    /// <summary>Gets whether the user can scroll what is in this window now. Behind a dialog, also a finger that is still there scrolls no more.</summary>
+    internal bool CanScroll(Visual content) => !_isBlocked && !IsBehindModalLayer(content);
+
     /// <summary>Adds the pictures of the window to a scene: its content, and the layers above it that have no window of their own.</summary>
     /// <param name="scene">The scene.</param>
     /// <param name="cover">What nobody may see in it, or <see langword="null"/> to show all.</param>

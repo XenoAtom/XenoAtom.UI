@@ -74,7 +74,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
         if (visual.ScrolledBy is { } scroller)
         {
             ref readonly var scroll = ref scroller.Scroll;
-            (group.Scroll, group.IsScrolled, group.ScrollFactor) = (scene.AddScroll(scroll), true, new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1));
+            (group.Scroll, group.IsScrolled, group.ScrollFactor) = (scene.AddScroll(scroll with { IsEnabled = scroll.IsEnabled && window.CanScroll(visual) }), true, new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1));
         }
 
         scene.BeginGroup(group);

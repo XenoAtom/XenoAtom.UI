@@ -86,8 +86,22 @@ internal sealed class MotionClock
         (_lastTime, Time) = (Time, time);
         foreach (ref var delay in _delays.AsSpan())
         {
-            delay.IsUsed = false;
+            (delay.IsUsed, delay.IsNew, delay.Delay, delay.Late) = (false, false, delay.Delay + delay.Late, TimeSpan.Zero);
         }
+    }
+
+    /// <summary>
+    /// The user sees the frame. When drawing it has taken long, such as the first one of a window, what began with it goes on from its first step in the next one.
+    /// </summary>
+    /// <param name="late">How much later than expected the user sees it, or zero.</param>
+    public void MarkShown(TimeSpan late)
+    {
+        foreach (ref var delay in _delays.AsSpan())
+        {
+            delay.Late = delay.IsNew ? late : TimeSpan.Zero;
+        }
+
+        Scrolls.MarkShown(late);
     }
 
     /// <summary>Says that something of a batch is in the frame, and starts it when this is the first one.</summary>
@@ -114,7 +128,7 @@ internal sealed class MotionClock
         // Until the frame before, the old motion has gone on, and a new one that begins with its speed is still close to it. Only the time after it is lost.
         var last = _lastTime > start ? _lastTime : start;
         var late = latest > last ? latest - last : TimeSpan.Zero;
-        _delays.Add(new BatchDelay { Batch = batch, Delay = late, IsUsed = true });
+        _delays.Add(new BatchDelay { Batch = batch, Delay = late, IsUsed = true, IsNew = true });
         return Time - late;
     }
 
@@ -142,5 +156,11 @@ internal sealed class MotionClock
         public long Batch;
         public TimeSpan Delay;
         public bool IsUsed;
+
+        /// <summary>Whether this is the first frame with it.</summary>
+        public bool IsNew;
+
+        /// <summary>What comes to the delay with the next frame. Until then the user sees the first step.</summary>
+        public TimeSpan Late;
     }
 }
