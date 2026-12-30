@@ -65,7 +65,20 @@ public sealed partial class TextBox : TextField
     /// <typeparam name="T">The type of the value.</typeparam>
     /// <returns>The field, with the default value of the type.</returns>
     public static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
-        => new(static (string text, out T value) => T.TryParse(text, CultureInfo.CurrentCulture, out value), static value => value.ToString(null, CultureInfo.CurrentCulture), default);
+        => new(static (string text, out T value) => T.TryParse(text, CultureInfo.CurrentCulture, out value), Format, default);
+
+    private static string Format<T>(T value) where T : struct, IFormattable
+    {
+        try
+        {
+            return value.ToString(null, CultureInfo.CurrentCulture);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // The calendar of the user does not have this date. It is better to show it in another one than to fail in a frame.
+            return value.ToString(null, CultureInfo.InvariantCulture);
+        }
+    }
 
     /// <summary>Sets what the text must be.</summary>
     /// <param name="check">Gets the error of a text, or <see langword="null"/>. It says what is wrong and what works.</param>

@@ -52,6 +52,7 @@ public partial class Window
     internal void TakePlaceOf(Window old)
     {
         View!.Window = this;
+        EndCompositionOf(old);
         Motions.TakeFrom(old.Motions, SceneNumber + 1);
         if (_wantedState != old._wantedState)
         {

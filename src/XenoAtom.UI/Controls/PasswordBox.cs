@@ -75,14 +75,13 @@ public sealed partial class PasswordBox : TextField
         return function(Secret.Characters);
     }
 
-    /// <summary>Replaces the password.</summary>
+    /// <summary>Replaces the password. A text of the clipboard that is still on its way does not come any more.</summary>
     /// <param name="password">The new one.</param>
     public void Set(ReadOnlySpan<char> password)
     {
         VerifyAccess();
         CancelComposition();
-        Secret.Load(password);
-        Editor.Select(password.Length, new Drawing.Text.TextPosition(password.Length));
+        Editor.LoadSecret(password);
         ShowText();
         TellText();
     }
@@ -108,7 +107,8 @@ public sealed partial class PasswordBox : TextField
         base.Describe(ref semantics);
         semantics.Role = Role.PasswordBox;
         semantics.IsSecret = true;
-        semantics.Value = new string('•', Length);
+        _ = SecretVersion;
+        semantics.Value = new string('•', Editor.SeenLength);
 
         // An error of the app can quote the password. Whoever hides it elsewhere does not know it, because the value above has only bullets.
         semantics.Error = Hide(semantics.Error);
@@ -123,9 +123,11 @@ public sealed partial class PasswordBox : TextField
             return text;
         }
 
-        for (var start = 0; text.AsSpan(start).IndexOf(secret, StringComparison.OrdinalIgnoreCase) is >= 0 and var index; start += index + secret.Length)
+        var bullets = new string('•', Editor.SeenLength);
+
+        for (var start = 0; text.AsSpan(start).IndexOf(secret, StringComparison.OrdinalIgnoreCase) is >= 0 and var index; start += index + bullets.Length)
         {
-            text = string.Concat(text.AsSpan(0, start + index), new string('•', secret.Length), text.AsSpan(start + index + secret.Length));
+            text = string.Concat(text.AsSpan(0, start + index), bullets, text.AsSpan(start + index + secret.Length));
         }
 
         return text;

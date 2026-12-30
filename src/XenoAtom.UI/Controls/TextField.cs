@@ -33,6 +33,9 @@ public abstract partial class TextField : Control
     // Whether somebody has changed the text since the last Committed, and since the start.
     private bool _isEdited;
     private bool _wasEdited;
+
+    // Whether the next text is the result of an input method. The text in work can have ended before it comes.
+    private bool _hasComposed;
     private ClearButton? _clear;
 
     private protected TextField(EditorText text, bool isSecret)
@@ -201,20 +204,25 @@ public abstract partial class TextField : Control
         BeginEdit();
         if (field._wasEdited && CanEdit)
         {
-            var text = before.Text.ToString()!;
-            if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
-            {
-                Editor.Load(text);
-                TellText();
-            }
-
+            TakeText(field);
             (_isEdited, _wasEdited) = (field._isEdited, true);
         }
 
         // It is another text when the app has a new one.
-        var (selection, length) = (before.Selection, Editor.Text.Length);
-        Editor.Select(Math.Min(selection.Anchor, length), selection.Caret with { Index = Math.Min(selection.Caret.Index, length) });
+        var selection = before.Selection;
+        Editor.Select(Editor.FindCharacterStart(selection.Anchor), selection.Caret with { Index = Editor.FindCharacterStart(selection.Caret.Index) });
         _view.Update();
+    }
+
+    /// <summary>Takes over what somebody has written into the field that was here before hot reload.</summary>
+    private protected virtual void TakeText(TextField old)
+    {
+        var text = old.Editor.Text.ToString()!;
+        if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
+        {
+            Editor.Load(text);
+            TellText();
+        }
     }
 
     /// <inheritdoc/>
@@ -279,6 +287,7 @@ public abstract partial class TextField : Control
         BeginEdit();
         if (e.Kind == TextInputEventKind.Cancel || !CanEdit)
         {
+            _hasComposed = false;
             Editor.EndComposition();
             Edit(hasNewText: false, e.Time);
             return;
@@ -287,6 +296,7 @@ public abstract partial class TextField : Control
         switch (e.Kind)
         {
             case TextInputEventKind.Composition:
+                _hasComposed = true;
                 Editor.Compose(e);
                 Edit(hasNewText: false, e.Time);
                 break;
@@ -295,7 +305,8 @@ public abstract partial class TextField : Control
                 break;
             default:
                 // What an input method has made is one step of undo, and a letter belongs to the word.
-                var kind = Editor.IsComposing || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
+                var kind = _hasComposed || e.Text.Length > 2 ? EditKind.Other : EditKind.Typing;
+                _hasComposed = false;
                 Editor.EndComposition();
                 Edit(Editor.Insert(e.Text, kind, e.Time), e.Time);
                 break;
@@ -418,6 +429,8 @@ public abstract partial class TextField : Control
     /// <summary>Selects up to the place of the pointer.</summary>
     private void Drag(TimeSpan time)
     {
+        // The app can have changed the text since the press.
+        _dragStart = new TextRange(Editor.FindCharacterStart(_dragStart.Start), Editor.FindCharacterStart(_dragStart.End));
         var version = Editor.Version;
         var hit = _view.HitTest(_dragPoint);
         if (_dragUnit == 1)
@@ -520,8 +533,8 @@ public abstract partial class TextField : Control
         // As much as an input method can use to find the word that is meant.
         const int most = 64;
         var (text, selection) = (Editor.Text, Editor.Selection);
-        var start = Math.Max(0, selection.Start - most);
-        var length = Math.Min(text.Length, selection.End + most) - start;
+        var start = Editor.FindCharacterStart(selection.Start - most);
+        var length = Editor.FindCharacterStart(selection.End + most) - start;
         var around = string.Create(length, (text, start), static (destination, from) => from.text.CopyTo(from.start, destination));
         return request with { TextAround = around, SelectionStart = selection.Start - start, SelectionLength = selection.Length };
     }
