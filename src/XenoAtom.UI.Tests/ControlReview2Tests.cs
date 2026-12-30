@@ -209,9 +209,9 @@ public sealed class ControlReview2Tests
     }
 
     [TestMethod]
-    public void TextDocument_StepAfterUndo_HasANewNumber()
+    public void FieldDocument_StepAfterUndo_HasANewNumber()
     {
-        var text = new TextDocument();
+        var text = new FieldDocument();
         void Add(string added) => text.Replace(text.Length, 0, added, EditKind.Other, default, default, default);
         Add("a");
         Add("b");
