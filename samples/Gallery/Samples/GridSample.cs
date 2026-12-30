@@ -13,9 +13,9 @@ internal static class GridSample
     public static Visual Create() => new Grid()
         .ColumnSpacing(12)
         .RowSpacing(8)
-        .Columns(Track.Auto, Track.Auto)
+        .Columns(Track.Auto, Track.Share(1))
         .Cell(0, 0, "Name")
-        .Cell(0, 1, new TextBox { Name = "Name", Text = "Printer", Width = 240 })
+        .Cell(0, 1, new TextBox { Name = "Name", Text = "Printer", MaxWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch })
         .Cell(1, 0, "Address")
-        .Cell(1, 1, new TextBox { Name = "Address", Text = "10.0.0.7", Width = 240 });
+        .Cell(1, 1, new TextBox { Name = "Address", Text = "10.0.0.7", MaxWidth = 240, HorizontalAlignment = HorizontalAlignment.Stretch });
 }

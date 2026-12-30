@@ -31,13 +31,5 @@ internal static class TextPage
     ];
 
     public static Visual Create()
-    {
-        var table = new Grid { ColumnSpacing = 24, RowSpacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1));
-        for (var i = 0; i < s_kinds.Length; i++)
-        {
-            table.Cell(i, 0, new TextBlock(s_kinds[i].Kind.ToString()).Kind(TextKind.Code).Color(ThemeColor.InkFaint)).Cell(i, 1, new TextBlock(s_kinds[i].Text).Kind(s_kinds[i].Kind));
-        }
-
-        return PageView.Section("Kinds", null, table);
-    }
+        => PageView.Section("Kinds", null, PageView.Table([.. s_kinds.Select(static item => (item.Kind.ToString(), (Visual)new TextBlock(item.Text).Kind(item.Kind)))]));
 }

@@ -168,8 +168,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             _items.Add(new Item(ItemKind.Clip) { Clip = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height) });
         }
 
-        // The picture of a control with a state stays alone, so that it can fade when the state ends.
-        var control = _isCovered is null && visual.IsPointerTarget ? visual as Control : null;
+        // The picture of a control with a state stays alone, so that it can fade when the state ends. When controls do not fade, all of them share their pictures.
+        var control = _isCovered is null && visual is Control { IsPointerTarget: true } target && target.Scope!.Theme.AnimatesControls ? target : null;
         var states = control?.GetFadingStates() ?? 0;
         var hasLook = states != 0 || (control is not null && HasOldLook(control));
         var isInLook = _isInLook;

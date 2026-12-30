@@ -364,7 +364,7 @@ public sealed class Application
         var (theme, settings) = (_theme ?? ThemeOfSystem, _settings.Peek());
         if (Follows(SystemLook.Contrast) && settings.IsHighContrast == true && theme.Mode != ThemeMode.HighContrast)
         {
-            theme = Theme.Marcato with { Density = theme.Density, TextScale = theme.TextScale, Fonts = theme.Fonts, Tempo = theme.Tempo };
+            theme = Theme.Marcato with { Density = theme.Density, TextScale = theme.TextScale, Fonts = theme.Fonts, Tempo = theme.Tempo, AnimatesControls = theme.AnimatesControls };
         }
 
         // The system can say anything, and an app does not end because of it.

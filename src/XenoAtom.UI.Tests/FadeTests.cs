@@ -282,7 +282,7 @@ public sealed partial class FadeTests
 
     private static WindowView View(TestApplication app) => app.Window.View!;
 
-    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 100, Content = content }, scale: 1);
+    private static TestApplication Show(Visual content) => new(() => new Window("Test") { Width = 200, Height = 100, Content = content }.WithAnimatedControls(), scale: 1);
 
     private static void Press(TestApplication app, InputEventKind kind) => app.Send(new InputEvent { Kind = kind, Position = s_middle, Button = PointerButton.Left });
 

@@ -35,10 +35,10 @@ public class DraftSegmentedControl : ControlRenderer<SegmentedControl>
         DrawFace(control, context);
         if (SegmentRow.GetChosen(control) is { } place)
         {
-            // Its center glides, because the next one can have another width.
-            using (context.Moving(Mark, new PointF64(place.Center.X, 0), Motion.Sixteenth))
+            // Its center glides, because the next one can have another width. It can also be in another row.
+            using (context.Moving(Mark, new PointF64(place.Center.X, place.Top), control.TakeMarkMotion()))
             {
-                DrawMark(control, context, RectF64.FromSize(-place.Width / 2, place.Top, place.Width, place.Height));
+                DrawMark(control, context, RectF64.FromSize(-place.Width / 2, 0, place.Width, place.Height));
             }
         }
 

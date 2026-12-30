@@ -214,6 +214,7 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
 - **`Examples`** show its kinds and its states.
 - **`Sample`** is a file in `Samples/`. It compiles, and the page shows its text, so write it as an app would.
 - **`GalleryTests`** draws the page in all themes, densities, skins and directions, uses it at random, and checks the contract of the stage. It fails for a control without a page.
+- **`GalleryLargeTextTests`** opens the page with texts of 200 %, also in a window of 420 units, and fails when a side of a control is cut off. A `WrapStack` or a `MaxWidth` helps, and a fixed `Width` is at most 280.
 
 ```sh
 dotnet run --project samples/Gallery -- --page Lever --theme Aubade

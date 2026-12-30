@@ -48,7 +48,7 @@ internal static class PageView
 
         if (page.Keys.Length > 0)
         {
-            content.Add(Section("Keys", null, CreateKeys(page.Keys)));
+            content.Add(Section("Keys", null, Table([.. page.Keys.Select(static key => (key.Keys, (Visual)new TextBlock(key.Text).Color(ThemeColor.InkSoft)))])));
         }
 
         if (page.Doc is { } doc)
@@ -71,6 +71,20 @@ internal static class PageView
         return new VStack(heading, content).Spacing(12).HorizontalAlignment(HorizontalAlignment.Stretch);
     }
 
+    /// <summary>Creates a table of names and what belongs to them. Where it is narrow, such as with large texts, each name stands above.</summary>
+    public static Form Table(params ReadOnlySpan<(string Name, Visual Content)> rows)
+    {
+        var table = new Form();
+        foreach (var (name, content) in rows)
+        {
+            var row = new Field(name, content).Use(NameField.Default);
+            ((TextBlock)row.LabelPart).Kind = TextKind.Code;
+            table.Add(row);
+        }
+
+        return table;
+    }
+
     private static Visual CreateStage(Stage stage)
     {
         var parts = new VStack(new ZStack(stage.Control.HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center))
@@ -81,27 +95,10 @@ internal static class PageView
         }).HorizontalAlignment(HorizontalAlignment.Stretch);
         if (stage.Knobs.Length > 0)
         {
-            var table = new Grid { ColumnSpacing = 24, RowSpacing = 6, Padding = new InsetsF64(16, 12), HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1));
-            for (var i = 0; i < stage.Knobs.Length; i++)
-            {
-                table.Cell(i, 0, new TextBlock(stage.Knobs[i].Name).Kind(TextKind.Code).Color(ThemeColor.InkSoft).VerticalAlignment(VerticalAlignment.Center)).Cell(i, 1, stage.Knobs[i].Editor);
-            }
-
             parts.Add(new Rule());
-            parts.Add(table);
+            parts.Add(Table([.. stage.Knobs.Select(static knob => (knob.Name, knob.Editor))]).Spacing(6).Padding(new InsetsF64(16, 12)));
         }
 
         return new Plate(parts) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default);
-    }
-
-    private static Visual CreateKeys((string Keys, string Text)[] keys)
-    {
-        var table = new Grid { ColumnSpacing = 24, RowSpacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1));
-        for (var i = 0; i < keys.Length; i++)
-        {
-            table.Cell(i, 0, new TextBlock(keys[i].Keys).Kind(TextKind.Code)).Cell(i, 1, new TextBlock(keys[i].Text).Color(ThemeColor.InkSoft));
-        }
-
-        return table;
     }
 }
