@@ -24,7 +24,7 @@ internal static class MenuChecks
         var menu = new Menu(new MenuItem("New", () => log.Add("new")), recent, new MenuSeparator(), new MenuItem("Quit", () => log.Add("quit")));
         var button = new Button("File");
         button.Click(() => menu.Open(button));
-        CheckRun.Start(options, () => new Window("Menu") { Width = 200, Height = 60, Content = new VStack(button).Padding(8) }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Menu") { Width = 200, Height = 100, Content = new VStack(button).Padding(8) }, async (run, window) =>
         {
             PopupChecks.RequirePopups(window);
             if (!run.User.CanActivate)
@@ -70,7 +70,7 @@ internal static class MenuChecks
             run.User.Type(Key.Escape);
             await IsClosed(run, window);
 
-            // A press beside both closes both.
+            // A press beside both closes both, also on a button of the window, which does nothing else.
             run.User.Click(button);
             await IsShown(run, window, 1);
             run.User.Click(recent);
