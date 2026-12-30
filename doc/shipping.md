@@ -92,7 +92,7 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 | | |
 | :--- | ---: |
 | `Desktop.Software` | 5,805,416 |
-| `Desktop.Vulkan` | 10,102,216 |
+| `Desktop.Vulkan` | 10,102,232 |
 | `Desktop.Default`, with both | 10,615,976 |
 
 Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.5 MB, and the archive of the gallery for Linux on Arm 9.0 MB.
