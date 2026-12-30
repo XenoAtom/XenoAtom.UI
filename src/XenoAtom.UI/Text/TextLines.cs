@@ -204,6 +204,22 @@ internal sealed class TextLines
     /// <summary>Gets the place in <see cref="Text"/> of one in <see cref="LaidOutText"/>.</summary>
     public int GetWholeIndex(int index) => _wholeLength < 0 || index <= _hidden.Start ? index : index - TextService.Ellipsis.Length + _hidden.Length;
 
+    /// <summary>Gets the start of the character in which a place of <see cref="Text"/> is. A place beyond the end is the end.</summary>
+    public int FindCharacterStart(int index)
+    {
+        if (index >= Text.Length)
+        {
+            return Text.Length;
+        }
+
+        if (_wholeLength < 0)
+        {
+            return (_reusable?.GetCharacter(index) ?? _layout!.GetCharacter(index)).Start;
+        }
+
+        return index > 0 && char.IsSurrogatePair(Text[index - 1], Text[index]) ? index - 1 : index;
+    }
+
     /// <summary>Gets the place in <see cref="Text"/> at a point. Beyond the last character before an ellipsis it is behind all that is hidden.</summary>
     /// <param name="hit">What <see cref="HitTest"/> has found.</param>
     /// <param name="point">The point.</param>
@@ -212,10 +228,20 @@ internal sealed class TextLines
         if (_wholeLength < 0)
         {
             ref readonly var line = ref Lines[_reusable?.GetLineIndex(hit.Position) ?? _layout!.GetLineIndex(hit.Position)];
-            if (line.HasEllipsis && hit.Position.Index >= line.ShownEnd)
+            if (line.HasEllipsis)
             {
-                var end = (_reusable?.GetCaret(hit.Position) ?? _layout!.GetCaret(hit.Position)).Left;
-                return (line.IsRightToLeft ? point.X < end : point.X > end) ? line.Range.End : line.ShownEnd;
+                // The ellipsis is at the end of the line, also when the last characters before it have another direction.
+                var edge = line.IsRightToLeft ? double.PositiveInfinity : double.NegativeInfinity;
+                using var areas = GetAreas(new TextRange(line.Range.Start, line.ShownEnd), out var count);
+                foreach (var area in areas.Span[..count])
+                {
+                    edge = line.IsRightToLeft ? Math.Min(edge, area.Left) : Math.Max(edge, area.Right);
+                }
+
+                if (line.IsRightToLeft ? point.X < edge : point.X > edge)
+                {
+                    return line.Range.End;
+                }
             }
         }
 
@@ -238,27 +264,26 @@ internal sealed class TextLines
                 range.End <= _hidden.Start ? range.End : Math.Max(range.End, _hidden.End) + after);
         }
 
-        // A line that changes its direction has several areas.
-        var areas = new PooledBuffer<RectF64>(16);
-        try
+        using var areas = GetAreas(range, out var count);
+        foreach (var area in areas.Span[..count])
         {
-            var count = GetAreas(range, areas.Span);
-            if (count > areas.Length)
-            {
-                areas.Dispose();
-                areas = new PooledBuffer<RectF64>(count);
-                count = GetAreas(range, areas.Span);
-            }
-
-            foreach (var area in areas.Span[..count])
-            {
-                context.Fill(area.Offset(new SizeF64(position.X, position.Y)), color);
-            }
+            context.Fill(area.Offset(new SizeF64(position.X, position.Y)), color);
         }
-        finally
+    }
+
+    /// <summary>Gets where a part of <see cref="LaidOutText"/> stands. A line that changes its direction has several areas.</summary>
+    private PooledBuffer<RectF64> GetAreas(TextRange range, out int count)
+    {
+        var areas = new PooledBuffer<RectF64>(16);
+        count = GetAreas(range, areas.Span);
+        if (count > areas.Length)
         {
             areas.Dispose();
+            areas = new PooledBuffer<RectF64>(count);
+            count = GetAreas(range, areas.Span);
         }
+
+        return areas;
     }
 
     internal int GetAreas(TextRange range, Span<RectF64> areas) => _reusable?.GetSelection(range, areas) ?? _layout!.GetSelection(range, areas);

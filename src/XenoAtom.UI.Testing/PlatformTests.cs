@@ -102,10 +102,17 @@ public static class PlatformTests
         test.Platform.Wake();
         test.Platform.Wait(mayBlock: true);
 
+        // A platform that only looks again after some time can be right by chance, but not for two times that differ much.
+        EndsAWaitAfter(test, TimeSpan.FromMilliseconds(100));
+        EndsAWaitAfter(test, TimeSpan.FromMilliseconds(250));
+        return true;
+    }
+
+    private static void EndsAWaitAfter(PlatformTest test, TimeSpan silence)
+    {
         // An event of the system can end a wait too, and a busy computer can stop a thread for a while. So one round of several has to be right: the wait does
         // not end by itself, and it ends soon after Wake.
         const int mostRounds = 6;
-        var silence = TimeSpan.FromMilliseconds(100);
         var soon = TimeSpan.FromMilliseconds(15);
         var problem = "";
         for (var round = 0; round < mostRounds; round++)
@@ -130,14 +137,13 @@ public static class PlatformTests
             test.Platform.Wait(mayBlock: false);
             if (waits == 1 && !isLate)
             {
-                return true;
+                return;
             }
 
             problem = waits > 1 ? $"It has ended {waits - 1} times before." : "It has ended long after Wake.";
         }
 
         test.IsTrue(false, $"A wait lasts until something happens, and Wake ends it. {problem}");
-        return true;
     }
 
     private static bool WindowHasASize(PlatformTest test)

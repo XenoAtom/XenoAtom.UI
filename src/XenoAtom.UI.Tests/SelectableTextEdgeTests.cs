@@ -93,4 +93,46 @@ public sealed class SelectableTextEdgeTests
         app.PressKey(Key.C, KeyModifiers.Control);
         Assert.AreEqual("abcdefghijklmnopqrstuvwxyz", app.System.Clipboard.Text);
     }
+
+    [TestMethod]
+    [DataRow("abc אבגדהוזחטיךכלמנסעפצקרשת")]
+    [DataRow("אבג abcdefghijklmnopqrstuvwxyz")]
+    [DataRow("אבגדהוזחטיךכלמנסעפצקרשתאבגדהוזחט")]
+    public void DragOverTheEllipsis_KnowsItsSide_InMixedDirections(string content)
+    {
+        var text = new TextBlock(content) { IsSelectable = true, MaxLines = 1, Trimming = TextTrimming.End };
+        using var app = TextFieldTests.Start(new VStack(text) { Width = 100 });
+        var lines = text.Shown!;
+        var line = lines.Lines[0];
+        Assert.IsTrue(line.HasEllipsis);
+        var beyond = new PointF64(line.IsRightToLeft ? line.Left - 50 : line.Left + line.Width + 50, 9);
+        Assert.AreEqual(content.Length, lines.GetWholeIndex(lines.HitTest(beyond), beyond));
+
+        // In the last character that is seen nothing hidden is meant, wherever it stands.
+        var areas = new RectF64[8];
+        Assert.AreEqual(1, lines.GetAreas(new TextRange(line.ShownEnd - 1, line.ShownEnd), areas));
+        foreach (var x in (ReadOnlySpan<double>)[areas[0].Left + 1, areas[0].Right - 1])
+        {
+            var point = new PointF64(x, 9);
+            Assert.IsLessThanOrEqualTo(line.ShownEnd, lines.GetWholeIndex(lines.HitTest(point), point));
+        }
+    }
+
+    [TestMethod]
+    public void SelectionOfAChangedText_HasNoLetterWithoutItsAccent()
+    {
+        var value = new State<string>("a");
+        var block = new TextBlock(() => $"{value.Value}") { IsSelectable = true };
+        using var app = TextFieldTests.Start(new VStack(block));
+        app.Find<TextBlock>().Click();
+        app.PressKey(Key.A, KeyModifiers.Control);
+        value.Value = "xe\u0301";
+        app.Turn();
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("x", app.System.Clipboard.Text);
+        value.Value = "e\u0301";
+        app.Turn();
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("x", app.System.Clipboard.Text);
+    }
 }

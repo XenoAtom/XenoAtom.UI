@@ -14,8 +14,14 @@ public partial class Window
     // Whether the visual with the keyboard shows a text in work.
     private bool _isComposing;
 
-    // The last session in which a text in work ended without a result, or -1. The input method can still send the result, which is for nobody.
+    // Whether there was one since the last key. What comes now can be its result, also when an empty text has ended it before.
+    private bool _hasComposed;
+
+    // The last session that was left with such a text, or -1. What the input method still sends for it is for nobody: it can be a part of a password.
     private int _endedComposition = -1;
+
+    // Whether the last event was an empty text in work. On a Mac, the key that confirms a text comes directly after it, and then the result.
+    private bool _isResultNext;
 
     /// <summary>Handles a text of the window system, and tells the logs that there is one. They do not get to know the text.</summary>
     /// <param name="input">The text.</param>
@@ -32,10 +38,14 @@ public partial class Window
             // The focus can have been hidden since the last frame. This ends its text in work, so it comes before the question whose text this is.
             ReleaseHidden();
             FocusNeighbor();
-            if (session == View!.TextSession || !IsOfOldComposition(input, session))
+
+            // A handler of the lost focus can close the window.
+            if (View is { } view && (session == view.TextSession || !IsOfOldComposition(input, session)))
             {
                 Dispatch(input);
             }
+
+            _isResultNext = input is { Kind: TextInputEventKind.Composition, Text.Length: 0 };
         }
         finally
         {
@@ -57,6 +67,8 @@ public partial class Window
             return;
         }
 
+        // Also when nobody takes it now: its result can come after the next one has got the keyboard.
+        _hasComposed |= input is { Kind: TextInputEventKind.Composition, Text.Length: > 0 };
         if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
         {
             _isComposing = input.Kind switch
@@ -68,6 +80,24 @@ public partial class Window
             HideTooltip();
             focused.OnTextInput(input);
         }
+    }
+
+    /// <summary>Gets whether a text that comes now can be the result of a text in work. Otherwise it is a letter of the keyboard.</summary>
+    internal bool HasComposed => _hasComposed;
+
+    /// <summary>
+    /// A key has come that is not for the input method. The events are in order, so all of an earlier text in work was before it, and what comes next is a letter
+    /// for the visual that has the keyboard now.
+    /// </summary>
+    /// <param name="isDown">Whether the key goes down.</param>
+    private void EndResults(bool isDown)
+    {
+        if (isDown && !_isResultNext)
+        {
+            (_hasComposed, _endedComposition) = (false, -1);
+        }
+
+        _isResultNext = false;
     }
 
     /// <summary>Ends a text in work without a result. The input method begins again, for the visual that has the keyboard in the next frame.</summary>
@@ -82,9 +112,9 @@ public partial class Window
 
         // The next frame tells the platform where the text goes now.
         Application!.Loop.RequestFrame();
-        if (_isComposing)
+        if (_hasComposed)
         {
-            _endedComposition = view.TextSession;
+            (_hasComposed, _endedComposition) = (false, view.TextSession);
         }
 
         if (view.TakesText)
@@ -114,6 +144,12 @@ public partial class Window
             EndComposition();
         }
 
+        if (request is null && view.TakesText)
+        {
+            // What was written until now is not for the next visual that takes text.
+            view.TextSession++;
+        }
+
         view.SetTextInput(request);
     }
 
@@ -122,10 +158,12 @@ public partial class Window
     /// </summary>
     private void EndCompositionOf(Window old)
     {
-        _endedComposition = old._endedComposition;
-        if (old._isComposing)
+        var view = View!;
+        (_endedComposition, _isResultNext) = (old._hasComposed ? view.TextSession : old._endedComposition, old._isResultNext);
+        if (view.TakesText)
         {
-            _endedComposition = View!.TextSession++;
+            // Also without one: it can be on its way.
+            view.TextSession++;
         }
     }
 
@@ -138,14 +176,11 @@ public partial class Window
         switch (input.Kind)
         {
             case TextInputEventKind.Composition:
-                // An empty one can come just before the result.
-                _endedComposition = input.Text.Length > 0 ? session : _endedComposition;
+                // An empty one comes just before the result.
+                _endedComposition = session;
                 return true;
-            case TextInputEventKind.Commit when session > _endedComposition:
-                return false;
-            case TextInputEventKind.Commit or TextInputEventKind.Cancel:
-                _endedComposition = -1;
-                return true;
+            case TextInputEventKind.Commit:
+                return session <= _endedComposition;
             default:
                 return true;
         }
