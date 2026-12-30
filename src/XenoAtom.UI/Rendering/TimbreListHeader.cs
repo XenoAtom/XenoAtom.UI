@@ -26,6 +26,7 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
             return new SizeHints(context.RoundUp(new SizeF64(0, control.Index == 0 ? 0 : LineRoom))) { GrowX = 1 };
         }
 
+        // As high as a row, also without a face: the list expects this height of the rows that it has not measured yet.
         return context.Content(control, s_padding, TextKind.Overline).AtLeast(context.RoundUp(new SizeF64(0, context.Sizes.Row)));
     }
 
@@ -35,7 +36,10 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
         ArgumentNullException.ThrowIfNull(control);
         if (control is { Content: { } content, Look: not ListHeaderKind.Line })
         {
-            context.Arrange(content, context.Bounds.Deflate(new InsetsF64(s_padding.Left, 0)), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+            // Without a face it stands near its rows, and so apart from those of the group before.
+            var isPlain = control.Look == ListHeaderKind.Plain;
+            var place = context.Bounds.Deflate(context.Round(new InsetsF64(s_padding.Left, 0, s_padding.Right, isPlain ? s_padding.Bottom : 0)));
+            context.Arrange(content, place, HorizontalAlignment.Stretch, isPlain ? VerticalAlignment.Bottom : VerticalAlignment.Center);
         }
     }
 

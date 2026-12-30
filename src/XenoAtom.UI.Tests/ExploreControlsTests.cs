@@ -77,6 +77,18 @@ public sealed class ExploreControlsTests
         tools.Add(new TextBox { Name = "Of the tools", Width = 40 });
         var status = new StatusBar(new StatusItem("Count").Value(() => $"{count.Value}").Lamp(() => count.Value % 2 == 0 ? null : LampState.Ok), new StatusItem(new Command("Again", () => count.Value++))).End(new StatusItem("MEM") { Unit = "MiB" }.Value(() => count.Value % 3 == 0 ? null : "4"), new KeyCap(KeyGesture.Primary(Key.K).Then(new KeyGesture(Key.S))));
         status.ShowsKeys = true;
+        var place = new State<int>(1);
+        var places = new NavigationList<int>(place, rows)
+        {
+            Name = "Places",
+            Height = 90,
+            ItemText = static row => $"Place {row}",
+            ItemIcon = static row => row % 3 == 0 ? null : Icons.Folder,
+            ItemGroup = static row => row % 2 == 0 ? "Even" : "Odd",
+            ItemNumber = row => row % 4 == 0 ? null : count.Value,
+            UrgentWhen = _ => count.Value % 2 == 1,
+            ItemLevel = static row => row % 2,
+        }.ShowsNames(() => !isOpen.Value);
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -99,6 +111,7 @@ public sealed class ExploreControlsTests
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                places.Width(() => 40 + (count.Value * 59 % 200)),
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Find").Click(() => palette.Open(owner.Window!)), new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),

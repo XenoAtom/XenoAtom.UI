@@ -137,6 +137,26 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
             Doc = "doc/around.md",
         },
+        new("Navigation list", Group, Icons.Sidebar, "The places of an app, of which one is open. In a narrow window it is a strip of icons.")
+        {
+            Stage = static () =>
+            {
+                var list = new NavigationList<string>("Overview", "Overview", "Processes", "Disks", "Volumes", "Updates")
+                {
+                    Name = "Places",
+                    ItemIcon = static place => place switch { "Overview" => Icons.Home, "Processes" => Icons.Chip, "Disks" => Icons.Storage, "Updates" => Icons.Update, _ => null },
+                    ItemGroup = static place => place switch { "Disks" or "Volumes" => "Storage", "Updates" => "App", _ => "Computer" },
+                    ItemNumber = static place => place switch { "Processes" => 412, "Updates" => 3, _ => null },
+                    ItemLevel = static place => place == "Volumes" ? 1 : 0,
+                    UrgentWhen = static place => place == "Updates",
+                };
+                list.Width(() => list.ShowsNames ? 200 : 44);
+                return new Stage(list, Knob.Switch("ShowsNames", list.Bind.ShowsNames), Knob.Switch("IsEnabled", list.Bind.IsEnabled), Knob.Value("Value", () => list.Value));
+            },
+            Sample = ("NavigationSample.cs", NavigationSample.Create),
+            Keys = [("Up, Down", "Opens the place above or below"), ("Home, End", "The first and the last one"), ("Letters", "Opens the place that begins with them")],
+            Doc = "doc/around.md",
+        },
         new("Tab view", Group, Icons.Code, "Documents side by side, of which one is open. Tabs without room are in the list at the end.")
         {
             Stage = static () =>

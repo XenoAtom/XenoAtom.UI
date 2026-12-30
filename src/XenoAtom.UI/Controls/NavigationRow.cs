@@ -28,6 +28,9 @@ public sealed class NavigationRow : ItemRow
     /// <summary>Gets the icon of the place, or <see langword="null"/>.</summary>
     public IconData? Icon => _place.Icon;
 
+    /// <summary>Gets whether the name begins behind the room for an icon. In a list with icons all names do, so that they stand below each other.</summary>
+    public bool HasIconRoom => _place.HasIconRoom;
+
     /// <summary>Gets the number of the place as it is written, or <see langword="null"/>.</summary>
     public string? NumberText => _place.Number;
 
@@ -71,6 +74,8 @@ internal interface INavigationPlace
     string Text { get; }
 
     IconData? Icon { get; }
+
+    bool HasIconRoom { get; }
 
     string? Number { get; }
 

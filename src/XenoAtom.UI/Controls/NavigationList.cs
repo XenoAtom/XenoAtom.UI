@@ -245,6 +245,8 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
 
         public IconData? Icon => list.ItemIcon?.Invoke(item.Value);
 
+        public bool HasIconRoom => list.ItemIcon is not null;
+
         public string? Number => list.ItemNumber?.Invoke(item.Value)?.ToString("N0", CultureInfo.CurrentCulture);
 
         public bool IsUrgent => list.UrgentWhen?.Invoke(item.Value) == true;

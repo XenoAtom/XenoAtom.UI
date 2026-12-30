@@ -141,5 +141,5 @@ public class TimbreNavigationRow : ControlRenderer<NavigationRow>
     }
 
     private static InsetsF64 GetPadding(NavigationRow control, ThemeSizes sizes, double number)
-        => new(RowShape.Side + (control.Level * Indent) + (control.Icon is null ? 0 : sizes.Icon + RowShape.Gap), 0, RowShape.Side + (number > 0 ? number + RowShape.Gap : 0), 0);
+        => new(RowShape.Side + (control.Level * Indent) + (control.HasIconRoom ? sizes.Icon + RowShape.Gap : 0), 0, RowShape.Side + (number > 0 ? number + RowShape.Gap : 0), 0);
 }
