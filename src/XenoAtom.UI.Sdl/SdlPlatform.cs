@@ -123,6 +123,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public IPlatformDialogs Dialogs => field ??= new SdlDialogs(Requests, Wake);
 
+    public IPlatformTrash? Trash => field ??= SystemTrash.Create();
+
     /// <summary>Gets what waits for the window thread. It is made for the first one who asks.</summary>
     private WindowThreadRequests Requests
     {

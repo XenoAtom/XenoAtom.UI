@@ -19,17 +19,21 @@ public sealed class TestSystem
         platform.Clipboard = Clipboard = new TestClipboard(app);
         platform.Launcher = Launcher = new TestLauncher();
         platform.Dialogs = Dialogs = new TestDialogs(app);
+        platform.Trash = Trash = new TestTrash();
         Drag = new TestDrag(app, platform);
     }
 
     /// <summary>Gets the clipboard. It is only for this application, and not the one of the computer.</summary>
     public TestClipboard Clipboard { get; }
 
-    /// <summary>Gets what opens links. It only writes them down.</summary>
+    /// <summary>Gets what opens links and files. It only writes them down.</summary>
     public TestLauncher Launcher { get; }
 
     /// <summary>Gets the dialogs for files. The test answers them.</summary>
     public TestDialogs Dialogs { get; }
+
+    /// <summary>Gets the trash. It only writes down what goes into it.</summary>
+    public TestTrash Trash { get; }
 
     /// <summary>Gets what the user drags from another application.</summary>
     public TestDrag Drag { get; }

@@ -40,6 +40,29 @@ public class FileGrant
     /// <summary>Gets the full path, or <see langword="null"/> where the system does not tell it.</summary>
     public string? Path { get; }
 
+    /// <summary>Gets the link to it that programs exchange, such as <c>file:///home/ada/a%20b.txt</c>.</summary>
+    /// <returns>The link, or <see langword="null"/> when there is no <see cref="Path"/>.</returns>
+    public Uri? GetLink()
+    {
+        if (Path is not { } path)
+        {
+            return null;
+        }
+
+        // Uri itself would read a % in a name as the start of a letter, and a # as the end of the path.
+        var isWindows = OperatingSystem.IsWindows();
+        var isNetwork = isWindows && path.StartsWith(@"\\", StringComparison.Ordinal);
+        var parts = (isWindows ? path.Replace('\\', '/') : path).TrimStart('/').Split('/');
+
+        // On Windows the first one is the letter of a disk, which keeps its colon, or a computer.
+        for (var i = isWindows ? 1 : 0; i < parts.Length; i++)
+        {
+            parts[i] = Uri.EscapeDataString(parts[i]);
+        }
+
+        return new Uri((isNetwork ? "file://" : "file:///") + string.Join('/', parts));
+    }
+
     /// <summary>Opens the file for reading. It does not keep the calling thread waiting for the disk.</summary>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>The content. The caller disposes it.</returns>

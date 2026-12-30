@@ -56,3 +56,38 @@ window.Drop((DropEvent e, FileList files) => Open(files));
 ```
 
 See [Drag and drop](drag-and-drop.md).
+
+## Open a file with another app
+
+```csharp
+await Application.Current.Launcher!.OpenAsync(file);              // the app that the user has chosen for it
+await Application.Current.Launcher!.ShowInFolderAsync(file);      // the Finder, the Explorer, or the program of the desktop
+```
+
+Both tell whether something was found for it. Opening a program starts it, so give it only what the user has picked. `file.GetLink()` is the link `file:` for other programs.
+
+## The trash
+
+```csharp
+foreach (var (file, error) in await Application.Current.Trash!.MoveAsync(files))
+{
+    if (error is not null) { failed.Add($"{file.Name}: {error.Message}"); }
+}
+```
+
+- **Each file has its own result,** and one that fails stays where it was and does not stop the others.
+- **Nothing is deleted** because the trash cannot take it, with one exception that the user decides: Windows asks before it destroys what the recycle bin cannot take, such as a file of the network.
+- **`CancellationToken`** ends the work between two files.
+- Nothing here empties a trash.
+
+| | Where it goes |
+| :--- | :--- |
+| macOS | The trash of the disk with the file |
+| Windows | The recycle bin |
+| Linux | The trash of [freedesktop.org](https://specifications.freedesktop.org/trash-spec/latest/): in the home folder, or on the disk of the file. A disk on which the user cannot make one keeps the file |
+
+In a test nothing moves: `app.System.Trash.Files` has what the app has put there, and `Answer` gives an error for a file. `app.System.Launcher` has `Files` and `ShownFiles`.
+
+## Icons for files
+
+`FileIcons.Get(name)` finds an icon by the ending of the name: text, code, picture, sound, film, archive, table, font, program, disk, and `Icons.File` for the rest. Take `Icons.Folder` for a folder.

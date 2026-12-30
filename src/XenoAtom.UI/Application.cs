@@ -111,6 +111,9 @@ public sealed class Application
     /// <remarks>It opens everything that the system knows, also a program. Give it no address that comes from outside of the application.</remarks>
     public IPlatformLauncher? Launcher => _windowLoop.Platform.Launcher;
 
+    /// <summary>Gets the trash of the system, or <see langword="null"/> when it has none.</summary>
+    public IPlatformTrash? Trash => _windowLoop.Platform.Trash;
+
     /// <summary>Gets whether a <see cref="FileDialog"/> can ask the user for a file. Not each window system has one.</summary>
     public bool HasFileDialogs => Dialogs is not null;
 

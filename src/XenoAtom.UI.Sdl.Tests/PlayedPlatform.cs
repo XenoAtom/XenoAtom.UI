@@ -109,6 +109,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
     public IPlatformLauncher? Launcher => _inner.Launcher;
 
+    public IPlatformTrash? Trash => _inner.Trash;
+
     public IPlatformClipboard? Clipboard => _inner.Clipboard;
 
     public IPlatformDialogs? Dialogs => _inner.Dialogs;

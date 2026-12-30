@@ -25,6 +25,9 @@ public interface IWindowPlatform : IDisposable
     /// <summary>Gets what opens a link or a file with another application, or <see langword="null"/> when nothing does.</summary>
     IPlatformLauncher? Launcher => null;
 
+    /// <summary>Gets the trash, or <see langword="null"/> when there is none.</summary>
+    IPlatformTrash? Trash => null;
+
     /// <summary>
     /// Gets the id and the folders of the application, where the system gives them, or <see langword="null"/>. It is read once, after <see cref="Start"/>.
     /// </summary>
