@@ -92,8 +92,8 @@ internal static class EditPages
                 return new Stage(
                     field,
                     Knob.Text("Label", field.Bind.Label!),
-                    Knob.Choice("Help", field.Bind.Help, ("null", null), ("A name or an address", "A name or an address")),
-                    Knob.Choice("Error", field.Bind.Error, ("null", null), ("Nobody answers there.", "Nobody answers there.")),
+                    Knob.Choice("Help", field.Bind.Help, (Knob.NotSet, null), ("A name or an address", "A name or an address")),
+                    Knob.Choice("Error", field.Bind.Error, (Knob.NotSet, null), ("Nobody answers there.", "Nobody answers there.")),
                     Knob.Number("Width", field.Bind.Width, 100, 600),
                     Knob.Switch("IsEnabled", field.Bind.IsEnabled));
             },
