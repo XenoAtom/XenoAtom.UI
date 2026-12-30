@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Mcp.Tests;
 
@@ -100,6 +101,32 @@ public sealed class PlaceTests
         Assert.Contains("still changes or moves", scope.Call("ui_wait", """{ "timeout": 1 }"""));
         scope.App.FinishMotion();
         Assert.Contains("at rest", scope.Call("ui_wait", """{ "timeout": 1 }"""));
+    }
+
+    /// <summary>Nobody knows whether something moves while the window thread does not answer, so the app is not said to be at rest.</summary>
+    [TestMethod]
+    public void AWindowThreadThatDoesNotAnswerIsNoRest()
+    {
+        using var scope = new ToolScope(ToolTests.CreateCounter);
+        scope.App.FinishMotion();
+        var query = new WaitQuery(Seconds: 1);
+
+        // The first turn begins to listen, and in the second one the UI thread says that it has nothing to do. Then the question to the window thread
+        // comes, which is this thread here, and it sleeps for longer than the call waits.
+        var turns = 0;
+        void Stall()
+        {
+            if (++turns == 2)
+            {
+                Thread.Sleep(1500);
+            }
+        }
+
+        var inspector = AppInspector.Get(scope.App.Application);
+        inspector.TurnEnded += Stall;
+        Assert.IsFalse(scope.Wait(scope.Client.WaitAsync(query)).IsMet);
+        inspector.TurnEnded -= Stall;
+        Assert.IsTrue(scope.Wait(scope.Client.WaitAsync(query)).IsMet);
     }
 
     [TestMethod]

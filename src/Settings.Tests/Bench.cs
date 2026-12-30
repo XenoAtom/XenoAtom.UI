@@ -57,6 +57,33 @@ internal sealed class Bench : IDisposable
         task!.GetAwaiter().GetResult();
     }
 
+    /// <summary>Starts something that needs time.</summary>
+    public Task Start(Func<Task> action)
+    {
+        Task? task = null;
+        App.Run(() => task = action());
+        return task!;
+    }
+
+    /// <summary>Lets time pass until something has ended.</summary>
+    public void PassTime(Task task)
+    {
+        PassTime(() => task.IsCompleted);
+        task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>Lets time pass until something is true. The answers of the machine come on other threads.</summary>
+    public void PassTime(Func<bool> condition)
+    {
+        var end = Environment.TickCount64 + 5000;
+        while (!condition())
+        {
+            Assert.IsLessThan(end, Environment.TickCount64, "It did not end.");
+            App.Advance(TimeSpan.FromSeconds(.25));
+            Thread.Sleep(1);
+        }
+    }
+
     /// <summary>Waits until the machine has nothing new to say.</summary>
     public void Settle() => App.WaitUntil(() => !Editor.IsSaving && Editor.State!.View == Machine.GetView(Group));
 
@@ -67,4 +94,29 @@ internal sealed class Bench : IDisposable
         App.Run(Session.Dispose);
         App.Dispose();
     }
+}
+
+/// <summary>A field for a password without a view.</summary>
+internal sealed class TestSecret : ISecretInput
+{
+    private readonly State<string> _text = new("");
+
+    public string Text
+    {
+        get => _text.Value;
+        set => _text.Value = value;
+    }
+
+    public List<Secret> Copies { get; } = [];
+
+    public int Length => Text.Length;
+
+    public Secret Copy()
+    {
+        var copy = new Secret(Text);
+        Copies.Add(copy);
+        return copy;
+    }
+
+    public void Clear() => Text = "";
 }

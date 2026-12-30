@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using Settings.Model;
 using Settings.Words;
 using XenoAtom.UI;
@@ -13,8 +14,8 @@ namespace Settings.Views;
 /// <summary>Makes the field of a setting: the control that fits to what the schema says, its label, what helps, what is wrong, and the way back to the default.</summary>
 internal sealed class SettingFields
 {
-    // Which visual shows a setting. An entry that is gone goes with the page.
-    private readonly Dictionary<Setting, Visual> _fields = [];
+    // Which visual shows a setting. That of a row or an entry that is gone goes with it.
+    private readonly ConditionalWeakTable<Setting, Visual> _fields = [];
 
     // A row that is not there yet, because its list has just got it. It gets the keyboard when it comes.
     private Setting? _next;
@@ -62,7 +63,7 @@ internal sealed class SettingFields
 
     private void Register(Setting setting, Visual visual)
     {
-        _fields[setting] = visual;
+        _fields.AddOrUpdate(setting, visual);
         if (_next == setting)
         {
             // The visual is made now, and comes into the window at the end of this.
@@ -133,14 +134,14 @@ internal sealed class SettingFields
         => new TextBox { MaxLength = 0 }.Text(SettingBinding.Text(setting)).Placeholder(() => setting.Node.CanBeNull ? GetWords(setting).NotSet : "")
             .Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
 
-    private static Visual CreateChoice(ValueSetting setting)
+    private static Visual CreateChoice(ValueSetting setting, ListSetting? list = null)
     {
+        Action commit = list is null ? setting.Group.Commit : list.AfterEdit;
         var node = setting.Node;
         string?[] names = node.Shape == SettingShape.Boolean ? [bool.TrueString, bool.FalseString] : node.Choices.Select(static choice => choice.Name).ToArray();
-        if (node.CanBeNull || setting.Saved == SettingJson.Null || names.Length > (HasHelp() ? MaxRadioButtons : MaxSegments))
+        if (list is not null || node.Editor == SettingNode.SelectEditor || node.CanBeNull || setting.Saved == SettingJson.Null || names.Length > (HasHelp() ? MaxRadioButtons : MaxSegments))
         {
-            string?[] choices = node.CanBeNull ? [null, .. names] : names;
-            return new Select<string?>(SettingBinding.Choice(setting), GetText, choices).Placeholder(() => GetWords(setting).NotSet).OnChosen(_ => setting.Group.Commit());
+            return CreateSelect();
         }
 
         if (HasHelp())
@@ -148,26 +149,44 @@ internal sealed class SettingFields
             var buttons = names.Select(name => (Visual)new RadioButton<string?>(name, new VStack(
                 new TextBlock(() => GetText(name)),
                 new TextBlock(() => GetChoiceHelp(name)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => GetChoiceHelp(name) is not null)))).ToArray();
-            return new RadioGroup<string?>(SettingBinding.Choice(setting), buttons) { Spacing = 8 }.OnChosen(_ => setting.Group.Commit());
+            return new RadioGroup<string?>(SettingBinding.Choice(setting), buttons) { Spacing = 8 }.OnChosen(_ => commit());
         }
 
-        return new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => setting.Group.Commit());
+        return new SegmentedControl<string?>(SettingBinding.Choice(setting), name => new TextBlock(() => GetText(name)), names) { HorizontalAlignment = HorizontalAlignment.Start }.OnChosen(_ => commit());
+
+        Select<string?> CreateSelect()
+        {
+            string?[] choices = node.CanBeNull ? [null, .. names] : names;
+            return new Select<string?>(SettingBinding.Choice(setting), GetText, choices).Placeholder(() => GetWords(setting).NotSet).OnChosen(_ => commit());
+        }
 
         bool HasHelp() => node.Choices.Any(choice => choice.Description is not null);
 
         string GetText(string? name)
         {
             var words = GetWords(setting);
-            return name is null ? words.NotSet : node.Shape == SettingShape.Boolean ? name == bool.TrueString ? words.On : words.Off : words.GetChoice(setting, node.Choices.First(choice => choice.Name == name));
+            return name is null ? words.NotSet : node.Shape == SettingShape.Boolean ? name == bool.TrueString ? words.On : words.Off : words.GetChoice(setting, GetChoice(name));
         }
 
-        string? GetChoiceHelp(string? name) => GetWords(setting).GetChoiceHelp(setting, node.Choices.First(choice => choice.Name == name));
+        string? GetChoiceHelp(string? name) => GetWords(setting).GetChoiceHelp(setting, GetChoice(name));
+
+        // A Select asks for its text with each picture, so this makes no function.
+        SettingChoice GetChoice(string? name)
+        {
+            for (var i = 0; ; i++)
+            {
+                if (node.Choices[i].Name == name)
+                {
+                    return node.Choices[i];
+                }
+            }
+        }
     }
 
     private static Visual CreateNumber(ValueSetting setting)
     {
         var node = setting.Node;
-        if (node is { Editor: "slider", Minimum: { } from, Maximum: { } to })
+        if (node is { Editor: SettingNode.SliderEditor, Minimum: { } from, Maximum: { } to })
         {
             var slider = new Slider(SettingBinding.Number<double>(setting))
             {
@@ -197,8 +216,9 @@ internal sealed class SettingFields
                 HorizontalAlignment = HorizontalAlignment.Start,
             }.Unit(() => GetWords(setting).GetUnit(setting)).Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
 
-            // Letters are no number, so the setting never hears of them.
-            setting.ControlError = () => box.Error;
+            // Letters are no number, and one outside of the range is none here, so the setting never hears of them.
+            setting.ControlError = () => box.Error is { } error && error != setting.ShownValueProblem ? error : null;
+            setting.ShowValue = box.ShowValue;
             return box;
         }
     }
@@ -238,8 +258,8 @@ internal sealed class SettingFields
 
     private Form CreateRow(ListSetting list, ValueSetting item)
     {
-        var control = item.Node.Shape == SettingShape.Choice
-            ? CreateChoice(item)
+        Visual control = item.Node.Shape == SettingShape.Choice
+            ? CreateChoice(item, list)
             : new TextBox().Text(SettingBinding.Text(item)).Validate(_ => item.ShownValueProblem).OnCommitted(_ => list.AfterEdit());
         control.Name(() => GetWords(list).GetRowName(GetWords(list).GetTitle(list), list.Items.IndexOf(item) + 1));
         var buttons = new HStack(
@@ -258,7 +278,7 @@ internal sealed class SettingFields
         var button = new Button { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Content = new HStack(new Icon(Icons.Plus), new TextBlock(() => GetWords(entries).Add)) { Spacing = 6 } }.IsEnabled(() => entries.CanAdd);
         button.Clicked += async (_, _) => await AddEntryAsync(button, entries);
         var content = new VStack(
-            new TextBlock(() => GetWords(entries).GetHelp(entries)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => GetWords(entries).GetHelp(entries) is not null),
+            new TextBlock(() => GetHelp(entries)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => GetHelp(entries) is not null),
             new ForEach<EntrySetting, string>(entries.Entries, static entry => entry.Key, entry => CreateEntry(entries, entry.Value), new VStack { Spacing = 16 }),
             button) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
         return new Group { Content = content }.Title(() => GetWords(entries).GetTitle(entries));

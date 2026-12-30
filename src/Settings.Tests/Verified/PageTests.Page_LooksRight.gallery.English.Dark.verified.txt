@@ -1,9 +1,11 @@
 ﻿Window "Settings"
   TitleBar
     Text "Settings"
-    Text
     Button "Undo" (Disabled)
     Button "Redo" (Disabled)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
   TextBox "Find a setting" = ""
   ScrollArea
     Text "THIS COMPUTER"
@@ -40,6 +42,8 @@
     Button "Bring the default back: Size of texts" (Disabled)
     NumberBox "Tempo" = "120" = 120 in 30..300 help "Beats in a minute, for all motion"
     Button "Bring the default back: Tempo" (Disabled)
+    Switch "Animated controls" = off help "A control glides or fades to its new state. Otherwise it is there at once"
+    Button "Bring the default back: Animated controls" (Disabled)
     RadioGroup "Motion"
       RadioButton "System", 1 of 3 (Selected)
       RadioButton "Full", 2 of 3

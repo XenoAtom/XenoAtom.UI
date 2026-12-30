@@ -12,7 +12,7 @@ public partial class Window
     // The room around a visual that is scrolled into view, so that the user sees that something comes after it.
     private const double ScrollRoom = 12;
 
-    private (Visual Visual, Motion Motion)? _scrollsTo;
+    private (Visual Visual, Motion? Motion)? _scrollsTo;
 
     /// <summary>Gets or sets what makes the handler of the wheel and the fingers for a window thread. The first scroll viewer sets it, before its first scene.</summary>
     internal Func<UILoop, WindowView, MotionClock, PointerFilter>? CreateScrollInput { get; set; }
@@ -30,7 +30,9 @@ public partial class Window
     }
 
     /// <summary>Scrolls to a visual after the next layout. Of several only the last one counts.</summary>
-    internal void ScrollLater(Visual visual, Motion motion)
+    /// <param name="visual">The visual.</param>
+    /// <param name="motion">How long it takes, or <see langword="null"/> when each scroll viewer does it as its theme says.</param>
+    internal void ScrollLater(Visual visual, Motion? motion)
     {
         _scrollsTo = (visual, motion);
         Application?.Loop.RequestFrame();
@@ -59,7 +61,7 @@ public partial class Window
             if (inner.ScrolledBy is { } scroller)
             {
                 // The one around it scrolls to where the visual is then.
-                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion));
+                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion ?? scroller.Scroller.Viewer.GetControlMotion(Motion.Eighth)));
 
                 // What the viewport cuts off cannot be seen in any case.
                 var seen = RectF64.Intersect(bounds, scroller.Viewport);

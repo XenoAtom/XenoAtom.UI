@@ -41,11 +41,7 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
-        if (theme.AnimatesControls)
-        {
-            layer.SetTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
-        }
-
+        layer.SetControlTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
         layer.Closed += _ => layer.Frame.Content = null;
         opening(layer);
         try
@@ -81,26 +77,16 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = theme.Sizes.PlateRadius,
         };
-        if (theme.AnimatesControls)
-        {
-            layer.SetTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
-        }
-
+        layer.SetControlTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
         opening(layer);
         layer.Open(owner);
     }
 
     /// <summary>Creates the layer for the messages of a window, in its lower corner. The pointer goes past them.</summary>
-    /// <param name="content">The messages.</param>
-    /// <param name="owner">The window.</param>
-    public static Layer CreateToasts(Visual content, Visual owner)
+    public static Layer CreateToasts(Visual content)
     {
         var layer = new Layer { Content = content, IsPassive = true, IsInCorner = true };
-        if (GetTheme(owner).AnimatesControls)
-        {
-            layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
-        }
-
+        layer.SetControlTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
         return layer;
     }
 

@@ -44,6 +44,7 @@ return new Window("Counter")
 - **Functions and phases read, and handlers write.** `OnMeasure`, `OnArrange` and `OnRender` never write a value, and create no objects.
 - **Names help you later:** `new State<int>(0) { Name = "count" }`, and a `ToString` for a type of your own, are what the tools show.
 - **What a visual reads while it is drawn** makes it run again. For the offset of a list or the time, put the part that counts into a `Computed<T>`.
+- **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../doc/window-systems.md#the-title-bar). Never put a second one into the content.
 - **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
 - **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
 - **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../doc/lists.md): it has visuals only for what can be seen, and gives them to other items. With a column for each value it is a [`DataGrid`](../../doc/grids.md). The output of a program goes into a [`LogView`](../../doc/logs.md).

@@ -76,6 +76,114 @@ public sealed class InstantScrollTests
         }
     }
 
+    /// <summary>A step against the way that a finger has thrown the content ends this way. It counts from what the user sees, and nothing empty comes into view.</summary>
+    [TestMethod]
+    [DataRow(1d, ScrollSource.Wheel)]
+    [DataRow(3d, ScrollSource.Wheel)]
+    [DataRow(.4, ScrollSource.Fingers)]
+    public void StepAgainstAThrow_CountsFromWhatIsSeen(double lines, ScrollSource source)
+    {
+        using var app = Show(isAnimated: false, out var viewer);
+        Touch(app, InputEventKind.PointerPressed, 75);
+        for (var y = 55; y >= 15; y -= 20)
+        {
+            app.Advance(TimeSpan.FromMilliseconds(16));
+            Touch(app, InputEventKind.PointerMoved, y);
+        }
+
+        Touch(app, InputEventKind.PointerReleased, 15);
+        app.Advance(TimeSpan.FromMilliseconds(32));
+        var seen = GetSeen(viewer).Y;
+        Assert.IsGreaterThan(seen + 20, viewer.Offset.Y, "It is on its way.");
+        Send(app, 0, -lines, source, source == ScrollSource.Fingers ? ScrollPhase.Gliding : ScrollPhase.Unknown);
+        Assert.AreEqual(Math.Max(0, seen - (lines * viewer.Step)), viewer.Offset.Y, 1);
+        Assert.AreEqual(viewer.Offset, GetSeen(viewer));
+
+        // The window has asked for this frame before.
+        app.Advance(TimeSpan.FromSeconds(1) / 60);
+        AssertIsThere(app, viewer);
+    }
+
+    /// <summary>What a finger has pulled beyond the end comes back softly, but a step of the wheel does not wait for it.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void StepWhileTheContentComesBack_IsThereAtOnce(bool isAnimated)
+    {
+        using var app = Show(isAnimated, out var viewer);
+        Touch(app, InputEventKind.PointerPressed, 15);
+        for (var y = 30; y <= 75; y += 15)
+        {
+            app.Advance(TimeSpan.FromMilliseconds(100));
+            Touch(app, InputEventKind.PointerMoved, y);
+        }
+
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        Touch(app, InputEventKind.PointerReleased, 75);
+        app.Advance(TimeSpan.FromMilliseconds(32));
+        Assert.IsLessThan(-3, GetSeen(viewer).Y, "It is beyond its end.");
+        Send(app, 0, 1, ScrollSource.Wheel);
+        Assert.AreEqual(viewer.Step, viewer.Offset.Y, 1);
+        Assert.AreEqual(!isAnimated, viewer.Offset == GetSeen(viewer));
+        app.FinishMotion();
+        AssertIsThere(app, viewer);
+    }
+
+    /// <summary>A theme that a part of the window gets for the first time counts for the next step.</summary>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void ThemeOfAPart_CountsForTheNextStep(bool isAnimated, bool isOfTheParent)
+    {
+        using var app = Show(!isAnimated, out var viewer);
+        app.MovePointer(s_middle);
+        app.Run(() => (isOfTheParent ? viewer.Parent! : viewer).Use(Theme.Nocturne with { AnimatesControls = isAnimated }));
+        app.FinishMotion();
+        Scroll(app, viewer, "Wheel");
+        Assert.AreEqual(viewer.Step, viewer.Offset.Y, 1);
+        Assert.AreEqual(isAnimated, app.Window.View!.IsMoving);
+        Assert.AreEqual(!isAnimated, viewer.Offset == GetSeen(viewer));
+    }
+
+    /// <summary>Each scroll viewer around a visual goes there as its own theme says.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ScrollIntoView_AsksEachViewer(bool isInnerAnimated)
+    {
+        var target = new Button("Target");
+        var inner = new ScrollViewer(new VStack(new Probe(50, 300), target)) { Height = 60, Width = 100 };
+        var outer = new ScrollViewer(new VStack(new Probe(50, 300), inner)) { Height = 100, Width = 150 };
+        inner.Use(Theme.Nocturne with { AnimatesControls = isInnerAnimated });
+        outer.Use(Theme.Nocturne with { AnimatesControls = !isInnerAnimated });
+        using var app = Show(new VStack(outer), isAnimated: false);
+        app.Run(target.ScrollIntoView);
+        Assert.AreEqual(!isInnerAnimated, inner.Offset == GetSeen(inner));
+        Assert.AreEqual(isInnerAnimated, outer.Offset == GetSeen(outer));
+        app.FinishMotion();
+        Assert.IsTrue(inner.Offset.Y > 0 && outer.Offset.Y > 0);
+        AssertIsThere(app, outer);
+    }
+
+    /// <summary>Something that wants the wheel for itself leaves a touch pad to the viewer around it.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TouchPad_OverANumberBoxWithTheKeyboard_ReachesTheContentAtOnce(bool isAnimated)
+    {
+        var box = new NumberBox<int> { Height = 60, Width = 140 };
+        var viewer = new ScrollViewer(new VStack(new Probe(50, 20), box, new Probe(50, 500))) { Height = 100, Width = 150 };
+        using var app = Show(new VStack(viewer), isAnimated);
+        box.Focus();
+        app.MovePointer(s_middle);
+        app.FinishMotion();
+        Send(app, 0, .5, ScrollSource.Fingers, ScrollPhase.Touching);
+        Assert.IsGreaterThan(0, viewer.Offset.Y);
+        Assert.AreEqual(viewer.Offset, GetSeen(viewer));
+    }
+
     [TestMethod]
     public void WayOfTheApp_StaysAWay_AndAStepOnItIsThereAtOnce()
     {
@@ -88,6 +196,7 @@ public sealed class InstantScrollTests
         Scroll(app, viewer, "Wheel");
         Assert.AreEqual(400 + viewer.Step, viewer.Offset.Y);
         Assert.IsGreaterThanOrEqualTo(seen + viewer.Step - 1, GetSeen(viewer).Y);
+        Assert.IsLessThan(viewer.Offset.Y - 10, GetSeen(viewer).Y, "The way of the app goes on.");
         app.FinishMotion();
         AssertIsThere(app, viewer);
     }
@@ -170,6 +279,15 @@ public sealed class InstantScrollTests
 
     private static void Send(TestApplication app, double x, double y, ScrollSource source, ScrollPhase phase = ScrollPhase.Unknown)
         => app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = s_middle, Scroll = new ScrollDelta(x, y) { Source = source, Phase = phase } });
+
+    private static void Touch(TestApplication app, InputEventKind kind, double y) => app.Send(new InputEvent
+    {
+        Kind = kind,
+        Position = new PointF64(60, y),
+        PointerKind = PointerKind.Touch,
+        PointerId = 7,
+        Button = kind == InputEventKind.PointerMoved ? PointerButton.None : PointerButton.Left,
+    });
 
     private static TestApplication Show(bool isAnimated, out ScrollViewer viewer)
     {

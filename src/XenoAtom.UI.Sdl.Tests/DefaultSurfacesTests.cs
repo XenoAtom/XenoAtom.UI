@@ -236,6 +236,8 @@ public sealed class DefaultSurfacesTests
 
         private sealed class Surface(PlayedGpu gpu) : WindowSurface, IFrameMeter
         {
+            public override long FrameCount => 0;
+
             public override bool? IsTransparent => false;
 
             public override IFrameMeter Meter => this;

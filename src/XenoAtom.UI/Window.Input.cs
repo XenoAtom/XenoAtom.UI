@@ -31,7 +31,7 @@ public partial class Window
         }
 
         application.Changes?.BeginInput(this, input);
-        Frames?.BeginInput(input.Kind, input.Time);
+        Frames?.BeginInput(input.Kind, input.FirstTime ?? input.Time, input.Time);
         var actedAt = PersonActedAt;
         PersonActedAt = isFromProgram ? null : input.Time;
         try
@@ -297,7 +297,12 @@ public partial class Window
                 continue;
             }
 
-            visual.OnKeyDown(ref e);
+            if (i < route.OwnCount)
+            {
+                // What a popup belongs to hears of its keys, but does nothing with them by itself: Enter in the popup of a button is no press of the button.
+                visual.OnKeyDown(ref e);
+            }
+
             if (!e.IsHandled)
             {
                 Press(visual.Input?.Commands, ref e);

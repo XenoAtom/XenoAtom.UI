@@ -50,9 +50,9 @@ var copy = new VStack(
 ```
 
 - **Value:** from 0 to 1. Something that has begun is never empty, and only 1 is full. Without a value a piece runs through the bar.
-- **Steps:** a value that comes in steps glides evenly from one to the next, for an eighth at most. It takes only as long as the steps are apart, so the bar does not lag behind.
+- **Steps:** a value that comes in steps glides evenly from one to the next, for an eighth at most. It takes only a little longer than the steps are apart, so the bar does not lag behind a value that comes often.
 - **Text:** the bar has no text of its own. Put one beside it which says what goes on, and in the end what came of it.
-- **Error:** `IsFailed` colors the bar and leaves it where it was.
+- **Error:** `IsFailed` colors the bar and leaves it at its value.
 
 A `Spinner` is for an answer that comes soon. It is seen only an eighth after it has come into the window, so quick work does not make it flash:
 

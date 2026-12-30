@@ -157,6 +157,12 @@ public sealed partial class DataGridAgreementTests
             }
 
             _app.Turn();
+            if (step.Kind == 2)
+            {
+                // A bar goes evenly to another value of its item. In all other cases it must be there at once, also in a row that another item had.
+                _app.FinishMotion();
+            }
+
             Verify(step);
         }
 

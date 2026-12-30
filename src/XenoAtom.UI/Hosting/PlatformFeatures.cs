@@ -43,4 +43,10 @@ public enum PlatformFeatures
     /// the title bar of the application has them.
     /// </summary>
     SystemButtons = 512,
+
+    /// <summary>
+    /// With <see cref="WindowParts"/>: the system draws neither a border nor a shadow around a window with <see cref="WindowFrameKind.Content"/>, as on most desktops with
+    /// Linux. Then the window draws a thin line at its edges, or nobody would see where it ends.
+    /// </summary>
+    PlainEdges = 1024,
 }

@@ -9,7 +9,8 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>
 /// The buttons of a title bar on Windows. Windows 11 shows its snap layouts when the window says that the pointer is over the button that makes it large. Then
 /// Windows keeps the pointer to itself, so this class gives it to the application, as SDL does it for each other button. What a click does, and whether it
-/// does something now, only the application decides.
+/// does something now, only the application decides. SDL has taken the frame of the system away, so this class also asks for the shadow and the round corners, leaves
+/// room for a task bar that hides itself, and opens the menu of the window with Alt and the space bar.
 /// </summary>
 /// <remarks>
 /// Written by the documentation of Microsoft, <see href="https://learn.microsoft.com/windows/apps/desktop/modernize/ui/apply-snap-layout-menu"/>, and by the
@@ -19,7 +20,9 @@ namespace XenoAtom.UI.Sdl;
 internal sealed partial class WindowsFrame : IDisposable
 {
     internal const uint NcHitTest = 0x0084, NcMouseMove = 0x00A0, NcLeftDown = 0x00A1, NcLeftUp = 0x00A2, NcLeftDoubleClick = 0x00A3, NcMouseLeave = 0x02A2, MouseMove = 0x0200, MouseLeave = 0x02A3;
-    internal const nint MaximizeButton = 9;
+    internal const nint Caption = 2, MaximizeButton = 9;
+    private const uint NcCalcSize = 0x0083, SysCommand = 0x0112;
+    private const nint KeyMenu = 0xF100;
     private const int WindowProcedure = -4;
     private const uint TrackLeave = 0x0002, TrackNonClient = 0x0010;
 
@@ -39,6 +42,7 @@ internal sealed partial class WindowsFrame : IDisposable
         _procedure = Handle;
         _native = SDL.GetPointerProperty(SDL.GetWindowProperties(window.NativeWindow), SDL.Props.WindowWin32HWNDPointer, 0);
         _next = SetProcedure(_native, Marshal.GetFunctionPointerForDelegate(_procedure));
+        AskForEdges();
     }
 
     private delegate nint Procedure(nint window, uint message, nint wide, nint @long);
@@ -64,10 +68,27 @@ internal sealed partial class WindowsFrame : IDisposable
 
         /// <summary>SDL hears that the pointer has left the content, and tells the application that it has left the window. It is still on the button.</summary>
         MoveAgain = 128,
+
+        /// <summary>The user presses the title. Windows moves the window then, in a loop of its own that ends with the press.</summary>
+        PressTitle = 256,
     }
 
     /// <summary>What the application knows of the pointer.</summary>
     internal readonly record struct State(bool IsOver, bool IsPressed);
+
+    /// <summary>
+    /// Asks for the shadow, the thin border and the round corners. Windows draws them only around a frame, so one row of it goes below the picture, where nobody sees it.
+    /// </summary>
+    public void AskForEdges()
+    {
+        const uint CornerPreference = 33;
+        const int Round = 2;
+
+        // Windows 10 has no round corners, and says no. Then the window is as all others there.
+        var (margins, corners) = (new Margins { Top = 1 }, Round);
+        DwmExtendFrameIntoClientArea(_native, in margins);
+        DwmSetWindowAttribute(_native, CornerPreference, in corners, sizeof(int));
+    }
 
     public void Dispose()
     {
@@ -95,6 +116,7 @@ internal sealed partial class WindowsFrame : IDisposable
         // The second press of two fast ones has a message of its own. The first message can also be a press, such as with a finger.
         (NcLeftDown or NcLeftDoubleClick, true) => (new State(IsOver: true, IsPressed: true), Steps.Press | Steps.Take | (state.IsOver ? 0 : Steps.Track)),
         (NcLeftUp, true) => (state with { IsPressed = false }, (state.IsPressed ? Steps.Release : 0) | Steps.Take),
+        (NcLeftDown or NcLeftDoubleClick, _) when part == Caption => (state, Steps.PressTitle),
         _ => (state, Steps.None),
     };
 
@@ -141,6 +163,18 @@ internal sealed partial class WindowsFrame : IDisposable
                 return MaximizeButton;
             }
         }
+        else if (message == NcCalcSize && wide != 0 && IsZoomed(window) != 0)
+        {
+            var result = CallWindowProcW(_next, window, message, wide, @long);
+            LeaveRoomForTaskBar(window, @long);
+            return result;
+        }
+        else if (message == SysCommand && (wide & 0xFFF0) == KeyMenu && @long == ' ')
+        {
+            // SDL throws the key away.
+            _window.ShowMenuBelowTitle();
+            return 0;
+        }
         else if (message is NcMouseMove or NcLeftDown or NcLeftUp or NcLeftDoubleClick or NcMouseLeave or MouseMove or MouseLeave)
         {
             (_state, var steps) = Handle(_state, message, wide);
@@ -165,6 +199,12 @@ internal sealed partial class WindowsFrame : IDisposable
             // The message that the pointer has left has no place, and needs none.
             var (x, y) = GetPlace(@long);
             Push(_window.Id, steps, _state.IsPressed, x, y);
+            if ((steps & Steps.PressTitle) != 0)
+            {
+                // Not as an event of SDL: nobody would take it before the loop of Windows ends.
+                _window.PressTitle(x, y);
+            }
+
             if ((steps & Steps.Take) != 0)
             {
                 return 0;
@@ -172,6 +212,56 @@ internal sealed partial class WindowsFrame : IDisposable
         }
 
         return CallWindowProcW(_next, window, message, wide, @long);
+    }
+
+    /// <summary>
+    /// A task bar that hides itself comes when the pointer is at the edge of the display, and not when a window covers this edge. So the content of a large window ends
+    /// two pixels before it, as in other programs. The place that a normal task bar needs is not in the size already.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <param name="sizes">The new size, which SDL has set to the free part of the display.</param>
+    private static unsafe void LeaveRoomForTaskBar(nint window, nint sizes)
+    {
+        const uint Nearest = 2, GetState = 4, GetHiddenBar = 11;
+        const nuint HidesItself = 1;
+        const int Room = 2;
+        var bar = new BarRequest { Size = (uint)sizeof(BarRequest) };
+        if ((SHAppBarMessage(GetState, ref bar) & HidesItself) == 0)
+        {
+            return;
+        }
+
+        var display = new DisplayInfo { Size = (uint)sizeof(DisplayInfo) };
+        if (GetMonitorInfoW(MonitorFromWindow(window, Nearest), ref display) == 0)
+        {
+            return;
+        }
+
+        ref var size = ref *(Rect*)sizes;
+        for (var edge = 0u; edge < 4; edge++)
+        {
+            bar = new BarRequest { Size = (uint)sizeof(BarRequest), Edge = edge, Bounds = display.Bounds };
+            if (SHAppBarMessage(GetHiddenBar, ref bar) == 0)
+            {
+                continue;
+            }
+
+            switch (edge)
+            {
+                case 0:
+                    size.Left = Math.Max(size.Left, display.Bounds.Left + Room);
+                    break;
+                case 1:
+                    size.Top = Math.Max(size.Top, display.Bounds.Top + Room);
+                    break;
+                case 2:
+                    size.Right = Math.Min(size.Right, display.Bounds.Right - Room);
+                    break;
+                default:
+                    size.Bottom = Math.Min(size.Bottom, display.Bounds.Bottom - Room);
+                    break;
+            }
+        }
     }
 
     /// <summary>Gets a place in the content. In a message it is on the desktop, as two numbers of 16 bits.</summary>
@@ -195,13 +285,70 @@ internal sealed partial class WindowsFrame : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct TrackRequest
+    internal struct TrackRequest
     {
         public uint Size;
         public uint Flags;
         public nint Window;
         public uint HoverTime;
     }
+
+    // The names of Microsoft: MARGINS, RECT, MONITORINFO and APPBARDATA.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Margins
+    {
+        public int Left;
+        public int Right;
+        public int Top;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DisplayInfo
+    {
+        public uint Size;
+        public Rect Bounds;
+        public Rect Work;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct BarRequest
+    {
+        public uint Size;
+        public nint Window;
+        public uint Message;
+        public uint Edge;
+        public Rect Bounds;
+        public nint Value;
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmExtendFrameIntoClientArea(nint window, in Margins margins);
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(nint window, uint attribute, in int value, uint size);
+
+    [LibraryImport("shell32.dll")]
+    private static partial nuint SHAppBarMessage(uint message, ref BarRequest request);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint MonitorFromWindow(nint window, uint flags);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetMonitorInfoW(nint display, ref DisplayInfo info);
+
+    [LibraryImport("user32.dll")]
+    private static partial int IsZoomed(nint window);
 
     [LibraryImport("user32.dll")]
     private static partial nint SetWindowLongPtrW(nint window, int index, nint value);

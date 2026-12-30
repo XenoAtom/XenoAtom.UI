@@ -483,7 +483,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             {
                 if (!found.Task.IsCompleted && Check(AppInspector.Get(application)) is { IsMet: true } result)
                 {
-                    found.TrySetResult(result);
+                    found.TrySetResult(result with { HasWaited = true });
                 }
             }
             catch (Exception exception)
@@ -530,7 +530,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (TimeoutException)
         {
-            return await CallAsync(Check, cancellationToken).ConfigureAwait(false);
+            // It can have come true since the last look.
+            return await CallAsync(inspector => Check(inspector) with { HasWaited = true }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -1154,7 +1155,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
-    /// <summary>Gets whether something moves by itself. A window thread that does not answer moves nothing.</summary>
+    /// <summary>Gets whether something moves by itself. While the window thread does not answer, nobody knows, and that is no rest.</summary>
     private async Task<bool> IsMovingAsync(CancellationToken cancellationToken)
     {
         try
@@ -1163,7 +1164,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (TimeoutException)
         {
-            return false;
+            return true;
         }
     }
 

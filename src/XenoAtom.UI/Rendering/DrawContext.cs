@@ -273,7 +273,8 @@ public readonly ref struct DrawContext
 
     /// <summary>
     /// Lets what is drawn until the end of the <c>using</c> follow a value that the machine tells in steps, such as the front of a progress bar. It goes evenly from one step to the
-    /// next, and takes only as long as the steps are apart. So it does not lag behind a value that comes often.
+    /// next, and takes only a little longer than the steps are apart. So it does not lag behind a value that comes often. When the control gets another size, flow direction
+    /// or renderer, it is at its new place at once.
     /// </summary>
     /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving"/> has it.</param>
     /// <param name="offset">How far to move what is drawn, now.</param>

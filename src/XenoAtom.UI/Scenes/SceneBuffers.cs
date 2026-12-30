@@ -26,6 +26,9 @@ internal sealed class SceneBuffers
     /// <summary>Gets the last scene that the window has shown. It is what the user sees, also while a newer one waits for an image.</summary>
     public Scene Shown { get; private set; }
 
+    /// <summary>Gets whether there is a newer scene than <see cref="Front"/>. Only the window thread uses it.</summary>
+    public bool HasNew => Volatile.Read(ref _middle).IsFresh;
+
     /// <summary>Gives the scene in <see cref="Back"/> to the window thread. Only the UI thread calls this.</summary>
     public void Publish()
     {
@@ -37,7 +40,7 @@ internal sealed class SceneBuffers
     /// <returns>Whether there was a new one.</returns>
     public bool TryTake()
     {
-        if (!Volatile.Read(ref _middle).IsFresh)
+        if (!HasNew)
         {
             return false;
         }

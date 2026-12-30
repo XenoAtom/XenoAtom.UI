@@ -11,6 +11,9 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>Windows and events of SDL.</summary>
 internal sealed partial class SdlPlatform : IWindowPlatform
 {
+    // How long the window thread sleeps at first, in milliseconds.
+    private const int SecondLook = 50;
+
     private readonly List<SdlWindow> _windows = [];
 
     // SDL keeps only a pointer to it.
@@ -73,10 +76,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
     {
         "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered,
-        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.Covered,
+        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered,
 
         // SDL does not know there when a window is covered.
-        "windows" or "x11" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
+        "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
+        "x11" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges,
         _ => 0,
     };
 
@@ -244,7 +248,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
         if (due is not { } time)
         {
-            SdlException.Check(SDL.WaitEvent(out var e));
+            // SDL sleeps through an event that another thread pushes after its last look at the queue, and before it notes which window to wake. The application
+            // answers soon after an event, so a second look finds such an answer. Without it, the window would not show it until the user moves the pointer.
+            if (!SDL.WaitEventTimeout(out var e, SecondLook))
+            {
+                SdlException.Check(SDL.WaitEvent(out e));
+            }
+
             TakeWake();
             Handle(e);
         }

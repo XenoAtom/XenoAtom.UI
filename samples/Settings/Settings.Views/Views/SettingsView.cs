@@ -15,6 +15,11 @@ namespace Settings.Views;
 public sealed record SettingsViewOptions
 {
     /// <summary>Gets the pages that are written by hand, by the name of their group. Each other group gets a page from its schema.</summary>
+    /// <example>
+    /// <code>
+    /// Pages = new Dictionary&lt;string, Func&lt;GroupEditor, SettingsPage&gt;&gt; { ["display"] = static group => new DisplayPage(group) }
+    /// </code>
+    /// </example>
     public IReadOnlyDictionary<string, Func<GroupEditor, SettingsPage>> Pages { get; init; } = new Dictionary<string, Func<GroupEditor, SettingsPage>>();
 
     /// <summary>Gets the icons of the groups, by their names.</summary>
@@ -45,7 +50,9 @@ public sealed partial class SettingsView : Component
     private readonly BindableList<GroupEditor> _opened = [];
     private readonly State<string> _filter = new("");
     private readonly TextBox _search;
+    private readonly State<string> _popupFilter = new("");
     private Popup? _popup;
+    private Visual? _listPlace;
     private (Window Window, SeenWatch Watch)? _seen;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsView"/> class.</summary>
@@ -63,7 +70,7 @@ public sealed partial class SettingsView : Component
         {
             Save(Page);
             return Task.CompletedTask;
-        }, () => Page is { IsChanged: true } and ({ IsSaving: false } or { Progress: SaveProgress.NeedsConfirmation }), KeyGesture.Primary(Key.S));
+        }, () => Page is { IsChanged: true, IsSaving: false } or { Progress: SaveProgress.NeedsConfirmation }, KeyGesture.Primary(Key.S));
         UndoCommand = CreateCommand(Icons.Undo, static words => words.Undo, () => StepAsync(isUndo: true), () => session.NextUndo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z));
         RedoCommand = CreateCommand(Icons.Redo, static words => words.Redo, () => StepAsync(isUndo: false), () => session.NextRedo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z, KeyModifiers.Shift));
         FindCommand = CreateCommand(Icons.Search, static words => words.FindSetting, () =>
@@ -113,32 +120,46 @@ public sealed partial class SettingsView : Component
     /// <returns>Whether the window can close.</returns>
     public async Task<bool> CanCloseAsync()
     {
-        var changed = Session.Groups.Where(static group => group.IsChanged).ToArray();
-        if (changed.Length == 0)
+        while (true)
         {
-            return true;
-        }
-
-        var answer = await Dialog.AskAsync(this, Words.CloseQuestion, $"{Words.SomethingIsNotSaved}: {string.Join(", ", changed.Select(Words.GetGroupTitle))}", DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
-        if (answer == DialogButton.Save)
-        {
-            foreach (var group in changed)
+            while (Session.Groups.FirstOrDefault(static group => group.IsSaving) is { } saving)
             {
-                // The group can ask whether its new values work, and somebody has to see that.
-                Open(group);
-                await group.SaveAsync();
-                if (group.IsChanged)
+                // It can also be an undo that asks whether the old values work.
+                Open(saving);
+                await saving.WaitForEndAsync();
+                if (saving.Notice is not null)
                 {
-                    Open(group, group.GetErrors().FirstOrDefault());
                     return false;
                 }
             }
 
-            return true;
-        }
+            // Somebody can have gone on writing while a question was open, so it looks again until nothing is left.
+            var changed = Session.Groups.Where(static group => group.IsChanged).ToArray();
+            if (changed.Length == 0)
+            {
+                return true;
+            }
 
-        return answer == DialogButton.Discard;
+            var answer = await Dialog.AskAsync(this, Words.CloseQuestion, $"{Words.SomethingIsNotSaved}: {string.Join(", ", changed.Select(Words.GetGroupTitle))}", DialogButton.Save, DialogButton.Discard, DialogButton.Cancel);
+            if (answer != DialogButton.Save)
+            {
+                return answer == DialogButton.Discard;
+            }
+
+            // All of them begin now, so what is written later was not part of the answer. Only one of them asks whether its new values work, because somebody has to see that.
+            var asking = changed.FirstOrDefault(CanAsk);
+            var groups = changed.Where(group => group == asking || !CanAsk(group)).ToArray();
+            Open(asking ?? changed[0]);
+            await Task.WhenAll(groups.Select(static group => group.SaveAsync()));
+            if (groups.FirstOrDefault(static group => group.Notice is not null || group.HasProblem) is { } wrong)
+            {
+                Open(wrong, wrong.GetErrors().FirstOrDefault());
+                return false;
+            }
+        }
     }
+
+    private static bool CanAsk(GroupEditor group) => group.Schema?.Risk is SettingRisk.LosesConnection or SettingRisk.LosesScreen;
 
     /// <inheritdoc/>
     protected override Visual Build()
@@ -250,7 +271,7 @@ public sealed partial class SettingsView : Component
         }
         else
         {
-            OpenList(this);
+            OpenList();
         }
     }
 
@@ -371,19 +392,20 @@ public sealed partial class SettingsView : Component
     private HStack CreateListButton()
     {
         var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => Words.AllPages)) { Spacing = 8 }) { Kind = ButtonKind.Quiet };
-        button.Click(() => OpenList(button));
-        return new HStack(button) { Padding = new InsetsF64(8, 8, 8, 0) };
+        button.Click(OpenList);
+        var place = new HStack(button) { Padding = new InsetsF64(8, 8, 8, 0) };
+        _listPlace = place;
+        return place;
     }
 
-    private void OpenList(Visual owner)
+    private void OpenList()
     {
-        if (_popup is null)
-        {
-            var filter = new State<string>("");
-            _popup = new Popup(new VStack(CreateSide(filter, CreateSearch(filter), () => _popup!.Close())) { MaxHeight = 480 }.Width(static () => 260 * TextScale)) { Padding = default };
-        }
+        // What somebody has looked for last time would hide the pages.
+        _popupFilter.Value = "";
+        _popup ??= new Popup(new VStack(CreateSide(_popupFilter, CreateSearch(_popupFilter), () => _popup!.Close())) { MaxHeight = 480 }.Width(static () => 260 * TextScale)) { Padding = default };
 
-        _popup.Open(owner);
+        // Its place goes when there is room for the list, and the popup with it. At the button itself, Enter in the search would press it when the popup closes.
+        _popup.Open(_listPlace!);
     }
 
     private Visual CreateNothing() => new VStack(

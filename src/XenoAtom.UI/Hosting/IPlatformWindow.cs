@@ -40,6 +40,14 @@ public interface IPlatformWindow : IDisposable
     /// <summary>Brings the window to the front and gives it the keyboard, where the system allows it.</summary>
     void Activate();
 
+    /// <summary>
+    /// Gets whether a frame that is presented now is the next one that the display shows. While another one still waits for the display, a new one would only wait behind
+    /// it and get old. Then the framework asks for a frame with <see cref="RequestFrame"/>, and <see cref="IWindowSink.FrameDue"/> has to come when this is
+    /// <see langword="true"/> again. Meanwhile it keeps the moves of the pointer, so that the next frame has the newest one.
+    /// </summary>
+    /// <remarks>After a rest it is always <see langword="true"/>, so that a click is drawn at once. A platform that shows each frame at once, or replaces one that waits, needs nothing here.</remarks>
+    bool CanPresent => true;
+
     /// <summary>Shows a frame.</summary>
     /// <param name="frame">The frame. It is valid during the call. The platform finds out what differs from the last one.</param>
     /// <returns>What has become of it.</returns>

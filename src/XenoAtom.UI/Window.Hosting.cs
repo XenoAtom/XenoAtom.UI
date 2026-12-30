@@ -142,8 +142,8 @@ public partial class Window
     }
 
     /// <summary>
-    /// Gets or sets who draws the title and the edges of the window. With <see cref="WindowFrameKind.Content"/> the visuals say where the title is, see
-    /// <see cref="Visual.WindowPart"/>. A window system that cannot do this draws them itself. Set it before the window opens.
+    /// Gets or sets who draws the title and the edges of the window. By default the application does, with the <see cref="TitleBar"/>. A window system that cannot do
+    /// this draws them itself, as with <see cref="WindowFrameKind.System"/>. Set it before the window opens.
     /// </summary>
     /// <exception cref="InvalidOperationException">The window is open.</exception>
     public WindowFrameKind FrameKind
@@ -154,7 +154,7 @@ public partial class Window
             VerifyIsClosed();
             field = value;
         }
-    }
+    } = WindowFrameKind.Content;
 
     /// <summary>
     /// Gets where the system draws its own buttons over the content, as macOS does, in units. The application leaves this place free. It is empty when the
@@ -165,7 +165,7 @@ public partial class Window
 
     /// <summary>
     /// Gets or sets whether the window is as large as its content needs, also when this changes, such as for a dialog. The user cannot change its size then.
-    /// <see cref="MinSize"/> and <see cref="MaxSize"/> are its limits. Set it before the window opens.
+    /// The <see cref="TitleBar"/> counts too, so the title is not cut off. <see cref="MinSize"/> and <see cref="MaxSize"/> are its limits. Set it before the window opens.
     /// </summary>
     /// <exception cref="InvalidOperationException">The window is open.</exception>
     public bool SizeToContent
@@ -415,15 +415,15 @@ public partial class Window
     /// <summary>Finds the size that the content needs. The run that calls this runs again when the content needs another one.</summary>
     private void MeasureContent(ArrangeContext context)
     {
-        if (!SizeToContent || UntrackedChildren is not [var content, ..])
+        if (!SizeToContent || UntrackedContent is not { } content)
         {
             return;
         }
 
-        var max = MaxSize;
-        var natural = context.Measure(content, new LayoutConstraints(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? max.Height : double.PositiveInfinity)).Natural;
-        var min = MinSize;
-        _contentSize = new SizeF64(Limit(natural.Width, min.Width, max.Width), Limit(natural.Height, min.Height, max.Height));
+        var (min, max, title) = (MinSize, MaxSize, MeasureTitle(context));
+        var room = new LayoutConstraints(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? Math.Max(0, max.Height - title.Height) : double.PositiveInfinity);
+        var natural = context.Measure(content, room).Natural;
+        _contentSize = new SizeF64(Limit(Math.Max(natural.Width, title.Width), min.Width, max.Width), Limit(natural.Height + title.Height, min.Height, max.Height));
 
         static double Limit(double length, double min, double max) => Math.Max(1, Math.Max(min, max > 0 ? Math.Min(length, max) : length));
     }

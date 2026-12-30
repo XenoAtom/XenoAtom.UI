@@ -29,7 +29,7 @@ public enum SettingRisk
 /// <summary>What a group of settings has: a JSON Schema as the services of Melody describe theirs, with a few words more for the view.</summary>
 /// <remarks>
 /// The view does not need to understand everything. A type that it does not know becomes <see cref="SettingShape.Unknown"/>, and a limit that it does not know is
-/// checked by the source. The words of its own are <c>title</c>, <c>x-unit</c>, <c>x-step</c> and <c>x-editor</c>.
+/// checked by the source. The readme of the sample has a list of all words.
 /// </remarks>
 public sealed class SettingsSchema
 {

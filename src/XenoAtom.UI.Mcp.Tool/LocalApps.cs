@@ -25,7 +25,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     public async Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
     {
         var running = await FindRunningAsync(key: null, cancellationToken).ConfigureAwait(false);
-        return running.Select(app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program, Arguments: FindStarted(app)?.Arguments)).ToArray();
+        return running.Select(app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program, Arguments: FindStarted(app)?.Arguments, IsStartedHere: FindStarted(app) is not null)).ToArray();
     }
 
     public async Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken)

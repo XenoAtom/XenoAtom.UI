@@ -44,9 +44,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // The connection with the screen readers, when the application wants one.
     private readonly IScreenReaderWindow? _screenReader;
 
-    // When the last frame was due. The next ones follow it in the rhythm of the display.
-    private TimeSpan? _lastDue;
-    private TimeSpan _interval;
+    private FramePace _pace;
+
+    // When somebody has asked for a frame that has not come yet.
+    private TimeSpan? _frameRequest;
 
     public SdlWindow(SdlPlatform platform, in WindowRequest wanted, IWindowSink sink)
     {
@@ -60,7 +61,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             {
                 Id = SDL.GetWindowID(_handle);
                 Input = new SdlInput(platform, this, _handle);
-                _interval = GetInterval();
+                _pace.Interval = GetInterval();
                 _metrics = GetMetrics();
                 _surface = platform.Surfaces.Create(_handle, _isTransparent);
             }
@@ -107,7 +108,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
             _firstState = request.State;
             _state = GetSizeState();
-            _interval = GetInterval();
+            _pace.Interval = GetInterval();
             _units = UnitsPerPoint;
             _metrics = GetMetrics();
             (_normalSize, _restoresSize) = (request.Size, _state != 0);
@@ -149,7 +150,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public SizeF64 Size => _metrics.Size;
 
     /// <summary>Gets when it is time for the next frame, or <see langword="null"/> when nobody wants one.</summary>
-    public TimeSpan? FrameDueAt { get; private set; }
+    public TimeSpan? FrameDueAt => _frameRequest is { } requested ? _pace.GetNext(requested) : null;
 
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
@@ -280,14 +281,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public void SetResponding(bool isResponding) => _platform.IsResponding = isResponding;
 
-    public void RequestFrame()
-    {
-        if (FrameDueAt is null)
-        {
-            var now = _platform.Now;
-            FrameDueAt = _lastDue + _interval is { } next && next > now ? next : now;
-        }
-    }
+    public void RequestFrame() => _frameRequest ??= Now;
 
     /// <summary>Tells that it is time for a frame, when it is.</summary>
     public void TellFrameDue()
@@ -297,26 +291,48 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        FrameDueAt = null;
-
-        // After a long pause the rhythm starts again.
-        var start = now - due < _interval ? due : now;
-        _lastDue = start;
+        _frameRequest = null;
+        var start = _pace.Begin(due, now);
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
-        Sink.FrameDue(new FrameTiming(start + _interval, _interval) { IsEstimated = true });
+        Sink.FrameDue(new FrameTiming(start + _pace.Interval, _pace.Interval) { IsEstimated = true });
     }
 
     public void SetCursor(CursorShape cursor) => Input.SetCursor(cursor);
 
     public void SetTextInput(in TextInputRequest? request) => Input.SetTextInput(request);
 
+    /// <summary>Gets or sets the time between two refreshes of the display. A test has other displays.</summary>
+    internal TimeSpan Interval
+    {
+        get => _pace.Interval;
+        set => _pace.Interval = value;
+    }
+
+    public bool CanPresent => _pace.CanPresent(Now);
+
+    /// <summary>Gets how many frames the window system has got.</summary>
+    internal long FrameCount => _surface.FrameCount;
+
+    /// <summary>Called for each move of the pointer over this window.</summary>
+    public void OnPointerMoved() => _pace.OnPointerMoved();
+
     public PresentResult Present(in WindowFrame frame)
     {
+        var presented = _surface.FrameCount;
         var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
+        if (_surface.FrameCount != presented)
+        {
+            _pace.OnPresented(Now);
+        }
+
         if (result == PresentResult.Shown)
         {
             KeepParts(frame.Parts);
+        }
+        else if (result == PresentResult.Later)
+        {
+            _pace.OnLate(Now);
         }
 
         return result;
@@ -337,7 +353,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     }
 
     /// <summary>Asks for the rate of the display. SDL allocates for the answer, so this happens only when the display can be another one.</summary>
-    public void UpdateInterval() => _interval = GetInterval();
+    public void UpdateInterval() => _pace.Interval = GetInterval();
 
     public void DrawInDrag()
     {
@@ -346,7 +362,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
         // The size can be the same as before, and the pixels are still lost.
         _surface.Invalidate();
         Sink.Exposed();
-        Sink.DrawNow();
+
+        // Nothing else comes until the drag ends, so this frame can wait for an image.
+        _surface.IsUrgent = true;
+        try
+        {
+            Sink.DrawNow();
+        }
+        finally
+        {
+            _surface.IsUrgent = false;
+        }
     }
 
     public void Handle(in SDL.WindowEvent e)
@@ -381,7 +407,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
                     ApplyMacFrame();
                 }
 
+                // SDL asks for the plain corners of a whole display, and then for those that Windows chooses.
+                _windowsFrame?.AskForEdges();
                 UpdateMetrics();
+                break;
+            case SDL.EventType.WindowHitTest:
+                OnFramePressed(in e);
                 break;
             case SDL.EventType.WindowMoved:
                 if (IsPopup)
@@ -489,7 +520,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         _state = state;
         if ((state & WindowState.Hidden) != 0)
         {
-            FrameDueAt = null;
+            _frameRequest = null;
         }
 
         Sink.StateChanged(state);

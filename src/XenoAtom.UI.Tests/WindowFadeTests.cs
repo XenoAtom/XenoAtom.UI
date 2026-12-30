@@ -44,6 +44,8 @@ public sealed class WindowFadeTests
     {
         var plate = new Plate { Width = 100, Height = 100 };
         using var app = Show(plate);
+        app.Window.WithAnimatedControls();
+        app.Advance(TimeSpan.FromSeconds(1));
         plate.Use(s_light);
         app.Turn();
         var start = GetBrightness(app, 50);

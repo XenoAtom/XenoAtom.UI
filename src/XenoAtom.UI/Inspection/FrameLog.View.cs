@@ -37,6 +37,9 @@ partial class FrameLog
         public bool KnowsDrawing { get; init; }
         public DrawStatistics Drawing { get; init; }
         public bool HasNewOverlay { get; init; }
+
+        // The inputs that the window thread has answered itself with this frame.
+        public FrameInput? Input { get; init; }
     }
 
     /// <summary>When the display has shown a frame, or how long the GPU took for it.</summary>
@@ -195,6 +198,7 @@ partial class FrameLog
             private long _allocatedBefore;
             private TimeSpan _interval;
             private OverlayPart _overlay;
+            private FrameInput? _input;
 
             public override void BeginFrame(IPlatformWindow window, long scene, OverlayPart overlay, TimeSpan interval)
             {
@@ -205,7 +209,7 @@ partial class FrameLog
                 }
 
                 ReadGpuTimes();
-                (_scene, _overlay, _interval) = (scene, overlay, interval);
+                (_scene, _overlay, _interval, _input) = (scene, overlay, interval, null);
                 if (overlay != OverlayPart.All)
                 {
                     (_startsAfterPause, _isAfterPause) = (_isAfterPause, false);
@@ -214,6 +218,8 @@ partial class FrameLog
                 _allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
                 _drawStart = _clock.GetTimestamp();
             }
+
+            public override void AddInput(in FrameInput input) => _input = input;
 
             public override void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows)
             {
@@ -241,6 +247,7 @@ partial class FrameLog
                         KnowsDrawing = _meter is not null,
                         Drawing = result == PresentResult.Hidden ? default : GetDrawing(),
                         HasNewOverlay = _overlay != OverlayPart.None,
+                        Input = _input,
                     });
                     _shownScene = isShown ? _scene : _shownScene;
                     if (Volatile.Read(ref owner._frameCame) is not null)

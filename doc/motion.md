@@ -18,7 +18,7 @@ app.Use(app.Theme with { AnimatesControls = true });
 | A step of the wheel, a page of a bar, a key and `ScrollIntoView()` have a way | An eighth |
 | Menus, lists of a `Select`, popups and hints fade | A sixteenth, and a grace to close |
 | A dialog grows from its owner, and a toast fades | An eighth |
-| Another theme or skin fades | A sixteenth |
+| Another theme or skin fades, over the whole window | A sixteenth |
 
 An app that follows the light and dark colors of the system says it for both themes, because one theme alone ends that:
 
@@ -26,7 +26,9 @@ An app that follows the light and dark colors of the system says it for both the
 app.Use(Theme.Aubade with { AnimatesControls = true }, Theme.Nocturne with { AnimatesControls = true });
 ```
 
-A part of a window can have a theme of its own, and so its own answer.
+A part of a window can have a theme of its own, and so its own answer. Only the fade to another theme or skin needs the theme of the window too, because it covers everything in it.
+
+When an app turns it off, the next action is there at once. What is on its way at this moment still arrives, in less than a second.
 
 **Some things move in any case:** what repeats because it says something (a spinner, progress without an end, a caret), the progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
 
@@ -77,7 +79,7 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 - **`context.Moving(part, offset, motion)`** lets a part of a control glide, with `AnimatesControls`. The number says which part it is in the next drawing.
 - **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
 - **`context.Looping(from, to, period)`** goes the same way again and again, always with the same speed: the piece of a progress bar that waits. It draws in each refresh of the display while somebody can see it. With reduced motion it stands in the middle of its way.
-- **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes only as long as the steps are apart. So it does not lag behind a value that comes often. What answers the hand of the user is a `Moving`. `Theme.AnimatesControls` does not count for what repeats or follows, because the user has not asked for it.
+- **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes a little longer than the steps are apart, so it does not stop between them and does not lag behind a value that comes often. After a pause the first step takes the longest time, and steps that come meanwhile arrive with it. When the control gets another size, flow direction or renderer, it is at its new place at once. What answers the hand of the user is a `Moving`. `Theme.AnimatesControls` does not count for what repeats or follows, because the user has not asked for it.
 - **`context.Clipping(rect)`** cuts off what moves in it, and `Clipping(rect, lean)` does so with sides that lean.
 
 ```csharp

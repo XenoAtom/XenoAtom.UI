@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Collections;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Scenes;
@@ -28,9 +29,9 @@ internal sealed class WindowMotions(Window window)
     private ViewMotions _view = new();
     private MotionClock? _all;
 
-    // The motions of one scene start together.
-    private long _batch = 1;
-    private bool _isBatchUsed;
+    // The motions of one scene that start at the same time are a batch: the clock delays all of it by the same time. What is on its way already starts earlier than the others.
+    private UnsafeList<(TimeSpan Start, long Batch)> _batches = new();
+    private long _lastBatch;
     private TimeSpan _start;
     private long _scene;
 
@@ -89,14 +90,11 @@ internal sealed class WindowMotions(Window window)
 
         // The last frame can be one that the user sees in a moment.
         _start = now > Clock.Time ? now : Clock.Time;
-        if (_isBatchUsed)
-        {
-            (_batch, _isBatchUsed) = (_batch + 1, false);
-        }
+        _batches.Clear();
     }
 
     /// <summary>Counts on from another window, whose place this one takes. The numbers of its motions are still known on the window thread.</summary>
-    public void GoOnFrom(WindowMotions other) => (_batch, _scene) = (other._batch + 1, other._scene);
+    public void GoOnFrom(WindowMotions other) => (_lastBatch, _scene) = (other._lastBatch, other._scene);
 
     /// <summary>Takes what the two threads share from the window whose place this one has now.</summary>
     /// <param name="other">Those of the other window. What leaves with it does not come here.</param>
@@ -128,18 +126,37 @@ internal sealed class WindowMotions(Window window)
     public MotionClock LookAtAll()
     {
         Main.Refresh();
-        var all = _all ??= new MotionClock();
-        all.CopyFrom(Main.Clock);
+        var latest = Main;
         foreach (var layer in window.Layers)
         {
             if (layer.View is { } view)
             {
                 view.Motions.Refresh();
-                all.Join(view.Motions.Clock);
+                latest = view.Motions.Clock.Time > latest.Clock.Time ? view.Motions : latest;
+            }
+        }
+
+        // What repeats goes by the time alone, so it is the one of the last frame that any of them has shown.
+        var all = _all ??= new MotionClock();
+        all.CopyFrom(latest.Clock);
+        Join(Main);
+        foreach (var layer in window.Layers)
+        {
+            if (layer.View is { } view)
+            {
+                Join(view.Motions);
             }
         }
 
         return all;
+
+        void Join(ViewMotions view)
+        {
+            if (view != latest)
+            {
+                all.Join(view.Clock);
+            }
+        }
     }
 
     private ViewMotions GetView(Visual visual)
@@ -248,35 +265,38 @@ internal sealed class WindowMotions(Window window)
     /// <param name="place">The place.</param>
     /// <param name="target">Where it goes.</param>
     /// <param name="longest">The longest time that it takes.</param>
-    /// <param name="lastStep">When the last step came. It gets the time of this one.</param>
-    public void Follow(ref MovingPlace place, PointF64 target, TimeSpan longest, ref TimeSpan lastStep)
+    /// <param name="lastStep">When the last step came, or <see langword="null"/> when this is the first one. It gets the time of this one.</param>
+    public void Follow(ref MovingPlace place, PointF64 target, TimeSpan longest, ref TimeSpan? lastStep)
     {
         if (place.X.Curve.Target == target.X && place.Y.Curve.Target == target.Y)
         {
             return;
         }
 
-        var step = _start - lastStep;
+        var duration = _start - lastStep is { } step && step < longest ? step * 1.25 : longest;
         lastStep = _start;
-        step = step < longest ? step * 1.25 : longest;
-        Follow(ref place.X, target.X, step, longest);
-        Follow(ref place.Y, target.Y, step, longest);
-    }
-
-    private void Follow(ref MovingValue value, double target, TimeSpan duration, TimeSpan longest)
-    {
-        if (value.Curve.Target == target)
-        {
-            return;
-        }
 
         // Some steps can come close together after a pause. What is on its way does not hurry then, and arrives when it would have arrived without them.
-        var (now, start) = GetStart(value);
-        var rest = now.Speed == 0 ? TimeSpan.Zero : value.Curve.End - (Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.GetTime(value.Batch));
-        duration = duration > rest ? duration : rest;
-        _isBatchUsed = true;
-        value = new MovingValue(MotionCurve.Linear(now.Position, target, start, duration < longest ? duration : longest), _batch);
+        var (restX, restY) = (GetRest(place.X), GetRest(place.Y));
+        duration = duration > restX ? duration : restX;
+        duration = duration > restY ? duration : restY;
+        duration = duration < longest ? duration : longest;
+        Follow(ref place.X, target.X, duration);
+        Follow(ref place.Y, target.Y, duration);
     }
+
+    private void Follow(ref MovingValue value, double target, TimeSpan duration)
+    {
+        if (value.Curve.Target != target)
+        {
+            var (now, start) = GetStart(value);
+            value = new MovingValue(MotionCurve.Linear(now.Position, target, start, duration), GetBatch(start));
+        }
+    }
+
+    /// <summary>Gets how long something is still on its way.</summary>
+    private TimeSpan GetRest(in MovingValue value)
+        => value.HasEnded(Clock) ? TimeSpan.Zero : value.Curve.End - (Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.GetTime(value.Batch));
 
     /// <summary>Shows more of a visual that has become larger. One that is smaller now has nothing more to show.</summary>
     public void Reveal(ref MovingPlace place, SizeF64 size, Motion motion, double tempo)
@@ -309,8 +329,7 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(opacity);
-        _isBatchUsed = true;
-        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(tempo)), _batch);
+        opacity = new MovingValue(MotionCurve.Linear(now.Position, target, start, motion.GetDuration(tempo)), GetBatch(start));
     }
 
     private void Go(ref MovingValue value, double target, Motion motion, double tempo, double tolerance)
@@ -321,8 +340,7 @@ internal sealed class WindowMotions(Window window)
         }
 
         var (now, start) = GetStart(value);
-        _isBatchUsed = true;
-        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(tempo), motion.Bounce, tolerance), _batch);
+        value = new MovingValue(MotionCurve.Spring(now.Position, target, now.Speed, start, motion.GetDuration(tempo), motion.Bounce, tolerance), GetBatch(start));
     }
 
     /// <summary>Gets where a new way starts. What moves already goes on from the frame that the user sees, and what rests begins now.</summary>
@@ -330,5 +348,19 @@ internal sealed class WindowMotions(Window window)
     {
         var now = value.GetPoint(Clock);
         return (now, now.Speed == 0 ? _start : Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.Time);
+    }
+
+    private long GetBatch(TimeSpan start)
+    {
+        foreach (ref readonly var batch in _batches.AsSpan())
+        {
+            if (batch.Start == start)
+            {
+                return batch.Batch;
+            }
+        }
+
+        _batches.Add((start, ++_lastBatch));
+        return _lastBatch;
     }
 }

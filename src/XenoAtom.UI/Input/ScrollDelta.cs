@@ -15,6 +15,9 @@ public readonly record struct ScrollDelta(double X, double Y)
 
     /// <summary>Gets whether the fingers are on the touch pad.</summary>
     public ScrollPhase Phase { get; init; }
+
+    /// <summary>Gets whether it comes in whole steps, as from a wheel. Fingers on a touch pad give many small parts of a step, and the content always follows them at once.</summary>
+    internal bool HasSteps => Source == ScrollSource.Wheel || (Source == ScrollSource.Unknown && Math.Floor(X) == X && Math.Floor(Y) == Y);
 }
 
 /// <summary>What scrolls.</summary>

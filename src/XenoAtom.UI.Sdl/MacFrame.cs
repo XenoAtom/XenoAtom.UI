@@ -22,6 +22,38 @@ internal static partial class MacFrame
         Send(window, sel_registerName("setTitleVisibility:"), 1);
     }
 
+    /// <summary>Gets which press of several fast ones the event is that the system handles now: 2 for the second one of a double click, and 0 when it is no press.</summary>
+    public static int GetClicks()
+    {
+        const nuint LeftMouseDown = 1;
+        var e = SendPointer(SendPointer(objc_getClass("NSApplication"), sel_registerName("sharedApplication"), 0), sel_registerName("currentEvent"), 0);
+        return e != 0 && Get(e, sel_registerName("type")) == LeftMouseDown ? (int)Get(e, sel_registerName("clickCount")) : 0;
+    }
+
+    /// <summary>Does what the user has chosen in the settings of the system for a double click on a title: to make the window large, to put it into the Dock, or nothing.</summary>
+    public static void UseDoubleClick(nint window)
+    {
+        var settings = SendPointer(objc_getClass("NSUserDefaults"), sel_registerName("standardUserDefaults"), 0);
+        var action = SendPointer(settings, sel_registerName("stringForKey:"), (nuint)GetText("AppleActionOnDoubleClick"));
+        if (IsText("None"))
+        {
+            return;
+        }
+
+        // Without a choice of the user it is "Maximize". Since macOS 15 there is "Fill" too, for which AppKit has no method that is documented.
+        Send(window, sel_registerName(IsText("Minimize") ? "performMiniaturize:" : "performZoom:"), 0);
+
+        bool IsText(string text) => action != 0 && (SendPointer(action, sel_registerName("isEqualToString:"), (nuint)GetText(text)) & 0xFF) != 0;
+
+        static unsafe nint GetText(string text)
+        {
+            fixed (byte* bytes = System.Text.Encoding.UTF8.GetBytes(text + "\0"))
+            {
+                return SendPointer(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), (nuint)bytes);
+            }
+        }
+    }
+
     /// <summary>Gets the place that the buttons need, with the same room on each side, in points from the upper left corner of the content.</summary>
     /// <returns>The place, or nothing when they are not there, as in full screen.</returns>
     public static RectF64 GetButtons(nint window)
@@ -66,6 +98,9 @@ internal static partial class MacFrame
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint sel_registerName(string name);
+
+    [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint objc_getClass(string name);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nuint Get(nint target, nint selector);

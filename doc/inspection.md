@@ -24,8 +24,13 @@ foreach (var node in snapshot.Nodes)
 
 ```text
 Window "Counter" [1]
-  Text "Clicked 0 times" [3]
-  Button "Click" [4]
+  TitleBar [3]
+    Text "Counter" [5]
+    Button "Minimize" [7]
+    Button "Maximize" [8]
+    Button "Close" [9]
+  Text "Clicked 0 times" [11]
+  Button "Click" [12]
 ```
 
 - **Two trees:** the semantic one has what a person perceives. The visual one has each visual, also each panel.

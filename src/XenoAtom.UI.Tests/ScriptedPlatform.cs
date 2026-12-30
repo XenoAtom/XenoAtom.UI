@@ -94,6 +94,9 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
 
     public List<(long Id, WindowMetrics Metrics, bool WantsShown)> Frames { get; } = [];
 
+    /// <summary>Gets or sets whether the display has room for a frame.</summary>
+    public bool CanPresent { get; set; } = true;
+
     public int Requests { get; private set; }
 
     public bool IsFrameWanted { get; private set; }

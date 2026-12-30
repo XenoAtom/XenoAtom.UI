@@ -140,8 +140,8 @@ internal readonly record struct SceneOpening(RectF64 Rect, double Lean)
         return new Matrix3x2F64(1, 0, -slope, 1, slope * Rect.Bottom, 0);
     }
 
-    /// <summary>Gets a rectangle around it. It has some room, because its own edges must not cut off what the leaning ones leave.</summary>
-    public RectF64 GetBounds() => new RectF64(Rect.Left + Math.Min(0, Lean), Rect.Top, Rect.Right + Math.Max(0, Lean), Rect.Bottom).Inflate(1);
+    /// <summary>Gets the rectangle around it.</summary>
+    public RectF64 GetBounds() => new(Rect.Left + Math.Min(0, Lean), Rect.Top, Rect.Right + Math.Max(0, Lean), Rect.Bottom);
 }
 
 /// <summary>Where a group is in one frame.</summary>

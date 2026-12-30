@@ -1,9 +1,11 @@
 ﻿Window "Settings"
   TitleBar
     Text "Settings"
-    Text
     Button "Undo" (Disabled)
     Button "Redo" (Disabled)
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
   TextBox "Find a setting" = ""
   ScrollArea
     Text "THIS COMPUTER"
@@ -37,6 +39,6 @@
       Slider "Size of texts" = "100 %" = 100 in 80..200
       Text "100 %"
       Button "Bring the default back: Size of texts"
-    Switch "Less motion" = off help "What moves becomes a fade"
+    Switch "Less motion" = off help "Nothing glides, and what repeats stands still"
     Button "Bring the default back: Less motion" (Disabled)
   Splitter "Resize" = 0.250280583613917 in 0.20202020202020202..0.40404040404040403

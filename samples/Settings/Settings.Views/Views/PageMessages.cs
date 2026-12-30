@@ -41,7 +41,7 @@ internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Act
         {
             GroupNoticeKind.CheckValues => CreateMessage(MessagePlate.Fault, Icons.Warning, ThemeColor.FaultInk, CreateErrors()),
             GroupNoticeKind.Conflict => CreateMessage(MessagePlate.Caution, Icons.Users, ThemeColor.CautionInk, new TextBlock(words.ConflictText),
-                CreateKey(() => Words.TakeTheirs, group.TakeTheirs), CreateKey(() => Words.KeepMine, () => _ = group.KeepMineAsync())),
+                CreateKey(() => Words.TakeTheirs, group.TakeTheirs).IsEnabled(() => !group.IsSaving), CreateKey(() => Words.KeepMine, () => _ = group.KeepMineAsync()).IsEnabled(() => !group.IsSaving)),
             GroupNoticeKind.Undone => CreateMessage(MessagePlate.Caution, Icons.Undo, ThemeColor.CautionInk, CreateText(words.SaveUndone), retry),
             GroupNoticeKind.Lost => CreateMessage(MessagePlate.Fault, Icons.Plug, ThemeColor.FaultInk, new TextBlock(words.SaveLost), retry),
             GroupNoticeKind.Unreachable => CreateMessage(MessagePlate.Fault, Icons.Plug, ThemeColor.FaultInk, CreateText(words.SourceIsAway), retry),
@@ -53,7 +53,7 @@ internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Act
 
     /// <summary>Leads to each value that is wrong. A value that somebody has corrected goes away.</summary>
     private VStack CreateErrors() => new(
-        new TextBlock(() => Words.GetErrorCount(Math.Max(1, group.GetErrors().Count()))),
+        new TextBlock(() => Words.GetErrorCount(group.GetErrors().Count())),
         new ForEach<Setting, Setting>(() => [.. group.GetErrors()], static setting => setting, setting =>
             new Link(null).Text(() => $"{GetName(setting.Value)}: {setting.Value.Error}").OnClicked(_ => focus(setting.Value)), new VStack { Spacing = 2 })) { Spacing = 4 };
 

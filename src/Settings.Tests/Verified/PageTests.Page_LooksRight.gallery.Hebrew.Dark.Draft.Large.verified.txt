@@ -1,9 +1,11 @@
 ﻿Window "הגדרות"
   TitleBar
     Text "הגדרות"
-    Text
     Button "ביטול פעולה" (Disabled)
     Button "ביצוע מחדש" (Disabled)
+    Button "מזעור"
+    Button "הגדלה"
+    Button "סגירה"
   Button "כל הדפים"
   ScrollArea
     Text "גלריה"
@@ -31,6 +33,8 @@
     Button "חזרה לברירת המחדל: גודל הטקסט" (Disabled)
     NumberBox "קצב" = "120" = 120 in 30..300 help "פעימות בדקה, לכל התנועות"
     Button "חזרה לברירת המחדל: קצב" (Disabled)
+    Switch "פקדים מונפשים" = off help "פקד מחליק או מתחלף בהדרגה למצבו החדש. אחרת הוא שם מיד"
+    Button "חזרה לברירת המחדל: פקדים מונפשים" (Disabled)
     RadioGroup "תנועה"
       RadioButton "כמו המערכת", 1 of 3 (Selected)
       RadioButton "מלאה", 2 of 3
@@ -38,3 +42,4 @@
     Button "חזרה לברירת המחדל: תנועה" (Disabled)
     Switch "מימין לשמאל" = off
     Button "חזרה לברירת המחדל: מימין לשמאל" (Disabled)
+    ScrollBar = 0 in 0..27

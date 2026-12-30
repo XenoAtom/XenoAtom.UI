@@ -36,11 +36,15 @@ public class TimbreProgressBar : ControlRenderer<ProgressBar>
 
         DrawMarks(control, context, track);
         var (length, color) = (track.Width, control.IsFailed ? ThemeColor.Fault : ThemeColor.Signal);
-        if (control.Done is > 0 && !control.IsFailed)
+        if (control.Done is { } value)
         {
-            using (ProgressShape.Follow(control, context, ProgressShape.Light, control.Done.Value, length, Mark))
+            // It goes with the piece also when it is not seen, so that it is at the front when it is.
+            using (ProgressShape.Follow(control, context, ProgressShape.Light, value, length, Mark))
             {
-                DrawLight(control, context, track);
+                if (value > 0 && !control.IsFailed)
+                {
+                    DrawLight(control, context, track);
+                }
             }
         }
 

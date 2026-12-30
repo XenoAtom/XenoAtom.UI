@@ -221,9 +221,15 @@ public class ToolTests
         isShown.Value = true;
         Assert.AreEqual("Saved", scope.Wait(waiting).Node!.Name);
         Assert.Contains("still there: Button", scope.Call("ui_wait", """{ "name": "saved", "gone": true, "timeout": 1 }"""));
+        var leaving = scope.Client.WaitAsync(new WaitQuery(new NodeFilter("Button", "saved"), IsGone: true));
+
+        // The app answers one call after the other, so the wait has begun when this one has its answer.
+        Assert.Contains("Saved", scope.Call("ui_tree", "{}"));
         isShown.Value = false;
-        scope.App.Turn();
-        Assert.Contains("It is gone", scope.Call("ui_wait", """{ "name": "saved", "gone": true }"""));
+        Assert.IsTrue(scope.Wait(leaving) is { IsMet: true, HasWaited: true }, "It was there when the wait began.");
+
+        // An agent that has pressed the wrong button must not read this as a success.
+        Assert.Contains("nothing did when the wait began", scope.Call("ui_wait", """{ "name": "saved", "gone": true }"""));
         Assert.Contains("nothing matches", scope.Call("ui_wait", """{ "name": "saved", "timeout": 1 }"""));
     }
 

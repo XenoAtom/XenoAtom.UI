@@ -23,6 +23,7 @@ Application.Run(Desktop.Vulkan, static () =>
 
 - `Application.Run` shows the window, and returns when the last window is closed. Call it on the main thread of the program, and not after an `await`: macOS allows windows only there.
 - `Desktop.Vulkan` draws with the GPU and `Desktop.Software` with the CPU. `Desktop.Default` takes the GPU when it works, and the CPU otherwise. On a Mac, [Vulkan needs a driver](window-systems.md#vulkan).
+- The window has a [title bar](window-systems.md#the-title-bar) with its title and its buttons, in the look of the app. `Height` has it in it.
 - The function runs once, on the UI thread. All code of the app runs there, such as handlers and what follows an `await` in them.
 - A change of `count` runs only the function of the text again.
 
@@ -112,7 +113,7 @@ var row = new HStack(
     new Button("Edit")).Spacing(8);
 ```
 
-`Grow` counts in the direction of the stack. In the other direction, use `Stretch`.
+`Grow` counts in the direction of the stack. In the other direction, use `Stretch`. It fills the stack, and a stack is as wide as the widest visual in it. So a stack in a stack needs `Stretch` too, up to the one that has the room.
 
 ### Panels that share the room
 

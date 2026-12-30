@@ -51,7 +51,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         end = context.Round(end > 0 ? end + SystemGap : buttons > 0 ? buttons + End - 1 : End);
 
         // The buttons of the system are in the middle of a bar that is as high as their place.
-        var height = control.Window!.SystemButtons.Height is > 0 and var system ? system : Height;
+        var height = control.SystemButtons.Height is > 0 and var system ? system : Height;
         height = Math.Max(Math.Max(height, title.Height), Math.Max(content.Height, buttons > 0 ? context.Sizes.Control : 0));
         var ends = start + end + WithGap(icon.Width, gap);
         return new SizeHints
@@ -165,7 +165,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
     /// <summary>Gets the room that the buttons of the system take at both ends. They stay on their side also when the text runs from right to left.</summary>
     private static (double Start, double End) GetSystemRoom(TitleBar control)
     {
-        var (window, buttons) = (control.Window!, control.Window!.SystemButtons);
+        var (window, buttons) = (control.Window!, control.SystemButtons);
         if (buttons.Width <= 0)
         {
             return default;

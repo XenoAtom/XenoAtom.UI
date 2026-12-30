@@ -22,6 +22,13 @@ internal static class GallerySettings
         ("motion", "--motion"),
     ];
 
+    // These options have no value: they are there or not.
+    private static readonly (string Name, string Option)[] s_switches =
+    [
+        ("animatesControls", "--animated"),
+        ("isRightToLeft", "--rtl"),
+    ];
+
     /// <summary>Reads the file of the app.</summary>
     /// <param name="args">What the command line says. It wins over the file.</param>
     /// <param name="options">The options of the command line, for a file that is not there or cannot be read.</param>
@@ -63,9 +70,12 @@ internal static class GallerySettings
                     }
                 }
 
-                if (document.RootElement.TryGetProperty("isRightToLeft", out var isRightToLeft) && isRightToLeft.ValueKind == JsonValueKind.True)
+                foreach (var (name, option) in s_switches)
                 {
-                    all.Add("--rtl");
+                    if (document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True)
+                    {
+                        all.Add(option);
+                    }
                 }
             }
         }

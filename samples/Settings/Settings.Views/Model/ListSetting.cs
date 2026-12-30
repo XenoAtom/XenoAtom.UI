@@ -7,10 +7,6 @@ namespace Settings.Model;
 /// <summary>A setting with several values in their order, such as name servers.</summary>
 public sealed partial class ListSetting : Setting
 {
-    private string? _refused;
-    private string? _sent;
-    private bool _isExpecting;
-
     internal ListSetting(GroupEditor group, SettingNode node, string path) : base(group, node, path)
     {
     }
@@ -29,20 +25,28 @@ public sealed partial class ListSetting : Setting
     public string Value => $"[{string.Join(',', Items.Where(static item => !item.IsMissing).Select(static item => item.Normalized ?? item.Value))}]";
 
     /// <inheritdoc/>
-    public override bool IsChanged => IsReset || Value != Saved;
+    /// <remarks>While other rows are on their way, the saved ones are a change too when somebody has written them since.</remarks>
+    public override bool IsChanged => IsReset || Value != Saved || ((IsWritten || Items.Any(static item => item.IsWritten)) && Sent is { } sent && (sent.Kind != SettingEditKind.Set || sent.Value != Value));
 
     /// <inheritdoc/>
     public override bool CanReset => CanChange && !IsReset && Origin == SettingOrigin.Here && Node.Default is not null;
 
     /// <inheritdoc/>
     /// <remarks>What is wrong with a row stands at the row.</remarks>
-    public override string? Problem => Refusal is { } refusal && Value == _refused ? refusal : null;
+    public override string? Problem => null;
+
+    /// <inheritdoc/>
+    private protected override string? Written => Value;
+
+    // Whether somebody has added, moved or removed a row, or has finished one.
+    [Bindable]
+    private partial bool IsWritten { get; set; }
+
+    // The default, as long as nobody has written in its rows.
+    private bool IsReset => ResetValue is { } value && value == Value;
 
     [Bindable]
-    private partial string? Refusal { get; set; }
-
-    [Bindable]
-    private partial bool IsReset { get; set; }
+    private partial string? ResetValue { get; set; }
 
     /// <summary>Adds an empty row at the end.</summary>
     /// <returns>The row.</returns>
@@ -78,8 +82,8 @@ public sealed partial class ListSetting : Setting
     /// <summary>Has to be called when somebody has written in a row.</summary>
     public void AfterEdit()
     {
-        IsReset = false;
-        IsConflict &= IsChanged;
+        IsWritten = Value != Saved || Sent is not null;
+        HasConflict &= IsChanged;
         Group.Commit();
     }
 
@@ -89,7 +93,7 @@ public sealed partial class ListSetting : Setting
         if (CanReset)
         {
             Fill(Node.Default!);
-            IsReset = true;
+            ResetValue = Value;
             Group.Commit();
         }
     }
@@ -97,10 +101,7 @@ public sealed partial class ListSetting : Setting
     /// <inheritdoc/>
     public override void Discard()
     {
-        Refusal = null;
-        IsReset = false;
-        IsConflict = false;
-        _sent = null;
+        Settle();
         Fill(Saved);
     }
 
@@ -108,73 +109,58 @@ public sealed partial class ListSetting : Setting
     public override IEnumerable<Setting> GetAll() => [this, .. Items];
 
     /// <inheritdoc/>
+    internal override bool IsChangedElsewhere(StateValues values) => GetValue(values) is var value && value.Value != Saved && !Group.IsSent(value);
+
+    /// <inheritdoc/>
     internal override void Apply(StateValues values)
     {
-        var value = values.Get(this);
-        var saved = value.Value == SettingJson.Null ? "[]" : value.Value;
+        var isOther = IsChangedElsewhere(values);
         var wasChanged = IsChanged;
-        var isMine = Value == saved;
-        Origin = value.Origin;
-        if (IsReset && Origin != SettingOrigin.Here)
+        var value = GetValue(values);
+        (Origin, Saved) = (value.Origin, value.Value);
+        if (!wasChanged || (IsReset ? Origin != SettingOrigin.Here : !IsChanged))
         {
-            // What counts without a change here can be another value than the default.
-            Discard();
-            wasChanged = false;
-        }
+            Settle();
+            if (Value != Saved)
+            {
+                Fill(Saved);
+                return;
+            }
 
-        if (isMine)
-        {
             // The rows stay, so that nobody loses the one in which they write. Only their spelling is the usual one now.
-            if (!IsReset || Origin != SettingOrigin.Here)
+            foreach (var item in Items)
             {
-                foreach (var item in Items)
+                if (!item.IsMissing)
                 {
-                    if (!item.IsMissing)
-                    {
-                        item.Apply(item.Normalized ?? item.Value);
-                    }
+                    item.Apply(item.Normalized ?? item.Value);
                 }
-
-                (IsReset, IsConflict, Refusal) = (false, false, null);
             }
         }
-        else if (saved != Saved)
+        else if (isOther)
         {
-            if (!wasChanged)
-            {
-                Fill(saved);
-            }
-            else if (saved != _sent && !_isExpecting)
-            {
-                IsConflict = true;
-            }
-        }
-
-        if (saved != Saved)
-        {
-            (_sent, _isExpecting) = (null, false);
-            Saved = saved;
+            HasConflict = true;
         }
     }
 
     /// <inheritdoc/>
     internal override void Collect(SaveBuilder builder)
     {
-        if (IsChanged && !Items.Any(static item => !item.IsMissing && item.Problem is not null))
+        if (IsChanged && !Items.Any(static item => item.Problem is not null) && !(builder.SkipsRefused && IsRefused))
         {
-            _sent = Value;
             builder.Add(IsReset ? new SettingEdit(Path, SettingEditKind.Reset) : new SettingEdit(Path, SettingEditKind.Set, Value),
                 Origin == SettingOrigin.Here ? new SettingEdit(Path, SettingEditKind.Set, Saved) : new SettingEdit(Path, SettingEditKind.Reset));
         }
     }
 
-    /// <inheritdoc/>
-    internal override void Expect(bool isExpected) => _isExpecting = isExpected;
+    private SettingValue GetValue(StateValues values) => values.Get(this) is var value && value.Value == SettingJson.Null ? value with { Value = "[]" } : value;
 
-    /// <inheritdoc/>
-    internal override void Refuse(string text) => (_refused, Refusal) = (Value, text);
+    private void Settle()
+    {
+        ForgetRefusal();
+        (ResetValue, IsWritten, HasConflict) = (null, false, false);
+    }
 
-    private ValueSetting Create(string json) => new(Group, Node.Element! with { MinLength = Math.Max(1, Node.Element.MinLength ?? 1) }, Path, json);
+    private ValueSetting Create(string json) => new(Group, Node.Element! with { MinLength = Math.Max(1, Node.Element.MinLength ?? 1) }, Path, json, isRow: true);
 
     private void Fill(string json)
     {
