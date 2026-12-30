@@ -202,6 +202,15 @@ public sealed class SemanticUpdates
 
     private void TellAll(Reader reader)
     {
+        // A window can have closed since the reader has missed something.
+        foreach (var known in reader.Windows)
+        {
+            if (!_windows.Exists(window => window.Window.Number == known.Target.Number))
+            {
+                reader.Tell(SemanticUpdate.CreateClosed(known));
+            }
+        }
+
         foreach (var window in _windows.ToArray())
         {
             reader.Tell(window.CreateWhole());
@@ -249,16 +258,34 @@ public sealed class SemanticUpdates
 
     private sealed class Reader(SemanticUpdates updates, Action<SemanticUpdate> tell) : IDisposable
     {
+        // What the reader was told of, and not that it has closed.
+        private readonly Dictionary<int, SnapshotWindow> _windows = [];
         private bool _hasStopped;
+
+        /// <summary>Gets the windows that the reader knows.</summary>
+        public SnapshotWindow[] Windows => [.. _windows.Values];
 
         /// <summary>Gets or sets whether it has missed an update.</summary>
         public bool HasFailed { get; set; }
 
         public void Tell(SemanticUpdate update)
         {
-            if (!_hasStopped)
+            if (_hasStopped)
             {
-                tell(update);
+                return;
+            }
+
+            // When the reader fails, it still can have taken a part of a tree, and it has to hear again that a window has closed.
+            var number = update.Window.Target.Number;
+            if (!update.IsClosed)
+            {
+                _windows[number] = update.Window;
+            }
+
+            tell(update);
+            if (update.IsClosed)
+            {
+                _windows.Remove(number);
             }
         }
 

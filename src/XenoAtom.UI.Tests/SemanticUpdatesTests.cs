@@ -193,6 +193,46 @@ public sealed class SemanticUpdatesTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AReaderThatFails_StillHearsOfAClosedWindow(bool closesInTheSameTurn)
+    {
+        var name = new State<string>("a");
+        using var app = new TestApplication(() => new Window("Test") { Content = new Button("Go").Name(() => name.Value) });
+        app.Application.Failed += static _ => { };
+        var second = new Window("Second");
+        app.Application.Show(second);
+        app.Turn();
+        var updates = new List<SemanticUpdate>();
+        var fails = false;
+        using var listening = app.Inspector.Semantics.Listen(update =>
+        {
+            if (fails)
+            {
+                throw new InvalidOperationException("The reader has failed.");
+            }
+
+            updates.Add(update);
+        });
+        var number = app.Inspector.GetNode(second).Number;
+        fails = true;
+        name.Value = "b";
+        if (closesInTheSameTurn)
+        {
+            second.Close();
+        }
+
+        app.Turn();
+        fails = false;
+        second.Close();
+        name.Value = "c";
+        app.Turn();
+        Assert.AreEqual(1, updates.Count(update => update.IsClosed && update.Window.Target.Number == number));
+        Assert.IsTrue(updates[^1].IsWhole);
+        Assert.AreEqual("c", Apply([updates[^1]]).ToSnapshot().Nodes.Single(static node => node.Role == Role.Button).Name);
+    }
+
+    [TestMethod]
     public void AReader_CanStopAndStartOthersAndChangeTheApp()
     {
         var name = new State<string>("a");

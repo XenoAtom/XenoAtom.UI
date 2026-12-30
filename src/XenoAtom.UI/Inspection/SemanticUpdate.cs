@@ -40,4 +40,8 @@ public sealed class SemanticUpdate
 
     /// <summary>Gets the nodes that are gone. What was in one of them is here too.</summary>
     public ImmutableArray<NodeRef> Removed { get; internal init; } = [];
+
+    /// <summary>Creates the last update of a window.</summary>
+    /// <param name="window">The window as the reader knows it.</param>
+    internal static SemanticUpdate CreateClosed(in SnapshotWindow window) => new(window with { Focus = default, IsActive = false }) { IsClosed = true };
 }

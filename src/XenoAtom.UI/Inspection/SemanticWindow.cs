@@ -108,7 +108,7 @@ internal sealed class SemanticWindow(SemanticUpdates updates, Window window)
         return new SemanticUpdate(_state) { IsWhole = true, Nodes = nodes.MoveToImmutable(), Children = GetChildren(_tree) };
     }
 
-    public SemanticUpdate CreateClosed() => new(_state with { Focus = default, IsActive = false }) { IsClosed = true };
+    public SemanticUpdate CreateClosed() => SemanticUpdate.CreateClosed(_state);
 
     private bool HasOtherLayers()
     {
