@@ -81,8 +81,8 @@ internal static class InspectorChecks
             Click(run, window, Role.RadioButton, "Tree");
             await run.UntilFirstDrawn(() => HasNode(window, Role.TreeItem, "TextBox"));
 
-            // The app ends, and what it was stays.
-            await Task.Run(() => app.Find(Role.Button, "Leave").Click());
+            // The app ends, and what it was stays. Its button needs no pointer, because the inspector can cover the window.
+            await Task.Run(() => app.Find(Role.Button, "Leave").Press());
             await run.Until(() => session.Link == LinkState.Ended && HasNode(window, Role.Button, "Connect again"));
             CheckRun.IsTrue(HasNode(window, Role.TreeItem, "TextBox"));
             await run.ShowsItsScene(window);

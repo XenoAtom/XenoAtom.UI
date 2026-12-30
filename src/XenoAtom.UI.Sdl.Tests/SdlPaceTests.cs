@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Sdl.Tests;
 /// <summary>When a window of SDL gets its next frame after one that had to wait for an image.</summary>
 [TestClass]
 [DoNotParallelize]
-public sealed class SdlPaceTests
+public sealed partial class SdlPaceTests
 {
     [TestMethod]
     [Timeout(30_000)]
@@ -61,6 +61,11 @@ public sealed class SdlPaceTests
 
         public SdlFrameTests.ManualTime Time { get; } = new();
 
+        public SdlWindow Window => (SdlWindow)_window;
+
+        /// <summary>Gets what the window has told last.</summary>
+        public WindowState State { get; private set; }
+
         public ApplicationInfo Application { get; } = new();
 
         public TimeProvider TimeProvider => Time;
@@ -69,6 +74,14 @@ public sealed class SdlPaceTests
         {
             _surface.Next = (result, isNew);
             Assert.AreEqual(result, _window.Present(new WindowFrame { Picture = new PictureRecorder(), Metrics = _window.Metrics!.Value }));
+        }
+
+        /// <summary>Gives a frame that the driver does not take.</summary>
+        public void Fail()
+        {
+            _surface.Fails = true;
+            Assert.ThrowsExactly<InvalidOperationException>(() => _window.Present(new WindowFrame { Picture = new PictureRecorder(), Metrics = _window.Metrics!.Value }));
+            _surface.Fails = false;
         }
 
         /// <summary>Asks for a frame again and again, and counts how often it is time for one.</summary>
@@ -104,9 +117,7 @@ public sealed class SdlPaceTests
 
         public void FrameDue(in FrameTiming timing) => _frames++;
 
-        public void StateChanged(WindowState state)
-        {
-        }
+        public void StateChanged(WindowState state) => State = state;
 
         public void Stopping()
         {
@@ -162,6 +173,8 @@ public sealed class SdlPaceTests
 
         public (PresentResult Result, bool IsNew) Next { get; set; }
 
+        public bool Fails { get; set; }
+
         public override long FrameCount => _frameCount;
 
         public override TimeSpan LastWait => TimeSpan.Zero;
@@ -172,6 +185,11 @@ public sealed class SdlPaceTests
 
         public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
         {
+            if (Fails)
+            {
+                throw new InvalidOperationException("The driver has failed.");
+            }
+
             _frameCount += Next is { Result: PresentResult.Shown, IsNew: true } ? 1 : 0;
             return Next.Result;
         }
