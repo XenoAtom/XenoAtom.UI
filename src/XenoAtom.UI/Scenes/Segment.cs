@@ -30,6 +30,9 @@ internal sealed class Segment(SegmentPool pool)
 
     public void AddUse() => _uses++;
 
+    /// <summary>Gets whether another segment has the same picture and the same places.</summary>
+    public bool HasSameContent(Segment other) => Areas.AsSpan().SequenceEqual(other.Areas.AsSpan()) && Recorder.HasSameContent(other.Recorder);
+
     /// <summary>Copies the content of another segment into this empty one.</summary>
     public void CopyFrom(Segment other)
     {

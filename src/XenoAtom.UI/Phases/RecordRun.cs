@@ -542,6 +542,14 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             window.Motions.LookAt(root);
         }
 
+        foreach (ref readonly var item in _items.AsSpan())
+        {
+            if (item.Segment is { } segment)
+            {
+                window.Segments.AddLast(segment);
+            }
+        }
+
         ReleaseSegments();
         window.InvalidateScene();
         if (ReferenceEquals(root, window))
@@ -558,6 +566,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         finally
         {
             _open = null;
+            window.Segments.EndGroup();
             ReleaseLooks(ref _oldLooks);
         }
 
@@ -623,7 +632,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
         // It is the last item: every other one closes it before.
         ref var item = ref _items.UnsafeGetRefAt(_items.Count - 1);
-        item = item with { Segment = window.Segments.Fit(_open) };
+        item = item with { Segment = window.Segments.Share(_open) };
         _open = null;
     }
 
