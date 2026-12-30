@@ -150,7 +150,7 @@ public sealed class OverlayTests
         app.PressKey(Key.F11);
         Assert.AreEqual(OverlayContent.Statistics, ((StatisticsOverlay)app.Window.Overlay!).Content);
         app.PressKey(Key.F12);
-        Assert.AreEqual(OverlayContent.StatisticsAndVisual, ((StatisticsOverlay)app.Window.Overlay!).Content);
+        Assert.AreEqual(OverlayContent.Statistics | OverlayContent.Visual, ((StatisticsOverlay)app.Window.Overlay!).Content);
         app.PressKey(Key.F12);
         Assert.IsFalse(app.Inspector.IsOverlayShown(app.Window));
         app.Inspector.OverlayKey = null;
@@ -164,7 +164,7 @@ public sealed class OverlayTests
         var text = new TextBlock("a text") { Margin = new InsetsF64(4) };
         var panel = new VStack(text, new Button("Go").Id("go")).Padding(16);
         using var app = Create(panel);
-        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Statistics | OverlayContent.Visual);
         app.Turn();
         var without = Screen(app);
         var overlay = app.Window.Overlay!;
@@ -189,7 +189,7 @@ public sealed class OverlayTests
         var last = (overlay.Version, app.FrameCount);
         app.Advance(TimeSpan.FromMinutes(1));
         Assert.AreEqual(last, (overlay.Version, app.FrameCount));
-        Assert.ThrowsExactly<ArgumentException>(() => app.Inspector.ShowOverlay(app.Window, (OverlayContent)7));
+        Assert.ThrowsExactly<ArgumentException>(() => app.Inspector.ShowOverlay(app.Window, (OverlayContent)8));
     }
 
     [TestMethod]
@@ -214,7 +214,7 @@ public sealed class OverlayTests
     {
         var probe = new Probe(5, 5);
         using var app = new TestApplication(() => new Window("Test") { Width = width, Height = height, Content = probe });
-        app.Inspector.ShowOverlay(app.Window, OverlayContent.StatisticsAndVisual);
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Statistics | OverlayContent.Visual);
         for (var i = 0; i < 5; i++)
         {
             app.MovePointer(new PointF64(i, i));

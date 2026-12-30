@@ -1,0 +1,15 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Inspection;
+
+/// <summary>What the window thread does for a frame.</summary>
+public enum FrameStep
+{
+    /// <summary>It moves what moves by itself, and puts the pictures of the scene together.</summary>
+    Draw,
+
+    /// <summary>The window system draws the frame and shows it. When it waits for the display or for the GPU, this counts too.</summary>
+    Present,
+}

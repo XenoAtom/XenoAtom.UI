@@ -4,12 +4,19 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>What <see cref="AppInspector.ShowOverlay(Window, OverlayContent)"/> shows.</summary>
+/// <summary>What <see cref="AppInspector.ShowOverlay(Window, OverlayContent)"/> shows. Several can be shown together.</summary>
+[Flags]
 public enum OverlayContent
 {
     /// <summary>The statistics of the window.</summary>
-    Statistics,
+    Statistics = 1,
 
-    /// <summary>The statistics, and the visual under the pointer: its type, id and number, its place and size, its margin and padding.</summary>
-    StatisticsAndVisual,
+    /// <summary>The visual under the pointer: its type, id and number, its place and size, its margin and padding, and what it reads.</summary>
+    Visual = 2,
+
+    /// <summary>
+    /// A frame around each group that was recorded since the app was last at rest, with how many times. The frame has a strong color when the group was
+    /// recorded since the last picture. So work that nobody needs is seen without a number.
+    /// </summary>
+    Redraws = 4,
 }
