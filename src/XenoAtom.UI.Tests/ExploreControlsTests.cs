@@ -129,7 +129,7 @@ public sealed class ExploreControlsTests
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
-                new HStack(
+                new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
                     new Button("Clear the log").Click(lines.Clear),
                     new LogView(lines) { Name = "Lines", SearchText = "1", Width = 220, Height = 100 }.Wrapping(() => count.Value % 2 == 0 ? TextWrapping.NoWrap : TextWrapping.Wrap).Filter(() =>

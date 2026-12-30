@@ -148,7 +148,7 @@ internal static class DataPages
                 new("New lines", "Who reads older lines stays there. The bar says how many are new, and goes to the end.", static () =>
                 {
                     var log = CreateLog();
-                    (log.Width, log.Height, log.IsFollowing) = (400, 160, false);
+                    (log.MaxWidth, log.Height, log.HorizontalAlignment, log.IsFollowing) = (400, 160, HorizontalAlignment.Stretch, false);
                     return log;
                 }),
                 new("The colors of a program", "It can write colors and bold letters as in a terminal. All other sequences do nothing.", static () =>
@@ -158,7 +158,7 @@ internal static class DataPages
                     log.Add("\e[32m+ Add the log\e[0m");
                     log.Add("\e[31m- Remove the old one\e[0m");
                     log.Add("\e[30;42m PASS \e[0m 121 tests \e[2min 1.4 s\e[0m");
-                    return new LogView(log) { Name = "Output", ShowsTime = false, Width = 400, Height = 100 };
+                    return new LogView(log) { Name = "Output", ShowsTime = false, MaxWidth = 400, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 100 };
                 }),
             ],
             Sample = ("LogSample.cs", LogSample.Create),

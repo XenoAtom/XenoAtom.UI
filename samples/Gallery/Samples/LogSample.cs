@@ -30,14 +30,14 @@ internal static class LogSample
             });
 
         return new VStack(
-            new HStack(
+            new WrapStack(
                 new TextBox { Name = "Find", Width = 120 }.Text(term),
                 new Button("Next").IsEnabled(() => term.Value.Length > 0).Click(() => view.FindNext()),
-                new SegmentedControl<LogSeverity>(LogSeverity.Debug, static severity => new TextBlock(severity == LogSeverity.Debug ? "All" : $"{severity}s"), LogSeverity.Debug, LogSeverity.Warning, LogSeverity.Error) { Name = "Show" }.Value(least)) { Spacing = 8 },
+                new SegmentedControl<LogSeverity>(LogSeverity.Debug, static severity => new TextBlock(severity == LogSeverity.Debug ? "All" : $"{severity}s"), LogSeverity.Debug, LogSeverity.Warning, LogSeverity.Error) { Name = "Show" }.Value(least)) { Spacing = 8, LineSpacing = 8 },
             new Plate(view),
             new HStack(
                 new Button("Build again").Click(() => AddLines(1000)),
-                new Button("Clear").Click(log.Clear)) { Spacing = 8 }) { Spacing = 8, Width = 400 };
+                new Button("Clear").Click(log.Clear)) { Spacing = 8 }) { Spacing = 8, MaxWidth = 400, HorizontalAlignment = HorizontalAlignment.Stretch };
 
         // A real app does this in the thread that reads the output of the compiler.
         void AddLines(int lines)
