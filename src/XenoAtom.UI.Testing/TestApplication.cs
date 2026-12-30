@@ -105,7 +105,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Func<Window> createWindow = () => window = create();
         _threads = options.Threads;
         _runner = _threads == TestThreads.Two ? new TwoThreadRunner(_platform, info, createWindow) : new OneThreadRunner(_platform, info, createWindow);
-        _clock.TimerIsDue = _runner.Wake;
+        _clock.TimerSet = due =>
+        {
+            if (due == TimeSpan.Zero)
+            {
+                // Nobody would look after it.
+                _runner.Wake();
+            }
+        };
         _turn = _runner.Turn;
         Window = window!;
         try
