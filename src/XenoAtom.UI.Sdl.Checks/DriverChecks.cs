@@ -133,12 +133,21 @@ internal static class DriverChecks
             gpu.Fails = true;
             text.Value = "with the CPU, after the driver has failed";
             await run.Until(() => run.Platform.Graphics is { IsCpu: true, FallbackReason: not null });
-            await run.ShowsItsScene(window);
+            await ShowsItsScene("cpu");
 
             // The other size makes new pixels.
-            run.User.Resize(window, new SizeF64(380, 200));
+            window.Resize(new SizeF64(380, 200));
             await run.Until(() => window.Size == new SizeF64(380, 200));
-            await run.ShowsItsScene(window);
+            await ShowsItsScene("cpu-size");
+
+            async Task ShowsItsScene(string what)
+            {
+                await run.ShowsItsScene(window);
+                if (run.Platform.Driver == "wayland")
+                {
+                    await PixelChecks.IsOnTheScreen(run, window, window, what);
+                }
+            }
         });
     }
 

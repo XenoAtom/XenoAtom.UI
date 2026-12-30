@@ -28,7 +28,7 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
         {
             // SDL has no pixels of its own there, and shows ours with OpenGL, which can be missing.
             _wayland ??= new WaylandMemory(SdlWindow.GetPointer(window, SDL.Props.WindowWaylandDisplayPointer));
-            return new Surface(this, new WaylandMemory.Window(_wayland, SdlWindow.GetPointer(window, SDL.Props.WindowWaylandSurfacePointer), isTransparent));
+            return Create(new WaylandMemory.Window(_wayland, SdlWindow.GetPointer(window, SDL.Props.WindowWaylandSurfacePointer), isTransparent));
         }
 
         if (driver == "x11")
@@ -39,8 +39,11 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
         }
 
         // With X11, SDL tells the format without an alpha also for a window that has one. The platform has checked that.
-        return new Surface(this, new SdlPixels(window, isTransparent, tellsAlpha: driver != "x11"));
+        return Create(new SdlPixels(window, isTransparent, tellsAlpha: driver != "x11"));
     }
+
+    /// <summary>Creates what shows frames in the pixels of a window.</summary>
+    internal WindowSurface Create(WindowPixels pixels) => new Surface(this, pixels);
 
     public override void Dispose()
     {
@@ -89,7 +92,9 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             }
 
             var target = new BitmapSpan(image.Size, image.Format, image.IsTransparent ? BitmapAlpha.PremultipliedEncoded : BitmapAlpha.Opaque, new Span<byte>((void*)image.Pixels, checked(image.Stride * image.Size.Height)), image.Stride);
-            var result = surfaces._renderer.Render(target, frame.Picture, options with { Area = _history.GetArea(image.Size, image.Age) });
+
+            // The renderer has to draw what the history has compared, also when another thread gives an image slot something else meanwhile.
+            var result = surfaces._renderer.Render(target, frame.Picture, options with { Area = _history.GetArea(image.Size, image.Age), History = _history });
             var changes = _history.GetArea(image.Size, age: 1);
             _meter?.Take(changes);
             pixels.Show(changes);

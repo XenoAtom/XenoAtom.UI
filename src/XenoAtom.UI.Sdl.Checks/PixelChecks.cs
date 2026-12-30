@@ -116,7 +116,7 @@ internal static class PixelChecks
     /// Finds a window or a part of it on the screen, without its corners, which can be round. Only the compositor knows where it is. It also needs some time for
     /// a frame.
     /// </summary>
-    private static async Task<(Bitmap Screen, int Left, int Top)> IsOnTheScreen(CheckRun run, Window window, Visual target, string what)
+    internal static async Task<(Bitmap Screen, int Left, int Top)> IsOnTheScreen(CheckRun run, Window window, Visual target, string what)
     {
         var start = Stopwatch.GetTimestamp();
         while (true)
