@@ -136,14 +136,12 @@ On Wayland, the pixels of the CPU go to the compositor in memory that both share
 
 `Desktop.Vulkan` needs a driver for Vulkan 1.3. Windows and Linux have it with the driver of the GPU.
 
-macOS has no Vulkan. For development, install the [Vulkan SDK](https://vulkan.lunarg.com/) and load its environment in the shell that starts the app. Use the version you installed.
+macOS has no Vulkan, so the packages bring MoltenVK, which draws with Metal. You and your users have nothing to install. For another driver or the validation layers, install the [Vulkan SDK](https://vulkan.lunarg.com/) and load its environment in the shell that starts the app. Use the version you installed.
 
 ```sh
 source ~/VulkanSDK/1.4.370.0/setup-env.sh
 dotnet run
 ```
-
-Your users need no SDK: [the app has a driver inside](shipping.md#macos).
 
 Without a driver, `Application.Run` throws a `PlatformNotSupportedException`. `Desktop.Software` needs none, and `Desktop.Default` goes on without one.
 
