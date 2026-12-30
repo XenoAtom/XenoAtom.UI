@@ -132,6 +132,7 @@ public abstract partial class ItemsView : Control, IItemList
         Sync();
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)ItemCount, nameof(index));
         _rows.GoTo(index, motion);
+        OnWentTo(index);
     }
 
     /// <summary>For a renderer: measures the rows.</summary>
@@ -157,6 +158,9 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Takes the changes of the items. A run that calls this runs again after the next one.</summary>
     internal abstract void SyncItems();
+
+    /// <summary>Takes the changes of the items, at the start of a frame in which the rows are found again.</summary>
+    internal virtual void UpdateItems() => SyncItems();
 
     /// <summary>Makes a row for an item, with a visual in it.</summary>
     internal abstract ItemRow CreateRow(int index);
@@ -194,6 +198,11 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Called when another item is the current one.</summary>
     private protected abstract void OnCurrentChanged();
+
+    /// <summary>Called when a person or a program wants to see an item, also when it can be seen already.</summary>
+    private protected virtual void OnWentTo(int index)
+    {
+    }
 
     /// <summary>Called when a selection with Shift begins at another item.</summary>
     private protected abstract void OnRangeStarted();
@@ -534,7 +543,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
-    private KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+    private protected KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
     private void Sync()
@@ -673,6 +682,7 @@ public abstract partial class ItemsView : Control, IItemList
         if (index >= 0 && motion is { } way)
         {
             _rows.GoTo(index, way);
+            OnWentTo(index);
         }
     }
 }
