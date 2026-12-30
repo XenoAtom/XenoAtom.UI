@@ -190,6 +190,9 @@ public sealed class ChangeLog
         // What the text of each label was made from. When the next text comes, its runs have read something else.
         private readonly ConditionalWeakTable<Visual, (OwnerName Owner, string Name)[]> _labels = [];
 
+        // The same for a property whose source has gone. It still has the last value of it, until somebody writes another one.
+        private readonly ConditionalWeakTable<object, Dictionary<string, (OwnerName Owner, string Name)[]>> _left = [];
+
         // The runs that were woken in this turn, and the last entry of each.
         private readonly Dictionary<Run, long> _runs = [];
         private long _last;
@@ -209,6 +212,7 @@ public sealed class ChangeLog
         // The write that is told now.
         private object? _old;
         private (OwnerName Owner, string Name)[] _behindOld = [];
+        private bool _hadSource;
         private bool _hasOld;
         private long _write;
         private bool _isWriteKept;
@@ -235,7 +239,8 @@ public sealed class ChangeLog
 
             void FindLabels(Visual visual)
             {
-                if (visual is TextBlock label)
+                // One that waits for the layout shows a text from before, and nobody knows what this one was made from.
+                if (visual is TextBlock label && !label.GetRuns().Any(static run => run.IsInvalid))
                 {
                     _labels.Add(label, GetBehind(new Binding<ShownText>(label, label.Bind.Layout.Accessor)));
                 }
@@ -320,7 +325,7 @@ public sealed class ChangeLog
                 _entries[index].Visuals = visuals;
             }
 
-            if (run is RecordRun group && _secrets.Add(group))
+            if (run is RecordRun group && _secrets.AddGroup(group.Root))
             {
                 HideSecrets();
             }
@@ -336,9 +341,16 @@ public sealed class ChangeLog
             _hasScene = true;
         }
 
-        public void OnWriting(Binding value)
+        public void OnWriting(Binding value, Run? writer)
         {
+            // The app can have read a secret since the last frame, which follows this value only now.
+            if (writer is null && SecretValues.CanTell(value) && _secrets.AddKnown())
+            {
+                HideSecrets();
+            }
+
             _hasOld = ReactiveInspector.TryGetValue(value, out _old);
+            _hadSource = !ReactiveInspector.GetOrigin(value).Source.IsEmpty;
 
             // The write can be another source for a property, and then nobody knows any more what it has followed.
             if (_old is not ShownText)
@@ -362,6 +374,15 @@ public sealed class ChangeLog
 
             DropWrite();
             var hasNew = ReactiveInspector.TryGetValue(value, out var now);
+            if (_hadSource && behindOld.Length > 0 && ReactiveInspector.GetOrigin(value).Source.IsEmpty)
+            {
+                _left.GetValue(value.Owner, static _ => [])[value.Accessor.Name] = behindOld;
+            }
+            else if (_left.TryGetValue(value.Owner, out var left))
+            {
+                left.Remove(value.Accessor.Name);
+            }
+
             var behind = GetBehind(value);
             if (now is ShownText)
             {
@@ -429,7 +450,6 @@ public sealed class ChangeLog
             if (visual is not null)
             {
                 SetTarget(ref entry, visual);
-                entry.Window = visual.Window?.Number ?? 0;
                 _runs[run] = entry.Number;
             }
             else
@@ -444,7 +464,7 @@ public sealed class ChangeLog
             DropWrite();
             _secrets.Find(application);
             HideSecrets();
-            var first = Math.Max(after, _last - Capacity) + 1;
+            var first = Math.Max(Math.Max(after, 0), _last - Capacity) + 1;
             if (first > _last)
             {
                 return [];
@@ -519,6 +539,7 @@ public sealed class ChangeLog
         private static void SetTarget(ref Entry entry, Visual visual)
         {
             entry.Target = visual.Window is null ? default : visual.GetNodeRef();
+            entry.Window = visual.Window?.Number ?? 0;
             entry.Subject = SnapshotBuilder.GetTypeName(visual);
             entry.Id = visual.Id;
         }
@@ -553,30 +574,29 @@ public sealed class ChangeLog
         /// <summary>Gets the values that can be in another one, with a value of the app itself. They can turn out to be secrets later.</summary>
         private (OwnerName Owner, string Name)[] GetBehind(Binding value)
         {
-            if (value.Owner is Visual && value.Accessor.Name != nameof(TextBlock.Layout) && ReactiveInspector.GetOrigin(value).Source.IsEmpty && !SecretValues.IsText(value))
+            if (value.Owner is Visual && value.Accessor.Name != nameof(TextBlock.Layout) && ReactiveInspector.GetOrigin(value).Source.IsEmpty && !SecretValues.CanTell(value))
             {
                 // Most writes are of this kind: a place, a size, or the pointer over a control.
                 return [];
             }
 
             var behind = SecretValues.GetBehind(value);
-            if (value.Owner is not Visual || SecretValues.IsText(value))
+            if (SecretValues.CanTell(value))
             {
                 behind.Add(value);
             }
 
-            if (behind.Count == 0)
+            var names = new List<(OwnerName, string)>(behind.Count);
+            foreach (var one in behind)
             {
-                return [];
+                names.Add((GetName(one), one.Accessor.Name));
+                if (_left.TryGetValue(one.Owner, out var left) && left.TryGetValue(one.Accessor.Name, out var before))
+                {
+                    names.AddRange(before);
+                }
             }
 
-            var names = new (OwnerName, string)[behind.Count];
-            for (var i = 0; i < names.Length; i++)
-            {
-                names[i] = (GetName(behind[i]), behind[i].Accessor.Name);
-            }
-
-            return names;
+            return [.. names];
         }
 
         private bool IsAnySecret((OwnerName Owner, string Name)[] values)
@@ -684,7 +704,7 @@ public sealed class ChangeLog
     {
         public Recorder Recorder { get; set; } = null!;
 
-        protected override void OnWriting(Binding value, Run? writer) => Recorder.OnWriting(value);
+        protected override void OnWriting(Binding value, Run? writer) => Recorder.OnWriting(value, writer);
 
         protected override void OnWritten(Binding value, Run? writer) => Recorder.OnWritten(value, writer);
 

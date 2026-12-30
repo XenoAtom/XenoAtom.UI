@@ -273,6 +273,237 @@ public sealed partial class ChangeLogSecretEdgeTests
     }
 
     [TestMethod]
+    public void AFunctionThatGoesBackBeforeTheNextFrame_IsFollowed()
+    {
+        var (first, second, isSecond) = (new State<string?>("hunter1"), new State<string?>("hunter2"), new State<bool>(false));
+        var field = new SecretField();
+        field.Bind.Text.BindTo(new Computed<string?>(() => isSecond.Value ? second.Value : first.Value));
+        using var app = Create(field);
+        using var listening = app.Inspector.Changes.Listen();
+        app.Run(() =>
+        {
+            isSecond.Value = true;
+            Assert.AreEqual("hunter2", field.Text);
+            second.Value = "hunter3";
+            Assert.AreEqual("hunter3", field.Text);
+            second.Value = "hunter4";
+            isSecond.Value = false;
+            Assert.AreEqual("hunter1", field.Text);
+        });
+        AssertHidden(app);
+    }
+
+    [TestMethod]
+    public void ALabelThatIsOldWhenTheLogStarts_IsNotTold()
+    {
+        var (text, isPublic) = (new State<string?>("hunter1"), new State<bool>(false));
+        var (field, label) = (new SecretField(), new TextBlock());
+        field.Bind.Text.BindTo(text);
+        label.Bind.Text.BindTo(new Computed<string?>(() => isPublic.Value ? "public" : text.Value));
+        using var app = Create(field, label);
+        IDisposable? listening = null;
+        app.Run(() =>
+        {
+            // The label still shows what it had before.
+            isPublic.Value = true;
+            Assert.AreEqual("public", label.Text);
+            listening = app.Inspector.Changes.Listen();
+        });
+        AssertHidden(app);
+        Assert.Contains("public", app.Inspector.Changes.ToString());
+        listening!.Dispose();
+    }
+
+    [TestMethod]
+    public void TheTextOfALabelThatASecretDraws_IsOne()
+    {
+        var label = new TextBlock("hunter1");
+        var field = new SecretField { Drawn = () => label.Text };
+        using var app = Create(label, field);
+        using var listening = app.Inspector.Changes.Listen();
+        label.Text = "hunter2";
+        app.Turn();
+        AssertHidden(app);
+        AssertHidden(app, label);
+    }
+
+    [TestMethod]
+    public void WhatIsBesideASecret_IsNone()
+    {
+        var name = new State<string?>("Ann");
+        var (label, reader) = (new TextBlock(), new Pin { Code = 12 });
+        label.Bind.Text.BindTo(name);
+        var button = new Button("Go") { Cursor = CursorShape.Hand };
+        using var app = Create(new SecretField { Text = "hunter1" }, label, reader, button);
+        foreach (var visual in new Visual[] { label, reader, button })
+        {
+            var details = app.Inspector.GetDetails(app.Inspector.GetNode(visual))!;
+            Assert.AreEqual("", string.Join(", ", details.Properties.Where(static property => property.IsSecret).Select(static property => property.Name)), $"{visual}");
+        }
+
+        using var listening = app.Inspector.Changes.Listen();
+        name.Value = "Bob";
+        reader.Code = 13;
+        button.Cursor = CursorShape.Text;
+        app.Turn();
+        Assert.IsFalse(app.Inspector.Changes.GetEntries().Any(static entry => entry.IsSecret), app.Inspector.Changes.ToString());
+    }
+
+    [TestMethod]
+    public void ANumberFromWhichASecretIsMade_IsOne()
+    {
+        var pin = new Pin { Code = 739281 };
+        var field = new SecretField();
+        field.Bind.Text.BindTo(new Computed<string?>(() => $"{pin.Code}"));
+        using var app = Create(pin, field);
+        using var listening = app.Inspector.Changes.Listen();
+        pin.Code = 739282;
+        app.Turn();
+        Assert.DoesNotContain("7392", app.Inspector.Changes.ToString());
+        var property = app.Inspector.GetDetails(app.Inspector.GetNode(pin))!.Properties.Single(static property => property.Name == "Code");
+        Assert.AreEqual((true, null), (property.IsSecret, property.Value));
+    }
+
+    [TestMethod]
+    public void WhatAFunctionReadsForTheDetails_IsOne()
+    {
+        var (first, second, isSecond) = (new State<string?>("public"), new State<string?>("hunter1"), new State<bool>(false));
+        var shared = new Computed<string?>(() => isSecond.Value ? second.Value : first.Value);
+        var (field, label) = (new SecretField(), new TextBlock());
+        field.Bind.Text.BindTo(shared);
+        label.Bind.Text.BindTo(shared);
+        using var app = Create(field, label);
+        app.Run(() =>
+        {
+            isSecond.Value = true;
+            AssertHidden(app, label);
+        });
+    }
+
+    [TestMethod]
+    public void ASecretThatHasLeft_IsNotKept()
+    {
+        var panel = new VStack();
+        using var app = Create(panel);
+        app.ExpectCollected(Look(app, panel));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference Look(TestApplication app, VStack panel)
+        {
+            var field = new SecretField { Text = "hunter1" };
+            panel.Add(field);
+            app.Turn();
+            using (app.Inspector.Changes.Listen())
+            {
+                AssertHidden(app, field);
+            }
+
+            panel.Remove(field);
+            app.Turn();
+            return new WeakReference(field);
+        }
+    }
+
+    [TestMethod]
+    public void WhatOnlyTheMeaningReads_DoesNotWakeTheLayout()
+    {
+        var (name, count) = (new State<int>(0), 0);
+        var text = new State<string?>("hunter1");
+        var field = new SecretField { Described = () => name.Value, Placed = () => $"{count++}" };
+        field.Bind.Text.BindTo(text);
+        using var app = Create(field);
+        using (app.Inspector.Changes.Listen())
+        {
+            text.Value = "hunter22";
+            app.Turn();
+        }
+
+        count = 0;
+        name.Value++;
+        app.Turn();
+        Assert.AreEqual(0, count);
+    }
+
+    [TestMethod]
+    public void AVisualThatIsASecretForAWhile_WasOneInTheLog()
+    {
+        // Only its picture hears of it, so nothing measures it again.
+        var (text, version, isDrawn) = (new State<string?>("hunter1"), new State<int>(0), false);
+        var field = new SecretField { IsSecret = false, Drawn = () => isDrawn ? text.Value : null };
+        using var app = Create(field, new Reader { Drawn = () => $"{version.Value}" }, new TextBlock(() => $"{text.Value?.Length}"));
+        using var listening = app.Inspector.Changes.Listen();
+        field.IsSecret = isDrawn = true;
+        version.Value++;
+        app.Turn();
+        text.Value = "hunter2";
+        field.IsSecret = isDrawn = false;
+        app.Turn();
+        AssertHidden(app);
+    }
+
+    [TestMethod]
+    public void AFunctionThatAHiddenSecretFollows_IsFollowed()
+    {
+        var (first, second, isSecond) = (new State<string?>("hunter1"), new State<string?>("hunter2"), new State<bool>(false));
+        var shared = new Computed<string?>(() => isSecond.Value ? second.Value : first.Value);
+        var field = new SecretField { IsVisible = false };
+        field.Bind.Text.BindTo(shared);
+        using var app = Create(field, new TextBlock(() => $"{shared.Value?.Length}"));
+        using var listening = app.Inspector.Changes.Listen();
+        isSecond.Value = true;
+        app.Turn();
+        second.Value = "hunter3";
+        app.Turn();
+        isSecond.Value = false;
+        app.Turn();
+        AssertHidden(app);
+    }
+
+    [TestMethod]
+    public void ATextThatWasNothingWhenItWasFound_IsOne()
+    {
+        var label = new TextBlock();
+        var field = new SecretField { IsVisible = false };
+        field.Bind.Text.BindTo(label.Bind.Text);
+        using var app = Create(label, field);
+        using var listening = app.Inspector.Changes.Listen();
+        label.Text = "hunter2";
+        app.Turn();
+        label.Text = null;
+        app.Turn();
+        AssertHidden(app);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ATextThatStaysWhenItsSourceGoes_IsNotTold(bool isMeasuredMeanwhile)
+    {
+        var text = new State<string?>("hunter1");
+        var (field, label) = (new SecretField(), new TextBlock());
+        field.Bind.Text.BindTo(text);
+        label.Bind.Text.BindTo(text);
+        using var app = Create(field, label);
+        using var listening = app.Inspector.Changes.Listen();
+
+        // The label keeps the text as its own.
+        label.Bind.Text.Unbind();
+        app.Turn();
+        if (isMeasuredMeanwhile)
+        {
+            label.Kind = TextKind.Title;
+            app.Turn();
+        }
+
+        label.Text = "public";
+        app.Turn();
+        AssertHidden(app);
+        label.Text = "open";
+        app.Turn();
+        Assert.Contains("\"public\" → \"open\"", app.Inspector.Changes.ToString(), "After this it is a label as every other one.");
+    }
+
+    [TestMethod]
     public void TheLog_KeepsNoObjectInAValueAlive()
     {
         var tag = new State<Tag>(default);
@@ -334,12 +565,33 @@ public sealed partial class ChangeLogSecretEdgeTests
         protected internal override void OnKeyUp(ref KeyEvent e) => UpAction?.Invoke();
     }
 
+    private sealed class Reader : Visual
+    {
+        public Func<string?>? Drawn { get; init; }
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(10, 10));
+
+        protected override void OnRender(DrawContext context) => _ = Drawn?.Invoke();
+    }
+
+    private sealed partial class Pin : Visual
+    {
+        [Bindable]
+        public partial int Code { get; set; }
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(10, 10));
+    }
+
     private sealed partial class SecretField : Visual
     {
+        public Func<int>? Described { get; init; }
+
         [Bindable]
         public partial string? Text { get; set; }
 
         public Func<string?>? Drawn { get; init; }
+
+        public bool IsSecret { get; set; } = true;
 
         public Func<string?>? Placed { get; init; }
 
@@ -364,7 +616,8 @@ public sealed partial class ChangeLogSecretEdgeTests
                 throw new InvalidOperationException("Failed");
             }
 
-            (semantics.Role, semantics.IsSecret) = (Role.PasswordBox, true);
+            _ = Described?.Invoke();
+            (semantics.Role, semantics.IsSecret) = (Role.PasswordBox, IsSecret);
         }
     }
 }

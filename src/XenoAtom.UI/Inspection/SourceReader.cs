@@ -88,12 +88,15 @@ internal sealed class SourceReader(SecretValues secrets)
     private static bool IsWorthTelling(Binding read) => read.Owner switch
     {
         ReactiveValue value => !StyleScope.IsStyle(value),
-        Visual => read.Accessor.Name is not (nameof(Visual.Width) or nameof(Visual.Height) or nameof(Visual.MinWidth) or nameof(Visual.MinHeight)
-            or nameof(Visual.MaxWidth) or nameof(Visual.MaxHeight) or nameof(Visual.Margin) or nameof(Visual.HorizontalAlignment) or nameof(Visual.VerticalAlignment)
-            or nameof(Visual.Grow) or nameof(Visual.Shrink) or nameof(Visual.IsVisible) or nameof(Visual.Size) or nameof(Visual.Position)
-            or nameof(Visual.FlowDirection) or nameof(Visual.IsRightToLeft) or nameof(Visual.ClipToBounds) or "ChildrenVersion" or nameof(Window.Scale) or nameof(TextBlock.Layout)),
+        Visual => read.Accessor.Name != nameof(TextBlock.Layout) && !IsOfLayout(read.Accessor.Name),
         _ => true,
     };
+
+    /// <summary>Gets whether each visual has a property of this name, which the layout reads or writes.</summary>
+    public static bool IsOfLayout(string property) => property is nameof(Visual.Width) or nameof(Visual.Height) or nameof(Visual.MinWidth) or nameof(Visual.MinHeight)
+        or nameof(Visual.MaxWidth) or nameof(Visual.MaxHeight) or nameof(Visual.Margin) or nameof(Visual.HorizontalAlignment) or nameof(Visual.VerticalAlignment)
+        or nameof(Visual.Grow) or nameof(Visual.Shrink) or nameof(Visual.IsVisible) or nameof(Visual.Size) or nameof(Visual.Position)
+        or nameof(Visual.FlowDirection) or nameof(Visual.IsRightToLeft) or nameof(Visual.ClipToBounds) or "ChildrenVersion" or nameof(Window.Scale);
 
     private static string Quote(string text)
     {

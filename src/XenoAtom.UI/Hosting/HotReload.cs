@@ -79,11 +79,14 @@ internal static class HotReload
         var next = loop.FirstWindow;
         Go(static (application, old, next) => MoveOverlay(application, old, next));
         Go(static (_, old, next) => MoveFocus(old, next));
+
+        // The user can have scrolled a moment ago.
+        Go(static (_, old, _) => old.Motions.Main.Hear(old));
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
         if (next.HasToClose)
         {
-            application.Remove(next);
+            Go(static (application, _, next) => application.Remove(next));
         }
 
         return true;
@@ -167,7 +170,8 @@ internal static class HotReload
         {
             if (child.GetType() == old.GetType() && index-- == 0)
             {
-                return child;
+                // One with a name of its own is another one.
+                return child.Id is null || child.Id == old.Id ? child : null;
             }
         }
 

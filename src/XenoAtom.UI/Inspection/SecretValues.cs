@@ -4,9 +4,10 @@
 
 using System.Runtime.CompilerServices;
 using XenoAtom.Reactive.Inspection;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
-using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -16,14 +17,16 @@ namespace XenoAtom.UI.Inspection;
 /// </summary>
 /// <remarks>
 /// What a visual reads while it is drawn belongs to its group. Nobody knows which visual of the group it was, so all of it is a secret when one of them is.
+/// Only a property of another visual in the group, such as the text of a custom control, is none: most probably that visual has read it itself.
 /// </remarks>
 internal sealed class SecretValues
 {
     // The names of the properties that are secrets. Another one of the same object is none.
     private readonly ConditionalWeakTable<object, HashSet<string>> _owners = [];
 
-    // The secret visuals that were seen, to find them again in a group.
-    private readonly List<WeakReference<Visual>> _visuals = [];
+    // The secret visuals that were seen. What they follow can change without a run of them.
+    private readonly ConditionalWeakTable<Visual, object> _visuals = [];
+    private bool _hasVisuals;
 
     // What was visited on the way from one visual. The next time a function can have read something else.
     private readonly HashSet<Binding> _visited = [];
@@ -72,8 +75,10 @@ internal sealed class SecretValues
     }
 
     /// <summary>Looks at all secret visuals of an application.</summary>
-    public void Find(Application application)
+    /// <returns>Whether there was something new.</returns>
+    public bool Find(Application application)
     {
+        var isNew = false;
         foreach (var window in application.Windows)
         {
             Find(window);
@@ -83,11 +88,13 @@ internal sealed class SecretValues
             }
         }
 
+        return isNew;
+
         void Find(Visual visual)
         {
             if (SnapshotBuilder.IsSecret(visual))
             {
-                Add(visual);
+                isNew |= Add(visual);
             }
 
             foreach (var child in visual.UntrackedChildren)
@@ -101,43 +108,88 @@ internal sealed class SecretValues
     /// <returns>Whether there was something new.</returns>
     public bool Add(Visual visual)
     {
-        _visuals.RemoveAll(static known => !known.TryGetTarget(out _));
-        if (!_visuals.Exists(known => known.TryGetTarget(out var other) && ReferenceEquals(other, visual)))
-        {
-            _visuals.Add(new WeakReference<Visual>(visual));
-        }
+        _visuals.TryAdd(visual, visual.GetType());
+        _hasVisuals = true;
+        return Follow(visual);
+    }
 
-        _visited.Clear();
-        var isNew = visual.Group is { } group && AddReads(group);
-        foreach (var run in visual.GetRuns())
+    /// <summary>
+    /// Looks again at the secret visuals that were seen. A function can read another value since then, and no run of the visual hears of it before the next frame.
+    /// </summary>
+    /// <returns>Whether there was something new.</returns>
+    public bool AddKnown()
+    {
+        var isNew = false;
+        if (_hasVisuals)
         {
-            isNew |= AddReads(run);
-        }
-
-        var properties = new BindingReader();
-        visual.VisitProperties(properties);
-        foreach (var property in properties.Bindings)
-        {
-            isNew |= Add(property);
+            foreach (var (visual, _) in _visuals)
+            {
+                isNew |= visual.Window is not null && SnapshotBuilder.IsSecret(visual) && Follow(visual);
+            }
         }
 
         return isNew;
     }
 
-    /// <summary>Remembers what a group has read that was recorded now, when a secret visual is in it.</summary>
+    /// <summary>Looks at the secret visuals of a group that was recorded now.</summary>
+    /// <param name="root">The root of the group.</param>
     /// <returns>Whether there was something new.</returns>
-    public bool Add(RecordRun group)
+    public bool AddGroup(Visual root)
     {
-        foreach (var known in _visuals)
-        {
-            if (known.TryGetTarget(out var visual) && ReferenceEquals(visual.Group, group) && SnapshotBuilder.IsSecret(visual))
-            {
-                _visited.Clear();
-                return AddReads(group);
-            }
-        }
+        return AddAll(root, SnapshotBuilder.IsSecret(root));
 
-        return false;
+        bool AddAll(Visual visual, bool isSecret)
+        {
+            var isNew = isSecret && Add(visual);
+            foreach (var child in visual.UntrackedChildren)
+            {
+                if (!child.StartsGroup)
+                {
+                    isNew |= AddAll(child, isSecret || Secrets.IsSecret(child));
+                }
+            }
+
+            return isNew;
+        }
+    }
+
+    /// <summary>
+    /// Gets whether a value can say something of a secret. A visual has also read the size of another one and whether it is enabled, and this says nothing.
+    /// </summary>
+    public static bool CanTell(Binding value) => value.Owner switch
+    {
+        Visual => !SourceReader.IsOfLayout(value.Accessor.Name)
+            && !(ReactiveInspector.TryGetValue(value, out var now) && now is bool or Enum or SizeF64 or PointF64 or RectF64 or InsetsF64 or ThemeColor),
+
+        // Each visual has its cursor and its motions there.
+        VisualInput or VisualEffects => false,
+        _ => true,
+    };
+
+    private bool Follow(Visual visual)
+    {
+        try
+        {
+            var isNew = visual.Group is { } group && AddReads(group);
+            foreach (var run in visual.GetRuns())
+            {
+                isNew |= AddReads(run);
+            }
+
+            var properties = new BindingReader();
+            visual.VisitProperties(properties);
+            foreach (var property in properties.Bindings)
+            {
+                isNew |= Add(property);
+            }
+
+            return isNew;
+        }
+        finally
+        {
+            // It would keep the visual and its values alive.
+            _visited.Clear();
+        }
     }
 
     private bool AddReads(Run run)
@@ -145,8 +197,8 @@ internal sealed class SecretValues
         var isNew = false;
         foreach (var read in ReactiveInspector.GetReads(run))
         {
-            // Another visual in the group has read its own properties, such as its text.
-            if (run is not RecordRun || read.Owner is not Visual)
+            // A text block draws its lines, so it is another visual that has read its text.
+            if (run is not RecordRun || read.Owner is not Visual owner || !ReferenceEquals(owner.Group, run) || (owner is TextBlock && read.Accessor.Name == nameof(TextBlock.Text)))
             {
                 isNew |= Add(read);
             }
@@ -162,8 +214,7 @@ internal sealed class SecretValues
             return false;
         }
 
-        // The text of another visual can be one. Its size and whether it is enabled are none, although this visual has read them.
-        var isNew = (value.Owner is not Visual || IsText(value)) && _owners.GetValue(value.Owner, static _ => []).Add(value.Accessor.Name);
+        var isNew = CanTell(value) && _owners.GetValue(value.Owner, static _ => []).Add(value.Accessor.Name);
         foreach (var source in GetSources(value))
         {
             isNew |= Add(source);
@@ -179,9 +230,6 @@ internal sealed class SecretValues
         ReactiveValue owner => ReactiveInspector.GetReads(owner),
         _ => [],
     };
-
-    /// <summary>Gets whether a value is a text now.</summary>
-    public static bool IsText(Binding value) => ReactiveInspector.TryGetValue(value, out var now) && now is string or ShownText;
 
     /// <summary>Gets whether a value belongs to a theme, which each visual has read.</summary>
     private static bool IsStyle(Binding value) => value.Owner is ReactiveValue owner && StyleScope.IsStyle(owner);

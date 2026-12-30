@@ -499,7 +499,7 @@ public sealed class FrameLog
 
             // The display tells it later, and nobody says in which order.
             using var shownBuffer = new PooledBuffer<ShownEntry>(FrameRing<ShownEntry>.Capacity);
-            var shownSpan = shownBuffer.Span[.._shown.CopyTo(shownBuffer.Span, out _).Length];
+            var shownSpan = _shown.CopyTo(shownBuffer.Span, out _);
             shownSpan.Sort(static (a, b) => a.Frame.CompareTo(b.Frame));
             ReadOnlySpan<ShownEntry> shownFrames = shownSpan;
             var (last, lastSeen) = (default(FrameEntry), default(TimeSpan?));
@@ -595,7 +595,7 @@ public sealed class FrameLog
         private InputTiming? GetTiming(in SceneEntry scene, ReadOnlySpan<FrameEntry> frames, bool hasLostFrames, ReadOnlySpan<ShownEntry> shown, ref int nextFrame)
         {
             // When the oldest frame that is known has shown the scene, one before it can have been the first.
-            if (!scene.HasInput || (hasLostFrames && frames[0].Scene >= scene.Scene))
+            if (!scene.HasInput || (hasLostFrames && (frames.IsEmpty || frames[0].Scene >= scene.Scene)))
             {
                 return null;
             }

@@ -338,6 +338,15 @@ public sealed class Application
             throw new InvalidOperationException($"{window} cannot take the place of {old} now.");
         }
 
+        for (var owner = window.Owner; owner is not null && !ReferenceEquals(window.Owner, old); owner = owner.Owner)
+        {
+            if (ReferenceEquals(owner, old))
+            {
+                // That one would belong to the new window.
+                throw new InvalidOperationException($"{window} cannot take the place of {old}, because it belongs to {window.Owner}, which belongs to that one.");
+            }
+        }
+
         window.IsOpening = true;
         int index;
         try
@@ -362,7 +371,7 @@ public sealed class Application
         }
 
         _windows[index] = window;
-        window.View!.Window = window;
+        window.TakePlaceOf(old);
         if (ReferenceEquals(window.Owner, old))
         {
             window.ChangeOwner(old.Owner);
