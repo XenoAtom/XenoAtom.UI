@@ -44,7 +44,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // The connection with the screen readers, when the application wants one.
     private readonly IScreenReaderWindow? _screenReader;
 
-    private FramePace _pace;
+    private readonly FramePace _pace = new();
+
+    // The last frames, by their number in the surface: what the display shows comes later.
+    private readonly (long Frame, long Id, TimeSpan Time)[] _presented = new (long, long, TimeSpan)[8];
 
     // When somebody has asked for a frame that has not come yet.
     private TimeSpan? _frameRequest;
@@ -286,7 +289,16 @@ internal sealed partial class SdlWindow : IPlatformWindow
     /// <summary>Tells that it is time for a frame, when it is.</summary>
     public void TellFrameDue()
     {
-        if (FrameDueAt is not { } due || _platform.Now is var now && due > now)
+        if (FrameDueAt is not { } due || due > Now)
+        {
+            return;
+        }
+
+        // It can say that a frame still waits.
+        ReadShown();
+        var now = Now;
+        due = FrameDueAt.Value;
+        if (due > now)
         {
             return;
         }
@@ -323,7 +335,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
         var result = _isShown ? PresentNext(frame) : PresentFirst(frame);
         if (_surface.FrameCount != presented)
         {
-            _pace.OnPresented(Now);
+            var now = Now;
+            _pace.OnPresented(now, _surface.LastWait);
+            _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
+        }
+        else if (result != PresentResult.Later)
+        {
+            _pace.EndLate();
         }
 
         if (result == PresentResult.Shown)
@@ -336,6 +354,20 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         return result;
+    }
+
+    /// <summary>Reads which frames the display has shown, where the driver tells it.</summary>
+    private void ReadShown()
+    {
+        while (_surface.TryReadShown(out var number, out var age))
+        {
+            if (number > 0 && _presented[number % _presented.Length] is var frame && frame.Frame == number)
+            {
+                var now = Now;
+                _pace.OnShown(frame.Time, now - age, now);
+                Sink.FrameShown(frame.Id, new FrameTiming(now - age, _pace.Interval));
+            }
+        }
     }
 
     private PresentResult PresentNext(in WindowFrame frame)
@@ -521,6 +553,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if ((state & WindowState.Hidden) != 0)
         {
             _frameRequest = null;
+            _pace.EndLate();
         }
 
         Sink.StateChanged(state);

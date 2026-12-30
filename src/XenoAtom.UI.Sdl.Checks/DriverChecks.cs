@@ -215,6 +215,10 @@ internal static class DriverChecks
 
             public override long FrameCount => inner.FrameCount;
 
+            public override TimeSpan LastWait => inner.LastWait;
+
+            public override bool TryReadShown(out long frame, out TimeSpan age) => inner.TryReadShown(out frame, out age);
+
             public override bool IsUrgent
             {
                 get => inner.IsUrgent;

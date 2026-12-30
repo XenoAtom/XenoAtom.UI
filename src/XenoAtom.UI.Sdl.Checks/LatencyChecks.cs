@@ -95,7 +95,7 @@ internal static class LatencyChecks
             var drawn = inner.FrameCount - frames;
             Console.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"         {options.Name}: {drawn} frames, newest input {Write(statistics.NewestInputTime)}, oldest {Write(statistics.InputTime)}, update {Write(statistics.UpdateTime)}, draw {Write(statistics.DrawTime)}, present {Write(statistics.PresentTime)} ms, {statistics.RefreshInterval?.TotalMilliseconds:0.0} ms each, {statistics.AllocatedByUpdates / Math.Max(1, statistics.Scenes)} B an update"));
+                $"         {options.Name}: {drawn} frames, newest input {Write(statistics.NewestInputTime)}, oldest {Write(statistics.InputTime)}, update {Write(statistics.UpdateTime)}, draw {Write(statistics.DrawTime)}, present {Write(statistics.PresentTime)}, display {(statistics.DisplayTime is { } display ? Write(display) : "unknown")} ms, {statistics.RefreshInterval?.TotalMilliseconds:0.0} ms each, {statistics.AllocatedByUpdates / Math.Max(1, statistics.Scenes)} B an update"));
             CheckRun.IsTrue(drawn > 5, $"There are only {drawn} frames.");
             if (statistics.RefreshInterval is { } interval)
             {

@@ -24,7 +24,7 @@ public interface IWindowSink
     /// <param name="timing">When the frame that is drawn now will be seen.</param>
     void FrameDue(in FrameTiming timing);
 
-    /// <summary>A frame was seen for the first time. It comes only for one with <see cref="WindowFrame.WantsShown"/>.</summary>
+    /// <summary>A frame was seen for the first time. It comes for one with <see cref="WindowFrame.WantsShown"/>, and can come for others.</summary>
     /// <param name="frameId">The number of the frame.</param>
     /// <param name="timing">When it was seen.</param>
     void FrameShown(long frameId, in FrameTiming timing);

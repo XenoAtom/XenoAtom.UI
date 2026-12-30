@@ -62,6 +62,14 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
         public override long FrameCount => _frameCount;
 
+        public override TimeSpan LastWait => TimeSpan.Zero;
+
+        public override bool TryReadShown(out long frame, out TimeSpan age)
+        {
+            (frame, age) = (0, default);
+            return false;
+        }
+
         private long _frameCount;
 
         private bool? _isTransparent;
