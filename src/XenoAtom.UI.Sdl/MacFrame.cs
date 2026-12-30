@@ -31,17 +31,31 @@ internal static partial class MacFrame
     }
 
     /// <summary>Does what the user has chosen in the settings of the system for a double click on a title: to make the window large, to put it into the Dock, or nothing.</summary>
-    public static void UseDoubleClick(nint window)
+    /// <param name="window">The window.</param>
+    /// <param name="isResizable">Whether it can have another size.</param>
+    public static void UseDoubleClick(nint window, bool isResizable)
     {
+        if (IsDoubleClickFor("Minimize"))
+        {
+            Send(window, sel_registerName("performMiniaturize:"), 0);
+        }
+        else if (isResizable && !IsDoubleClickFor("None"))
+        {
+            // Without a choice of the user it is "Maximize". Since macOS 15 there is "Fill" too, for which AppKit has no method that is documented.
+            Send(window, sel_registerName("performZoom:"), 0);
+        }
+    }
+
+    /// <summary>Gets whether the user has chosen this name in the settings of the system.</summary>
+    public static bool IsDoubleClickFor(string name)
+    {
+        // The texts live until the end of the pool. The loop of the application has none of its own here.
+        var pool = objc_autoreleasePoolPush();
         var settings = SendPointer(objc_getClass("NSUserDefaults"), sel_registerName("standardUserDefaults"), 0);
         var action = SendPointer(settings, sel_registerName("stringForKey:"), (nuint)GetText("AppleActionOnDoubleClick"));
-        if (IsText("None"))
-        {
-            return;
-        }
-
-        // Without a choice of the user it is "Maximize". Since macOS 15 there is "Fill" too, for which AppKit has no method that is documented.
-        Send(window, sel_registerName(IsText("Minimize") ? "performMiniaturize:" : "performZoom:"), 0);
+        var isChosen = IsText(name);
+        objc_autoreleasePoolPop(pool);
+        return isChosen;
 
         bool IsText(string text) => action != 0 && (SendPointer(action, sel_registerName("isEqualToString:"), (nuint)GetText(text)) & 0xFF) != 0;
 
@@ -70,15 +84,28 @@ internal static partial class MacFrame
             return default;
         }
 
-        var height = GetRect(window, sel_registerName("frame")).Height;
-        var room = height - (first.Y + first.Height);
-        return RectF64.FromSize(0, 0, last.X + last.Width + first.X, (2 * room) + first.Height);
+        var frame = GetRect(window, sel_registerName("frame"));
+        var (left, width) = GetRoom(first.X, last.X, first.Width, frame.Width);
+        return RectF64.FromSize(left, 0, width, (2 * (frame.Height - (first.Y + first.Height))) + first.Height);
+    }
+
+    /// <summary>Finds the room of the buttons along the title. They are at the right where the language of the system runs from right to left.</summary>
+    /// <param name="first">The left edge of the button that closes the window.</param>
+    /// <param name="last">The one of the button that makes it large.</param>
+    /// <param name="button">The width of a button.</param>
+    /// <param name="window">The width of the window.</param>
+    internal static (double Left, double Width) GetRoom(double first, double last, double button, double window)
+    {
+        var (left, right) = (Math.Min(first, last), Math.Max(first, last) + button);
+        var isAtRight = first > last;
+        var edge = isAtRight ? window - right : left;
+        return (isAtRight ? left - edge : 0, right - left + (2 * edge));
     }
 
     private static CGRect GetButton(nint window, nuint kind)
     {
         var button = SendPointer(window, sel_registerName("standardWindowButton:"), kind);
-        if (button == 0 || Get(button, sel_registerName("isHidden")) != 0)
+        if (button == 0 || (Get(button, sel_registerName("isHidden")) & 0xFF) != 0)
         {
             return default;
         }
@@ -101,6 +128,12 @@ internal static partial class MacFrame
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint objc_getClass(string name);
+
+    [LibraryImport(ObjC)]
+    private static partial nint objc_autoreleasePoolPush();
+
+    [LibraryImport(ObjC)]
+    private static partial void objc_autoreleasePoolPop(nint pool);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nuint Get(nint target, nint selector);

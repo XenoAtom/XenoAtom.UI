@@ -162,6 +162,10 @@ internal static unsafe partial class SDL
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial float GetWindowDisplayScale(nint window);
 
+    [LibraryImport(Library, EntryPoint = "SDL_GetGlobalMouseState")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial MouseButtonFlags GetGlobalMouseState(out float x, out float y);
+
     [LibraryImport(Library, EntryPoint = "SDL_GetWindowFlags")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial WindowFlags GetWindowFlags(nint window);

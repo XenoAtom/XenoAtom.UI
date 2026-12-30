@@ -142,6 +142,18 @@ internal static class TitleChecks
             CheckRun.AreEqual(new SizeF64(320, 160), window.Size);
             CheckRun.IsTrue(window.TitleBar is { IsVisible: true });
             await run.ShowsItsScene(window);
+            var native = run.Platform.Get(window).Inner;
+            CheckRun.AreEqual(0L, await run.Platform.Do(() =>
+            {
+                native.GetMetrics();
+                var start = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 100; i++)
+                {
+                    native.GetMetrics();
+                }
+
+                return GC.GetAllocatedBytesForCurrentThread() - start;
+            }));
             var other = new Window("System") { Width = 200, Height = 100, FrameKind = WindowFrameKind.System, Content = "Below the title of the system" };
             Application.Current.Show(other);
             await run.Until(() => run.Platform.GetFrames(other) > 0);
@@ -156,6 +168,12 @@ internal static class TitleChecks
             }
 
             // One press moves nothing and changes nothing. Two make the window large, and two bring it back.
+            if (OperatingSystem.IsMacOS() && (MacFrame.IsDoubleClickFor("None") || MacFrame.IsDoubleClickFor("Minimize")))
+            {
+                // The user of this computer has chosen something else for two clicks.
+                return;
+            }
+
             var size = window.Size;
             var title = new PointF64(150, 15);
             run.User.Click(window, title);

@@ -76,7 +76,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
     {
         "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered,
-        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.Covered,
+        "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.SilentTitle | PlatformFeatures.Covered,
 
         // SDL does not know there when a window is covered.
         "windows" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts,
@@ -87,6 +87,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public bool IsWayland { get; private set; }
 
     public bool IsX11 { get; private set; }
+
+    public bool IsCocoa { get; private set; }
 
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
@@ -313,7 +315,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _isStarted = true;
         _signals[0] = PosixSignalRegistration.Create(PosixSignal.SIGTERM, HandleSignal);
         _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
-        (IsWayland, IsX11) = (SDL.GetCurrentVideoDriver() == "wayland", SDL.GetCurrentVideoDriver() == "x11");
+        var driver = SDL.GetCurrentVideoDriver();
+        (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
         if (OperatingSystem.IsLinux() && IsX11)
         {
             X11Errors.IgnoreEventsToDeadWindows();
