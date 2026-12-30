@@ -110,6 +110,15 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 
 Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
+`PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
+
+```csharp
+foreach (var name in PlatformTests.Names)
+{
+    PlatformTests.Run(name, () => new MyPlatform());
+}
+```
+
 ### What a window system can do
 
 `Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, a second `Application.Show` throws a `PlatformNotSupportedException`.

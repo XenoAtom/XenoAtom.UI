@@ -47,6 +47,7 @@ jobs:
       - run: eng/windows/check-x11.sh $CHECKS --pictures pictures/x11
       - run: eng/windows/check-x11.sh $CHECKS software --pictures pictures/software
       - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
+      - run: eng/windows/check-wayland.sh $CHECKS software platform
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

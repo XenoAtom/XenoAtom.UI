@@ -146,6 +146,7 @@ internal static class WindowChecks
         {
             var first = window.Size;
             await run.ShowsItsScene(window);
+            CheckRun.AreEqual(first, run.Platform.Get(window).FirstFrame, "The size of the first frame");
             text.Value = "a text that needs much more room than the one before";
             await run.Until(() => window.Size.Width > first.Width);
             await run.ShowsItsScene(window);

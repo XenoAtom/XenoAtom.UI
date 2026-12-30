@@ -14,7 +14,17 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
     public override SDL.WindowFlags WindowFlags => 0;
 
-    public override WindowSurface Create(nint window, bool isTransparent) => new Surface(_renderer, window, isTransparent);
+    public override WindowSurface Create(nint window, bool isTransparent)
+    {
+        if (SDL.GetCurrentVideoDriver() == "x11")
+        {
+            // Otherwise SDL draws the pixels with OpenGL, which can still have the old size of a window that has just got another one. Then the picture
+            // is shrunk, and stays so.
+            SDL.SetHint(SDL.Hints.FramebufferAcceleration, "0");
+        }
+
+        return new Surface(_renderer, window, isTransparent);
+    }
 
     public override void Dispose()
     {
