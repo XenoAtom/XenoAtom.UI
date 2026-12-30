@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new ProgressBar { Name = "Copying files" }.Value(() => copy.Progress)
 /// </code>
-/// Give it a name, or a text beside it that says what goes on and what came of it: the bar does not tell when it is done.
+/// A value that comes in steps glides evenly to the next one, and without a value a piece runs through the bar. Give it a name, or a text beside it that says what goes on and what came of it: the bar does not tell when it is done.
 /// </remarks>
 public sealed partial class ProgressBar : Control
 {

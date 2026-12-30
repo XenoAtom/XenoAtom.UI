@@ -164,7 +164,8 @@ A renderer draws the state of now, and the framework goes there.
 
 - **A color fades** when its state has a bit in `FadingStates`. What begins, such as hover, is there at once.
 - **A part glides** with `context.Moving(part, offset, motion)`. Use the motions of the [table](motion.md#time-in-note-values), and a sixteenth when in doubt.
-- **What repeats** is a `Pulse`, and never a timer.
+- **What repeats** is a `Pulse` when it stays at its place, and a `context.Looping` when it goes somewhere. It is never a timer.
+- **A value that the machine tells in steps** glides evenly with `context.Following`.
 - **With reduced motion** parts jump and colors still fade. There is nothing to do for this.
 
 ## 5. The tests

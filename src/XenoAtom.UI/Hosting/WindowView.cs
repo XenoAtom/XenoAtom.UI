@@ -47,6 +47,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _hasScene;
     private bool _isDrawing;
 
+    // Whether everything that has a target was there in the last frame. What repeats has none.
+    private bool _isLastWayDone;
+
     // What the window shows is old.
     private bool _isStale;
 
@@ -160,6 +163,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             AskForMotion();
         }
     }
+
+    /// <summary>
+    /// Gets whether it asks for frames only for what repeats and never ends. Who waits until nothing moves does not wait for this. Only the window thread uses it.
+    /// </summary>
+    public bool OnlyRepeats => _isLastWayDone && IsMoving && !_isTickWanted && !_isStale;
 
     public TimeProvider TimeProvider => windows.TimeProvider;
 
@@ -682,6 +690,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
             // What asks for a frame from here on wants another one than this.
             (_isStale, _hasNews, _isFrameOfApp) = (false, false, false);
+            _isLastWayDone = !isMoving;
             IsMoving = isMoving || scene.NextPulse <= _clock.Time;
             var time = _clock.Time;
             if (frames is not null && !_hasAskedInterval)

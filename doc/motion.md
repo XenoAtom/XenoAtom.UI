@@ -42,6 +42,17 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 - **States fade by themselves.** Hover is there at once, and when it ends, the old look fades on top of the new one in a sixteenth. A control says with `FadingStates` which other states do this, one bit for each. A renderer that shows no such state is not called for it.
 - **`context.Moving(part, offset, motion)`** lets a part of a control glide. The number says which part it is in the next drawing.
 - **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
+- **`context.Looping(from, to, period)`** goes the same way again and again, always with the same speed: the piece of a progress bar that waits. It draws in each refresh of the display while somebody can see it. With reduced motion it stands in the middle of its way.
+- **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes only as long as the steps are apart. So it does not lag behind a value that comes often. What answers the hand of the user is a `Moving`.
+- **`context.Clipping(rect)`** cuts off what moves in it, and `Clipping(rect, lean)` does so with sides that lean.
+
+```csharp
+using (context.Clipping(context.Bounds))
+using (context.Looping(new PointF64(-40, 0), new PointF64(context.Bounds.Width, 0), Motion.Quarter))
+{
+    context.Fill(RectF64.FromSize(0, 0, 40, 4), ThemeColor.Signal);      // Comes in at one side and goes out at the other
+}
+```
 
 ## Each frame in the app
 

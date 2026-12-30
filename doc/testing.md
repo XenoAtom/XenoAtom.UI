@@ -98,7 +98,7 @@ app.Advance(TimeSpan.FromSeconds(2));                     // timers and frames i
 Assert.AreEqual("Saved", app.Find(Role.Text).Name);
 ```
 
-**Motion** goes on in `Advance` too. `app.FinishMotion()` moves the clock until everything is at its place. It fails after 10 seconds of the clock, because something that repeats softly never ends:
+**Motion** goes on in `Advance` too. `app.FinishMotion()` moves the clock until everything is at its place. What repeats, such as a progress bar that waits, never ends and does not count. It fails after 10 seconds of the clock, because a function that reads `Clock.Seconds` never ends either:
 
 ```csharp
 app.Find(Role.Button, "Details").Click();
