@@ -160,6 +160,7 @@ public class ViewTests
             bench.Open("Letters");
             bench.Disk.IsAway = true;
             bench.PassUntil(() => bench.View.Error is not null);
+            Assert.IsFalse(bench.App.Find(Role.Button, "New folder").IsEnabled);
         }
         else
         {

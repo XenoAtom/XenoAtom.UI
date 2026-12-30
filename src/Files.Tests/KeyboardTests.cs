@@ -58,6 +58,19 @@ public sealed class KeyboardTests
     }
 
     [TestMethod]
+    public void TheFirstThingOfAll_CanBeARename()
+    {
+        using var bench = new FilesBench();
+        bench.App.PressKey(Key.End);
+        var last = bench.Names[^1];
+        bench.App.PressKey(Key.F2);
+        bench.App.FinishMotion();
+        bench.App.Type("Zebra");
+        bench.App.PressKey(Key.Enter);
+        bench.PassUntil(() => bench.Names.Any(static name => name.StartsWith("Zebra", StringComparison.Ordinal)), $"{last} has its old name.");
+    }
+
+    [TestMethod]
     [DataRow(FilesView.List)]
     [DataRow(FilesView.Tiles)]
     public void AFile_IsRenamedCopiedDeletedAndBack(FilesView view)

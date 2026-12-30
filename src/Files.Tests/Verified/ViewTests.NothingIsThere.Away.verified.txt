@@ -26,7 +26,7 @@
     Text "Letters"
     ToggleButton "Pin this folder" = off
     Text "Nobody can read it now"
-    Button "New folder" help "New folder"
+    Button "New folder" (Disabled) help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""
     Button "View options"

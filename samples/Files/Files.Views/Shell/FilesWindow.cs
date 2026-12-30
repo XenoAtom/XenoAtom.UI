@@ -19,7 +19,11 @@ public sealed class FilesWindow
     private const double RoomForPreview = 1040;
     private const double RoomForNames = 820;
     private const double RoomForRail = 520;
-    private const double RoomForTwo = 760;
+    private const double RoomForTwo = 750;
+
+    // Two folders need so much that the other parts go earlier.
+    private const double RoomForPreviewBesideTwo = 1320;
+    private const double RoomForNamesBesideTwo = 1012;
     private const double SideWidth = 244;
     private const double RailWidth = 54;
     private const double Seam = 3;
@@ -85,7 +89,7 @@ public sealed class FilesWindow
         var bar = new TitleBar { Title = "", HorizontalAlignment = HorizontalAlignment.Stretch };
         var start = new Computed<double>(() => bar.SystemButtons.Width is > 0 and var system ? system + 4 : 12);
         // A window without room for the names of the places has a button for them.
-        var places = new If(() => _room.Value < RoomForNames, () => Button.IconOnly(_places).Kind(ButtonKind.Quiet), () => new Drawing(_context, new SizeF64(22, 22), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Folder)));
+        var places = new If(() => !HasNames, () => Button.IconOnly(_places).Kind(ButtonKind.Quiet), () => new Drawing(_context, new SizeF64(22, 22), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Folder)));
         var sign = new HStack(places, new TextBlock("Files") { Kind = TextKind.Subheading }.IsVisible(() => HasSide && !IsRail)) { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         bar.Content = new DockLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }
             .Left(new ZStack(sign.IsVisible(() => !IsRail || !HasSide || bar.SystemButtons.Width <= 0)).Width(() => Math.Max(0, (HasSide ? SideRoom + (2 * Seam) - start.Value : 40 * _context.TextScale))))
@@ -137,17 +141,23 @@ public sealed class FilesWindow
     /// <summary>Gets the pane in which the keys work.</summary>
     internal PaneView Active => (_open.FirstOrDefault(static tab => tab.Tab.IsSelected) ?? _open[0]).Active;
 
-    private bool IsRail => _room.Value < RoomForNames && Front != Side.Places;
+    private bool HasTwo => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null);
+
+    private bool HasNames => _room.Value >= (HasTwo ? RoomForNamesBesideTwo : RoomForNames);
+
+    private bool HasRoomForPreview => _room.Value >= (HasTwo ? RoomForPreviewBesideTwo : RoomForPreview);
+
+    private bool IsRail => !HasNames && Front != Side.Places;
 
     private bool HasSide => _room.Value >= RoomForRail;
 
     private double SideRoom => (IsRail ? RailWidth : SideWidth) * _context.TextScale;
 
-    private bool HasPreview => _room.Value >= RoomForPreview && _session.Options.ShowsPreview;
+    private bool HasPreview => HasRoomForPreview && _session.Options.ShowsPreview;
 
     private Side Front => _shown.Value switch
     {
-        Side.Places when _room.Value < RoomForNames => Side.Places,
+        Side.Places when !HasNames => Side.Places,
         Side.Preview when !HasPreview => Side.Preview,
         _ => Side.None,
     };
@@ -297,19 +307,19 @@ public sealed class FilesWindow
             OpenTabOf(_closed[^1]);
             _closed.RemoveAt(_closed.Count - 1);
         }) { Icon = Icons.History, Gesture = KeyGesture.Primary(Key.T, KeyModifiers.Shift), CanExecute = () => _open.Count > 0 && _closed.Count > 0 };
-        var two = _context.TwoFolders = new Command("Two folders beside each other", ToggleTwo) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.D), CheckedWhen = () => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null) };
+        var two = _context.TwoFolders = new Command("Two folders beside each other", ToggleTwo) { Icon = Icons.Columns, Gesture = KeyGesture.Primary(Key.D), CheckedWhen = () => HasTwo };
         var other = new Command("Go to the other folder", () =>
         {
             var tab = _open.First(static tab => tab.Tab.IsSelected);
             tab.SetActive(tab.Active == tab.First ? tab.Second! : tab.First);
             tab.Active.List.Current.Focus();
-        }) { Gesture = new KeyGesture(Key.F6), CanExecute = () => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null) };
+        }) { Gesture = new KeyGesture(Key.F6), CanExecute = () => HasTwo };
         var back = new Command("Back", () => Active.Pane.GoBack()) { Icon = Icons.Left, Gesture = new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoBack };
         var forward = new Command("Forward", () => Active.Pane.GoForward()) { Icon = Icons.Right, Gesture = new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoForward };
         var up = new Command("Up", _ => Active.Pane.GoUpAsync()) { Icon = Icons.Up, Gesture = new KeyGesture(Key.Up, KeyModifiers.Alt), CanExecute = () => Active.Pane.CanGoUp };
         var search = new Command("Search", () => Active.Head.Search.Focus()) { Icon = Icons.Search, Gesture = KeyGesture.Primary(Key.F), Importance = CommandImportance.High };
         var goTo = new Command("Go to a path", () => Active.Head.Way.BeginEdit()) { Gesture = KeyGesture.Primary(Key.L) };
-        var places = _places = new Command("Show places", () => _shown.Value = _shown.Value == Side.Places ? Side.None : Side.Places) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CanExecute = () => _room.Value < RoomForNames, CheckedWhen = () => Front == Side.Places };
+        var places = _places = new Command("Show places", () => _shown.Value = _shown.Value == Side.Places ? Side.None : Side.Places) { Icon = Icons.Sidebar, Gesture = KeyGesture.Primary(Key.B), CanExecute = () => !HasNames, CheckedWhen = () => Front == Side.Places };
         var preview = _context.Preview = new Command("Show preview", TogglePreview) { Icon = Icons.Eye, Gesture = KeyGesture.Primary(Key.P), CheckedWhen = () => HasPreview || Front == Side.Preview };
         var hidden = new Command("Show hidden files", () => _session.Options = _session.Options with { ShowsHidden = !_session.Options.ShowsHidden }) { Gesture = KeyGesture.Primary(Key.H), CheckedWhen = () => _session.Options.ShowsHidden };
         var tiles = CreateLook("Show as tiles", FilesView.Tiles, Icons.Grid, Key.D1);
@@ -332,7 +342,7 @@ public sealed class FilesWindow
 
     private void TogglePreview()
     {
-        if (_room.Value >= RoomForPreview)
+        if (HasRoomForPreview)
         {
             _session.Options = _session.Options with { ShowsPreview = !_session.Options.ShowsPreview };
         }

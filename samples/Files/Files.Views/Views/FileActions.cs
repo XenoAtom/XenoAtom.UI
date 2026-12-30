@@ -33,7 +33,7 @@ internal sealed class FileActions
         Changes.Ended += OnEnded;
         Undo = new Command("Undo", () => { Changes.Undo(); }) { Icon = Icons.Undo, Gesture = KeyGesture.Primary(Key.Z), CanExecute = () => Changes.UndoName is not null };
         Undo.Bind.Text.BindTo(new Computed<string>(() => Changes.UndoName is { } name ? $"Undo: {name}" : "Undo"));
-        NewFolder = new Command("New folder", CreateFolder) { Icon = Icons.FolderPlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Shift), CanExecute = () => Current is not null, Importance = CommandImportance.High };
+        NewFolder = new Command("New folder", CreateFolder) { Icon = Icons.FolderPlus, Gesture = KeyGesture.Primary(Key.N, KeyModifiers.Shift), CanExecute = CanAdd, Importance = CommandImportance.High };
         Rename = new Command("Rename", () => _getView().List.BeginRename()) { Icon = Icons.Edit, Gesture = new KeyGesture(Key.F2), CanExecute = HasOne };
 
         // Without another key a Mac would delete a file with the key that goes back in other apps.
@@ -43,7 +43,7 @@ internal sealed class FileActions
         // The keys of these three go to the visual with the keyboard, which knows them already. So the commands are only for the menus and the buttons.
         Cut = new Command("Cut", () => { _getView().List.Current.CutToClipboard(); }) { Icon = Icons.Cut, Gesture = KeyGesture.Primary(Key.X), CanExecute = HasSelected };
         Copy = new Command("Copy", () => { _getView().List.Current.CopyToClipboard(); }) { Icon = Icons.Copy, Gesture = KeyGesture.Primary(Key.C), CanExecute = HasSelected };
-        Paste = new Command("Paste", () => { _getView().List.Current.PasteFromClipboard(); }) { Icon = Icons.Paste, Gesture = KeyGesture.Primary(Key.V), CanExecute = () => Current is not null };
+        Paste = new Command("Paste", () => { _getView().List.Current.PasteFromClipboard(); }) { Icon = Icons.Paste, Gesture = KeyGesture.Primary(Key.V), CanExecute = CanAdd };
         CopyPath = new Command("Copy path", CopyPaths) { Icon = Icons.Link, Gesture = KeyGesture.Primary(Key.C, KeyModifiers.Shift), CanExecute = HasSelected };
         Open = new Command("Open", () => OpenSelected(isApart: false)) { Icon = Icons.External, CanExecute = HasOne };
         OpenApart = new Command("Open in a new tab", () => OpenSelected(isApart: true)) { Icon = Icons.Plus, CanExecute = () => View.GetSelected() is [{ IsFolder: true }] };
@@ -168,6 +168,9 @@ internal sealed class FileActions
     }
 
     private bool HasSelected() => !View.Selection.IsEmpty;
+
+    // Not into a folder that has gone or that nobody can read.
+    private bool CanAdd() => Current is not null && View.Error is null;
 
     private bool HasOne() => View.Selection.Keys.Count == 1;
 

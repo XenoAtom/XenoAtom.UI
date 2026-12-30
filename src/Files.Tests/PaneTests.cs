@@ -123,6 +123,21 @@ public sealed class PaneTests
     }
 
     [TestMethod]
+    [DataRow(820)]
+    [DataRow(1012)]
+    [DataRow(1280)]
+    [DataRow(1320)]
+    public void TwoFolders_HaveRoom_BeforeThePreviewAndTheNamesOfThePlaces(int width)
+    {
+        using var bench = new FilesBench(new SizeF64(width, 700));
+        bench.Open("Letters");
+        bench.App.PressKey(Key.D, KeyModifiers.Control);
+        bench.WaitForFiles();
+        Assert.HasCount(2, bench.App.FindAll(Role.Grid, static node => node.Name == "Files"));
+        Assert.AreEqual(width >= 1320 ? 1 : 0, bench.App.FindAll(Role.ScrollArea, static node => node.Name == "Preview").Count);
+    }
+
+    [TestMethod]
     public void TwoFolders_InASmallWindow_ShowTheActiveOne()
     {
         using var bench = new FilesBench(new SizeF64(700, 700));
