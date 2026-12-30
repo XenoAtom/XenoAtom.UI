@@ -394,7 +394,7 @@ public sealed class Application
         {
             foreach (var window in _windows)
             {
-                window.FadeLook();
+                window.FadeLook(window.Scope);
             }
         }
     }

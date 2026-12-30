@@ -333,8 +333,8 @@ public sealed class GalleryTests
     [TestMethod]
     public void Options_AreRead()
     {
-        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--tempo", "90", "--motion", "less", "--software", "--rtl"], out var options, out _));
-        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Tempo = 90, Motion = MotionChoice.Less, IsSoftware = true, IsRightToLeft = true }, options);
+        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--tempo", "90", "--motion", "less", "--animated", "--software", "--rtl"], out var options, out _));
+        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Tempo = 90, Motion = MotionChoice.Less, AnimatesControls = true, IsSoftware = true, IsRightToLeft = true }, options);
     }
 
     [TestMethod]

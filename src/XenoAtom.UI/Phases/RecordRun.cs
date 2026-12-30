@@ -363,11 +363,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         return false;
     }
 
-    /// <summary>Begins a part of a visual that moves without another recording.</summary>
+    /// <summary>Begins a part of a visual that moves without another recording, when the theme lets controls do this.</summary>
     public void BeginPart(Visual visual, int part, PointF64 offset, Motion motion)
     {
         var moving = window.Motions.GetPart(visual.Number, part);
-        moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo);
+        var theme = visual.Scope!.Theme;
+        moving.SetTarget(offset, theme.GetControlMotion(motion), theme.Tempo);
         Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
