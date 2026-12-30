@@ -72,6 +72,9 @@ internal sealed partial class Layer : Visual
 
     protected internal override bool IsPointerTarget => IsModal || IsDismissedOutside;
 
+    // The user can still move the window below it.
+    protected internal override WindowPart? WindowPart => null;
+
     /// <summary>Opens the layer above all others of the window.</summary>
     /// <param name="owner">The visual to which it belongs.</param>
     /// <exception cref="InvalidOperationException">The layer is open, or the owner is not in a window.</exception>

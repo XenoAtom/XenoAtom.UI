@@ -25,6 +25,12 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Moves the pointer to a place in the content of a window, in units.</summary>
     public abstract void Move(Window window, PointF64 position);
 
+    /// <summary>Gets whether the system would give a click at a place to the content of the window, and not to a part of its own.</summary>
+    public virtual bool ReachesContent(Window window, PointF64 position) => true;
+
+    /// <summary>Moves the pointer to a place on the screen, in pixels.</summary>
+    public virtual void MoveOnScreen(int x, int y) => throw new CheckSkippedException("Only the X server moves the pointer of the screen.");
+
     public abstract void Press(PointerButton button);
 
     public abstract void Release(PointerButton button);

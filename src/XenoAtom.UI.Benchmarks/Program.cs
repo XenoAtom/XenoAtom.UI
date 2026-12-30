@@ -60,6 +60,22 @@ Benchmark.Run("One row of 1,000 moves", 1000, static () =>
     return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), _ => rows.Move(0, 999));
 });
 
+Benchmark.Run("200 rows change their order, 1 + 20 frames", 200, static () =>
+{
+    // All of them are in the window. "Update" is once, and "Frame" is each of the frames.
+    var rows = new BindableList<int>(Enumerable.Range(0, 200));
+    return (new ForEach<int, int>(rows, static item => item, static item => new TextBlock($"{item.Value}") { Height = 3 }.Animate(Motion.Quarter)), app =>
+    {
+        for (var i = 0; i < 199; i++)
+        {
+            rows.Move(199, i);
+        }
+
+        app.Turn();
+        app.Tick(20);
+    });
+});
+
 static (Visual, Action<BenchmarkApplication>) CreateRows(Action<BenchmarkApplication, int> change)
 {
     var rows = Enumerable.Range(0, 1000).Select(static row => new HStack([.. Enumerable.Range(0, 7).Select(column => new TextBlock($"{row * column}")), new Button("Stop")]).Spacing(4));
@@ -88,6 +104,20 @@ namespace XenoAtom.UI.Benchmarks
         public Window Window { get; }
 
         public void Resize(SizeF64 size) => _platform.Resize(size);
+
+        /// <summary>Shows more frames of what moves, one directly after the other.</summary>
+        public void Tick(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                if (!_platform.Tick())
+                {
+                    throw new InvalidOperationException("Nothing moves.");
+                }
+
+                Turn();
+            }
+        }
 
         public void Turn()
         {

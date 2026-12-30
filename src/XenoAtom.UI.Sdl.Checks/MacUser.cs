@@ -125,6 +125,27 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         }
     }
 
+    public override bool ReachesContent(Window window, PointF64 position)
+    {
+        var height = window.Size.Height;
+        return Run.Platform.Do(() =>
+        {
+            // The view of the frame has the one of the content and those of the title in it.
+            var content = SendPointer(GetWindow(window), "contentView", 0);
+            var frame = SendPointer(content, "superview", 0);
+            var hit = SendPoint(frame, sel_registerName("hitTest:"), new CGPoint(position.X, height - position.Y));
+            for (var view = hit; view != 0; view = SendPointer(view, "superview", 0))
+            {
+                if (view == content)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }).GetAwaiter().GetResult();
+    }
+
     private void VerifyIsUnlocked()
     {
         if (_isLocked)
@@ -192,6 +213,9 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     [LibraryImport(ObjC)]
     private static partial nint objc_msgSend(nint target, nint selector, nint argument);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint SendPoint(nint target, nint selector, CGPoint point);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial void SendPost(nint target, nint selector, nint e, byte atStart);

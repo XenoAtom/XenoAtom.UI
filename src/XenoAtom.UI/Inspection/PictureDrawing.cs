@@ -130,7 +130,10 @@ internal sealed class PictureDrawing
     private static Picture Record(Window window, Scene scene, double scale, bool showNumbers, bool showSecrets)
     {
         var recorder = new PictureRecorder();
-        (showSecrets ? scene : scene.Covered ?? scene).DrawTo(recorder);
+        var seen = showSecrets ? scene : scene.Covered ?? scene;
+        window.Motions.Refresh();
+        seen.Resolve(window.Motions.Clock);
+        seen.DrawTo(recorder);
 
         if (showNumbers)
         {

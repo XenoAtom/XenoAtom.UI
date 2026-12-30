@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.ExceptionServices;
+using XenoAtom.Collections;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 
@@ -13,14 +14,19 @@ namespace XenoAtom.UI.Hosting;
 /// </summary>
 internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, WindowRequest request, WindowView? owner, Layer? popup = null) : IWindowSink
 {
+    // While nobody has told how often the display shows a frame.
+    private static readonly TimeSpan s_usualInterval = TimeSpan.FromSeconds(1) / 60;
+
     // How long a window that is resized waits for its content. This is the time of a frame at 60 Hz.
     private static readonly TimeSpan s_resizePatience = TimeSpan.FromMilliseconds(16);
 
     private readonly PictureRecorder _frame = new();
     private readonly AutoResetEvent _published = new(false);
+    private readonly MotionClock _clock = new();
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
     private long _frameId;
+    private UnsafeList<WindowPartArea> _parts = new();
 
     // The scene that the window shows, and whether the next frame is one of the app. It is not when only the overlay of a tool has another picture.
     private long _shownScene;
@@ -46,6 +52,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isFrameRequested;
     private bool _isSecondTry;
 
+    // When the frame that is due will be seen.
+    private TimeSpan? _due;
+
     // The last event of the pointer. While the pointer rests, another visual can come under it.
     private InputEvent _pointer;
     private bool _hasPointer;
@@ -67,12 +76,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public bool NeedsFrame => _isStale && _hasScene && !_isHidden && !_isRefused && !_waitsForFrame;
 
     /// <summary>
-    /// Gets or sets whether something moves without the UI thread. Then the window asks for one frame after the other. Only the window thread uses it.
+    /// Gets whether something moves without the UI thread. Then the window asks for one frame after the other. Only the window thread uses it.
     /// </summary>
     public bool IsMoving
     {
         get;
-        set
+        private set
         {
             field = value;
             AskForMotion();
@@ -194,6 +203,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
         Timing = timing;
+        _due = timing.Time;
         _isStale |= IsMoving;
         _isFrameOfApp |= IsMoving;
     }
@@ -280,9 +290,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var frames = window.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
             frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
+            var hasMoved = IsMoving;
+            var isMoving = MoveTo(scene, GetFrameTime());
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
-            AskForMotion();
+            IsMoving = isMoving;
             frames?.BeginPresent();
             var result = Present(platformWindow, new WindowFrame
             {
@@ -291,19 +303,58 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
                 WantsShown = FrameWasShown is not null,
+                Parts = GetParts(scene),
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);
             if (result == PresentResult.Shown)
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
+                scene.MarkShown();
+                window.Motions.Share(_clock);
+            }
+            else
+            {
+                // Nobody has seen it, so nothing has started with it.
+                window.Motions.Restore(_clock);
             }
 
-            Handle(result);
+            Handle(result, hasMoved || isMoving);
         }
         finally
         {
             _isDrawing = false;
         }
+    }
+
+    /// <summary>Gets when the frame that is drawn now will be seen. A change that is drawn at once does not wait for the time of a frame.</summary>
+    private TimeSpan GetFrameTime()
+    {
+        var now = ApplicationInfo.GetTime(windows.TimeProvider);
+        var time = _due > now ? _due.Value : now;
+        _due = null;
+
+        // Nothing goes back, also when the frame before was seen later than this one.
+        return time > _clock.Time ? time : _clock.Time;
+    }
+
+    /// <summary>Brings everything in a scene to its place at a time.</summary>
+    /// <returns>Whether something moves after it.</returns>
+    private bool MoveTo(Scene scene, TimeSpan time)
+    {
+        _clock.BeginFrame(time);
+        return scene.ResolveFrame(_clock, time - (Timing.Interval > TimeSpan.Zero ? Timing.Interval : s_usualInterval));
+    }
+
+    /// <summary>Gets the parts of the title bar, when the application draws one.</summary>
+    private ReadOnlySpan<WindowPartArea> GetParts(Scene scene)
+    {
+        if (request.Frame != WindowFrameKind.Content)
+        {
+            return default;
+        }
+
+        scene.GetParts(ref _parts);
+        return _parts.AsSpan();
     }
 
     private PresentResult Present(IPlatformWindow platformWindow, in WindowFrame frame)
@@ -322,13 +373,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
-    private void Handle(PresentResult result)
+    /// <param name="result">What has become of the frame.</param>
+    /// <param name="hasMoved">Whether something in it can be at another place than in the last one.</param>
+    private void Handle(PresentResult result, bool hasMoved)
     {
         switch (result)
         {
             case PresentResult.Shown:
                 _isSecondTry = false;
-                OnShown();
+                OnShown(hasMoved);
                 break;
             case PresentResult.Again when !_isSecondTry:
                 _isStale = _isSecondTry = true;
@@ -388,10 +441,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _isFrameOfApp |= Scenes.Front.Number != _shownScene;
     }
 
-    /// <summary>The user sees another scene. While the pointer rests, another visual can be under it now.</summary>
-    private void OnShown()
+    /// <summary>The user sees another scene, or something in it has moved. While the pointer rests, another visual can be under it now.</summary>
+    private void OnShown(bool hasMoved)
     {
-        if (Scenes.SetShown() && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
+        if ((Scenes.SetShown() | hasMoved) && _hasPointer && Scenes.Shown.HitTest(_pointer.Position) is var target && target != _pointer.Target)
         {
             _pointer = _pointer with { Kind = InputEventKind.PointerMoved, Button = PointerButton.None, Scroll = default, Target = target };
             ui.Post(new UIMessage(this, UIMessageKind.Input) { Input = _pointer });

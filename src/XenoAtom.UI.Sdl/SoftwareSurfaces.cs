@@ -59,7 +59,8 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
                 SDL.PixelFormat.XBGR8888 or SDL.PixelFormat.ABGR8888 => BitmapFormat.Rgba8Srgb,
                 var other => throw new PlatformNotSupportedException($"The window has pixels of the format {other}."),
             };
-            _isTransparent = isTransparent && surface.Format is SDL.PixelFormat.ARGB8888 or SDL.PixelFormat.ABGR8888;
+            // With X11, SDL tells the format without an alpha also for a window that has one. The platform has checked that.
+            _isTransparent = isTransparent && (surface.Format is SDL.PixelFormat.ARGB8888 or SDL.PixelFormat.ABGR8888 || SDL.GetCurrentVideoDriver() == "x11");
             var area = _history.GetArea(size, age: 1);
             var target = new BitmapSpan(size, format, _isTransparent == true ? BitmapAlpha.PremultipliedEncoded : BitmapAlpha.Opaque, new Span<byte>((void*)surface.Pixels, checked(surface.Pitch * surface.Height)), surface.Pitch);
             var result = renderer.Render(target, frame.Picture, options with { Area = area });

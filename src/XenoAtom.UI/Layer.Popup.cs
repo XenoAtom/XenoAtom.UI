@@ -115,7 +115,7 @@ internal sealed partial class Layer
 
         var scene = view.Scenes.Back;
         scene.Reset(view.Metrics.IsTransparent ? default : Window!.Group!.Background, view.Metrics, view.MetricsVersion, number);
-        group.AddTo(scene, default);
+        group.AddTo(scene, default, around: null);
         view.Publish();
     }
 

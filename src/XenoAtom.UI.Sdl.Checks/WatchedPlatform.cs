@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -15,6 +16,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     private readonly ConcurrentDictionary<IWindowSink, WatchedWindow> _windows = new();
     private readonly ConcurrentQueue<string> _events = new();
     private long _activity;
+
+    /// <summary>Gets whether a frame is drawn now. A driver that draws with the CPU can take seconds for the first ones.</summary>
+    public bool IsPresenting { get; private set; }
 
     /// <summary>Gets a number that grows with each frame and each event.</summary>
     public long Activity => Interlocked.Read(ref _activity);
@@ -107,13 +111,17 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public PresentResult Present(in WindowFrame frame)
         {
+            var start = Stopwatch.GetTimestamp();
+            Count(details: $"begins, {frame.Metrics.Pixels}");
+            platform.IsPresenting = true;
             var result = Inner.Present(frame);
+            platform.IsPresenting = false;
             if (result == PresentResult.Shown)
             {
                 Interlocked.Increment(ref _frames);
             }
 
-            Count(details: $"{result}");
+            Count(details: $"{result} after {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms");
             return result;
         }
 
@@ -174,7 +182,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         private void Count([System.Runtime.CompilerServices.CallerMemberName] string name = "", string? details = null)
         {
             Interlocked.Increment(ref platform._activity);
-            platform._events.Enqueue($"{Inner?.Id}: {name} {details}");
+            platform._events.Enqueue($"{ApplicationInfo.GetTime(TimeProvider.System).TotalMilliseconds % 100000:F0} {Inner?.Id}: {name} {details}");
         }
     }
 }

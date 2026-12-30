@@ -53,6 +53,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public bool IsWayland { get; private set; }
 
+    public bool IsX11 { get; private set; }
+
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
     public IPlatformLauncher Launcher { get; } = new SdlLauncher();
@@ -193,7 +195,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _wakeEvent = SDL.RegisterEvents(1);
         SdlException.Check(SDL.AddEventWatch(_watch, 0));
         _isStarted = true;
-        IsWayland = SDL.GetCurrentVideoDriver() == "wayland";
+        (IsWayland, IsX11) = (SDL.GetCurrentVideoDriver() == "wayland", SDL.GetCurrentVideoDriver() == "x11");
         TellSettings();
     }
 

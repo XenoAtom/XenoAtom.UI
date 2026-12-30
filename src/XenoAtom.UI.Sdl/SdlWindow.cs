@@ -55,7 +55,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         var flags = SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
             | ((request.State & WindowState.Maximized) != 0 ? SDL.WindowFlags.Maximized : 0)
             | ((request.State & WindowState.FullScreen) != 0 ? SDL.WindowFlags.Fullscreen : 0)
-            | (request.Frame == WindowFrameKind.None ? SDL.WindowFlags.Borderless : 0);
+            | GetFrameFlags(request.Frame);
         var scale = SDL.GetDisplayContentScale(SDL.GetPrimaryDisplay());
         var (width, height) = GetSize(request.Size, scale > 0 ? scale : 1);
         _handle = SdlException.Check(SDL.CreateWindow(request.Title, width, height, flags));
@@ -70,6 +70,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 SDL.SetWindowSize(_handle, size.Width, size.Height);
             }
 
+            StartFrame(request);
             SetLimits(request);
             SetIcon(request.Icon);
             if (request.Owner is SdlWindow owner)
@@ -108,6 +109,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     public SdlInput Input { get; }
 
     public WindowMetrics? Metrics => _metrics;
+
+    /// <summary>Gets the time on the clock of the application.</summary>
+    public TimeSpan Now => _platform.Now;
 
     /// <summary>Gets the size in units.</summary>
     public SizeF64 Size => _metrics.Size;
@@ -210,6 +214,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
+        KeepParts(frame.Parts);
         if (!_isShown)
         {
             return PresentFirst(frame);
@@ -256,6 +261,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _surface.Invalidate();
                 Sink.Exposed();
                 break;
+            case SDL.EventType.WindowEnterFullscreen or SDL.EventType.WindowLeaveFullscreen:
+                if (_hitTest is not null && SDL.GetCurrentVideoDriver() == "cocoa" && e.Type == SDL.EventType.WindowLeaveFullscreen)
+                {
+                    // SDL gives the window its own style again.
+                    ApplyMacFrame();
+                }
+
+                UpdateMetrics();
+                break;
             case SDL.EventType.WindowMoved when IsPopup:
                 OnPopupMoved();
                 break;
@@ -271,6 +285,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _isDisposed = true;
             _platform.Remove(this);
+            _windowsFrame?.Dispose();
             _surface.Dispose();
             SDL.DestroyWindow(_handle);
         }
@@ -297,6 +312,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _isShown = true;
             SdlException.Check(SDL.ShowWindow(_handle));
+            PlaceShown();
             if ((_firstState & WindowState.Hidden) != 0)
             {
                 SDL.MinimizeWindow(_handle);
@@ -393,6 +409,6 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         SdlException.Check(SDL.GetWindowSizeInPixels(_handle, out var width, out var height));
         var scale = Scale;
-        return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale) { PlaceInOwner = _placeInOwner, IsTransparent = _isTransparent };
+        return new WindowMetrics(new SizeF64(width / scale, height / scale), new Size32(width, height), scale) { PlaceInOwner = _placeInOwner, IsTransparent = _isTransparent, SystemButtons = GetSystemButtons() };
     }
 }

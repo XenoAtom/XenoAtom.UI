@@ -20,6 +20,12 @@ public readonly record struct WindowMetrics(SizeF64 Size, Size32 Pixels, double 
     public PointF64 PlaceInOwner { get; init; }
 
     /// <summary>
+    /// Gets where the system draws its own buttons over the content of a window with <see cref="WindowFrameKind.Content"/>, in units. It is empty when the
+    /// application has to draw them.
+    /// </summary>
+    public RectF64 SystemButtons { get; init; }
+
+    /// <summary>
     /// Gets whether what is behind the window is seen where a frame is transparent. A popup without this has no room for a shadow:
     /// <see cref="WindowRequest.Insets"/> is not in its size.
     /// </summary>

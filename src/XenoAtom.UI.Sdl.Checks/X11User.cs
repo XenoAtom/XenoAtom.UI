@@ -12,6 +12,8 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
     public override void Move(Window window, PointF64 position)
         => Execute("xdotool", "mousemove", "--window", GetId(window), Text(Math.Round(position.X * window.Scale)), Text(Math.Round(position.Y * window.Scale)));
 
+    public override void MoveOnScreen(int x, int y) => Execute("xdotool", "mousemove", Text(x), Text(y));
+
     public override void Press(PointerButton button) => Execute("xdotool", "mousedown", GetButton(button));
 
     public override void Release(PointerButton button) => Execute("xdotool", "mouseup", GetButton(button));

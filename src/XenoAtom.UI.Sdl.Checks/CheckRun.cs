@@ -103,7 +103,7 @@ internal sealed class CheckRun
         {
             await Task.Delay(20);
             var next = Platform.Activity;
-            quiet = next == last ? quiet + 1 : 0;
+            quiet = next == last && !Platform.IsPresenting ? quiet + 1 : 0;
             last = next;
         }
     }

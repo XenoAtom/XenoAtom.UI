@@ -4,6 +4,6 @@ set -euo pipefail
 sudo=$([ "$(id -u)" = 0 ] || echo sudo)
 $sudo apt-get update -q
 $sudo apt-get install -yq --no-install-recommends \
-  xvfb x11-utils x11-xserver-utils openbox picom xdotool wmctrl imagemagick weston \
+  xvfb x11-utils x11-xserver-utils openbox picom hsetroot xdotool wmctrl imagemagick weston \
   mesa-vulkan-drivers libvulkan1 \
   libxkbcommon0 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxext6 libwayland-client0 libwayland-cursor0 libwayland-egl1

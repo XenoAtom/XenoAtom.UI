@@ -46,6 +46,14 @@ internal static class PopupChecks
             CheckRun.IsTrue(Math.Abs(place.X - anchor.X) < 1);
             CheckRun.IsTrue(Math.Abs(place.Y - (anchor.Y + button.Size.Height)) < 1);
             await ShowsOnTheScreen(run, window, layer);
+
+            // The content grows, and its anchor moves.
+            layer.Content.Width = 200;
+            window.Content!.Margin = new InsetsF64(20, 10, 0, 0);
+            await run.Until(() => layer.Content.Size.Width == 200);
+            await run.Settle();
+            CheckRun.IsTrue(Math.Abs(layer.Content.GetPositionInWindow().X - button.GetPositionInWindow().X) < 1);
+            await ShowsOnTheScreen(run, window, layer);
             if (!run.User.CanActivate)
             {
                 return;
@@ -58,6 +66,7 @@ internal static class PopupChecks
             CheckRun.IsTrue(!button.IsHovered);
             run.User.Click(item);
             await run.Until(() => chosen == 1);
+            button.Focus();
             run.User.Type(Key.Enter);
             await run.Until(() => opened == 1);
             CheckRun.IsTrue(window.IsActive && layer.IsOpen);
@@ -154,11 +163,13 @@ internal static class PopupChecks
         var expected = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = layer.Content.GetNodeRef(), Padding = 0 })).Bitmap!;
         run.AreSame(expected, new Bitmap(size, screen.Format, screen.Alpha, screen.Pixels[((top * screen.Stride) + (left * 4))..], screen.Stride), "popup");
 
-        // At the right of the content is the white desktop, with the shadow over it where the window can be transparent.
+        // Beside the content is the white desktop, with the shadow over it where the window can be transparent. At an edge of the display it is on the left.
         var isTransparent = popup.Metrics!.Value.IsTransparent;
-        var beside = screen.GetRow(top + (size.Height / 2)).Slice((left + size.Width + 2) * 4, 3).ToArray();
-        var far = screen.GetRow(top + (size.Height / 2)).Slice(Math.Min(left + size.Width + 40, screen.Width - 1) * 4, 3).ToArray();
-        CheckRun.IsTrue(isTransparent ? beside[0] is > 60 and < 250 && beside[0] == beside[1] : beside[0] == 255, $"{(isTransparent ? "a" : "no")} shadow: {string.Join(", ", beside)}");
-        CheckRun.IsTrue(left + size.Width + 40 >= screen.Width || far[0] == 255, $"white: {string.Join(", ", far)}");
+        var isLeft = left + size.Width + 40 >= screen.Width;
+        var row = top + (size.Height / 2);
+        var (beside, far) = isLeft ? (left - 3, left - 40) : (left + size.Width + 2, left + size.Width + 40);
+        var (near, white) = (screen.GetRow(row).Slice(beside * 4, 3).ToArray(), screen.GetRow(row).Slice(far * 4, 3).ToArray());
+        CheckRun.IsTrue(isTransparent ? near[0] is > 60 and < 250 && near[0] == near[1] : near[0] == 255, $"{(isTransparent ? "a" : "no")} shadow: {string.Join(", ", near)}");
+        CheckRun.IsTrue(white[0] == 255, $"white: {string.Join(", ", white)}");
     }
 }

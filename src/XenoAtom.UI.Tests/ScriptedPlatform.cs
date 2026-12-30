@@ -21,6 +21,9 @@ internal sealed class ScriptedPlatform : IWindowPlatform
 
     public Action<IPlatformSink>? Started { get; init; }
 
+    /// <summary>Gets what happens to a new window before its first frame.</summary>
+    public Action<ScriptedWindow>? Created { get; init; }
+
     public IPlatformSink Sink { get; private set; } = null!;
 
     public List<ScriptedWindow> Windows { get; } = [];
@@ -44,6 +47,7 @@ internal sealed class ScriptedPlatform : IWindowPlatform
         var window = new ScriptedWindow(this, request, sink, GetMetrics(request));
         Windows.Add(window);
         Log.Add($"Create {request.Title}");
+        Created?.Invoke(window);
         return window;
     }
 
@@ -66,6 +70,9 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
     public Queue<PresentResult> Answers { get; } = new();
 
     public Exception? Error { get; set; }
+
+    /// <summary>Gets the parts of the last frame.</summary>
+    public WindowPartArea[] Parts { get; private set; } = [];
 
     /// <summary>Gets or sets what the system does while it takes a frame.</summary>
     public Action? Presenting { get; set; }
@@ -92,6 +99,7 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
         }
 
         Presenting?.Invoke();
+        Parts = frame.Parts.ToArray();
         Frames.Add((frame.FrameId, frame.Metrics, frame.WantsShown));
         return Answers.TryDequeue(out var answer) ? answer : PresentResult.Shown;
     }

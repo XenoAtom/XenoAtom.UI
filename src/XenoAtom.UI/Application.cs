@@ -82,6 +82,9 @@ public sealed class Application
     /// <summary>Gets what the user has chosen for all applications. What reads it runs again after a change.</summary>
     public SystemSettings SystemSettings => _settings.Value;
 
+    /// <summary>Gets whether the user wants less motion. A run does not depend on it: it counts for the next motion.</summary>
+    internal bool HasReducedMotion => _settings.Peek().HasReducedMotion == true;
+
     /// <summary>Gets the windows that are open.</summary>
     public IReadOnlyList<Window> Windows => _windows;
 
@@ -373,7 +376,19 @@ public sealed class Application
         return queue;
     }
 
-    internal void ChangeSettings(in SystemSettings settings) => _settings.Value = settings;
+    internal void ChangeSettings(in SystemSettings settings)
+    {
+        var hadReducedMotion = HasReducedMotion;
+        _settings.Value = settings;
+        if (HasReducedMotion && !hadReducedMotion)
+        {
+            // What moves now stops too.
+            foreach (var window in _windows)
+            {
+                window.InvalidateScene();
+            }
+        }
+    }
 
     /// <summary>Gets a number for a visual that comes into a window for the first time.</summary>
     internal int TakeNumber() => ++_lastNumber;

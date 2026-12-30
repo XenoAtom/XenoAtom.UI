@@ -96,6 +96,28 @@ public partial class Window
         }
     }
 
+    /// <summary>
+    /// Gets or sets who draws the title and the edges of the window. With <see cref="WindowFrameKind.Content"/> the visuals say where the title is, see
+    /// <see cref="Visual.WindowPart"/>. A window system that cannot do this draws them itself. Set it before the window opens.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The window is open.</exception>
+    public WindowFrameKind FrameKind
+    {
+        get;
+        set
+        {
+            VerifyIsClosed();
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets where the system draws its own buttons over the content, as macOS does, in units. The application leaves this place free. It is empty when the
+    /// application draws the buttons, or the system draws the whole title.
+    /// </summary>
+    [Bindable]
+    public partial RectF64 SystemButtons { get; private set; }
+
     /// <summary>Gets or sets the smallest size to which the user can change the window, in units.</summary>
     [Bindable]
     public partial SizeF64 MinSize { get; set; }
@@ -216,6 +238,7 @@ public partial class Window
         var wasHidden = _isHidden;
         ShownState = state;
         _isHidden = (state & WindowState.Hidden) != 0;
+        Motions.IsUnseen |= _isHidden;
         if (wasHidden && !_isHidden)
         {
             // What has changed meanwhile has asked for a frame only once, and got none.
@@ -257,6 +280,7 @@ public partial class Window
             MaxSize = MaxSize,
             Icon = Icon,
             State = _wantedState,
+            Frame = FrameKind,
         };
 
         static double Choose(double value, double other) => value >= 1 && double.IsFinite(value) ? value : other;
@@ -275,6 +299,7 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
+        Motions.Leave();
 
         // A window that opens again is seen, also when it was minimized.
         _wantedState = Bind.ShownState.Peek() & Choices & ~WindowState.Hidden;

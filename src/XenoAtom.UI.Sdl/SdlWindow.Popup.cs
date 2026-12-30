@@ -27,7 +27,8 @@ internal sealed partial class SdlWindow
     {
         _owner = request.Owner as SdlWindow ?? throw new ArgumentException("A popup has an owner.", nameof(request));
         _request = request;
-        _isTransparent = SDL.GetCurrentVideoDriver() != "x11" || X11Compositor.IsThere(_owner._handle);
+        var visual = _platform.IsX11 ? X11Transparency.FindVisual(_owner._handle) : null;
+        _isTransparent = !_platform.IsX11 || visual is not null;
         var place = FindPlace();
         var properties = SDL.CreateProperties();
         SdlException.Check(properties != 0);
@@ -50,10 +51,30 @@ internal sealed partial class SdlWindow
 
             // SDL would move the content away from its anchor to have the shadow on the display too.
             SDL.SetBooleanProperty(properties, SDL.Props.WindowCreateConstrainPopupBoolean, _platform.IsWayland);
-            return SdlException.Check(SDL.CreateWindowWithProperties(properties));
+            if (visual is not null)
+            {
+                SDL.SetHint(SDL.Hints.VideoX11WindowVisualID, visual);
+            }
+
+            var window = SdlException.Check(SDL.CreateWindowWithProperties(properties));
+            if (visual is not null && !X11Transparency.HasAlpha(window))
+            {
+                // It has got another one. The place is found again without the room for a shadow.
+                _isTransparent = false;
+                place = FindPlace();
+                SDL.SetWindowSize(window, place.W, place.H);
+                SDL.SetWindowPosition(window, place.X, place.Y);
+            }
+
+            return window;
         }
         finally
         {
+            if (visual is not null)
+            {
+                SDL.ResetHint(SDL.Hints.VideoX11WindowVisualID);
+            }
+
             SDL.DestroyProperties(properties);
         }
     }
@@ -66,6 +87,16 @@ internal sealed partial class SdlWindow
         SDL.SetWindowSize(_handle, place.W, place.H);
         SDL.SetWindowPosition(_handle, place.X, place.Y);
         UpdateMetrics();
+    }
+
+    /// <summary>With X11, a window that is not shown yet does not move.</summary>
+    private void PlaceShown()
+    {
+        if (IsPopup)
+        {
+            var units = _owner!.UnitsPerPoint;
+            SDL.SetWindowPosition(_handle, (int)Math.Round(_placeInOwner.X / units), (int)Math.Round(_placeInOwner.Y / units));
+        }
     }
 
     /// <summary>The driver decides only with the first frame whether the window can be transparent. When it cannot, there is no room for a shadow.</summary>
