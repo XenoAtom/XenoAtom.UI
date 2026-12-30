@@ -138,9 +138,6 @@ public sealed partial class MenuItem : Control
     }
 
     /// <inheritdoc/>
-    protected internal override void OnKeyDown(ref KeyEvent e) => Menu?.HandleKey(ref e);
-
-    /// <inheritdoc/>
     protected internal override TextInputRequest? GetTextInput() => Menu?.GetTextInput(this);
 
     /// <inheritdoc/>

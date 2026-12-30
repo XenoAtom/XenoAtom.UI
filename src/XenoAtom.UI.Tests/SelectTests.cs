@@ -165,6 +165,33 @@ public sealed class SelectTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PointerThatRestsBelowTheList_LeavesTheRowToTheKeyboard(bool isKnown)
+    {
+        var select = new Select<string>("48 kHz", s_rates);
+        using var app = Show(select, new PointF64(60, 120), size: new SizeF64(320, 300));
+        select.Focus();
+        app.PressKey(Key.Enter);
+        app.FinishMotion();
+        var row = Place(Row(app, 2)).Center;
+        app.PressKey(Key.Escape);
+        if (isKnown)
+        {
+            app.MovePointer(row);
+        }
+
+        app.PressKey(Key.Enter);
+        app.PressKey(Key.End);
+
+        // The window system tells where the pointer is when a popup opens or closes below it.
+        app.MovePointer(row);
+        Assert.IsTrue(Row(app, 4).IsFocused);
+        app.MovePointer(new PointF64(row.X + 1, row.Y));
+        Assert.IsTrue(Row(app, 2).IsFocused, "Now somebody moves it.");
+    }
+
+    [TestMethod]
     public void Letters_GoToAChoice()
     {
         var select = new Select<string>("Alpha", "Alpha", "New Jersey", "New York", "Москва", "Мурманск");

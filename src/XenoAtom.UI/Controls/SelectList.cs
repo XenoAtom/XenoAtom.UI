@@ -44,7 +44,7 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         UpdateRows();
         var chosen = select.GetChosenIndex();
         _first = chosen >= 0 ? chosen : Math.Max(ItemWay.Find(this, 0, 1), 0);
-        _viewer = new ScrollViewer(_rows);
+        _viewer = new ScrollViewer(_rows) { LeavesKeys = true };
         SetOnlyChild(new FloatPlate(_viewer) { Padding = new InsetsF64(PlatePadding), HorizontalAlignment = HorizontalAlignment.Stretch });
     }
 
@@ -205,15 +205,6 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (IsFocused)
-        {
-            HandleKey(ref e);
-        }
-    }
-
-    /// <summary>Handles a key of a row. It comes from there, because the scroll viewer around the rows would take the arrows.</summary>
-    public void HandleKey(ref KeyEvent e)
-    {
         var current = Current;
         if (e.Modifiers == KeyModifiers.None && ItemWay.Find(this, current, e.Key, Math.Max(1, (int)(_viewer.Viewport.Height / Math.Max(1, _rows.RowHeight)) - 1)) is >= 0 and var next)
         {
@@ -248,13 +239,13 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     private int GoWithPointer(PointF64 position)
     {
         var row = FindRow(position);
-        if (position != _pointer)
+
+        // Where it was is not known when another popup has just closed below it. Then the first event only tells the place to somebody who uses the keyboard.
+        var hasMoved = position != _pointer && !(_pointer is null && Window!.IsFocusVisible);
+        _pointer = position;
+        if (hasMoved && _select.CanChoose(row) && row != Current)
         {
-            _pointer = position;
-            if (_select.CanChoose(row) && row != Current)
-            {
-                GoTo(row);
-            }
+            GoTo(row);
         }
 
         return row;

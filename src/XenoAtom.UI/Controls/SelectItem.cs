@@ -67,9 +67,6 @@ public sealed class SelectItem : Control
     protected internal override bool OnAction(in SemanticRequest request) => request.Action == SemanticActions.Select ? _select.Take(Index) : base.OnAction(request);
 
     /// <inheritdoc/>
-    protected internal override void OnKeyDown(ref KeyEvent e) => FindList()?.HandleKey(ref e);
-
-    /// <inheritdoc/>
     protected internal override TextInputRequest? GetTextInput() => FindList()?.Typed.GetRequest(this);
 
     /// <inheritdoc/>

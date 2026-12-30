@@ -99,6 +99,24 @@ public sealed class MenuTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public void PointerThatRestsBelowTheMenu_LeavesTheChoiceToTheKeyboard(bool hasWindows)
+    {
+        using var app = Show(hasWindows);
+        _button.Focus();
+        app.PressKey(Key.Enter);
+        app.PressKey(Key.End);
+
+        // Another popup has just closed below the pointer, so the window did not know where it is.
+        var recent = GetCenter(app, "Recent");
+        app.MovePointer(recent);
+        Assert.AreEqual("Quit", GetChosen(app));
+        app.MovePointer(new PointF64(recent.X + 1, recent.Y));
+        Assert.AreEqual("Recent", GetChosen(app), "Now somebody moves it.");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public void PressOnTheOwner_ClosesTheMenu_AndDoesNotOpenItAgain(bool hasWindows)
     {
         using var app = Show(hasWindows);
@@ -393,33 +411,15 @@ public sealed class MenuTests
         app.PressKey(Key.Enter);
         app.Turn();
         Assert.IsLessThanOrEqualTo(app.Window.Size.Height, _menu.GetPositionInWindow().Y + _menu.Size.Height);
+        app.PressKey(Key.Down);
+        Assert.AreEqual("Item 2", GetChosen(app), "The key moves the choice, and does not only scroll.");
         app.PressKey(Key.End);
         app.FinishMotion();
+        Assert.AreEqual("Item 40", GetChosen(app));
         var last = app.Find(Role.MenuItem, "Item 40");
         Assert.IsTrue(last.IsVisible);
         last.Click();
         Assert.AreEqual("40", string.Join(", ", _log));
-    }
-
-    [TestMethod]
-    public void Arrows_InAMenuThatScrolls_GoToItems()
-    {
-        _menu = new Menu();
-        for (var i = 0; i < 40; i++)
-        {
-            _menu.Add(new MenuItem($"Item {i}", static () => { }));
-        }
-
-        using var app = Show(hasWindows: false, PlatformFeatures.None);
-        _button.Focus();
-        app.PressKey(Key.Enter);
-        app.PressKey(Key.Down);
-        Assert.AreEqual("Item 1", GetChosen(app));
-        app.PressKey(Key.Up);
-        app.PressKey(Key.Up);
-        Assert.AreEqual("Item 39", GetChosen(app));
-        app.PressKey(Key.Home);
-        Assert.AreEqual("Item 0", GetChosen(app));
     }
 
     [TestMethod]

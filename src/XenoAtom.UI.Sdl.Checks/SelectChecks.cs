@@ -74,10 +74,12 @@ internal static class SelectChecks
             run.User.Type(Key.Escape);
             await IsClosed(run, window);
             CheckRun.AreEqual("Laurel", value.Value);
+
+            // Two keys at once. The second one comes before the list is shown, and the pointer rests where the list opens.
             run.User.Type(Key.Space);
-            await IsOver(run, window, select, "Laurel");
             run.User.Type(Key.Home);
-            await run.Until(() => Find(window, "Amber").IsFocused);
+            await MenuChecks.IsShown(run, window, 1);
+            CheckRun.IsTrue(Find(window, "Amber").IsFocused);
             run.User.Type(Key.Enter);
             await IsClosed(run, window);
             CheckRun.AreEqual("Maple False, Laurel False, Amber False", string.Join(", ", log));
