@@ -69,7 +69,7 @@ public sealed partial class Menu : Visual
 
             return false;
         });
-        SetOnlyChild(new FloatPlate(new ScrollViewer(_items)) { Padding = new InsetsF64(4) });
+        SetOnlyChild(new FloatPlate(new ScrollViewer(_items) { LeavesKeys = true }) { Padding = new InsetsF64(4) });
     }
 
     /// <summary>Called when the menu has closed, whatever the reason was. The command of the chosen item runs after it.</summary>
@@ -216,9 +216,16 @@ public sealed partial class Menu : Visual
     protected internal override void OnPointerMoved(ref PointerEvent e)
     {
         e.IsHandled = true;
-        if (e.Position == _pointer || e.Kind == PointerKind.Touch)
+        if (e.Kind == PointerKind.Touch)
         {
-            // The menu has opened below a pointer that stays where it is. The user may use the keyboard.
+            return;
+        }
+
+        if (e.Position == _pointer || (_pointer is null && Window!.IsFocusVisible))
+        {
+            // The menu has opened below a pointer that stays where it is, and the user may use the keyboard. Where it was is not known when another popup has
+            // just closed below it. Then the first event only tells the place.
+            _pointer = e.Position;
             return;
         }
 
