@@ -1,0 +1,58 @@
+﻿Window "Inspector"
+  TitleBar
+    Text "Inspector"
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 1200 × 752"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 16 items
+    ScrollArea
+      TreeItem "Window System", 1 of 1, level 1 (Expanded)
+      TreeItem "PartFrame", 1 of 2, level 2 (Expanded)
+      TreeItem "TitleBar", 1 of 1, level 3 (Expanded)
+      TreeItem "TitleIcon", 1 of 7, level 4 (Collapsed)
+      TreeItem "TextBlock System", 2 of 7, level 4
+      TreeItem "TextBlock CEDAR", 3 of 7, level 4
+      TreeItem "HStack", 4 of 7, level 4 (Expanded)
+      TreeItem "MenuBar", 1 of 5, level 5 (Collapsed)
+      TreeItem "HStack", 2 of 5, level 5
+      TreeItem "Button Search or run a command", 3 of 5, level 5 (Selected, Collapsed)
+      TreeItem "Button Search or run a command", 4 of 5, level 5 (Collapsed)
+      TreeItem "HStack", 5 of 5, level 5
+      TreeItem "WindowButton Minimize", 5 of 7, level 4
+      TreeItem "WindowButton Maximize", 6 of 7, level 4
+      TreeItem "WindowButton Close", 7 of 7, level 4
+      TreeItem "DockLayout", 2 of 2, level 2 (Collapsed)
+  Text "Button"
+  Text "Action, 300 × 28 at 534, 5"
+  Navigation "Way to the node"
+    Link "Window"
+    Link "PartFrame"
+    Link "TitleBar"
+    Link "HStack"
+    Link "Button" (Selected)
+  Group
+    TabList
+      Tab "Properties", 1 of 4
+      Tab "Layout", 2 of 4
+      Tab "Why", 3 of 4
+      Tab "Picture", 4 of 4 (Selected)
+    TabPanel "Picture"
+      Image "Picture of the window"
+  Splitter "Resize" = 0.4198524480214621 in 0.22132796780684105..0.9087860496311201

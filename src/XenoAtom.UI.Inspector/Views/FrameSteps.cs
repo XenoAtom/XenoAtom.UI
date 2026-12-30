@@ -11,23 +11,27 @@ namespace XenoAtom.UI.Inspector.Views;
 /// <summary>The steps of a frame, and how they look in the time line and beside it.</summary>
 internal static class FrameSteps
 {
-    public static ThemeColor Handlers => ThemeColor.Signal;
+    public static ThemeColor Handlers => ThemeColor.Chart2;
 
-    public static ThemeColor Measure => ThemeColor.Accent;
+    public static ThemeColor Measure => ThemeColor.Chart1;
 
-    public static ThemeColor Arrange => ThemeColor.Ok;
+    public static ThemeColor Arrange => ThemeColor.Chart6;
 
-    public static ThemeColor Record => ThemeColor.InkSoft;
+    public static ThemeColor Record => ThemeColor.Chart5;
 
     public static ThemeColor Other => ThemeColor.LineStrong;
 
-    public static ThemeColor Draw => ThemeColor.Accent;
+    public static ThemeColor Draw => ThemeColor.Chart4;
 
     public static ThemeColor Present => ThemeColor.LineStrong;
 
-    public static ThemeColor Gpu => ThemeColor.Accent;
+    public static ThemeColor Gpu => ThemeColor.Chart3;
 
     public static ThemeColor Shown => ThemeColor.Ink;
+
+    /// <summary>Gets the steps with a color of their own, in the order in which they run.</summary>
+    public static IReadOnlyList<(string Name, ThemeColor Color)> Legend { get; } =
+        [("Handlers", Handlers), ("Measure", Measure), ("Arrange", Arrange), ("Record", Record), ("Draw", Draw), ("Present", Present), ("GPU", Gpu)];
 
     /// <summary>Gets a time in milliseconds, or that nobody has told it.</summary>
     public static string GetTime(long? microseconds) => microseconds is { } time ? $"{GetMilliseconds(time).ToString("0.00", CultureInfo.CurrentCulture)} ms" : "Not told";

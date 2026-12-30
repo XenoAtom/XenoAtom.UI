@@ -48,7 +48,7 @@ internal sealed class TreePage
         Content = new DockLayout()
             .Top(new WrapStack(
                 new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.IsEnabled(() => !session.IsRecorded).OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),
-                new Button(new Icon(Icons.Target)) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk && !session.IsRecorded).Click(() => session.IsPicking = !session.IsPicking),
+                new Button(new HStack(new Icon(Icons.Target) { Color = ThemeColor.AccentInk }, new TextBlock("Pick")) { Spacing = 6 }) { IsTool = true, Name = "Pick with the pointer in the app" }.IsChecked(() => session.IsPicking).IsEnabled(() => session.CanAsk && !session.IsRecorded).Click(() => session.IsPicking = !session.IsPicking),
                 new Button("Details") { Kind = ButtonKind.Quiet }.IsVisible(() => !hasDetails()).IsEnabled(() => session.Selected is not null).Click(showNode),
                 Search.Grow(1)) { Spacing = 8, LineSpacing = 6, Padding = new InsetsF64(10, 8) })
             .Center(Tree);
@@ -61,8 +61,9 @@ internal sealed class TreePage
     public Visual Content { get; }
 
     private Visual CreateRow(State<TreeNode> node) => new HStack(
-        new TextBlock(() => _session.IsVisual ? node.Value.Info.Type : node.Value.Info.Role) { Wrapping = TextWrapping.NoWrap },
-        new TextBlock(() => node.Value.Info.Id is { } id ? $"#{id}" : "") { Color = ThemeColor.AccentInk, Wrapping = TextWrapping.NoWrap }.IsVisible(() => node.Value.Info.Id is not null),
+        new Badge { VerticalAlignment = VerticalAlignment.Center }.Icon(() => NodeLook.Of(node.Value.Info).Icon).Color(() => NodeLook.Of(node.Value.Info).Color),
+        new TextBlock(() => _session.IsVisual ? node.Value.Info.Type : node.Value.Info.Role) { Kind = TextKind.LabelStrong, Wrapping = TextWrapping.NoWrap },
+        new TextBlock(() => node.Value.Info.Id is { } id ? $"#{id}" : "") { Kind = TextKind.Code, Color = ThemeColor.AccentInk, Wrapping = TextWrapping.NoWrap }.IsVisible(() => node.Value.Info.Id is not null),
         new TextBlock(() => TreeLook.GetText(node.Value.Info) ?? "") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.IsVisible(() => TreeLook.GetText(node.Value.Info) is not null)) { Spacing = 6 };
 
     private enum TreeKind

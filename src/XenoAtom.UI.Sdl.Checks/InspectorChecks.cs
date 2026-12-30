@@ -65,13 +65,13 @@ internal static class InspectorChecks
             await run.ShowsItsScene(window);
 
             // The time line has what the app does from now on, with its cause.
-            Click(run, window, Role.ListItem, "Time line");
+            Click(run, window, Role.RadioButton, "Time line");
             await Task.Run(() => app.Find(Role.TextBox, "Host").Fill("choir"));
             await run.Until(() => session.Frames?.Frames.Any(static frame => frame.Work is not null) == true);
             inspector.TimeLine.Select(session.Frames!.Frames.Last(static frame => frame.Work is not null).Key);
             await run.UntilFirstDrawn(() => session.Causes is { Changes.Count: > 0, Groups.Count: > 0 });
             await run.ShowsItsScene(window);
-            Click(run, window, Role.ListItem, "Tree");
+            Click(run, window, Role.RadioButton, "Tree");
             await run.UntilFirstDrawn(() => HasNode(window, Role.TreeItem, "TextBox"));
 
             // The app ends, and what it was stays.

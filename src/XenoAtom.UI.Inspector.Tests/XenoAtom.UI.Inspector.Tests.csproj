@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Inspector\XenoAtom.UI.Inspector.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />

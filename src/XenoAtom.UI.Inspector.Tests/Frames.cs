@@ -24,30 +24,31 @@ internal static class Frames
         => new(frame, scene, end, draw, present, Interval, 0, true, DrawnPixels: 92_160, WindowPixels: 921_600, DrawCalls: 7);
 
     /// <summary>Creates a second of an app: clicks, a list that glides, a late frame, and a rest.</summary>
-    public static (FrameHistory History, IReadOnlyList<ChangeInfo> Changes) CreateSecond()
+    public static (FrameHistory History, IReadOnlyList<ChangeInfo> Changes) CreateSecond(bool isLong = false)
     {
         var history = new FrameHistory("1");
         var (scenes, frames, gpu, shown) = (new List<SceneInfo>(), new List<FrameInfo>(), new List<FrameTime>(), new List<FrameTime>());
         var (time, scene) = (1_000_000L, 0L);
-        for (var i = 1; i <= 40; i++)
+        var count = isLong ? 240 : 40;
+        for (var i = 1; i <= count; i++)
         {
-            time += i == 14 ? 900_000 : Interval;
+            time += i % 100 == 14 ? 900_000 : Interval;
             var isScene = i % 3 == 1;
             if (isScene)
             {
-                scenes.Add(Scene(++scene, time - 2_000, i % 9 == 1 ? "PointerPressed" : null, i % 9 == 1 ? 700 : 0, record: 600 + (i * 40)));
+                scenes.Add(Scene(++scene, time - 2_000, i % 9 == 1 ? "PointerPressed" : null, i % 9 == 1 ? 700 : 0, record: 600 + (isLong ? i * 7 % 23 * 90 : i * 40)));
             }
 
-            var isSlow = i == 34;
-            frames.Add(Frame(i, scene, time, draw: isSlow ? 19_400 : 1_200 + (i % 5 * 150)));
+            var isSlow = i % 100 == 34;
+            frames.Add(Frame(i, scene, time, draw: isSlow ? 19_400 : 1_200 + (i % 5 * 150) + (isLong ? i * i % 11 * 240 : 0)));
 
             // The times of the last frames are not here yet.
-            if (i <= 37)
+            if (i <= count - 3)
             {
                 gpu.Add(new FrameTime(i, isSlow ? 6_200 : 2_300 + (i % 4 * 200)));
             }
 
-            if (i <= 38)
+            if (i <= count - 2)
             {
                 shown.Add(new FrameTime(i, time + 5_000));
             }
@@ -60,15 +61,15 @@ internal static class Frames
             new(2, 1, nameof(ChangeKind.Write), "Count", Name: "Count", OldValue: "3", NewValue: "4"),
             new(3, 2, nameof(ChangeKind.Run), "TextBlock", "12", 1, "price", Run: nameof(RunKind.Record), Visuals: 3),
             new(4, 2, nameof(ChangeKind.Run), "VStack", "9", 1, "rows", Run: nameof(RunKind.Record), Visuals: 8),
-            new(5, 0, nameof(ChangeKind.Scene), "Window", "1", 1, Scene: 12),
+            new(5, 0, nameof(ChangeKind.Scene), "Window", "1", 1, Scene: isLong ? 45 : 12),
         ];
         return (history, changes);
     }
 
     /// <summary>Creates a recording with them and a small tree.</summary>
-    public static Recording CreateRecording()
+    public static Recording CreateRecording(bool isLong = false)
     {
-        var (history, changes) = CreateSecond();
+        var (history, changes) = CreateSecond(isLong);
         return new Recording(
             Recording.FormatName,
             Recording.NewestVersion,

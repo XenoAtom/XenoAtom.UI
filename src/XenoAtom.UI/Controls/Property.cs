@@ -29,6 +29,9 @@ public abstract class Property
     /// <summary>Gets what helps to choose a value. It is shown at the name when the pointer rests there.</summary>
     public string? Help { get; init; }
 
+    /// <summary>Gets the color of the name, such as one that says where the value comes from. By default the theme decides. Say the same in the <see cref="Group"/> or the <see cref="Help"/>, for whoever does not see the color.</summary>
+    public ThemeColor NameColor { get; init; }
+
     /// <summary>Gets whether nobody can change the value here. Then the row has it as a text.</summary>
     public abstract bool IsReadOnly { get; }
 

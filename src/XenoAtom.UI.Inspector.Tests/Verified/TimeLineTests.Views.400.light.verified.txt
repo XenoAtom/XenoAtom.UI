@@ -1,10 +1,11 @@
 ﻿Window "Inspector"
   TitleBar
-    Text "Inspector"
-    Text "Shop"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Text ""
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2
+      RadioButton "Time line", 2 of 2 (Selected)
     Button "Run a command"
     Button "Minimize"
     Button "Maximize"
@@ -13,35 +14,48 @@
     Status "Recorded"
       Status
     Status "Window 420 × 300"
-  List "Places", 2 items
-    ScrollArea
-      ListItem "Tree", 1 of 2
-      ListItem "Time line", 2 of 2 (Selected)
+  Text "Frames"
+  Text "40"
+  Text "Late"
+  Text "1"
+  Text "UI thread"
+  Text "2.45"
+  Text "ms"
+  Text "Window"
+  Text "1.80"
+  Text "ms"
+  Text "GPU"
+  Text "2.50"
+  Text "ms"
+  Text "Input to display"
+  Text "9.70"
+  Text "ms"
   ToggleButton "Follow the newest frame" = off
   ToggleButton "Only late" = off
   Button "Show more time"
   Button "Show less time"
-  Text "40 frames, 1 late"
+  Image "All frames"
   Text "UI thread"
   Text "Window"
   Text "GPU"
   Text "Display"
   Image "Time line"
+  Text "Handlers"
+  Text "Measure"
+  Text "Arrange"
+  Text "Record"
+  Text "Draw"
+  Text "Present"
+  Text "GPU"
   Grid "Frames", 40 items
     ScrollArea
-      Row "1.304, Motion, 1.65", 26 of 40
-      Row "1.321, Motion, 1.80", 27 of 40
-      Row "1.338, PointerPressed, 3.17, 1.95", 28 of 40
-      Row "1.354, Motion, 2.10", 29 of 40
-      Row "1.371, Motion, 1.50", 30 of 40
       Row "1.388, Update, 2.59, 1.65", 31 of 40
       Row "1.404, Motion, 1.80", 32 of 40
       Row "1.421, Motion, 1.95", 33 of 40
       Row "1.438, Update, 2.71, 19.70", 34 of 40 (Selected)
       Row "1.454, Motion, 1.50", 35 of 40
       Row "1.471, Motion, 1.65", 36 of 40
-      Row "1.488, PointerPressed, 3.53, 1.80", 37 of 40
-      ScrollBar = 795 in 0..967
+      ScrollBar = 897 in 0..1069
     Row
       ColumnHeader "Time", 1 of 4
       ColumnHeader "Reason", 2 of 4
@@ -67,7 +81,7 @@
     Text ""
     Text "GPU"
     Text "6.20 ms"
-    Text "beside the rest, so its start is not known"
+    Text "beside the rest"
     Text "On the display"
     Text "5.00 ms"
     Text "after the present"
@@ -88,5 +102,5 @@
       Link "[12]" help "node:12"
     Paragraph "      Record of VStack #rows [9], 8 visuals" (ReadOnly)
       Link "[9]" help "node:9"
-    ScrollBar = 0 in 0..451
-  Splitter "Resize" = 0.5013192612137203 in 0..0.9577836411609498
+    ScrollBar = 0 in 0..488
+  Splitter "Resize" = 0.5028571428571429 in 0..0.9085714285714286

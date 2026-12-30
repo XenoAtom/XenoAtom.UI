@@ -62,6 +62,29 @@ internal sealed class InspectorTree(Func<TreeNode, CancellationToken, Task<IRead
     /// <summary>Finds a node that is here.</summary>
     public TreeNode? Find(string key) => Find(Roots, key);
 
+    /// <summary>Gets a node that is here and all around it, the window first. It is empty when the node is not here.</summary>
+    public List<TreeNode> GetWay(string key)
+    {
+        var way = new List<TreeNode>();
+        Find(Roots);
+        way.Reverse();
+        return way;
+
+        bool Find(BindableList<TreeNode> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Key == key || (node.Children is { } children && Find(children.Items)))
+                {
+                    way.Add(node);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     private static TreeNode? Find(BindableList<TreeNode> nodes, string key)
     {
         foreach (var node in nodes)

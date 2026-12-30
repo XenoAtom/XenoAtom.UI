@@ -1,11 +1,13 @@
 ﻿Window "Inspector"
   TitleBar
     Text "Inspector"
-    Text "Shop"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
     Button "Run a command"
+    ToggleButton "Record frames and changes" = off (Disabled)
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -18,10 +20,6 @@
   Button "Connect again"
   Status
   Text "Shop has ended. What you see is its last state."
-  List "Places", 2 items
-    ScrollArea
-      ListItem "Tree", 1 of 2 (Selected)
-      ListItem "Time line", 2 of 2
   RadioGroup "Tree of"
     RadioButton "Visuals", 1 of 2 (Selected)
     RadioButton "Semantics", 2 of 2
@@ -40,6 +38,11 @@
       ScrollBar = 0 in 0..15
   Text "TextBlock"
   Text "#price"
+  Text "Text, 28 × 18 at 16, 76"
+  Navigation "Way to the node"
+    Link "Window"
+    Link "VStack"
+    Link "TextBlock" (Selected)
   Group
     TabList
       Tab "Properties", 1 of 4 (Selected)
@@ -47,6 +50,8 @@
       Tab "Why", 3 of 4
       Tab "Picture", 4 of 4
     TabPanel "Properties"
+      Text "2 follow a value"
+      Text "28 by default"
       Text "The app is read-only, so its values can only be looked at."
       Group
         SearchBox = "" help "Search"
@@ -85,6 +90,6 @@
             Text "0" help "This value cannot be changed here."
             Text "End" help "This value cannot be changed here."
             Text "Start" help "This value cannot be changed here."
-          Splitter "Resize" = 0.42040000000000005 in 0.18542857142857144..0.8371428571428572
-          ScrollBar = 0 in 0..920
-  Splitter "Resize" = 0.4558011049723757 in 0.4558011049723757..0.9157458563535912
+          Splitter "Resize" = 0.4179848866498741 in 0.16347607052896726..0.8564231738035264
+          ScrollBar = 0 in 0..1000
+  Splitter "Resize" = 0.4280155642023346 in 0.4280155642023346..0.8236057068741893

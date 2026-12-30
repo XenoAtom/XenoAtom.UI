@@ -109,6 +109,24 @@ internal sealed partial class TimeLine : Visual
         }
     }
 
+    /// <summary>Puts a frame into the middle.</summary>
+    public void Center(long key)
+    {
+        if (Bind.Frames.Peek() is { } frames && frames.IndexOf(key) is >= 0 and var index)
+        {
+            LastTime = Limit(frames, ((frames.GetPlace(index, frames.Frames[index].Start) + frames.GetPlace(index, frames.Frames[index].End)) / 2.0) + (Size.Width / Bind.Scale.Peek() / 2));
+        }
+    }
+
+    /// <summary>Gets the indices of the first and of the last frame that can be seen.</summary>
+    public (int First, int Last) GetShown(FrameHistory frames)
+    {
+        var right = LastTime ?? GetNewest(frames, Scale);
+        var last = frames.Frames.Count - 1;
+        var first = Math.Min(last, frames.FindFirst(right - (Size.Width / Scale)));
+        return (first, Math.Clamp(frames.FindFirst(right), first, last));
+    }
+
     protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(300, RowHeight * Rows * context.Sizes.TextScale)) { GrowX = 1, ShrinkX = 1 };
 
     protected override void OnRender(DrawContext context)
@@ -122,6 +140,11 @@ internal sealed partial class TimeLine : Visual
         var row = bounds.Height / Rows;
         var right = LastTime ?? GetNewest(frames, scale);
         var left = right - (bounds.Width / scale);
+        for (var line = 0; line < Rows; line++)
+        {
+            context.Fill(new RectF64(0, (line * row) + 1, bounds.Width, ((line + 1) * row) - 1), 4, ThemeColor.Well);
+        }
+
         using var clip = context.Clipping(bounds);
         for (var i = frames.FindFirst(left); i < frames.Frames.Count; i++)
         {
@@ -142,7 +165,7 @@ internal sealed partial class TimeLine : Visual
             if (frame.IsLate)
             {
                 // A line at the top is there for whoever does not see the color.
-                context.Fill(new RectF64(start, 0, Math.Max(end, start + 2), bounds.Height), ThemeColor.FaultSoft);
+                context.Fill(new RectF64(start, 0, Math.Max(end, start + 2), bounds.Height), Tinted.Get(context, ThemeColor.Fault, .28));
                 context.Fill(new RectF64(start, 0, Math.Max(end, start + 2), 2), ThemeColor.Fault);
             }
 
@@ -199,7 +222,8 @@ internal sealed partial class TimeLine : Visual
             void Block(scoped in DrawContext target, int line, long from, long to, ThemeColor color)
             {
                 var (a, b) = (GetX(from), GetX(to));
-                target.Fill(new RectF64(a, (line * row) + ((row - BlockHeight) / 2), Math.Max(b, a + 1), (line * row) + ((row + BlockHeight) / 2)), color);
+                var place = new RectF64(a, (line * row) + ((row - BlockHeight) / 2), Math.Max(b, a + 1), (line * row) + ((row + BlockHeight) / 2));
+                target.Fill(place, place.Width >= 6 ? 2 : 0, color);
             }
         }
     }

@@ -1,11 +1,13 @@
 ﻿Window "Inspector"
   TitleBar
     Text "Inspector"
-    Text "Shop"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
     Button "Run a command"
+    Button "Exceptions and warnings"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -13,10 +15,6 @@
     Status "Recorded"
       Status
     Status "Window 420 × 300"
-  List "Places", 2 items
-    ScrollArea
-      ListItem "Tree", 1 of 2 (Selected)
-      ListItem "Time line", 2 of 2
   RadioGroup "Tree of" (Disabled)
     RadioButton "Visuals", 1 of 2 (Disabled, Selected)
     RadioButton "Semantics", 2 of 2 (Disabled)
@@ -30,6 +28,11 @@
       TreeItem "Button #add", 2 of 2, level 3
   Text "TextBlock"
   Text "#price"
+  Text "Text, 28 × 18 at 16, 76"
+  Navigation "Way to the node"
+    Link "Window"
+    Link "VStack"
+    Link "TextBlock" (Selected)
   Group
     TabList
       Tab "Properties", 1 of 4 (Selected)
@@ -38,4 +41,4 @@
       Tab "Picture", 4 of 4
     TabPanel "Properties"
       Text "A recording has only the type, the place and the id of a visual"
-  Splitter "Resize" = 0.4194312796208531 in 0.3909952606635071..0.933649289099526
+  Splitter "Resize" = 0.41975308641975306 in 0.37037037037037035..0.8473625140291807

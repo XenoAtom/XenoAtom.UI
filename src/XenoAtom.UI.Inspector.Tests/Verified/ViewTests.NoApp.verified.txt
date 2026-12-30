@@ -1,9 +1,8 @@
 ﻿Window "Inspector"
   TitleBar
     Text "Inspector"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Button "App and recordings"
+      Status
     Button "Run a command"
     Button "Minimize"
     Button "Maximize"

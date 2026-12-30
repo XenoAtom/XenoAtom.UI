@@ -1,9 +1,8 @@
 ﻿Window "Inspector"
   TitleBar
     Text "Inspector"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Button "App and recordings"
+      Status
     Button "Run a command"
     Button "Minimize"
     Button "Maximize"
@@ -16,5 +15,5 @@
   Button "Inspect"
   List "Running apps", 2 items (Focused)
     ScrollArea
-      ListItem "Other Process 4711", 1 of 2 (Selected)
-      ListItem "Shop Process 4711", 2 of 2
+      ListItem "Other /apps/Other Process 4711", 1 of 2 (Selected)
+      ListItem "Shop /apps/Shop Process 4711", 2 of 2

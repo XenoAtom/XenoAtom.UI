@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Inspector.Model;
 using XenoAtom.UI.Mcp;
@@ -11,11 +12,6 @@ namespace XenoAtom.UI.Inspector.Views;
 /// <summary>The properties of the selected node, which can be changed where the app allows it.</summary>
 internal static class PropertiesView
 {
-    // What a developer has done comes first. All other properties are as each new visual has them.
-    private const string Bound = "Follow a value";
-    private const string Changed = "Set";
-    private const string Unchanged = "By default";
-
     // What the app does not tell, not even how long it is.
     private const string Secret = "•••";
     private const string NoNumber = "NaN";
@@ -33,8 +29,15 @@ internal static class PropertiesView
             return CreateRows(session);
         });
         return new DockLayout()
+            .Top(new WrapStack(CreateChip(ValueSource.Followed, IsFollowing), CreateChip(ValueSource.Set, static property => !IsFollowing(property) && IsChanged(property)), CreateChip(ValueSource.Default, static property => !IsFollowing(property) && !IsChanged(property))) { Spacing = 6, LineSpacing = 4, Margin = new InsetsF64(0, 0, 0, 8) })
             .Top(new TextBlock("The app is read-only, so its values can only be looked at.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(0, 0, 0, 8) }.IsVisible(() => session.IsReadOnly))
             .Center(grid);
+
+        Tinted CreateChip(ValueSource source, Func<PropertyInfo, bool> isOf)
+        {
+            var count = new Computed<int>(() => session.Details?.Properties.Count(isOf) ?? 0);
+            return Tinted.CreateChip(source.Color, () => $"{count.Value.ToString(CultureInfo.CurrentCulture)} {source.Word}").IsVisible(() => count.Value > 0);
+        }
     }
 
     private static Property[] CreateRows(InspectorSession session)
@@ -50,7 +53,8 @@ internal static class PropertiesView
         var canChange = !session.IsReadOnly && !property.IsSecret && (property.CanSet || property.CanOverride);
         return new RemoteProperty(name, () => Read(Find()), canChange ? text => session.ChangeAsync(node, name, Write(property, text), property.CanSet ? PropertyChange.Set : PropertyChange.Override) : null)
         {
-            Group = IsFollowing(property) ? Bound : IsChanged(property) ? Changed : Unchanged,
+            Group = (IsFollowing(property) ? ValueSource.Followed : IsChanged(property) ? ValueSource.Set : ValueSource.Default).Title,
+            NameColor = IsFollowing(property) ? ValueSource.Followed.Ink : IsChanged(property) ? ValueSource.Set.Ink : ThemeColor.Inherited,
             Choices = property.Choices,
             Help = GetHelp(property),
             ChangedWhen = () => Find() is { IsSecret: false } now && IsChanged(now),

@@ -25,12 +25,14 @@ internal sealed class TimeLinePage
         Line.Clicked += Select;
         var history = new Computed<FrameHistory?>(() => session.Frames);
         Content = new DockLayout()
-            .Top(CreateBar())
+            .Top(CreateNumbers(isWide))
             .Center(new If(() => session.Frames is { Version: > 0 }, () => new DockLayout()
+                .Top(new FrameBars(Line) { Margin = new InsetsF64(12, 0) }.Frames(() => session.Frames))
                 .Top(new DockLayout()
                     .Left(new VStack(CreateLabel("UI thread"), CreateLabel("Window"), CreateLabel("GPU"), CreateLabel("Display")) { Padding = new InsetsF64(12, 0, 8, 0) })
                     .Center(Line)
-                    .Padding(new InsetsF64(0, 0, 0, 8)))
+                    .Padding(new InsetsF64(0, 6, 12, 0)))
+                .Top(CreateLegend())
                 .Center(new Splitter(new ComputedVisual(() => history.Value is { } frames ? CreateGrid(frames) : null), new DockLayout().Center(FrameView.Create(session)).Padding(new InsetsF64(12, 8)))
                     { Share = .5 }.IsVertical(() => !isWide())), () => new TextBlock("The app has drawn nothing since you look. Move the pointer over its window.") { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) }) { KeepsContent = true });
     }
@@ -51,23 +53,47 @@ internal sealed class TimeLinePage
         return new WrapStack(
             new ToggleButton("Newest").Name("Follow the newest frame").IsOn(() => Line.LastTime is null).OnToggled(_ => Line.LastTime = Line.LastTime is null ? Line.GetLastTime() : null),
             new ToggleButton("Only late").IsOn(_onlyLate),
-            new ToggleButton("Record").Name("Record frames and changes").IsOn(() => _session.IsRecording).IsEnabled(() => _session.CanAsk).OnToggled(_ => _session.IsRecording = !_session.IsRecording).IsVisible(() => !_session.IsRecorded),
             new Button(new Icon(Icons.ZoomOut)) { IsTool = true, Name = "Show more time" }.Click(() => Line.Zoom(1 / 1.5, Line.Size.Width / 2)),
             new Button(new Icon(Icons.ZoomIn)) { IsTool = true, Name = "Show less time" }.Click(() => Line.Zoom(1.5, Line.Size.Width / 2)),
             new If(() => windows.Value.Count > 1, () => new Select<string?>(new Computed<string?>(() => _session.FramesWindow), window => $"Window {window}") { Name = "Window" }
-                .Choices(() => [.. windows.Value.Select(static window => window.Window)]).OnChosen(e => _session.FramesWindow = e.Value)),
-            new TextBlock(() => GetSummary()) { Color = ThemeColor.InkSoft, VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 6, Padding = new InsetsF64(12, 8) };
+                .Choices(() => [.. windows.Value.Select(static window => window.Window)]).OnChosen(e => _session.FramesWindow = e.Value))) { Spacing = 8, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
     }
 
-    private string GetSummary()
+    /// <summary>What somebody wants to know first, in large numbers.</summary>
+    private WrapStack CreateNumbers(Func<bool> isWide)
     {
-        if (_session.Frames is not { Version: > 0 } history)
+        var numbers = new Computed<FrameNumbers?>(() => _session.Frames is { Version: > 0 } history ? FrameNumbers.Of(history.Frames) : null);
+        var late = new Computed<bool>(() => _session.Frames is { Version: > 0, LateCount: > 0 });
+        return new WrapStack(
+            Tile("Frames", () => ThemeColor.Chart1, () => _session.Frames is { Version: > 0 } history ? history.Frames.Count.ToString("N0", CultureInfo.CurrentCulture) : "", () => _session.Frames is { HasLost: true } ? "some are missing" : ""),
+            Tile("Late", () => late.Value ? ThemeColor.Fault : ThemeColor.Ok, () => _session.Frames is { Version: > 0 } history ? history.LateCount.ToString("N0", CultureInfo.CurrentCulture) : "", () => late.Value ? "" : "all in time"),
+            Tile("UI thread", () => FrameSteps.Measure, () => Write(static all => all.UI), GetUnit),
+            Tile("Window", () => FrameSteps.Draw, () => Write(static all => all.Window), GetUnit),
+            Tile("GPU", () => FrameSteps.Gpu, () => Write(static all => all.Gpu), () => numbers.Value?.Gpu is null ? "" : GetUnit()),
+            Tile("Input to display", () => FrameSteps.Handlers, () => Write(static all => all.Latency), () => numbers.Value?.Latency is null ? "" : GetUnit()),
+            CreateBar()) { Spacing = 8, LineSpacing = 8, Padding = new InsetsF64(12, 10) };
+
+        string GetUnit() => isWide() ? "ms, median" : "ms";
+
+        string Write(Func<FrameNumbers, long?> get) => numbers.Value is not { } all ? "" : get(all) is { } time ? FrameSteps.GetMilliseconds(time).ToString("0.00", CultureInfo.CurrentCulture) : "–";
+
+        static Tinted Tile(string name, Func<ThemeColor> color, Func<string> value, Func<string> unit) => new Tinted(new VStack(
+            new TextBlock(name) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Wrapping = Drawing.Text.TextWrapping.NoWrap },
+            new HStack(
+                new TextBlock(() => value()) { Kind = TextKind.Readout, Wrapping = Drawing.Text.TextWrapping.NoWrap },
+                new TextBlock(() => unit()) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Wrapping = Drawing.Text.TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Bottom }.IsVisible(() => unit().Length > 0)) { Spacing = 5 }), ThemeColor.Chart1, Tinted.Quiet)
+        { Padding = new InsetsF64(12, 7) }.Color(color).MinWidth(() => 86 * Application.Current.Theme.TextScale).Tooltip($"Each time is the one in the middle of the last {FrameNumbers.Last} frames").IsVisible(() => value().Length > 0);
+    }
+
+    private static WrapStack CreateLegend()
+    {
+        var legend = new WrapStack { Spacing = 14, LineSpacing = 2, Padding = new InsetsF64(12, 6, 12, 10) };
+        foreach (var (name, color) in FrameSteps.Legend)
         {
-            return "";
+            legend.Add(new HStack(new Swatch(color) { VerticalAlignment = VerticalAlignment.Center }, new TextBlock(name) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft }) { Spacing = 5 });
         }
 
-        var late = history.LateCount;
-        return $"{history.Frames.Count.ToString("N0", CultureInfo.CurrentCulture)} frames, {(late == 0 ? "none" : late.ToString("N0", CultureInfo.CurrentCulture))} late{(history.HasLost ? ", some are missing" : "")}";
+        return legend;
     }
 
     private DataGrid<FrameRecord, long> CreateGrid(FrameHistory history)

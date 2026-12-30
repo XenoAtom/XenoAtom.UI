@@ -16,8 +16,9 @@ internal static class AppsPage
     public static Visual Create(InspectorSession session, Func<Task> open)
     {
         var list = new ListView<RunningApp, string>(session.Apps, static app => app.Instance, static app => new HStack(
-            new Icon(Icons.Panel) { Color = ThemeColor.InkSoft },
-            new TextBlock(() => app.Value.Name) { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Grow(1),
+            new Badge { Icon = Icons.Panel, IsStrong = true, VerticalAlignment = VerticalAlignment.Center }.Color(() => GetColor(app.Value.Name)),
+            new TextBlock(() => app.Value.Name) { Kind = TextKind.LabelStrong, Wrapping = TextWrapping.NoWrap },
+            new TextBlock(() => app.Value.Program ?? "") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Grow(1),
             new TextBlock(() => $"Process {app.Value.ProcessId.ToString(CultureInfo.InvariantCulture)}") { Kind = TextKind.Numeric, Color = ThemeColor.InkSoft }) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch })
         {
             Name = "Running apps",
@@ -25,8 +26,9 @@ internal static class AppsPage
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             EmptyContent = static () => new VStack(
-                new TextBlock("No app runs that can be inspected.") { Kind = TextKind.Subheading },
-                new TextBlock("An app appears here when it calls McpEndpoint.Start of the package XenoAtom.UI.Mcp, which the samples do in a debug build.") { Color = ThemeColor.InkSoft }) { Spacing = 6, Padding = new InsetsF64(12), MaxWidth = 420 },
+                new Badge { Icon = Icons.Eye, Side = 44, IsStrong = true, Color = ThemeColor.Chart1, HorizontalAlignment = HorizontalAlignment.Start },
+                new TextBlock("No app runs that can be inspected.") { Kind = TextKind.Heading },
+                new TextBlock("An app appears here when it calls McpEndpoint.Start of the package XenoAtom.UI.Mcp, which the samples do in a debug build.") { Color = ThemeColor.InkSoft }) { Spacing = 10, Padding = new InsetsF64(12), MaxWidth = 440 },
         };
         list.OnActivated(async e => await session.ConnectAsync(e.Value));
         return new DockLayout()
@@ -41,5 +43,18 @@ internal static class AppsPage
                 })) { Spacing = 8 })
                 .Padding(new InsetsF64(12, 10, 12, 8)))
             .Center(list);
+    }
+
+    /// <summary>Gets a color that an app has each time, so that somebody finds it again in the list.</summary>
+    private static ThemeColor GetColor(string name)
+    {
+        ReadOnlySpan<ThemeColor> colors = [ThemeColor.Chart1, ThemeColor.Chart2, ThemeColor.Chart3, ThemeColor.Chart4, ThemeColor.Chart5, ThemeColor.Chart6];
+        var number = 0u;
+        foreach (var letter in name)
+        {
+            number = (number * 31) + letter;
+        }
+
+        return colors[(int)(number % (uint)colors.Length)];
     }
 }

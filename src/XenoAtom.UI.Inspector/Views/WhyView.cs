@@ -11,10 +11,10 @@ namespace XenoAtom.UI.Inspector.Views;
 internal static class WhyView
 {
     public static Visual Create(InspectorSession session) => new ScrollViewer(new VStack(
-        CreatePart(session, "Values", "No property follows a value.", () => GetValues(session)),
-        CreatePart(session, "Its layout has read", "Nothing that can change.", () => session.Details?.Reads ?? []),
-        CreatePart(session, "Set around it", "No theme and no style.", () => session.Details?.Styles ?? []),
-        CreatePart(session, "Its last runs", "It has not run since somebody looks at the app.", () => session.Explanation)) { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch });
+        InfoCard.Create(session, Icons.Branch, ThemeColor.Signal, "Values", "No property follows a value.", () => GetValues(session)),
+        InfoCard.Create(session, Icons.Eye, ThemeColor.Chart1, "Its layout has read", "Nothing that can change.", () => session.Details?.Reads ?? []),
+        InfoCard.Create(session, Icons.Palette, ThemeColor.Chart5, "Set around it", "No theme and no style.", () => session.Details?.Styles ?? []),
+        InfoCard.Create(session, Icons.History, ThemeColor.Chart6, "Its last runs", "It has not run since somebody looks at the app.", () => session.Explanation)) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch });
 
     private static List<string> GetValues(InspectorSession session)
     {
@@ -29,10 +29,4 @@ internal static class WhyView
 
         return lines;
     }
-
-    private static Visual CreatePart(InspectorSession session, string title, string nothing, Func<IReadOnlyList<string>> getLines) => new VStack(
-        new TextBlock(title) { Kind = TextKind.Overline, Color = ThemeColor.InkSoft },
-        new TextBlock(nothing) { Color = ThemeColor.InkFaint }.IsVisible(() => getLines().Count == 0),
-        new ForEach<(int Index, string Text), int>(() => getLines().Index(), static line => line.Index, line => NodeText.Create(session, () => line.Value.Text).Kind(TextKind.Code)))
-    { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch };
 }

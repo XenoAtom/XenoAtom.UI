@@ -1,11 +1,13 @@
 ﻿Window "Inspector"
   TitleBar
     Text "Inspector"
-    Text "Shop"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2
+      RadioButton "Time line", 2 of 2 (Selected)
     Button "Run a command"
+    Button "Exceptions and warnings"
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -13,40 +15,55 @@
     Status "Recorded"
       Status
     Status "Window 420 × 300"
-  List "Places", 2 items
-    ScrollArea
-      ListItem "Tree", 1 of 2
-      ListItem "Time line", 2 of 2 (Selected)
+  Text "Frames"
+  Text "40"
+  Text "Late"
+  Text "1"
+  Text "UI thread"
+  Text "2.45"
+  Text "ms, median"
+  Text "Window"
+  Text "1.80"
+  Text "ms, median"
+  Text "GPU"
+  Text "2.50"
+  Text "ms, median"
+  Text "Input to display"
+  Text "9.70"
+  Text "ms, median"
   ToggleButton "Follow the newest frame" = off
   ToggleButton "Only late" = off
   Button "Show more time"
   Button "Show less time"
-  Text "40 frames, 1 late"
+  Image "All frames"
   Text "UI thread"
   Text "Window"
   Text "GPU"
   Text "Display"
   Image "Time line"
+  Text "Handlers"
+  Text "Measure"
+  Text "Arrange"
+  Text "Record"
+  Text "Draw"
+  Text "Present"
+  Text "GPU"
   Grid "Frames", 40 items
     ScrollArea
-      Row "1.238, Update, 2.23, 1.80, 2.70", 22 of 40
-      Row "1.254, Motion, 1.95, 2.90", 23 of 40
       Row "1.271, Motion, 2.10, 2.30", 24 of 40
       Row "1.288, Update, 2.35, 1.50, 2.50", 25 of 40
       Row "1.304, Motion, 1.65, 2.70", 26 of 40
       Row "1.321, Motion, 1.80, 2.90", 27 of 40
-      Row "1.338, PointerPressed, 3.17, 1.95, 2.30, 9.70", 28 of 40 (Selected)
+      Row "1.338, PointerPressed, 3.17, 1.95, 2.30", 28 of 40 (Selected)
       Row "1.354, Motion, 2.10, 2.50", 29 of 40
       Row "1.371, Motion, 1.50, 2.70", 30 of 40
-      Row "1.388, Update, 2.59, 1.65, 2.90", 31 of 40
-      ScrollBar = 881 in 0..1329
+      ScrollBar = 920 in 0..1368
     Row
-      ColumnHeader "Time", 1 of 6
-      ColumnHeader "Reason", 2 of 6
-      ColumnHeader "UI thread", 3 of 6
-      ColumnHeader "Window", 4 of 6
-      ColumnHeader "GPU", 5 of 6
-      ColumnHeader "To display", 6 of 6
+      ColumnHeader "Time", 1 of 5
+      ColumnHeader "Reason", 2 of 5
+      ColumnHeader "UI thread", 3 of 5
+      ColumnHeader "Window", 4 of 5
+      ColumnHeader "GPU", 5 of 5
   ScrollArea
     Text "Scene 10, PointerPressed"
     Text "Handlers"
@@ -69,7 +86,7 @@
     Text ""
     Text "GPU"
     Text "2.30 ms"
-    Text "beside the rest, so its start is not known"
+    Text "beside the rest"
     Text "On the display"
     Text "9.70 ms"
     Text "after the input"
@@ -77,5 +94,5 @@
     Text "1,480 bytes"
     Text "What has led to it"
     Text "The app keeps only its last 1,000 changes, and those of this frame are gone. While you record, the inspector keeps them."
-    ScrollBar = 0 in 0..253
-  Splitter "Resize" = 0.5 in 0..0.9593908629441624
+    ScrollBar = 0 in 0..341
+  Splitter "Resize" = 0.5004582951420715 in 0..0.6956920256645279

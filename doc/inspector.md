@@ -10,6 +10,8 @@ dnx XenoAtom.UI.Mcp.Tool inspect slow.xaui-recording
 
 There is no release yet. In a build of this repository, build `src/XenoAtom.UI.Mcp.Tool` and `src/XenoAtom.UI.Inspector`, and start `dotnet src/XenoAtom.UI.Mcp.Tool/bin/Release/net11.0/XenoAtom.UI.Mcp.Tool.dll inspect`.
 
+The button with the name of the app has the menu with other apps and recordings, and Ctrl+K finds each command.
+
 The app needs the [endpoint for agents](agents.md#in-the-app), which belongs only into a Debug build. The inspector uses the same way as an agent, with the same rules, and both can use an app at the same time.
 
 ## The tree
@@ -18,12 +20,16 @@ The app needs the [endpoint for agents](agents.md#in-the-app), which belongs onl
 - **Find** (Ctrl+F) goes to the next node whose type, role, name or `Id` has the text. Enter goes on.
 - **Pick** (Ctrl+P) selects the node on which the pointer rests in the app for 0.4 seconds. So nothing else is picked on the way back to the inspector.
 
+The icon of a node and its color tell what it is: a window, a layout, a text, something to press, something to fill in, a list or a picture.
+
 ## A node
+
+At the top is the way from the window to the node, and a press on a part of it goes there.
 
 | Tab | Shows |
 | :--- | :--- |
-| Properties | What follows a value, what is set, and the rest. The name of a property tells its type and its default when the pointer rests on it |
-| Layout | Its place, the part that can be seen, the size that it wants, and what turns it off or covers it |
+| Properties | What follows a value, with orange names, what is set, with blue names, and the rest. The name of a property tells its type and its default when the pointer rests on it |
+| Layout | Its margin, its padding and its size as boxes, its place, the part that can be seen, the size that it wants, and what turns it off or covers it |
 | Why | Where each value comes from, what the layout has read, and what has led to its last runs. A number such as `[12]` goes to this node |
 | Picture | The window with a frame around the node. A click selects what is there |
 
@@ -34,7 +40,7 @@ The app needs the [endpoint for agents](agents.md#in-the-app), which belongs onl
 
 ## The time line
 
-**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, in four rows, and **Tree** (Ctrl+T) goes back.
+**Time line** (Ctrl+L) has the frames that the app has drawn since the inspector is connected, and **Tree** (Ctrl+T) goes back. At the top are the numbers of the last 300 frames, each one the time in the middle. Below them, each frame is a bar as high as its work, and a line that a frame should not reach: the time between two pictures of the display. Then come the frames in four rows:
 
 | Row | Shows |
 | :--- | :--- |
@@ -45,7 +51,7 @@ The app needs the [endpoint for agents](agents.md#in-the-app), which belongs onl
 
 - **The times of the GPU and the display** come some frames later, and some computers never tell them. Their place stays empty then.
 - **A late frame** is red. The display had to show the picture before it once more, because the drawing or the GPU took longer than the time between two pictures.
-- **To move,** drag or turn the wheel, and turn it with Ctrl to see more or less time. **Newest** follows the app again. Two lines stand for a rest that is left out.
+- **To move,** press or drag in the bars, drag or turn the wheel, and turn it with Ctrl to see more or less time. **Newest** follows the app again. Two lines stand for a rest that is left out.
 - **The rows below** are the same frames for the keyboard and for screen readers. **Only late** leaves out the others.
 - **The selected frame** tells its steps, the groups that were drawn again, and what has led to it. The app keeps its last 1,000 changes, so the cause of an old frame is gone. While **Record** (Ctrl+E) is on, the inspector keeps them.
 - **The inspector keeps** the last 100,000 frames of each window, also after the app has ended.

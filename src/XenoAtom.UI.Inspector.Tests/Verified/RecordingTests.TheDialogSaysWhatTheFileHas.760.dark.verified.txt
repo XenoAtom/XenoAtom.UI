@@ -1,11 +1,13 @@
 ﻿Window "Inspector"
   TitleBar
     Text "Inspector"
-    Text "Shop"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
     Button "Run a command"
+    ToggleButton "Record frames and changes" = off
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -14,15 +16,10 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
-  List "Places", 2 items
-    ScrollArea
-      ListItem "Tree", 1 of 2 (Selected)
-      ListItem "Time line", 2 of 2
   RadioGroup "Tree of"
     RadioButton "Visuals", 1 of 2 (Selected)
     RadioButton "Semantics", 2 of 2
   ToggleButton "Pick with the pointer in the app" = off
-  Button "Details" (Disabled)
   SearchBox "Find a node" = "" help "Find"
   Tree "Tree", 8 items
     ScrollArea
@@ -34,6 +31,17 @@
       TreeItem "PasswordBox #code Code", 4 of 6, level 3
       TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
       TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+  Text "No node"
+  Text "Select one in the tree"
+  Group
+    TabList
+      Tab "Properties", 1 of 4 (Selected)
+      Tab "Layout", 2 of 4
+      Tab "Why", 3 of 4
+      Tab "Picture", 4 of 4
+    TabPanel "Properties"
+      Text "Select a node in the tree"
+  Splitter "Resize" = 0.4394141145139814 in 0.4394141145139814..0.8934753661784287
   Dialog "Save a recording" (Modal)
     ScrollArea
       Text "Save a recording"

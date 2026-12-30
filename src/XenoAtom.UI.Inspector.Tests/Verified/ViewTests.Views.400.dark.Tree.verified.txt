@@ -1,11 +1,13 @@
 ﻿Window "Inspector"
   TitleBar
-    Text "Inspector"
-    Text "Shop"
-    MenuBar
-      MenuItem "App" (Collapsed)
-      MenuItem "View" (Collapsed)
+    Text ""
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
     Button "Run a command"
+    ToggleButton "Record frames and changes" = off
     Button "Minimize"
     Button "Maximize"
     Button "Close"
@@ -14,10 +16,6 @@
       Status
     Status "Process 4711"
     Status "Window 420 × 300"
-  List "Places", 2 items
-    ScrollArea
-      ListItem "Tree", 1 of 2 (Selected)
-      ListItem "Time line", 2 of 2
   RadioGroup "Tree of"
     RadioButton "Visuals", 1 of 2 (Selected)
     RadioButton "Semantics", 2 of 2
