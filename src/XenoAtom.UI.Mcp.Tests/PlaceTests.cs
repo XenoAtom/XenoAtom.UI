@@ -91,6 +91,8 @@ public sealed class PlaceTests
     public void WhatTheWindowThreadMovesIsNoRest()
     {
         using var scope = new ToolScope(ToolTests.CreateCounter);
+        scope.App.Run(() => scope.App.Window.Use(Theme.Nocturne with { AnimatesControls = true }));
+        scope.App.FinishMotion();
         scope.App.MovePointer(scope.App.Find(Role.Button, "Click").Bounds.Center);
         scope.App.LeavePointer();
 
