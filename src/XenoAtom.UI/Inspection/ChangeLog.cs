@@ -478,8 +478,7 @@ public sealed class ChangeLog
 
             // A label can show a secret openly. The log does not tell it, also not when the label shows something else from now on.
             behind = behindOld.Length == 0 || behindOld.AsSpan().SequenceEqual(behind) ? behind : [.. behind, .. behindOld];
-            // The constructor of a visual that is in no window can still run. It cannot say yet whether it is a secret, and a question would run its functions too early.
-            var isSecret = value.Owner is Visual { Window: null } || _secrets.Contains(value) || IsAnySecret(behind);
+            var isSecret = _secrets.Contains(value) || IsAnySecret(behind);
 
             // Another text is what the user sees of a change, also when its group waits already because of something else.
             _isWriteKept = writer is null || now is ShownText;

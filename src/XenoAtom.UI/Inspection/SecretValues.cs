@@ -37,7 +37,10 @@ internal sealed class SecretValues
 
     /// <summary>Gets whether a property of an object is one. All properties of a secret visual are.</summary>
     public bool Contains(object owner, string property)
-        => (_owners.TryGetValue(owner, out var properties) && properties.ContainsKey(property)) || (owner is Visual visual && SnapshotBuilder.IsSecret(visual));
+        => (_owners.TryGetValue(owner, out var properties) && properties.ContainsKey(property)) || (owner is Visual visual && IsSecret(visual));
+
+    /// <summary>Gets whether nobody may read a visual, or nobody knows it yet: the constructor of one that is in no window can still run, and a question would run its functions too early.</summary>
+    private static bool IsSecret(Visual visual) => visual.Window is null || SnapshotBuilder.IsSecret(visual);
 
     /// <summary>Gets whether a value is one, or can have one in it because it follows one or is made from it.</summary>
     public bool IsMadeFromOne(Binding value) => Contains(value) || GetBehind(value).Exists(Contains);
@@ -138,6 +141,7 @@ internal sealed class SecretValues
     /// </summary>
     public bool IsQuotedIn(string text)
     {
+        using var untracked = Run.Untracked();
         foreach (var (visual, _) in _visuals)
         {
             if (visual.IsQuotedIn(text) || (visual.Window is not null && Quotes(Secrets.IsSecret(visual) ? SnapshotBuilder.Describe(visual).Value : null)))

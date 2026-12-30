@@ -101,7 +101,7 @@ internal sealed class SnapshotBuilder
         if (visual.Parent is Field label && (ReferenceEquals(visual, label.LabelPart) || ReferenceEquals(visual, label.NotePart)))
         {
             // The control says it. A tool must not see a text that quotes a password, also not in a picture.
-            return ReferenceEquals(visual, label.NotePart) && (label.ShownError ?? label.Help) is { } note && label.Control?.IsQuotedIn(note) == true ? new Semantics { Role = Role.Group, IsSecret = true } : default;
+            return ReferenceEquals(visual, label.NotePart) && label.IsQuotingSecret(label.ShownError ?? label.Help) ? new Semantics { Role = Role.Group, IsSecret = true } : default;
         }
 
         AddField(visual, ref semantics);
@@ -176,9 +176,9 @@ internal sealed class SnapshotBuilder
         {
             var control = default(Semantics);
             own.Control?.Describe(ref control);
-            if (!(own.Control is { IsVisible: true } && IsOneWithLabel(own.Control, control.Role)) && (own.Label ?? own.Help ?? own.ShownError) is not null)
+            if (!(own.Control is { IsEffectivelyVisible: true } && IsOneWithLabel(own.Control, control.Role)) && (own.Label ?? own.Help ?? own.ShownError) is not null)
             {
-                (semantics.Role, semantics.Name, semantics.Help, semantics.Error) = (Role.Group, own.Label, Hide(own.Control, own.Help), Hide(own.Control, own.ShownError));
+                (semantics.Role, semantics.Name, semantics.Help, semantics.Error) = (Role.Group, own.Label, Hide(own, own.Help), Hide(own, own.ShownError));
             }
         }
         else if (IsOneWithLabel(visual, semantics.Role) && Field.FindAround(visual) is { } field)
@@ -186,21 +186,29 @@ internal sealed class SnapshotBuilder
             semantics.Name ??= field.Label;
 
             // What the field shows comes before an example in the control, and before what the control has found.
-            semantics.Help = Hide(visual, field.Help) ?? semantics.Help;
-            semantics.Error = Hide(visual, field.Error) ?? semantics.Error;
+            semantics.Help = Hide(field, field.Help) ?? semantics.Help;
+            semantics.Error = Hide(field, field.Error) ?? semantics.Error;
         }
 
-        static string? Hide(Visual? control, string? text) => text is not null && control?.IsQuotedIn(text) == true ? "•••" : text;
+        static string? Hide(Field field, string? text) => field.IsQuotingSecret(text) ? "•••" : text;
 
         // A switch or a lamp without a text of its own has no other name than the label.
         static bool IsOneWithLabel(Visual? control, Role role)
             => role == Role.ComboBox || (role != Role.None && (!IsNamedByContent(role) || control is null || !HasText(control)));
 
+        // A text can come from a function, which only the text itself runs.
+        static bool HasLetters(TextBlock label)
+        {
+            var semantics = default(Semantics);
+            label.Describe(ref semantics);
+            return !string.IsNullOrEmpty(semantics.Name);
+        }
+
         static bool HasText(Visual around)
         {
             foreach (var child in around.PlacedChildren)
             {
-                if (child.IsVisible && (child.Name is not null || child is TextBlock { Text.Length: > 0 } || HasText(child)))
+                if (child.IsVisible && (child.Name is not null || (child is TextBlock label && HasLetters(label)) || HasText(child)))
                 {
                     return true;
                 }
