@@ -162,7 +162,10 @@ internal static class ExplanationWriter
     private static int WriteSlowest(List<string> lines, string[] all, ImmutableArray<ChangeEntry> entries, int maxLines)
     {
         var scenes = entries.Where(static entry => entry.Kind == ChangeKind.Scene).ToArray();
-        if (all.Length <= maxLines || scenes.Length < 2 || scenes.MaxBy(static scene => scene.Time) is var slowest && slowest.Time <= 2 * scenes[^1].Time)
+
+        // The first one makes the whole window. It is always slow, and nobody asks for it.
+        if (all.Length <= maxLines
+            || scenes.Where(static scene => scene.Scene > 1).DefaultIfEmpty().MaxBy(static scene => scene.Time) is var slowest && slowest.Time <= 2 * scenes[^1].Time)
         {
             return maxLines;
         }
