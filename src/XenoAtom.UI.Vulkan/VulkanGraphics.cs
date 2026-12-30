@@ -15,6 +15,7 @@ namespace XenoAtom.UI.Vulkan;
 public sealed class VulkanGraphics : IDisposable
 {
     private readonly bool _ownsDevice;
+    private readonly PipelineCache? _pipelineCache;
     private readonly List<VulkanPresenter> _presenters = [];
     private GraphicsManager? _manager;
     private GraphicsDevice? _device;
@@ -24,9 +25,23 @@ public sealed class VulkanGraphics : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="VulkanGraphics"/> class with the best GPU of the computer.</summary>
     /// <exception cref="GraphicsException">There is no Vulkan on this computer, or no GPU that is new enough.</exception>
-    public VulkanGraphics()
+    public VulkanGraphics() : this(pipelineCachePath: null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VulkanGraphics"/> class with the best GPU of the computer, and keeps in a file what the driver has
+    /// compiled. The next run then starts faster.
+    /// </summary>
+    /// <param name="pipelineCachePath">
+    /// The path of the file, in a folder that only the user can write: the driver trusts it. A file that is missing, damaged or made by another driver is
+    /// ignored and written again, and an error of the disk is no error here. Without a path nothing is kept.
+    /// </param>
+    /// <exception cref="GraphicsException">There is no Vulkan on this computer, or no GPU that is new enough.</exception>
+    public VulkanGraphics(string? pipelineCachePath)
     {
         _ownsDevice = true;
+        _pipelineCache = pipelineCachePath is null ? null : new PipelineCache(pipelineCachePath);
         Create();
     }
 
@@ -69,12 +84,44 @@ public sealed class VulkanGraphics : IDisposable
         }
     }
 
+    /// <summary>
+    /// Compiles what the first frame of nearly each window needs, by drawing a small picture that nobody sees. Without this, the first frame does it.
+    /// </summary>
+    /// <remarks>Another thread can call this while the application starts, before anything else uses this object.</remarks>
+    /// <exception cref="GraphicsException">The GPU or its driver has failed.</exception>
+    /// <exception cref="ObjectDisposedException">This object is disposed.</exception>
+    public void Prepare()
+    {
+        const uint size = 64;
+        var device = Device;
+        using var color = device.CreateTexture(TextureDescription.Texture2D(size, size, 1, 1, VulkanPresenter.ColorFormat, TextureUsage.RenderTarget));
+        using var depth = device.CreateTexture(TextureDescription.Texture2D(size, size, 1, 1, VulkanPresenter.DepthFormat, TextureUsage.DepthStencil));
+        using var framebuffer = device.CreateFramebuffer(new FramebufferDescription(depth, color));
+        using var commands = device.CreateCommandBuffer();
+        var picture = new PictureRecorder();
+        var (rect, ink) = (new RoundedRectF64(RectF64.FromSize(8, 8, 40, 24), 6), Color.Parse("#80808080"));
+        picture.FillRect(rect.Rect, ink);
+        picture.FillRoundedRect(rect, ink);
+        picture.StrokeRoundedRect(rect, new Stroke(1), ink);
+        picture.DrawShadow(rect, new Shadow { Color = ink, Blur = 4 });
+        commands.Begin();
+        Renderer.Render(commands, framebuffer, picture, new RenderOptions { Background = Color.Parse("#ffffff") });
+        commands.End();
+        device.Submit(commands).Wait();
+        _pipelineCache?.Save(device);
+    }
+
     /// <summary>Frees the memory on the GPU. Dispose each <see cref="VulkanPresenter"/> before.</summary>
     public void Dispose()
     {
         if (!_isDisposed)
         {
             _isDisposed = true;
+            if (_device is not null)
+            {
+                _pipelineCache?.Save(_device);
+            }
+
             Release();
         }
     }
@@ -121,7 +168,8 @@ public sealed class VulkanGraphics : IDisposable
         {
             // The list of the GPUs can be another one than before.
             _manager = GraphicsManager.Create();
-            _device = _manager.GetBestAdapter().CreateDevice();
+            _device = _manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions { PipelineCacheData = _pipelineCache?.Load() ?? default });
+            _pipelineCache?.OnCreated(_device);
             _renderer = new VulkanRenderer(_device);
         }
         catch

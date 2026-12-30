@@ -10,6 +10,12 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>What draws the frames of all windows.</summary>
 internal abstract class WindowSurfaces : IDisposable
 {
+    /// <summary>Called once at the start, before the application runs. What takes long can begin on another thread here.</summary>
+    /// <param name="cacheFolder">The folder for what can be made again, or <see langword="null"/>.</param>
+    public virtual void Start(string? cacheFolder)
+    {
+    }
+
     /// <summary>Gets what SDL has to know when it creates a window.</summary>
     public abstract SDL.WindowFlags WindowFlags { get; }
 
