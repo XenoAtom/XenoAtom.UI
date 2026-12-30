@@ -35,10 +35,20 @@ internal sealed class FrameRing<T> where T : unmanaged
     /// <param name="entries">Room for <see cref="Capacity"/> entries.</param>
     /// <param name="hasLost">Whether there were older ones.</param>
     /// <returns>The entries, in a part of <paramref name="entries"/>.</returns>
-    public Span<T> CopyTo(Span<T> entries, out bool hasLost)
+    public Span<T> CopyTo(Span<T> entries, out bool hasLost) => CopyTo(entries, after: 0, out _, out hasLost);
+
+    /// <summary>Copies the entries that have come after some others, the oldest one first. Any thread can call this.</summary>
+    /// <param name="entries">Room for the entries. When it is too small, the newest ones are left for the next call.</param>
+    /// <param name="after">The number of entries that the caller has seen, as <paramref name="next"/> has told it. When there were never so many, it starts again.</param>
+    /// <param name="next">The number for the next call.</param>
+    /// <param name="hasLost">Whether there were older ones that the caller has not seen, and that are not kept any more.</param>
+    /// <returns>The entries, in a part of <paramref name="entries"/>.</returns>
+    public Span<T> CopyTo(Span<T> entries, long after, out long next, out bool hasLost)
     {
         var end = Volatile.Read(ref _count);
-        var start = Math.Max(0, end - Capacity);
+        var seen = after > end ? 0 : after;
+        var start = Math.Max(seen, end - Capacity);
+        end = next = Math.Min(end, start + entries.Length);
         for (var i = start; i < end; i++)
         {
             entries[(int)(i - start)] = _slots[i & (SlotCount - 1)];
@@ -47,7 +57,7 @@ internal sealed class FrameRing<T> where T : unmanaged
         // The writer can have used some slots again, and can be in the middle of the next one.
         Volatile.ReadBarrier();
         var first = Math.Min(end, Math.Max(start, Volatile.Read(ref _count) - SlotCount + 1));
-        hasLost = first > 0;
+        hasLost = first > seen;
         return entries[(int)(first - start)..(int)(end - start)];
     }
 }

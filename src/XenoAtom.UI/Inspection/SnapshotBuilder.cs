@@ -22,6 +22,7 @@ internal sealed class SnapshotBuilder
     private readonly SnapshotTree _tree;
     private readonly int _maxNodes;
     private readonly int _maxTextLength;
+    private readonly IReadOnlySet<int>? _open;
     private readonly List<UINode> _nodes = [];
     private readonly HashSet<string> _ids = [];
     private readonly SortedSet<string> _duplicateIds = new(StringComparer.Ordinal);
@@ -44,6 +45,7 @@ internal sealed class SnapshotBuilder
         _tree = options.Tree;
         _maxNodes = options.MaxNodes == 0 ? SnapshotOptions.DefaultMaxNodes : options.MaxNodes;
         _maxTextLength = options.MaxTextLength == 0 ? SnapshotOptions.DefaultMaxTextLength : options.MaxTextLength;
+        _open = options.Open;
     }
 
     /// <summary>Describes visuals and what is in them.</summary>
@@ -358,9 +360,18 @@ internal sealed class SnapshotBuilder
             return;
         }
 
+        var isClosed = _open?.Contains(target.Number) == false;
         if (_tree == SnapshotTree.Visual || !IsNamedByContent(semantics.Role))
         {
-            AddChildren(visual, target.Number, limit);
+            if (!isClosed)
+            {
+                AddChildren(visual, target.Number, limit);
+            }
+            else if (HasNode(visual))
+            {
+                _nodes[index] = _nodes[index] with { IsCut = true };
+            }
+
             return;
         }
 
@@ -371,6 +382,21 @@ internal sealed class SnapshotBuilder
         if (_nodes[index].Name is null && name is not null)
         {
             _nodes[index] = _nodes[index] with { Name = Cut(name) };
+        }
+
+        if (isClosed)
+        {
+            // What is in it was only there for the name.
+            var isCut = _nodes.Count > index + 1 || (isOutermost && _waitingLayers.Count > 0);
+            _nodes.RemoveRange(index + 1, _nodes.Count - index - 1);
+            _nodes[index] = _nodes[index] with { IsCut = isCut };
+            if (isOutermost)
+            {
+                _waitingLayers.Clear();
+                _isInName = false;
+            }
+
+            return;
         }
 
         Trim(index, limit);
@@ -424,6 +450,28 @@ internal sealed class SnapshotBuilder
                 Add(layer, parent, limit);
             }
         }
+    }
+
+    /// <summary>Gets whether something in a visual has a node.</summary>
+    private bool HasNode(Visual visual)
+    {
+        foreach (var child in visual.UntrackedChildren)
+        {
+            if (_tree == SnapshotTree.Visual || (child.IsPresent && (Ask(child).Role != Role.None || HasNode(child))))
+            {
+                return true;
+            }
+        }
+
+        foreach (var layer in visual.Window!.Layers)
+        {
+            if (ReferenceEquals(layer.Parent, visual) && !IsSecret(layer))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)

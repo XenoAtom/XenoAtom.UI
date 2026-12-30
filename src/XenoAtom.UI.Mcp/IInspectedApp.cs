@@ -5,6 +5,7 @@
 using System.Text.Json.Serialization;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -19,7 +20,7 @@ namespace XenoAtom.UI.Mcp;
 /// sends it only when it needs it.
 /// </para>
 /// </remarks>
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 1, Json = typeof(InspectedAppJson))]
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 2, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
 {
     /// <summary>Tells which application it is. It answers also when the UI thread hangs.</summary>
@@ -105,6 +106,32 @@ public interface IInspectedApp
     /// <exception cref="JsonRpcException">There is no such node or window.</exception>
     [Idempotent]
     Task<ProbeResult> ProbeAsync(ProbeRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tells the state of the application at once, and then each time that something of it is different, at most four times in a second. While the application
+    /// rests, nothing runs and nothing comes. It also tells when the UI thread hangs.
+    /// </summary>
+    /// <param name="request">What to tell beside the windows.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    [Idempotent]
+    IAsyncEnumerable<AppState> WatchAsync(WatchRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets what a window has done since the last call: its scenes and its frames as numbers, and the times that the GPU and the display have told, which come later
+    /// or never. It answers also when the UI thread hangs.
+    /// </summary>
+    /// <param name="query">Which window, and where the last call has ended.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <exception cref="JsonRpcException">There is no such window.</exception>
+    [Idempotent]
+    Task<FramePage> GetFramesAsync(FrameQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Gets what has changed and what has run because of it, with a field for each part. <see cref="ExplainAsync"/> has it as text.</summary>
+    /// <param name="query">Which changes.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <exception cref="JsonRpcException">There is no such window.</exception>
+    [Idempotent]
+    Task<ChangePage> GetChangesAsync(ChangeQuery query, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The codes of the errors of <see cref="IInspectedApp"/>, beside those of <see cref="JsonRpcErrorCodes"/>.</summary>
@@ -157,7 +184,25 @@ public sealed record AppInfo(string Instance, string Name, int ProcessId, bool I
 /// Whether each node has its <see cref="NodeInfo.Semantics"/> instead of its line, and the first page the windows. This is for programs: the texts are only
 /// cut when a message could not hold them.
 /// </param>
-public sealed record TreeQuery(string? Root = null, bool IsVisual = false, long Snapshot = 0, int Skip = 0, int MaxNodes = 0, NodeFilter? Filter = null, bool HasSemantics = false);
+/// <param name="Open">
+/// The numbers of the nodes that tell what is in them, at most <see cref="MaxOpen"/>, or <see langword="null"/> for all. Another one with something in it has
+/// <see cref="NodeInfo.IsCut"/>. This is for a program that shows a tree in which a person opens nodes: a look then costs only what is shown.
+/// </param>
+/// <param name="Reveal">A node to which the tree is opened too, or <see langword="null"/>. It counts only with <paramref name="Open"/>.</param>
+public sealed record TreeQuery(
+    string? Root = null,
+    bool IsVisual = false,
+    long Snapshot = 0,
+    int Skip = 0,
+    int MaxNodes = 0,
+    NodeFilter? Filter = null,
+    bool HasSemantics = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? Open = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reveal = null)
+{
+    /// <summary>The largest number of nodes in <see cref="Open"/>.</summary>
+    public const int MaxOpen = 4000;
+}
 
 /// <summary>A page of a tree.</summary>
 /// <param name="Snapshot">The snapshot of all pages, or 0 when this is the only one.</param>
@@ -166,7 +211,11 @@ public sealed record TreeQuery(string? Root = null, bool IsVisual = false, long 
 /// <param name="Total">The number of nodes in all pages.</param>
 /// <param name="Omitted">The number of visuals that the limit of the snapshot has left out, so they are not searched either.</param>
 /// <param name="Windows">The windows, in the first page of a query with <see cref="TreeQuery.HasSemantics"/>.</param>
-public sealed record NodePage(long Snapshot, string Scene, IReadOnlyList<NodeInfo> Nodes, int Total, int Omitted, IReadOnlyList<WindowInfo>? Windows = null);
+/// <param name="Revealed">
+/// For <see cref="TreeQuery.Reveal"/> the node in this tree: this one, or the nearest one around it that the tree has. Only the first page has it.
+/// </param>
+public sealed record NodePage(
+    long Snapshot, string Scene, IReadOnlyList<NodeInfo> Nodes, int Total, int Omitted, IReadOnlyList<WindowInfo>? Windows = null, string? Revealed = null);
 
 /// <summary>A window.</summary>
 /// <param name="Window">Its node.</param>
@@ -185,12 +234,12 @@ public sealed record WindowInfo(string Window, long Scene, double Width, double 
 /// <param name="Type">The name of its type.</param>
 /// <param name="Role">What it is, a name of <see cref="Accessibility.Role"/>. It is text, so that an older reader can get a newer role.</param>
 /// <param name="Bounds">Its place in the window.</param>
-/// <param name="Line">The node in one line, as <see cref="Inspection.UINode.ToString"/> writes it.</param>
+/// <param name="Line">The node in one line, as <see cref="UINode.ToString"/> writes it.</param>
 /// <param name="Actions">What can be done with it, names of <see cref="Accessibility.SemanticActions"/>.</param>
 /// <param name="Id">Its <see cref="Visual.Id"/>.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Value">Its value. A secret has a dot for each character.</param>
-/// <param name="Semantics">The rest of what <see cref="Inspection.UINode"/> has, when <see cref="TreeQuery.HasSemantics"/> asks for it. The line is empty then.</param>
+/// <param name="Semantics">The rest of what <see cref="UINode"/> has, when <see cref="TreeQuery.HasSemantics"/> asks for it. The line is empty then.</param>
 /// <param name="IsCut">Whether the limit of the snapshot has left out something in it.</param>
 public sealed record NodeInfo(
     string Node,
@@ -207,7 +256,7 @@ public sealed record NodeInfo(
     NodeSemantics? Semantics = null,
     bool IsCut = false);
 
-/// <summary>What a program needs of a node and its line does not say in fields. The names are those of <see cref="Inspection.UINode"/>.</summary>
+/// <summary>What a program needs of a node and its line does not say in fields. The names are those of <see cref="UINode"/>.</summary>
 /// <param name="States">Names of <see cref="Accessibility.SemanticStates"/>.</param>
 /// <param name="Toggle">A name of <see cref="Accessibility.SemanticToggle"/>.</param>
 /// <param name="IsVisible">Whether a part of it can be seen.</param>
@@ -383,7 +432,7 @@ public sealed record PropertyInfo(
 /// <param name="Scale">The pixels in one unit, or 0 for those of the window.</param>
 /// <param name="ShowNumbers">Whether each node has a frame with its number.</param>
 /// <param name="MaxPixels">The largest number of pixels, or 0 for <see cref="DefaultMaxPixels"/>. A larger picture gets a smaller scale.</param>
-/// <param name="Padding">The space around a node, or <see langword="null"/> for <see cref="Inspection.PictureRequest.DefaultPadding"/>.</param>
+/// <param name="Padding">The space around a node, or <see langword="null"/> for <see cref="PictureRequest.DefaultPadding"/>.</param>
 public sealed record CaptureRequest(string? Node = null, Box? Region = null, double Scale = 0, bool ShowNumbers = false, int MaxPixels = 0, double? Padding = null)
 {
     /// <summary>The largest number of pixels when nobody asks for more.</summary>
@@ -616,6 +665,184 @@ public sealed record LookRequest(
 /// <param name="HasMessages">Whether the application has reported an exception or a warning meanwhile, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
 public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false);
 
+/// <summary>Asks for the state of an application, again and again.</summary>
+/// <param name="HasPointer">Whether to tell the node under the pointer, and each time that it is another one.</param>
+/// <param name="HasFrames">Whether to tell of frames that the window thread makes alone, such as those of a motion.</param>
+public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false);
+
+/// <summary>The state of an application. What is in it is enough to know whether another look is worth it.</summary>
+/// <param name="Windows">The windows.</param>
+/// <param name="Change">The number of the newest <see cref="ChangeInfo"/>.</param>
+/// <param name="Messages">The number of exceptions and warnings since the start, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
+/// <param name="Frames">The number of frames of all windows since somebody is connected, when the request has asked for it.</param>
+/// <param name="PointerTarget">The innermost node under the pointer, when the request has asked for it. It can be in the visual tree only.</param>
+/// <param name="Activity">
+/// What the UI thread works on, when it does not answer, otherwise <see langword="null"/>. The rest is then as it was before, and there are no windows when
+/// nobody has seen them yet.
+/// </param>
+/// <param name="ActivitySeconds">For how long it has worked on this at least.</param>
+public sealed record AppState(
+    IReadOnlyList<WindowInfo> Windows, long Change, long Messages, long Frames = 0, string? PointerTarget = null, string? Activity = null, double ActivitySeconds = 0);
+
+/// <summary>Asks for what a window has done. The numbers come from the page before, and are 0 for the first one.</summary>
+/// <param name="Window">The window.</param>
+/// <param name="Scenes">See <see cref="FramePage.NextScenes"/>.</param>
+/// <param name="Frames">See <see cref="FramePage.NextFrames"/>.</param>
+/// <param name="GpuTimes">See <see cref="FramePage.NextGpuTimes"/>.</param>
+/// <param name="ShownTimes">See <see cref="FramePage.NextShownTimes"/>.</param>
+public sealed record FrameQuery(string Window, long Scenes = 0, long Frames = 0, long GpuTimes = 0, long ShownTimes = 0);
+
+/// <summary>What a window has done. All times are whole microseconds, on one clock that begins at any time.</summary>
+/// <param name="Now">The time of the answer.</param>
+/// <param name="Scenes">What the UI thread has done, the oldest scene first.</param>
+/// <param name="Frames">What the window thread has done, the oldest frame first.</param>
+/// <param name="GpuTimes">How long the GPU took. The frame can be in another page, before or after this one.</param>
+/// <param name="ShownTimes">When the display has shown a frame, in the same way.</param>
+/// <param name="NextScenes">Where the next call goes on.</param>
+/// <param name="NextFrames">The same for the frames.</param>
+/// <param name="NextGpuTimes">The same for the GPU.</param>
+/// <param name="NextShownTimes">The same for the display.</param>
+/// <param name="HasMore">Whether there is more now, that has no room in this page.</param>
+/// <param name="HasLost">Whether something since the last call is not here, because the application keeps only the last 1,000 of each.</param>
+public sealed record FramePage(
+    long Now,
+    IReadOnlyList<SceneInfo> Scenes,
+    IReadOnlyList<FrameInfo> Frames,
+    IReadOnlyList<FrameTime> GpuTimes,
+    IReadOnlyList<FrameTime> ShownTimes,
+    long NextScenes,
+    long NextFrames,
+    long NextGpuTimes,
+    long NextShownTimes,
+    bool HasMore = false,
+    bool HasLost = false);
+
+/// <summary>What the UI thread has done for a scene.</summary>
+/// <param name="Scene">Its number.</param>
+/// <param name="End">When it was given to the window thread.</param>
+/// <param name="Update">How long all took, without the handlers of an input.</param>
+/// <param name="Measure">The part of it for the sizes.</param>
+/// <param name="Arrange">The part of it for the places.</param>
+/// <param name="Record">The part of it for the drawing.</param>
+/// <param name="Rounds">How often the layout has started again, because something has changed during the layout.</param>
+/// <param name="Measured">The number of visuals that were measured.</param>
+/// <param name="Arranged">The number of visuals that have given places to others.</param>
+/// <param name="Recorded">The number of groups that were drawn again.</param>
+/// <param name="Groups">The number of all groups in the scene.</param>
+/// <param name="Allocated">The bytes that this has allocated.</param>
+/// <param name="SlowestGroup">The root of the group whose drawing took the longest time, or <see langword="null"/>.</param>
+/// <param name="SlowestTime">This time.</param>
+/// <param name="Input">What has led to it, a name of <see cref="Input.InputEventKind"/> or <c>Text</c>, or <see langword="null"/> without an input.</param>
+/// <param name="InputTime">When this input came.</param>
+/// <param name="HandlerStart">When its handlers began.</param>
+/// <param name="Handlers">How long all handlers took.</param>
+public sealed record SceneInfo(
+    long Scene,
+    long End,
+    long Update,
+    long Measure,
+    long Arrange,
+    long Record,
+    int Rounds,
+    int Measured,
+    int Arranged,
+    int Recorded,
+    int Groups,
+    long Allocated,
+    string? SlowestGroup = null,
+    long SlowestTime = 0,
+    string? Input = null,
+    long InputTime = 0,
+    long HandlerStart = 0,
+    long Handlers = 0);
+
+/// <summary>What the window thread has done for a frame.</summary>
+/// <param name="Frame">Its number, which is only the key of its times. That of a popup with a window of its own is very large.</param>
+/// <param name="Scene">The scene that it shows. Several frames show the same one while something moves.</param>
+/// <param name="End">When it was given to the window system.</param>
+/// <param name="Draw">How long the drawing took.</param>
+/// <param name="Present">How long it took after this until <paramref name="End"/>.</param>
+/// <param name="Interval">The time between two pictures of the display, or 0 when nobody knows it.</param>
+/// <param name="Allocated">The bytes that this has allocated.</param>
+/// <param name="IsShown">Whether the window system has taken it. Otherwise nobody can see the window, or its size was old.</param>
+/// <param name="IsMoving">Whether something moves after it, so that the next one should come directly.</param>
+/// <param name="MissesRows">Whether a list was scrolled to where it had no rows yet.</param>
+/// <param name="IsOfPopup">Whether it is that of a popup with a window of its own.</param>
+/// <param name="DrawnPixels">The number of pixels that were drawn, or 0 when nobody knows it.</param>
+/// <param name="WindowPixels">The number of pixels of the window, or 0.</param>
+/// <param name="DrawCalls">The number of calls to the GPU.</param>
+public sealed record FrameInfo(
+    long Frame,
+    long Scene,
+    long End,
+    long Draw,
+    long Present,
+    long Interval,
+    long Allocated,
+    bool IsShown,
+    bool IsMoving = false,
+    bool MissesRows = false,
+    bool IsOfPopup = false,
+    long DrawnPixels = 0,
+    long WindowPixels = 0,
+    int DrawCalls = 0);
+
+/// <summary>A time that is known after its frame.</summary>
+/// <param name="Frame">The <see cref="FrameInfo.Frame"/>.</param>
+/// <param name="Time">The time.</param>
+public sealed record FrameTime(long Frame, long Time);
+
+/// <summary>Asks for changes.</summary>
+/// <param name="After">The <see cref="ChangeInfo.Number"/> of the last one that the reader knows, or 0.</param>
+/// <param name="Window">The window of a scene.</param>
+/// <param name="Scene">With a window, the scene: the answer has what has led to it, and the scene itself. Without a window it has all changes.</param>
+public sealed record ChangeQuery(long After = 0, string? Window = null, long Scene = 0);
+
+/// <summary>Some changes.</summary>
+/// <param name="Changes">The changes, the oldest one first.</param>
+/// <param name="Oldest">The number of the oldest change that the application still has. It keeps the last 1,000.</param>
+/// <param name="HasMore">Whether there are more. Ask again with the last number.</param>
+public sealed record ChangePage(IReadOnlyList<ChangeInfo> Changes, long Oldest, bool HasMore = false);
+
+/// <summary>Something that has happened, with the names of <see cref="ChangeEntry"/>.</summary>
+/// <param name="Number">Its number.</param>
+/// <param name="Cause">The number of what has caused it, or 0 when nobody knows it.</param>
+/// <param name="Kind">A name of <see cref="ChangeKind"/>.</param>
+/// <param name="Subject">The type of the visual or the object, and for a value of the application its name.</param>
+/// <param name="Target">The node, or <see langword="null"/> for a value of the application.</param>
+/// <param name="Window">The number of its window, or 0.</param>
+/// <param name="Id">The id of the visual.</param>
+/// <param name="Name">The name of the input, the action or the property.</param>
+/// <param name="OldValue">The value before, or <see langword="null"/>. A long one is cut.</param>
+/// <param name="NewValue">The value after it.</param>
+/// <param name="IsSecret">Whether the values are a secret, and not told.</param>
+/// <param name="Run">What runs again, a name of <see cref="RunKind"/>.</param>
+/// <param name="Writer">What has written the value, a name of <see cref="RunKind"/>.</param>
+/// <param name="WriterTarget">The node of the writer.</param>
+/// <param name="IsRepeat">Whether a part of the layout runs a second time.</param>
+/// <param name="Visuals">The number of visuals in a group that was drawn.</param>
+/// <param name="Scene">The number of the scene.</param>
+/// <param name="Time">For a scene the microseconds since the first change.</param>
+public sealed record ChangeInfo(
+    long Number,
+    long Cause,
+    string Kind,
+    string Subject,
+    string? Target = null,
+    int Window = 0,
+    string? Id = null,
+    string? Name = null,
+    string? OldValue = null,
+    string? NewValue = null,
+    bool IsSecret = false,
+    string? Run = null,
+    string? Writer = null,
+    string? WriterTarget = null,
+    bool IsRepeat = false,
+    int Visuals = 0,
+    long Scene = 0,
+    long Time = 0);
+
 /// <summary>The JSON of <see cref="IInspectedApp"/>, without reflection.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(AppInfo))]
@@ -638,4 +865,10 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string F
 [JsonSerializable(typeof(ActResult))]
 [JsonSerializable(typeof(ProbeRequest))]
 [JsonSerializable(typeof(ProbeResult))]
+[JsonSerializable(typeof(WatchRequest))]
+[JsonSerializable(typeof(AppState))]
+[JsonSerializable(typeof(FrameQuery))]
+[JsonSerializable(typeof(FramePage))]
+[JsonSerializable(typeof(ChangeQuery))]
+[JsonSerializable(typeof(ChangePage))]
 public sealed partial class InspectedAppJson : JsonSerializerContext;

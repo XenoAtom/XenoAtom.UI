@@ -15,7 +15,7 @@ using XenoAtom.UI.Inspection;
 namespace XenoAtom.UI.Mcp;
 
 /// <summary>Answers one reader. Only what needs the UI thread runs there: waiting, comparing and making a PNG do not.</summary>
-internal sealed class InspectedApp(Application application, McpEndpointOptions options, string instance) : IInspectedApp
+internal sealed partial class InspectedApp(Application application, McpEndpointOptions options, string instance) : IInspectedApp
 {
     // A message has at most 64 KiB.
     private const int MaxPageBytes = 52 * 1024;
@@ -76,20 +76,60 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         return new NodePage(Keep(query.Snapshot, tree, isLast: query.Skip + nodes.Count >= tree.Nodes.Length), tree.Scene, nodes, tree.Nodes.Length, tree.Omitted,
-            query is { HasSemantics: true, Skip: 0 } ? tree.Windows : null);
+            query is { HasSemantics: true, Skip: 0 } ? tree.Windows : null,
+            query.Skip == 0 ? GetText(tree.Revealed) : null);
     }
 
     private static Tree ReadTree(AppInspector inspector, TreeQuery query)
     {
         var filter = query.Filter is { IsEmpty: false } ? query.Filter : null;
+        var (open, way) = GetOpen(inspector, query);
         var snapshot = inspector.Capture(new SnapshotOptions
         {
             Tree = query.IsVisual || filter is { NeedsVisualTree: true } ? SnapshotTree.Visual : SnapshotTree.Semantic,
             Target = query.Root is null ? default : Resolve(inspector, query.Root),
             MaxNodes = query.MaxNodes,
             MaxTextLength = filter is null && !query.HasSemantics ? MaxTextLength : WholeText,
+            Open = open,
         });
-        return new Tree(filter is null ? snapshot.Nodes : [.. snapshot.Nodes.Where(node => Matches(filter, node))], GetScene(snapshot), snapshot.OmittedVisuals, CreateWindows(snapshot));
+        var nodes = filter is null ? snapshot.Nodes : [.. snapshot.Nodes.Where(node => Matches(filter, node))];
+        var revealed = default(NodeRef);
+        if (way.Count > 0)
+        {
+            var targets = nodes.Select(static node => node.Target).ToHashSet();
+            revealed = way.Find(targets.Contains);
+        }
+
+        return new Tree(nodes, GetScene(snapshot), snapshot.OmittedVisuals, CreateWindows(snapshot), revealed);
+    }
+
+    /// <summary>Gets the nodes that are open, and the way from the one to reveal to its window.</summary>
+    private static (HashSet<int>? Open, List<NodeRef> Way) GetOpen(AppInspector inspector, TreeQuery query)
+    {
+        var way = new List<NodeRef>();
+        if (query.Open is null)
+        {
+            return (null, way);
+        }
+
+        if (query.Open.Count > TreeQuery.MaxOpen)
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"There can be at most {TreeQuery.MaxOpen} open nodes.");
+        }
+
+        HashSet<int> open = [.. query.Open];
+        for (var visual = query.Reveal is null ? null : inspector.GetVisual(Resolve(inspector, query.Reveal)); visual is not null; visual = visual.Parent)
+        {
+            var node = inspector.GetNode(visual);
+            if (way.Count > 0)
+            {
+                open.Add(node.Number);
+            }
+
+            way.Add(node);
+        }
+
+        return (open, way);
     }
 
     private static WindowInfo[] CreateWindows(UISnapshot snapshot)
@@ -1303,6 +1343,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             };
         }
 
+        var target = ParseNode(node);
+        return inspector.GetVisual(target) is null ? throw CreateGone(node) : target;
+    }
+
+    /// <summary>Reads the number of a node. Nobody knows whether it is there.</summary>
+    private static NodeRef ParseNode(string node)
+    {
         var dot = node.IndexOf('.');
         var version = 0;
         if (!int.TryParse(dot < 0 ? node : node.AsSpan(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
@@ -1312,8 +1359,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             throw new JsonRpcException(InspectedAppErrors.Refused, $"\"{node}\" is no node. Write its number such as 12, or its id such as #save.");
         }
 
-        var target = new NodeRef(number, version);
-        return inspector.GetVisual(target) is null ? throw CreateGone(node) : target;
+        return new NodeRef(number, version);
     }
 
     private static UISnapshot CaptureAll(AppInspector inspector) => inspector.Capture(new SnapshotOptions { MaxTextLength = MaxTextLength });
@@ -1504,7 +1550,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private static JsonRpcException CreateEnded() => new(JsonRpcErrorCodes.Unavailable, "The app has ended.");
 
-    private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows);
+    private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows, NodeRef Revealed);
 
     private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff, bool HasTextSource);
 

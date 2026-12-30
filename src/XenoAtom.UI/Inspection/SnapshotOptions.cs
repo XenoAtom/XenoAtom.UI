@@ -19,6 +19,12 @@ public readonly record struct SnapshotOptions
     /// <summary>Gets the visual at which the tree starts, or none for all windows.</summary>
     public NodeRef Target { get; init; }
 
+    /// <summary>
+    /// Gets the numbers of the visuals that tell what is in them, or <see langword="null"/> for all. Another one with something in it has <see cref="UINode.IsCut"/>.
+    /// So a look at a tree of which a person has opened a part costs only this part.
+    /// </summary>
+    internal IReadOnlySet<int>? Open { get; init; }
+
     /// <summary>Gets the largest number of nodes, or 0 for <see cref="DefaultMaxNodes"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public int MaxNodes
