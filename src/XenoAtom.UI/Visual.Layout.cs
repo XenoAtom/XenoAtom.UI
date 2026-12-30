@@ -5,6 +5,7 @@
 using XenoAtom.UI.Layout;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
 
 namespace XenoAtom.UI;
 
@@ -29,14 +30,14 @@ public partial class Visual
     /// Gets or sets the width, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a width neither
     /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
-    [Bindable(Kind = PropertyKind.Size)]
+    [Bindable(Kind = PropertyKind.Size), DefaultValue(double.NaN)]
     public partial double Width { get; set; }
 
     /// <summary>
     /// Gets or sets the height, or <see cref="double.NaN"/> for the one that the content needs. This is the default. A visual with a height neither
     /// grows nor shrinks, and is not smaller when there is too little room.
     /// </summary>
-    [Bindable(Kind = PropertyKind.Size)]
+    [Bindable(Kind = PropertyKind.Size), DefaultValue(double.NaN)]
     public partial double Height { get; set; }
 
     /// <summary>Gets or sets the smallest width. It wins over <see cref="Width"/>, over <see cref="MaxWidth"/>, and over the room that there is.</summary>
@@ -44,7 +45,7 @@ public partial class Visual
     public partial double MinWidth { get; set; }
 
     /// <summary>Gets or sets the largest width. By default it is infinite. It wins over <see cref="Width"/>.</summary>
-    [Bindable(Kind = PropertyKind.Size)]
+    [Bindable(Kind = PropertyKind.Size), DefaultValue(double.PositiveInfinity)]
     public partial double MaxWidth { get; set; }
 
     /// <summary>
@@ -54,7 +55,7 @@ public partial class Visual
     public partial double MinHeight { get; set; }
 
     /// <summary>Gets or sets the largest height. By default it is infinite. It wins over <see cref="Height"/>.</summary>
-    [Bindable(Kind = PropertyKind.Size)]
+    [Bindable(Kind = PropertyKind.Size), DefaultValue(double.PositiveInfinity)]
     public partial double MaxHeight { get; set; }
 
     /// <summary>
@@ -65,18 +66,18 @@ public partial class Visual
     /// It counts in the direction in which the panel puts its visuals one after another. In the other one, and in a panel without a direction,
     /// use <see cref="HorizontalAlignment.Stretch"/>.
     /// </remarks>
-    [Bindable(Kind = PropertyKind.Share)]
+    [Bindable(Kind = PropertyKind.Share), DefaultValue(double.NaN)]
     public partial double Grow { get; set; }
 
     /// <summary>
     /// Gets or sets how much this visual gives up when a panel has too little room, compared with others of its size. With 0 it gives up nothing. With
     /// <see cref="double.NaN"/>, the default, the content decides: a text shrinks and gets more lines, a button does not.
     /// </summary>
-    [Bindable(Kind = PropertyKind.Share)]
+    [Bindable(Kind = PropertyKind.Share), DefaultValue(double.NaN)]
     public partial double Shrink { get; set; }
 
     /// <summary>Gets or sets whether this visual is there. When it is not, it takes no room, draws nothing and gets no input.</summary>
-    [Bindable(Kind = PropertyKind.Visibility)]
+    [Bindable(Kind = PropertyKind.Visibility), DefaultValue(true)]
     public partial bool IsVisible { get; set; }
 
     /// <summary>Gets whether this visual and all around it are visible.</summary>

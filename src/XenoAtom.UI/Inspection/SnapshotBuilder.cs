@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
@@ -14,6 +15,9 @@ internal sealed class SnapshotBuilder
 {
     // The texts that become the name of a button come into the list for a moment. They do not count for the limit. This many are more than a name has.
     private const int RoomForNames = 1000;
+
+    // What only touches the edge at which it is cut off has a length of 0, or of the last digit of a sum.
+    private const double LeastLength = 1e-6;
 
     private readonly SnapshotTree _tree;
     private readonly int _maxNodes;
@@ -28,6 +32,12 @@ internal sealed class SnapshotBuilder
     private bool _isInName;
     private int _omittedVisuals;
     private int _cutTexts;
+
+    // It has the descriptions already, for updates. Then a place is the one at the end of a motion, in the node around.
+    private readonly SemanticUpdates? _updates;
+
+    /// <summary>Initializes a new instance of the <see cref="SnapshotBuilder"/> class that makes the tree of a window again and again.</summary>
+    public SnapshotBuilder(SemanticUpdates updates) : this(new SnapshotOptions { MaxNodes = int.MaxValue, MaxTextLength = int.MaxValue }) => _updates = updates;
 
     private SnapshotBuilder(in SnapshotOptions options)
     {
@@ -64,6 +74,17 @@ internal sealed class SnapshotBuilder
             CutTexts = builder._cutTexts,
             DuplicateIds = [.. builder._duplicateIds],
         };
+    }
+
+    /// <summary>Describes a window for an update.</summary>
+    /// <returns>The nodes, until the next call.</returns>
+    public ReadOnlySpan<UINode> Describe(Window window)
+    {
+        _nodes.Clear();
+        _ids.Clear();
+        _duplicateIds.Clear();
+        Add(window, parent: 0, _maxNodes);
+        return CollectionsMarshal.AsSpan(_nodes);
     }
 
     /// <summary>Asks a visual what it is, and adds what the framework knows.</summary>
@@ -189,9 +210,11 @@ internal sealed class SnapshotBuilder
     public static RectF64 GetVisibleBounds(Visual visual) => visual.IsEffectivelyVisible ? GetClippedBounds(visual) : default;
 
     /// <summary>Gets the same for a visual that the window may still show, although it is hidden since a moment.</summary>
-    public static RectF64 GetClippedBounds(Visual visual)
+    public static RectF64 GetClippedBounds(Visual visual) => GetClippedBounds(visual, isAtRest: false);
+
+    private static RectF64 GetClippedBounds(Visual visual, bool isAtRest)
     {
-        var bounds = GetBounds(visual);
+        var bounds = GetBounds(visual, isAtRest);
 
         // A layer is not cut by what is around its owner.
         var isInLayer = false;
@@ -199,12 +222,12 @@ internal sealed class SnapshotBuilder
         {
             if ((around.ClipToBounds && !isInLayer) || around is Window)
             {
-                bounds = RectF64.Intersect(bounds, GetBounds(around));
+                bounds = RectF64.Intersect(bounds, GetBounds(around, isAtRest));
             }
 
             if (!isInLayer && around.ScrolledBy is { } scroller)
             {
-                bounds = RectF64.Intersect(bounds, GetViewport(around, scroller));
+                bounds = RectF64.Intersect(bounds, GetViewport(around, scroller, isAtRest));
             }
 
             if (around is Layer { WindowPlace: { } place })
@@ -220,9 +243,9 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>Gets the part of the window in which a visual that scrolls can be seen.</summary>
-    private static RectF64 GetViewport(Visual scrolled, Scroller scroller)
+    private static RectF64 GetViewport(Visual scrolled, Scroller scroller, bool isAtRest)
     {
-        var viewer = GetBounds(scrolled.Parent!);
+        var viewer = GetBounds(scrolled.Parent!, isAtRest);
         return scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top));
     }
 
@@ -266,6 +289,8 @@ internal sealed class SnapshotBuilder
     /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>
     public static RectF64 GetBounds(Visual visual) => visual.GetSeenBounds();
 
+    private static RectF64 GetBounds(Visual visual, bool isAtRest) => isAtRest ? new RectF64(visual.GetPositionInWindow(), visual.Bind.Size.Peek()) : visual.GetSeenBounds();
+
     /// <summary>Gets whether nobody may read a visual.</summary>
     public static bool IsSecret(Visual visual) => Secrets.Find(visual) is not null;
 
@@ -287,7 +312,7 @@ internal sealed class SnapshotBuilder
             _duplicateIds.Add(id);
         }
 
-        var semantics = Describe(visual);
+        var semantics = Ask(visual);
         if (_isInSecret)
         {
             // Somebody asks for a part of a secret. It is there, and tells nothing.
@@ -379,7 +404,7 @@ internal sealed class SnapshotBuilder
     private UINode CreateNode(Visual visual, NodeRef target, int parent, in Semantics semantics)
     {
         var label = semantics.LabeledBy is { } labeledBy && ReferenceEquals(labeledBy.Window, visual.Window) && !IsSecret(labeledBy) ? labeledBy : null;
-        var name = semantics.Name ?? (label is null ? null : Describe(label).Name);
+        var name = semantics.Name ?? (label is null ? null : Ask(label).Name);
         return new UINode
         {
             Target = target,
@@ -401,9 +426,34 @@ internal sealed class SnapshotBuilder
             IsSecret = semantics.IsSecret,
             States = semantics.States,
             Actions = semantics.Actions,
-            Bounds = GetBounds(visual),
-            IsVisible = GetVisibleBounds(visual) is { Width: > 0, Height: > 0 },
+            Bounds = _updates is null ? GetBounds(visual) : GetBoundsIn(visual, parent),
+            IsVisible = visual.IsEffectivelyVisible && GetClippedBounds(visual, isAtRest: _updates is not null) is { Width: > LeastLength, Height: > LeastLength },
         };
+    }
+
+    private Semantics Ask(Visual visual) => _updates is null ? Describe(visual) : _updates.Get(visual);
+
+    /// <summary>
+    /// Gets the place in the node around. It comes from the places between the two alone: with a difference of two places in the window, a node would seem to move
+    /// in its parent when the parent moves, because of the last digit.
+    /// </summary>
+    private static RectF64 GetBoundsIn(Visual visual, int parent)
+    {
+        double x = 0, y = 0;
+        for (var around = visual; around is not null && around.Number != parent; around = around.PlaceParent)
+        {
+            var position = around.Bind.Position.Peek();
+            var shift = around.ScrolledBy?.PeekShift() ?? default;
+            (x, y) = (x + position.X + shift.Width, y + position.Y + shift.Height);
+            if (around.PlaceParent is null && visual.Window!.FindTarget(parent) is { } owner)
+            {
+                // A layer has its place in the window, and belongs to another visual.
+                var origin = owner.GetPositionInWindow();
+                (x, y) = (x - origin.X, y - origin.Y);
+            }
+        }
+
+        return new RectF64(new PointF64(x, y), visual.Bind.Size.Peek());
     }
 
     /// <summary>A text about a secret, such as the error of a check, can repeat its value.</summary>
@@ -514,26 +564,23 @@ internal sealed class SnapshotBuilder
     /// <summary>Finds the innermost visual at a place in the window, also one that takes no pointer. Of a secret it finds nothing that is in it.</summary>
     public static Visual? FindVisual(Window window, PointF64 position)
     {
-        // What goes out of the window cannot be seen there.
-        if (!GetBounds(window).Contains(position))
-        {
-            return null;
-        }
-
+        // What goes out of the window cannot be seen there, except a popup with a window of its own.
+        var isInWindow = GetBounds(window).Contains(position);
         Visual? found = null;
         for (var i = window.Layers.Count - 1; i >= 0 && found is null; i--)
         {
             // A layer is as large as the window. What counts is in it, unless nothing behind it can be used.
-            found = Find(window.Layers[i]) is { } inLayer and not Layer { IsModal: false } ? inLayer : null;
+            var layer = window.Layers[i];
+            found = (isInWindow || layer.HasWindow) && Find(layer) is { } inLayer and not Layer { IsModal: false } ? inLayer : null;
         }
 
-        found ??= Find(window);
+        found ??= isInWindow ? Find(window) : null;
         return found is null ? null : Secrets.Find(found) ?? found;
 
         Visual? Find(Visual visual)
         {
             var isInside = GetBounds(visual).Contains(position);
-            if (!visual.IsVisible || (visual.ClipToBounds && !isInside) || (visual.ScrolledBy is { } scroller && !GetViewport(visual, scroller).Contains(position)))
+            if (!visual.IsVisible || (visual.ClipToBounds && !isInside) || (visual.ScrolledBy is { } scroller && !GetViewport(visual, scroller, isAtRest: false).Contains(position)))
             {
                 return null;
             }

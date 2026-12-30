@@ -21,6 +21,7 @@ internal sealed class TextDocument : EditorText
     // The steps, the oldest first. Those from _done on were taken back.
     private readonly List<Step> _steps = [];
     private int _done;
+    private int _lastStep;
 
     // The pieces that the steps have removed, in the order of the steps.
     private readonly List<TextPiece> _removed = [];
@@ -43,6 +44,28 @@ internal sealed class TextDocument : EditorText
 
     /// <summary>Gets how many steps can be taken back.</summary>
     internal int UndoCount => _done;
+
+    /// <summary>Gets the number of the step that has made the text, or 0 for the first text. Another step never gets the same number, also after Undo.</summary>
+    internal int LastStep => _done > 0 ? _steps[_done - 1].Number : 0;
+
+    /// <summary>Gets whether Undo or Redo can come to the text that a step has made.</summary>
+    internal bool HasStep(int number)
+    {
+        if (number == 0)
+        {
+            return true;
+        }
+
+        // The numbers only grow.
+        var (first, end) = (0, _steps.Count);
+        while (first < end)
+        {
+            var middle = (first + end) / 2;
+            (first, end) = _steps[middle].Number < number ? (middle + 1, end) : (first, middle);
+        }
+
+        return first < _steps.Count && _steps[first].Number == number;
+    }
 
     public override void Load(string text)
     {
@@ -74,7 +97,7 @@ internal sealed class TextDocument : EditorText
         {
             var first = _removed.Count;
             _table.Replace(start, length, text.IsEmpty ? default : new ReadOnlySpan<TextPiece>(in added), _removed);
-            _steps.Add(new Step(start, first, _removed.Count - first, length, added, kind, before, after, time));
+            _steps.Add(new Step(++_lastStep, start, first, _removed.Count - first, length, added, kind, before, after, time));
             _done++;
         }
 
@@ -183,8 +206,9 @@ internal sealed class TextDocument : EditorText
     }
 
     /// <summary>A change of the text.</summary>
-    private struct Step(int start, int firstRemoved, int removedCount, int removedLength, TextPiece added, EditKind kind, EditorSelection before, EditorSelection after, TimeSpan time)
+    private struct Step(int number, int start, int firstRemoved, int removedCount, int removedLength, TextPiece added, EditKind kind, EditorSelection before, EditorSelection after, TimeSpan time)
     {
+        public readonly int Number = number;
         public int Start = start;
         public readonly int FirstRemoved = firstRemoved;
         public int RemovedCount = removedCount;

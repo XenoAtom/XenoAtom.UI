@@ -30,6 +30,18 @@ public readonly record struct PropertyDetails(string Name, string Type, string? 
     /// <summary>Gets what the function that the property follows has thrown, or <see langword="null"/>. Then there is no value.</summary>
     public string? Error { get; init; }
 
+    /// <summary>
+    /// Gets the value in the declaration of the property as text. It is <see langword="null"/> for the value <see langword="null"/>, and when it is not known,
+    /// which <see cref="IsDefault"/> tells.
+    /// </summary>
+    public string? Default { get; init; }
+
+    /// <summary>
+    /// Gets whether it has the value of its declaration, or <see langword="null"/> when that is not known. A control can have set another one itself, in its
+    /// constructor.
+    /// </summary>
+    public bool? IsDefault { get; init; }
+
     /// <summary>Gets where the value comes from, or <see langword="null"/> for a value of its own.</summary>
     public ValueSource? Origin { get; init; }
 }

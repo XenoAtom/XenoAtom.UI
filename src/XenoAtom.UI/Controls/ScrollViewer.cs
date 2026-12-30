@@ -384,7 +384,7 @@ public sealed partial class ScrollViewer : Control
             return true;
         }
 
-        foreach (var child in visual.UntrackedChildren)
+        foreach (var child in visual.PlacedChildren)
         {
             if (HasFocusable(child))
             {

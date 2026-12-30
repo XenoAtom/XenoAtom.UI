@@ -22,8 +22,8 @@ public abstract partial class ValueField<T> : TextField
     private T? _known;
     private bool _isKnown;
 
-    // The values whose texts say less, such as 0.125 as "0.1", with how many steps Undo has there. So Undo brings back the value and not what its text says.
-    private List<(int Steps, T Value)>? _exact;
+    // The values whose texts say less, such as 0.125 as "0.1", with the step that has made the text. So Undo brings back the value and not what its text says.
+    private List<(int Step, T Value)>? _exact;
 
     private protected ValueField() : base(new TextDocument(), isSecret: false)
     {
@@ -203,7 +203,7 @@ public abstract partial class ValueField<T> : TextField
         ForgetExact();
         if (!TryRead(Editor.Text.ToString()!, out var read) || !EqualityComparer<T>.Default.Equals(read, value))
         {
-            (_exact ??= []).Add((Document.UndoCount, value));
+            (_exact ??= []).Add((Document.LastStep, value));
         }
     }
 
@@ -212,8 +212,8 @@ public abstract partial class ValueField<T> : TextField
     {
         for (var i = (_exact?.Count ?? 0) - 1; i >= 0; i--)
         {
-            var steps = _exact![i].Steps;
-            if (steps == Document.UndoCount || (steps > Document.UndoCount && !Document.CanRedo))
+            var step = _exact![i].Step;
+            if (step == Document.LastStep || !Document.HasStep(step))
             {
                 _exact.RemoveAt(i);
             }
@@ -224,7 +224,7 @@ public abstract partial class ValueField<T> : TextField
     {
         for (var i = 0; i < _exact?.Count; i++)
         {
-            if (_exact[i].Steps == Document.UndoCount)
+            if (_exact[i].Step == Document.LastStep)
             {
                 value = _exact[i].Value;
                 return true;

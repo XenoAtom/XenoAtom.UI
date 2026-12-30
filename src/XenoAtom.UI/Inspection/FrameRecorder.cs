@@ -64,24 +64,61 @@ internal abstract class WindowFrameRecorder(WindowView view)
     /// <summary>Called on the UI thread when all of a scene is there, before the window thread gets it.</summary>
     public abstract void Finished(long scene);
 
-    /// <summary>Called on the window thread before it draws a scene.</summary>
-    /// <param name="scene">The number of the scene.</param>
-    /// <param name="isOfOverlay">Whether only the overlay has another picture than in the last frame. Then the frame does not count.</param>
-    /// <param name="interval">The time between two frames of the display, or zero when nobody has told it.</param>
-    public abstract void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval);
+    /// <summary>Called on the window thread for a view that has no recorder of this log yet: the <see cref="View"/>, or the one of a popup with a window of its own.</summary>
+    public abstract ViewFrameRecorder OpenView(WindowView view);
+}
 
-    /// <summary>Called on the window thread before it gives the frame to the window system.</summary>
+/// <summary>Hears what happens for the frames of a window of the system. This is on the window thread.</summary>
+internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
+{
+    /// <summary>Gets the recorder of the window of the application. When the log begins again it is another one.</summary>
+    public WindowFrameRecorder Owner => owner;
+
+    /// <summary>Called before a scene is drawn.</summary>
+    /// <param name="window">The window that will show it.</param>
+    /// <param name="scene">The number of the scene.</param>
+    /// <param name="overlay">What has another picture than in the last frame.</param>
+    /// <param name="interval">The time between two frames of the display, or zero when nobody has told it.</param>
+    public abstract void BeginFrame(IPlatformWindow window, long scene, OverlayPart overlay, TimeSpan interval);
+
+    /// <summary>Called before the frame is given to the window system.</summary>
     /// <param name="frame">The number of the frame.</param>
     /// <param name="time">When it will be seen, as far as anybody knows.</param>
     /// <param name="isMoving">Whether something moves after it, so that the next frame should come directly.</param>
     public abstract void BeginPresent(long frame, TimeSpan time, bool isMoving);
 
-    /// <summary>Called on the window thread after this.</summary>
-    public abstract void EndFrame(bool isShown);
+    /// <summary>Called after this.</summary>
+    /// <returns>Whether it wants a call of <see cref="FrameDue"/>, because the GPU still works.</returns>
+    public abstract bool EndFrame(PresentResult result);
 
-    /// <summary>Called on the window thread when nobody sees the window any more. Until the next frame nothing is missed.</summary>
+    /// <summary>Called when it is time for another frame, also when there is nothing to draw.</summary>
+    /// <returns>Whether it wants the next call too.</returns>
+    public abstract bool FrameDue();
+
+    /// <summary>Called when nobody sees the window any more. Until the next frame nothing is missed.</summary>
     public abstract void Pause();
 
-    /// <summary>Called on the window thread when the display has shown a frame.</summary>
+    /// <summary>Called when the display has shown a frame.</summary>
     public abstract void Shown(long frame, TimeSpan time);
+
+    /// <summary>Gets what can have changed on the screen with the last frame of the app. Any thread can call this.</summary>
+    /// <param name="size">The size of the window in this frame, in pixels.</param>
+    /// <returns>The pixels, or <see langword="null"/> when nobody knows them.</returns>
+    public abstract PixelArea? GetLastChanges(out Size32 size);
+
+    /// <summary>Called when nobody listens any more, or before the window goes.</summary>
+    public abstract void End();
+}
+
+/// <summary>What the overlay of a tool has to do with a frame.</summary>
+internal enum OverlayPart
+{
+    /// <summary>It is the same as in the last frame, or there is none.</summary>
+    None,
+
+    /// <summary>It has another picture, and the app too.</summary>
+    Some,
+
+    /// <summary>Only the overlay has another picture. The frame does not count.</summary>
+    All,
 }

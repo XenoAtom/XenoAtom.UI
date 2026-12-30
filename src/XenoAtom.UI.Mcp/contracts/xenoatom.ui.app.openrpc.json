@@ -1492,6 +1492,11 @@
             "description": "Where its value comes from: one source in each line, with what is behind it below, two spaces further to the right.",
             "type": ["string", "null"],
             "default": null
+          },
+          "default": {
+            "description": "The value of its declaration when it has another one now that nothing gives it, and null as a text for the value null.",
+            "type": ["string", "null"],
+            "default": null
           }
         },
         "required": [
@@ -1504,7 +1509,8 @@
           "isSecret",
           "value",
           "error",
-          "origin"
+          "origin",
+          "default"
         ]
       },
       "PropertyRequest": {

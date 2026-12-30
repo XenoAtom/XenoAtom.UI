@@ -37,7 +37,7 @@ internal static class RangeMath
         }
 
         var value = (minimum * (1 - fraction)) + (maximum * fraction);
-        return step > 0 ? AtStep(Math.Round(GetIndex(value, minimum, step)), minimum, maximum, step) : Clamp(value, minimum, maximum);
+        return step > 0 && GetIndex(value, minimum, step) is < MaxIndex and var index ? AtStep(Math.Round(index), minimum, maximum, step) : Clamp(value, minimum, maximum);
     }
 
     /// <summary>Goes some steps from a number. From between two steps, the first one goes to the next.</summary>
@@ -52,6 +52,11 @@ internal static class RangeMath
         // A number that was calculated is not always exactly on its step.
         const double near = 1e-6;
         var at = GetIndex(value, minimum, step);
+        if (!(at < MaxIndex))
+        {
+            return Clamp(value + (steps * step), minimum, maximum);
+        }
+
         return AtStep((steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps, minimum, maximum, step);
     }
 
@@ -68,6 +73,9 @@ internal static class RangeMath
     }
 
     private const int MaxDigits = 9;
+
+    // With more steps than this, a double does not have each of their numbers.
+    private const double MaxIndex = 1L << 53;
 
     /// <summary>Gets how many decimals a number has, or more than <see cref="MaxDigits"/>.</summary>
     private static int GetDigits(double value)

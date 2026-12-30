@@ -72,7 +72,7 @@ internal sealed record SeenPopups(string Tree, List<(string Type, RectF64 Bounds
     public static void Verify(TestApplication app)
     {
         var window = app.Window;
-        Assert.AreEqual(window.Layers.Count(static layer => layer.HasWindow), app.Platform.PopupCount, "A closed layer has left its window, or an open one has none.");
+        Assert.AreEqual(window.Layers.Count(static layer => layer.HasWindow), app.Platform.Popups.Count, "A closed layer has left its window, or an open one has none.");
         var isTop = true;
         for (var i = window.Layers.Count - 1; i >= 0; i--)
         {
