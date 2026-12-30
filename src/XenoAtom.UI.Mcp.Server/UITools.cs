@@ -25,6 +25,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const int MaxRegions = 10;
     private const int MaxKept = 20;
     private const int MaxLogs = 10;
+    private const int MaxCutNodes = 5;
     private const string AfterTheEnd = "The app has ended after this.";
 
     private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
@@ -331,7 +332,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         if (page.Omitted > 0)
         {
-            text.Append(CultureInfo.InvariantCulture, $"… {page.Omitted} more visuals. Give a node to see what is in it, or a higher limit.\n");
+            var cut = nodes.Where(static node => node.IsCut).Select(static node => $"[{node.Node}]").ToArray();
+            text.Append(CultureInfo.InvariantCulture, $"… {page.Omitted} more visuals in {string.Join(", ", cut.Take(MaxCutNodes))}{(cut.Length > MaxCutNodes ? " …" : "")}. Give one of these nodes to see what is in it, or a higher limit.\n");
         }
 
         return text.Append(CultureInfo.InvariantCulture, $"frame {page.Scene} · {nodes.Count} nodes").ToString();

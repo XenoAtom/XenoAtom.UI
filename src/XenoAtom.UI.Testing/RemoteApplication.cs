@@ -395,7 +395,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             Actions = ParseNames<SemanticActions>(node.Actions),
             Bounds = RectF64.FromSize(node.Bounds.X, node.Bounds.Y, node.Bounds.Width, node.Bounds.Height),
             IsVisible = semantics.IsVisible,
-            IsCut = semantics.IsCut,
+            IsCut = node.IsCut,
         };
     }
 

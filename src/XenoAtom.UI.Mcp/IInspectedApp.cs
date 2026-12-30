@@ -185,6 +185,7 @@ public sealed record WindowInfo(string Window, long Scene, double Width, double 
 /// <param name="Name">Its name.</param>
 /// <param name="Value">Its value. A secret has a dot for each character.</param>
 /// <param name="Semantics">The rest of what <see cref="Inspection.UINode"/> has, when <see cref="TreeQuery.HasSemantics"/> asks for it. The line is empty then.</param>
+/// <param name="IsCut">Whether the limit of the snapshot has left out something in it.</param>
 public sealed record NodeInfo(
     string Node,
     int Parent,
@@ -197,14 +198,14 @@ public sealed record NodeInfo(
     string? Id = null,
     string? Name = null,
     string? Value = null,
-    NodeSemantics? Semantics = null);
+    NodeSemantics? Semantics = null,
+    bool IsCut = false);
 
 /// <summary>What a program needs of a node and its line does not say in fields. The names are those of <see cref="Inspection.UINode"/>.</summary>
 /// <param name="States">Names of <see cref="Accessibility.SemanticStates"/>.</param>
 /// <param name="Toggle">A name of <see cref="Accessibility.SemanticToggle"/>.</param>
 /// <param name="IsVisible">Whether a part of it can be seen.</param>
 /// <param name="IsSecret">Whether its value is a secret.</param>
-/// <param name="IsCut">Whether the limit of the snapshot has left out something in it.</param>
 /// <param name="Range">Its number.</param>
 /// <param name="Selection">The part of its text that is selected.</param>
 /// <param name="Position">Its place in a list.</param>
@@ -217,7 +218,6 @@ public sealed record NodeSemantics(
     string? Toggle = null,
     bool IsVisible = false,
     bool IsSecret = false,
-    bool IsCut = false,
     SemanticRange? Range = null,
     SemanticSelection? Selection = null,
     SemanticPosition? Position = null,

@@ -47,4 +47,10 @@ internal abstract class ChangeRecorder
 
     /// <summary>Called when the window thread has got a scene.</summary>
     public abstract void Published(Window window, long scene);
+
+    /// <summary>
+    /// Gets what the UI thread works on, such as <c>PointerReleased on Button #save [4]</c>, and for how long. Any thread can ask, also while the UI thread hangs.
+    /// It is <see langword="null"/> for work that has no input, such as what follows an <see langword="await"/>.
+    /// </summary>
+    public abstract (string Text, TimeSpan Time)? GetActivity();
 }
