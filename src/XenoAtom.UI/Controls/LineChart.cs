@@ -360,7 +360,7 @@ public sealed partial class LineChart : Chart
     {
         if (ShowsTable)
         {
-            e.IsHandled = Table?.Scroll(-(int)Math.Round(e.Scroll.Y * RowsForWheel)) == true;
+            e.IsHandled = Table?.Scroll((int)Math.Round(e.Scroll.Y * RowsForWheel)) == true;
             return;
         }
 

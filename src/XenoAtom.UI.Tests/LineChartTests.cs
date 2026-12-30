@@ -300,7 +300,7 @@ public sealed class LineChartTests
         app.PressKey(Key.PageUp);
         Assert.AreEqual(0, chart.CurrentX);
         app.Find(Role.Row, "0, steady 40 ms, busy 0 ms").Select();
-        app.Find(Role.Grid, "Load").Wheel(0, -1);
+        app.Find(Role.Grid, "Load").Wheel(0, 1);
         Assert.AreEqual(0, chart.CurrentX);
         Assert.IsFalse(app.Exists(Role.Row, "0, steady 40 ms, busy 0 ms"));
 
