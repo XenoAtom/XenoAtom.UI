@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -30,6 +29,9 @@ internal sealed class PlatformTest : IPlatformSink, IDisposable
 
     public TimeProvider TimeProvider { get; }
 
+    /// <summary>Gets the time on the clock of the application.</summary>
+    public TimeSpan Now => ApplicationInfo.GetTime(TimeProvider);
+
     public bool Has(PlatformFeatures feature) => (Platform.Features & feature) == feature;
 
     /// <summary>Opens a window and shows its first frame.</summary>
@@ -37,14 +39,21 @@ internal sealed class PlatformTest : IPlatformSink, IDisposable
 
     public PlatformTestWindow Open(in WindowRequest request)
     {
-        var window = new PlatformTestWindow(this);
-        window.Window = Platform.Create(request, window);
-        _windows.Add(window);
-        Until(() => window.Window.Metrics is not null, "A window gets its size.");
+        var window = Create(request);
         window.Present();
 
         // What the system tells about a new window.
         WaitAWhile();
+        return window;
+    }
+
+    /// <summary>Creates a window that has its size, and no frame yet.</summary>
+    public PlatformTestWindow Create(in WindowRequest request)
+    {
+        var window = new PlatformTestWindow(this);
+        window.Window = Platform.Create(request, window);
+        _windows.Add(window);
+        Until(() => window.Window.Metrics is not null, "A window gets its size.");
         return window;
     }
 
@@ -62,9 +71,9 @@ internal sealed class PlatformTest : IPlatformSink, IDisposable
 
     public bool TryUntil(Func<bool> condition, TimeSpan patience)
     {
-        for (var start = Stopwatch.GetTimestamp(); !condition();)
+        for (var start = Now; !condition();)
         {
-            if (Stopwatch.GetElapsedTime(start) > patience)
+            if (Now - start > patience)
             {
                 return false;
             }
@@ -141,26 +150,41 @@ internal sealed class PlatformTest : IPlatformSink, IDisposable
 internal sealed class PlatformTestWindow(PlatformTest test) : IWindowSink
 {
     private readonly PictureRecorder _picture = new();
-    private long _frameId;
     private bool _isClosed;
 
+    // The size that the framework would know.
+    private WindowMetrics? _toldMetrics;
+
     // Until the platform has given it back, it must call nothing.
-    public IPlatformWindow Window { get => field ?? throw new TestFailedException("The platform calls a sink before Create has returned."); set; } = null!;
+    public IPlatformWindow Window
+    {
+        get => field ?? throw new TestFailedException("The platform calls a sink before Create has returned.");
+        set => (field, _toldMetrics) = (value, value.Metrics);
+    } = null!;
 
     public List<WindowMetrics> Sizes { get; } = [];
 
     public List<FrameTiming> Frames { get; } = [];
 
-    public List<long> Shown { get; } = [];
+    /// <summary>Gets the calls of <see cref="FrameDue"/> while the window was hidden.</summary>
+    public int HiddenFrames { get; private set; }
+
+    /// <summary>Gets the frames that were shown: when somebody has seen them, and when the platform has told it.</summary>
+    public List<(long Id, TimeSpan Time, TimeSpan Told)> Shown { get; } = [];
+
+    /// <summary>Gets the number of the last frame.</summary>
+    public long FrameId { get; private set; }
 
     public WindowState State { get; private set; }
 
-    /// <summary>Shows a frame, also when the platform wants it later.</summary>
-    /// <returns>The number of the frame.</returns>
-    public long Present(bool wantsShown = false, ReadOnlySpan<WindowPartArea> parts = default)
+    /// <summary>Shows a frame, also when the platform wants it again or later, as the framework does.</summary>
+    /// <returns><see cref="PresentResult.Shown"/> or <see cref="PresentResult.Hidden"/>.</returns>
+    public PresentResult Present(bool wantsShown = false, ReadOnlySpan<WindowPartArea> parts = default)
     {
-        for (var start = Stopwatch.GetTimestamp(); ;)
+        var isSecondTry = false;
+        for (var start = test.Now; ;)
         {
+            test.Until(() => Window.Metrics == _toldMetrics, () => $"Resized tells the size {Window.Metrics}. The last one was {_toldMetrics}.");
             var metrics = Window.Metrics!.Value;
             _picture.Clear();
             _picture.FillRect(RectF64.FromSize(10, 10, metrics.Size.Width - 20, metrics.Size.Height - 20), Color.FromOklch(.6, .15, 40));
@@ -169,21 +193,22 @@ internal sealed class PlatformTestWindow(PlatformTest test) : IWindowSink
                 Picture = _picture,
                 Background = Color.FromOklch(.2, .02, 250),
                 Metrics = metrics,
-                FrameId = ++_frameId,
+                FrameId = ++FrameId,
                 WantsShown = wantsShown,
                 Parts = parts,
             });
             if (result is PresentResult.Shown or PresentResult.Hidden)
             {
-                return _frameId;
+                return result;
             }
 
-            test.IsTrue(Stopwatch.GetElapsedTime(start) < PlatformTest.Patience, $"A frame is shown at some time. The last answer is {result}.");
-            if (result == PresentResult.Later)
+            test.IsTrue(test.Now - start < PlatformTest.Patience, $"A frame is shown at some time. The last answer is {result}.");
+            isSecondTry = result == PresentResult.Again && !isSecondTry;
+            if (!isSecondTry)
             {
                 var frames = Frames.Count;
                 Window.RequestFrame();
-                test.Until(() => Frames.Count > frames, "FrameDue comes after PresentResult.Later and a request.");
+                test.Until(() => Frames.Count > frames, $"FrameDue comes after PresentResult.{result} and a request.");
             }
         }
     }
@@ -207,6 +232,7 @@ internal sealed class PlatformTestWindow(PlatformTest test) : IWindowSink
     {
         VerifyCall();
         test.AreEqual(metrics, Window.Metrics, "Metrics in a call of Resized");
+        _toldMetrics = metrics;
         Sizes.Add(metrics);
     }
 
@@ -220,12 +246,13 @@ internal sealed class PlatformTestWindow(PlatformTest test) : IWindowSink
     {
         VerifyCall();
         Frames.Add(timing);
+        HiddenFrames += (State & WindowState.Hidden) != 0 ? 1 : 0;
     }
 
     public void FrameShown(long frameId, in FrameTiming timing)
     {
         VerifyCall();
-        Shown.Add(frameId);
+        Shown.Add((frameId, timing.Time, test.Now));
     }
 
     public void Input(in InputEvent input) => VerifyCall();

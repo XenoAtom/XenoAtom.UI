@@ -43,11 +43,18 @@ jobs:
           global-json-file: src/global.json
       - run: eng/windows/install.sh
       - run: dotnet build XenoAtom.UI.Sdl.Checks -c Release
+        id: build
         working-directory: src
+
+      # Each one also runs after a failure of another one, so a run shows all that is wrong. The job fails when one of them has failed.
       - run: eng/windows/check-x11.sh $CHECKS --pictures pictures/x11
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-x11.sh $CHECKS software --pictures pictures/software
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS --pictures pictures/wayland
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - run: eng/windows/check-wayland.sh $CHECKS software platform
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
