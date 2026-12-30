@@ -20,6 +20,7 @@ internal static class PopupChecks
         ("popup", OpensAPopup),
         ("popup-corner", StaysOnTheDisplay),
         ("popup-scale", KeepsItsPlaceWithAnotherScale),
+        ("popup-moved", ComesBackToItsPlace),
         ("popup-motion", FadesAndScrolls),
     ];
 
@@ -169,6 +170,37 @@ internal static class PopupChecks
                 CheckRun.IsTrue(Math.Abs(layer.Content.GetPositionInWindow().Y - place.Y) < 1, $"{layer.Content.GetPositionInWindow()} and not {place}");
                 await ShowsOnTheScreen(run, window, layer);
             }
+        });
+    }
+
+    /// <summary>With X11, SDL can move a popup to its last place but one, when its owner changes at the same time.</summary>
+    private static void ComesBackToItsPlace(CheckOptions options)
+    {
+        var button = new Button("Menu");
+        CheckRun.Start(options, () => new Window("Popup moved") { Width = 240, Height = 100, Content = new VStack(button).Padding(16) }, async (run, window) =>
+        {
+            RequirePopups(window);
+            if (run.Platform.Driver != "x11")
+            {
+                throw new CheckSkippedException($"SDL does not move a popup by itself with {run.Platform.Driver}.");
+            }
+
+            var layer = new Layer { Content = new Plate(new Button("Item")) { Height = 150, Width = 160 }, Anchor = button, Shadow = s_shadow };
+            layer.Open(button);
+            await run.Until(() => run.Platform.Get(layer) is { Frames: > 0 });
+            await run.Settle();
+            var popup = run.Platform.Get(layer)!.Inner.NativeWindow;
+            var place = await GetPlace();
+            await run.Platform.Do(() => SDL.SetWindowPosition(popup, place.X + 40, place.Y + 30));
+            await run.Settle();
+            CheckRun.AreEqual(place, await GetPlace());
+            await ShowsOnTheScreen(run, window, layer);
+
+            Task<(int X, int Y)> GetPlace() => run.Platform.Do(() =>
+            {
+                SDL.GetWindowPosition(popup, out var x, out var y);
+                return (x, y);
+            });
         });
     }
 
