@@ -247,7 +247,9 @@ public sealed class RemoteProperty : Property
     /// <remarks>An error of <c>write</c> is one of its handler, as with each press of a button.</remarks>
     public override async void Reset()
     {
+        // What was chosen before and has no answer yet is over.
         var write = ++_writes;
+        _chosen.Value = default;
         var refused = await ResetAsync();
         if (write == _writes)
         {

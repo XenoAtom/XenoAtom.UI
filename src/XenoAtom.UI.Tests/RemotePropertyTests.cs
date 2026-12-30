@@ -84,6 +84,20 @@ public class RemotePropertyTests
         Assert.DoesNotContain("The app only lets you look.", app.GetTree());
     }
 
+    [TestMethod]
+    public void AResetBeforeTheAnswer_ShowsTheValueOfTheOtherSide()
+    {
+        var value = new State<string?>("Start");
+        var answer = new TaskCompletionSource<string?>();
+        var row = new RemoteProperty("Align", () => value.Value, text => answer.Task) { Choices = ["Start", "End"], GoBack = () => Task.FromResult<string?>(null) };
+        using var app = TestApplication.Show(new PropertyGrid(row));
+        Choose(app);
+        app.Run(row.Reset);
+        app.Run(() => answer.SetResult(null));
+        app.Turn();
+        Assert.AreEqual("Start", app.Find(Role.ComboBox, "Align").Value);
+    }
+
     private static void Choose(TestApplication app)
     {
         app.Find<Select>().Click();
