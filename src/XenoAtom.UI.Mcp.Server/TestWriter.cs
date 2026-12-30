@@ -159,6 +159,11 @@ internal static class TestWriter
         });
     }
 
+    /// <summary>Writes the size that a window has now.</summary>
+    public static TestStep WriteSize(NodeLocator? window, double width, double height) => window is { Name: { } title, Count: 1 }
+        ? new TestStep($"app.FindWindow({Quote(title)}).Resize(new SizeF64({Write(width)}, {Write(height)}));")
+        : CreateNote(string.Create(CultureInfo.InvariantCulture, $"Here the window has got the size {width:0.##} × {height:0.##}. Give it a title of its own, so that a test finds it."));
+
     /// <summary>Writes a wait that has come to its end.</summary>
     public static TestStep WriteWait(NodeFilter filter, bool isGone, NodeInfo? found)
     {

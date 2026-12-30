@@ -204,7 +204,7 @@ The program has to start the [endpoint for agents](agents.md#in-the-app), throug
 - **What is the same:** `Find` and all that a `TestNode` does, `ExpectTree`, `FindWindow`, `PressKey`, `Type`, `MovePointer`, `Capture`, `WaitUntil` and `FinishMotion`. A failure has the same message.
 - **Time is real.** Each action waits until the app is at rest, at most for a second. There is no `Advance`.
 - **Nobody gets the visuals**, so `Find<Button>()` is not possible, and neither are the counts of allocations and work.
-- **The window belongs to the system**, so a test does not change its size, scale or state.
+- **The window belongs to the system**, so a test does not change its scale or state. `Resize` asks for another size, and fails when the system refuses it.
 - **A picture always covers secrets.** A text of more than about 45,000 bytes is cut.
 - **A crash fails the test**, with the exit code and the last lines that the program has written. `Dispose` ends the program.
 

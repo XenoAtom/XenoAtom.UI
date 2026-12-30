@@ -205,6 +205,40 @@ public partial class Window
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void RequestClose() => RequestClose(CloseReason.User);
 
+    /// <summary>
+    /// Asks the system for another size, as when the user drags an edge. It stays within <see cref="MinSize"/> and <see cref="MaxSize"/>. The size comes a
+    /// little later, and the system can refuse it, for example while the window is maximized. It does nothing while the window is closed: then
+    /// <see cref="Visual.Width"/> and <see cref="Visual.Height"/> are the size with which it opens.
+    /// </summary>
+    /// <param name="size">The size of the content, in units.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A length is not a positive number.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The calling thread is not the UI thread, or the window is as large as its content, see <see cref="SizeToContent"/>.
+    /// </exception>
+    public void Resize(SizeF64 size)
+    {
+        VerifyAccess();
+        if (!(size.Width > 0 && size.Height > 0 && double.IsFinite(size.Width + size.Height)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(size), size, "The lengths of a window are positive numbers.");
+        }
+
+        if (SizeToContent)
+        {
+            throw new InvalidOperationException($"{this} is as large as its content, so nobody can change its size.");
+        }
+
+        View?.SetSize(LimitSize(size));
+    }
+
+    /// <summary>Gets the size within <see cref="MinSize"/> and <see cref="MaxSize"/>.</summary>
+    internal SizeF64 LimitSize(SizeF64 size)
+    {
+        return new SizeF64(Limit(size.Width, MinSize.Width, MaxSize.Width), Limit(size.Height, MinSize.Height, MaxSize.Height));
+
+        static double Limit(double length, double min, double max) => Math.Max(max > 0 ? Math.Min(length, max) : length, min);
+    }
+
     /// <summary>Brings the window to the front and gives it the keyboard, where the system allows it. It does nothing while the window is closed.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void Activate()

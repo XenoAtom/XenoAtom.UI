@@ -163,22 +163,35 @@ internal sealed partial class SdlWindow : IPlatformWindow
         SetIcon(request.Icon);
         if (request.SizeToContent)
         {
-            var units = UnitsPerPoint;
-            SDL.GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
-            SDL.GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
-            var size = (Width: Convert(request.Size.Width, minWidth, maxWidth), Height: Convert(request.Size.Height, minHeight, maxHeight));
-            SDL.SetWindowSize(_handle, size.Width, size.Height);
-            _normalSize = request.Size;
-            if (!_isShown && _firstSize != size)
-            {
-                (_firstSize, _firstSizeEnd) = (size, Now + s_sizePatience);
-            }
-
-            UpdateMetrics();
-
-            // SDL would limit it, and its answer would never be what was asked for.
-            int Convert(double length, int min, int max) => Math.Max(Math.Max(1, min), Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue));
+            ChangeSize(request.Size);
         }
+    }
+
+    public void SetSize(SizeF64 size)
+    {
+        if (!IsPopup && !_request.SizeToContent && GetSizeState() == 0)
+        {
+            ChangeSize(size);
+        }
+    }
+
+    private void ChangeSize(SizeF64 wanted)
+    {
+        var units = UnitsPerPoint;
+        SDL.GetWindowMinimumSize(_handle, out var minWidth, out var minHeight);
+        SDL.GetWindowMaximumSize(_handle, out var maxWidth, out var maxHeight);
+        var size = (Width: Convert(wanted.Width, minWidth, maxWidth), Height: Convert(wanted.Height, minHeight, maxHeight));
+        SDL.SetWindowSize(_handle, size.Width, size.Height);
+        _normalSize = wanted;
+        if (!_isShown && _firstSize != size)
+        {
+            (_firstSize, _firstSizeEnd) = (size, Now + s_sizePatience);
+        }
+
+        UpdateMetrics();
+
+        // SDL would limit it, and its answer would never be what was asked for.
+        int Convert(double length, int min, int max) => Math.Max(Math.Max(1, min), Math.Min((int)Math.Ceiling((length / units) - .001), max > 0 ? max : int.MaxValue));
     }
 
     /// <summary>

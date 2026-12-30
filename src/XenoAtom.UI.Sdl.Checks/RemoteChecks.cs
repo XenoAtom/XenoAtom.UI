@@ -63,6 +63,12 @@ internal static class RemoteChecks
         var window = app.FindWindow("Remote");
         CheckRun.AreEqual(new Size32((int)Math.Round(window.Size.Width * window.Scale), (int)Math.Round(window.Size.Height * window.Scale)), picture.Size);
 
+        foreach (var size in new[] { new SizeF64(300, 200), new SizeF64(640, 480), window.Size })
+        {
+            window.Resize(size);
+            app.Find(Role.TextBox, "Host");
+        }
+
         // It is scrolled away, and comes into view first.
         app.Find(Role.Button, "Leave").Click();
         CheckRun.IsTrue(!app.IsRunning, "The app has ended with its last window.");

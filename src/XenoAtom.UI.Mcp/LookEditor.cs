@@ -17,12 +17,19 @@ internal sealed class LookEditor
 {
     private const int MaxOwnThemes = 10;
 
+    // Beyond this no GPU has a picture, also not for a display with two pixels in one unit.
+    private const double MaxLength = 8192;
+
     private static readonly ConditionalWeakTable<Application, LookEditor> s_editors = [];
     private static readonly Theme[] s_themes = [Theme.Nocturne, Theme.Aubade, Theme.Marcato];
 
     // The own theme of the application or of a visual: the one from before, and the one that is there because of a tool
     private readonly ConditionalWeakTable<StyleScope, ThemeChange> _themes = [];
     private readonly Application _application;
+    private readonly ConditionalWeakTable<Window, SizeChange> _sizes = [];
+
+    // What the last request has asked for. The size from before is no change of a tool any more, but it takes its time too.
+    private readonly List<(Window Window, SizeF64 Size)> _askedSizes = [];
     private (SystemSettings Before, SystemSettings Now)? _settings;
 
     private LookEditor(Application application) => _application = application;
@@ -48,9 +55,20 @@ internal sealed class LookEditor
         }
 
         var theme = CreateTheme((visual?.Scope ?? _application.Scope).Theme, request);
+        var window = FindWindowToResize(visual, request);
+        var sizeBefore = window is null ? default : _sizes.TryGetValue(window, out var resized) && IsNear(resized.Now, window.Size) ? resized.Before : window.Size;
+        _askedSizes.Clear();
         if (request.IsReset)
         {
             Reset(inspector, target, visual);
+        }
+
+        if (window is not null)
+        {
+            var rest = request.IsReset ? sizeBefore : window.Size;
+            var size = window.LimitSize(new SizeF64(request.Width ?? rest.Width, request.Height ?? rest.Height));
+            Resize(window, size);
+            _sizes.AddOrUpdate(window, new SizeChange(sizeBefore, size));
         }
 
         if (theme is not null)
@@ -84,6 +102,9 @@ internal sealed class LookEditor
         }
     }
 
+    /// <summary>Gets whether each window has the size that the last request has asked for, or is gone.</summary>
+    public bool HasSizes() => _askedSizes.TrueForAll(static asked => asked.Window.Application is null || IsNear(asked.Window.Size, asked.Size));
+
     /// <summary>Tells how the application looks now, and what does not follow it.</summary>
     public List<string> Write(AppInspector inspector)
     {
@@ -96,8 +117,9 @@ internal sealed class LookEditor
         foreach (var window in inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Windows)
         {
             var node = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = window.Target, MaxNodes = 1 }).Nodes[0];
-            var direction = inspector.GetVisual(window.Target)!.IsRightToLeft ? "right to left" : "left to right";
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"{node}: {window.Size.Width:0.##} × {window.Size.Height:0.##}, {window.Scale:0.##} pixels in one unit, {direction}"));
+            var visual = (Window)inspector.GetVisual(window.Target)!;
+            var direction = visual.IsRightToLeft ? "right to left" : "left to right";
+            lines.Add($"{node}: {Describe(window.Size)}{DescribeSizeChange(visual)}, {window.Scale.ToString("0.##", CultureInfo.InvariantCulture)} pixels in one unit, {direction}");
         }
 
         var count = 0;
@@ -117,6 +139,21 @@ internal sealed class LookEditor
 
         return lines;
 
+        // A system can give another size than the one that was asked for. Then this one is the change of the tool.
+        string DescribeSizeChange(Window window)
+        {
+            var asked = _askedSizes.FirstOrDefault(asked => asked.Window == window);
+            var isRefused = asked.Window is not null && !IsNear(asked.Size, window.Size);
+            if (isRefused && _sizes.TryGetValue(window, out var refused))
+            {
+                _sizes.AddOrUpdate(window, refused with { Now = window.Size });
+            }
+
+            return isRefused ? $" (the system has not given it {Describe(asked.Size)})"
+                : _sizes.TryGetValue(window, out var change) && IsNear(change.Now, window.Size) ? $", changed by a tool from {Describe(change.Before)}"
+                : "";
+        }
+
         void Find(Visual visual)
         {
             if (visual.OwnScope is { OwnTheme: { } theme } scope && ++count <= MaxOwnThemes)
@@ -131,10 +168,69 @@ internal sealed class LookEditor
         }
     }
 
+    private static bool IsNear(SizeF64 size, SizeF64 other) => Math.Abs(size.Width - other.Width) < 1.5 && Math.Abs(size.Height - other.Height) < 1.5;
+
+    private static string Describe(SizeF64 size) => string.Create(CultureInfo.InvariantCulture, $"{size.Width:0.##} × {size.Height:0.##}");
+
+    /// <summary>Finds the window that gets another size, or <see langword="null"/> when the request has none.</summary>
+    private Window? FindWindowToResize(Visual? visual, LookRequest request)
+    {
+        if ((request.Width ?? request.Height) is null)
+        {
+            return null;
+        }
+
+        if (request.Width is not (null or (>= 1 and <= MaxLength)) || request.Height is not (null or (>= 1 and <= MaxLength)))
+        {
+            throw Refuse(string.Create(CultureInfo.InvariantCulture, $"The width and the height of a window are numbers from 1 to {MaxLength}."));
+        }
+
+        var window = visual is not null ? visual.Window
+            : _application.Windows.Count == 1 ? _application.Windows[0]
+            : throw Refuse($"The app has {_application.Windows.Count} windows. Name the one that gets another size with the node.");
+        if (window is null)
+        {
+            throw Refuse("The node is in no window.");
+        }
+
+        if (window.SizeToContent)
+        {
+            throw Refuse("The window is as large as its content, so nobody can change its size.");
+        }
+
+        return (window.State & (WindowState.Maximized | WindowState.FullScreen)) == 0 ? window
+            : throw Refuse("The window fills the screen, so it has no other size now. It gets one when its State is None.");
+    }
+
+    private void Resize(Window window, SizeF64 size)
+    {
+        _askedSizes.RemoveAll(asked => asked.Window == window);
+        _askedSizes.Add((window, size));
+        window.Resize(size);
+    }
+
+    /// <summary>Gives a window its size from before, when it still has the one of a tool.</summary>
+    private void ResetSize(Window window)
+    {
+        if (_sizes.TryGetValue(window, out var change))
+        {
+            _sizes.Remove(window);
+            if (IsNear(change.Now, window.Size) && !window.SizeToContent && (window.State & (WindowState.Maximized | WindowState.FullScreen)) == 0)
+            {
+                Resize(window, change.Before);
+            }
+        }
+    }
+
     private void Reset(AppInspector inspector, NodeRef target, Visual? visual)
     {
         if (visual is not null)
         {
+            if (visual is Window own)
+            {
+                ResetSize(own);
+            }
+
             Reset(visual.OwnScope, visual);
             inspector.ResetProperty(target, nameof(Visual.FlowDirection));
             return;
@@ -143,6 +239,7 @@ internal sealed class LookEditor
         Reset(_application.Scope, null);
         foreach (var window in _application.Windows)
         {
+            ResetSize(window);
             ResetAll(window);
             foreach (var layer in window.Layers)
             {
@@ -263,4 +360,6 @@ internal sealed class LookEditor
     private static XenoAtom.JsonRpc.JsonRpcException Refuse(string message) => new(InspectedAppErrors.Refused, message);
 
     private sealed record ThemeChange(Theme? Before, Theme? Now);
+
+    private sealed record SizeChange(SizeF64 Before, SizeF64 Now);
 }

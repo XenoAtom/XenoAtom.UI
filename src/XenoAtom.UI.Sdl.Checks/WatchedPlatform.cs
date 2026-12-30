@@ -136,6 +136,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void SetState(WindowState state) => Inner.SetState(state);
 
+        public void SetSize(SizeF64 size) => Inner.SetSize(size);
+
         public void Activate() => Inner.Activate();
 
         public PresentResult Present(in WindowFrame frame)

@@ -16,13 +16,23 @@ public interface IPlatformWindow : IDisposable
     WindowMetrics? Metrics { get; }
 
     /// <summary>Changes what the application asks for. The kind, the key, the owner and the state stay as they are, and the size of a window
-    /// too, except with <see cref="WindowRequest.SizeToContent"/>.</summary>
+    /// too, except with <see cref="WindowRequest.SizeToContent"/>. <see cref="SetSize"/> changes it.</summary>
     /// <param name="request">All that it asks for now. The platform finds out what differs.</param>
     void Update(in WindowRequest request);
 
     /// <summary>Changes how the window is shown. It is not a part of <see cref="Update"/>, because the user changes it too.</summary>
     /// <param name="state"><see cref="WindowState.Hidden"/> to minimize it, <see cref="WindowState.Maximized"/>, <see cref="WindowState.FullScreen"/> or none of them.</param>
     void SetState(WindowState state);
+
+    /// <summary>
+    /// Asks for another size, as when the user drags an edge. <see cref="IWindowSink.Resized"/> tells the size that the window gets. The system can refuse it,
+    /// and a popup, a window with <see cref="WindowRequest.SizeToContent"/> and one that is maximized or fills the screen stay as they are. A window system
+    /// in which nobody chooses the size does nothing.
+    /// </summary>
+    /// <param name="size">The size in units, within the limits of the request.</param>
+    void SetSize(SizeF64 size)
+    {
+    }
 
     /// <summary>Brings the window to the front and gives it the keyboard, where the system allows it.</summary>
     void Activate();
