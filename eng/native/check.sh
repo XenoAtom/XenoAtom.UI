@@ -28,12 +28,12 @@ has() { # program, name. Without it a wrong name in the lists above would find n
 
 publish samples/Counter
 has Counter TimbreButton
-lacks Counter HotReload ScrollViewer ScrollBar ScrollInput VisitProperties PropertyText AppInspector SnapshotBuilder DetailsReader PictureDrawing BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog ValueSource FunctionPlace
+lacks Counter HotReload ScrollViewer ScrollBar ScrollInput VisitProperties PropertyText AppInspector SnapshotBuilder DetailsReader PictureDrawing SeenPart BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog ValueSource FunctionPlace
 
 publish eng/native/Frames
 has Frames FrameLog
 has Frames FrameRing
-lacks Frames VisitProperties PropertyText SnapshotBuilder DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace
+lacks Frames VisitProperties PropertyText SnapshotBuilder SeenPart DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace
 
 [ $failed -eq 0 ] && echo "The native programs contain only what they use."
 exit $failed
