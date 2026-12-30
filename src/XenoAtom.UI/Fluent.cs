@@ -134,6 +134,26 @@ public static class Fluent
         }
     }
 
+    /// <summary>Methods for a link.</summary>
+    /// <param name="self">The link.</param>
+    extension(Link self)
+    {
+        /// <summary>Sets what the link does. It does not open its <see cref="Controls.Link.Address"/> then.</summary>
+        /// <param name="action">The action.</param>
+        /// <returns>The link.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+        public Link Click(Action action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            self.Clicked += (_, e) =>
+            {
+                e.IsHandled = true;
+                action();
+            };
+            return self;
+        }
+    }
+
     /// <summary>Methods for a button.</summary>
     /// <param name="self">The button.</param>
     extension(Button self)
