@@ -27,6 +27,9 @@ switch (args)
     case ["form"]:
         Opening.Run();
         return;
+    case ["log"]:
+        Log.Run();
+        return;
 }
 
 Memory.Run();
@@ -163,6 +166,16 @@ namespace XenoAtom.UI.Benchmarks
             }
         }
 
+        /// <summary>Shows a value that another thread has written. It can wait for the next frame.</summary>
+        public void Show()
+        {
+            Turn();
+            if (_platform.Tick())
+            {
+                Turn();
+            }
+        }
+
         public void Turn()
         {
             do
@@ -178,10 +191,12 @@ namespace XenoAtom.UI.Benchmarks
     /// <summary>Does the same change again and again.</summary>
     internal static class Benchmark
     {
-        public static void Run(string name, int count, Func<(Visual Content, Action<BenchmarkApplication> Change)> create)
+        public static void Run(string name, int count, Func<(Visual Content, Action<BenchmarkApplication> Change)> create) => Run(name, count, new SizeF64(800, 600), create);
+
+        public static void Run(string name, int count, SizeF64 size, Func<(Visual Content, Action<BenchmarkApplication> Change)> create)
         {
             var (content, change) = create();
-            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = 800, Height = 600, Content = content });
+            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = size.Width, Height = size.Height, Content = content });
             var times = new double[count];
             for (var i = 0; i < (count / 5) + 10; i++)
             {
