@@ -112,6 +112,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Spinner> GetSpinner(Spinner spinner) => TimbreSpinner.Default;
 
+    /// <summary>Gets what draws the seam of a splitter.</summary>
+    /// <param name="handle">What the user takes.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => TimbreSplitterHandle.Default;
+
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
     /// <returns>The renderer.</returns>

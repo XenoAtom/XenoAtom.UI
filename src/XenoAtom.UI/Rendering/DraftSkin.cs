@@ -46,6 +46,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
 
     /// <inheritdoc/>
