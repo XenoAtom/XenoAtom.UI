@@ -778,7 +778,8 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
         return result.Status switch
         {
-            PictureStatus.Ready => (result, result.Bitmap!.Encode(new PngEncodeOptions()), window),
+            // Who wants the pointers follows them, and the next picture counts more than a small one.
+            PictureStatus.Ready => (result, result.Bitmap!.Encode(request.HasPointers == true ? new PngEncodeOptions { CompressionLevel = 1 } : new PngEncodeOptions()), window),
             PictureStatus.NotVisible => throw new JsonRpcException(InspectedAppErrors.NotVisible, "Nothing of it can be seen: it is hidden, outside of the window, or cut off by something around it. Take a picture of the window, or look at its bounds."),
             PictureStatus.Gone => throw CreateGone(request.Node ?? "the window"),
             _ => throw new JsonRpcException(InspectedAppErrors.NotReady, "The window has not drawn anything yet. Ask again."),

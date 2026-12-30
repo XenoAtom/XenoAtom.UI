@@ -430,7 +430,8 @@ public sealed class AgentTests
     private static string GetPicture(ToolScope scope, bool hasPointers)
     {
         var result = scope.CallRaw("ui_screenshot", hasPointers ? """{ "pointers": true }""" : "{}");
-        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(result.Content.OfType<ModelContextProtocol.Protocol.ImageContentBlock>().Single().DecodedData.Span));
+        var picture = Bitmap.Decode(result.Content.OfType<ModelContextProtocol.Protocol.ImageContentBlock>().Single().DecodedData.Span);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(picture.Pixels));
     }
 
     /// <summary>Another agent, with a connection of its own.</summary>

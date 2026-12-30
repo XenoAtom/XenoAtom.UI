@@ -127,6 +127,22 @@ ui_input { kind: "steps", steps: [
 - **A button can stay down** after the call, so that the agent looks before it lets go. The answer says `Still down`. After 10 seconds without a call the gesture is canceled.
 - **One at a time.** Another agent waits until the button is up, and hears who holds it when this takes too long. A press of the user always wins: the gesture is canceled, and the agent hears of it.
 
+## Show what an agent has done
+
+`ui_record` with `film` makes an animated picture of a window with the pointers in it, for a pull request or for somebody who was not there.
+
+```text
+ui_record { action: "film" }
+  … ui_input, ui_act: what it shall show
+ui_record { action: "save", path: "dialog.png" }
+→ Saved 41 pictures of 5.2 seconds into /work/dialog.png, 263 KB. It is an animated PNG, which a browser plays.
+```
+
+- **A picture is taken when something changes,** at most 25 in a second. A pause of the agent is cut to one second.
+- **It ends by itself** after 60 seconds or 10 MB. `save` still writes what is there, and `close` ends it without a file.
+- **`node` and `scale`** choose a part of the window and the size.
+- **A secret is covered,** as in each picture.
+
 ## Without a window
 
 `app_start` with `offline` runs an app where there is no display, no GPU and no window system, for example on a server. The app changes nothing for this: it only has to start its endpoint.
@@ -137,7 +153,7 @@ app_start { "path": "samples/Gallery/Gallery.csproj", "offline": true, "size": "
 ```
 
 - **All tools work as with a window:** the tree, pictures, gestures, menus and popups, several windows, the clipboard, a drag from one window to another, recordings and the [inspector](inspector.md).
-- **Time goes on as always,** so the network, files and timers work. A gesture moves the clock of the app besides that: a way of 300 ms takes the app 300 ms, with all that happens on it, and the agent some milliseconds.
+- **Time goes on as always,** so the network, files and timers work. A gesture moves the clock of the app besides that: a way of 300 ms takes the app 300 ms, with all that happens on it, and the agent some milliseconds. Only while somebody follows the pointers, in a film or in the [inspector](inspector.md), it goes as slowly as in a window.
 - **What only a system has** is not done, and a message says so: a link opens no browser, and the trash takes no file. When the app asks for a file, answer with `ui_input`, the kind `files`.
 - **It is a build with .NET** that has the package `XenoAtom.UI.Mcp`, such as the Debug configuration. A native program cannot run in this way, and what you ship without the package cannot either.
 

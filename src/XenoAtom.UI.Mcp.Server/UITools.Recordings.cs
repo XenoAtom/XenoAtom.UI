@@ -28,11 +28,12 @@ partial class UITools
         return arguments.GetRequiredText("action") switch
         {
             "start" => await StartRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
+            "film" => await StartFilmAsync(arguments, cancellationToken).ConfigureAwait(false),
             "texts" => await WriteTextsAsync(arguments, cancellationToken).ConfigureAwait(false),
             "save" => await SaveRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
             "open" => await OpenRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
             "close" => await CloseRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
-            var other => throw new UIToolException($"There is no action \"{other}\". The actions are start, texts, save, open and close."),
+            var other => throw new UIToolException($"There is no action \"{other}\". The actions are start, film, texts, save, open and close."),
         };
     }
 
@@ -121,24 +122,17 @@ partial class UITools
             throw new UIToolException($"{path} is no file in a folder that is there. Nothing was written.");
         }
 
-        ThrowIfThere();
+        if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            return await SaveFilmAsync(arguments, path, cancellationToken).ConfigureAwait(false);
+        }
+
+        const string GoesOn = "and a recording goes on";
+        VerifyIsNew(path, overwrite, GoesOn);
         var (draft, recorder) = await CreateDraftAsync(arguments, cancellationToken).ConfigureAwait(false);
         var recording = draft.Create(parts, draft);
         var bytes = await Task.Run(() => RecordingFile.Write(recording), cancellationToken).ConfigureAwait(false);
-        try
-        {
-            // The system itself looks again whether there is a file, so none that has just come is lost.
-            var file = new FileStream(path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write);
-            await using (file.ConfigureAwait(false))
-            {
-                await file.WriteAsync(bytes, CancellationToken.None).ConfigureAwait(false);
-            }
-        }
-        catch (IOException) when (!overwrite && File.Exists(path))
-        {
-            ThrowIfThere();
-        }
-
+        await WriteFileAsync(path, bytes, overwrite, GoesOn).ConfigureAwait(false);
         var texts = new List<string>();
         var left = new List<string>();
         Add(RecordingTexts.Names, "names", draft.Names.Count);
@@ -156,14 +150,6 @@ partial class UITools
         }
 
         return text.ToString();
-
-        void ThrowIfThere()
-        {
-            if (!overwrite && File.Exists(path))
-            {
-                throw new UIToolException($"{path} is there already. Nothing was written, and a recording goes on. Choose another name, or give overwrite to replace the file.");
-            }
-        }
 
         void Add(RecordingTexts part, string name, int count)
         {
@@ -202,6 +188,17 @@ partial class UITools
 
     private async Task<string> CloseRecordingAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
+        if (FindFilm(arguments.GetText("app")) is { } film)
+        {
+            lock (_lock)
+            {
+                _films.Remove(film);
+            }
+
+            await film.StopAsync().ConfigureAwait(false);
+            return $"The film of {film.Entry.Name} has ended. Nothing was written.";
+        }
+
         if (FindRecorder(arguments.GetText("app")) is { } recorder)
         {
             Remove(recorder);
@@ -291,6 +288,11 @@ partial class UITools
             foreach (var (entry, _) in _recordings)
             {
                 text.Append(CultureInfo.InvariantCulture, $"\n{entry.Name}, app: \"{entry.Key}\", {entry.Description}");
+            }
+
+            foreach (var film in _films)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"\n{film.Entry.Name} (\"{film.Entry.Key}\") is filmed.{(film.End is { } end ? $" {end} ui_record can still save it." : "")}");
             }
 
             foreach (var recorder in _recorders)

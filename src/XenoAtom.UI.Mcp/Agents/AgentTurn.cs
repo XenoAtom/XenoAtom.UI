@@ -505,7 +505,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             return;
         }
 
-        if (desk.Application.TimeProvider is IPlayedClock clock)
+        if (desk.Application.TimeProvider is IPlayedClock clock && !desk.IsWatched)
         {
             for (var rest = time; rest > TimeSpan.Zero; rest -= s_step)
             {
@@ -542,7 +542,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         var patience = Scale(TimeSpan.FromMilliseconds(500)) + TimeSpan.FromMilliseconds(500);
         try
         {
-            if (desk.Application.TimeProvider is IPlayedClock clock)
+            if (desk.Application.TimeProvider is IPlayedClock clock && !desk.IsWatched)
             {
                 for (var i = 0; i < 100 && !way.Done.Task.IsCompleted; i++)
                 {

@@ -46,6 +46,51 @@ public sealed class OfflineTests
         Assert.AreEqual(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Round.txt")).ReplaceLineEndings("\n"), text.ReplaceLineEndings("\n"));
     }
 
+    /// <summary>Somebody who watches sees each step of the pointer, so a gesture takes as long as in a window. Without anybody it takes no time.</summary>
+    [TestMethod]
+    [Timeout(120_000)]
+    public async Task AFilmShowsTheWayOfThePointer()
+    {
+        await using var apps = new LocalApps(_folder);
+        var tools = new UITools(apps, _folder);
+        await StartAsync(apps, new OfflineOptions());
+        var path = Path.Combine(_folder, "film.png");
+        Assert.Contains("No film runs", await CallWithErrorAsync(tools, "ui_record", new { action = "save", path }));
+        await CallAsync(tools, "ui_record", new { action = "film" });
+        Assert.Contains("runs already", await CallWithErrorAsync(tools, "ui_record", new { action = "film" }));
+        await CallAsync(tools, "ui_input", new { kind = "click", node = "#link" });
+        var start = Stopwatch.GetTimestamp();
+        await CallAsync(tools, "ui_input", new { kind = "click", node = "#drop" });
+        await CallAsync(tools, "ui_act", new { node = "#count", action = "press" });
+        Assert.IsGreaterThan(300, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        var answer = await CallAsync(tools, "ui_record", new { action = "save", path });
+        TestContext.WriteLine(answer);
+
+        // More than one picture for each click: the pointer was seen on its way. How many depends on the computer.
+        var count = int.Parse(answer.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.IsGreaterThan(5, count, answer);
+        Assert.AreEqual(new Size32(500, 400), Bitmap.Load(path).Size);
+        Assert.Contains("No film runs", await CallWithErrorAsync(tools, "ui_record", new { action = "save", path }));
+
+        await CallAsync(tools, "ui_record", new { action = "film" });
+        Assert.Contains("is filmed", await CallAsync(tools, "app_list", new { }));
+        Assert.Contains("is there already", await CallWithErrorAsync(tools, "ui_record", new { action = "save", path }));
+        await CallAsync(tools, "ui_record", new { action = "close" });
+        Assert.DoesNotContain("is filmed", await CallAsync(tools, "app_list", new { }));
+
+        // Nobody looks any more. The first gesture finds this out, and a second later nothing waits.
+        await CallAsync(tools, "ui_input", new { kind = "click", node = "#link" });
+        await Task.Delay(1100, TestContext.CancellationToken);
+        start = Stopwatch.GetTimestamp();
+        for (var i = 0; i < 10; i++)
+        {
+            await CallAsync(tools, "ui_input", new { kind = "click", node = i % 2 == 0 ? "#count" : "#link" });
+        }
+
+        var time = Stopwatch.GetElapsedTime(start).TotalMilliseconds / 10;
+        TestContext.WriteLine($"{time:0} ms for a click without anybody who watches");
+    }
+
     [TestMethod]
     [Timeout(120_000)]
     public async Task ItsLookIsAsAskedFor()

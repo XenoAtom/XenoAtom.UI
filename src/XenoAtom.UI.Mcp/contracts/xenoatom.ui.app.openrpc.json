@@ -2695,6 +2695,11 @@
             "description": "Whether to tell of frames that the window thread makes alone, such as those of a motion.",
             "type": "boolean",
             "default": false
+          },
+          "isLive": {
+            "description": "Whether somebody follows the pictures of the application. The states then come up to 25 times a second, and otherwise 4 times.",
+            "type": "boolean",
+            "default": false
           }
         },
         "additionalProperties": false

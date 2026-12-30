@@ -847,7 +847,8 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string F
 /// <summary>Asks for the state of an application, again and again.</summary>
 /// <param name="HasPointer">Whether to tell the node under the pointer, and each time that it is another one.</param>
 /// <param name="HasFrames">Whether to tell of frames that the window thread makes alone, such as those of a motion.</param>
-public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false);
+/// <param name="IsLive">Whether somebody follows the pictures of the application. The states then come up to 25 times a second, and otherwise 4 times.</param>
+public sealed record WatchRequest(bool HasPointer = false, bool HasFrames = false, bool IsLive = false);
 
 /// <summary>The state of an application. What is in it is enough to know whether another look is worth it.</summary>
 /// <param name="Windows">The windows.</param>

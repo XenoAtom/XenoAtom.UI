@@ -13,6 +13,7 @@ partial class InspectedApp
 {
     // A person does not read faster, and an app that changes all the time has other work.
     private static readonly TimeSpan s_timeBetweenStates = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan s_timeBetweenLiveStates = TimeSpan.FromMilliseconds(40);
 
     // A scene has about 400 bytes in JSON, a frame 300 and a time 40. A page has at most as many of each.
     private const int MaxFrameEntries = 60;
@@ -31,7 +32,7 @@ partial class InspectedApp
                     yield return last = state;
                 }
 
-                await Task.Delay(s_timeBetweenStates, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(request.IsLive ? s_timeBetweenLiveStates : s_timeBetweenStates, cancellationToken).ConfigureAwait(false);
                 if (isListening)
                 {
                     await watcher.WaitAsync(cancellationToken).ConfigureAwait(false);

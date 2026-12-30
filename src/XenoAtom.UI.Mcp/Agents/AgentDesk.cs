@@ -33,7 +33,11 @@ internal sealed class AgentDesk : WindowTool
     private volatile bool _isMouseDown;
 
     // Somebody has a picture with the pointers, and hears once when it is old. So nobody who only looks at the app hears of each step of a pointer.
+    // Who follows the pointers asks for the next picture before that. Who has gone asks for none.
+    private const int TimeToLookAgain = 1000;
+
     private volatile bool _hasOnlooker;
+    private long _lastLook;
 
     // Only on the window thread.
     private readonly List<AgentPointer> _pointers = [];
@@ -185,6 +189,11 @@ internal sealed class AgentDesk : WindowTool
 
         TellChange();
     }
+
+    /// <summary>
+    /// Gets whether somebody follows the pointers in pictures. A gesture then takes its time also in an application without a window, whose clock could go faster.
+    /// </summary>
+    public bool IsWatched => _hasOnlooker || Environment.TickCount64 - Volatile.Read(ref _lastLook) < TimeToLookAgain;
 
     private void TellOnlooker()
     {
@@ -444,6 +453,7 @@ internal sealed class AgentDesk : WindowTool
         Post(_ =>
         {
             _hasOnlooker = true;
+            Volatile.Write(ref _lastLook, Environment.TickCount64);
             var recorder = new PictureRecorder();
             foreach (var pointer in _pointers)
             {
