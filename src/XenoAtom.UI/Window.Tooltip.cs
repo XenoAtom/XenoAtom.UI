@@ -45,6 +45,12 @@ public partial class Window
         }
 
         HideTooltip();
+        if (owner is null && IsPointerResting)
+        {
+            // Something lies over the visual now, such as a popup. When it goes, the pointer has not come back.
+            return;
+        }
+
         (_tooltipOwner, _hasScrolledTooltip) = (owner, false);
         owner?.Input!.Tooltip!.Enter(owner, isAtOnce: _tooltipLeftAt is { } left && Now - left < s_nextTooltip);
     }
