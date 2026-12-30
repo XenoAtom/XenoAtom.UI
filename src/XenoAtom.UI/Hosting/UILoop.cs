@@ -371,7 +371,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         var window = message.View.Window;
         var reason = message.Kind switch
         {
-            UIMessageKind.Input or UIMessageKind.TextInput => WakeReasons.Input,
+            UIMessageKind.Input or UIMessageKind.TextInput or UIMessageKind.Scrolled => WakeReasons.Input,
             UIMessageKind.Tool => WakeReasons.None,
             _ => WakeReasons.Window,
         };
