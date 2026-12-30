@@ -1,0 +1,14 @@
+{
+  "title": "gallery", "x-title": "Gallery", "description": "How the gallery looks when it opens the next time.", "type": "object",
+  "properties": {
+    "theme": { "title": "Theme", "type": "string", "enum": ["System", "Nocturne", "Aubade", "Marcato"], "default": "System" },
+    "accent": { "title": "Accent", "type": "string", "enum": ["Default", "Teal", "Green", "Amber", "Rose", "Violet"], "default": "Default" },
+    "skin": { "title": "Skin", "type": "string", "enum": ["Timbre", "Draft"], "default": "Timbre" },
+    "density": { "title": "Density", "type": "string", "enum": ["Compact", "Regular", "Touch"], "default": "Regular" },
+    "textSize": { "title": "Size of texts", "type": "integer", "minimum": 50, "maximum": 200, "x-step": 10, "x-unit": "%", "default": 100 },
+    "tempo": { "title": "Tempo", "description": "Beats in a minute, for all motion", "type": "integer", "minimum": 30, "maximum": 300, "default": 120 },
+    "motion": { "title": "Motion", "type": "string", "enum": ["System", "Full", "Less"], "default": "System" },
+    "isRightToLeft": { "title": "Right to left", "type": "boolean", "default": false }
+  },
+  "x-risk": "None"
+}

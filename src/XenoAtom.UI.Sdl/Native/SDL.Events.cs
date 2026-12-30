@@ -35,7 +35,7 @@ internal static unsafe partial class SDL
         WindowEnterFullscreen = 535,
         WindowLeaveFullscreen = 536,
         WindowFirst = 514,
-        WindowLast = 539,
+        WindowLast = 538,
         KeyDown = 768,
         KeyUp = 769,
         TextEditing = 770,

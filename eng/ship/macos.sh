@@ -44,11 +44,16 @@ for option in program name id version icon; do [ -n "${!option}" ] || fail "--$o
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$version is no version with three numbers"
 [[ $id =~ ^[A-Za-z0-9.-]+$ ]] || fail "$id is no id: it has only letters, digits, dots and hyphens"
 [[ $name != */* ]] || fail "a name has no slash"
-read -r width height < <(sips -g pixelWidth -g pixelHeight "$icon" | awk '/pixel/ { printf "%s ", $2 } END { print "" }')
+read -r width height < <(sips -g pixelWidth -g pixelHeight "$icon" | awk '/^ *pixel(Width|Height):/ { printf "%s ", $2 } END { print "" }')
 [ "${width:-0}" -ge 512 ] && [ "$width" = "$height" ] || fail "$icon needs 512 x 512 pixels or more, and is ${width:-?} x ${height:-?}"
 
+mkdir -p "$output"
+case $(cd "$output" && pwd -P)/ in "$(cd "$publish" && pwd -P)"/*) fail "$output is in $publish, and what is there goes into the app" ;; esac
+target=$output/$name.app
+next=$output/.$name.app.next
+
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$next"' EXIT
 
 if [ -z "$driver" ]; then
   cache=~/Library/Caches/io.xenoatom.ui.ship
@@ -95,8 +100,8 @@ done
 iconset=$work/icon.iconset
 mkdir "$iconset"
 for size in 16 32 128 256 512; do
-  sips -z $size $size "$icon" --out "$iconset/icon_${size}x$size.png" > /dev/null
-  if [ $((size * 2)) -le "$width" ]; then sips -z $((size * 2)) $((size * 2)) "$icon" --out "$iconset/icon_${size}x$size@2x.png" > /dev/null; fi
+  sips -s format png -z $size $size "$icon" --out "$iconset/icon_${size}x$size.png" > /dev/null
+  if [ $((size * 2)) -le "$width" ]; then sips -s format png -z $((size * 2)) $((size * 2)) "$icon" --out "$iconset/icon_${size}x$size@2x.png" > /dev/null; fi
 done
 iconutil -c icns "$iconset" -o "$resources/icon.icns"
 for license in ${licenses[@]+"${licenses[@]}"}; do
@@ -134,16 +139,17 @@ if [ -n "$sign" ]; then
   else
     options+=(--timestamp)
   fi
-  find "$bin" -type f ! -path "$bin/$program" -print0 | xargs -0 codesign "${options[@]}" --sign "$sign"
+  find "$bin" -type f ! -samefile "$bin/$program" -print0 | xargs -0 codesign "${options[@]}" --sign "$sign"
   codesign "${options[@]}" --sign "$sign" "$app"
   codesign --verify --strict --deep "$app"
 fi
 
-mkdir -p "$output"
-target=$output/$name.app
-if [ -e "$target" ]; then
+# The app of the last run stays until the new one is complete, beside it.
+rm -rf "$next"
+mv "$app" "$next"
+if [ -e "$target" ] || [ -L "$target" ]; then
   [ "$(plutil -extract CFBundleIdentifier raw "$target/Contents/Info.plist" 2> /dev/null)" = "$id" ] || fail "$target is another app. Move it away."
   rm -rf "$target"
 fi
-mv "$app" "$target"
+mv "$next" "$target"
 echo "$target has $(($(find "$target" -type f -exec stat -f %z {} + | awk '{ sum += $1 } END { print sum }') / 1000)) KB."

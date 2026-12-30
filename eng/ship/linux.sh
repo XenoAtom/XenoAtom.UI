@@ -28,20 +28,20 @@ while [ $# -gt 0 ]; do
     --version) version=$2 ;;
     --icon) icons+=("$2") ;;
     --comment) comment=$2 ;;
-    --categories) categories=${2%;}\; ;;
+    --categories) categories=${2:+${2%;};} ;;
     --license) licenses+=("$2") ;;
     *) fail "there is no option $1" ;;
   esac
   shift 2
 done
 
-for option in program name id version; do [ -n "${!option}" ] || fail "--$option is missing"; done
+for option in program name id version categories; do [ -n "${!option}" ] || fail "--$option is missing"; done
 [ ${#icons[@]} -gt 0 ] || fail "--icon is missing"
 [ -f "$publish/$program" ] || fail "$publish has no program $program"
 [[ $program =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "$program is no command: it has only small letters, digits and hyphens. AssemblyName in the project sets it."
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$version is no version with three numbers"
 [[ $id =~ ^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$ ]] || fail "$id is no id: it has parts with letters, digits, _ and -, and dots between them"
-[[ $name$comment$categories != *[$'\n\\']* ]] || fail "a name, a comment and the categories are one line, without a backslash"
+[[ $name$comment$categories != *[$'\n\r\\']* ]] || fail "a name, a comment and the categories are one line, without a backslash"
 
 # The number at a place of a file, the first byte first
 number() { local value=0 byte; for byte in $(od -An -v -tu1 -j "$2" -N "$3" "$1"); do value=$((value * 256 + byte)); done; echo "$value"; }
@@ -54,14 +54,18 @@ case $(number "$publish/$program" 18 1) in
   *) fail "$program is for another processor than x64 and Arm64" ;;
 esac
 
+mkdir -p "$output"
+case $(cd "$output" && pwd -P)/ in "$(cd "$publish" && pwd -P)"/*) fail "$output is in $publish, and what is there goes into the app" ;; esac
+archive=$output/$program-$version-linux-$arch.tar.gz
+
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$archive.next"' EXIT
 root=$work/root
 lib=$root/lib/$program
 mkdir -p "$lib" "$root/bin" "$root/share/applications"
 
 # What only a developer needs stays outside. The rest is where the program looks for it: beside itself. A link would show its own folder, so the command is a script.
-(cd "$publish" && find . -type f ! -name '*.pdb' ! -name '*.dbg' ! -name 'XenoAtom.*.xml' -print0 | tar --null -cf - -T -) | tar -xf - -C "$lib"
+(cd "$publish" && find . \( -type f -o -type l \) ! -name '*.pdb' ! -name '*.dbg' ! -name 'XenoAtom.*.xml' -print0 | tar --null -cf - -T -) | tar -xf - -C "$lib"
 chmod -R u+w,go-w,a+rX "$lib"
 chmod a+x "$lib/$program"
 
@@ -77,6 +81,7 @@ SCRIPT
 chmod 755 "$root/bin/$program"
 
 for icon in "${icons[@]}"; do
+  [ -f "$icon" ] || fail "there is no icon $icon"
   case $icon in
     *.svg) size=scalable ;;
     *.png)
@@ -117,10 +122,9 @@ fi
 
 find "$root" -type d -exec chmod 755 {} +
 find "$root/share" -type f -exec chmod 644 {} +
-mkdir -p "$output"
-archive=$output/$program-$version-linux-$arch.tar.gz
 
 # Without the user of this computer in it. The tar of macOS names the options in another way, and would add files of its own.
-if tar --version | grep -q bsdtar; then owner=(--uid 0 --gid 0 --uname root --gname root --no-xattrs --no-mac-metadata); else owner=(--owner=0 --group=0 --numeric-owner); fi
-(cd "$root" && tar "${owner[@]}" -czf - *) > "$archive"
+if [[ $(tar --version) == *bsdtar* ]]; then owner=(--uid 0 --gid 0 --uname root --gname root --no-xattrs --no-mac-metadata); else owner=(--owner=0 --group=0 --numeric-owner); fi
+(cd "$root" && tar "${owner[@]}" -czf - *) > "$archive.next"
+mv "$archive.next" "$archive"
 echo "$archive has $(($(wc -c < "$archive") / 1000)) KB."

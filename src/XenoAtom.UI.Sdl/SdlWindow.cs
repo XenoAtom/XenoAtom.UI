@@ -66,7 +66,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             }
             catch
             {
-                SDL.DestroyWindow(_handle);
+                DestroyNativeWindow();
                 throw;
             }
 
@@ -119,7 +119,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
         catch
         {
-            SDL.DestroyWindow(_handle);
+            _windowsFrame?.Dispose();
+            _surface?.Dispose();
+            DestroyNativeWindow();
             throw;
         }
 
@@ -410,8 +412,16 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _screenReader?.Dispose();
             _windowsFrame?.Dispose();
             _surface.Dispose();
-            SDL.DestroyWindow(_handle);
+            DestroyNativeWindow();
         }
+    }
+
+    private void DestroyNativeWindow()
+    {
+        SDL.DestroyWindow(_handle);
+
+        // SDL can still call the functions of this object until here.
+        GC.KeepAlive(this);
     }
 
     /// <summary>Shows the window with its first frame, and not empty before it.</summary>

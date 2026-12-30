@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
     <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Tests" />
   </ItemGroup>
 

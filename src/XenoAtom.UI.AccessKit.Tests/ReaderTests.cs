@@ -86,6 +86,93 @@ public class ReaderTests
     }
 
     [TestMethod]
+    [DataRow(1, 3, "axb")]
+    [DataRow(3, 1, "axb")]
+    [DataRow(0, 1, "x\U0001F600e\u0301b")]
+    [DataRow(4, 4, "a\U0001F600e\u0301bx")]
+    public void InAPassword_AReaderSelectsTheDots(int anchor, int focus, string expected)
+    {
+        // Two of the four dots stand for two UTF-16 units each.
+        var bridge = new ModelBridge();
+        var box = new PasswordBox { Name = "Password" };
+        box.Set("a\U0001F600e\u0301b");
+        using var app = Create(bridge, () => box);
+        app.PressKey(Key.Tab);
+        app.Turn();
+        var field = bridge.Window.Model.Find("Password");
+        Assert.AreEqual("••••", bridge.Window.Model[field.Children[0]].Run!.Text);
+        bridge.Window.Reader!.Act(new ReaderAction(field.Id, SemanticActions.None, Selection: new accesskit_text_selection
+        {
+            anchor = new accesskit_text_position { node = field.Children[0], character_index = (nuint)anchor },
+            focus = new accesskit_text_position { node = field.Children[0], character_index = (nuint)focus },
+        }));
+        app.Turn();
+
+        // Nobody hears where the caret is. It would say something about the password.
+        Assert.AreEqual((nuint)4, bridge.Window.Model.Find("Password").Selection!.Value.focus.character_index);
+        app.Type("x");
+        app.Turn();
+        Assert.IsTrue(box.Use(characters => characters.SequenceEqual(expected)));
+    }
+
+    [TestMethod]
+    [DataRow(0.4956140350877193, 0, 1, 0, 0.496)]
+    [DataRow(0.00012345, 0, 1, 0.00005, 0.00012)]
+    [DataRow(1234.5678, 0, 20000, 0, 1235)]
+    [DataRow(-6.04999, -60, 6, 0.1, -6.05)]
+    [DataRow(1.0 / 3, 1.0 / 3, 1, 0, 1.0 / 3)]
+    [DataRow(0.777777777777, 1.0 / 3, 1, 0, 0.7777778)]
+    public void ANumber_HasOnlyTheDigitsThatAPersonNeeds(double value, double minimum, double maximum, double step, double expected)
+    {
+        var bridge = new ModelBridge();
+        using var app = Create(bridge, () => new Slider { Name = "Mix", Minimum = minimum, Maximum = maximum, Step = step, Value = value });
+        app.Turn();
+        Assert.AreEqual(expected, bridge.Window.Model.Find("Mix").Range!.Value.Value);
+    }
+
+    [TestMethod]
+    public void AHintThatContainsThePassword_StaysAsItWas()
+    {
+        // The framework hides a text that quotes the password. A reader that says the change would tell that the password is a part of the hint.
+        var bridge = new ModelBridge();
+        var box = new PasswordBox { Name = "Secret", Placeholder = "Password" };
+        using var app = Create(bridge, () => box);
+        app.PressKey(Key.Tab);
+        app.Turn();
+        foreach (var letter in "abc")
+        {
+            Assert.AreEqual("Password", bridge.Window.Model.Find("Secret").Description);
+            app.Type(letter.ToString());
+            app.Turn();
+        }
+
+        Assert.AreEqual("Password", bridge.Window.Model.Find("Secret").Description);
+        app.Run(() => box.Set("a"));
+        app.Turn();
+        bridge.Window.Restart();
+        app.Turn();
+
+        // Somebody who comes now has never heard it.
+        Assert.IsNull(bridge.Window.Model.Find("Secret").Description);
+    }
+
+    [TestMethod]
+    public void AnErrorThatQuotesThePassword_IsNotSaid()
+    {
+        var bridge = new ModelBridge();
+        var box = new PasswordBox { Name = "Secret" }.Validate(static password => password.IsEmpty ? null : $"{password} is too short");
+        using var app = Create(bridge, () => new VStack(box, new Button("Go")));
+        app.PressKey(Key.Tab);
+        app.Type("ab");
+        app.PressKey(Key.Tab);
+        app.Turn();
+        var field = bridge.Window.Model.Find("Secret");
+        Assert.IsTrue(field.IsInvalid);
+        Assert.IsNull(field.Description);
+        Assert.IsEmpty(bridge.Window.Model.Said);
+    }
+
+    [TestMethod]
     public void AText_IsSentOnlyWhereItChanges()
     {
         var bridge = new ModelBridge();
@@ -212,9 +299,9 @@ public class ReaderTests
         Assert.AreEqual(1, model.Find("Address").ColumnIndex);
         Assert.AreEqual(1, model.Find("10.0.0.1").ColumnIndex);
         Assert.AreEqual(4000, model.Nodes.Single(static node => node.RowIndex is not null).RowIndex);
-        Assert.AreEqual((1, true), (model.Find("src").Level!.Value, model.Find("src").IsExpanded!.Value));
+        Assert.AreEqual((0, true), (model.Find("src").Level!.Value, model.Find("src").IsExpanded!.Value));
         Assert.IsTrue(model.Find("src").Has(accesskit_action.ACCESSKIT_ACTION_CLICK) && model.Find("src").Has(accesskit_action.ACCESSKIT_ACTION_COLLAPSE));
-        Assert.AreEqual(2, model.Find("main").Level);
+        Assert.AreEqual(1, model.Find("main").Level);
     }
 
     [TestMethod]
@@ -250,7 +337,7 @@ public class ReaderTests
         request.data.has_value = true;
         request.data.value.tag = accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_NUMERIC_VALUE;
         request.data.value.accesskit_action_data__field_1.accesskit_action_data__union_0__field_2.numeric_value = 1.5;
-        Assert.AreEqual("1.5", ReaderAction.Create(request).Value);
+        Assert.AreEqual(1.5, ReaderAction.Create(request).Number);
         var text = Marshal.StringToCoTaskMemUTF8("Zoë");
         request.data.value.tag = accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_VALUE;
         request.data.value.accesskit_action_data__field_1.accesskit_action_data__union_0__field_1.value = (byte*)text;
@@ -299,7 +386,7 @@ public class ReaderTests
         var name = new State<string>("a");
         using var app = Create(bridge, () => new Button("Go").Name(() => name.Value));
         app.Turn();
-        var tree = new AccessTree();
+        var tree = new AccessTree(isForLinux: false);
         var updates = new List<Inspection.SemanticUpdate>();
         using var listening = app.Inspector.Semantics.Listen(updates.Add);
         app.Application.Windows[0].Announce("Saved");
@@ -315,6 +402,56 @@ public class ReaderTests
         tree.Apply(updates[2], AccessTree.AnnouncementTime + 1);
         model.Apply(tree.Take(isWhole: false));
         Assert.IsFalse(model.Nodes.Any(static node => node.Live is not null));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnError_IsSaidOnce(bool isForLinux)
+    {
+        // Orca says the new description of what has the keyboard by itself.
+        var bridge = new ModelBridge { IsForLinux = isForLinux };
+        var (first, second) = (new State<string?>(null), new State<string?>(null));
+        var box = new TextBox();
+        using var app = Create(bridge, () => new VStack(new Field("Host", box).Error(() => first.Value), new Field("Port", new TextBox()).Error(() => second.Value)));
+        app.Run(() => box.Focus());
+        app.Turn();
+        first.Value = "Nobody is there";
+        app.Turn();
+        CollectionAssert.AreEqual(isForLinux ? [] : new[] { "Host: Nobody is there" }, bridge.Window.Model.Said);
+        bridge.Window.Model.Said.Clear();
+        second.Value = "Use a number";
+        app.Turn();
+        CollectionAssert.AreEqual(new[] { "Port: Use a number" }, bridge.Window.Model.Said);
+    }
+
+    [TestMethod]
+    public void OnLinux_AComboBoxHasItsChoiceInAField()
+    {
+        var bridge = new ModelBridge { IsForLinux = true };
+        var select = new Select<string>("48 kHz", "44.1 kHz", "48 kHz") { Name = "Sample rate", Placeholder = "No choice" };
+        using var app = Create(bridge, () => select);
+        app.Turn();
+        Assert.AreEqual("48 kHz", GetChoice());
+        Assert.IsNull(Find().Description);
+        app.Run(() => select.Value = "44.1 kHz");
+        app.Turn();
+        Assert.AreEqual("44.1 kHz", GetChoice());
+        app.Run(() => select.Value = "8 kHz");
+        app.Turn();
+        Assert.IsEmpty(Find().Children);
+        Assert.AreEqual("No choice", Find().Description);
+        app.Run(() => select.Open());
+        app.Turn();
+
+        AccessNode Find() => bridge.Window.Model.Nodes.Single(static node => node.Label == "Sample rate");
+
+        string? GetChoice()
+        {
+            var field = bridge.Window.Model[Find().Children.Single()];
+            Assert.AreEqual((accesskit_role.ACCESSKIT_ROLE_TEXT_INPUT, true), (field.Role, field.IsReadOnly));
+            return bridge.Window.Model[field.Children.Single()].Run!.Text;
+        }
     }
 
     [TestMethod]
