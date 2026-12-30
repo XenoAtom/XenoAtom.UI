@@ -216,7 +216,7 @@ public sealed class Dialog
         var chosen = _chosen ?? _safe;
         if (SynchronizationContext.Current is { } loop)
         {
-            // Who waits goes on when the dialog has gone and the keyboard is back, and on another thread when the application has ended.
+            // Who waits goes on when the dialog has gone and the keyboard is back. This also works while the application ends: see UILoop.RunLast.
             loop.Post(_ => answer.TrySetResult(chosen), null);
             return;
         }

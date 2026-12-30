@@ -77,15 +77,13 @@ public sealed class TestWindow : TestScope
     public void RequestClose() => _driver.RequestClose(GetTarget());
 
     /// <summary>Draws what the window shows now, without a GPU. A secret is covered, see <see cref="CaptureOptions.ShowSecrets"/>.</summary>
-    /// <remarks>A secret that has left can still be seen while its last picture fades. Before a picture that you keep, call <see cref="TestApplication.FinishMotion"/>.</remarks>
     /// <returns>The picture, in pixels of the display.</returns>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public Bitmap Capture()
     {
         // The frame that the window has got tests the whole way to it, but it has everything that the user sees.
         var target = GetTarget();
-        var hasSecret = NodeQuery.Capture(_driver, target, SnapshotTree.Visual).Nodes.Any(static node => node.IsSecret);
-        return hasSecret ? Render(new CaptureOptions(), target) : _driver.Capture(target);
+        return _driver.HasSecret(target) ? Render(new CaptureOptions(), target) : _driver.Capture(target);
     }
 
     /// <summary>Draws a part of the window, without a GPU.</summary>

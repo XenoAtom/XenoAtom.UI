@@ -42,7 +42,8 @@ public partial class Visual
     public partial bool IsFocused { get; internal set; }
 
     /// <summary>
-    /// Gets whether the pointer finds this visual. When it does not, the one behind gets the pointer. By default <see langword="false"/>.
+    /// Gets whether the pointer always finds this visual. By default <see langword="false"/>: then the pointer finds it only while it has a <see cref="Cursor"/>, a
+    /// tooltip or a handler for the pointer or a context menu, and the one behind gets the pointer otherwise.
     /// </summary>
     protected internal virtual bool IsPointerTarget => false;
 
@@ -194,7 +195,9 @@ public partial class Visual
     {
     }
 
-    /// <summary>Called after Tab has given the keyboard to this visual, and not a click or the app. A field selects its text then.</summary>
+    /// <summary>
+    /// Called after Tab, or a dialog or popup that has opened, has given the keyboard to this visual, and not a click or the app. A field selects its text then.
+    /// </summary>
     internal virtual void OnReachedByTab()
     {
     }

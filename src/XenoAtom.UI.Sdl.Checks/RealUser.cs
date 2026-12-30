@@ -40,8 +40,8 @@ internal abstract class RealUser(CheckRun run)
     /// <summary>Presses a key and lets it go.</summary>
     public abstract void Type(Key key);
 
-    /// <summary>Presses a key while others are down, such as Ctrl.</summary>
-    public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("Nobody plays shortcuts here.");
+    /// <summary>Presses a key together with Shift or Control.</summary>
+    public virtual void Type(Key key, KeyModifiers modifiers) => throw new CheckSkippedException("Only the X server gets keys with a modifier.");
 
     /// <summary>Gets or sets the text in the clipboard, with another program.</summary>
     public virtual string Clipboard

@@ -39,6 +39,9 @@ public sealed partial class Button : Control
         ArgumentNullException.ThrowIfNull(command);
         Content = new TextBlock().Text(() => command.Text);
         this.IsEnabled(() => command.IsEnabled);
+
+        // The text alone would say what the button says already.
+        GetInput().Tooltip = new Tooltip(() => command.Description ?? (command.Gesture.IsEmpty ? null : command.Text), command.Gesture);
         Clicked += (_, e) => command.Execute(e);
     }
 

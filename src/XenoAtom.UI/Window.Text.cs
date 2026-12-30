@@ -68,6 +68,7 @@ public partial class Window
                 TextInputEventKind.Delete => _isComposing,
                 _ => false,
             };
+            HideTooltip();
             focused.OnTextInput(input);
         }
     }

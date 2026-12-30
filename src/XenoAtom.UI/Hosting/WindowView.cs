@@ -389,6 +389,14 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (popup is { IsPassive: true })
+        {
+            // The pointer goes through a hint, also when this has a window.
+            var place = _platformWindow?.Metrics?.PlaceInOwner ?? default;
+            owner!.Input(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
+            return;
+        }
+
         if (_scrollInput is null && Scenes.Shown.Scrolls.Length > 0)
         {
             _scrollInput = _window.CreateScrollInput?.Invoke(ui, this, _clock);

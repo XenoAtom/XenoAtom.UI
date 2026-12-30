@@ -74,7 +74,7 @@ public sealed class OverlayTests
         Assert.AreEqual(scene + 10, app.Window.SceneNumber);
 
         // A frame that the window system asks for is one of the app.
-        app.Window.View!.Exposed();
+        app.Platform.Do(app.Window.View!.Exposed);
         app.Turn();
         Assert.AreEqual((10, 11), Count());
 

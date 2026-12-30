@@ -60,7 +60,7 @@ public sealed class TestSystem
     /// <summary>Ends the application, as the system does when the user logs out. No window is asked.</summary>
     public void Stop()
     {
-        _platform.Sink.Stopping();
+        _platform.Do(_platform.Sink.Stopping);
         _app.Turn();
     }
 

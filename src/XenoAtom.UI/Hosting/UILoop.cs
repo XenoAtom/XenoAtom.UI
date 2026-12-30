@@ -37,6 +37,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
 
+    // How often the application runs after its end what it has posted meanwhile.
+    private const int MaxLastRounds = 16;
+    private bool _hasRunLast;
+
     // Since when the first message waits, whether a timer looks after it, and whether the window thread has said that the application hangs.
     private long _waitingSince;
     private WeakReference<Window>? _firstWindow;
@@ -134,6 +138,8 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                     _signal.WaitOne();
                 }
             }
+
+            RunLast();
         }
         catch (Exception exception)
         {
@@ -164,7 +170,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Does what is there to do, without waiting.</summary>
     public void Turn()
     {
-        if (_isShutdownRequested && !_isDone)
+        if (_isDone)
+        {
+            RunLast();
+            return;
+        }
+
+        if (_isShutdownRequested)
         {
             Application!.Shutdown();
         }
@@ -182,6 +194,27 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             _hasRun = false;
             Application!.Frames?.EndTurn(reasons);
             Try(static loop => loop.Application!.EndTurn());
+        }
+
+        RunLast();
+    }
+
+    /// <summary>
+    /// Runs what the end of the application has posted, once: a dialog that closes with the last window gives its answer, and who waits for it goes on on this thread
+    /// and can use its controls. It has an end in each case: it waits for nothing, and what posts itself again and again does not keep the application.
+    /// </summary>
+    public void RunLast()
+    {
+        if (!_isDone || _hasRunLast)
+        {
+            return;
+        }
+
+        _hasRunLast = true;
+        _hasRun = true;
+        for (var round = 0; _hasRun && round < MaxLastRounds; round++)
+        {
+            Try(static loop => loop._hasRun = loop.RunPosted());
         }
     }
 
@@ -263,6 +296,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
         _signal.Dispose();
     }
+
+    /// <summary>Makes <see cref="WaitForSignal"/> return, the next one when none runs. Any thread can call it.</summary>
+    public void SignalWork() => _signal.Set();
+
+    /// <summary>Sleeps until something is posted, for a loop that is not <see cref="RunThread"/>.</summary>
+    /// <returns>Whether something was, also when that was before this call.</returns>
+    public bool WaitForSignal(TimeSpan timeout) => _signal.WaitOne(timeout);
 
     protected override void Wake()
     {

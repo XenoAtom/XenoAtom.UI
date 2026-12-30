@@ -1,0 +1,3 @@
+﻿Window "Test"
+  Button "Save" help "Writes the piece to the disk"
+    Tooltip "Writes the piece to the disk Ctrl+S"

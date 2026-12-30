@@ -447,7 +447,7 @@ public sealed class CommandTests
     public void Inspector_TellsTheCommands_ButNotThoseOfASecret()
     {
         var typed = new State<string>("1234");
-        var secret = new Secret(typed) { Width = 20, Height = 20 }.Commands(new Command("Show", static () => { }));
+        var secret = new Secret(() => typed.Value) { Width = 20, Height = 20 }.Commands(new Command("Show", static () => { }));
         var made = new Command("x", static () => { });
         made.Bind.Text.BindTo(new Computed<string>(() => $"Copy {typed.Value}"));
         using var app = Show(new VStack(secret));
@@ -463,6 +463,29 @@ public sealed class CommandTests
         Assert.HasCount(3, app.Window.GetCommands(), "A list in the app has all of them.");
         Assert.ThrowsExactly<ArgumentException>(() => app.Inspector.GetCommands(secret.GetNodeRef()));
         Assert.IsEmpty(app.Inspector.GetCommands(default));
+    }
+
+    [TestMethod]
+    public void Inspector_HidesACommand_WhenALaterOneMakesItsTextASecret()
+    {
+        var (first, second, isSecond) = (new State<string>("public"), new State<string>("hunter1"), new State<bool>(false));
+        var shared = new Computed<string>(() => isSecond.Value ? second.Value : first.Value);
+        using var app = Show(new VStack(new Secret(() => shared.Value) { Width = 20, Height = 20 }));
+        app.Run(() =>
+        {
+            // The secret visual has not run again yet, so nobody knows that it follows the second text now.
+            isSecond.Value = true;
+            var copy = new Command("x", static () => { });
+            copy.Bind.Text.BindTo(second);
+            var show = new Command("x", static () => { });
+            show.Bind.Text.BindTo(new Computed<string>(() => $"Show {shared.Value}"));
+            app.Window.Commands.Add(new Command("Save", static () => { }));
+            app.Window.Commands.Add(copy);
+            app.Window.Commands.Add(show);
+
+            // The function of the last one runs here for the first time, after the text of the one before was read.
+            Assert.AreEqual("Save", string.Join(", ", app.Inspector.GetCommands(app.Window.GetNodeRef()).Select(static info => info.Text)));
+        });
     }
 
     [TestMethod]
@@ -570,12 +593,12 @@ public sealed class CommandTests
         protected override SizeHints OnMeasure(Rendering.MeasureContext context) => throw new InvalidOperationException("It cannot measure.");
     }
 
-    private sealed class Secret(State<string> value) : Visual
+    private sealed class Secret(Func<string> getValue) : Visual
     {
         protected internal override bool IsFocusable => true;
 
         protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret) = (Role.PasswordBox, true);
 
-        protected override void OnRender(Rendering.DrawContext context) => context.Fill(context.Bounds, value.Value.Length > 3 ? ThemeColor.Accent : ThemeColor.Signal);
+        protected override void OnRender(Rendering.DrawContext context) => context.Fill(context.Bounds, getValue().Length > 3 ? ThemeColor.Accent : ThemeColor.Signal);
     }
 }

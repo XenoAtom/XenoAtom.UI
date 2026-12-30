@@ -214,6 +214,21 @@ public sealed class FocusTests
     }
 
     [TestMethod]
+    [DataRow(KeyModifiers.None)]
+    [DataRow(KeyModifiers.Shift)]
+    public void GroupWhoseLastControlIsOff_GivesTheKeyboardToAnother(KeyModifiers modifiers)
+    {
+        var (first, last) = (new Button("First").Name("First"), new Button("Last").Name("Last"));
+        var beside = new Button("Beside").Name("Beside");
+        using var app = Show(new VStack(new HStack(first, last).FocusScope(FocusScope.Group), beside));
+        last.Focus();
+        last.IsEnabled = false;
+        app.Turn();
+        Assert.AreEqual("Beside ", Press(app, Key.Tab, modifiers: modifiers));
+        Assert.AreEqual("First ", Press(app, Key.Tab, modifiers: modifiers));
+    }
+
+    [TestMethod]
     public void Ring_IsForKeysThatGoThroughTheWindow()
     {
         using var app = Show(new VStack(B("a")));

@@ -35,7 +35,12 @@ public class TimbreFloatPlate : ControlRenderer<FloatPlate>
     {
         ArgumentNullException.ThrowIfNull(control);
         var (bounds, theme) = (context.Bounds, context.Theme);
-        var radius = theme.Sizes.PlateRadius;
+        var radius = control.IsSmall ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius;
+        if (control.HasOwnShadow)
+        {
+            context.Shadow(bounds, radius, theme.FloatShadow);
+        }
+
         context.Shadow(bounds, radius, theme.FloatContact);
         if (theme.FloatEdge.A > 0)
         {

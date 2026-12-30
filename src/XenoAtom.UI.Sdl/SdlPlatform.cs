@@ -24,7 +24,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private TimeSpan _clockOffset = TimeSpan.MinValue;
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
-    private volatile SdlClipboard? _clipboard;
+
+    // The clipboard through delegates, so that NativeAOT leaves it out of an app that never asks for it.
+    private readonly Lock _clipboardLock = new();
+    private IPlatformClipboard? _clipboard;
+    private volatile Action? _runClipboard;
+    private Action? _closeClipboard;
+    private bool _isClipboardClosed;
 
     public SdlPlatform(WindowSurfaces surfaces)
     {
@@ -68,12 +74,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         get
         {
-            if (_clipboard is null)
+            lock (_clipboardLock)
             {
-                Interlocked.CompareExchange(ref _clipboard, new SdlClipboard(Wake), null);
-            }
+                if (_clipboard is null)
+                {
+                    var clipboard = new SdlClipboard(Wake);
+                    if (_isClipboardClosed)
+                    {
+                        clipboard.Close();
+                    }
 
-            return _clipboard;
+                    _clipboard = clipboard;
+                    _closeClipboard = clipboard.Close;
+                    _runClipboard = clipboard.Run;
+                }
+
+                return _clipboard;
+            }
         }
     }
 
@@ -132,7 +149,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             Handle(next);
         }
 
-        _clipboard?.Run();
+        _runClipboard?.Invoke();
         foreach (var window in _windows)
         {
             window.TellFrameDue();
@@ -162,7 +179,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _windows[^1].Dispose();
         }
 
-        _clipboard?.Close();
+        lock (_clipboardLock)
+        {
+            _isClipboardClosed = true;
+            _closeClipboard?.Invoke();
+        }
+
         Surfaces.Dispose();
         if (_isStarted)
         {

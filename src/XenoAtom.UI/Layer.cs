@@ -57,6 +57,12 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets whether it was opened in a menu, so that the pointer goes past it to the items there. A press outside of both goes to the outer one.</summary>
     public bool IsInner { get; init; }
 
+    /// <summary>Gets whether it only says something, such as a hint. It changes nothing of what the user does, and the keyboard comes back only when it was in it.</summary>
+    public bool IsPassive { get; init; }
+
+    /// <summary>Gets whether it stands in the middle of the lower edge when it has no <see cref="Anchor"/>.</summary>
+    public bool IsAtBottom { get; init; }
+
     /// <summary>Gets whether no key goes on to the owner.</summary>
     public bool KeepsKeys { get; init; }
 
@@ -117,7 +123,7 @@ internal sealed partial class Layer : Visual
             throw new InvalidOperationException($"{this} is open already.");
         }
 
-        _lastFocused = window.FocusedVisual;
+        _lastFocused = IsPassive ? null : window.FocusedVisual;
         _isOpening = true;
         try
         {
@@ -142,6 +148,12 @@ internal sealed partial class Layer : Visual
 
     /// <summary>Closes the layer, and those that belong to it. The keyboard goes back to where it was before.</summary>
     public void Close() => Close(CloseReason.User);
+
+    /// <summary>The keyboard goes into a layer that has not taken it when it opened.</summary>
+    internal void KeepLastFocused(Visual? focused) => _lastFocused = focused;
+
+    /// <summary>The keyboard leaves a layer that stays open.</summary>
+    internal bool GiveKeyboardBack() => _lastFocused is { Window: { } window } last && window.SetFocus(last);
 
     /// <summary>Gets whether a place in the window is on the content.</summary>
     public bool IsOnContent(PointF64 position) => new RectF64(Content.GetPositionInWindow(), Content.Size).Contains(position);
@@ -228,7 +240,7 @@ internal sealed partial class Layer : Visual
         {
             var size = Measure(context, room.Size);
             var (width, height) = (Math.Min(size.Width, room.Width), Math.Min(size.Height, room.Height));
-            place = RectF64.FromSize((room.Width - width) / 2, (room.Height - height) / 2, width, height);
+            place = RectF64.FromSize((room.Width - width) / 2, IsAtBottom ? room.Height - height : (room.Height - height) / 2, width, height);
         }
 
         // This is the place in the window, and the layout mirrors what it gets.

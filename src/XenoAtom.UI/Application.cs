@@ -126,8 +126,8 @@ public sealed class Application
     /// <summary>Called after a turn in which something ran.</summary>
     internal event Action? TurnEnded;
 
-    /// <summary>Gets or sets who wants a copy of each new scene, before the window thread gets it.</summary>
-    internal Action<Window, Scene>? SceneIsMade { get; set; }
+    /// <summary>Called with each new scene, before the window thread gets it. Who listens must not throw.</summary>
+    internal event Action<Window, Scene>? SceneIsMade;
 
     /// <summary>Gets or sets who gets each key before the visuals of a window. It returns whether the key is used up.</summary>
     internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
@@ -508,6 +508,8 @@ public sealed class Application
         });
         return sent.Task;
     }
+
+    internal void OnSceneMade(Window window, Scene scene) => SceneIsMade?.Invoke(window, scene);
 
     internal void EndTurn()
     {
