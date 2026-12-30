@@ -32,4 +32,5 @@ internal enum UIMessageKind
     StateChanged,
     CloseRequested,
     Tick,
+    Scrolled,
 }

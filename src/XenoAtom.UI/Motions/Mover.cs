@@ -69,7 +69,14 @@ internal sealed class Mover(Window window, Visual visual) : Run
         }
 
         var size = visual.Bind.Size.Peek();
-        scene.BeginGroup(new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) });
+        var group = new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) };
+        if (visual.ScrolledBy is { } scroller)
+        {
+            ref readonly var scroll = ref scroller.Scroll;
+            (group.Scroll, group.IsScrolled, group.ScrollFactor) = (scene.AddScroll(scroll), true, new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1));
+        }
+
+        scene.BeginGroup(group);
         _place.AddTo(scene, _motions.Clock);
         LeavingPicture.HandBack(_motions, Leaving);
         LeavingPicture.AddTo(scene, Leaving);

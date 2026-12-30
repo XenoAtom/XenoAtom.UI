@@ -211,8 +211,9 @@ internal sealed class Layer : Visual
         for (var visual = anchor; visual is not null; visual = visual.PlaceParent)
         {
             var position = visual.Position;
-            x += position.X;
-            y += position.Y;
+            var shift = visual.ScrolledBy?.GetShift() ?? default;
+            x += position.X + shift.Width;
+            y += position.Y + shift.Height;
         }
 
         return RectF64.FromSize(x, y, anchor.Size.Width, anchor.Size.Height);

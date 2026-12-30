@@ -233,6 +233,11 @@ public sealed partial class Window : Visual
                 // The frame itself has hidden it, such as with another item in a list.
                 Queue.Flush();
             }
+
+            if (ScrollNow())
+            {
+                Queue.Flush();
+            }
         }
         finally
         {

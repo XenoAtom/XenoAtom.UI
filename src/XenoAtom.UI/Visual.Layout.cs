@@ -139,8 +139,9 @@ public partial class Visual
         for (var visual = this; visual is not null; visual = visual.PlaceParent)
         {
             var position = visual.Bind.Position.Peek();
-            x += position.X;
-            y += position.Y;
+            var shift = visual.ScrolledBy?.PeekShift() ?? default;
+            x += position.X + shift.Width;
+            y += position.Y + shift.Height;
         }
 
         return new PointF64(x, y);

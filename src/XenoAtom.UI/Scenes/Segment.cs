@@ -51,4 +51,5 @@ internal sealed class Segment(SegmentPool pool)
 /// <summary>A place that takes the pointer.</summary>
 /// <param name="Bounds">The place in the picture.</param>
 /// <param name="Visual">The number of the visual.</param>
-internal readonly record struct PointerArea(RectF64 Bounds, int Visual);
+/// <param name="TakesScroll">Whether the visual, or one around it, wants the wheel itself.</param>
+internal readonly record struct PointerArea(RectF64 Bounds, int Visual, bool TakesScroll = false);

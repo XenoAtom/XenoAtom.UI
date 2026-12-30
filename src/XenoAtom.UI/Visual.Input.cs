@@ -54,9 +54,24 @@ public partial class Visual
     /// </summary>
     internal int Number { get; set; }
 
+    /// <summary>
+    /// Gets whether this visual uses the wheel itself, such as a drawing that becomes larger. By default <see langword="false"/>: then a
+    /// <see cref="Controls.ScrollViewer"/> around it scrolls, and <see cref="OnPointerScrolled"/> is not called.
+    /// </summary>
+    protected internal virtual bool IsScrollTarget => false;
+
     /// <summary>Gives the keyboard to this visual.</summary>
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>
-    public bool Focus() => Window is { } window && window.SetFocus(this);
+    public bool Focus()
+    {
+        if (Window is not { } window || !window.SetFocus(this))
+        {
+            return false;
+        }
+
+        ScrollIntoView();
+        return true;
+    }
 
     /// <summary>
     /// Gets all events of the pointer until its button is released, also those outside of this visual. Call it in <see cref="OnPointerPressed"/>.

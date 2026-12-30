@@ -23,6 +23,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     /// <summary>The group of a pulse among the parts of a visual. Nothing remembers it.</summary>
     private const int PulsePart = -2;
 
+    /// <summary>The group of the thumb among the parts of a scroll bar.</summary>
+    private const int ThumbPart = -3;
+
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
@@ -64,11 +67,23 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         {
             // It is recorded at its own corner, so it can move without another recording.
             var mover = window.Motions.Get(visual, owner);
+            var scroller = visual.ScrolledBy;
             _open = null;
+            if (scroller is not null)
+            {
+                var (place, position) = (scroller.Viewport, visual.Position);
+                _items.Add(new Item(ItemKind.Clip) { Clip = place.Offset(new SizeF64(offset.X - position.X, offset.Y - position.Y)) });
+            }
+
             _items.Add(new Item(ItemKind.Mover) { Mover = mover, Offset = offset });
             RecordAt(visual, default, ink);
             _open = null;
             _items.Add(new Item(ItemKind.EndGroup));
+            if (scroller is not null)
+            {
+                _items.Add(new Item(ItemKind.EndClip));
+            }
+
             return;
         }
 
@@ -129,7 +144,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         var first = _items.Count;
         if (visual.IsPointerTarget && _isCovered is null)
         {
-            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual)));
+            GetOpenSegment().Areas.Add(new PointerArea(RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height), window.GetNumber(visual), TakesScroll(visual)));
         }
 
         var context = new DrawContext(this, visual, offset, ink);
@@ -154,6 +169,20 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         {
             KeepLook(control!, states, offset, first);
         }
+    }
+
+    /// <summary>Gets whether a visual, or one around it up to the next scroll viewer, wants the wheel itself.</summary>
+    private static bool TakesScroll(Visual visual)
+    {
+        for (var around = visual; around is { Scroller: null }; around = around.PlaceParent)
+        {
+            if (around.IsScrollTarget)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -240,6 +269,13 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     {
         _open = null;
         _items.Add(new Item(ItemKind.Pulse) { Pulse = pulse, Tempo = visual.Scope!.Theme.Tempo, Number = visual.Number });
+    }
+
+    /// <summary>Begins the thumb of a scroll bar.</summary>
+    public void BeginThumb(ScrollBar bar)
+    {
+        _open = null;
+        _items.Add(new Item(ItemKind.Thumb) { Bar = bar });
     }
 
     /// <summary>Ends the part that has begun last.</summary>
@@ -352,6 +388,11 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
+                case ItemKind.Thumb:
+                    scene.BeginGroup(GetThumb(scene, item.Bar!));
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    break;
                 case ItemKind.Pulse:
                     scene.BeginGroup(new SceneGroup { Number = item.Number, Part = PulsePart, Opacity = 1 });
                     if (!window.Motions.IsReduced)
@@ -371,6 +412,19 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
 
         static PointF64 Add(PointF64 a, PointF64 b) => new(a.X + b.X, a.Y + b.Y);
+    }
+
+    private static SceneGroup GetThumb(Scene scene, ScrollBar bar)
+    {
+        var group = new SceneGroup { Number = bar.Number, Part = ThumbPart, Opacity = 1, Scroll = scene.FindScroll(bar.Viewer.Number) };
+        if (group.Scroll != 0)
+        {
+            ref readonly var scroll = ref scene.Scrolls[group.Scroll - 1];
+            var across = scroll.Horizontal.GetRatio(scroll.Max.X);
+            group.ScrollFactor = bar.IsVertical ? new SizeF64(0, scroll.Vertical.GetRatio(scroll.Max.Y)) : new SizeF64(scroll.IsRightToLeft ? -across : across, 0);
+        }
+
+        return group;
     }
 
     protected override void Execute()
@@ -459,6 +513,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         Mover,
         Part,
         Pulse,
+        Thumb,
         Fade,
 
         /// <summary>The end of a mover, a part or a pulse.</summary>
@@ -488,6 +543,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         public MovingPart? Part { get; init; }
 
         public LookFade? Fade { get; init; }
+
+        public ScrollBar? Bar { get; init; }
 
         public Pulse Pulse { get; init; }
 

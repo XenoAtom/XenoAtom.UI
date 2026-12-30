@@ -208,6 +208,23 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>Lets what is drawn until the end of the scope go with the thumb of a scroll bar. Draw it at <see cref="ScrollBar.Thumb"/>.</summary>
+    /// <param name="bar">The scroll bar that is drawn.</param>
+    /// <returns>The scope of the thumb. Get <see cref="Recorder"/> again in it and after it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="bar"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Another visual is drawn.</exception>
+    public PartScope Scrolling(ScrollBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        if (!ReferenceEquals(bar, _visual))
+        {
+            throw new ArgumentException($"This context draws {_visual}, and not {bar}.", nameof(bar));
+        }
+
+        _run.BeginThumb(bar);
+        return new PartScope(_run);
+    }
+
     /// <summary>Lets the opacity of what is drawn until the end of the <c>using</c> repeat, also while the application is busy.</summary>
     /// <param name="pulse">The formula.</param>
     /// <returns>The scope of the part.</returns>

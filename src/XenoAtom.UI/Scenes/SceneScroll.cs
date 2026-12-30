@@ -1,0 +1,54 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Scenes;
+
+/// <summary>What the window thread has to know of a <see cref="Controls.ScrollViewer"/>, so that it can scroll without the app.</summary>
+internal readonly record struct SceneScroll
+{
+    /// <summary>Gets the number of the scroll viewer.</summary>
+    public int Number { get; init; }
+
+    /// <summary>Gets the number of the last write of the app. With a new one, the content goes to <see cref="Target"/>.</summary>
+    public long Version { get; init; }
+
+    /// <summary>Gets where the content goes, as the UI thread knows it.</summary>
+    public PointF64 Target { get; init; }
+
+    /// <summary>Gets how long the way of the last write takes. With zero it is there at once.</summary>
+    public TimeSpan Duration { get; init; }
+
+    /// <summary>Gets the size in which the content is seen.</summary>
+    public SizeF64 Viewport { get; init; }
+
+    /// <summary>Gets the end of the content, or zero in a direction in which nothing scrolls.</summary>
+    public PointF64 Max { get; init; }
+
+    /// <summary>Gets whether an offset begins at the right side.</summary>
+    public bool IsRightToLeft { get; init; }
+
+    /// <summary>Gets how far one step of a wheel goes.</summary>
+    public double Step { get; init; }
+
+    /// <summary>Gets how long the way of a step takes, or zero when the user wants less motion.</summary>
+    public TimeSpan StepDuration { get; init; }
+
+    /// <summary>Gets the pixels in a unit. What rests is at a whole pixel.</summary>
+    public double Scale { get; init; }
+
+    public SceneBar Horizontal { get; init; }
+
+    public SceneBar Vertical { get; init; }
+}
+
+/// <summary>A scroll bar.</summary>
+/// <param name="Number">The number of the visual, or 0 without one.</param>
+/// <param name="Start">Where the track begins in it.</param>
+/// <param name="Track">The length of the track.</param>
+/// <param name="Thumb">The length of the thumb in it.</param>
+internal readonly record struct SceneBar(int Number, double Start, double Track, double Thumb)
+{
+    /// <summary>Gets how far the thumb goes when the content goes by one unit.</summary>
+    public double GetRatio(double max) => max > 0 ? (Track - Thumb) / max : 0;
+}

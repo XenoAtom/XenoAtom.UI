@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Collections;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Scenes;
@@ -28,6 +29,10 @@ internal sealed class WindowMotions(Window window)
     private readonly Lock _lock = new();
     private readonly MotionClock _shared = new();
     private bool _isSharedShown;
+
+    // Where the user has scrolled what, for the UI thread. While it works, only the last place counts.
+    private UnsafeList<(int Number, long Version, PointF64 Offset)> _told = new();
+    private UnsafeList<(int Number, long Version, PointF64 Offset)> _heard = new();
 
     // The motions of one scene start together.
     private long _batch = 1;
@@ -97,6 +102,7 @@ internal sealed class WindowMotions(Window window)
         lock (_lock)
         {
             _isSharedShown = false;
+            _told.Clear();
         }
     }
 
@@ -126,7 +132,58 @@ internal sealed class WindowMotions(Window window)
     {
         lock (_lock)
         {
-            clock.CopyFrom(_shared);
+            clock.CopyTimeFrom(_shared);
+        }
+    }
+
+    /// <summary>Called on the window thread when the user has scrolled something.</summary>
+    /// <param name="ui">The UI thread.</param>
+    /// <param name="view">The side of the window on the window thread.</param>
+    /// <param name="number">The number of the scroll viewer.</param>
+    /// <param name="version">The last write of the app that the window thread knows.</param>
+    /// <param name="offset">Where the content goes.</param>
+    public void Tell(UILoop ui, WindowView view, int number, long version, PointF64 offset)
+    {
+        lock (_lock)
+        {
+            foreach (ref var told in _told.AsSpan())
+            {
+                if (told.Number == number)
+                {
+                    told = (number, version, offset);
+                    return;
+                }
+            }
+
+            _told.Add((number, version, offset));
+            if (_told.Count > 1)
+            {
+                // The message for the first one is on its way.
+                return;
+            }
+        }
+
+        ui.Post(new UIMessage(view, UIMessageKind.Scrolled));
+    }
+
+    /// <summary>Called on the UI thread after <see cref="Tell"/>.</summary>
+    public void Hear()
+    {
+        lock (_lock)
+        {
+            (_told, _heard) = (_heard, _told);
+        }
+
+        try
+        {
+            foreach (ref readonly var heard in _heard.AsSpan())
+            {
+                window.FindTarget(heard.Number)?.Scroller?.OnScrolled(heard.Version, heard.Offset);
+            }
+        }
+        finally
+        {
+            _heard.Clear();
         }
     }
 
