@@ -25,6 +25,9 @@ internal sealed class MessageLog
     private readonly List<Message> _messages = [];
     private int _omitted;
 
+    /// <summary>Gets the number of all messages until now.</summary>
+    public long Total { get; private set; }
+
     private MessageLog(Application application)
     {
         _application = application;
@@ -72,6 +75,7 @@ internal sealed class MessageLog
             all = withoutTexts;
         }
 
+        Total++;
         var now = _application.TimeProvider.GetLocalNow();
         if (_messages is [.., var last] && last.Text == all)
         {

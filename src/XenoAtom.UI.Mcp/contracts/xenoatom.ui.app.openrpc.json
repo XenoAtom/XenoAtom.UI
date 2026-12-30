@@ -1,0 +1,1685 @@
+{
+  "openrpc": "1.4.0",
+  "info": {
+    "title": "xenoatom.ui.app",
+    "version": "1.0",
+    "description": "What a reader outside of an application can ask it and do in it. McpEndpoint serves it."
+  },
+  "methods": [
+    {
+      "name": "xenoatom.ui.app/getInfo",
+      "description": "Tells which application it is. It answers also when the UI thread hangs.",
+      "paramStructure": "either",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/AppInfo"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/getTree",
+      "description": "Gets a page of a tree.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "query",
+          "description": "Which tree, and from where.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/TreeQuery"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/NodePage"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/getDetails",
+      "description": "Gets what a developer asks about one node, with a page of its properties.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "query",
+          "description": "Which node.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/DetailQuery"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/DetailPage"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/pick",
+      "description": "Finds what a person sees at some places of a window.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "The places.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/PickRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/PickResult"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/capture",
+      "description": "Takes a picture. The first part has Info, and the others the PNG.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "What to draw.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CaptureRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CapturePart"
+        }
+      },
+      "x-stream": true,
+      "x-idempotent": true,
+      "x-deadline-seconds": 45
+    },
+    {
+      "name": "xenoatom.ui.app/act",
+      "description": "Does something with a node, as a screen reader does, and tells what has changed.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "What to do.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ActRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ActResult"
+        }
+      },
+      "x-deadline-seconds": 20
+    },
+    {
+      "name": "xenoatom.ui.app/input",
+      "description": "Uses the pointer or the keyboard as a person does, and tells what has changed.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "What to do.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/InputRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ActResult"
+        }
+      },
+      "x-deadline-seconds": 30
+    },
+    {
+      "name": "xenoatom.ui.app/setProperty",
+      "description": "Sets or overrides a property, or ends an override, and tells what has changed.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "Which property.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/PropertyRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ActResult"
+        }
+      },
+      "x-deadline-seconds": 20
+    },
+    {
+      "name": "xenoatom.ui.app/wait",
+      "description": "Waits until a node is there or gone, or until the application is at rest.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "query",
+          "description": "For what to wait.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/WaitQuery"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/WaitResult"
+        }
+      },
+      "x-idempotent": true,
+      "x-deadline-seconds": 75
+    },
+    {
+      "name": "xenoatom.ui.app/explain",
+      "description": "Tells what the frames of a window have cost and what has led to them, or why one node was measured and drawn. The application writes this down while a reader is connected.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "query",
+          "description": "About what.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ExplainQuery"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Explanation"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/look",
+      "description": "Changes how the application looks for a while, waits until it is at rest, and tells how it looks now.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "What to change. Without any change it only tells the look, also when the application only lets you look.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/LookRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "description": "The theme and its settings, the size and the scale of each window, and what has a theme of its own.",
+        "schema": {
+          "$ref": "#/components/schemas/Explanation"
+        }
+      },
+      "x-deadline-seconds": 20
+    },
+    {
+      "name": "xenoatom.ui.app/getMessages",
+      "description": "Gets the last exceptions of the application and the warnings of the framework, the newest one last. They are kept from the start of the endpoint.",
+      "paramStructure": "either",
+      "params": [],
+      "result": {
+        "name": "result",
+        "description": "Each message with its time. One that quotes a secret is without its text.",
+        "schema": {
+          "$ref": "#/components/schemas/Explanation"
+        }
+      },
+      "x-idempotent": true
+    },
+    {
+      "name": "xenoatom.ui.app/probe",
+      "description": "Tells what only the running visual knows, and how a test finds it again.",
+      "paramStructure": "either",
+      "params": [
+        {
+          "name": "request",
+          "description": "Which visual.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/ProbeRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "description": "The answer. Without a visual, such as when nobody has the keyboard, it has no node.",
+        "schema": {
+          "$ref": "#/components/schemas/ProbeResult"
+        }
+      },
+      "x-idempotent": true
+    }
+  ],
+  "components": {
+    "schemas": {
+      "ActRequest": {
+        "description": "Asks for an action.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The node.",
+            "type": "string"
+          },
+          "action": {
+            "description": "A name of SemanticActions.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value for SetValue.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "node",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "ActResult": {
+        "description": "What came of an action.",
+        "type": "object",
+        "properties": {
+          "isDone": {
+            "description": "Whether it was done. A node that is disabled or hidden refuses.",
+            "type": "boolean"
+          },
+          "isQuiet": {
+            "description": "Whether the application came to rest. Otherwise it still changes or moves something.",
+            "type": "boolean"
+          },
+          "scene": {
+            "description": "The newest scene, as in NodePage.",
+            "type": "string"
+          },
+          "firstScene": {
+            "description": "The scene from before. What came of the action are those after it.",
+            "type": "string"
+          },
+          "changes": {
+            "description": "What has changed in the semantic tree: + is new, - is gone, ~ is different.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "omittedChanges": {
+            "description": "The number of changes that are left out.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "hasEnded": {
+            "description": "Whether the application has ended because of it, for example with its last window.",
+            "type": "boolean",
+            "default": false
+          },
+          "hasMessages": {
+            "description": "Whether the application has reported an exception or a warning meanwhile, see GetMessagesAsync.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "isDone",
+          "isQuiet",
+          "scene",
+          "firstScene",
+          "changes",
+          "omittedChanges",
+          "hasEnded",
+          "hasMessages"
+        ]
+      },
+      "AppInfo": {
+        "description": "An application.",
+        "type": "object",
+        "properties": {
+          "instance": {
+            "description": "A random id of this run.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "processId": {
+            "description": "Its process.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "isReadOnly": {
+            "description": "Whether others can only look.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "What it can do: the minor version of the contract that it serves.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          }
+        },
+        "required": [
+          "instance",
+          "name",
+          "processId",
+          "isReadOnly",
+          "version"
+        ]
+      },
+      "Box": {
+        "description": "A place in a window, in its units.",
+        "type": "object",
+        "properties": {
+          "x": {
+            "description": "The left side.",
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "description": "The top.",
+            "type": "number",
+            "format": "double"
+          },
+          "width": {
+            "description": "The width.",
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "description": "The height.",
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ]
+      },
+      "CaptureInfo": {
+        "description": "What a picture shows.",
+        "type": "object",
+        "properties": {
+          "scene": {
+            "description": "The scene.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "width": {
+            "description": "The pixels in a row.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "height": {
+            "description": "The number of rows.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "x": {
+            "description": "The place in the window of its left side.",
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "description": "The place in the window of its top.",
+            "type": "number",
+            "format": "double"
+          },
+          "scale": {
+            "description": "The pixels in one unit.",
+            "type": "number",
+            "format": "double"
+          },
+          "isCut": {
+            "description": "Whether a part of the target cannot be seen.",
+            "type": "boolean"
+          },
+          "length": {
+            "description": "The number of bytes of the PNG.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "window": {
+            "description": "The window.",
+            "type": "string"
+          },
+          "coveredBy": {
+            "description": "The topmost popup or dialog that lies over the target, or null. It is in the picture.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "scene",
+          "width",
+          "height",
+          "x",
+          "y",
+          "scale",
+          "isCut",
+          "length",
+          "window",
+          "coveredBy"
+        ]
+      },
+      "CapturePart": {
+        "description": "A part of a picture.",
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "The next bytes of the PNG.",
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "info": {
+            "description": "What the picture shows, in the first part only.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptureInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "data",
+          "info"
+        ]
+      },
+      "CaptureRequest": {
+        "description": "Asks for a picture.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The window or the node, or null for the only window.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "region": {
+            "description": "The part of the window, or null.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Box"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "scale": {
+            "description": "The pixels in one unit, or 0 for those of the window.",
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "showNumbers": {
+            "description": "Whether each node has a frame with its number.",
+            "type": "boolean",
+            "default": false
+          },
+          "maxPixels": {
+            "description": "The largest number of pixels, or 0 for DefaultMaxPixels. A larger picture gets a smaller scale.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          },
+          "padding": {
+            "description": "The space around a node, or null for DefaultPadding.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "DetailPage": {
+        "description": "What a developer asks about one node.",
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "description": "The snapshot of all pages.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "node": {
+            "description": "The node.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NodeInfo"
+              }
+            ]
+          },
+          "fullType": {
+            "description": "Its type with the namespace.",
+            "type": "string"
+          },
+          "wantedWidth": {
+            "description": "The width that it asks for, with its margin.",
+            "type": "number",
+            "format": "double"
+          },
+          "wantedHeight": {
+            "description": "The height that it asks for, with its margin.",
+            "type": "number",
+            "format": "double"
+          },
+          "visibleBounds": {
+            "description": "The part of its place that can be seen.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Box"
+              }
+            ]
+          },
+          "theme": {
+            "description": "The theme.",
+            "type": "string"
+          },
+          "styles": {
+            "description": "What somebody has set around it, the nearest one first, with the node that has set it. Only the first page has them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "description": "The properties of this page.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PropertyInfo"
+            }
+          },
+          "totalProperties": {
+            "description": "The number of properties in all pages.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "disabledBy": {
+            "description": "The node that turns it off, or null.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "renderer": {
+            "description": "What draws it.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "coveredBy": {
+            "description": "The topmost popup or dialog that lies over it, or null. A dialog counts everywhere, because nothing behind it can be used.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "reads": {
+            "description": "The values that its layout has read, such as those in the text of a label: one source in each line, as in Origin. Only the first page has them.",
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "commands": {
+            "description": "What can be done in the window now, one command in each line, in the first page of a window only.",
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "isCutOff": {
+            "description": "Whether a part of its text is not shown, because there is no room for it.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "snapshot",
+          "node",
+          "fullType",
+          "wantedWidth",
+          "wantedHeight",
+          "visibleBounds",
+          "theme",
+          "styles",
+          "properties",
+          "totalProperties",
+          "disabledBy",
+          "renderer",
+          "coveredBy",
+          "reads",
+          "commands",
+          "isCutOff"
+        ]
+      },
+      "DetailQuery": {
+        "description": "Asks for the details of a node.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The node.",
+            "type": "string"
+          },
+          "snapshot": {
+            "description": "The snapshot of the page before, or 0 to look now.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "skip": {
+            "description": "The number of properties in the pages before.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "additionalProperties": false
+      },
+      "ExplainQuery": {
+        "description": "Asks what an application did, and why.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The node, a window, or null for the only window.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "seconds": {
+            "description": "How far to look back for the frames of a window. Without it this is DefaultSeconds, and as many before the last input or action when this was longer ago, because the reader wants to know what came of it.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "maxLines": {
+            "description": "The largest number of lines of what has led to the frames, or 0 for the default. The newest ones count.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "Explanation": {
+        "description": "What an application did, and why.",
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "The lines, for a person or an agent. The application writes them, so that an older reader gets what a newer application can tell.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "InputRequest": {
+        "description": "Asks for input of the pointer or the keyboard.",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What to do, a name in InputKind.",
+            "type": "string"
+          },
+          "node": {
+            "description": "The node over whose center the pointer goes, or the window of X and Y. For a key and a text it is the node that gets the keyboard first, or the window whose node with the keyboard is used. It can be left out when only one window is open.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "x": {
+            "description": "The place in the window, or null for the center of the node.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "y": {
+            "description": "The place in the window, or null for the center of the node.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "toX": {
+            "description": "Where a drag ends.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "toY": {
+            "description": "Where a drag ends.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "deltaX": {
+            "description": "The steps of the wheel to the right, for each turn.",
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "deltaY": {
+            "description": "The steps of the wheel down, for each turn.",
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "count": {
+            "description": "How many clicks, turns of the wheel or keys, from 1 to MaxCount.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 1
+          },
+          "key": {
+            "description": "A name of Key.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "modifiers": {
+            "description": "Names of KeyModifiers, with a comma between them.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "button": {
+            "description": "A name of PointerButton, or null for the left one.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "text": {
+            "description": "The text to write, with at most MaxTextLength characters. Lines and tabs are keys.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "LookRequest": {
+        "description": "Asks for another look. What is null stays as it is.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The visual that changes with everything in it, or null for the whole application.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "theme": {
+            "description": "Nocturne, Aubade or Marcato, or its ThemeMode.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "accent": {
+            "description": "A color such as #2F6FED.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "density": {
+            "description": "A name of Density.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "textScale": {
+            "description": "The size of all texts, from 0.5 to 3.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "tempo": {
+            "description": "The beats of motion in a minute.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "direction": {
+            "description": "A name of FlowDirection.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "hasReducedMotion": {
+            "description": "Whether the application moves less, as when a person has asked the system for it. It is for the whole application.",
+            "type": ["boolean", "null"],
+            "default": null
+          },
+          "width": {
+            "description": "The width of the window in its units. The window is the one with Node, or the only one. The system can refuse it, so the answer tells the size that the window has then.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "height": {
+            "description": "Its height.",
+            "type": ["number", "null"],
+            "format": "double",
+            "default": null
+          },
+          "isReset": {
+            "description": "Whether to give back first what was there before the changes of a tool.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "NodeFilter": {
+        "description": "Which nodes to find. All that is given must match, and case does not count but for the id.",
+        "type": "object",
+        "properties": {
+          "role": {
+            "description": "A name of Role.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "name": {
+            "description": "A part of the name.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "id": {
+            "description": "The whole Id.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "type": {
+            "description": "The name of the type.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "text": {
+            "description": "A part of the name or of the value.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "NodeInfo": {
+        "description": "A node.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "What names it in a call.",
+            "type": "string"
+          },
+          "parent": {
+            "description": "The number of the node around it, or 0.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "number": {
+            "description": "The number of its visual.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "type": {
+            "description": "The name of its type.",
+            "type": "string"
+          },
+          "role": {
+            "description": "What it is, a name of Role. It is text, so that an older reader can get a newer role.",
+            "type": "string"
+          },
+          "bounds": {
+            "description": "Its place in the window.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Box"
+              }
+            ]
+          },
+          "line": {
+            "description": "The node in one line, as ToString writes it.",
+            "type": "string"
+          },
+          "actions": {
+            "description": "What can be done with it, names of SemanticActions.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its Id.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "name": {
+            "description": "Its name.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "value": {
+            "description": "Its value. A secret has a dot for each character.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "semantics": {
+            "description": "The rest of what UINode has, when HasSemantics asks for it. The line is empty then.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeSemantics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "isCut": {
+            "description": "Whether the limit of the snapshot has left out something in it.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "node",
+          "parent",
+          "number",
+          "type",
+          "role",
+          "bounds",
+          "line",
+          "actions",
+          "id",
+          "name",
+          "value",
+          "semantics",
+          "isCut"
+        ]
+      },
+      "NodeLocator": {
+        "description": "How a test finds a node: by its role and name, by its id, or as one of several.",
+        "type": "object",
+        "properties": {
+          "role": {
+            "description": "Its role, or None when a person does not perceive it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its whole name, or null when it has none or a very long one.",
+            "type": ["string", "null"]
+          },
+          "id": {
+            "description": "Its id, when no other visual has the same.",
+            "type": ["string", "null"]
+          },
+          "index": {
+            "description": "Its place among those with the same role and name, or with the same role when it has no name.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "count": {
+            "description": "The number of these.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "isSecret": {
+            "description": "Whether it is a secret, so nobody writes down what goes into it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "id",
+          "index",
+          "count",
+          "isSecret"
+        ]
+      },
+      "NodePage": {
+        "description": "A page of a tree.",
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "description": "The snapshot of all pages, or 0 when this is the only one.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "scene": {
+            "description": "The newest scene, such as 12, or with several windows the one of each, such as 12 of [1], 3 of [40].",
+            "type": "string"
+          },
+          "nodes": {
+            "description": "The nodes of this page, each one before those in it.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NodeInfo"
+            }
+          },
+          "total": {
+            "description": "The number of nodes in all pages.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "omitted": {
+            "description": "The number of visuals that the limit of the snapshot has left out, so they are not searched either.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "windows": {
+            "description": "The windows, in the first page of a query with HasSemantics.",
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/WindowInfo"
+            },
+            "default": null
+          }
+        },
+        "required": [
+          "snapshot",
+          "scene",
+          "nodes",
+          "total",
+          "omitted",
+          "windows"
+        ]
+      },
+      "NodeRange": {
+        "description": "A number in a range, see SemanticRange. It is a class as all types here, because the JSON code is compiled again for each value type.",
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "The number.",
+            "type": "number",
+            "format": "double"
+          },
+          "minimum": {
+            "description": "The smallest one.",
+            "type": "number",
+            "format": "double"
+          },
+          "maximum": {
+            "description": "The largest one.",
+            "type": "number",
+            "format": "double"
+          },
+          "step": {
+            "description": "The size of a step, or 0.",
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "value",
+          "minimum",
+          "maximum",
+          "step"
+        ]
+      },
+      "NodeSemantics": {
+        "description": "What a program needs of a node and its line does not say in fields. The names are those of UINode.",
+        "type": "object",
+        "properties": {
+          "states": {
+            "description": "Names of SemanticStates.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "toggle": {
+            "description": "A name of SemanticToggle.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isVisible": {
+            "description": "Whether a part of it can be seen.",
+            "type": "boolean",
+            "default": false
+          },
+          "isSecret": {
+            "description": "Whether its value is a secret.",
+            "type": "boolean",
+            "default": false
+          },
+          "range": {
+            "description": "Its number.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "selectionStart": {
+            "description": "Where the part of its text begins that is selected.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "selectionLength": {
+            "description": "The length of this part.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "position": {
+            "description": "Its index in a list.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "positionCount": {
+            "description": "The number of items in this list.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "itemCount": {
+            "description": "The number of its items.",
+            "type": ["integer", "null"],
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": null
+          },
+          "help": {
+            "description": "Its help.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "error": {
+            "description": "What is wrong with its value.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "labeledBy": {
+            "description": "The node of its label.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "states",
+          "toggle",
+          "isVisible",
+          "isSecret",
+          "range",
+          "selectionStart",
+          "selectionLength",
+          "position",
+          "positionCount",
+          "itemCount",
+          "help",
+          "error",
+          "labeledBy"
+        ]
+      },
+      "PickRequest": {
+        "description": "Asks what is at some places.",
+        "type": "object",
+        "properties": {
+          "places": {
+            "description": "The places in the window, at most MaxPlaces.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            }
+          },
+          "window": {
+            "description": "The window, or null for the only one.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isVisual": {
+            "description": "Whether to get the innermost visual, also a panel, and not only what a person perceives.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "PickResult": {
+        "description": "What is at some places.",
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "description": "The topmost node at each place, or null outside of the window.",
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NodeInfo"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "nodes"
+        ]
+      },
+      "Place": {
+        "description": "A place in a window, in its units.",
+        "type": "object",
+        "properties": {
+          "x": {
+            "description": "The distance from the left side.",
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "description": "The distance from the top.",
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "ProbeRequest": {
+        "description": "Asks about one visual: a node, what is at a place, or the one with the keyboard.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The node. With a place, or for the keyboard, it only says which window is meant, and is not needed for the only one.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "place": {
+            "description": "The place in the window, or null.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "isFocused": {
+            "description": "Whether the one with the keyboard is meant. It is without a node and a place, too.",
+            "type": "boolean",
+            "default": false
+          },
+          "hasLocator": {
+            "description": "Whether the answer has the Locator.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProbeResult": {
+        "description": "What only the running visual knows.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "Its node, or null when there is none.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isShown": {
+            "description": "Whether neither it nor something around it is hidden.",
+            "type": "boolean",
+            "default": false
+          },
+          "isEnabled": {
+            "description": "Whether neither it nor something around it is disabled.",
+            "type": "boolean",
+            "default": false
+          },
+          "hasPointer": {
+            "description": "Whether the pointer is over it or something in it.",
+            "type": "boolean",
+            "default": false
+          },
+          "pointerTarget": {
+            "description": "The innermost node under the pointer in its window, or null.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "windowState": {
+            "description": "The state of its window, names of WindowState.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "locator": {
+            "description": "How a test finds it.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeLocator"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "node",
+          "isShown",
+          "isEnabled",
+          "hasPointer",
+          "pointerTarget",
+          "windowState",
+          "locator"
+        ]
+      },
+      "PropertyInfo": {
+        "description": "A property.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Its type.",
+            "type": "string"
+          },
+          "canSet": {
+            "description": "Whether SetPropertyAsync can set it.",
+            "type": "boolean"
+          },
+          "canOverride": {
+            "description": "Whether SetPropertyAsync can override it. This is also so for one that follows a function.",
+            "type": "boolean"
+          },
+          "isBound": {
+            "description": "Whether it follows a state or a function.",
+            "type": "boolean"
+          },
+          "isOverridden": {
+            "description": "Whether a tool has overridden it.",
+            "type": "boolean",
+            "default": false
+          },
+          "isSecret": {
+            "description": "Whether it is a secret, so its value is not told.",
+            "type": "boolean",
+            "default": false
+          },
+          "value": {
+            "description": "Its value. A long one is cut, and ends with ….",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "error": {
+            "description": "What the function has thrown from which it gets its value.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "origin": {
+            "description": "Where its value comes from: one source in each line, with what is behind it below, two spaces further to the right.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "canSet",
+          "canOverride",
+          "isBound",
+          "isOverridden",
+          "isSecret",
+          "value",
+          "error",
+          "origin"
+        ]
+      },
+      "PropertyRequest": {
+        "description": "Asks for another value of a property.",
+        "type": "object",
+        "properties": {
+          "node": {
+            "description": "The node.",
+            "type": "string"
+          },
+          "property": {
+            "description": "The name of the property.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value as text, as Value shows it.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "change": {
+            "description": "How to change it, a name in PropertyChange.",
+            "type": "string",
+            "default": "Set"
+          }
+        },
+        "required": [
+          "node",
+          "property"
+        ],
+        "additionalProperties": false
+      },
+      "TreeQuery": {
+        "description": "Asks for a page of a tree.",
+        "type": "object",
+        "properties": {
+          "root": {
+            "description": "The node at which it starts, or null for all windows.",
+            "type": ["string", "null"],
+            "default": null
+          },
+          "isVisual": {
+            "description": "Whether it has each visual, also each panel, and not only what a person perceives.",
+            "type": "boolean",
+            "default": false
+          },
+          "snapshot": {
+            "description": "The snapshot of the page before, or 0 to look now.",
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "skip": {
+            "description": "The number of nodes in the pages before.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          },
+          "maxNodes": {
+            "description": "The largest number of nodes of the snapshot, or 0 for the default. With a filter it is the largest number that is searched.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
+          },
+          "filter": {
+            "description": "Which nodes to get, or null for all. It searches the whole texts, and not only what the answer has of them.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "hasSemantics": {
+            "description": "Whether each node has its Semantics instead of its line, and the first page the windows. This is for programs: the texts are only cut when a message could not hold them.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaitQuery": {
+        "description": "Asks to wait.",
+        "type": "object",
+        "properties": {
+          "filter": {
+            "description": "The node, or null to wait until the application is at rest.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "isGone": {
+            "description": "Whether to wait until no node matches.",
+            "type": "boolean",
+            "default": false
+          },
+          "seconds": {
+            "description": "How long at most, up to MaxSeconds.",
+            "type": "number",
+            "format": "double",
+            "default": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaitResult": {
+        "description": "What came of waiting.",
+        "type": "object",
+        "properties": {
+          "isMet": {
+            "description": "Whether it has happened. Otherwise the time was over.",
+            "type": "boolean"
+          },
+          "scene": {
+            "description": "The newest scene, as in NodePage.",
+            "type": "string"
+          },
+          "node": {
+            "description": "The first node that matches.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "isMet",
+          "scene",
+          "node"
+        ]
+      },
+      "WindowInfo": {
+        "description": "A window.",
+        "type": "object",
+        "properties": {
+          "window": {
+            "description": "Its node.",
+            "type": "string"
+          },
+          "scene": {
+            "description": "The number of its newest scene.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "width": {
+            "description": "Its width, in its units.",
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "description": "Its height.",
+            "type": "number",
+            "format": "double"
+          },
+          "scale": {
+            "description": "The pixels in one unit.",
+            "type": "number",
+            "format": "double"
+          },
+          "isActive": {
+            "description": "Whether it gets the keys.",
+            "type": "boolean"
+          },
+          "focus": {
+            "description": "The node with the keyboard, or null.",
+            "type": ["string", "null"],
+            "default": null
+          }
+        },
+        "required": [
+          "window",
+          "scene",
+          "width",
+          "height",
+          "scale",
+          "isActive",
+          "focus"
+        ]
+      }
+    }
+  }
+}
