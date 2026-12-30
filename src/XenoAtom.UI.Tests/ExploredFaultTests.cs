@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
@@ -12,6 +13,21 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class ExploredFaultTests
 {
+    [TestMethod]
+    public void ALongTextThatGetsTheKeyboardFromCode_ShowsItsCaret()
+    {
+        var field = new TextBox { Name = "Host", Width = 100 };
+        using var app = TestApplication.Show(new VStack(new Button("Go"), field));
+        app.Find(Role.TextBox).Fill(new string('w', 200));
+        field.Focus();
+        app.Turn();
+        var left = field.View.Bind.Shown.Peek().Left;
+        Assert.IsLessThan(-100, left);
+
+        app.Run(field.View.InvalidateArrange);
+        Assert.AreEqual(left, field.View.Bind.Shown.Peek().Left);
+    }
+
     [TestMethod]
     public void AScrollViewerWithoutAnyRoom_IsNoStopForTab()
     {

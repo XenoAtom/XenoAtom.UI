@@ -55,6 +55,21 @@ public sealed partial class TestingMeasureTests
     }
 
     [TestMethod]
+    public void WhatTheWindowThreadDoesBeforeTheTurn_Counts()
+    {
+        using var app = new TestApplication(static () => new Window("Test"), new TestOptions { Threads = TestThreads.Two });
+        var allocated = app.AllocationsByThread(() =>
+        {
+            app.Platform.Do(static () => Allocate(4096));
+
+            // It has done it and rests again before the test goes on.
+            Assert.IsTrue(app.Platform.CanLook(TimeSpan.FromSeconds(30)));
+        });
+        Assert.IsGreaterThanOrEqualTo(4096, allocated.WindowThread);
+        Assert.AreEqual(0, app.AllocationsByThread(static () => { }).Total);
+    }
+
+    [TestMethod]
     [DataRow(2, 0)]
     [DataRow(2, 1)]
     [DataRow(5, 0)]

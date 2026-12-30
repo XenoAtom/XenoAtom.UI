@@ -5,6 +5,8 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Layout;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -60,6 +62,17 @@ public sealed class TestingGuideTests
     }
 
     [TestMethod]
+    public void WhatIsOnlyDrawn_CanWaitInVainToo()
+    {
+        using var app = new TestApplication(static () =>
+        {
+            var state = new AsyncState<string>(static _ => new TaskCompletionSource<string>().Task);
+            return new Window("Test") { Content = new Drawn(() => state.Value.TryGetValue(out _)) };
+        });
+        Assert.Contains("These still load:\n  AsyncState<String>.Value", Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(static () => false, TimeSpan.Zero)).Message);
+    }
+
+    [TestMethod]
     public void AnAppThatWaitsInVain_SaysForWhat()
     {
         var answer = new TaskCompletionSource<string>();
@@ -67,10 +80,12 @@ public sealed class TestingGuideTests
         {
             var host = new AsyncState<string>(_ => answer.Task);
             var line = new Computed<string>(() => host.Value.TryGetValue(out var name) ? name : "Loading…");
-            return new Window("Test") { Content = new TextBlock(() => line.Value) { Name = "Host" } };
+            var isThere = new Computed<bool>(() => host.Value.TryGetValue(out _));
+            return new Window("Test") { Content = new VStack(new TextBlock(() => line.Value) { Name = "Host" }, new TextBlock(() => isThere.Value ? "yes" : "no") { Name = "IsThere" }) };
         });
         var failure = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => app.Exists(Role.Text, "melody"), TimeSpan.Zero));
         Assert.Contains("These still load:\n  AsyncState<String>.Value, read by TextBlock \"Host\"", failure.Message);
+        Assert.Contains("read by TextBlock \"IsThere\"", failure.Message);
         answer.SetResult("melody");
         app.Turn();
         failure = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => false, TimeSpan.Zero));
@@ -106,5 +121,12 @@ public sealed class TestingGuideTests
             get => _host.Value;
             set => _host.Value = value;
         }
+    }
+
+    private sealed class Drawn(Func<bool> isThere) : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(20, 20));
+
+        protected override void OnRender(DrawContext context) => context.Fill(context.Bounds, isThere() ? ThemeColor.Accent : ThemeColor.Well);
     }
 }
