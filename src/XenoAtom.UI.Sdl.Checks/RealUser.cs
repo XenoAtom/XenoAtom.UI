@@ -4,7 +4,6 @@
 
 using System.Diagnostics;
 using System.Globalization;
-using SDL3;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Sdl.Checks;
@@ -15,7 +14,7 @@ internal abstract class RealUser(CheckRun run)
     protected CheckRun Run => run;
 
     /// <summary>Gets the user for the window system that SDL has chosen.</summary>
-    public static RealUser Create(CheckRun run) => SDL.GetCurrentVideoDriver() switch
+    public static RealUser Create(CheckRun run) => run.Platform.Driver switch
     {
         "x11" => new X11User(run),
         "cocoa" => new MacUser(run),
@@ -57,6 +56,9 @@ internal abstract class RealUser(CheckRun run)
     {
         Move(window, position);
         Press(PointerButton.Left);
+
+        // As long as a person holds it. On X11 with a window manager that looks at each click first, SDL gets a click twice when it ends within 2 ms.
+        Thread.Sleep(50);
         Release(PointerButton.Left);
     }
 
@@ -78,6 +80,9 @@ internal abstract class RealUser(CheckRun run)
     public virtual void SetScale(double scale) => throw new CheckSkippedException("No program changes the scale of this desktop.");
 
     protected nint GetHandle(Window window) => run.Platform.Get(window).Inner.NativeWindow;
+
+    /// <summary>Runs something on the window thread, and waits for it. SDL and the system want most calls there.</summary>
+    protected T Ask<T>(Func<T> action) => run.Platform.Do(action).GetAwaiter().GetResult();
 
     /// <summary>Runs a program and gets what it writes.</summary>
     protected static byte[] Execute(string program, params string[] arguments)
@@ -122,6 +127,6 @@ internal abstract class RealUser(CheckRun run)
 
         public override Bitmap? TakePicture(Window window) => null;
 
-        private static CheckSkippedException Skip() => new($"No program can play the user with {SDL.GetCurrentVideoDriver()}.");
+        private CheckSkippedException Skip() => new($"No program can play the user with {Run.Platform.Driver}.");
     }
 }

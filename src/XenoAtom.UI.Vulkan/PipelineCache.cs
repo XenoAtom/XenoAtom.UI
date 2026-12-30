@@ -13,6 +13,7 @@ namespace XenoAtom.UI.Vulkan;
 /// There is one file for each application, and nobody has to remove an old one: after another version of the driver or another GPU it is written again. What
 /// an older version of the application has compiled stays in it, so it starts anew when it is too large.
 /// </remarks>
+/// <param name="path">The full path of the file.</param>
 internal sealed class PipelineCache(string path)
 {
     // A small application has 8 MB.
@@ -38,24 +39,27 @@ internal sealed class PipelineCache(string path)
     /// <summary>
     /// Looks at what a new device has taken. It takes nothing of a file that is damaged or was made by another driver, and then the file has to be written again.
     /// </summary>
-    public void OnCreated(GraphicsDevice device) => _size = device.GetPipelineCacheData().Length;
+    public void OnCreated(GraphicsDevice device) => OnCreated(device.GetPipelineCacheData().Length);
+
+    internal void OnCreated(int size) => _size = size;
 
     /// <summary>Writes the file when the device has compiled something new.</summary>
     public void Save(GraphicsDevice device)
     {
-        byte[] data;
         try
         {
-            data = device.GetPipelineCacheData();
+            Save(device.GetPipelineCacheData());
         }
         catch (GraphicsException)
         {
             // The device is lost. The next run compiles again.
-            return;
         }
+    }
 
-        // The same pipelines do not always have exactly the same size.
-        if (data.Length - _size <= _size / 100)
+    internal void Save(byte[] data)
+    {
+        // The data of the same pipelines is as long as before.
+        if (data.Length <= _size)
         {
             return;
         }
@@ -64,7 +68,7 @@ internal sealed class PipelineCache(string path)
         var temporary = $"{path}.{Environment.ProcessId}.tmp";
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(temporary, data);
             File.Move(temporary, path, overwrite: true);
             _size = data.Length;
