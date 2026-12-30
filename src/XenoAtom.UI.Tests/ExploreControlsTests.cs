@@ -116,7 +116,7 @@ public sealed class ExploreControlsTests
                 return Task.FromResult<string?>(null);
             },
         }.OnChosen(_ => count.Value++);
-        var article = new VStack(
+        var article = new TextSelectionArea(new VStack(
             new Paragraph("Title") { Kind = TextKind.Heading },
             new Paragraph().Runs(() =>
             [
@@ -126,8 +126,9 @@ public sealed class ExploreControlsTests
                 .. count.Value % 4 == 1 ? new TextRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
             ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
             new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
+            new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 1, new TextBlock(() => $"Cell {count.Value}")).Cell(0, 0, new TextBlock("Row")),
             new TextBlock("Alone") { IsSelectable = true },
-            new Paragraph("Alone too").IsSelectable(true));
+            new Paragraph("Alone too").IsSelectable(true)));
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),

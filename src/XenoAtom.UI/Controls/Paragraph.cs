@@ -20,7 +20,7 @@ namespace XenoAtom.UI.Controls;
 /// Tab goes from link to link. A link opens as a <see cref="Controls.Link"/> does: only <c>http</c>, <c>https</c> and <c>mailto</c>, and <see cref="LinkOpened"/> asks the app first. A text with
 /// one look is a <see cref="TextBlock"/>.
 /// </remarks>
-public sealed partial class Paragraph : Control, ISelectableText
+public sealed partial class Paragraph : Control, ISelectableText, ITextRegion
 {
     private TextLineCache _lines;
     private RunText? _text;
@@ -90,7 +90,8 @@ public sealed partial class Paragraph : Control, ISelectableText
     }
 
     /// <summary>Gets what the user has selected, or <see langword="null"/> when nobody can select or has done so.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
+    /// <remarks>An area looks here whether the text selects alone, and then selects in it.</remarks>
+    [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
     internal partial SelectedText? Selection { get; set; }
 
     /// <inheritdoc/>
@@ -112,6 +113,27 @@ public sealed partial class Paragraph : Control, ISelectableText
 
     /// <inheritdoc/>
     internal override bool UsesDrag => IsSelectable;
+
+    /// <inheritdoc/>
+    internal override TextSelector? TextSelector => Selection?.Own;
+
+    /// <inheritdoc/>
+    Visual ISelectableText.Host => this;
+
+    /// <inheritdoc/>
+    RectF64 ISelectableText.Place => RectF64.FromSize(0, 0, Bind.Size.Peek().Width, Bind.Size.Peek().Height);
+
+    /// <inheritdoc/>
+    void ITextRegion.AddTexts(TextOrder order)
+    {
+        if (Shown is not null)
+        {
+            order.Add(this);
+        }
+    }
+
+    /// <inheritdoc/>
+    bool ITextRegion.TakesPointerOf(Visual visual) => true;
 
     /// <inheritdoc/>
     protected internal override bool IsFocusable => Selection?.Own is not null;

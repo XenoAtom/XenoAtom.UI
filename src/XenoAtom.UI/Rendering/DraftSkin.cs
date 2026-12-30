@@ -70,6 +70,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<ParagraphLink> GetParagraphLink(ParagraphLink link) => DraftParagraphLink.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area) => DraftTextSelectionArea.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => DraftTreeRow.Default;
 
     /// <inheritdoc/>

@@ -21,7 +21,7 @@ namespace XenoAtom.UI.Controls;
 /// Such a text is made again when a value in it changes. A text that changes for the second time gets memory that it uses again and again, so a live value
 /// allocates nothing.
 /// </remarks>
-public sealed partial class TextBlock : Visual, ISelectableText
+public sealed partial class TextBlock : Visual, ISelectableText, ITextRegion
 {
     private TextLineCache _lines;
 
@@ -90,6 +90,27 @@ public sealed partial class TextBlock : Visual, ISelectableText
     /// <inheritdoc/>
     internal override bool UsesDrag => IsSelectable;
 
+    /// <inheritdoc/>
+    internal override TextSelector? TextSelector => Selection?.Own;
+
+    /// <inheritdoc/>
+    Visual ISelectableText.Host => this;
+
+    /// <inheritdoc/>
+    RectF64 ISelectableText.Place => RectF64.FromSize(0, 0, Bind.Size.Peek().Width, Bind.Size.Peek().Height);
+
+    /// <inheritdoc/>
+    void ITextRegion.AddTexts(TextOrder order)
+    {
+        if (Shown is not null)
+        {
+            order.Add(this);
+        }
+    }
+
+    /// <inheritdoc/>
+    bool ITextRegion.TakesPointerOf(Visual visual) => true;
+
     /// <summary>
     /// Gets or sets whether the user can select the text with the pointer, and copy it with the keys of the system or a menu. The keyboard does not stop at such a text.
     /// </summary>
@@ -107,7 +128,8 @@ public sealed partial class TextBlock : Visual, ISelectableText
     public bool IsTrimmed => Shown is { IsTrimmed: true };
 
     /// <summary>Gets what the user has selected, or <see langword="null"/> when nobody can select or has done so.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
+    /// <remarks>An area looks here whether the text selects alone, and then selects in it.</remarks>
+    [Bindable(Kind = PropertyKind.Picture, IsCorrected = true)]
     internal partial SelectedText? Selection { get; set; }
 
     /// <inheritdoc/>

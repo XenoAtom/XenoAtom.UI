@@ -19,6 +19,9 @@ internal sealed class SelectedText(ISelectableText text, TextSelector selector)
     /// <summary>Gets or sets who has selected here.</summary>
     public TextSelector Selector { get; set; } = selector;
 
+    /// <summary>Gets or sets when the <see cref="Selector"/> has selected here, as the number of its last look at all texts.</summary>
+    public int MarkNumber { get; set; } = -1;
+
     /// <summary>Gets or sets what is selected. A function that reads it runs again when it changes.</summary>
     public TextRange Range
     {

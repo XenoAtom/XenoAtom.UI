@@ -140,6 +140,14 @@ public partial class Visual
     /// <summary>Gets whether the user does something else in this visual with a button held, such as selecting text. Then a drag of the application does not begin there.</summary>
     internal virtual bool UsesDrag => IsTextTarget || TouchDrag != DragDirections.None;
 
+    /// <summary>Gets what selects in the texts of this visual, or <see langword="null"/> when nobody can.</summary>
+    internal virtual Controls.TextSelector? TextSelector => null;
+
+    /// <summary>Finds the picture of the pointer for a place in this visual when nobody has set <see cref="Cursor"/> there.</summary>
+    /// <param name="hovered">What is under the pointer, or who has it while a button is down.</param>
+    /// <param name="position">The place of the pointer in the window.</param>
+    internal virtual CursorShape? FindCursor(Visual hovered, PointF64 position) => null;
+
     /// <summary>Gives the keyboard to this visual.</summary>
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>
     public bool Focus()

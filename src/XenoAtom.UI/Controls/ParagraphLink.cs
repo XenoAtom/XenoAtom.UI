@@ -101,6 +101,26 @@ public sealed partial class ParagraphLink : Pressable, IOpenedLink
     }
 
     /// <inheritdoc/>
+    /// <remarks>A click opens the link. When the pointer moves on with it, the user wants to select, and then the link does nothing.</remarks>
+    protected internal override void OnPointerMoved(ref PointerEvent e)
+    {
+        base.OnPointerMoved(ref e);
+        if (!e.IsHandled || !e.IsDragging)
+        {
+            return;
+        }
+
+        for (Visual? visual = Paragraph; visual is not null; visual = visual.PlaceParent)
+        {
+            if (visual.TextSelector is { } selector)
+            {
+                selector.TakeOver(ref e, Paragraph);
+                return;
+            }
+        }
+    }
+
+    /// <inheritdoc/>
     protected override void OnPress()
     {
         _opened++;

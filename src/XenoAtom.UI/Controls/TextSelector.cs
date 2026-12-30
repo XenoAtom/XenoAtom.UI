@@ -6,12 +6,18 @@ using System.Globalization;
 using System.Text;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Selects in the texts of a visual, with the pointer and with keys. It has the commands and the menu for it. Only what can be selected has one.</summary>
-internal sealed class TextSelector(Visual owner)
+/// <summary>Selects in the texts of a region, with the pointer and with keys. It has the commands and the menu for it. Only what can be selected has one.</summary>
+/// <remarks>
+/// Both ends of a selection are places in a text. So they stay when texts between them come and go, and when their texts move or change.
+/// </remarks>
+/// <param name="owner">The visual that gets the pointer and the keyboard for it.</param>
+/// <param name="region">Has the texts. One text is a region of its own.</param>
+internal sealed class TextSelector(Visual owner, ITextRegion region)
 {
     // How often the content moves while the pointer pulls a selection beyond the view.
     private static readonly TimeSpan s_pullInterval = TimeSpan.FromMilliseconds(30);
@@ -20,8 +26,15 @@ internal sealed class TextSelector(Visual owner)
 
     private readonly State<bool> _hasSelection = new(false);
 
-    // The texts in their order, as they were the last time that somebody has asked. In an area they come and go.
-    private readonly List<ISelectableText> _texts = [];
+    // The texts as they were the last time that somebody has asked. In an area they come and go.
+    private readonly TextOrder _texts = new();
+
+    // Those that show a part of the selection.
+    private readonly List<SelectedText> _marked = [];
+    private int _markNumber;
+
+    // Looks at the texts of an area while there is something between both ends.
+    private Watch? _watch;
 
     private TextPlace? _anchor;
     private TextPlace? _active;
@@ -56,13 +69,19 @@ internal sealed class TextSelector(Visual owner)
     /// <summary>Gets whether the keyboard is here. A copy means this selection then.</summary>
     public bool IsUsed => owner.IsFocused;
 
+    /// <summary>Gets whether the button is down that has begun a selection.</summary>
+    public bool IsDragging => _dragUnit != 0;
+
+    /// <summary>Gets whether there is something between both ends. It can be empty for a while, such as when the texts there are hidden.</summary>
+    private bool HasRange => _anchor != _active;
+
     private bool HasSelection => owner is ISelectableText { Selection: var own } ? own?.Range.Length > 0 : _hasSelection.Value;
 
     private IPlatformClipboard? Clipboard => owner.Window?.Application?.Clipboard;
 
     /// <summary>Lets the user select in one text, or not any more.</summary>
     public static void SetSelectable<T>(T text, bool value)
-        where T : Visual, ISelectableText
+        where T : Visual, ISelectableText, ITextRegion
     {
         if (value == text.Selection?.Own is not null)
         {
@@ -71,9 +90,12 @@ internal sealed class TextSelector(Visual owner)
 
         if (value)
         {
-            var selector = new TextSelector(text);
+            var selector = new TextSelector(text, text);
             (text.Selection ??= new SelectedText(text, selector)).Own = selector;
             selector.Listen();
+
+            // The pointer finds a text by its cursor.
+            text.Cursor = CursorShape.Text;
         }
         else if (text.Selection is { Own: { } own })
         {
@@ -88,27 +110,41 @@ internal sealed class TextSelector(Visual owner)
         }
     }
 
-    /// <summary>Gives the owner the picture of the pointer and the menu for a text.</summary>
-    public void Listen()
-    {
-        // With a cursor, the pointer finds the text.
-        owner.Cursor = CursorShape.Text;
-        owner.ContextRequested += s_openMenu;
-    }
+    /// <summary>Gives the owner the menu for a text.</summary>
+    public void Listen() => owner.ContextRequested += s_openMenu;
+
+    /// <summary>The app has said that other texts can be selected.</summary>
+    public void Refresh() => _watch?.Invalidate();
 
     public void Press(ref PointerEvent e)
     {
-        if (e.Button != PointerButton.Left)
+        if (e.Button == PointerButton.Left && region.TakesPointerOf(e.Source))
         {
-            return;
+            e.IsHandled = Begin(e.Position, e.ClickCount, e.Modifiers);
         }
+    }
 
+    /// <summary>Takes a press over from a link, when the pointer moves on with it.</summary>
+    /// <param name="e">The move.</param>
+    /// <param name="text">The text with the link.</param>
+    public void TakeOver(ref PointerEvent e, ISelectableText text)
+    {
         Collect();
-        _dragUnit = Math.Clamp(e.ClickCount, 1, 3);
-        if (Find(e.Position) is not { } unit)
+        if (_texts.IndexOf(text) >= 0 && Begin(e.PressPosition, 1, e.Modifiers))
+        {
+            owner.Window!.Capture(owner);
+            Move(ref e);
+        }
+    }
+
+    private bool Begin(PointF64 position, int clickCount, KeyModifiers modifiers)
+    {
+        Collect();
+        _dragUnit = Math.Clamp(clickCount, 1, 3);
+        if (Find(position) is not { } unit)
         {
             _dragUnit = 0;
-            return;
+            return false;
         }
 
         if (!owner.IsFocused)
@@ -117,14 +153,14 @@ internal sealed class TextSelector(Visual owner)
             owner.Window!.SetFocus(owner);
         }
 
-        if (_dragUnit == 1 && (e.Modifiers & KeyModifiers.Shift) != 0 && GetKnown(_anchor) is var (text, index))
+        if (_dragUnit == 1 && (modifiers & KeyModifiers.Shift) != 0 && GetKnown(_anchor) is var (text, index))
         {
             unit = new TextUnit(text, new TextRange(index, index));
         }
 
-        (_dragStart, _pointer) = (unit, e.Position);
+        (_dragStart, _pointer) = (unit, position);
         Drag();
-        e.IsHandled = true;
+        return true;
     }
 
     public void Move(ref PointerEvent e)
@@ -164,7 +200,7 @@ internal sealed class TextSelector(Visual owner)
 
     public void Cancel()
     {
-        _dragUnit = 0;
+        (_dragUnit, _dragStart) = (0, default);
         _pull?.Stop();
     }
 
@@ -200,7 +236,7 @@ internal sealed class TextSelector(Visual owner)
         _active = active = FindTarget(active, move, ref column);
         _column = column;
         Apply();
-        owner.Window!.ScrollLater((Visual)active.Text, null, GetCaret(active));
+        owner.Window!.ScrollLater(active.Text.Host, null, GetCaret(active).Offset(new SizeF64(active.Text.Place.Left, active.Text.Place.Top)));
     }
 
     public void GetFocus()
@@ -213,7 +249,7 @@ internal sealed class TextSelector(Visual owner)
                 IsDefault = true,
                 CanExecute = () => HasSelection && Clipboard is not null,
             };
-            _selectAll = new Command(UIStrings.English.SelectAll, SelectAll)
+            _selectAll = new Command(UIStrings.English.SelectAll, SelectAllByUser)
             {
                 Gesture = KeyGesture.Primary(Key.A),
                 IsDefault = true,
@@ -238,14 +274,10 @@ internal sealed class TextSelector(Visual owner)
     /// <summary>Selects nothing any more. The next Shift goes on from the same place.</summary>
     public void Clear()
     {
-        Collect();
-        foreach (var text in _texts)
-        {
-            Select(text, default);
-        }
-
         _active = _anchor;
-        _hasSelection.Value = false;
+        BeginMarks();
+        EndMarks();
+        _texts.Clear();
     }
 
     /// <summary>Nobody can select any more, or the owner has left its window.</summary>
@@ -254,8 +286,9 @@ internal sealed class TextSelector(Visual owner)
         _menu?.Close();
         Cancel();
         Clear();
-        _texts.Clear();
         (_anchor, _active) = (null, null);
+        _watch?.Dispose();
+        _watch = null;
         if (_copy is not null)
         {
             owner.Commands.Remove(_copy);
@@ -267,30 +300,41 @@ internal sealed class TextSelector(Visual owner)
     public void SelectAll()
     {
         Collect();
-        if (_texts is [var first, .., var last])
+        if (_texts.Count > 0)
         {
-            (_anchor, _active) = (new TextPlace(first, 0), new TextPlace(last, GetLength(last)));
+            (_anchor, _active) = (GetStart(), GetEnd());
+            Apply();
         }
-        else if (_texts is [var only])
-        {
-            (_anchor, _active) = (new TextPlace(only, 0), new TextPlace(only, GetLength(only)));
-        }
-
-        Apply();
     }
 
-    /// <summary>Gets what is selected, with one line for each text.</summary>
+    /// <summary>Gets what is selected: a tab between two texts in one row of a table, and a new line between all others. A row without letters has no line.</summary>
     public string GetText()
     {
         Collect();
-        var result = new StringBuilder();
-        var isFirst = true;
-        foreach (var text in _texts)
+        if (GetSelection() is not var (start, end))
         {
-            if (text.Selection?.Range is { Length: > 0 } range)
+            return "";
+        }
+
+        var (first, last) = (_texts.IndexOf(start.Text), _texts.IndexOf(end.Text));
+        if (first < last && start.Index > 0 && start.Index == GetLength(start.Text))
+        {
+            // It begins behind this one. An empty cell counts: the others of its row stay in their columns.
+            first++;
+        }
+
+        var result = new StringBuilder();
+        var (tabCount, hasLine) = (0, false);
+        for (var i = first; i <= last; i++)
+        {
+            (tabCount, hasLine) = i > first && _texts.IsInRow(i) ? (tabCount + 1, hasLine) : (0, false);
+            var text = _texts[i];
+            var from = ReferenceEquals(text, start.Text) ? start.Index : 0;
+            var to = ReferenceEquals(text, end.Text) ? end.Index : GetLength(text);
+            if (from < to)
             {
-                result.Append(isFirst ? "" : "\n").Append(text.Shown!.Text[range.Start..range.End]);
-                isFirst = false;
+                result.Append(hasLine || result.Length == 0 ? "" : "\n").Append('\t', tabCount).Append(text.Shown!.Text[from..to]);
+                (tabCount, hasLine) = (0, true);
             }
         }
 
@@ -306,11 +350,16 @@ internal sealed class TextSelector(Visual owner)
             return;
         }
 
-        ((ISelectableText)visual).Selection?.Own?.OpenMenu(e);
+        visual.TextSelector?.OpenMenu(e);
     }
 
     private void OpenMenu(ContextRequestedEventArgs e)
     {
+        if (e.Source is { } source && !region.TakesPointerOf(source))
+        {
+            return;
+        }
+
         e.IsHandled = true;
         GetFocus();
         _menu = new Menu(new MenuItem(_copy!), new MenuItem(_selectAll!));
@@ -330,88 +379,106 @@ internal sealed class TextSelector(Visual owner)
         }
     }
 
-    /// <summary>Finds the texts that somebody can see, in the order of the tree.</summary>
+    private void SelectAllByUser()
+    {
+        if (!owner.IsFocused && _menu is null)
+        {
+            // The keyboard is on something in the area. Without this nobody would end the selection.
+            owner.Window!.SetFocus(owner);
+        }
+
+        SelectAll();
+    }
+
+    /// <summary>Asks for the texts that are here now.</summary>
     private void Collect()
     {
         _texts.Clear();
-        if (owner is ISelectableText { Shown: not null } single)
-        {
-            _texts.Add(single);
-        }
-        else if (owner is not ISelectableText)
-        {
-            Collect(owner);
-        }
-    }
-
-    private void Collect(Visual around)
-    {
-        foreach (var visual in around.UntrackedChildren)
-        {
-            if (!visual.Bind.IsVisible.Peek())
-            {
-                continue;
-            }
-
-            if (visual is ISelectableText text)
-            {
-                if (text.Shown is not null)
-                {
-                    _texts.Add(text);
-                }
-            }
-            else if (visual is not (Pressable or TextField))
-            {
-                // The words on a button are no part of the text.
-                Collect(visual);
-            }
-        }
+        region.AddTexts(_texts);
     }
 
     private static int GetLength(ISelectableText text) => text.Shown!.Text.Length;
 
-    /// <summary>Gets a place when its text is still here.</summary>
-    private TextPlace? GetKnown(TextPlace? place) => place is { } known && _texts.Contains(known.Text) ? known with { Index = Math.Min(known.Index, GetLength(known.Text)) } : null;
+    private TextPlace GetStart() => new(_texts[0], 0);
+
+    private TextPlace GetEnd() => new(_texts[^1], GetLength(_texts[^1]));
+
+    /// <summary>Gets a place when its text is still here. In a text that is shorter now it is the end.</summary>
+    private TextPlace? GetKnown(TextPlace? place)
+        => place is { } known && _texts.IndexOf(known.Text) >= 0 ? known with { Index = known.Text.Shown!.FindCharacterStart(Math.Min(known.Index, GetLength(known.Text))) } : null;
 
     private int Compare(TextPlace first, TextPlace second)
         => ReferenceEquals(first.Text, second.Text) ? first.Index.CompareTo(second.Index) : _texts.IndexOf(first.Text).CompareTo(_texts.IndexOf(second.Text));
 
+    /// <summary>Gets both ends, the first one in the order of the texts first, or <see langword="null"/> when one of them has gone.</summary>
+    private (TextPlace Start, TextPlace End)? GetSelection()
+        => GetKnown(_anchor) is not { } anchor || GetKnown(_active) is not { } active ? null : Compare(anchor, active) > 0 ? (active, anchor) : (anchor, active);
+
     /// <summary>Tells each text what is selected in it.</summary>
     private void Apply()
     {
-        if (GetKnown(_anchor) is not { } start || GetKnown(_active) is not { } end)
+        BeginMarks();
+        if (GetSelection() is var (start, end))
+        {
+            var last = _texts.IndexOf(end.Text);
+            for (var i = _texts.IndexOf(start.Text); i <= last; i++)
+            {
+                var text = _texts[i];
+                Mark(text, new TextRange(ReferenceEquals(text, start.Text) ? start.Index : 0, i == last ? end.Index : GetLength(text)));
+            }
+        }
+        else
+        {
+            // One end has left. What is left between nothing and the other end is not what somebody has selected.
+            (_anchor, _active) = (null, null);
+        }
+
+        EndMarks();
+    }
+
+    private void BeginMarks() => _markNumber++;
+
+    private void Mark(ISelectableText text, TextRange range)
+    {
+        if (range.Length <= 0)
         {
             return;
         }
 
-        if (Compare(start, end) > 0)
+        // All that are in the list have the number of the last time.
+        var selection = text.Selection ??= new SelectedText(text, this);
+        if (!ReferenceEquals(selection.Selector, this) || selection.MarkNumber != _markNumber - 1)
         {
-            (start, end) = (end, start);
+            _marked.Add(selection);
         }
 
-        var (isIn, hasSelection) = (false, false);
-        foreach (var text in _texts)
-        {
-            var (isStart, isEnd) = (ReferenceEquals(text, start.Text), ReferenceEquals(text, end.Text));
-            isIn |= isStart;
-            var range = isIn ? new TextRange(isStart ? start.Index : 0, isEnd ? end.Index : GetLength(text)) : default;
-            Select(text, range);
-            hasSelection |= range.Length > 0;
-            isIn &= !isEnd;
-        }
-
-        _hasSelection.Value = hasSelection;
+        (selection.Selector, selection.Range, selection.MarkNumber) = (this, range, _markNumber);
     }
 
-    private void Select(ISelectableText text, TextRange range)
+    /// <summary>What was not marked again is not selected any more.</summary>
+    private void EndMarks()
     {
-        if (text.Selection is { } selection)
+        for (var i = _marked.Count - 1; i >= 0; i--)
         {
-            (selection.Selector, selection.Range) = (this, range.Length > 0 ? range : default);
+            var selection = _marked[i];
+            if (selection.MarkNumber == _markNumber && ReferenceEquals(selection.Selector, this))
+            {
+                continue;
+            }
+
+            if (ReferenceEquals(selection.Selector, this))
+            {
+                selection.Range = default;
+            }
+
+            _marked.RemoveAt(i);
         }
-        else if (range.Length > 0)
+
+        _hasSelection.Value = _marked.Count > 0;
+        if (HasRange && owner is not ISelectableText)
         {
-            text.Selection = new SelectedText(text, this) { Range = range };
+            _watch ??= new Watch(this, owner);
+            _watch.Start();
         }
     }
 
@@ -423,7 +490,7 @@ internal sealed class TextSelector(Visual owner)
             return;
         }
 
-        if (!_texts.Contains(_dragStart.Text))
+        if (_texts.IndexOf(_dragStart.Text) < 0)
         {
             _dragStart = unit;
         }
@@ -436,41 +503,21 @@ internal sealed class TextSelector(Visual owner)
     /// <summary>Finds what a press selects at a point of the window. Between two texts it is the end of the one above, or the start of the one below, whichever is nearer.</summary>
     private TextUnit? Find(PointF64 position)
     {
-        if (FindText(position) is not var (text, point))
+        var found = _texts.Find(position, out var point);
+        if (found < 0)
         {
             return null;
         }
 
+        var text = _texts[found];
         var lines = text.Shown!;
-        if (_texts.Count > 1 && (point.Y < 0 || point.Y >= ((Visual)text).Bind.Size.Peek().Height) && _dragUnit != 3)
+        if (_texts.Count > 1 && (point.Y < 0 || point.Y >= text.Place.Height) && _dragUnit != 3)
         {
             var index = point.Y < 0 ? 0 : lines.Text.Length;
             return new TextUnit(text, new TextRange(index, index));
         }
 
         return new TextUnit(text, GetUnit(lines, new PointF64(point.X - text.GetLeft(lines), point.Y)));
-    }
-
-    /// <summary>Finds the text that is nearest to a point of the window, first above and below, then to the side, and the point in it.</summary>
-    private (ISelectableText Text, PointF64 Point)? FindText(PointF64 position)
-    {
-        (ISelectableText, PointF64)? best = null;
-        var (bestAbove, bestBeside) = (double.PositiveInfinity, double.PositiveInfinity);
-        foreach (var text in _texts)
-        {
-            var visual = (Visual)text;
-            var (origin, size) = (visual.GetPositionInWindow(), visual.Bind.Size.Peek());
-            var point = new PointF64(position.X - origin.X, position.Y - origin.Y);
-            var (above, beside) = (GetDistance(point.Y, size.Height), GetDistance(point.X, size.Width));
-            if (above < bestAbove || (above == bestAbove && beside < bestBeside))
-            {
-                (best, bestAbove, bestBeside) = ((text, point), above, beside);
-            }
-        }
-
-        return best;
-
-        static double GetDistance(double place, double length) => Math.Max(0, Math.Max(-place, place - length));
     }
 
     private TextRange GetUnit(TextLines lines, PointF64 point)
@@ -496,7 +543,7 @@ internal sealed class TextSelector(Visual owner)
     /// <summary>Gets how far the pointer is above or below what scrolls the text, or 0 when it does not scroll further there.</summary>
     private double GetPull(out ScrollViewer? viewer)
     {
-        for (var visual = ((Visual)_dragStart.Text).PlaceParent; visual is not null; visual = visual.PlaceParent)
+        for (var visual = _dragStart.Text.Host.PlaceParent; visual is not null; visual = visual.PlaceParent)
         {
             if (visual is ScrollViewer found && found.PeekMaxOffset().Y is > 0 and var most)
             {
@@ -530,15 +577,15 @@ internal sealed class TextSelector(Visual owner)
     /// <summary>Finds where the keys begin when nobody has pressed a place yet: at the first text in the view.</summary>
     private TextPlace FindFirstSeen()
     {
-        foreach (var text in _texts)
+        for (var i = 0; i < _texts.Count; i++)
         {
-            if (((Visual)text).CanBeSeen())
+            if (_texts[i].Host.CanBeSeen())
             {
-                return new TextPlace(text, 0);
+                return new TextPlace(_texts[i], 0);
             }
         }
 
-        return new TextPlace(_texts[0], 0);
+        return GetStart();
     }
 
     private TextPlace FindTarget(TextPlace start, CaretMove move, ref double column)
@@ -554,9 +601,9 @@ internal sealed class TextSelector(Visual owner)
         switch (move)
         {
             case CaretMove.TextStart:
-                return new TextPlace(_texts[0], 0);
+                return GetStart();
             case CaretMove.TextEnd:
-                return new TextPlace(_texts[^1], GetLength(_texts[^1]));
+                return GetEnd();
             case CaretMove.LineStart or CaretMove.LineEnd:
                 ref readonly var line = ref lines.Lines[lines.GetLineIndex(start.Index)];
                 return start with { Index = lines.GetWholeIndex(move == CaretMove.LineStart ? line.Range.Start : line.ContentEnd) };
@@ -582,45 +629,37 @@ internal sealed class TextSelector(Visual owner)
     private TextPlace FindLine(TextPlace start, CaretMove move, ref double column)
     {
         var lines = start.Text.Shown!;
-        var (isUp, visual) = (move is CaretMove.Up or CaretMove.PageUp, (Visual)start.Text);
-        var origin = visual.GetPositionInWindow();
+        var isUp = move is CaretMove.Up or CaretMove.PageUp;
+        var origin = TextOrder.GetBounds(start.Text);
         var caret = GetCaret(start);
         if (double.IsNaN(column))
         {
-            column = origin.X + caret.Left;
+            column = origin.Left + caret.Left;
         }
 
-        var last = isUp ? new TextPlace(_texts[0], 0) : new TextPlace(_texts[^1], GetLength(_texts[^1]));
+        var last = isUp ? GetStart() : GetEnd();
         if (move is CaretMove.PageUp or CaretMove.PageDown)
         {
             var page = Math.Max(caret.Height, GetPageHeight() - caret.Height);
-            var (text, point) = FindText(new PointF64(column, origin.Y + caret.Center.Y + (isUp ? -page : page)))!.Value;
-            var target = FindPlace(text, point);
+            var found = _texts.Find(new PointF64(column, origin.Top + caret.Center.Y + (isUp ? -page : page)), out var point);
+            var target = FindPlace(_texts[found], point);
             return Compare(target, start) * (isUp ? -1 : 1) > 0 ? target : last;
         }
 
         var index = lines.GetLineIndex(start.Index) + (isUp ? -1 : 1);
         if (index >= 0 && index < lines.Lines.Length)
         {
-            return FindPlace(start.Text, new PointF64(column - origin.X, lines.Lines[index].Bounds.Center.Y));
+            return FindPlace(start.Text, new PointF64(column - origin.Left, lines.Lines[index].Bounds.Center.Y));
         }
 
-        // The nearest text of all that are beyond this one. Cells of a row stand side by side.
-        var edge = origin.Y + (isUp ? 0 : visual.Bind.Size.Peek().Height);
-        var (best, bestWay, bestBeside) = (last, double.PositiveInfinity, double.PositiveInfinity);
-        foreach (var text in _texts)
+        if (_texts.FindBeyond(_texts.IndexOf(start.Text), column, isUp) is not (>= 0 and var next))
         {
-            var (place, size) = (((Visual)text).GetPositionInWindow(), ((Visual)text).Bind.Size.Peek());
-            var way = isUp ? edge - (place.Y + size.Height) : place.Y - edge;
-            var beside = Math.Max(0, Math.Max(place.X - column, column - (place.X + size.Width)));
-            if (way > -.5 && !ReferenceEquals(text, start.Text) && (way < bestWay || (way == bestWay && beside < bestBeside)))
-            {
-                var all = text.Shown!.Lines;
-                (best, bestWay, bestBeside) = (FindPlace(text, new PointF64(column - place.X, all[isUp ? ^1 : 0].Bounds.Center.Y)), way, beside);
-            }
+            return last;
         }
 
-        return best;
+        var text = _texts[next];
+        var all = text.Shown!.Lines;
+        return FindPlace(text, new PointF64(column - TextOrder.GetBounds(text).Left, all.Length == 0 ? 0 : all[isUp ? ^1 : 0].Bounds.Center.Y));
     }
 
     /// <summary>Finds the place in a text at a point of it. At the end of a line it stays in this line.</summary>
@@ -658,5 +697,49 @@ internal sealed class TextSelector(Visual owner)
         }
 
         return owner.Bind.Size.Peek().Height;
+    }
+
+    /// <summary>Keeps the selection of an area right while its texts come, go, move and change. It looks only while there is something between both ends.</summary>
+    private sealed class Watch(TextSelector selector, Visual owner) : Run
+    {
+        private readonly Window _window = owner.Window!;
+        private bool _isLooking;
+
+        // After all texts have their lines, and before they are drawn.
+        public override int Order => Phase.Group.GetOrder(owner.Depth);
+
+        public override string ToString() => $"Selection in {owner}";
+
+        public void Start()
+        {
+            if (_isLooking)
+            {
+                return;
+            }
+
+            _isLooking = true;
+            if (IsInvalid)
+            {
+                // It has never run, so nobody tells the queue.
+                _window.Queue.Enqueue(this);
+            }
+            else
+            {
+                Invalidate();
+            }
+        }
+
+        protected override void Execute()
+        {
+            _isLooking = selector.HasRange;
+            if (_isLooking)
+            {
+                selector.Collect();
+                using var untracked = Untracked();
+                selector.Apply();
+            }
+        }
+
+        protected override void OnInvalidated(in RunInvalidation invalidation) => _window.Queue.Enqueue(this, invalidation);
     }
 }
