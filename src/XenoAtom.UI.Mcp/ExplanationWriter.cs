@@ -99,6 +99,11 @@ internal static class ExplanationWriter
         if (frames.RefreshInterval is { } interval)
         {
             Add($"The display shows one each {interval.TotalMilliseconds:0.##} ms: {frames.LateFrames ?? 0} frames were late, and a motion has missed {frames.MissedFrames ?? 0}");
+            if (frames.DisplayTime is { } display)
+            {
+                Add($"  from when the window system had a frame until the display showed it: {Write(display)}");
+            }
+
             var late = inspector.Frames.GetLateFrames(window, span);
             foreach (var frame in late.TakeLast(MaxLateFrames))
             {

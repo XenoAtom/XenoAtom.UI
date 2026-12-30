@@ -196,6 +196,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
             {
                 Radius = visual.PointerRadius,
                 Drags = drags,
+                IsShade = visual is Layer { IsModal: true },
                 IsControl = visual is { IsFocusable: true, IsFocusStop: true },
             });
         }

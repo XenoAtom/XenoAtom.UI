@@ -19,7 +19,7 @@ internal static class MainWindow
         return new Window("Looks")
         {
             Width = 560,
-            Height = 244,
+            Height = 282,
 
             // The window shows only in the seams between the plates.
             Background = ThemeColor.Chassis,

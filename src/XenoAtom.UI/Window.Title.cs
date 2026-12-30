@@ -79,9 +79,15 @@ public partial class Window
         var place = bar is null ? null : new PartFrame { Content = bar };
         if (_titlePlace is { } old)
         {
-            RemoveChild(old);
+            // Code of the app runs while the old bar leaves. The bar that it chooses then stays.
             _titlePlace = null;
+            RemoveChild(old);
             old.Content = null;
+            if (_titlePlace is not null)
+            {
+                place?.Content = null;
+                return;
+            }
         }
 
         if (place is not null)

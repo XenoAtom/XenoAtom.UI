@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Hosting;
 
@@ -41,10 +42,28 @@ public sealed class VulkanPresenter : IDisposable
     private readonly bool _ownsSize;
     private int _wrongSizes;
     private VulkanMeter.WindowMeter? _meter;
+
+    // The first frames of new images are not watched, because a wait has to end before the images can be replaced. While the user pulls the edge of a window, each frame has new ones.
+    // A window with few frames, such as most popups, needs no thread for their times either.
+    private const int MinFramesOfImages = 10;
+    private int _framesOfImages;
+
+    // A window that nobody sees can keep a frame for ever.
+    private static readonly TimeSpan s_shownPatience = TimeSpan.FromMilliseconds(200);
+    private readonly DisplayWatch _display;
+
+    // The last frames, with their number in the swapchain. That one also counts what the window system has refused.
+    private readonly (ulong PresentId, long Frame)[] _presents = new (ulong, long)[16];
     private bool _isDisposed;
 
     /// <summary>Gets what tells whether Vulkan still uses the window of a swapchain that is disposed. A test has other swapchains.</summary>
     internal Func<Swapchain, bool> IsWindowInUse { get; init; } = static swapchain => swapchain is SurfaceSwapchain { IsWindowInUse: true };
+
+    /// <summary>Gets the number of the last frame in a swapchain, when a thread can wait until the display shows it.</summary>
+    internal Func<Swapchain, ulong?> GetWaitable { get; init; } = static swapchain => swapchain is SurfaceSwapchain { CanWaitForPresent: true, LastPresentId: var id } ? id : null;
+
+    /// <summary>Waits until the display shows a frame, for a limited time.</summary>
+    internal Func<Swapchain, ulong, bool> WaitForShown { get; init; } = static (swapchain, id) => ((SurfaceSwapchain)swapchain).TryWaitForPresent(id, s_shownPatience);
 
     /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class.</summary>
     /// <param name="graphics">The GPU.</param>
@@ -64,6 +83,7 @@ public sealed class VulkanPresenter : IDisposable
         ArgumentNullException.ThrowIfNull(graphics);
         ArgumentNullException.ThrowIfNull(source);
         _graphics = graphics;
+        _display = new DisplayWatch((swapchain, id) => WaitForShown(swapchain, id));
         _ownsSize = true;
 
         // With a depth, the GPU skips what an opaque shape hides. With sRGB, transparent colors are mixed in linear light.
@@ -94,6 +114,7 @@ public sealed class VulkanPresenter : IDisposable
         ArgumentNullException.ThrowIfNull(graphics);
         ArgumentNullException.ThrowIfNull(createSwapchain);
         _graphics = graphics;
+        _display = new DisplayWatch((swapchain, id) => WaitForShown(swapchain, id));
         _createSwapchain = createSwapchain;
         graphics.Add(this);
     }
@@ -115,6 +136,45 @@ public sealed class VulkanPresenter : IDisposable
 
     /// <summary>Gets how many frames the window system has got. One that is the same as the last one is not given to it.</summary>
     public long FrameCount { get; private set; }
+
+    /// <summary>
+    /// Gets how long the driver took for the last frame that the window system got, without the time for drawing it. Some drivers wait for an image also when they should not:
+    /// KosmicKrisp while it gives one, and MoltenVK while it takes the commands.
+    /// </summary>
+    public TimeSpan LastWait { get; private set; }
+
+    /// <summary>Reads when the display has shown a frame, without waiting. Each frame comes once, in their order, and not each one comes.</summary>
+    /// <param name="frame">The number of the frame: <see cref="FrameCount"/> directly after it was presented.</param>
+    /// <param name="timestamp">When it was shown, on the clock of <see cref="Stopwatch"/>. It can be a little late.</param>
+    /// <returns>Whether there was one. With a driver that does not tell it, there is never one.</returns>
+    /// <exception cref="ObjectDisposedException">This object is disposed.</exception>
+    public bool TryReadShown(out long frame, out long timestamp)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_display.TryRead(out frame, out timestamp))
+        {
+            return true;
+        }
+
+        if (_swapchain is not SurfaceSwapchain { CanWaitForPresent: false, TimingStage: not PresentStage.None } swapchain)
+        {
+            return false;
+        }
+
+        Span<PresentTiming> timings = stackalloc PresentTiming[1];
+        while (swapchain.ReadPresentTimings(timings) != 0)
+        {
+            var id = timings[0].PresentId;
+            var present = _presents[id % (ulong)_presents.Length];
+            if (present.Frame != 0 && present.PresentId == id)
+            {
+                (frame, timestamp) = (present.Frame, timings[0].Timestamp);
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Gets whether what is behind the window is seen through a transparent part of a frame, or <see langword="null"/> before the first frame. A driver can
@@ -185,7 +245,9 @@ public sealed class VulkanPresenter : IDisposable
             return PresentResult.Shown;
         }
 
+        var acquireStart = Stopwatch.GetTimestamp();
         var acquired = swapchain.Acquire(Patience);
+        var wait = Stopwatch.GetElapsedTime(acquireStart);
         if (acquired == SwapchainStatus.Timeout)
         {
             return PresentResult.Later;
@@ -205,13 +267,16 @@ public sealed class VulkanPresenter : IDisposable
             // The renderer has to draw what the history has compared, also when another thread gives an image slot something else meanwhile.
             var result = renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge), History = _history });
             _commands.End();
+            var start = Stopwatch.GetTimestamp();
             _graphics.Device.Submit(_commands, swapchain);
             _meter?.End(renderer, changes, frame.FrameId);
             status = swapchain.Present();
+            LastWait = wait + Stopwatch.GetElapsedTime(start);
             if (status is SwapchainStatus.Success or SwapchainStatus.Suboptimal)
             {
                 _history.EndFrame(result);
                 FrameCount++;
+                Watch(swapchain);
             }
         }
 
@@ -246,6 +311,31 @@ public sealed class VulkanPresenter : IDisposable
         return PresentResult.Again;
     }
 
+    /// <summary>Notes the number of the last frame in the swapchain, and lets the thread for the display note when it is shown.</summary>
+    private void Watch(Swapchain swapchain)
+    {
+        if (swapchain is SurfaceSwapchain { LastPresentId: var last })
+        {
+            _presents[last % (ulong)_presents.Length] = (last, FrameCount);
+        }
+
+        if (_framesOfImages < MinFramesOfImages)
+        {
+            _framesOfImages++;
+        }
+        else if (GetWaitable(swapchain) is { } id)
+        {
+            _display.Add(swapchain, id, FrameCount);
+        }
+    }
+
+    /// <summary>Forgets the frames that the display has not shown yet, because their images go.</summary>
+    private void ForgetImages()
+    {
+        _framesOfImages = 0;
+        _display.Forget();
+    }
+
     /// <summary>Makes the next frame a complete one, because the window has lost its pixels.</summary>
     public void Invalidate() => _history.Invalidate();
 
@@ -261,6 +351,7 @@ public sealed class VulkanPresenter : IDisposable
             _isDisposed = true;
             _meter?.IsOn = false;
             _graphics.Remove(this);
+            _display.Dispose();
             ReleaseWindow();
         }
     }
@@ -281,6 +372,10 @@ public sealed class VulkanPresenter : IDisposable
     {
         var (swapchain, commands) = (_swapchain, _commands);
         (_swapchain, _commands, _size, _isSuboptimal) = (null, null, default, false);
+        ForgetImages();
+
+        // Another swapchain begins to count anew.
+        Array.Clear(_presents);
         _history.Invalidate();
         try
         {
@@ -309,6 +404,7 @@ public sealed class VulkanPresenter : IDisposable
         else if (size != _size || swapchain.State == SwapchainState.NeedsResize)
         {
             // The new images are empty, also when they have the same size.
+            ForgetImages();
             swapchain.Resize(width, height);
             _history.Invalidate();
         }

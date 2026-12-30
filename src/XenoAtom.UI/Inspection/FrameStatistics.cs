@@ -50,6 +50,12 @@ public readonly record struct FrameStatistics
     /// </summary>
     public TimeDistribution NewestInputTime { get; init; }
 
+    /// <summary>
+    /// Gets the time from when the window system had a frame until the display showed it, or <see langword="null"/> when the window system does not tell it. A compositor needs a part of it,
+    /// and frames that wait for each other make it longer.
+    /// </summary>
+    public TimeDistribution? DisplayTime { get; init; }
+
     /// <summary>Gets the way of the newest input to its picture, or <see langword="null"/> when there was none.</summary>
     public InputTiming? LastInput { get; init; }
 

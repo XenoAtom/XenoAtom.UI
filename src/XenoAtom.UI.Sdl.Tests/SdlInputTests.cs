@@ -100,7 +100,7 @@ public sealed class SdlInputTests
     public void PressOnTheTitle_EndsAtOnce()
     {
         using var window = new RecordedWindow();
-        ((SdlWindow)window.Window).PressTitle(30, 10);
+        ((SdlWindow)window.Window).PressTitle(TimeSpan.FromSeconds(1), 30, 10);
         var inputs = window.Take();
         Assert.HasCount(2, inputs);
         Assert.AreEqual((InputEventKind.PointerPressed, PointerButton.Left, new PointF64(30, 10)), (inputs[0].Kind, inputs[0].Button, inputs[0].Position));

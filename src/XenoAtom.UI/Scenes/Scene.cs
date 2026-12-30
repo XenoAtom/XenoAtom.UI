@@ -360,6 +360,12 @@ internal sealed class Scene
         Draw(recorder, 0, _nodes.Count, GetWindowPlace(), ref group);
     }
 
+    /// <summary>Gets or sets whether another window has to close first. Then the system does nothing with the title.</summary>
+    public bool IsBlocked { get; set; }
+
+    /// <summary>Gets or sets whether the application needs a press on the title itself, see <see cref="PlatformFeatures.SilentTitle"/>.</summary>
+    public bool TakesTitle { get; set; }
+
     /// <summary>
     /// Finds the parts of a title bar in the frame that <see cref="ResolveFrame"/> has made last, the upper ones later. What takes the pointer above such
     /// a part is a part too: a button in the title does not move the window.
@@ -367,12 +373,17 @@ internal sealed class Scene
     public void GetParts(ref UnsafeList<WindowPartArea> parts)
     {
         parts.Clear();
+        if (IsBlocked)
+        {
+            return;
+        }
+
         var places = _places.AsSpan();
         foreach (ref readonly var node in _nodes.AsSpan())
         {
             foreach (ref readonly var area in node.Segment.Areas.AsSpan())
             {
-                if (area.Part is not { } part || (part == WindowPart.Content && parts.Count == 0))
+                if (area.Part is not { } part || (part == WindowPart.Content && parts.Count == 0) || (part == WindowPart.Title && TakesTitle))
                 {
                     continue;
                 }
@@ -479,7 +490,7 @@ internal sealed class Scene
                     }
 
                     hit = GetHit(area);
-                    if (area.Part is null)
+                    if (area.IsShade)
                     {
                         (over, overHit) = (area.Visual, hit);
                         continue;
