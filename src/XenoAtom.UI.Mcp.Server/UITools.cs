@@ -87,9 +87,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "kind"),
         Create(
             "ui_look",
-            "Shows an app in another look, to see whether it holds: dark, light or high contrast, another accent, larger text, another density, right to left, reduced motion. Without a change it tells the look now, with the size of each window and what has a theme of its own. Take a picture after each change, and reset at the end.",
+            "Shows an app in another look, to see whether it holds: dark, light or high contrast, another accent, larger text, another density, right to left, reduced motion, a small or a large window. Without a change it tells the look now, with the size of each window and what has a theme of its own. Take a picture after each change, and reset at the end.",
             isReadOnly: false,
-            $$"""{ {{App}}, "node": { "type": "string", "description": "Changes only this node and what is in it, by its number or its id such as #save. Leave it out for the whole app." }, "theme": { "type": "string", "enum": ["Nocturne", "Aubade", "Marcato"], "description": "Nocturne is dark, Aubade is light, Marcato has a high contrast." }, "accent": { "type": "string", "description": "A color such as #2F6FED. The theme makes one with enough contrast from it." }, "density": { "type": "string", "enum": ["Compact", "Regular", "Touch"] }, "text_scale": { "type": "number", "description": "The size of all texts, from 0.5 to 3. 1 is the usual one." }, "tempo": { "type": "number", "description": "The beats of motion in a minute. 120 is the usual one, and less is slower." }, "direction": { "type": "string", "enum": ["LeftToRight", "RightToLeft"] }, "reduced_motion": { "type": "boolean" }, "reset": { "type": "boolean", "description": "Gives back what was there before all changes of this tool. Other arguments count after that." } }"""),
+            $$"""{ {{App}}, "node": { "type": "string", "description": "Changes only this node and what is in it, by its number or its id such as #save. Leave it out for the whole app." }, "theme": { "type": "string", "enum": ["Nocturne", "Aubade", "Marcato"], "description": "Nocturne is dark, Aubade is light, Marcato has a high contrast." }, "accent": { "type": "string", "description": "A color such as #2F6FED. The theme makes one with enough contrast from it." }, "density": { "type": "string", "enum": ["Compact", "Regular", "Touch"] }, "text_scale": { "type": "number", "description": "The size of all texts, from 0.5 to 3. 1 is the usual one." }, "tempo": { "type": "number", "description": "The beats of motion in a minute. 120 is the usual one, and less is slower." }, "direction": { "type": "string", "enum": ["LeftToRight", "RightToLeft"] }, "reduced_motion": { "type": "boolean" }, "width": { "type": "number", "description": "The width of the window in its units. The window is the one with the node, or the only one. The system can refuse a size, so read in the answer which one it has." }, "height": { "type": "number", "description": "The height of the window." }, "reset": { "type": "boolean", "description": "Gives back what was there before all changes of this tool. Other arguments count after that." } }"""),
         Create(
             "ui_wait",
             "Waits until a node is there, or gone, for example after work that takes time. Without role, name, id, type and text it waits until the app is at rest.",
@@ -246,12 +246,25 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetNumber("tempo"),
             arguments.GetText("direction"),
             arguments.GetText("reduced_motion") is null ? null : arguments.GetFlag("reduced_motion"),
+            arguments.GetNumber("width"),
+            arguments.GetNumber("height"),
             arguments.GetFlag("reset"));
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
         var lines = (await app.LookAsync(request, cancellationToken).ConfigureAwait(false)).Lines;
-        if (request with { Node = null } != new LookRequest())
+        if (request with { Node = null, Width = null, Height = null } != new LookRequest())
         {
             Record(entry, TestWriter.CreateNote("Here a tool has changed the look of the app. When it matters, show the app with this theme."));
+        }
+
+        if ((request.Width ?? request.Height) is not null)
+        {
+            // The number of the window comes from the tree, because the node can be any in it.
+            var windows = (await app.GetTreeAsync(new TreeQuery(request.Node, MaxNodes: 1, HasSemantics: true), cancellationToken).ConfigureAwait(false)).Windows;
+            if (windows is [var window, ..])
+            {
+                var locator = await LocateAsync(app, new ProbeRequest(window.Window, HasLocator: true), cancellationToken).ConfigureAwait(false);
+                Record(entry, TestWriter.WriteSize(locator, window.Width, window.Height));
+            }
         }
 
         return string.Join('\n', lines);

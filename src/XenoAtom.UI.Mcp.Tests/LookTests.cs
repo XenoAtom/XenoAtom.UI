@@ -120,6 +120,8 @@ public sealed class LookTests
     [DataRow("""{ "accent": "bluish", "direction": "RightToLeft" }""", "is no color")]
     [DataRow("""{ "theme": "Marcato", "accent": "#336699", "direction": "RightToLeft" }""", "are fixed")]
     [DataRow("""{ "text_scale": 9, "direction": "RightToLeft" }""", "0.5 to 3")]
+    [DataRow("""{ "width": 0, "theme": "Aubade", "direction": "RightToLeft" }""", "from 1 to 8192")]
+    [DataRow("""{ "height": 100000, "theme": "Aubade", "direction": "RightToLeft" }""", "from 1 to 8192")]
     [DataRow("""{ "tempo": 0, "direction": "RightToLeft" }""", "positive")]
     [DataRow("""{ "density": "Tiny", "direction": "RightToLeft" }""", "Compact, Regular, Touch")]
     [DataRow("""{ "theme": "Aubade", "direction": "Down" }""", "RightToLeft")]
@@ -154,6 +156,69 @@ public sealed class LookTests
         });
         var text = scope.Call("ui_look", "{}");
         Assert.AreEqual(scope.Call("ui_tree", "{}").Contains("hunter2", StringComparison.Ordinal), text.Contains("hunter2", StringComparison.Ordinal), "It tells no more than the tree.");
+    }
+
+    [TestMethod]
+    public void AWindowGetsAnotherSizeAndItsOldOneBack()
+    {
+        using var scope = Create();
+        var window = scope.App.FindWindow("Test");
+        Assert.Contains("500 × 400, changed by a tool from 300 × 200, 1 pixels", scope.Call("ui_look", """{ "width": 500, "height": 400 }"""));
+        Assert.AreEqual(new SizeF64(500, 400), window.Size);
+
+        // What is left out stays, and the reset goes back over both changes.
+        Assert.Contains("250 × 400, changed by a tool from 300 × 200", scope.Call("ui_look", """{ "node": "#button", "width": 250 }"""));
+        Assert.Contains("300 × 100, changed by a tool from 300 × 200", scope.Call("ui_look", """{ "reset": true, "height": 100 }"""));
+        var text = scope.Call("ui_look", """{ "reset": true }""");
+        Assert.Contains("300 × 200, 1 pixels", text);
+        Assert.AreEqual(new SizeF64(300, 200), window.Size);
+
+        // The hand of the user counts more than what was there before the tool.
+        scope.Call("ui_look", """{ "width": 500 }""");
+        window.Resize(new SizeF64(640, 480));
+        Assert.Contains("640 × 480, 1 pixels", scope.Call("ui_look", """{ "reset": true }"""));
+    }
+
+    [TestMethod]
+    public void ASizeStaysWithinTheLimitsOfTheWindow()
+    {
+        using var scope = new ToolScope(() => new Window("Test") { Width = 300, Height = 200, MinSize = new SizeF64(200, 150), MaxSize = new SizeF64(600, 0) }) { RunsClock = true };
+        Assert.Contains("200 × 150, changed", scope.Call("ui_look", """{ "width": 10, "height": 10 }"""));
+        Assert.Contains("600 × 1000, changed", scope.Call("ui_look", """{ "width": 1000, "height": 1000 }"""));
+    }
+
+    [TestMethod]
+    public void ASizeThatTheSystemRefusesIsSaid()
+    {
+        using var scope = Create();
+        scope.App.Platform.KeepsSizes = true;
+        Assert.Contains("300 × 200 (the system has not given it 500 × 200), 1 pixels", scope.Call("ui_look", """{ "width": 500 }"""));
+    }
+
+    [TestMethod]
+    public void AWindowThatFillsTheScreenKeepsItsSize()
+    {
+        using var scope = Create();
+        scope.App.FindWindow("Test").ChangeState(WindowState.Maximized);
+        Assert.Contains("fills the screen", scope.CallWithError("ui_look", """{ "width": 500, "theme": "Aubade" }"""));
+        Assert.AreEqual("Nocturne", scope.App.Application.Theme.Name);
+    }
+
+    [TestMethod]
+    public void AWindowAsLargeAsItsContentKeepsItsSize()
+    {
+        using var scope = new ToolScope(() => new Window("Test") { SizeToContent = true, Content = _label }) { RunsClock = true };
+        Assert.Contains("as large as its content", scope.CallWithError("ui_look", """{ "width": 500 }"""));
+    }
+
+    [TestMethod]
+    public void OneOfSeveralWindowsIsNamed()
+    {
+        using var scope = Create();
+        scope.App.Run(() => scope.App.Application.Show(new Window("Other") { Width = 100, Height = 100, Content = new TextBlock("Other").Id("other") }));
+        Assert.Contains("2 windows", scope.CallWithError("ui_look", """{ "width": 500 }"""));
+        scope.Call("ui_look", """{ "node": "#other", "width": 500 }""");
+        Assert.AreEqual((new SizeF64(300, 200), new SizeF64(500, 100)), (scope.App.FindWindow("Test").Size, scope.App.FindWindow("Other").Size));
     }
 
     private static string GetPicture(ToolScope scope)

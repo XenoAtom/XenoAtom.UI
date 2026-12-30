@@ -37,6 +37,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     private static readonly TimeSpan s_frameTime = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan s_quietTime = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_timeBetweenSizes = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan s_maxTimeToRest = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_maxTimeToDraw = TimeSpan.FromSeconds(20);
 
@@ -556,7 +557,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                     LookEditor.Get(application).Change(inspector, request.Node is null ? default : Resolve(inspector, request.Node), request);
                     return true;
                 },
-                afterChange: null,
+                WaitForSizesAsync,
                 cancellationToken).ConfigureAwait(false);
             isQuiet = result.IsQuiet;
         }
@@ -568,6 +569,18 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         return new Explanation(lines);
+
+        // The system tells a new size when it likes, and until then the app is at rest with the old one.
+        async Task<bool> WaitForSizesAsync()
+        {
+            var end = Environment.TickCount64 + (long)s_maxTimeToRest.TotalMilliseconds;
+            while (!await CallAsync(_ => LookEditor.Get(application).HasSizes(), cancellationToken).ConfigureAwait(false) && Environment.TickCount64 < end)
+            {
+                await Task.Delay(s_timeBetweenSizes, cancellationToken).ConfigureAwait(false);
+            }
+
+            return true;
+        }
     }
 
     public Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default) => CallAsync(

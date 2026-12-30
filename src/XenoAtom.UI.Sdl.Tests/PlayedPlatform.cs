@@ -157,6 +157,8 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
         public void SetState(WindowState state) => inner.SetState(state);
 
+        public void SetSize(SizeF64 size) => inner.SetSize(size);
+
         public void Activate() => inner.Activate();
 
         public void RequestFrame() => inner.RequestFrame();

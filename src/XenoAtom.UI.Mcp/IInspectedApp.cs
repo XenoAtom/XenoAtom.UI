@@ -548,6 +548,11 @@ public sealed record Explanation(IReadOnlyList<string> Lines);
 /// <param name="Tempo">The beats of motion in a minute.</param>
 /// <param name="Direction">A name of <see cref="FlowDirection"/>.</param>
 /// <param name="HasReducedMotion">Whether the application moves less, as when a person has asked the system for it. It is for the whole application.</param>
+/// <param name="Width">
+/// The width of the window in its units. The window is the one with <paramref name="Node"/>, or the only one. The system can refuse it, so the answer tells
+/// the size that the window has then.
+/// </param>
+/// <param name="Height">Its height.</param>
 /// <param name="IsReset">Whether to give back first what was there before the changes of a tool.</param>
 public sealed record LookRequest(
     string? Node = null,
@@ -558,6 +563,8 @@ public sealed record LookRequest(
     double? Tempo = null,
     string? Direction = null,
     bool? HasReducedMotion = null,
+    double? Width = null,
+    double? Height = null,
     bool IsReset = false);
 
 /// <summary>What came of an action.</summary>
