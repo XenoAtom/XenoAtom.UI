@@ -73,9 +73,16 @@ internal static class WindowChecks
     private static void TakesKeysAndText(CheckOptions options)
     {
         var clicks = 0;
-        var button = new Button("Go").Click(() => clicks++);
+        SeenWatch? seen = null;
+        var isAnswered = false;
+        var button = new Button("Go").Click(() =>
+        {
+            clicks++;
+            isAnswered = seen!.IsAnsweredByPerson(TimeSpan.FromSeconds(0.2));
+        });
         CheckRun.Start(options, () => new Window("Keys") { Width = 320, Height = 160, Content = new VStack(button).Padding(16) }, async (run, window) =>
         {
+            seen = window.WatchSeen();
             var watched = run.Platform.Get(window);
             if (!run.User.CanActivate)
             {
@@ -86,8 +93,17 @@ internal static class WindowChecks
             await run.Until(() => window.IsActive);
             run.User.Type(Key.Tab);
             await run.Until(() => button.IsFocused);
+            await run.Until(() => seen.SeenTime >= TimeSpan.FromSeconds(0.2));
+            CheckRun.IsTrue(!isAnswered);
             run.User.Type(Key.Enter);
             await run.Until(() => clicks == 1);
+            CheckRun.IsTrue(isAnswered);
+
+            // The next content was not there long enough for an answer.
+            button.Content = new TextBlock("Another one");
+            await run.Until(() => seen.SeenTime < TimeSpan.FromSeconds(0.1));
+            button.Press();
+            CheckRun.IsTrue(clicks == 2 && !isAnswered);
             CheckRun.AreEqual(PhysicalKey.Enter, watched.Inputs.Last(static input => input.Kind == InputEventKind.KeyDown).PhysicalKey);
 
             // Text comes only when something takes it.

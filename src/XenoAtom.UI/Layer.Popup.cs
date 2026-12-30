@@ -117,7 +117,11 @@ internal sealed partial class Layer
         var (window, scene) = (Window!, view.Scenes.Back);
         scene.Reset(view.Metrics.IsTransparent ? default : window.Group!.Background, view.Metrics, view.MetricsVersion, number);
         window.Motions.BeginScene(view.Motions, view.MetricsVersion);
-        window.AddPopupTo(scene, this, cover: null);
+        if (IsEffectivelyVisible)
+        {
+            window.AddPopupTo(scene, this, cover: null);
+        }
+
         window.Motions.EndScene(scene);
         _hasScene = true;
     }

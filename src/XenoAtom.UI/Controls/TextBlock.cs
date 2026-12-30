@@ -162,7 +162,7 @@ public sealed partial class TextBlock : Visual
         }
 
         var application = Window.Application!;
-        var free = TakeFree(text, style, maxWidth);
+        var free = TakeFree(text);
         if (free is null || application.Changes is not null)
         {
             // The change log tells also the text from before, so its lines have to stay as they are.
@@ -175,7 +175,7 @@ public sealed partial class TextBlock : Visual
     }
 
     /// <summary>Takes lines out of the list whose memory a text can use, and those that nobody needs any more.</summary>
-    private TextLines? TakeFree(ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    private TextLines? TakeFree(ReadOnlySpan<char> text)
     {
         TextLines? best = null, beforeBest = null, before = null;
         var count = 0;
@@ -191,7 +191,7 @@ public sealed partial class TextBlock : Visual
                 continue;
             }
 
-            if (isOld && (best is null || lines.IsFor(style, maxWidth)))
+            if (isOld && best is null)
             {
                 (best, beforeBest) = (lines, before);
             }

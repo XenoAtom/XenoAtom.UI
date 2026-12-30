@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -53,5 +54,30 @@ public sealed class NotifiedReadTests
         var measure = details.Reads.Single(static run => run.Run == RunKind.Measure).Reads;
         Assert.IsTrue(measure.Any(static read => read.Name.Contains("width", StringComparison.Ordinal)), string.Join(", ", measure));
         Assert.IsTrue(measure.Any(static read => read.Name.Contains("label", StringComparison.Ordinal)), string.Join(", ", measure));
+    }
+
+    /// <summary>A phase that writes for an earlier one makes it run again. The log tells which run has written, and what ran because of it.</summary>
+    [TestMethod]
+    public void ChangeLog_TellsWhatALayoutWrites()
+    {
+        var other = new Probe(10, 10);
+        var writer = new WriterInArrange(other);
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = new VStack(other, writer) });
+        using var listening = app.Inspector.Changes.Listen();
+        writer.Height = 40;
+        app.Turn();
+
+        Assert.AreEqual(40, other.Size.Width);
+        var entries = app.Inspector.Changes.GetEntries();
+        var write = entries.Single(static entry => entry is { Name: "Width", Kind: ChangeKind.Write });
+        Assert.AreEqual((RunKind.Arrange, writer.GetNodeRef()), (write.Writer, write.WriterTarget), app.Inspector.Changes.ToString());
+        Assert.IsTrue(entries.Any(entry => entry.Cause == write.Number && entry is { Kind: ChangeKind.Run, Run: RunKind.Measure }), app.Inspector.Changes.ToString());
+    }
+
+    private sealed class WriterInArrange(Visual other) : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(20, 20));
+
+        protected override void OnArrange(ArrangeContext context) => other.Width = context.Bounds.Height;
     }
 }

@@ -239,22 +239,6 @@ public sealed class FrameTests
     }
 
     [TestMethod]
-    public void Frames_HaveNumbers_AndTellWhenTheyWereSeen()
-    {
-        using var test = Start();
-        var shown = new List<long>();
-        View.FrameWasShown = (id, _) => shown.Add(id);
-        _text.Value = "b";
-        test.Turn();
-        var (first, second) = (test.Window.Frames[^2], test.Window.Frames[^1]);
-        Assert.AreEqual(first.Id + 1, second.Id);
-        Assert.IsFalse(first.WantsShown);
-        Assert.IsTrue(second.WantsShown);
-        test.Window.Sink.FrameShown(second.Id, default);
-        CollectionAssert.AreEqual(new[] { second.Id }, shown);
-    }
-
-    [TestMethod]
     public void MetricsOfTheLayout_ComeBackWithTheFrame()
     {
         using var test = Start();

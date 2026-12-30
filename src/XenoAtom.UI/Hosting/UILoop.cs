@@ -402,6 +402,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             case UIMessageKind.Scrolled:
                 message.View.Motions.Hear(window);
                 break;
+            case UIMessageKind.SceneSeen:
+                window.OnSceneSeen(message.SceneNumber, message.Time);
+                break;
             case UIMessageKind.CloseRequested:
                 window.RequestCloseBySystem(message.CloseReason);
                 break;

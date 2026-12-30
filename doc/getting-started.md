@@ -116,6 +116,7 @@ var form = new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 - The first lines of all texts in a row stand on one line, also those in buttons, as in an `HStack`.
 - Otherwise a visual stands at the start and at the top of its cell. Use `Stretch` as its alignment to fill the cell.
 - `Cell` with a visual that is in the grid already moves it.
+- A `WrapStack` with columns gets the height that the other rows leave. A panel of your own that needs more width when it is lower sets `WidthDependsOnHeight` in its `SizeHints`. All others hear no height, as in a stack.
 
 `DockLayout` is the frame of a window: bars at its edges, and the rest in the middle.
 

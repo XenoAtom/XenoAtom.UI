@@ -293,6 +293,11 @@ public sealed partial class Window : Visual
         }
 
         Overlay?.AddTo(scene);
+        if (isNew)
+        {
+            WatchScene(view);
+        }
+
         view.Publish();
         if (isNew)
         {
