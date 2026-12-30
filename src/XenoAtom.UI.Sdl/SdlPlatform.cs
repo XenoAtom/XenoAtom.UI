@@ -70,12 +70,22 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// <summary>Gets what connects each window with the screen readers of the system, or <see langword="null"/>.</summary>
     public IScreenReaderBridge? ScreenReaders { get; private set; }
 
+    /// <summary>Gets or sets the menu bar of macOS, or <see langword="null"/> while no window has menus for it.</summary>
+    public MacMenu? Menu { get; set; }
+
+    /// <summary>
+    /// Gets or sets what hears that the user works with a window now, or that the window has gone. It is there with the <see cref="Menu"/>, which a native app without menus
+    /// does not contain: a direct call would bring it in.
+    /// </summary>
+    public Action<IWindowSink, bool>? MenuOwnerChanged { get; set; }
+
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
 
     public PlatformFeatures Features => PlatformFeatures.SeveralWindows | PlatformFeatures.TextInput | SDL.GetCurrentVideoDriver() switch
     {
-        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered,
+        "cocoa" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.SystemButtons | PlatformFeatures.Covered
+            | PlatformFeatures.SystemMenu,
         "wayland" => PlatformFeatures.Popups | PlatformFeatures.Transparency | PlatformFeatures.WindowParts | PlatformFeatures.PlainEdges | PlatformFeatures.SilentTitle | PlatformFeatures.Covered,
 
         // SDL does not know there when a window is covered.

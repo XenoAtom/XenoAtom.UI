@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -322,6 +323,21 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public void SetTextInput(in TextInputRequest? request) => Input.SetTextInput(request);
 
+    public void SetMenu(ImmutableArray<SystemMenuItem> menus)
+    {
+        // The driver for tests has no menu bar, also on a Mac.
+        if (OperatingSystem.IsMacOS() && SDL.GetCurrentVideoDriver() == "cocoa")
+        {
+            if (_platform.Menu is not { } menu)
+            {
+                _platform.Menu = menu = new MacMenu();
+                _platform.MenuOwnerChanged = menu.OnOwnerChanged;
+            }
+
+            menu.Set(Sink, menus, (_state & WindowState.Active) != 0);
+        }
+    }
+
     /// <summary>Gets or sets the time between two refreshes of the display. A test has other displays.</summary>
     internal TimeSpan Interval
     {
@@ -493,6 +509,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             _isDisposed = true;
             _platform.Remove(this);
+            _platform.MenuOwnerChanged?.Invoke(Sink, false);
             KeepPlacement();
             _screenReader?.Dispose();
             _windowsFrame?.Dispose();
@@ -573,6 +590,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         _state = state;
+        if (e.Type == SDL.EventType.WindowFocusGained)
+        {
+            _platform.MenuOwnerChanged?.Invoke(Sink, true);
+        }
+
         if ((state & WindowState.Hidden) != 0)
         {
             _frameRequest = null;

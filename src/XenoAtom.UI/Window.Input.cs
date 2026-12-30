@@ -384,7 +384,7 @@ public partial class Window
             // The outer one that is hidden goes as a whole.
             for (var visual = hidden; visual.PlaceParent is { } parent; visual = parent)
             {
-                if (!visual.Bind.IsVisible.Peek())
+                if (!visual.IsPresent)
                 {
                     KeepFocusPlace(parent, parent.UntrackedChildren.IndexOf(visual), visual);
                 }

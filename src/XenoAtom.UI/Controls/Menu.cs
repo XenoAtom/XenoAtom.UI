@@ -26,7 +26,7 @@ namespace XenoAtom.UI.Controls;
 /// what is behind it. All menus have closed when the command runs, so the keyboard is where it was before, and the command can open a dialog.
 /// </para>
 /// </remarks>
-public sealed partial class Menu : Visual, IItemList
+public sealed partial class Menu : Visual, IItemList, IHearsOutside
 {
     // Long enough to cross an item on the way to another one, and short enough to feel like an answer.
     private static readonly TimeSpan s_delay = TimeSpan.FromMilliseconds(250);
@@ -81,6 +81,12 @@ public sealed partial class Menu : Visual, IItemList
 
     /// <summary>Gets whether one of the items has an icon, or shows whether it is on. Then all of them leave room for it, and the texts begin at the same place.</summary>
     public bool HasMarks => _hasMarks.Value;
+
+    /// <summary>Gets or sets what has this menu beside others, such as a <see cref="MenuBar"/>.</summary>
+    internal IMenuHost? Host { get; set; }
+
+    /// <summary>Gets the menu that was opened first, of those in which this one is.</summary>
+    private Menu Outermost => _outer?.Outermost ?? this;
 
     /// <summary>Gets or sets the visual whose language the menu has, when it does not stand at it.</summary>
     internal Visual? WordsOf { get; set; }
@@ -142,6 +148,57 @@ public sealed partial class Menu : Visual, IItemList
         }
     }
 
+    /// <summary>Opens the menu below an item of its <see cref="Host"/>.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="choosesFirst">Whether the first item is chosen, because a key opens the menu.</param>
+    internal void OpenAt(Visual item, bool choosesFirst)
+    {
+        if (Open(item, new FloatPlace(item, PopupSide.Bottom, new InsetsF64(0, 4))))
+        {
+            TakeKeyboard(choosesFirst);
+        }
+    }
+
+    /// <summary>Opens a menu that is in this one.</summary>
+    /// <param name="submenu">The menu.</param>
+    /// <param name="takesKeyboard">Whether its first item is chosen.</param>
+    internal void OpenSubmenu(Menu submenu, bool takesKeyboard)
+    {
+        foreach (var item in _attached)
+        {
+            if (ReferenceEquals(item.Submenu, submenu) && Choose(item))
+            {
+                OpenSubmenu(item, takesKeyboard);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Gets the visual with the items.</summary>
+    internal Visual ItemsPart => _items;
+
+    /// <summary>Takes everything out of the menu.</summary>
+    internal void Clear()
+    {
+        while (_items.Children is [.., var last])
+        {
+            _items.Remove(last);
+        }
+    }
+
+    void IHearsOutside.OnPointerMovedOutside(PointF64 position) => Host?.OnPointerOutside(position);
+
+    bool IHearsOutside.OnPressedOutside(PointF64 position)
+    {
+        if (Host is not { } host)
+        {
+            return false;
+        }
+
+        host.OnPressOutside(position);
+        return true;
+    }
+
     internal void OnItemAdded(MenuItem item)
     {
         _attached.Add(item);
@@ -181,17 +238,12 @@ public sealed partial class Menu : Visual, IItemList
             return true;
         }
 
-        var outermost = this;
-        while (outermost._outer is { } outer)
-        {
-            outermost = outer;
-        }
-
         // The menus take what they know of the event with them.
+        var outermost = Outermost;
         var owner = outermost._layer!.Parent;
         var isFromProgram = Window!.PersonActedAt is null;
         outermost.Close();
-        return item.Command!.Run(owner, isFromProgram);
+        return item.Command!.Run(outermost.Host?.LeaveMenus() ?? owner, isFromProgram);
     }
 
     /// <inheritdoc/>
@@ -264,6 +316,12 @@ public sealed partial class Menu : Visual, IItemList
     {
         // What is behind the menu gets no key.
         e.IsHandled = true;
+        var host = Outermost.Host;
+        if (host?.OnMenuKey(e) == true)
+        {
+            return;
+        }
+
         if (e.Modifiers is not (KeyModifiers.None or KeyModifiers.Shift))
         {
             // With AltGr a key writes a letter, and this comes as text.
@@ -306,6 +364,9 @@ public sealed partial class Menu : Visual, IItemList
                 break;
             case var key when key == back && _outer is not null:
                 Close();
+                break;
+            case var key when host is not null && (key == into || key == back):
+                host.MoveToMenu(key == into ? 1 : -1);
                 break;
             default:
                 e.IsHandled = false;

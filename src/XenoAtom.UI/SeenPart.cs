@@ -42,7 +42,7 @@ internal readonly record struct SeenPart(Visual Visual, WindowView? View, RectF6
     /// <returns>Whether a person can see at least something of each part. What is scrolled away does not count: a person can scroll.</returns>
     public static bool Add(List<SeenPart> parts, Visual visual)
     {
-        if (!visual.IsVisible)
+        if (!visual.IsPresent)
         {
             return true;
         }
