@@ -19,6 +19,9 @@ internal sealed class ScriptedPlatform : IWindowPlatform
     /// <summary>Gets the size of a new window for a request, or <see langword="null"/> while there is no screen.</summary>
     public Func<WindowRequest, WindowMetrics?> GetMetrics { get; set; } = static request => CreateMetrics(request.Size);
 
+    /// <summary>Gets what the system does when the application changes a window.</summary>
+    public Action<ScriptedWindow, WindowRequest>? Updated { get; init; }
+
     public Action<IPlatformSink>? Started { get; init; }
 
     /// <summary>Gets what happens to a new window before its first frame.</summary>
@@ -85,7 +88,11 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
 
     public List<bool> Responding { get; } = [];
 
-    public void Update(in WindowRequest newRequest) => Request = newRequest;
+    public void Update(in WindowRequest newRequest)
+    {
+        Request = newRequest;
+        platform.Updated?.Invoke(this, newRequest);
+    }
 
     public void SetState(WindowState state) => platform.Log.Add($"State {state}");
 

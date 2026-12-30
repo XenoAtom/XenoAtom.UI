@@ -370,6 +370,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 message.View.Metrics = message.Metrics;
                 window.Resize(message.Metrics);
                 break;
+            case UIMessageKind.Answered:
+                message.Answered!();
+                break;
             case UIMessageKind.StateChanged:
                 window.ChangeState(message.State);
                 break;

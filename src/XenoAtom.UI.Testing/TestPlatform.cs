@@ -246,6 +246,10 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
                 _metrics = metrics;
                 sink.Resized(_metrics);
             }
+            else if (newRequest.SizeToContent && newRequest.Size != _metrics.Size)
+            {
+                ChangeMetrics(newRequest.Size, _metrics.Scale);
+            }
         }
 
         public void SetState(WindowState state) => ChangeState(state | (State & (WindowState.Active | WindowState.Covered)));

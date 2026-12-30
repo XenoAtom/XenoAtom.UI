@@ -18,7 +18,10 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets a name by which the platform remembers the size and the place of the window between two runs, or <see langword="null"/>.</summary>
     public string? Key { get; init; }
 
-    /// <summary>Gets whether <see cref="Size"/> is what the content needs. Then the platform remembers no other size.</summary>
+    /// <summary>
+    /// Gets whether <see cref="Size"/> is what the content needs. Then the user cannot change it, the platform remembers no other one, and an
+    /// <see cref="IPlatformWindow.Update"/> with another size changes the window.
+    /// </summary>
     public bool SizeToContent { get; init; }
 
     /// <summary>Gets the smallest size of the content, in units.</summary>

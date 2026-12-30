@@ -21,6 +21,7 @@ internal sealed partial class SdlWindow
     private SDL.HitTest? _hitTest;
     private WindowPartArea[] _parts = [];
     private int _partCount;
+    private bool _isResizable;
     private WindowsFrame? _windowsFrame;
 
     /// <summary>Gets the flags for a new window. On macOS the system keeps the frame, with its round corners and its three buttons.</summary>
@@ -39,6 +40,7 @@ internal sealed partial class SdlWindow
             return;
         }
 
+        _isResizable = !request.SizeToContent;
         _hitTest = HitTest;
         if (!SDL.SetWindowHitTest(_handle, _hitTest, 0))
         {
@@ -105,7 +107,7 @@ internal sealed partial class SdlWindow
         var position = new PointF64((point.X + .5) * units, (point.Y + .5) * units);
 
         // The system resizes a window with its own frame, and nobody resizes one that fills the display.
-        if (!OperatingSystem.IsMacOS() && (_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
+        if (_isResizable && !OperatingSystem.IsMacOS() && (_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
             && FindEdge(position, _metrics.Size) is var edge && edge != WindowPart.Content)
         {
             return GetResult(edge);

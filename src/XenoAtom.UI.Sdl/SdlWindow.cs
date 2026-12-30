@@ -53,7 +53,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        var flags = SDL.WindowFlags.Resizable | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
+        var flags = (request.SizeToContent ? 0 : SDL.WindowFlags.Resizable) | SDL.WindowFlags.HighPixelDensity | SDL.WindowFlags.Hidden | platform.Surfaces.WindowFlags
             | ((request.State & WindowState.Maximized) != 0 ? SDL.WindowFlags.Maximized : 0)
             | ((request.State & WindowState.FullScreen) != 0 ? SDL.WindowFlags.Fullscreen : 0)
             | GetFrameFlags(request.Frame);
@@ -139,6 +139,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
         SdlException.Check(SDL.SetWindowTitle(_handle, request.Title));
         SetLimits(request);
         SetIcon(request.Icon);
+        if (request.SizeToContent)
+        {
+            var units = UnitsPerPoint;
+            SDL.SetWindowSize(_handle, (int)Math.Ceiling((request.Size.Width / units) - .001), (int)Math.Ceiling((request.Size.Height / units) - .001));
+            UpdateMetrics();
+        }
     }
 
     public void SetState(WindowState state)

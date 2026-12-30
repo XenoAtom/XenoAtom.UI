@@ -159,10 +159,16 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     }
 
     /// <summary>Called on the UI thread, when the application wants another title, icon or limit of the size.</summary>
-    public void Update(WindowRequest newRequest) => windows.Post(() =>
+    /// <param name="newRequest">All that it wants now.</param>
+    /// <param name="answered">Runs on the UI thread after what the platform has told because of this, or <see langword="null"/>.</param>
+    public void Update(WindowRequest newRequest, Action? answered = null) => windows.Post(() =>
     {
         request = newRequest;
         _platformWindow?.Update(GetRequest());
+        if (answered is not null)
+        {
+            ui.Post(new UIMessage(this, UIMessageKind.Answered) { Answered = answered });
+        }
     });
 
     /// <summary>Called on the UI thread.</summary>

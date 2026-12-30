@@ -122,6 +122,13 @@ public sealed partial class Window : Visual
         return new SizeHints(size);
     }
 
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        MeasureContent(context);
+        base.OnArrange(context);
+    }
+
     internal void Open(Application application, WindowView view)
     {
         Application = application;
@@ -246,7 +253,11 @@ public sealed partial class Window : Visual
         }
 
         frames?.EndUpdate();
-        Publish();
+        if (FitContent())
+        {
+            Publish();
+        }
+
         Motions.IsUnseen = _isHidden;
     }
 

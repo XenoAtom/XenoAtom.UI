@@ -20,6 +20,8 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
     public WindowState State { get; init; }
 
     public CloseReason CloseReason { get; init; }
+
+    public Action? Answered { get; init; }
 }
 
 internal enum UIMessageKind
@@ -29,4 +31,5 @@ internal enum UIMessageKind
     Resized,
     StateChanged,
     CloseRequested,
+    Answered,
 }
