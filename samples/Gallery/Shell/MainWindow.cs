@@ -44,7 +44,7 @@ internal static class MainWindow
         window.Commands.Add(toggleLook);
         window.Commands.Add(find);
 
-        body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf)).Transition(Transition.Fade, Motion.Eighth)) { HorizontalAlignment = HorizontalAlignment.Stretch }
+        body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf))) { HorizontalAlignment = HorizontalAlignment.Stretch }
             .IsVisible(() => hasRoomForLook.Value || !showsLook.Value);
         var lookInstead = new If(() => showsLook.Value && !hasRoomForLook.Value, () => new ScrollViewer(LookPanel.Create(look)));
         window.Content = new DockLayout()

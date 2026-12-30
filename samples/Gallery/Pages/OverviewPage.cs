@@ -50,7 +50,7 @@ internal static class OverviewPage
             new HStack(
                 new TextBlock("Recorder").Kind(TextKind.Title),
                 new ZStack().Grow(1),
-                new If(() => isRecording.Value, static () => new Lamp("Records", LampState.Busy)).Transition(Transition.Fade, Motion.Eighth)).HorizontalAlignment(HorizontalAlignment.Stretch),
+                new If(() => isRecording.Value, static () => new Lamp("Records", LampState.Busy))).HorizontalAlignment(HorizontalAlignment.Stretch),
             new WrapStack(
                 new TextBox { Name = "Name of the take", Placeholder = "Name of the take", Width = 220 }.Text(name).IsEnabled(() => !isRecording.Value),
                 record) { Spacing = 8, LineSpacing = 8 },
@@ -59,8 +59,7 @@ internal static class OverviewPage
                     new Icon(Icons.Wave).Color(ThemeColor.InkFaint),
                     new TextBlock(() => take.Value),
                     new ZStack().Grow(1),
-                    Button.IconOnly(new XenoAtom.UI.Input.Command($"Remove {take.Value}", () => takes.Remove(take.Value)) { Icon = Icons.Trash }).Kind(ButtonKind.Quiet)).Spacing(10).HorizontalAlignment(HorizontalAlignment.Stretch))
-                    .Transition(Transition.Fade.And(Transition.Slide(0, -6)), Motion.Eighth).Animate(Motion.Eighth),
+                    Button.IconOnly(new XenoAtom.UI.Input.Command($"Remove {take.Value}", () => takes.Remove(take.Value)) { Icon = Icons.Trash }).Kind(ButtonKind.Quiet)).Spacing(10).HorizontalAlignment(HorizontalAlignment.Stretch)),
                 new If(() => takes.Count == 0, static () => new TextBlock("No take yet. Record one").Color(ThemeColor.InkFaint))).HorizontalAlignment(HorizontalAlignment.Stretch))
         {
             Spacing = 14,

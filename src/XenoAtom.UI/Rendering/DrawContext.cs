@@ -246,7 +246,10 @@ public readonly ref struct DrawContext
         }
     }
 
-    /// <summary>Lets what is drawn until the end of the <c>using</c> glide when it gets another place, such as the thumb of a switch.</summary>
+    /// <summary>
+    /// Lets what is drawn until the end of the <c>using</c> glide when it gets another place, such as the thumb of a switch. It does so only with <see cref="Theme.AnimatesControls"/>.
+    /// Otherwise it is there at once, and a renderer does not have to ask.
+    /// </summary>
     /// <param name="part">A number for this part of the control, at least 1. It is the same in each call.</param>
     /// <param name="offset">How far to move what is drawn, now.</param>
     /// <param name="motion">How long the way to another place takes.</param>

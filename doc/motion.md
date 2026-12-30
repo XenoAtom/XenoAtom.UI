@@ -1,6 +1,40 @@
 # Motion
 
-> The value changes at once. Only the picture takes time.
+> What the user does is there in the next frame. Something moves only when the app asks for it.
+
+By default no control moves, fades or glides by itself: a hover ends at once, a step of the wheel jumps, and a menu is simply there. An app asks for motion in two ways:
+
+- **For one visual**, with a `Motion`, as in the examples below. This is always done.
+- **For all controls**, with one property of the theme:
+
+```csharp
+app.Use(app.Theme with { AnimatesControls = true });
+```
+
+| With `AnimatesControls` | It takes |
+| :--- | :--- |
+| The look of a state that ends, such as hover, fades | A sixteenth |
+| The thumb of a switch and the mark of segments glide | A sixteenth |
+| A step of the wheel, a page of a bar, a key and `ScrollIntoView()` have a way | An eighth |
+| Menus, lists of a `Select`, popups and hints fade | A sixteenth, and a grace to close |
+| A dialog grows from its owner, and a toast fades | An eighth |
+| Another theme or skin fades | A sixteenth |
+
+An app that follows the light and dark colors of the system says it for both themes, because one theme alone ends that:
+
+```csharp
+app.Use(Theme.Aubade with { AnimatesControls = true }, Theme.Nocturne with { AnimatesControls = true });
+```
+
+A part of a window can have a theme of its own, and so its own answer.
+
+**Some things move in any case:** what repeats because it says something (a spinner, progress without an end, a caret), the progress that the machine tells in steps, and what a finger has thrown or pulled beyond an end.
+
+`Application.ReducesMotion` is another question. It is for people whom motion disturbs, follows the system, and counts for everything, also for what the app asks for.
+
+## What the app asks for
+
+The value changes at once. Only the picture takes time.
 
 ```csharp
 new HStack(pane.Width(() => isWide.Value ? 300 : 120), details.Animate(Motion.Eighth));  // Glides to each new place
@@ -30,7 +64,7 @@ new ForEach<Row, int>(rows, static r => r.Id, static r => new RowView(r)).Animat
 
 ## In a renderer
 
-A renderer draws one state, and the framework makes the change smooth.
+A renderer draws one state and never asks for `AnimatesControls`. The framework makes the change smooth when an app wants it.
 
 ```csharp
 using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Sixteenth))
@@ -39,8 +73,8 @@ using (context.Moving(part: 1, new PointF64(control.IsOn ? 16 : 0, 0), Motion.Si
 }
 ```
 
-- **States are there at once**, and so is their end. With `Theme.AnimatesControls`, the old look fades on top of the new one in a sixteenth when a state ends. A control says with `FadingStates` which states do this, one bit for each. A renderer that shows no such state is not called for it.
-- **`context.Moving(part, offset, motion)`** lets a part of a control glide. The number says which part it is in the next drawing.
+- **States are there at once**, and so is their end. With `AnimatesControls`, the old look fades on top of the new one in a sixteenth when a state ends. A control says with `FadingStates` which states do this, one bit for each. A renderer that shows no such state is not called for it.
+- **`context.Moving(part, offset, motion)`** lets a part of a control glide, with `AnimatesControls`. The number says which part it is in the next drawing.
 - **`context.Pulsing(pulse)`** repeats without the app: `Pulse.Blink` for a caret, `Pulse.Step` for one lamp of a spinner, `Pulse.Breathe` for a soft one. Blinks and steps draw a frame only when they change. One that nobody sees, such as in a part that is scrolled away, draws nothing.
 - **`context.Looping(from, to, period)`** goes the same way again and again, always with the same speed: the piece of a progress bar that waits. It draws in each refresh of the display while somebody can see it. With reduced motion it stands in the middle of its way.
 - **`context.Following(part, offset, longest)`** follows a value that the machine tells in steps. It goes evenly, and takes a little longer than the steps are apart, so it does not stop between them and does not lag behind a value that comes often. After a pause the first step takes the longest time, and steps that come meanwhile arrive with it. When the control gets another size, flow direction or renderer, it is at its new place at once. What answers the hand of the user is a `Moving`. `Theme.AnimatesControls` does not count for what repeats or follows, because the user has not asked for it.
