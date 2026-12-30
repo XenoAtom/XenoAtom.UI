@@ -108,14 +108,20 @@ public sealed class GalleryTests
             // Without the panel at the right, the room for the page begins behind the list and ends with the window.
             using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page.Name }));
             app.Find(Role.ToggleButton, "Look").Press();
-            foreach (var width in new[] { 700, 1500, 2200, 1200 })
+            foreach (var width in new[] { 700, 1500, 2200, 2800, 1200 })
             {
                 app.Resize(new SizeF64(width, 1000));
                 app.FinishMotion();
-                var body = Find(app.Window.Content!)!;
+                var body = FindBody(app);
                 Assert.IsLessThan(20, width - (body.GetPositionInWindow().X + body.Size.Width), $"{page.Name} in a window with {width} units");
             }
         }
+    }
+
+    /// <summary>Finds what scrolls the page.</summary>
+    internal static ScrollViewer FindBody(TestApplication app)
+    {
+        return Find(app.Window.Content!)!;
 
         static ScrollViewer? Find(Visual visual)
         {

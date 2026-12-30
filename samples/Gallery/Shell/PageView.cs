@@ -11,52 +11,64 @@ namespace Gallery.Shell;
 /// <summary>Shows a page: what it is about, the control to try, its forms, its sample and its keys.</summary>
 internal static class PageView
 {
+    /// <summary>The distance between two sections, and between two columns of them.</summary>
+    public const double Distance = 32;
+
+    /// <summary>Gets the width of a text of about 75 letters. Longer lines are hard to read.</summary>
+    public static double ReadingWidth => 560 * Math.Max(1, Application.Current.Theme.TextScale);
+
     public static Visual Create(GalleryPage page, Shelf shelf)
     {
-        var content = new VStack(
-            new VStack(
-                new TextBlock(page.Name).Kind(TextKind.Headline),
-                new TextBlock(page.Summary).Kind(TextKind.BodyLarge).Color(ThemeColor.InkSoft).MaxWidth(560)).Spacing(6))
-        {
-            Spacing = 28,
-            Padding = new InsetsF64(36, 30, 36, 40),
-            MaxWidth = 860,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
+        // At the start is what the person can try, and at the end the code. In a wide window they stand beside each other.
+        var main = Stack();
         if (page.Body is { } body)
         {
-            content.Add(body(shelf).HorizontalAlignment(HorizontalAlignment.Stretch));
+            main.Add(body(shelf).HorizontalAlignment(HorizontalAlignment.Stretch));
         }
 
         if (page.Stage is { } createStage)
         {
-            content.Add(CreateStage(createStage()));
+            main.Add(CreateStage(createStage()));
         }
 
-        foreach (var example in page.Examples)
-        {
-            content.Add(Section(example.Title, example.Text, example.Create()));
-        }
-
-        if (page.Sample is { } sample)
-        {
-            content.Add(Section("In code", null, new VStack(
-                new Plate(sample.Create()).Padding(20).HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default),
-                CodeView.Create(sample.File)).Spacing(8).HorizontalAlignment(HorizontalAlignment.Stretch)));
-        }
-
+        var sections = Sections([.. page.Examples.Select(static example => Section(example.Title, example.Text, example.Create()))]);
         if (page.Keys.Length > 0)
         {
-            content.Add(Section("Keys", null, Table([.. page.Keys.Select(static key => (key.Keys, (Visual)new TextBlock(key.Text).Color(ThemeColor.InkSoft)))])));
+            sections.Add(Section("Keys", null, Table([.. page.Keys.Select(static key => (key.Keys, (Visual)new TextBlock(key.Text).Color(ThemeColor.InkSoft)))])));
         }
 
+        if (sections.Children.Length > 0)
+        {
+            main.Add(sections);
+        }
+
+        var content = Stack(new VStack(
+            new TextBlock(page.Name).Kind(TextKind.Headline),
+            new TextBlock(page.Summary).Kind(TextKind.BodyLarge).Color(ThemeColor.InkSoft).MaxWidth(static () => ReadingWidth)).Spacing(6));
+        content.Add(page.Sample is not { } sample ? main : new Beside(main, Section("In code", null, new VStack(
+            new Plate(sample.Create()).Padding(20).HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default),
+            CodeView.Create(sample.File)).Spacing(8).HorizontalAlignment(HorizontalAlignment.Stretch))) { ColumnWidth = 420, SecondWidth = 800, Spacing = Distance });
         if (page.Doc is { } doc)
         {
             content.Add(new TextBlock($"More in {doc}").Kind(TextKind.Caption).Color(ThemeColor.InkFaint).IsSelectable(true));
         }
 
-        return content;
+        return new PagePlace(content);
+    }
+
+    /// <summary>Puts sections below each other, and in a wide window beside each other.</summary>
+    public static Columns Sections(params ReadOnlySpan<Visual> sections) => Fill(new Columns { ColumnWidth = 400, Spacing = Distance, LineSpacing = Distance }, sections);
+
+    private static Columns Stack(params ReadOnlySpan<Visual> sections) => Fill(new Columns { LineSpacing = Distance }, sections);
+
+    private static Columns Fill(Columns columns, ReadOnlySpan<Visual> sections)
+    {
+        foreach (var section in sections)
+        {
+            columns.Add(section);
+        }
+
+        return columns;
     }
 
     /// <summary>Creates a heading with something below it.</summary>
@@ -65,7 +77,7 @@ internal static class PageView
         var heading = new VStack(new TextBlock(title).Kind(TextKind.Heading)).Spacing(2);
         if (text is not null)
         {
-            heading.Add(new TextBlock(text).Color(ThemeColor.InkSoft).MaxWidth(560));
+            heading.Add(new TextBlock(text).Color(ThemeColor.InkSoft).MaxWidth(static () => ReadingWidth));
         }
 
         return new VStack(heading, content).Spacing(12).HorizontalAlignment(HorizontalAlignment.Stretch);
@@ -87,18 +99,14 @@ internal static class PageView
 
     private static Visual CreateStage(Stage stage)
     {
-        var parts = new VStack(new ZStack(stage.Control.HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center))
+        var alignment = stage.FillsWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        var control = new ZStack(stage.Control.HorizontalAlignment(alignment).VerticalAlignment(VerticalAlignment.Center)) { Padding = new InsetsF64(24, 36), MinHeight = 120, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        return new Plate(stage.Knobs.Length == 0 ? control : new Beside(
+            control,
+            Table([.. stage.Knobs.Select(static knob => (knob.Name, knob.Editor))]).Spacing(6).Padding(new InsetsF64(16, 12))) { ColumnWidth = 340, SecondWidth = 420, Spacing = 1, HasLine = true })
         {
-            Padding = new InsetsF64(24, 36),
-            MinHeight = 120,
+            Padding = default,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-        }).HorizontalAlignment(HorizontalAlignment.Stretch);
-        if (stage.Knobs.Length > 0)
-        {
-            parts.Add(new Rule());
-            parts.Add(Table([.. stage.Knobs.Select(static knob => (knob.Name, knob.Editor))]).Spacing(6).Padding(new InsetsF64(16, 12)));
-        }
-
-        return new Plate(parts) { Padding = default }.HorizontalAlignment(HorizontalAlignment.Stretch).Use(FramePlate.Default);
+        }.Use(FramePlate.Default);
     }
 }
