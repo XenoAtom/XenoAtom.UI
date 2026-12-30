@@ -606,7 +606,13 @@ public sealed class ListViewTests
         using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 600, Content = list }, new TestOptions { Threads = TestThreads.Two });
         var step = 0;
 
-        // While the list goes to another place, it can have the rows of both, and how often this is so depends on the two threads. A higher window has needed more than that.
+        // While the list goes to another place, it can have the rows of both, and how often this is so depends on the two threads. A higher window has needed more than that,
+        // but not at the start of the list, where no rows are above it.
+        for (var i = 0; i < 20; i++)
+        {
+            Scroll();
+        }
+
         app.Resize(new SizeF64(400, 800));
         app.Resize(new SizeF64(400, 600));
         app.Allocations(Scroll);
