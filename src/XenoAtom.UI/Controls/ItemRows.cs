@@ -109,6 +109,16 @@ internal sealed partial class ItemRows : Visual
 
     private ScrollViewer Viewer => _owner.ScrollPart;
 
+    /// <summary>Gets or sets whether the user sees the last item, also when others come behind it. It goes there at once.</summary>
+    /// <remarks>
+    /// While the list is at its end, only the origin of the offsets moves. So a wheel that turns at the same time is not lost, also when items come with each frame. Only
+    /// <see cref="ItemsView.UpdateItems"/> sets it, before the rows are found.
+    /// </remarks>
+    public bool StaysAtEnd { get; set; }
+
+    /// <summary>Gets the offset that the list has written itself the last time. Another one comes from the user or from the app.</summary>
+    public double OwnOffset { get; private set; } = double.NaN;
+
     /// <summary>Finds the row of an item, or <see langword="null"/> when it has none.</summary>
     public ItemRow? Find(int index)
     {
@@ -178,8 +188,8 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Takes a change of the items.</summary>
     public void Apply(in ListChange change)
     {
-        _anchor = _isAnchorAtEnd ? null : _anchor;
-        KeepAnchor();
+        _anchor = _isAnchorAtEnd && !StaysAtEnd ? null : _anchor;
+        KeepAnchor(mayBeEnd: StaysAtEnd);
         KeepPlaces();
         _changes += _changes >= 0 && change.Kind != ListChangeKind.Replace ? change.Count : 0;
         switch (change.Kind)
@@ -338,6 +348,30 @@ internal sealed partial class ItemRows : Visual
         return (top, length, Math.Clamp(Viewer.Bind.Offset.Peek().Y - top, 0, length));
     }
 
+    /// <summary>Gets whether somebody knows how high the rows are, about.</summary>
+    internal bool HasHeights => _heights.Items.HasEstimate;
+
+    /// <summary>Gets how much further the offset goes when the rows have their places, because the items above have changed.</summary>
+    internal double ComingShift => _anchor is var (index, top) ? GetPlace(Math.Min(index, Count)).Top - top : 0;
+
+    /// <summary>The headers of the groups look different from now on. Each one is made again.</summary>
+    internal void ForgetHeaders()
+    {
+        for (var i = _rows.Count - 1; i >= 0; i--)
+        {
+            if (_rows[i].IsHeader)
+            {
+                Release(i);
+                _isOrderOld = true;
+            }
+        }
+
+        while ((TakeFrom(_free, RowKind.Header) ?? TakeFrom(_spare, RowKind.Header)) is { } header)
+        {
+            RemoveChild(header);
+        }
+    }
+
     /// <summary>Brings the headers to where they stay for the new offset. The window thread does the same while the content is on its way.</summary>
     private void PlaceHeaders()
     {
@@ -412,15 +446,27 @@ internal sealed partial class ItemRows : Visual
         }
 
         // From here on it hears of each change of the items.
-        _owner.SyncItems();
+        _owner.UpdateItems();
         var viewer = Viewer;
         var viewport = viewer.Viewport.Height;
+        var movesWithEnd = StaysAtEnd && _anchor is not null && _isAnchorAtEnd;
+        if (StaysAtEnd && !movesWithEnd && Count > 0)
+        {
+            _way ??= (Count - 1, Motion.None);
+        }
+
         GoOnWay(viewport);
         var target = viewer.Offset.Y;
         var seen = viewer.Scroller?.GetOffsetOnWay().Y ?? target;
         var max = Math.Max(0, viewer.Bind.Extent.Peek().Height - viewport);
         _cutAt = target > max ? max : double.PositiveInfinity;
         target = Math.Min(target, max);
+        if (movesWithEnd)
+        {
+            // This is where the offset goes when the rows have their places.
+            seen = target = Math.Max(0, GetPlace(Count).Top + Visual.Round(Padding, _scale).Bottom - viewport);
+        }
+
         if (Math.Abs(seen - target) * scale >= .5)
         {
             // The user sees other rows in the next frame.
@@ -433,8 +479,10 @@ internal sealed partial class ItemRows : Visual
         using (Run.Untracked())
         {
             _made = KeepNumber(FindRange(seen, target, viewport));
-            _header = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (header, _) ? header : -1;
-            Viewer.CoveredTop = _header >= 0 ? GetPlace(_header).Height : 0;
+            Viewer.CoveredTop = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (covering, _) ? GetPlace(covering).Height : 0;
+
+            // The user can be back at the first of the rows before the app hears of it.
+            _header = Count > 0 && _owner.FindGroup(_made.First) is var (header, _) ? header : -1;
             SetRows(window, _made.First, _made.Last);
             PlaceHeaders();
         }
@@ -449,7 +497,7 @@ internal sealed partial class ItemRows : Visual
             }
         }
 
-        _owner.UpdateRows();
+        _owner.UpdateRows(viewer.Scroller?.GetOffsetOnWay().X ?? viewer.Offset.X);
         _owner.TellNeed(CollectionsMarshal.AsSpan(_rows), isShown: viewport > 0);
     }
 
@@ -904,6 +952,7 @@ internal sealed partial class ItemRows : Visual
         var (seen, target) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y);
         var next = target <= 0 && seen > 0 ? 0 : target == _endTarget ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
         Viewer.MoveOrigin(by, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height)));
+        OwnOffset = Viewer.Bind.Offset.Peek().Y;
 
         // The user sees other items than expected while the list is on its way, also when it goes to the same offset as before.
         Invalidate();
@@ -928,6 +977,7 @@ internal sealed partial class ItemRows : Visual
 
         // Before the first item and after the last one is the space around all, when there is room for it.
         var (start, end) = (index == 0 ? 0 : top, index == Count - 1 ? top + height + Padding.Bottom : top + height);
+        var last = StaysAtEnd && index == Count - 1 ? end - viewport : double.NaN;
         (start, end) = end - start > viewport ? (top, top + height) : (start, end);
         if (_owner.FindGroup(index) is var (header, _) && header != index)
         {
@@ -935,7 +985,7 @@ internal sealed partial class ItemRows : Visual
             start = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : start - GetPlace(header).Height;
         }
 
-        var wanted = Math.Max(0, Math.Min(start, Math.Max(offset.Y, end - viewport)));
+        var wanted = Math.Max(0, double.IsNaN(last) ? Math.Min(start, Math.Max(offset.Y, end - viewport)) : last);
         if (Math.Abs(wanted - offset.Y) * _scale < .5)
         {
             return;
@@ -944,6 +994,7 @@ internal sealed partial class ItemRows : Visual
         // Nobody can follow a long way with the eye, and all of its rows would have to be made.
         var isFar = Math.Abs(wanted - offset.Y) > viewport * Ahead;
         viewer.ScrollTo(new PointF64(offset.X, wanted), isFar ? Motion.None : motion);
+        OwnOffset = wanted;
     }
 
     /// <summary>Gets the heights for a width. Those for the width that nobody wants any more are forgotten.</summary>

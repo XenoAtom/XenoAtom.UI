@@ -3,11 +3,14 @@
   "id": "log-view",
   "name": "LogView",
   "category": "Data",
-  "description": "Lines that arrive while you read. It follows the end until you scroll up. Then it stays, and says how many lines came. A line has a color only when somebody must look at it. The time goes first when the place is narrow.",
+  "description": "Lines that arrive while you read. It follows the end until you scroll up. Then it stays, and says how many lines came. A line has a color only when somebody must look at it, and one for a developer is fainter. The time goes first when the place is narrow. Matches of a search have a mark, and a selection has the color of the accent. Nothing moves by itself: new lines, the bar and the way to the end are there at once.",
   "states": [
     "following",
     "paused",
-    "with a filter"
+    "with a filter",
+    "with matches",
+    "selected",
+    "lines missing"
   ],
   "variants": [
     {
@@ -25,6 +28,38 @@
                 "tag": "div",
                 "className": "lines",
                 "children": [
+                  {
+                    "tag": "div",
+                    "className": "lg dbg",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:01.870"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "network"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "Scan of 11 channels"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg warn_ gap",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "text": "1,204 lines are missing. They came too fast."
+                      }
+                    ]
+                  },
                   {
                     "tag": "div",
                     "className": "lg",
@@ -69,7 +104,7 @@
                   },
                   {
                     "tag": "div",
-                    "className": "lg info",
+                    "className": "lg",
                     "children": [
                       {
                         "tag": "span",
@@ -150,6 +185,40 @@
                         "text": "Clock moved by 0.4 ms"
                       }
                     ]
+                  },
+                  {
+                    "tag": "div",
+                    "className": "lg sel",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "ti",
+                        "text": "21:47:04.112"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "so",
+                        "text": "build"
+                      },
+                      {
+                        "tag": "span",
+                        "className": "ms",
+                        "children": [
+                          {
+                            "tag": "span",
+                            "text": "Copied "
+                          },
+                          {
+                            "tag": "mark",
+                            "text": "64"
+                          },
+                          {
+                            "tag": "span",
+                            "text": " files"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ],
                 "attributes": {
@@ -192,5 +261,5 @@
       }
     }
   ],
-  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .grow{flex:1;min-width:0;} .small{font:var(--ds-typography-body-sm);} .soft{color:var(--ds-color-ink-soft);} .faint{color:var(--ds-color-ink-faint);} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .cap-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:var(--ds-radius-cap);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink-soft);font:var(--ds-typography-caption);font-weight:500;} .v{font:var(--ds-typography-code);container-type:inline-size;} .lines{padding:var(--ds-space-sm) 0;} .lg{display:grid;grid-template-columns:64px 1fr;gap:var(--ds-space-md);padding:1px var(--ds-space-md);} .lg .ti{display:none;} @container (min-width:460px){.lg{grid-template-columns:auto 64px 1fr;} .lg .ti{display:block;}} .ti,.so{color:var(--ds-color-ink-faint);} .so{overflow:hidden;text-overflow:ellipsis;} .ms{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .info .so{color:var(--ds-color-signal-ink);} .warn_ .so,.warn_ .ms{color:var(--ds-color-caution-ink);} .err{background:var(--ds-color-fault-soft);} .err .so,.err .ms{color:var(--ds-color-fault-ink);} .more{display:flex;align-items:center;gap:var(--ds-space-sm);height:32px;padding:0 6px 0 var(--ds-space-md);border-top:1px solid var(--ds-color-line);}"
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .frame{display:grid;gap:var(--ds-size-seam);padding:var(--ds-size-seam);border-radius:var(--ds-radius-window);background:var(--ds-color-chassis);min-width:0;} .plate{position:relative;min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-plate);box-shadow:var(--ds-shadow-plate);} .grow{flex:1;min-width:0;} .small{font:var(--ds-typography-body-sm);} .soft{color:var(--ds-color-ink-soft);} .faint{color:var(--ds-color-ink-faint);} .lamp{display:inline-block;flex:none;width:var(--ds-size-lamp);height:var(--ds-size-lamp);border-radius:2px;background:var(--ds-color-ok);} .lamp.busy{background:var(--ds-color-signal);box-shadow:var(--ds-shadow-live);} .cap-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:var(--ds-radius-cap);background:var(--ds-color-key);box-shadow:var(--ds-shadow-key);color:var(--ds-color-ink-soft);font:var(--ds-typography-caption);font-weight:500;} .v{font:var(--ds-typography-code);container-type:inline-size;} .lines{padding:var(--ds-space-sm) 0;} .lg{display:grid;grid-template-columns:64px 1fr;gap:var(--ds-space-md);padding:1px var(--ds-space-md);} .lg .ti{display:none;} @container (min-width:460px){.lg{grid-template-columns:auto 64px 1fr;} .lg .ti{display:block;}} .ti,.so{color:var(--ds-color-ink-faint);} .so{overflow:hidden;text-overflow:ellipsis;} .ms{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .dbg .ms{color:var(--ds-color-ink-faint);} .gap .ms{grid-column:1/-1;} .ms mark{color:inherit;background:var(--ds-color-caution-soft);} .sel{background:var(--ds-color-accent-soft);} .warn_ .so,.warn_ .ms{color:var(--ds-color-caution-ink);} .err{background:var(--ds-color-fault-soft);} .err .so,.err .ms{color:var(--ds-color-fault-ink);} .more{display:flex;align-items:center;gap:var(--ds-space-sm);height:32px;padding:0 6px 0 var(--ds-space-md);border-top:1px solid var(--ds-color-line);}"
 }

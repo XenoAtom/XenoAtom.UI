@@ -33,10 +33,13 @@ public sealed partial class SearchBox : TextBox
     // The term from before the keys that have not been a moment ago.
     private string _last = "";
 
+    // The text that somebody has typed. Another one comes from the app.
+    private string _typed = "";
+
     /// <summary>Initializes a new instance of the <see cref="SearchBox"/> class.</summary>
     public SearchBox()
     {
-        _term = new Computed<string>(() => IsWaiting ? _last : Text);
+        _term = new Computed<string>(() => Text is var text && IsWaiting && text == _typed ? _last : text);
         _hasTerm = new Computed<bool>(() => Term.Length > 0);
         InsertChild(1, _count = new SearchCount(this));
         Prefix = new Icon(Icons.Search) { Color = ThemeColor.InkFaint }.Width(() => SmallIcon).Height(() => SmallIcon);
@@ -90,12 +93,27 @@ public sealed partial class SearchBox : TextBox
     }
 
     /// <inheritdoc/>
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        StopWaiting();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        // A timer that runs would keep this field in memory.
+        _timer?.Stop();
+        base.OnDetached();
+    }
+
+    /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
         base.OnReloaded(old);
         if (old is SearchBox box && box.Bind.IsWaiting.Peek())
         {
-            _last = box._last;
+            (_last, _typed) = (box._last, box._typed);
         }
         else
         {
@@ -117,6 +135,12 @@ public sealed partial class SearchBox : TextBox
 
         if (e.Modifiers == KeyModifiers.None && e.Key is Key.Escape or Key.Down)
         {
+            if (e.Key == Key.Down && Results is not null)
+            {
+                // Who goes to the results means those of what is written.
+                StopWaiting();
+            }
+
             e.IsHandled = (e.Key == Key.Escape && CanClear && ClearByUser()) || Results?.Focus() == true;
             if (e.IsHandled)
             {
@@ -124,11 +148,13 @@ public sealed partial class SearchBox : TextBox
             }
         }
 
-        base.OnKeyDown(ref e);
-        if (e.Key == Key.Enter && e.Modifiers == KeyModifiers.None)
+        if (e.Modifiers == KeyModifiers.None && e.Key == Key.Enter)
         {
+            // The app hears of Enter with the new term.
             StopWaiting();
         }
+
+        base.OnKeyDown(ref e);
     }
 
     /// <inheritdoc/>
@@ -148,7 +174,7 @@ public sealed partial class SearchBox : TextBox
     private protected override void BeginEdit()
     {
         base.BeginEdit();
-        if (!Bind.IsWaiting.Peek())
+        if (!Bind.IsWaiting.Peek() || Bind.Text.Peek() != _typed)
         {
             // The text can change now, and then the term stays this one for a moment.
             _last = Editor.Text.ToString()!;
@@ -165,6 +191,7 @@ public sealed partial class SearchBox : TextBox
         }
         else
         {
+            _typed = Editor.Text.ToString()!;
             IsWaiting = true;
             _timer ??= new UITimer(Bind.Delay.Peek(), StopWaiting);
             _timer.Interval = Bind.Delay.Peek();

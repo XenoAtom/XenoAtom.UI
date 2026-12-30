@@ -97,14 +97,23 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         var wasOld = _isOld;
         _isOld = true;
         _changes.Clear();
-        isKnown = isKnown && !wasOld && TryFollow(news);
-        if (!isKnown)
+        _starts.Clear();
+        try
         {
-            _changes.Clear();
-            Begin();
+            isKnown = isKnown && !wasOld && TryFollow(news);
+            if (!isKnown)
+            {
+                _changes.Clear();
+                Begin();
+            }
+        }
+        catch
+        {
+            // Without all groups nobody can say which row is a header.
+            _groups.Clear();
+            throw;
         }
 
-        _starts.Clear();
         var start = 0;
         foreach (var group in _groups)
         {

@@ -174,7 +174,8 @@ public sealed class GalleryLargeTextTests
         Assert.IsLessThanOrEqualTo(GetPlace(viewers[1]).Left + viewers[1].Viewport.Width, GetPlace(viewers[0]).Right + 12);
     }
 
-    private static void VerifySides(TestApplication app, string how)
+    /// <summary>Verifies that no side of the window or of a scroll viewer cuts a control off.</summary>
+    internal static void VerifySides(TestApplication app, string how)
     {
         var cut = new List<string>();
         Visit(app.Window.Content!, app.Window.Bounds, isScrolled: false);
@@ -182,8 +183,8 @@ public sealed class GalleryLargeTextTests
 
         void Visit(Visual visual, RectF64 room, bool isScrolled)
         {
-            // Code is as wide as it is, and scrolls to its side.
-            if (!visual.IsPresent || visual is ScrollViewer { Directions: not ScrollDirections.Vertical })
+            // Code and the columns of a grid are as wide as they are, and scroll to their side.
+            if (!visual.IsPresent || visual is DataGridHeader or ScrollViewer { Directions: not ScrollDirections.Vertical })
             {
                 return;
             }

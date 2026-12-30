@@ -28,6 +28,7 @@ internal sealed class TextLines
     private TextLook _look;
     private double _maxWidth;
     private SpanColors? _colors;
+    private bool _hasColors;
 
     // Only for a text with an ellipsis in the middle, whose lines are made from another text: all of it, and the part that is not shown.
     private char[]? _whole;
@@ -84,18 +85,16 @@ internal sealed class TextLines
     public void Fill(TextService texts, ReadOnlySpan<char> text, in TextLook look, double maxWidth, int version)
     {
         _wholeLength = -1;
-        _colors?.Clear();
-        if (look.Spans is { Count: > 0 })
+        _hasColors = look.Spans is { Count: > 0 };
+        if (_hasColors)
         {
+            // They stay for the next text that has some.
             _colors ??= new SpanColors();
-        }
-        else
-        {
-            _colors = null;
+            _colors.Clear();
         }
 
         var (style, rules) = (look.Style, look.Rules);
-        var parts = new TextParts(text, style) { Spans = _colors is null ? null : look.Spans, Colors = _colors };
+        var parts = new TextParts(text, style) { Spans = _hasColors ? look.Spans : null, Colors = _hasColors ? _colors : null };
         Build(texts, parts, texts.GetOptions(style, maxWidth, rules with { Side = TextSide.Left }));
         if (rules.CanTrimMiddle && IsTrimmed && text.IndexOfAny("\n\r\f\v\u0085\u2028\u2029") < 0)
         {
@@ -306,7 +305,7 @@ internal sealed class TextLines
     /// <param name="color">The color of what has no color of its own.</param>
     public void Draw(Rendering.DrawContext context, PointF64 position, ThemeColor color)
     {
-        if (_colors is { } colors)
+        if (_hasColors && _colors is { } colors)
         {
             var place = context.PlaceText(Lines, position);
             colors.Begin(context.Recorder, context.Theme, color.IsInherited ? context.Ink : color);

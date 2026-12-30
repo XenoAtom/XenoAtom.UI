@@ -476,6 +476,8 @@ public sealed partial class Window : Visual
             layer.PublishScene();
         }
 
+        Segments.EndScene();
+
         if (isNew)
         {
             Application!.Changes?.Published(this, SceneNumber);

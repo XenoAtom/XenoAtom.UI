@@ -35,6 +35,9 @@ public abstract partial class ItemsView : Control, IItemList
     // The row on which a press has begun with a finger. It is selected when the finger goes up, because it can scroll too. Until then no other item gets the row.
     private ItemRow? _touched;
 
+    /// <summary>Gets or sets a row that changes move with its item, also when the item has another key after them. It is -1 when the item has gone.</summary>
+    private protected int FollowedRow { get; set; } = -1;
+
     private protected ItemsView()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -90,6 +93,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets what scrolls the rows. A renderer gives it its place.</summary>
     public ScrollViewer ScrollPart { get; }
 
+    /// <summary>Gets what stands above the rows and does not go up and down with them, such as the titles of columns, or <see langword="null"/>. A renderer gives it its place, and draws it last.</summary>
+    public Visual? HeaderPart { get; private protected init; }
+
     /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
     public Visual EmptyPart { get; }
 
@@ -102,6 +108,9 @@ public abstract partial class ItemsView : Control, IItemList
     internal partial ItemRow? CurrentRow { get; private set; }
 
     internal ItemRows Rows => _rows;
+
+    /// <summary>Gets whether it stands on a plate that floats, see <see cref="ListHeader.IsOnFloat"/>.</summary>
+    internal virtual bool IsOnFloat => false;
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
@@ -137,6 +146,7 @@ public abstract partial class ItemsView : Control, IItemList
         Sync();
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)RowCount, nameof(index));
         _rows.GoTo(index, motion);
+        OnWentTo(index);
     }
 
     /// <summary>For a renderer: measures the rows.</summary>
@@ -164,6 +174,9 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Takes the changes of the items. A run that calls this runs again after the next one.</summary>
     internal abstract void SyncItems();
+
+    /// <summary>Takes the changes of the items, at the start of a frame in which the rows are found again.</summary>
+    internal virtual void UpdateItems() => SyncItems();
 
     /// <summary>Makes a row for an item, with a visual in it.</summary>
     internal abstract ItemRow CreateRow(int index);
@@ -229,6 +242,11 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Called when another item is the current one.</summary>
     private protected abstract void OnCurrentChanged();
 
+    /// <summary>Called when a person or a program wants to see an item, also when it can be seen already.</summary>
+    private protected virtual void OnWentTo(int index)
+    {
+    }
+
     /// <summary>Called when a selection with Shift begins at another item.</summary>
     private protected abstract void OnRangeStarted();
 
@@ -248,6 +266,7 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         _rangeStart = ItemRows.MoveIndex(_rangeStart, change);
+        FollowedRow = ItemRows.MoveIndex(FollowedRow, change);
         var current = Bind.CurrentIndex.Peek();
         if (current >= 0)
         {
@@ -344,8 +363,16 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Called when each item that can be seen has its row.</summary>
-    internal void UpdateRows()
+    /// <param name="seen">How far the user sees the content scrolled to the side.</param>
+    private protected virtual void OnRowsFound(double seen)
     {
+    }
+
+    /// <summary>Called when each item that can be seen has its row.</summary>
+    /// <param name="seen">How far the user sees the content scrolled to the side.</param>
+    internal void UpdateRows(double seen)
+    {
+        OnRowsFound(seen);
         var current = CurrentIndex;
         foreach (var row in _rows.Rows)
         {
@@ -492,7 +519,7 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
-        Press(index, e.Modifiers, e.ClickCount);
+        Press(row!, index, e);
     }
 
     /// <inheritdoc/>
@@ -509,7 +536,7 @@ public abstract partial class ItemsView : Control, IItemList
         if (row.Bind.Index.Peek() is >= 0 and var index)
         {
             e.IsHandled = true;
-            Press(index, e.Modifiers, e.ClickCount);
+            Press(row, index, e);
         }
     }
 
@@ -579,7 +606,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
-    private KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+    internal KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
     private protected void Sync()
@@ -661,8 +688,15 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
-    private void Press(int index, KeyModifiers modifiers, int clicks)
+    /// <summary>Called when somebody has pressed a row, after it was selected.</summary>
+    /// <param name="row">The row. The app can have changed the items meanwhile.</param>
+    /// <param name="e">The press.</param>
+    /// <returns>Whether the press was for something in the row, so that a double click does not use the item.</returns>
+    private protected virtual bool OnRowPressed(ItemRow row, in PointerEvent e) => false;
+
+    private void Press(ItemRow row, int index, in PointerEvent e)
     {
+        var (modifiers, clicks) = (e.Modifiers, e.ClickCount);
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
 
         // The app can change the items when it hears of the selection, and the user means the one that was pressed.
@@ -679,7 +713,7 @@ public abstract partial class ItemsView : Control, IItemList
             Choose(index, isPrimary);
         }
 
-        if (activation is not null)
+        if (!OnRowPressed(row, e) && activation is not null)
         {
             Activate(activation);
         }
@@ -725,6 +759,7 @@ public abstract partial class ItemsView : Control, IItemList
         if (index >= 0 && motion is { } way)
         {
             _rows.GoTo(index, way);
+            OnWentTo(index);
         }
     }
 }

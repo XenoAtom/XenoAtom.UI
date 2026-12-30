@@ -63,28 +63,13 @@ public class TimbreLamp : ControlRenderer<Lamp>
     protected virtual void DrawMark(Lamp control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        const double Radius = 2;
-        if (control.State == LampState.Off)
-        {
-            context.Outline(place, Radius, 1.5, ThemeColor.LineStrong);
-        }
-        else
-        {
-            context.Surface(place, Radius, GetColor(control.State), control.State == LampState.Busy ? Relief.Live : Relief.None);
-        }
+        LampShape.Draw(context, place, control.State);
     }
 
     /// <summary>Gets the color of a light that is on.</summary>
     /// <param name="state">The state.</param>
     /// <returns>The color.</returns>
-    protected static ThemeColor GetColor(LampState state) => state switch
-    {
-        LampState.Ok => ThemeColor.Ok,
-        LampState.Busy => ThemeColor.Signal,
-        LampState.Caution => ThemeColor.Caution,
-        LampState.Fault => ThemeColor.Fault,
-        _ => ThemeColor.LineStrong,
-    };
+    protected static ThemeColor GetColor(LampState state) => LampShape.GetColor(state);
 
     private static bool HasText(Lamp control) => !string.IsNullOrEmpty(control.Text);
 }

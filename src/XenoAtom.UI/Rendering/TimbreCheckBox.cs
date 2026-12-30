@@ -15,7 +15,7 @@ public class TimbreCheckBox : ControlRenderer<CheckBox>
     public static TimbreCheckBox Default { get; } = new();
 
     // In a mark that is as small as this one, a line has to be heavier than in an icon.
-    private static IconData Check => field ??= new IconData(Icons.Check.Path) { LineWidth = 2.2 };
+    internal static IconData Check => field ??= new IconData(Icons.Check.Path) { LineWidth = 2.2 };
 
     private static IconData Part => field ??= new IconData(Icons.Minus.Path) { LineWidth = 2.4 };
 

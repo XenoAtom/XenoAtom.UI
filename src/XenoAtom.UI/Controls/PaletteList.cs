@@ -28,12 +28,16 @@ internal sealed partial class PaletteList : ItemsView<PaletteEntry, int>, ILeads
     {
         (_search, _getText, _choose, _escape) = (search, getText, choose, escape);
         SelectionMode = SelectionMode.None;
+        GroupHeader = static group => new TextBlock(() => group.Value.Name).Trimming(TextTrimming.End);
         Activated += (_, e) => choose(e.Value);
         Update();
     }
 
     /// <inheritdoc/>
     protected internal override bool IsFocusable => false;
+
+    /// <inheritdoc/>
+    internal override bool IsOnFloat => true;
 
     /// <summary>Gets the number of all commands.</summary>
     public int TotalCount => _search.Entries.Count;
@@ -98,14 +102,6 @@ internal sealed partial class PaletteList : ItemsView<PaletteEntry, int>, ILeads
 
     /// <inheritdoc/>
     private protected override ItemRow CreateRow(State<PaletteEntry> item) => new CommandRow(this, item);
-
-    /// <inheritdoc/>
-    private protected override ItemRow CreateHeader(State<ListGroup> group)
-    {
-        var header = new ListHeader(this) { IsOnFloat = true };
-        header.SetContent(new TextBlock(() => group.Value.Name).Trimming(TextTrimming.End));
-        return header;
-    }
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin) => skin.GetListView(this);
