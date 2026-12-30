@@ -84,6 +84,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, "kind": { "type": "string", "enum": ["hover", "click", "drag", "wheel", "key", "text"] }, "node": { "type": "string", "description": "The node over whose center the pointer goes, or that gets the keyboard before a key or a text. A window only says which one is meant. Without a node a key or a text goes where the keyboard is." }, "x": { "type": "number", "description": "With y: the place in the window, instead of the center of the node." }, "y": { "type": "number" }, "to_x": { "type": "number", "description": "With to_y: the place in the window where a drag ends." }, "to_y": { "type": "number" }, "delta_x": { "type": "number", "description": "The steps of the wheel to the right." }, "delta_y": { "type": "number", "description": "The steps of the wheel down." }, "count": { "type": "integer", "description": "How many clicks, turns of the wheel or keys, at most 100. The default is 1." }, "key": { "type": "string", "description": "Such as Enter, Tab, Escape, Down or A." }, "modifiers": { "type": "string", "description": "Such as Control, Shift." }, "text": { "type": "string", "description": "For the kind text: up to 1000 characters without a new line or a tab, which are keys." }, "button": { "type": "string", "description": "Left, Right or Middle." } }""",
             "kind"),
         Create(
+            "ui_look",
+            "Shows an app in another look, to see whether it holds: dark, light or high contrast, another accent, larger text, another density, right to left, reduced motion. Without a change it tells the look now, with the size of each window and what has a theme of its own. Take a picture after each change, and reset at the end.",
+            isReadOnly: false,
+            $$"""{ {{App}}, "node": { "type": "string", "description": "Changes only this node and what is in it, by its number or its id such as #save. Leave it out for the whole app." }, "theme": { "type": "string", "enum": ["Nocturne", "Aubade", "Marcato"], "description": "Nocturne is dark, Aubade is light, Marcato has a high contrast." }, "accent": { "type": "string", "description": "A color such as #2F6FED. The theme makes one with enough contrast from it." }, "density": { "type": "string", "enum": ["Compact", "Regular", "Touch"] }, "text_scale": { "type": "number", "description": "The size of all texts, from 0.5 to 3. 1 is the usual one." }, "tempo": { "type": "number", "description": "The beats of motion in a minute. 120 is the usual one, and less is slower." }, "direction": { "type": "string", "enum": ["LeftToRight", "RightToLeft"] }, "reduced_motion": { "type": "boolean" }, "reset": { "type": "boolean", "description": "Gives back what was there before all changes of this tool. Other arguments count after that." } }"""),
+        Create(
             "ui_wait",
             "Waits until a node is there, or gone, for example after work that takes time. Without role, name, id, type and text it waits until the app is at rest.",
             isReadOnly: true,
@@ -152,6 +157,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 "ui_input" => CreateAnswer(await InputAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_wait" => CreateAnswer(await WaitAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_explain" => CreateAnswer(await ExplainAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_look" => CreateAnswer(await LookAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_messages" => CreateAnswer(await GetMessagesAsync(values, cancellationToken).ConfigureAwait(false)),
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
             };
@@ -219,6 +225,22 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         {
             return $"{text}\n  It does not answer now. ui_messages can tell why.";
         }
+    }
+
+    private async Task<string> LookAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var request = new LookRequest(
+            arguments.GetText("node"),
+            arguments.GetText("theme"),
+            arguments.GetText("accent"),
+            arguments.GetText("density"),
+            arguments.GetNumber("text_scale"),
+            arguments.GetNumber("tempo"),
+            arguments.GetText("direction"),
+            arguments.GetText("reduced_motion") is null ? null : arguments.GetFlag("reduced_motion"),
+            arguments.GetFlag("reset"));
+        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        return string.Join('\n', (await app.LookAsync(request, cancellationToken).ConfigureAwait(false)).Lines);
     }
 
     private async Task<string> GetMessagesAsync(UIToolArguments arguments, CancellationToken cancellationToken)

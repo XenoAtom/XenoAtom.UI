@@ -78,6 +78,14 @@ public interface IInspectedApp
     [Idempotent]
     Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>Changes how the application looks for a while, waits until it is at rest, and tells how it looks now.</summary>
+    /// <param name="request">What to change. Without any change it only tells the look, also when the application only lets you look.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The theme and its settings, the size and the scale of each window, and what has a theme of its own.</returns>
+    /// <exception cref="JsonRpcException">There is no such node, theme, color, density or direction, a number is not possible, or the application is read only.</exception>
+    [Deadline(20)]
+    Task<Explanation> LookAsync(LookRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Gets the last exceptions of the application and the warnings of the framework, the newest one last. They are kept from the start of the endpoint.</summary>
     /// <param name="cancellationToken">Ends the call.</param>
     /// <returns>Each message with its time. One that quotes a secret is without its text.</returns>
@@ -430,6 +438,27 @@ public sealed record ExplainQuery(string? Node = null, double Seconds = 10, int 
 /// </param>
 public sealed record Explanation(IReadOnlyList<string> Lines);
 
+/// <summary>Asks for another look. What is <see langword="null"/> stays as it is.</summary>
+/// <param name="Node">The visual that changes with everything in it, or <see langword="null"/> for the whole application.</param>
+/// <param name="Theme">Nocturne, Aubade or Marcato, or its <see cref="ThemeMode"/>.</param>
+/// <param name="Accent">A color such as <c>#2F6FED</c>.</param>
+/// <param name="Density">A name of <see cref="UI.Density"/>.</param>
+/// <param name="TextScale">The size of all texts, from 0.5 to 3.</param>
+/// <param name="Tempo">The beats of motion in a minute.</param>
+/// <param name="Direction">A name of <see cref="FlowDirection"/>.</param>
+/// <param name="HasReducedMotion">Whether the application moves less, as when a person has asked the system for it. It is for the whole application.</param>
+/// <param name="IsReset">Whether to give back first what was there before the changes of a tool.</param>
+public sealed record LookRequest(
+    string? Node = null,
+    string? Theme = null,
+    string? Accent = null,
+    string? Density = null,
+    double? TextScale = null,
+    double? Tempo = null,
+    string? Direction = null,
+    bool? HasReducedMotion = null,
+    bool IsReset = false);
+
 /// <summary>What came of an action.</summary>
 /// <param name="IsDone">Whether it was done. A node that is disabled or hidden refuses.</param>
 /// <param name="IsQuiet">Whether the application came to rest. Otherwise it still changes or moves something.</param>
@@ -457,5 +486,6 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string F
 [JsonSerializable(typeof(WaitResult))]
 [JsonSerializable(typeof(ExplainQuery))]
 [JsonSerializable(typeof(Explanation))]
+[JsonSerializable(typeof(LookRequest))]
 [JsonSerializable(typeof(ActResult))]
 public sealed partial class InspectedAppJson : JsonSerializerContext;

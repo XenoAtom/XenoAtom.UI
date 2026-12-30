@@ -321,6 +321,67 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
   "additionalProperties": false
 }
 
+# ui_look (changes)
+Shows an app in another look, to see whether it holds: dark, light or high contrast, another accent, larger text, another density, right to left, reduced motion. Without a change it tells the look now, with the size of each window and what has a theme of its own. Take a picture after each change, and reset at the end.
+{
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "string",
+      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+    },
+    "node": {
+      "type": "string",
+      "description": "Changes only this node and what is in it, by its number or its id such as #save. Leave it out for the whole app."
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "Nocturne",
+        "Aubade",
+        "Marcato"
+      ],
+      "description": "Nocturne is dark, Aubade is light, Marcato has a high contrast."
+    },
+    "accent": {
+      "type": "string",
+      "description": "A color such as #2F6FED. The theme makes one with enough contrast from it."
+    },
+    "density": {
+      "type": "string",
+      "enum": [
+        "Compact",
+        "Regular",
+        "Touch"
+      ]
+    },
+    "text_scale": {
+      "type": "number",
+      "description": "The size of all texts, from 0.5 to 3. 1 is the usual one."
+    },
+    "tempo": {
+      "type": "number",
+      "description": "The beats of motion in a minute. 120 is the usual one, and less is slower."
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "LeftToRight",
+        "RightToLeft"
+      ]
+    },
+    "reduced_motion": {
+      "type": "boolean"
+    },
+    "reset": {
+      "type": "boolean",
+      "description": "Gives back what was there before all changes of this tool. Other arguments count after that."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}
+
 # ui_wait (reads)
 Waits until a node is there, or gone, for example after work that takes time. Without role, name, id, type and text it waits until the app is at rest.
 {

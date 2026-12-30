@@ -38,6 +38,9 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
 
     public UITools Tools { get; }
 
+    /// <summary>Gets or sets whether time passes for the app while a call runs, so that what moves comes to its end. Otherwise the clock stands still.</summary>
+    public bool RunsClock { get; init; }
+
     /// <summary>Runs the app until the task has ended.</summary>
     public T Wait<T>(Task<T> task)
     {
@@ -45,6 +48,11 @@ internal sealed class ToolScope : IInspectedApps, IDisposable
         while (!task.IsCompleted)
         {
             Assert.IsLessThan(end, Environment.TickCount64, "The call did not end.");
+            if (RunsClock)
+            {
+                App.Advance(TimeSpan.FromMilliseconds(16));
+            }
+
             App.Turn();
             Thread.Sleep(1);
         }

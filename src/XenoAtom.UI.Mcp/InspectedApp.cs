@@ -483,6 +483,31 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
+    public async Task<Explanation> LookAsync(LookRequest request, CancellationToken cancellationToken = default)
+    {
+        var isQuiet = true;
+        if (request with { Node = null } != new LookRequest())
+        {
+            var result = await ChangeAsync(
+                inspector =>
+                {
+                    LookEditor.Get(application).Change(inspector, request.Node is null ? default : Resolve(inspector, request.Node), request);
+                    return true;
+                },
+                afterChange: null,
+                cancellationToken).ConfigureAwait(false);
+            isQuiet = result.IsQuiet;
+        }
+
+        var lines = await CallAsync(inspector => LookEditor.Get(application).Write(inspector), cancellationToken).ConfigureAwait(false);
+        if (!isQuiet)
+        {
+            lines.Add("The app still changes or moves something. Wait with ui_wait before a picture.");
+        }
+
+        return new Explanation(lines);
+    }
+
     public Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default) => CallAsync(
         inspector =>
         {

@@ -32,7 +32,7 @@ public class ProcessTests
             await using (client)
             {
                 var tools = await client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set, ui_input, ui_wait, ui_explain, ui_messages", string.Join(", ", tools.Select(static tool => tool.Name)));
+                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set, ui_input, ui_look, ui_wait, ui_explain, ui_messages", string.Join(", ", tools.Select(static tool => tool.Name)));
 
                 Assert.Contains("XenoAtom.UI.Mcp.TestApp runs, app:", await CallAsync(client, "app_start", new() { ["path"] = s_app }));
                 Assert.Contains("Clicked 0 times", await CallAsync(client, "ui_tree", []));
