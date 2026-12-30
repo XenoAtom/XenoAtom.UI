@@ -18,11 +18,28 @@ new ListView<Service, string>(services, static s => s.Name, static s => new HSta
 
 A list has rows only for what can be seen, and for half of its height above and below. So a million items cost no more than a few hundred, and a scroll makes nothing new.
 
-- **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together.
+- **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together, and what somebody has written into one of them can go to the other after a change.
 - **The app changes the `BindableList`**, and the list follows. The first row in view keeps its place when something changes above it. Only at the very start new items push the others down, so that they can be seen.
 - **Some items that come, go or move** glide to their place. With more than eight nobody could follow, so the rows are just there. `RowMotion` changes this.
 - **`EmptyContent`** is what the list shows without items: say what is missing, and what to do about it.
 - **The list has no background.** Put it on a `Plate` when it needs one.
+
+## Only some items, in another order
+
+```csharp
+new ListView<Service, string>(services, static s => s.Name, CreateRow)
+    .Filter(() =>
+    {
+        var term = search.Value;
+        return s => s.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+    })
+    .Order(static (a, b) => b.Memory.CompareTo(a.Memory));
+```
+
+- **Read what somebody searches for outside of the filter**, as above. The function runs again when `search` changes, and the list looks at all items with the new filter.
+- **What the filter and the order read of an item is no dependency.** A list of 100,000 items would have as many. Write the item again (`services[i] = changed`), and the list looks at this one only. When something in many items has changed, such as the memory of all services, call `Refresh()`.
+- **The selection and the current row stay with their items**, also with those that the filter takes out.
+- `ItemCount` and all indices of the list are about what it shows.
 
 ## The row goes to another item
 

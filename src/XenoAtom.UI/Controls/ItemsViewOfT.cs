@@ -17,8 +17,12 @@ namespace XenoAtom.UI.Controls;
 public abstract partial class ItemsView<T, TKey> : ItemsView
     where TKey : notnull
 {
-    private readonly BindableList<T> _items;
+    private readonly ItemsSource<T> _source;
     private readonly Func<T, TKey> _getKey;
+
+    // What the list shows: the source, or a view of it.
+    private ItemsSource<T> _items;
+    private ViewedItems<T>? _view;
 
     // Where the rows are in the history of the list.
     private long _position;
@@ -31,11 +35,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     // Somebody has selected something, so the selection outlives a hot reload.
     private bool _isUsed;
 
-    private protected ItemsView(BindableList<T> items, Func<T, TKey> getKey)
+    private protected ItemsView(ItemsSource<T> source, Func<T, TKey> getKey)
     {
-        ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(getKey);
-        (_items, _getKey) = (items, getKey);
+        (_source, _items, _getKey) = (source, source, getKey);
     }
 
     /// <summary>Called when somebody wants to use an item: with a double click, with Enter, or with a screen reader.</summary>
@@ -50,6 +53,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>Gets or sets what gets the text by which somebody finds an item with the first letters of it. Without it the text of an item that is a string is taken.</summary>
     [Bindable]
     public partial Func<T, string?>? ItemText { get; set; }
+
+    /// <summary>Gets which items the list shows. A run that reads it runs again when it is another one.</summary>
+    private protected virtual ItemsQuery<T> Query => default;
 
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
@@ -119,9 +125,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <inheritdoc/>
     internal sealed override void SyncItems()
     {
+        var isSame = UseView();
         var last = _position;
-        var isKnown = _items.TryGetChanges(ref _position, out var changes);
-        if (last == _position)
+        var isKnown = _items.TryGetChanges(ref _position, out var changes) && isSame;
+        if (isSame && last == _position)
         {
             return;
         }
@@ -141,6 +148,25 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         }
 
         FindAgain(first, end, isReset: !isKnown, old, range, top);
+    }
+
+    /// <summary>Lets the list show the items of the query.</summary>
+    /// <returns>Whether it takes them from the same place as before.</returns>
+    private bool UseView()
+    {
+        var query = Query;
+        var last = _items;
+        if (query.IsEmpty)
+        {
+            (_items, _view) = (_source, null);
+        }
+        else
+        {
+            _items = _view ??= new ViewedItems<T>(_source);
+            _view.Set(query);
+        }
+
+        return ReferenceEquals(last, _items);
     }
 
     /// <summary>Widens a range, so that it has each item that a change has written, brought or moved, and still those from before.</summary>
