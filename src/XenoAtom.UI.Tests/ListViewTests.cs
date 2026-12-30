@@ -530,6 +530,31 @@ public sealed class ListViewTests
     }
 
     [TestMethod]
+    public void Tab_ShowsTheCurrentRow_WhenItIsScrolledAway()
+    {
+        using var app = Show(new VStack(new Button("Before"), Create(100)));
+        var list = app.Find(Role.List);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Down);
+        app.PressKey(Key.Tab, KeyModifiers.Shift);
+        Get(list).ScrollTo(80, Motion.None);
+        app.Turn();
+        app.PressKey(Key.Tab);
+        app.FinishMotion();
+        Assert.IsTrue(list.IsFocused);
+        Assert.IsLessThanOrEqualTo(Get(list).Rows.GetPlace(1).Top, Get(list).ScrollPart.Offset.Y);
+
+        // The hand that presses a row knows where it is.
+        Get(list).ScrollTo(80, Motion.None);
+        app.PressKey(Key.Tab, KeyModifiers.Shift);
+        app.FinishMotion();
+        var offset = Get(list).ScrollPart.Offset;
+        app.Find(Role.ListItem, "Item 78").Click();
+        Assert.AreEqual(offset, Get(list).ScrollPart.Offset);
+    }
+
+    [TestMethod]
     public void Reload_KeepsWhatAPersonHasSelected()
     {
         using var app = Show2(static () => Create(100, several: true));

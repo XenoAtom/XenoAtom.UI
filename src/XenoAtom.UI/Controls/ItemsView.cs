@@ -370,10 +370,11 @@ public abstract partial class ItemsView : Control, IItemList
     {
         _typed.Start(Window!);
         Sync();
-        if (Bind.CurrentIndex.Peek() < 0 && ItemCount > 0 && Window!.IsFocusVisible)
+        if (ItemCount > 0 && Window!.IsFocusVisible)
         {
-            // Who comes with the keyboard sees where the keys go: to the first item in view.
-            SetCurrent(FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), Motion.Eighth);
+            // Who comes with the keyboard sees where the keys go: to the row where they were, or to the first one in view.
+            var current = Bind.CurrentIndex.Peek();
+            SetCurrent(current >= 0 ? current : FindUsable(Math.Max(0, _rows.FindIndex(ScrollPart.Bind.Offset.Peek().Y))), Motion.Eighth);
         }
     }
 
