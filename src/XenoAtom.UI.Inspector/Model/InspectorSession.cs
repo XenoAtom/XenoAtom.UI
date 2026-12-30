@@ -17,6 +17,9 @@ internal sealed class InspectorSession : IDisposable
 {
     // The version of the contract with a stream of states.
     private const int LeastVersion = 2;
+
+    // The version that knows who is connected.
+    private const int AgentsVersion = 3;
     private const int PartOfTime = 19;
     private const int MostOnlyChildren = 6;
 
@@ -39,6 +42,8 @@ internal sealed class InspectorSession : IDisposable
     private readonly State<string?> _selected = new(null);
     private readonly State<IReadOnlyList<string>> _explanation = new([]);
     private readonly State<AppPicture?> _picture = new(null);
+    private readonly State<bool> _hasAgents = new(false);
+    private readonly State<bool> _showsAgents = new(false);
     private readonly State<DetailTab> _tab = new(DetailTab.Properties);
     private readonly State<InspectorPlace> _place = new(InspectorPlace.Tree);
     private readonly State<FrameHistory?> _frames = new(null);
@@ -244,6 +249,20 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Gets whether the app can show the pointers of its agents in a picture.</summary>
+    public bool CanShowAgents => _hasAgents.Value && CanAsk && !IsRecorded;
+
+    /// <summary>Gets or sets whether the picture has the pointers of the agents. They are over the app, so the picture is without them at first.</summary>
+    public bool ShowsAgents
+    {
+        get => _showsAgents.Value;
+        set
+        {
+            _showsAgents.Value = value;
+            ReadNow();
+        }
+    }
+
     /// <summary>Reads the list of the apps that run.</summary>
     public async Task FindAppsAsync()
     {
@@ -342,6 +361,13 @@ internal sealed class InspectorSession : IDisposable
                 Leave();
                 (_link.Value, _problem.Value) = (LinkState.Ended, $"{app.Name} uses an older version of XenoAtom.UI.Mcp than the inspector. Update the package in the app.");
                 return;
+            }
+
+            _hasAgents.Value = info.Version >= AgentsVersion;
+            if (_hasAgents.Peek())
+            {
+                // Agents on the same app hear that a person looks at it too.
+                await run.AskAsync(static (client, token) => client.IntroduceAsync(new AgentRequest("Inspector", IsPerson: true), token));
             }
 
             (_isReadOnly.Value, _link.Value) = (info.IsReadOnly, LinkState.Connected);
@@ -1104,7 +1130,9 @@ internal sealed class InspectorSession : IDisposable
             return null;
         }
 
-        var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0), token));
+        // An older app does not know the word.
+        bool? hasPointers = _hasAgents.Peek() && _showsAgents.Peek() ? true : null;
+        var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0, HasPointers: hasPointers), token));
         return new AppPicture(window, info, Bitmap.Decode(data));
     }
 

@@ -175,8 +175,10 @@ internal sealed class InspectorWindow
             _application.Dispatcher.Post(() => _details.Show(DetailTab.Properties));
         }
 
+        var title = new TextBlock(() => Session.Picture is { } picture ? $"Window {picture.Window}, {TreeLook.GetSize(picture.Info.Width / picture.Info.Scale, picture.Info.Height / picture.Info.Scale)}" : "The window has no picture now") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center };
+        var agents = new Switch(new TextBlock("Agents") { Kind = TextKind.BodySmall }) { VerticalAlignment = VerticalAlignment.Center }.IsOn(() => Session.ShowsAgents).IsVisible(() => Session.CanShowAgents).Tooltip("Shows the pointers of the agents in the picture").OnToggled(_ => Session.ShowsAgents = !Session.ShowsAgents);
         return new Plate(new DockLayout()
-            .Top(new TextBlock(() => Session.Picture is { } picture ? $"Window {picture.Window}, {TreeLook.GetSize(picture.Info.Width / picture.Info.Scale, picture.Info.Height / picture.Info.Scale)}" : "The window has no picture now") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Margin = new InsetsF64(0, 0, 0, 8) })
+            .Top(new HStack(title.Grow(1), agents) { Spacing = 8, Margin = new InsetsF64(0, 0, 0, 8) })
             .Center(new PictureView(Session, isPane: true))) { VerticalAlignment = VerticalAlignment.Stretch };
     }
 
