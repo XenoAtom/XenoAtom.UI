@@ -254,7 +254,9 @@ public partial class Visual
             InvalidateArrange();
             foreach (var measure in _measures)
             {
+                // Who has used it asks again. One that still counts as used would run by itself later, and give those in this visual the other kind again.
                 measure.Forget();
+                measure.Askers = 0;
             }
         }
 
