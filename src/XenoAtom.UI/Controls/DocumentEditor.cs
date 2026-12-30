@@ -40,6 +40,7 @@ public abstract partial class DocumentEditor : Control
         Document = document;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
+        Colors = new EditorColors(Lines, () => Surface!.Invalidate());
         Surface = new EditorSurface(this);
         ScrollPart = new ScrollViewer(Surface) { Directions = ScrollDirections.Both, LeavesKeys = true, FlowDirection = FlowDirection.LeftToRight };
         ScrollPart.GetWidthAcross = width => Math.Max(width, ScrollPart.NeededWidth);
@@ -64,6 +65,10 @@ public abstract partial class DocumentEditor : Control
     /// <summary>Gets or sets how many characters a tab is wide at most, from 1 to 32. By default 4.</summary>
     [Bindable, DefaultValue(4)]
     public partial int TabSize { get; set; } = 4;
+
+    /// <summary>Gets or sets what finds the words, texts and comments of a language, or <see langword="null"/> for a text of one color. By default <see langword="null"/>.</summary>
+    [Bindable]
+    public partial ITextColorizer? Colorizer { get; set; }
 
     /// <summary>Gets or sets what is seen while there is no text, such as an example. It is no name of the editor.</summary>
     [Bindable(Kind = PropertyKind.Content)]
@@ -105,6 +110,8 @@ public abstract partial class DocumentEditor : Control
     internal EditorSurface Surface { get; }
 
     internal EditorLines Lines { get; } = new();
+
+    internal EditorColors Colors { get; }
 
     internal EditorCarets CaretList { get; } = new();
 

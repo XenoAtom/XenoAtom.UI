@@ -98,6 +98,11 @@ public abstract partial class DocumentEditor : IEditTarget
     {
         GetEditCommands();
         BlinkStart = GetTime();
+        if (Window!.IsFocusVisible)
+        {
+            // Who comes with a key finds the editor by its caret. A press shows by itself where it goes.
+            Reveal();
+        }
     }
 
     /// <inheritdoc/>
@@ -113,6 +118,7 @@ public abstract partial class DocumentEditor : IEditTarget
     protected override void OnDetached()
     {
         EndDrag();
+        Colors.Stop();
         _menu?.Close();
         DropPastes();
     }

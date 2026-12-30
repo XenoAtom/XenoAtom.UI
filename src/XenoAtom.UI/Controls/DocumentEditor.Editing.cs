@@ -127,6 +127,7 @@ public abstract partial class DocumentEditor
             var wasComposing = ForgetComposition();
             DropPastes();
             Lines.Load(document.Root);
+            Colors.Load(document.Root);
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             TellCarets();
@@ -168,6 +169,7 @@ public abstract partial class DocumentEditor
             _version = version;
             KeepPlace();
             Lines.Load(document.Root);
+            Colors.Load(document.Root);
             var wasComposing = ForgetComposition();
             DropPastes();
             using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
@@ -188,6 +190,7 @@ public abstract partial class DocumentEditor
         KeepPlace();
         MovePlace(changes);
         Lines.Apply(document.Root, changes);
+        Colors.Apply(document.Root, changes);
         if (!isRead)
         {
             MoveDrag(changes);

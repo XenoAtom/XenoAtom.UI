@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Rendering;
 
@@ -18,6 +19,11 @@ public abstract class EditorPartRenderer : ControlRenderer<EditorPart>
         ArgumentNullException.ThrowIfNull(control);
         control.Draw(context, this);
     }
+
+    /// <summary>Gets the color of a part of a line that a colorizer has found. By default all of them have the color of the text.</summary>
+    /// <param name="kind">What it is.</param>
+    /// <returns>The color, or <see cref="ThemeColor.Inherited"/> for the one of the text. It has to be readable on the current line and on a selection too.</returns>
+    protected internal virtual ThemeColor GetTextColor(TextColorKind kind) => ThemeColor.Inherited;
 
     /// <summary>Draws the ground of the line with the caret.</summary>
     /// <param name="control">The part.</param>

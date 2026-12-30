@@ -76,8 +76,8 @@ internal sealed class EditorLines
     /// <summary>Gets the colors of the text. The glyphs have only their numbers.</summary>
     public SpanColors Colors { get; } = new();
 
-    /// <summary>Gets or sets what gives a line its colors, or <see langword="null"/>. It adds the parts with a color to the list, in their order.</summary>
-    public Action<DocumentLine, TextRange, List<TextSpan>>? FindColors { get; set; }
+    /// <summary>Gets or sets what gives a part of a line its colors, or <see langword="null"/>. It adds them to the list, in their order.</summary>
+    public Action<EditorLine, EditorLinePart, List<TextSpan>>? FindColors { get; set; }
 
     /// <summary>Gets or sets what tells how much room there is below a line, in units, or <see langword="null"/>.</summary>
     public Func<int, double>? GetSpaceBelow { get; set; }
@@ -107,6 +107,9 @@ internal sealed class EditorLines
 
     /// <summary>Gets the lines that are shown, in the order of the document. A line that is folded is not among them.</summary>
     public ReadOnlySpan<EditorLine> Shown => GetLines(_shown.First, _shown.Last);
+
+    /// <summary>Gets all lines about which something is remembered, in the order of the document.</summary>
+    public ReadOnlySpan<EditorLine> Kept => CollectionsMarshal.AsSpan(_lines);
 
     // ---- What is shown
 
@@ -537,6 +540,7 @@ internal sealed class EditorLines
         }
 
         var line = _freeLines.TryPop(out var free) ? free : new EditorLine();
+        line.Colors.Clear();
         Fill(line, index);
         _lines.Insert(place, line);
         return line;
@@ -632,7 +636,7 @@ internal sealed class EditorLines
         _spans.Clear();
         if (FindColors is { } find)
         {
-            find(new DocumentLine(line.Index, line.Start, line.Length, 0), new TextRange(part.Start, part.Start + part.Length), _spans);
+            find(line, part, _spans);
             if (composed.Length > 0)
             {
                 MakeRoom(part.Composed);
@@ -744,6 +748,16 @@ internal sealed class EditorLines
             {
                 // It has its glyphs until it is asked for again. A long line keeps the sizes of its parts.
                 line.IsOld = true;
+                var start = change.Start - line.Start;
+                if (line.Index == change.FirstLine && change is { OldLineCount: 1, NewLineCount: 1 })
+                {
+                    line.Colors.Move(start, change.OldLength, change.NewLength);
+                }
+                else
+                {
+                    line.Colors.Move(Math.Max(0, start), line.Length, 0);
+                }
+
                 place++;
             }
             else
@@ -826,11 +840,15 @@ internal sealed class EditorLines
         _freeLines.Push(line);
     }
 
-    private EditorLine? Find(int index)
+    /// <summary>Gets a line about which something is remembered.</summary>
+    public EditorLine? Find(int index)
     {
         var place = FindLine(index);
         return place < _lines.Count && _lines[place].Index == index ? _lines[place] : null;
     }
+
+    /// <summary>Gets the line before another one, when something is remembered about it.</summary>
+    public EditorLine? FindBefore(EditorLine line) => Find(line.Index - 1);
 
     /// <summary>Finds the place of the first line in the list that is not before another one.</summary>
     private int FindLine(int index)
@@ -873,6 +891,8 @@ internal sealed class EditorLine
 
     /// <summary>Gets the parts that have glyphs, in their order.</summary>
     public ReadOnlySpan<EditorLinePart> Parts => CollectionsMarshal.AsSpan(PartList);
+
+    public LineColors Colors { get; } = new();
 
     /// <summary>Gets or sets the number of the line.</summary>
     public int Index { get; set; }

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Gallery.Code;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
@@ -30,7 +31,7 @@ internal static class CodeEditorSample
 
             Console.WriteLine($"{count} samples");
             """);
-        var editor = new CodeEditor(script) { Name = "Script", Height = 240 };
+        var editor = new CodeEditor(script) { Name = "Script", Height = 240, Colorizer = CSharpColorizer.Default };
         return new VStack(
             new Plate(editor) { Padding = default },
             new WrapStack(

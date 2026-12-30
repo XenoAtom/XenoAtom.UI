@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Gallery.Code;
 using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.Drawing;
@@ -22,7 +23,7 @@ internal static class CodePages
         {
             Stage = static () =>
             {
-                var editor = new CodeEditor(new TextDocument(SampleText.Read("CodeEditorSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code" };
+                var editor = new CodeEditor(new TextDocument(SampleText.Read("LogSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code", Colorizer = CSharpColorizer.Default };
                 return new Stage(
                     new Plate(editor) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch },
                     Knob.Switch("WrapsLines", editor.Bind.WrapsLines),

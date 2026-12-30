@@ -15,6 +15,35 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class DocumentEditorViewTests
 {
+    /// <summary>The caret says that the editor has the keyboard, so somebody who comes with Tab has to see it.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Tab_ShowsTheCaret(bool isReadOnly)
+    {
+        var editor = new CodeEditor(new TextDocument(MakeLines(200))) { IsReadOnly = isReadOnly, Height = 200 };
+        using var app = Start(new VStack(editor, new Button("Next")));
+        app.PressKey(Key.Tab);
+        app.Run(() => editor.ScrollPart.ScrollTo(new PointF64(0, 1000), Motion.None));
+        app.Turn();
+        Assert.AreEqual(1000, editor.ScrollPart.Offset.Y, .01);
+        app.PressKey(Key.Tab, KeyModifiers.Shift);
+        app.Turn();
+        Assert.IsTrue(editor.IsFocused);
+        Assert.AreEqual(0, editor.ScrollPart.Offset.Y, .01);
+
+        // A press shows by itself where it goes, and does not move the text away.
+        app.PressKey(Key.Tab);
+        app.Run(() => editor.ScrollPart.ScrollTo(new PointF64(0, 1000), Motion.None));
+        app.Turn();
+        var place = editor.GetPositionInWindow();
+        Press(app, new PointF64(place.X + 100, place.Y + 100));
+        Release(app, new PointF64(place.X + 100, place.Y + 100));
+        app.Turn();
+        Assert.IsTrue(editor.IsFocused);
+        Assert.AreEqual(1000, editor.ScrollPart.Offset.Y, .01);
+    }
+
     [TestMethod]
     public void OnlyTheLinesInView_HaveGlyphs()
     {

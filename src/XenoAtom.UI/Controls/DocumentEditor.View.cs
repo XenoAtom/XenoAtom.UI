@@ -104,6 +104,7 @@ public abstract partial class DocumentEditor
     {
         var (window, viewer) = (Window!, ScrollPart);
         var (scale, sizes, viewport) = (window.Scale, Scope!.Sizes, viewer.Viewport.Size);
+        var colorizer = Colorizer;
         var (wraps, tabSize, padding) = (WrapsLines, Math.Clamp(TabSize, 1, 32), Visual.Round(Surface.Padding, window.Scale));
         _ = Document.Version;
         Sync();
@@ -125,6 +126,9 @@ public abstract partial class DocumentEditor
         using (Run.Untracked())
         {
             SetLook(new EditorLinesLook(window.Application.Texts, style, wraps && viewport.Width > 0 ? room : double.PositiveInfinity, scale, tabSize, IsCode));
+            var part = Surface.TextPart;
+            Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
+            Colors.Update(window.Application);
             if (_reveals && viewport.Height > 0)
             {
                 _reveals = false;
@@ -144,6 +148,7 @@ public abstract partial class DocumentEditor
         using (Run.Untracked())
         {
             ShowLines(seen, target, viewport);
+            Colors.Start(window.Application);
             TellPlaces(seen, margins, scale);
         }
     }
