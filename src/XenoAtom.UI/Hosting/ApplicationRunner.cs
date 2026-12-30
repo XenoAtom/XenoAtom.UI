@@ -86,13 +86,21 @@ public sealed class ApplicationRunner : IDisposable
         _isDisposed = true;
         try
         {
-            _ui.Close();
+            // The last window can have closed after the last turn.
+            _ui.RunLast();
         }
         finally
         {
-            _windows.CloseAll();
-            _ui.Dispose();
-            _platform.Dispose();
+            try
+            {
+                _ui.Close();
+            }
+            finally
+            {
+                _windows.CloseAll();
+                _ui.Dispose();
+                _platform.Dispose();
+            }
         }
     }
 

@@ -42,7 +42,8 @@ public partial class Visual
     public partial bool IsFocused { get; internal set; }
 
     /// <summary>
-    /// Gets whether the pointer finds this visual. When it does not, the one behind gets the pointer. By default <see langword="false"/>.
+    /// Gets whether the pointer always finds this visual. By default <see langword="false"/>: then the pointer finds it only while it has a <see cref="Cursor"/>, a
+    /// tooltip or a handler for the pointer or a context menu, and the one behind gets the pointer otherwise.
     /// </summary>
     protected internal virtual bool IsPointerTarget => false;
 

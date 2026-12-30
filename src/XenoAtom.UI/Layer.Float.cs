@@ -28,11 +28,12 @@ internal sealed partial class Layer
             AnchorMargin = place.Margin,
             Side = place.Side,
             IsDismissedOutside = isDismissedOutside,
-            KeepsInnerLayers = kind != FloatKind.Popup,
-            KeepsKeys = kind != FloatKind.Popup,
+            KeepsInnerLayers = kind is FloatKind.Menu or FloatKind.Submenu,
+            KeepsKeys = kind is FloatKind.Menu or FloatKind.Submenu,
             IsInner = kind == FloatKind.Submenu,
+            IsPassive = kind == FloatKind.Tooltip,
             Shadow = theme.FloatShadow,
-            ShadowRadius = theme.Sizes.PlateRadius,
+            ShadowRadius = kind == FloatKind.Tooltip ? theme.Sizes.ControlRadius : theme.Sizes.PlateRadius,
         };
         layer.SetTransition(Transition.Fade, Motion.Sixteenth, Motion.Grace);
         layer.Closed += _ => layer.Frame.Content = null;
@@ -71,6 +72,14 @@ internal sealed partial class Layer
         layer.Open(owner);
     }
 
+    /// <summary>Creates the layer for the messages of a window, at its lower edge. The pointer goes past them.</summary>
+    public static Layer CreateToasts(Visual content)
+    {
+        var layer = new Layer { Content = content, IsPassive = true, IsAtBottom = true };
+        layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
+        return layer;
+    }
+
     private static Theme GetTheme(Visual owner)
     {
         owner.VerifyAccess();
@@ -89,6 +98,9 @@ internal enum FloatKind
 
     /// <summary>A menu that was opened in another one.</summary>
     Submenu,
+
+    /// <summary>A hint. The pointer goes through it.</summary>
+    Tooltip,
 }
 
 /// <summary>Where something floats.</summary>

@@ -21,6 +21,21 @@ internal sealed partial class VisualInput
 
     public IKeyTable? Commands { get; set; }
 
+    public ITooltip? Tooltip
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateListening();
+        }
+    }
+
+    /// <summary>Gets whether somebody waits for the pointer over the visual, so that it is a target also when its class is none.</summary>
+    /// <remarks>Who listens on the way down does not count: it wants to hear of what is in the visual, and must not hide what is behind it.</remarks>
+    [Bindable]
+    public partial bool IsListening { get; private set; }
+
     /// <summary>Gets or sets the visual in this one that has the keyboard or had it last. It forgets this when it leaves the window.</summary>
     public Visual? LastFocused { get; set; }
 
@@ -36,6 +51,7 @@ internal sealed partial class VisualInput
         }
 
         _handlers.Add((routed, handler));
+        UpdateListening();
     }
 
     public void Remove(RoutedEvent routed, Delegate handler)
@@ -52,6 +68,7 @@ internal sealed partial class VisualInput
                 else
                 {
                     _handlers.RemoveAt(i);
+                    UpdateListening();
                 }
 
                 return;
@@ -70,5 +87,16 @@ internal sealed partial class VisualInput
         }
 
         return null;
+    }
+
+    private void UpdateListening()
+    {
+        var isListening = Tooltip is not null;
+        foreach (ref readonly var entry in _handlers.AsSpan())
+        {
+            isListening |= entry.Event is RoutedEvent<PointerEventHandler> { Strategy: not RoutingStrategy.Tunnel } || ReferenceEquals(entry.Event, Visual.ContextRequestedEvent);
+        }
+
+        IsListening = isListening;
     }
 }

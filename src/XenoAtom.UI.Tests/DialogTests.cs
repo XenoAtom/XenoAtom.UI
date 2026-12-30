@@ -137,8 +137,7 @@ public sealed class DialogTests
         app.Run(() => first = Dialog.AskAsync(_button, "Save?", s_buttons));
         app.Run(app.Window.Close);
         Assert.IsFalse(app.IsRunning);
-        app.Dispose();
-        Assert.IsTrue(first!.Wait(TimeSpan.FromSeconds(10)), "The answer comes on another thread, because who waits may have something to save.");
+        Assert.IsTrue(first!.IsCompletedSuccessfully);
         Assert.AreEqual(DialogButton.Cancel, first.Result);
     }
 

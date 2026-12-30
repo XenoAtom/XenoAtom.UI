@@ -32,6 +32,8 @@ var form = new VStack(new Button("Save"), new Button("Cancel"))
 
 ## A press
 
+The pointer finds a control such as a button, and each visual that has a handler for the pointer, a cursor, a context menu or a tooltip. It goes through all others to what is behind them. A handler for a `Preview` event does not count, because it is for what is in the visual.
+
 Who sets `IsHandled` when a button goes down gets all events until it goes up, also outside of its bounds. Others are not hovered meanwhile, and other fingers do nothing. `CapturePointer` takes the pointer later, for example when a visual finds out that the user scrolls: the one that had it gets no click.
 
 `OnPointerCanceled` ends a press without a result. It comes when the visual leaves the window, is hidden or disabled, when a dialog opens, and when the user goes to another window.

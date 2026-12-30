@@ -160,6 +160,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         if (!_runner.IsRunning)
         {
+            // The code of the test has closed the last window. What this has posted still runs.
+            RunAsApplication(_runner.Turn);
             return;
         }
 
