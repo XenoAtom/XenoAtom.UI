@@ -53,7 +53,7 @@ internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Act
 
     /// <summary>Leads to each value that is wrong. A value that somebody has corrected goes away.</summary>
     private VStack CreateErrors() => new(
-        new TextBlock(() => Words.GetErrorCount(Math.Max(1, group.GetErrors().Count()))),
+        new TextBlock(() => Words.GetErrorCount(group.GetErrors().Count())),
         new ForEach<Setting, Setting>(() => [.. group.GetErrors()], static setting => setting, setting =>
             new Link(null).Text(() => $"{GetName(setting.Value)}: {setting.Value.Error}").OnClicked(_ => focus(setting.Value)), new VStack { Spacing = 2 })) { Spacing = 4 };
 

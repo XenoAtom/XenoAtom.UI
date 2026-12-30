@@ -102,6 +102,25 @@ public sealed class PersonTests
         Assert.IsTrue(Group.IsChanged);
     }
 
+    [TestMethod]
+    public void AnswerThatCounts_EndsTheHint_AndGivesTheKeyboardBack()
+    {
+        using var app = Open(Display);
+        app.Find(Role.RadioButton, "Large For a small screen").Select();
+        app.Find(Role.RadioButton, "Large For a small screen").Focus();
+        app.PressKey(Key.S, KeyModifiers.Control);
+        app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
+        app.FinishMotion();
+        app.PressKey(Key.S, KeyModifiers.Control);
+        Answer(app);
+        Assert.IsTrue(Group.IsAnswerRejected);
+        app.Advance(TimeSpan.FromSeconds(1.2));
+        Answer(app);
+        app.Turn();
+        Assert.IsFalse(Group.IsAnswerRejected);
+        Assert.IsTrue(app.Find(Role.RadioButton, "Large For a small screen").IsFocused);
+    }
+
     private static void Answer(TestApplication app) => app.PressKey(Key.Space);
 
     private void Ask(TestApplication app)

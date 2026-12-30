@@ -87,6 +87,11 @@ public class SettingsPage : Component
         {
             Application.Current.Dispatcher.Post(FocusQuestion);
         }
+        else
+        {
+            // The last question can have ended without an answer.
+            _before = null;
+        }
     }
 
     private void OnAnswered()

@@ -399,6 +399,23 @@ public sealed class SlowTests
     }
 
     [TestMethod]
+    public void NumberThatIsTakenOutOfARow_IsNoRow()
+    {
+        using var bench = new Bench(MelodySchemas.All.Replace("""{ "type": "string", "minLength": 1 }""", """{ "type": "integer" }""", StringComparison.Ordinal));
+        bench.Machine.ChangeElsewhere(Bench.Group, new SettingEdit("servers", SettingEditKind.Set, "[80,81]"));
+        var servers = (ListSetting)bench.Editor.Find("servers")!;
+        bench.App.WaitUntil(() => servers.Items.Count == 2);
+        bench.App.Run(() =>
+        {
+            servers.Items[0].Edit("\"\"");
+            servers.AfterEdit();
+        });
+        bench.Save();
+        bench.Settle();
+        Assert.AreEqual("[81]", bench.Saved("servers"));
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void RemovedCard_ThatSomebodyElseChanges_IsAskedFor(bool keepsMine)

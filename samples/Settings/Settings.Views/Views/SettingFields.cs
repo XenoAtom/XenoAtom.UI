@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using Settings.Model;
 using Settings.Words;
 using XenoAtom.UI;
@@ -13,8 +14,8 @@ namespace Settings.Views;
 /// <summary>Makes the field of a setting: the control that fits to what the schema says, its label, what helps, what is wrong, and the way back to the default.</summary>
 internal sealed class SettingFields
 {
-    // Which visual shows a setting. An entry that is gone goes with the page.
-    private readonly Dictionary<Setting, Visual> _fields = [];
+    // Which visual shows a setting. That of a row or an entry that is gone goes with it.
+    private readonly ConditionalWeakTable<Setting, Visual> _fields = [];
 
     // A row that is not there yet, because its list has just got it. It gets the keyboard when it comes.
     private Setting? _next;
@@ -65,7 +66,7 @@ internal sealed class SettingFields
 
     private void Register(Setting setting, Visual visual)
     {
-        _fields[setting] = visual;
+        _fields.AddOrUpdate(setting, visual);
         if (_next == setting)
         {
             // The visual is made now, and comes into the window at the end of this.
@@ -220,8 +221,9 @@ internal sealed class SettingFields
                 HorizontalAlignment = HorizontalAlignment.Start,
             }.Unit(() => GetWords(setting).GetUnit(setting)).Validate(_ => setting.ShownValueProblem).OnCommitted(_ => setting.Group.Commit());
 
-            // Letters are no number, so the setting never hears of them.
-            setting.ControlError = () => box.Error;
+            // Letters are no number, and one outside of the range is none here, so the setting never hears of them.
+            setting.ControlError = () => box.Error is { } error && error != setting.ShownValueProblem ? error : null;
+            setting.ShowValue = box.ShowValue;
             return box;
         }
     }
@@ -281,7 +283,7 @@ internal sealed class SettingFields
         var button = new Button { Kind = ButtonKind.Quiet, HorizontalAlignment = HorizontalAlignment.Start, Content = new HStack(new Icon(Icons.Plus), new TextBlock(() => GetWords(entries).Add)) { Spacing = 6 } }.IsEnabled(() => entries.CanAdd);
         button.Clicked += async (_, _) => await AddEntryAsync(button, entries);
         var content = new VStack(
-            new TextBlock(() => GetWords(entries).GetHelp(entries)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => GetWords(entries).GetHelp(entries) is not null),
+            new TextBlock(() => GetHelp(entries)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkFaint).IsVisible(() => GetHelp(entries) is not null),
             new ForEach<EntrySetting, string>(entries.Entries, static entry => entry.Key, entry => CreateEntry(entries, entry.Value), new VStack { Spacing = 16 }),
             button) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
         return new Group { Content = content }.Title(() => GetWords(entries).GetTitle(entries));

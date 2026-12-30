@@ -62,6 +62,7 @@ public sealed partial class GroupEditor : IDisposable
     private readonly CancellationTokenSource _end = new();
     private StateValues? _values;
     private TaskCompletionSource? _newState;
+    private TaskCompletionSource? _ended;
     private string? _confirmId;
     private bool _isWatching;
     private bool _savesAgain;
@@ -256,6 +257,18 @@ public sealed partial class GroupEditor : IDisposable
 
         Given = null;
         Commit();
+    }
+
+    /// <summary>Waits until nothing is saved, tried or taken back any more.</summary>
+    /// <returns>A task that ends then.</returns>
+    public async Task WaitForEndAsync()
+    {
+        while (IsSaving)
+        {
+            // The next one can begin at once, so what waits goes on after that.
+            _ended ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await _ended.Task;
+        }
     }
 
     /// <summary>Keeps the values that are tried now.</summary>
@@ -547,6 +560,8 @@ public sealed partial class GroupEditor : IDisposable
         finally
         {
             Progress = SaveProgress.None;
+            _ended?.TrySetResult();
+            _ended = null;
         }
     }
 
