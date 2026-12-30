@@ -39,6 +39,21 @@ public sealed class TextInputMethodTests
         Assert.AreEqual("one two", box.Editor.Layout.Text.ToString());
     }
 
+    /// <summary>Otherwise the result would take the place of the whole text.</summary>
+    [TestMethod]
+    public void SelectAllOfTheApp_EndsTheTextInWork()
+    {
+        var box = new TextBox().Text("ab");
+        using var app = TextFieldTests.Start(box);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.End);
+        Compose(app, "か", 1);
+        app.Run(box.SelectAll);
+        Assert.IsFalse(box.Editor.IsComposing);
+        Assert.AreEqual("Aab|", TextFieldKeyTests.Write(box));
+        Assert.AreEqual("ab", box.Text);
+    }
+
     [TestMethod]
     public void NoKey_ReachesACommandOrTheField_DuringTheTextInWork()
     {

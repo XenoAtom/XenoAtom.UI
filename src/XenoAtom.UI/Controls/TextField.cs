@@ -137,10 +137,11 @@ public abstract partial class TextField : Control
     /// <remarks>A finger selects.</remarks>
     protected internal override DragDirections TouchDrag => DragDirections.Horizontal;
 
-    /// <summary>Selects the whole text.</summary>
+    /// <summary>Selects the whole text. A text in work of an input method ends without a result.</summary>
     public void SelectAll()
     {
         VerifyAccess();
+        CancelComposition();
         BeginEdit();
         Editor.SelectAll();
         _view.Update();
