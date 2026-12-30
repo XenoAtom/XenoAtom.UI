@@ -20,7 +20,7 @@ A list has rows only for what can be seen, and for half of its height above and 
 
 - **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together.
 - **The app changes the `BindableList`**, and the list follows. The first row in view keeps its place when something changes above it. Only at the very start new items push the others down, so that they can be seen.
-- **Some items that come, go or move** glide to their place. With more than eight nobody could follow, so the rows are just there. `RowMotion` changes this.
+- **Items that come, go or move** are at their place at once. With `RowMotion = Motion.Eighth` the rows glide there. After more than eight changes at once nobody could follow, so they are just there.
 - **`EmptyContent`** is what the list shows without items: say what is missing, and what to do about it.
 - **The list has no background.** Put it on a `Plate` when it needs one.
 

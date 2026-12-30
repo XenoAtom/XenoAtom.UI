@@ -1100,7 +1100,7 @@ app.Verify();    <span class="co">// The tree and the picture, with Verify</span
   <header class="plate head">
     <span class="engraved">Motion</span>
     <h2 id="motion-h">The value changes at once. Only&nbsp;the picture takes time.</h2>
-    <p class="lead">A switch that you press is on. <code>IsOn</code> is <code>true</code>, commands and screen readers know it, and the next click turns it off. Its thumb needs 125 ms to get there, and no code of the app runs meanwhile.</p>
+    <p class="lead">What the user does is there in the next frame, and by default no control moves by itself. An app asks for motion: for one visual with <code>.Animate(motion)</code>, or for all controls with <code>Theme.AnimatesControls</code>. Then a switch that you press is on at once, also for commands and screen readers. Its thumb needs 125 ms to get there, and no code of the app runs meanwhile.</p>
   </header>
 
   <div class="plate" id="lab">
@@ -1189,14 +1189,14 @@ app.Verify();    <span class="co">// The tree and the picture, with Verify</span
 
 <span class="kw">using</span> (context.Moving(Thumb, place, Motion.Sixteenth))
     context.Fill(RectF64.FromSize(<span class="nu">2</span>, <span class="nu">2</span>, <span class="nu">14</span>, <span class="nu">14</span>), <span class="nu">3</span>, ThemeColor.Ink);</code></pre>
-    <p class="text">A change of color is a <b>cross-fade of two pictures</b>, the old one and the new one. So a renderer draws one state, and every state change is smooth without a line of code. Coming in is immediate, going out takes a sixteenth: the pointer feels fast.</p>
+    <p class="text">A change of color is a <b>cross-fade of two pictures</b>, the old one and the new one. So a renderer draws one state, and never asks whether controls are animated. By default both a part and a color are there at once. With <code>AnimatesControls</code>, coming in is still immediate, and going out takes a sixteenth.</p>
   </div>
   <div class="plate c5 stack wide">
     <div class="stack">
       <h3>Five rules</h3>
       <ol class="text">
         <li><b>Motion explains a change:</b> where it came from, what it belongs to. Nothing moves for decoration.</li>
-        <li><b>Input wins.</b> A drag, a slider and a scroll follow the hand without a spring. The spring begins at release, with the speed of the hand.</li>
+        <li><b>Input wins.</b> The next frame shows what the user does. Only what a finger lets go glides on, with the speed of the hand.</li>
         <li><b>You click what you see.</b> The place of the click is looked up in the frame on screen.</li>
         <li><b>Text never stretches.</b> A plate that grows shows more, it does not scale.</li>
         <li><b>Reduced motion</b> turns ways into fades and stops loops. It is one place in the framework, so no control can forget it.</li>
