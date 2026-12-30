@@ -18,10 +18,10 @@ internal sealed class TextService : IDisposable
         return FontFace.Load(stream);
     });
 
-    private readonly TextLayoutBuilder _builder = new();
+    private readonly Builders _builders = new(FontCollection.System);
 
-    // For the texts that change all the time. It remembers no text: a cache would need memory for each new one until it is full, and hardly one comes again.
-    private readonly TextLayoutBuilder _builderOfChanges = new(cacheBudget: 0);
+    // For the fonts of themes. An app has one or two.
+    private readonly Dictionary<ThemeFonts, Builders> _buildersOfFonts = [];
     private readonly Dictionary<ThemeText, (TextStyle Style, TextLayoutOptions Options)> _styles = [];
 
     // Many texts have the same width, and one that changes in a column of its own size comes back to the same few.
@@ -60,17 +60,17 @@ internal sealed class TextService : IDisposable
     public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight) => Build(text, style, GetOptions(style, maxWidth, isAtRight));
 
     /// <summary>Makes the glyphs of a text that stays, with options that are there already.</summary>
-    public TextLayout Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options) => Append(_builder, text, style).Build(options);
+    public TextLayout Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options) => Append(GetBuilders(style.Fonts).OfTexts, text, style).Build(options);
 
     /// <summary>Makes the glyphs of a text that changes often, in the memory of the last ones.</summary>
     public void Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options, ReusableTextLayout layout)
-        => Append(_builderOfChanges, text, style).Build(options, layout);
+        => Append(GetBuilders(style.Fonts).OfChanges, text, style).Build(options, layout);
 
     /// <summary>
     /// Makes the glyphs of a text that somebody writes, in the memory of the last ones. It is never in capitals, because the caret would stand in another text.
     /// </summary>
     public void BuildEdited(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight, ReusableTextLayout layout)
-        => _builderOfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, isAtRight), layout);
+        => GetBuilders(style.Fonts).OfChanges.Clear().Append(text, GetStyle(style).Style).Build(GetOptions(style, maxWidth, isAtRight), layout);
 
     /// <summary>Gets whether a layout has been made from a text.</summary>
     public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
@@ -78,9 +78,31 @@ internal sealed class TextService : IDisposable
 
     public void Dispose()
     {
-        _builder.Dispose();
-        _builderOfChanges.Dispose();
+        _builders.Dispose();
+        foreach (var builders in _buildersOfFonts.Values)
+        {
+            builders.Dispose();
+        }
     }
+
+    private Builders GetBuilders(ThemeFonts? fonts)
+    {
+        if (fonts is null)
+        {
+            return _builders;
+        }
+
+        if (!_buildersOfFonts.TryGetValue(fonts, out var builders))
+        {
+            builders = new Builders(GetCollection(fonts));
+            _buildersOfFonts.Add(fonts, builders);
+        }
+
+        return builders;
+    }
+
+    private static FontCollection GetCollection(ThemeFonts fonts)
+        => fonts.Collection is { } own ? FontCollection.Combine(own, FontCollection.System) : FontCollection.System;
 
     private TextLayoutBuilder Append(TextLayoutBuilder builder, ReadOnlySpan<char> text, in ThemeText style)
     {
@@ -107,9 +129,36 @@ internal sealed class TextService : IDisposable
         return found;
     }
 
-    private static TextStyle CreateStyle(in ThemeText style)
+    private TextStyle CreateStyle(in ThemeText style) => new(CreateFont(style)) { LetterSpacing = style.LetterSpacing };
+
+    private Font CreateFont(in ThemeText style)
     {
-        var options = new FontOptions { Variations = [new FontVariation("wght", style.Weight), new FontVariation("MONO", style.IsMono ? 1 : 0)] };
-        return new TextStyle(new Font(s_face.Value, style.Size, options)) { LetterSpacing = style.LetterSpacing };
+        if (style.Fonts is { } fonts && (style.IsMono ? fonts.Mono : fonts.Text) is { Length: > 0 } family
+            && GetBuilders(fonts).Fonts.TryGetFont(family, style.Size, new FontStyle((FontWeight)style.Weight), out var font))
+        {
+            // Recursive has only digits of the same width. Other fonts offer them.
+            return new Font(font.Face, font.Size, font.Options with { Features = [new FontFeature("tnum")] });
+        }
+
+        return new Font(s_face.Value, style.Size, new FontOptions { Variations = [new FontVariation("wght", style.Weight), new FontVariation("MONO", style.IsMono ? 1 : 0)] });
+    }
+
+    /// <summary>What makes glyphs with the same fonts.</summary>
+    private sealed class Builders(FontCollection fonts) : IDisposable
+    {
+        public FontCollection Fonts => fonts;
+
+        public TextLayoutBuilder OfTexts { get; } = new(fonts);
+
+        /// <summary>
+        /// For the texts that change all the time. It remembers no text: a cache would need memory for each new one until it is full, and hardly one comes again.
+        /// </summary>
+        public TextLayoutBuilder OfChanges { get; } = new(fonts, cacheBudget: 0);
+
+        public void Dispose()
+        {
+            OfTexts.Dispose();
+            OfChanges.Dispose();
+        }
     }
 }
