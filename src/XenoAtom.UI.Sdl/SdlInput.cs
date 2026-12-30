@@ -170,6 +170,11 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, nint hand
             return;
         }
 
+        if (button == PointerButton.Right && window.TakesMenuOfTitle(e.Down, e.X, e.Y))
+        {
+            return;
+        }
+
         _mouseButtons = e.Down ? _mouseButtons | GetFlag(button) : _mouseButtons & ~GetFlag(button);
         Send(CreateMouse(e.Down ? InputEventKind.PointerPressed : InputEventKind.PointerReleased, e.Timestamp, e.X, e.Y) with { Button = button });
     }

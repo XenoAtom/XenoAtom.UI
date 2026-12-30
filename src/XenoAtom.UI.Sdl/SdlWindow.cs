@@ -381,7 +381,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
                     ApplyMacFrame();
                 }
 
+                // SDL asks for the plain corners of a whole display, and then for those that Windows chooses.
+                _windowsFrame?.AskForEdges();
                 UpdateMetrics();
+                break;
+            case SDL.EventType.WindowHitTest:
+                OnFramePressed(in e);
                 break;
             case SDL.EventType.WindowMoved:
                 if (IsPopup)
