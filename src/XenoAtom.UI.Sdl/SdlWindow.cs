@@ -79,6 +79,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _metrics = GetMetrics();
                 _surface = platform.Surfaces.Create(_handle, _isTransparent);
                 _background = _isTransparent ? null : WindowBackground.Create(_handle);
+                OfferDrops();
             }
             catch
             {
@@ -109,7 +110,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             }
 
             _request = request;
-            _platform.OfferDrops(request);
+            OfferDrops();
             _background = WindowBackground.Create(_handle);
             StartFrame(request);
             SetLimits(request);
@@ -195,8 +196,13 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
+        var isOther = request.TakesDrops != _request.TakesDrops;
         _request = request;
-        _platform.OfferDrops(request);
+        if (isOther)
+        {
+            OfferDrops();
+        }
+
         SdlException.Check(SDL_SetWindowTitle(_handle, request.Title));
         _isChanging = true;
         SetLimits(request);
@@ -205,6 +211,16 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (request.SizeToContent)
         {
             ChangeSize(request.Size);
+        }
+    }
+
+    /// <summary>Offers the window for what the user drags from another application, or not. Only on macOS each window can say it for itself.</summary>
+    private void OfferDrops()
+    {
+        _platform.OfferDrops(_request);
+        if (_platform.IsCocoa)
+        {
+            MacFrame.SetDrops(GetPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), TakesDrops);
         }
     }
 

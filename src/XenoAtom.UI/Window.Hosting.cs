@@ -372,6 +372,10 @@ public partial class Window
         }
 
         WatchState();
+        if ((state & WindowState.Active) != 0)
+        {
+            Application!.LastActive = this;
+        }
 
         // The last steps, because a handler of the application can fail.
         if ((old & ~state & WindowState.Active) != 0)

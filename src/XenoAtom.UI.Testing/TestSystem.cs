@@ -102,6 +102,20 @@ public sealed class TestSystem
         _app.Turn();
     }
 
+    /// <summary>The user opens files with the application, while it runs.</summary>
+    /// <param name="paths">The files, or none for a second start.</param>
+    /// <exception cref="ArgumentException">A path is empty.</exception>
+    public void Open(params IReadOnlyList<string> paths) => Open(new ActivationRequest { Files = new FileList(paths), Arguments = [.. paths] });
+
+    /// <summary>The user opens something with the application, while it runs.</summary>
+    /// <param name="request">What the system tells.</param>
+    public void Open(ActivationRequest request)
+    {
+        _app.Record($"open {string.Join(", ", request.Arguments)} with the application");
+        _platform.Do(() => _platform.Sink.Activated(request));
+        _app.Turn();
+    }
+
     private void Change(in SystemSettings settings)
     {
         _app.Record($"the settings of the system are {settings}");

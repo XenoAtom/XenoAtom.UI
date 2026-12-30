@@ -25,6 +25,14 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private volatile bool _isStarted;
     private int _isWoken;
     private SdlDrops? _drops;
+
+    // Files that macOS opens with the application.
+    private SdlOpening? _opening;
+
+    // Two functions of SingleProcess and what it leaves, so that an application without it does not contain it.
+    private Func<ApplicationInfo, bool>? _giveStart;
+    private Func<ActivationRequest>? _getStart;
+    private IDisposable? _singleProcess;
     private bool _knowsPlaces;
     private WaylandPresses? _presses;
     private MacLoop? _macLoop;
@@ -190,7 +198,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         if (request.TakesDrops && _drops is null)
         {
             _drops = new SdlDrops(this);
-            SdlDrops.SetEnabled(true);
+            if (!IsCocoa)
+            {
+                SdlDrops.SetEnabled(true);
+            }
         }
     }
 
@@ -262,6 +273,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             Handle(next);
         }
 
+        _opening?.Tell(_sink!);
         if (OperatingSystem.IsMacOS() && _macLoop is { HasRun: true } loop)
         {
             loop.HasRun = false;
@@ -386,6 +398,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             signal?.Dispose();
         }
 
+        _singleProcess?.Dispose();
         _settings?.Dispose();
         Menus?.Dispose();
         Surfaces.Dispose();
@@ -469,6 +482,28 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         ScreenReaders = bridge;
     }
 
+    /// <summary>Lets the application run only once.</summary>
+    public void UseSingleProcess(SingleProcess process)
+    {
+        _singleProcess = process;
+        _getStart = () => process.Request;
+        _giveStart = info =>
+        {
+            var id = info.AppId ?? throw new InvalidOperationException("An application with a single process needs an AppId, by which the second start finds the first one.");
+
+            // Without a folder of the user nobody can find the other one.
+            return SdlFolders.GetIdentity(id).CacheFolder is { } folder && process.GiveAway(folder, request => Requests.Ask(
+                () =>
+                {
+                    _sink!.Activated(request);
+                    return true;
+                },
+                CancellationToken.None));
+        };
+    }
+
+    public bool GivesStartAway(ApplicationInfo info) => _giveStart?.Invoke(info) == true;
+
     public void Start(IPlatformSink sink)
     {
         _sink = sink;
@@ -506,8 +541,6 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _threadId = Environment.CurrentManagedThreadId;
         _wakeEvent = SDL_RegisterEvents(1);
 
-        // Otherwise the system offers each window for a drop, also where nothing takes one.
-        SdlDrops.SetEnabled(false);
         AddWatch();
         _isStarted = true;
         _signals[0] = PosixSignalRegistration.Create(PosixSignal.SIGTERM, HandleSignal);
@@ -516,6 +549,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
         _knowsPlaces = driver is "x11" or "cocoa" or "windows";
         DrawsInEvents = driver is "windows" or "cocoa";
+        if (!IsCocoa)
+        {
+            // Otherwise the system offers each window for a drop, also where nothing takes one. With macOS files come this way that the user opens, and each window says it itself.
+            SdlDrops.SetEnabled(false);
+        }
+
         if (OperatingSystem.IsMacOS() && IsCocoa)
         {
             _macLoop = new MacLoop(TurnInMenu, PushWake);
@@ -532,6 +571,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         TellSettings();
+        if (_getStart?.Invoke() is { Arguments.IsEmpty: false } start)
+        {
+            sink.Activated(start);
+        }
     }
 
     private void TellSettings()
@@ -577,7 +620,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 Find(e.window.windowID)?.Handle(e.window);
                 break;
             case >= SDL_EventType.SDL_EVENT_DROP_FILE and <= SDL_EventType.SDL_EVENT_DROP_POSITION:
-                _drops?.Handle(Find(e.drop.windowID), e.drop);
+                if (e.drop.windowID == 0)
+                {
+                    (_opening ??= new SdlOpening()).Handle(e.drop);
+                }
+                else
+                {
+                    _drops?.Handle(Find(e.drop.windowID), e.drop);
+                }
+
                 break;
             default:
                 if (SdlInput.GetWindowId(e) is var id and not 0)

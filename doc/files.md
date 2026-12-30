@@ -57,6 +57,28 @@ window.Drop((DropEvent e, FileList files) => Open(files));
 
 See [Drag and drop](drag-and-drop.md).
 
+## Files that the user opens with the app
+
+```csharp
+Application.Run(Desktop.Default.WithSingleProcess(), new ApplicationInfo { AppId = "com.example.notes" }, () =>
+{
+    var window = new NotesWindow();
+    Application.Current.Opened += request => window.Open(request.Files);
+    return window;
+});
+```
+
+`Opened` is called when the user opens files with the app, or starts it again. The window that was active last comes to the front before. `request.Files` is empty for a start without files, and `request.Arguments` has all texts of the command line, such as a link that belongs to the app.
+
+- **What starts the app** comes here too, as soon as something listens. So this is the only place that opens files.
+- **macOS** tells a bundle which files to open, with or without `WithSingleProcess`. The bundle names its kinds of files in `CFBundleDocumentTypes`.
+- **Windows and Linux** start another process for each file. With `WithSingleProcess()` this one gives its files to the first one and ends, and without it, it is an app of its own. The app needs an `AppId`.
+- Each user has a process of their own, and on Windows each session.
+- When the first process does not answer for three seconds, the second one runs too.
+- With Wayland, the desktop decides whether the window may come to the front. It can also only mark it.
+
+In a test, `app.System.Open("/tmp/a.txt")` opens a file with the app.
+
 ## Copy and paste files
 
 ```csharp

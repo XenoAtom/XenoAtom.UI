@@ -48,6 +48,37 @@ public sealed class SdlDropTests
 
     [TestMethod]
     [Timeout(Timeout, CooperativeCancellation = false)]
+    public void FilesThatTheSystemOpens_AreOneRequest()
+    {
+        var requests = new List<Hosting.ActivationRequest>();
+        PlayedPlatform.Run(Create, Play);
+        Assert.HasCount(1, requests);
+        CollectionAssert.AreEqual(new[] { "/tmp/été 1.txt", "/tmp/b.txt" }, requests[0].Arguments.ToArray());
+
+        Window Create()
+        {
+            Application.Current.Opened += requests.Add;
+            return new Window("Test");
+        }
+
+        IEnumerable<Func<bool>> Play(PlayedPlatform platform)
+        {
+            yield return () => platform.FrameCount > 0;
+
+            // As macOS tells it: each file for itself, and without a window. Without a screen, SDL drops what no window wants.
+            SdlDrops.SetEnabled(true);
+            foreach (var file in new[] { s_file, s_other })
+            {
+                PushWithoutWindow(SDL_EventType.SDL_EVENT_DROP_FILE, file);
+                PushWithoutWindow(SDL_EventType.SDL_EVENT_DROP_COMPLETE, 0);
+            }
+
+            yield return () => requests.Count > 0;
+        }
+    }
+
+    [TestMethod]
+    [Timeout(Timeout, CooperativeCancellation = false)]
     public void LinesOfAText_AreOneText()
     {
         PlayedPlatform.Run(Create, Play);
@@ -114,6 +145,14 @@ public sealed class SdlDropTests
     {
         var e = default(SDL_Event);
         (e.drop.type, e.drop.windowID, e.drop.x, e.drop.y) = (type, SDL_GetWindowID(platform.Window), x, y);
+        e.drop.data = (byte*)data;
+        PlayedPlatform.Push(e);
+    }
+
+    private static unsafe void PushWithoutWindow(SDL_EventType type, nint data)
+    {
+        var e = default(SDL_Event);
+        e.drop.type = type;
         e.drop.data = (byte*)data;
         PlayedPlatform.Push(e);
     }

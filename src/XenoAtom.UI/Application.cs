@@ -60,6 +60,10 @@ public sealed class Application
     private TimerQueue? _timers;
     private Controls.ImageCache? _images;
 
+    // What the user has opened before somebody listened.
+    private Action<ActivationRequest>? _opened;
+    private List<ActivationRequest>? _requests;
+
     internal Application(UILoop loop, WindowLoop windowLoop)
     {
         Loop = loop;
@@ -79,6 +83,43 @@ public sealed class Application
     /// It is also called for a <see cref="Controls.Component"/> that has failed and shows this in its place. Then the application goes on in any case.
     /// </remarks>
     public event Action<Exception>? Failed;
+
+    /// <summary>
+    /// Called when the user opens files or a link with the application, or starts it again. The window that was active last comes to the front before.
+    /// </summary>
+    /// <remarks>
+    /// <para>What came before the first method was here waits for it. So files with which the user has started the application come here too.</para>
+    /// <para>
+    /// macOS tells it an application that is a bundle. On Windows and Linux the system starts another process for each file, and a platform with only one process, such as
+    /// <c>Desktop.Default.WithSingleProcess()</c>, gives the files to the first one.
+    /// </para>
+    /// <code>
+    /// Application.Current.Opened += request => window.Open(request.Files);
+    /// </code>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public event Action<ActivationRequest>? Opened
+    {
+        add
+        {
+            Dispatcher.VerifyAccess();
+            _opened += value;
+            if (_requests is { } requests)
+            {
+                _requests = null;
+                foreach (var request in requests)
+                {
+                    Dispatcher.Post(() => TellOpened(request));
+                }
+            }
+        }
+
+        remove
+        {
+            Dispatcher.VerifyAccess();
+            _opened -= value;
+        }
+    }
 
     /// <summary>Gets the application of the calling thread.</summary>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread of an application.</exception>
@@ -116,6 +157,9 @@ public sealed class Application
 
     /// <summary>Gets whether a <see cref="FileDialog"/> can ask the user for a file. Not each window system has one.</summary>
     public bool HasFileDialogs => Dialogs is not null;
+
+    /// <summary>Gets or sets the window that was active last, while it is open.</summary>
+    internal Window? LastActive { get; set; }
 
     /// <summary>Gets or sets what the user drags, or <see langword="null"/> when nothing in the application was ever a source or a target.</summary>
     internal DragDrop.DragController? Drags { get; set; }
@@ -296,6 +340,11 @@ public sealed class Application
         {
             var windows = new WindowLoop(platform, info);
             using var loop = new UILoop(windows, create);
+            if (platform.GivesStartAway(info))
+            {
+                return;
+            }
+
             windows.Start();
             var thread = new Thread(loop.RunThread) { Name = "XenoAtom.UI", IsBackground = true };
             thread.Start();
@@ -564,6 +613,11 @@ public sealed class Application
         window.IsClosing = true;
         var error = RemoveOwned(window);
         _windows.Remove(window);
+        if (ReferenceEquals(window, LastActive))
+        {
+            LastActive = null;
+        }
+
         _leavingWindows.Add(window);
         _changes++;
         var view = window.View!;
@@ -630,6 +684,7 @@ public sealed class Application
         }
 
         _windows[index] = window;
+        LastActive = ReferenceEquals(LastActive, old) ? window : LastActive;
         window.TakePlaceOf(old);
         if (ReferenceEquals(window.Owner, old))
         {
@@ -708,6 +763,30 @@ public sealed class Application
         var queue = new RunQueue(Loop.RequestFrame);
         queue.LoopDetected += found => Warn($"values change each other without an end. {found}");
         return queue;
+    }
+
+    /// <summary>The user opens something with the application, or starts it again.</summary>
+    internal void Open(in ActivationRequest request)
+    {
+        if ((LastActive ?? _windows.FirstOrDefault()) is { } window)
+        {
+            window.State &= ~WindowState.Hidden;
+            window.Activate();
+        }
+
+        TellOpened(request);
+    }
+
+    private void TellOpened(ActivationRequest request)
+    {
+        if (_opened is { } opened)
+        {
+            opened(request);
+        }
+        else
+        {
+            (_requests ??= []).Add(request);
+        }
     }
 
     internal void ChangeSettings(in SystemSettings settings)

@@ -192,6 +192,13 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         UI.Post(() => UI.Application?.ChangeSettings(copy));
     }
 
+    void IPlatformSink.Activated(in ActivationRequest request)
+    {
+        // It can come before the application is there. It runs then after the first window has opened.
+        var copy = request;
+        UI.Post(() => UI.Application?.Open(copy));
+    }
+
     bool IPlatformSink.Turn()
     {
         Turn();
