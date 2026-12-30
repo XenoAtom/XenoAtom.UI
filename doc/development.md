@@ -49,6 +49,10 @@ A new panel, structure or property belongs into `RandomWorld.cs`.
 
 `XenoAtom.UI.Tests` runs an app on one thread, and `XenoAtom.UI.Checked.Tests` runs the same tests with a [window thread of its own](testing.md#two-threads). There a turn still waits for the frame. `RestlessTests` does not: the app goes on while the window thread draws, scrolls and moves, as in a real app. So its result can depend on the moment. A fault that it finds needs a test of its own, which shows it each time. For a long run it has the same variable as the random test.
 
+## From the mouse to the screen
+
+`LatencyTests` in `XenoAtom.UI.Sdl.Tests` runs the platform of SDL, its window and both loops on a clock of its own, with a display that shows a queue of images, and a pointer that moves one pixel in each millisecond. The picture has a bar up to the pointer, so each refresh tells how old its place is. The two threads run one at a time, so a run is the same on each computer, and a minute takes about a second. Change the display, the pointer or the app in `LatencyModel` before you change when a frame is drawn. The [limits and the numbers](window-systems.md#from-the-mouse-to-the-screen) are in the docs of the window systems.
+
 ## Who hears of a change
 
 A run remembers what it has read. For the properties of the layout this would cost more memory than the visuals. The tree knows who reads them, so a visual [notifies](../src/XenoAtom.UI/Visual.Notify.cs) these runs itself. A property that takes part has a `PropertyKind`. Two methods in this file say who is notified: one when a run reads, and one when the property changes.

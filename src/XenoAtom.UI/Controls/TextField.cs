@@ -506,7 +506,7 @@ public abstract partial class TextField : Control
     }
 
     /// <summary>Brings the editor to the text of the app. A change from there can wait for the next frame.</summary>
-    private protected void BeginEdit()
+    private protected virtual void BeginEdit()
     {
         using (Run.Untracked())
         {

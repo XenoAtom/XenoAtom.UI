@@ -150,7 +150,7 @@ The GPU starts on another thread while the app makes its first window, and compi
 
 When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, or the window system takes the window from Vulkan three times in a row, the app gets the error, or `Desktop.Default` goes on with the CPU.
 
-`XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain. Then the presenter never waits for an image.
+`XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain. `Present` answers `Later` when no image is free, and with a `Patience` it waits that long first.
 
 ## Your own
 
@@ -195,7 +195,7 @@ The bridge reads the tree with `IWindowSemantics.Read`. The [updates](inspection
 
 ### Frames
 
-A change is drawn at once. While something moves, the window asks for one frame at a time with `RequestFrame`. The platform calls `FrameDue` when it is time to draw, and says when the frame will be seen. When nothing moves, nobody asks, and both threads sleep.
+A change is drawn at once, when the display has room for it. While something moves, the window asks for one frame at a time with `RequestFrame`. The platform calls `FrameDue` when it is time to draw, and says when the frame will be seen. When nothing moves, nobody asks, and both threads sleep.
 
 `Present` answers what became of a frame:
 
@@ -203,9 +203,36 @@ A change is drawn at once. While something moves, the window asks for one frame 
 | :--- | :--- |
 | `Shown` | Done |
 | `Again` | The window has changed meanwhile. The same frame comes once more, and after a second `Again` at the next `FrameDue` |
-| `Later` | No image is free. The newest frame comes at the next `FrameDue` |
+| `Later` | No image is free. The newest frame comes at the next `FrameDue`. Do not wait for an image: the window thread takes no input meanwhile |
 | `Hidden` | Nobody can see the window. A frame comes after `StateChanged`, `Exposed` or `Resized` |
 
 **What a frame costs** is told by `Meter`, an `IFrameMeter`. The [log of the frames](diagnostics.md#what-a-frame-costs) turns it on for each window while somebody listens. A window of `XenoAtom.UI.Vulkan` gives the one of its `VulkanPresenter`. For your own renderer, add up all calls that one frame needs, and give the times of the GPU with the `FrameId` of their frame when they are there. Without a `Meter` these numbers are left out.
+
+#### From the mouse to the screen
+
+A display shows its images one after the other. A frame that is drawn while others wait for the display is old when it is seen, and a mouse sends up to 1,000 moves a second. So at most one frame waits, and each one is drawn as late as possible:
+
+1. **`CanPresent`** says whether the display has room for a frame. While it is `false`, the window draws nothing and asks for a frame with `RequestFrame`. A platform whose frames never wait leaves it `true`.
+2. **Moves of a mouse or a finger wait** on the window thread until then, and the newest one replaces those before it. A button, a key, a wheel or a text comes after the move before it, at once. Each point of a pen goes to the app.
+3. **The newest input comes first.** The window waits for the answer of the app before it draws, for half a refresh at most. An app that is slower does not hold up what moves.
+
+After a rest, the first frame comes without a delay.
+
+SDL does not tell when the display takes an image. So its windows follow the clock, in the rhythm that the system says. The clock is never quite the one of the display. While something is dragged, the frames therefore come 2 % slower than the display shows them, so that a second one that waits is gone soon. A hand does not notice that one refresh of 50 shows no new place. When no image is free although it should be, the display is slower than the system says. Then the window measures its rate for the next second. With four images, a second frame can still wait then.
+
+This is how old the place of the pointer on the screen is while something is dragged, in milliseconds. It is a model with a display on a clock of its own and a queue of images, 3 of them, and an app and a renderer that need 2 ms. `LatencyTests` keeps the limit: one refresh, the time between two moves, and this work.
+
+| Display | Moves a second | Before, median | Now, median | Now, worst |
+| :--- | ---: | ---: | ---: | ---: |
+| 60 Hz | 125 | 53.7 | 13.7 | 25.7 |
+| 60 Hz | 500 | 50.3 | 11.7 | 20.3 |
+| 60 Hz | 1,000 | 66.7 | 11.0 | 19.3 |
+| 144 Hz | 125 | 6.0 | 6.1 | 10.1 |
+| 144 Hz | 500 | 28.2 | 6.2 | 10.6 |
+| 144 Hz | 1,000 | 27.7 | 5.7 | 10.0 |
+
+A real display and the compositor of the system add their own time. [`Delay` in the overlay](diagnostics.md) has the number of your app.
+
+#### What a platform tells
 
 A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. SDL does not have it yet.

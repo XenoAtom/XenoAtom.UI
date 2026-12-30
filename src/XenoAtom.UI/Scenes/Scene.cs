@@ -623,7 +623,7 @@ internal sealed class Scene
                 ref readonly var scroll = ref _scrolls.AsSpan()[group.Scroll - 1];
                 var at = clock.Scrolls.GetOffset(scroll, clock.Time, out var isScrolling);
                 at = group.IsScrolled ? at : new PointF64(Math.Clamp(at.X, 0, scroll.Max.X), Math.Clamp(at.Y, 0, scroll.Max.Y));
-                offset = new PointF64(offset.X + (at.X * group.ScrollFactor.Width), offset.Y + (at.Y * group.ScrollFactor.Height));
+                offset = new PointF64(offset.X + (at.X * group.ScrollFactor.Width), offset.Y + (at.Y * group.ScrollFactor.Height) + Math.Clamp(at.Y - group.StuckFrom, 0, group.StuckLength));
                 isMoving |= isScrolling;
             }
 
@@ -695,7 +695,7 @@ internal sealed class Scene
                 continue;
             }
 
-            if (group.Loop != 0 && time < NextPulse && IsWayInView(group, _places.AsSpan()[i].Clip, time))
+            if (group.Loop != 0 && time < NextPulse && IsWayInView(i, time))
             {
                 NextPulse = time;
             }
@@ -729,20 +729,58 @@ internal sealed class Scene
 
     /// <summary>
     /// Gets whether something of a group that goes the same way again and again can be seen anywhere on this way. It can be out of sight now, and it has to come back.
+    /// For one in another one, the outer one answers.
     /// </summary>
-    private bool IsWayInView(in SceneGroup group, RectF64 visible, TimeSpan time)
+    private bool IsWayInView(int index, TimeSpan time)
     {
-        var loop = _loops.AsSpan()[group.Loop - 1];
-        var (from, now) = (loop.From, loop.GetOffset(time));
-        var scale = group.Parent < 0 ? 1 : _places.AsSpan()[group.Parent].Scale;
-        var (left, top) = (scale * (from.X - now.X), scale * (from.Y - now.Y));
-        var (right, bottom) = (left + (scale * loop.Way.X), top + (scale * loop.Way.Y));
+        var groups = _groups.AsSpan();
+        var places = _places.AsSpan();
+        ref readonly var group = ref groups[index];
+        var visible = places[index].Clip;
+        for (var around = group.Parent; around >= 0; around = groups[around].Parent)
+        {
+            if (groups[around].Loop != 0)
+            {
+                return false;
+            }
+
+            if (groups[around].Opening != 0)
+            {
+                visible = Intersect(visible, places[around].Transform(_openings.AsSpan()[groups[around].Opening - 1].GetBounds()));
+            }
+        }
+
+        if (visible is not { Width: > 0, Height: > 0 })
+        {
+            return false;
+        }
+
         foreach (ref readonly var node in _nodes.AsSpan()[group.Start..group.End])
         {
-            var bounds = _places.AsSpan()[node.Group].Transform(node.Bounds);
-            if (node.Bounds is { Width: > 0, Height: > 0 }
-                && bounds.Left + Math.Min(left, right) < visible.Right && bounds.Right + Math.Max(left, right) > visible.Left
-                && bounds.Top + Math.Min(top, bottom) < visible.Bottom && bounds.Bottom + Math.Max(top, bottom) > visible.Top)
+            // What is dark because of a pulse in it comes back with a frame of this pulse.
+            if (node.Bounds is not { Width: > 0, Height: > 0 } || !places[node.Group].IsVisible)
+            {
+                continue;
+            }
+
+            // Each way around the picture can bring it further.
+            var bounds = places[node.Group].Transform(node.Bounds);
+            for (var i = node.Group; i >= index; i = groups[i].Parent)
+            {
+                if (groups[i].Loop == 0)
+                {
+                    continue;
+                }
+
+                var loop = _loops.AsSpan()[groups[i].Loop - 1];
+                var (now, scale) = (loop.GetOffset(time), groups[i].Parent < 0 ? 1 : places[groups[i].Parent].Scale);
+                var (left, top) = (scale * (loop.From.X - now.X), scale * (loop.From.Y - now.Y));
+                var (right, bottom) = (left + (scale * loop.Way.X), top + (scale * loop.Way.Y));
+                bounds = new RectF64(
+                    bounds.Left + Math.Min(left, right), bounds.Top + Math.Min(top, bottom), bounds.Right + Math.Max(left, right), bounds.Bottom + Math.Max(top, bottom));
+            }
+
+            if (bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top)
             {
                 return true;
             }
@@ -751,12 +789,12 @@ internal sealed class Scene
         return false;
     }
 
-    /// <summary>Gets whether something of a picture is inside of what is seen. An empty one is not.</summary>
+    /// <summary>Gets whether something of a picture is inside of what is seen. An empty one is not, and nothing is where all is cut off.</summary>
     private static bool Touches(in SceneNode node, in ScenePlace place, out RectF64 bounds, out RectF64 visible)
     {
         visible = node.Clip is { } clip ? Intersect(place.Clip, place.Transform(clip)) : place.Clip;
         bounds = place.Transform(node.Bounds);
-        return bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top;
+        return visible is { Width: > 0, Height: > 0 } && bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top;
     }
 
     /// <summary>Draws the pictures of a group, and the groups between them.</summary>

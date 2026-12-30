@@ -38,7 +38,7 @@ public partial class Window
         }
 
         application.Changes?.BeginText(this);
-        Frames?.BeginInput(kind: null, input.Time);
+        Frames?.BeginInput(kind: null, input.Time, input.Time);
         var actedAt = PersonActedAt;
         PersonActedAt = input.IsFromProgram ? null : input.Time;
         try

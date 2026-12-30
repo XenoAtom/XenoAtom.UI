@@ -60,6 +60,10 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
 
         public override bool? IsTransparent => _isTransparent;
 
+        public override long FrameCount => _frameCount;
+
+        private long _frameCount;
+
         private bool? _isTransparent;
         private SurfaceMeter? _meter;
 
@@ -99,6 +103,7 @@ internal sealed class SoftwareSurfaces : WindowSurfaces
             var changes = _history.GetArea(size, age: 1);
             _meter?.Take(changes);
             pixels.Show(changes);
+            _frameCount++;
             _history.EndFrame(result);
             return PresentResult.Shown;
         }

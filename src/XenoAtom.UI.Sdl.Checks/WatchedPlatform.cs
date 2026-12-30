@@ -129,6 +129,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public WindowMetrics? Metrics => Inner.Metrics;
 
+        public bool CanPresent => Inner.CanPresent;
+
         public void Update(in WindowRequest request)
         {
             var start = Stopwatch.GetTimestamp();

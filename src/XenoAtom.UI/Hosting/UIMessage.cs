@@ -20,6 +20,9 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
 
     public long MetricsVersion { get; init; }
 
+    /// <summary>Gets the number of an input in its window, or 0.</summary>
+    public long InputNumber { get; init; }
+
     public WindowState State { get; init; }
 
     public CloseReason CloseReason { get; init; }

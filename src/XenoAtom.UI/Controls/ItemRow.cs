@@ -17,9 +17,19 @@ public abstract partial class ItemRow : Control
         HorizontalAlignment = HorizontalAlignment.Stretch;
     }
 
-    /// <summary>Gets the index of the item among those that the list shows.</summary>
+    /// <summary>Gets the index of the row among all that the list shows.</summary>
     [Bindable]
     public partial int Index { get; internal set; } = -1;
+
+    /// <summary>Gets the number of the item among all items, without the headers.</summary>
+    [Bindable]
+    internal partial int ItemNumber { get; set; }
+
+    /// <summary>Gets what the row is.</summary>
+    internal virtual RowKind Kind => RowKind.Item;
+
+    /// <summary>Gets whether the row has no item, but is the header of some.</summary>
+    internal bool IsHeader => Kind == RowKind.Header;
 
     /// <summary>Gets whether the item is selected.</summary>
     [Bindable]
@@ -29,7 +39,7 @@ public abstract partial class ItemRow : Control
     [Bindable]
     public partial bool IsCurrent { get; internal set; }
 
-    /// <summary>Gets whether the list has the keyboard, or something in it.</summary>
+    /// <summary>Gets whether the list itself has the keyboard, and not a control in one of its rows.</summary>
     public bool IsListFocused => Owner.HasKeyboard;
 
     /// <summary>
@@ -98,7 +108,7 @@ public abstract partial class ItemRow : Control
     protected internal override void Describe(ref Semantics semantics)
     {
         semantics.Role = Role.ListItem;
-        semantics.Position = new SemanticPosition(Index, Owner.ItemCount);
+        semantics.Position = new SemanticPosition(ItemNumber, Owner.ItemCount);
         semantics.Actions |= SemanticActions.Press | SemanticActions.ScrollIntoView;
         if (Owner.SelectionMode != SelectionMode.None)
         {

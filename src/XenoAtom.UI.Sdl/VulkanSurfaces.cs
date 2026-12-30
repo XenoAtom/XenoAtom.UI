@@ -150,6 +150,16 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
 
         public override bool? IsTransparent => _presenter.IsTransparent;
 
+        public override long FrameCount => _presenter.FrameCount;
+
+        public override bool IsUrgent
+        {
+            get => _presenter.Patience > TimeSpan.Zero;
+
+            // Longer than one refresh, and too short for a person to notice.
+            set => _presenter.Patience = value ? TimeSpan.FromMilliseconds(100) : TimeSpan.Zero;
+        }
+
         public override IFrameMeter Meter => _presenter.Meter;
 
         public override void Invalidate() => _presenter.Invalidate();

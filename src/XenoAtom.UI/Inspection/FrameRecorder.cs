@@ -32,7 +32,8 @@ internal abstract class WindowFrameRecorder(WindowView view)
     /// <summary>Called on the UI thread before a window handles an event.</summary>
     /// <param name="kind">What the user has done, or <see langword="null"/> for a text.</param>
     /// <param name="time">When, on the clock of the application, or zero when nobody knows it.</param>
-    public abstract void BeginInput(InputEventKind? kind, TimeSpan time);
+    /// <param name="newest">When the newest move came that is in the event. Without other moves in it this is the same time.</param>
+    public abstract void BeginInput(InputEventKind? kind, TimeSpan time, TimeSpan newest);
 
     /// <summary>Called on the UI thread after it, unless a handler has failed.</summary>
     public abstract void EndInput();
@@ -81,6 +82,9 @@ internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
     /// <param name="interval">The time between two frames of the display, or zero when nobody has told it.</param>
     public abstract void BeginFrame(IPlatformWindow window, long scene, OverlayPart overlay, TimeSpan interval);
 
+    /// <summary>Called after this when the window thread has answered inputs itself, such as those that scroll.</summary>
+    public abstract void AddInput(in FrameInput input);
+
     /// <summary>Called before the frame is given to the window system.</summary>
     /// <param name="frame">The number of the frame.</param>
     /// <param name="time">When it will be seen, as far as anybody knows.</param>
@@ -110,6 +114,12 @@ internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
     /// <summary>Called when nobody listens any more, or before the window goes.</summary>
     public abstract void End();
 }
+
+/// <summary>The inputs that a frame answers.</summary>
+/// <param name="Kind">What the first one was.</param>
+/// <param name="First">When the first one came, on the clock of the application.</param>
+/// <param name="Newest">When the newest one came.</param>
+internal readonly record struct FrameInput(InputEventKind Kind, TimeSpan First, TimeSpan Newest);
 
 /// <summary>What the overlay of a tool has to do with a frame.</summary>
 internal enum OverlayPart
