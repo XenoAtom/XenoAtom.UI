@@ -71,6 +71,9 @@ internal sealed class LatencyModel : TimeProvider
     /// <summary>Gets whether something else in the window moves all the time.</summary>
     public bool HasMotion { get; init; }
 
+    /// <summary>Gets whether something in the window moves by 24 pixels in a second, as the curve of a scope does.</summary>
+    public bool HasSlowWay { get; init; }
+
     /// <summary>Gets how long the UI thread works for a move.</summary>
     public TimeSpan UpdateTime { get; init; } = TimeSpan.FromMilliseconds(.4);
 
@@ -158,7 +161,7 @@ internal sealed class LatencyModel : TimeProvider
     {
         Width = Width,
         Height = Height,
-        Content = HasMotion ? new VStack(new Bar(this), new Breath()) : new Bar(this),
+        Content = HasMotion ? new VStack(new Bar(this), new Breath()) : HasSlowWay ? new VStack(new Bar(this), new Drift()) : new Bar(this),
     };
 
     private void RunWindows(ModelPlatform platform, WindowLoop windows)
@@ -370,6 +373,24 @@ internal sealed class LatencyModel : TimeProvider
             using (context.Pulsing(Pulse.Breathe(new Motion(TimeSpan.FromSeconds(1)), .1)))
             {
                 context.Fill(context.Bounds, Color.Parse("#0000ff"));
+            }
+        }
+    }
+
+    /// <summary>Something that moves slowly, without the app.</summary>
+    private sealed class Drift : Visual
+    {
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(LatencyModel.Width, 16));
+
+        protected override void OnRender(DrawContext context)
+        {
+            using (context.Clipping(context.Bounds))
+            using (context.Passing(new WayPoint(default, default), new(TimeSpan.FromSeconds(1000), new PointF64(24_000, 0))))
+            {
+                for (var i = -50; i < 20; i++)
+                {
+                    context.Fill(RectF64.FromSize(i * 26, 0, 13, 16), Color.Parse("#0000ff"));
+                }
             }
         }
     }

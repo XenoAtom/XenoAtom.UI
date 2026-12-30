@@ -29,7 +29,7 @@ public readonly record struct FrameStatistics
     public int? LateFrames { get; init; }
 
     /// <summary>
-    /// Gets the number of pictures of the display that showed an old frame while something moved, or <see langword="null"/> when nobody knows how often the
+    /// Gets the number of pictures of the display that showed an old frame while something moved that needed a new one, or <see langword="null"/> when nobody knows how often the
     /// display shows one. A person sees each of them as a jerk.
     /// </summary>
     public int? MissedFrames { get; init; }

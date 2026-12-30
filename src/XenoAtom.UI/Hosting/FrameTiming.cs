@@ -9,6 +9,9 @@ namespace XenoAtom.UI.Hosting;
 /// <param name="Interval">The time between two frames of the display.</param>
 public readonly record struct FrameTiming(TimeSpan Time, TimeSpan Interval)
 {
+    /// <summary>How far, as a part of <see cref="Interval"/>, a time can be beside a refresh and still belong to it.</summary>
+    internal const double Slack = .25;
+
     /// <summary>Gets whether the time was calculated, because the system does not tell it.</summary>
     public bool IsEstimated { get; init; }
 }

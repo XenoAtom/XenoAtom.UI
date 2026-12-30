@@ -51,8 +51,12 @@ internal sealed class FramePace
 
     // When the display has shown the last frame that somebody has told about, and the frames that said that it is slow, with the shortest time of them.
     private TimeSpan? _shown;
+    private TimeSpan _shownPresented;
     private int _slowFrames;
     private TimeSpan _slowest;
+
+    // When a refresh was left out because nobody needed it.
+    private TimeSpan _leftOut;
 
     // What a frame needs that waits for no other one. With a compositor this can be more than one refresh.
     private TimeSpan _usual;
@@ -98,6 +102,10 @@ internal sealed class FramePace
         _last = start;
         return start;
     }
+
+    /// <summary>A frame that was due was not needed, because all that moves is slow. The time between the frames before and after it tells nothing about the display.</summary>
+    /// <param name="now">The time now.</param>
+    public void OnLeftOut(TimeSpan now) => (_lastWaited, _leftOut) = (null, now);
 
     /// <summary>The pointer has moved. The next frames follow it.</summary>
     public void OnPointerMoved() => _isFollowingPointer = true;
@@ -185,8 +193,8 @@ internal sealed class FramePace
     /// <param name="now">The time now.</param>
     public void OnShown(TimeSpan presented, TimeSpan shown, TimeSpan now)
     {
-        var (last, delay) = (_shown, shown - presented);
-        _shown = shown;
+        var (last, delay, hasLeftOut) = (_shown, shown - presented, _leftOut > _shownPresented);
+        (_shown, _shownPresented) = (shown, presented);
         if (last is not { } before || presented - before > Interval * 1.5)
         {
             // After a rest nothing waits.
@@ -196,7 +204,7 @@ internal sealed class FramePace
 
         _usual = delay < _usual ? delay : _usual;
         var time = shown - before;
-        if (presented >= before || time < Interval * MinSlowness || time > Interval * MaxSlowness)
+        if (hasLeftOut || presented >= before || time < Interval * MinSlowness || time > Interval * MaxSlowness)
         {
             _slowFrames = 0;
             return;

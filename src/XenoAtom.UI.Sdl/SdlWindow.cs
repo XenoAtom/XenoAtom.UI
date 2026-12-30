@@ -356,6 +356,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
         Sink.FrameDue(new FrameTiming(start + _pace.Interval, _pace.Interval) { IsEstimated = true });
+        if (_frameRequest is not null)
+        {
+            // It asks again at once when it needs no frame now.
+            _pace.OnLeftOut(now);
+        }
     }
 
     public void SetCursor(CursorShape cursor) => Input.SetCursor(cursor);

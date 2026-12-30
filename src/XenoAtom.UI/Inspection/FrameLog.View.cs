@@ -20,9 +20,9 @@ partial class FrameLog
 
         public bool IsOfPopup => View != 0;
 
-        // When it will be seen, and whether another one should follow directly.
+        // When it will be seen, and until when another one should follow, when something moves.
         public TimeSpan Time { get; init; }
-        public bool IsMoving { get; init; }
+        public TimeSpan? NextStep { get; init; }
 
         // Whether a list was scrolled to where it had no rows yet.
         public bool MissesRows { get; init; }
@@ -129,10 +129,13 @@ partial class FrameLog
                     if (frame.IsShown)
                     {
                         var seen = FindTime(shown, frame.Frame);
-                        if (last.IsMoving && frame.Interval > TimeSpan.Zero && !isAfterPause)
+                        if (last.NextStep is { } next && frame.Interval > TimeSpan.Zero && !isAfterPause)
                         {
                             var time = seen is { } to && lastSeen is { } from ? to - from : frame.Time - last.Time;
-                            missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1);
+
+                            // Something slow does not need each refresh.
+                            var needed = Math.Max(1, (int)(((next - last.Time) / frame.Interval) + FrameTiming.Slack));
+                            missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - needed);
                         }
 
                         (last, lastSeen, isAfterPause) = (frame, seen, false);
@@ -185,7 +188,7 @@ partial class FrameLog
             // For each of the last 64 frames, the newest one in the lowest bit, whether it was only for the overlay. The times of these do not count.
             private ulong _framesOfOverlay;
             private TimeSpan _time;
-            private bool _isMoving;
+            private TimeSpan? _nextStep;
             private bool _missesRows;
 
             // Whether nobody has seen the window since the last frame, and before the one that is drawn.
@@ -221,11 +224,11 @@ partial class FrameLog
 
             public override void AddInput(in FrameInput input) => _input = input;
 
-            public override void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows)
+            public override void BeginPresent(long frame, TimeSpan time, TimeSpan? nextStep, bool missesRows)
             {
                 var passed = frame - _frame;
                 _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
-                (_frame, _time, _isMoving, _missesRows) = (frame, time, isMoving, missesRows);
+                (_frame, _time, _nextStep, _missesRows) = (frame, time, nextStep, missesRows);
                 _presentStart = _clock.GetTimestamp();
             }
 
@@ -240,7 +243,7 @@ partial class FrameLog
                     {
                         Frame = GetKey(_frame),
                         Time = _time,
-                        IsMoving = _isMoving,
+                        NextStep = _nextStep,
                         MissesRows = _missesRows,
                         IsAfterPause = _startsAfterPause,
                         IsFirstOfScene = _scene != _shownScene,

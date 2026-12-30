@@ -12,8 +12,12 @@ internal static class SceneWay
     // What moves by less than this, in pixels, looks the same.
     private const double LeastStep = .125;
 
-    // What needs longer for a step waits for it. A faster one goes with each refresh of the display, because a timer would not be in step with it.
+    // What needs longer for a step waits for it. A faster one goes with the refreshes of the display, because a timer would not be in step with it.
     private static readonly TimeSpan s_shortestWait = TimeSpan.FromMilliseconds(30);
+
+    // What goes with the refreshes can leave some of them out: it goes this far at most, in pixels, and has 60 pictures in a second at least. So a display with 60 Hz shows all.
+    private const double MostStep = .5;
+    private static readonly TimeSpan s_longestPicture = TimeSpan.FromSeconds(1d / 60);
 
     /// <summary>Gets the place at a moment.</summary>
     /// <param name="points">The places, at least one.</param>
@@ -35,9 +39,11 @@ internal static class SceneWay
     /// <param name="points">The places.</param>
     /// <param name="time">The moment.</param>
     /// <param name="scale">The number of pixels in a unit.</param>
-    /// <returns>The time, <paramref name="time"/> for the next refresh of the display, or <see cref="TimeSpan.MaxValue"/> when it stays.</returns>
-    public static TimeSpan GetNextChange(ReadOnlySpan<WayPoint> points, TimeSpan time, double scale)
+    /// <param name="isInStep">Whether it goes with the refreshes of the display. Then the result is until when the next picture has to be there.</param>
+    /// <returns>The time, or <see cref="TimeSpan.MaxValue"/> when it stays.</returns>
+    public static TimeSpan GetNextChange(ReadOnlySpan<WayPoint> points, TimeSpan time, double scale, out bool isInStep)
     {
+        isInStep = false;
         for (var next = FindNext(points, time); next < points.Length; next++)
         {
             var (from, to) = (points[Math.Max(0, next - 1)], points[next]);
@@ -54,7 +60,10 @@ internal static class SceneWay
             }
 
             var step = (to.Time - from.Time) * Math.Min(1, LeastStep / way);
-            return step < s_shortestWait ? time : Min(time + step, to.Time);
+            isInStep = step < s_shortestWait;
+
+            // After the next place it can be faster, so this one gets a picture.
+            return Min(time + (isInStep ? Min(step * (MostStep / LeastStep), s_longestPicture) : step), to.Time);
         }
 
         return TimeSpan.MaxValue;

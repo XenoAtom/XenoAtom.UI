@@ -56,6 +56,28 @@ public sealed class FramePaceTests
         Assert.IsTrue(pace.CanPresent(Ms(65)));
     }
 
+    [TestMethod]
+    [DataRow(false, DisplayName = "The driver waits for each frame")]
+    [DataRow(true, DisplayName = "The display tells when it has shown a frame")]
+    public void RefreshesThatNobodyNeeds_DoNotMakeTheDisplaySlow(bool tellsShown)
+    {
+        // Something slow takes every second refresh. When something fast begins, it gets each of them.
+        var pace = new FramePace { Interval = s_interval };
+        for (var time = 0; time < 1000; time += 20)
+        {
+            pace.Begin(Ms(time), Ms(time));
+            pace.OnPresented(Ms(time + 4), Ms(tellsShown ? 0 : 4));
+            if (tellsShown)
+            {
+                pace.OnShown(Ms(time), Ms(time + 25), Ms(time + 5));
+            }
+
+            Assert.AreEqual(Ms(time + 10), pace.GetNext(Ms(time + 4)), "After this frame another one has room.");
+            pace.Begin(Ms(time + 10), Ms(time + 10));
+            pace.OnLeftOut(Ms(time + 10));
+        }
+    }
+
     private static TimeSpan Ms(double time) => TimeSpan.FromMilliseconds(time);
 
     private static int Run(TimeSpan length, Func<int, double> getWait)

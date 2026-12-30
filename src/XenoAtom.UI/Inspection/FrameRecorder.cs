@@ -88,9 +88,9 @@ internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
     /// <summary>Called before the frame is given to the window system.</summary>
     /// <param name="frame">The number of the frame.</param>
     /// <param name="time">When it will be seen, as far as anybody knows.</param>
-    /// <param name="isMoving">Whether something moves after it, so that the next frame should come directly.</param>
+    /// <param name="nextStep">Until when the next frame should be there, because something moves after this one, or <see langword="null"/> when nothing does.</param>
     /// <param name="missesRows">Whether a list is scrolled to where its rows are not made yet.</param>
-    public abstract void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows);
+    public abstract void BeginPresent(long frame, TimeSpan time, TimeSpan? nextStep, bool missesRows);
 
     /// <summary>Called after this.</summary>
     /// <returns>Whether it wants a call of <see cref="FrameDue"/>, because the GPU still works.</returns>

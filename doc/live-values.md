@@ -66,7 +66,7 @@ var list = new ListView<Service, string>(services, static service => service.Nam
 var microphone = new Scope { Name = "Microphone", Minimum = -60, Maximum = 0, Unit = "dB", History = level }.IsPaused(isPaused);
 ```
 
-- **It moves with the time** and not with the values, in each refresh of the display. The window thread does it, so the curve goes on while the app works. The app draws only the end of the curve, once for each value of the history.
+- **It moves with the time** and not with the values. The window thread does it, so the curve goes on while the app works. A fast curve has a frame in each refresh of the display. A slow one leaves refreshes out: it goes half a pixel at most in one step, and has 60 frames a second or more. The app draws only the end of the curve, once for each value of the history.
 - **It is a little late:** by one and a quarter intervals and a sixteenth of a second. A value that comes late in this time changes nothing that somebody has seen already.
 - **The time that it shows** is the one of the history: 60 values, one each 200 ms, are 12 seconds.
 - **`IsPaused`** stops the picture while somebody looks at it. The values go on, and are there when the pause ends.
@@ -90,6 +90,15 @@ The name comes from `Name`, and the rest from the values: "Memory, 12.4 of 32 Gi
 | A new value in a scope of 360 × 96 with 60 values | 17 µs | 0.4 ms | 0 |
 | A new value in each of 50 sparklines, together | 37 µs | 0.5 ms, only with a new value | 0 |
 
-An Apple M4 Pro with a window of twice the pixels, on 2026-12-30. A scope draws in each refresh of the display while its curve moves, and a sparkline only when it has a new value.
+An Apple M4 Pro with a window of twice the pixels, on 2026-12-30. A scope draws while its curve moves, and a sparkline only when it has a new value.
+
+Most of the work is done for each frame and not for each value, so the number of frames decides. The sample `System` as a native program shows a curve of a minute that moves 0.2 pixels in a refresh of 120 Hz. With each second refresh it has 61 frames a second, and with each one it would have 119:
+
+| Driver of macOS | Each refresh | Each second one |
+| :--- | ---: | ---: |
+| KosmicKrisp | 12.5 % of a core | 7.3 % of a core |
+| MoltenVK | 13.7 % | 7.6 % |
+
+The computer was busy with other work, on 2026-12-30, so compare the columns and do not take one number alone.
 
 While nobody sees them, because the window or a part of it is hidden, they draw nothing and wake nobody. When they are shown again, they have the values of now.
