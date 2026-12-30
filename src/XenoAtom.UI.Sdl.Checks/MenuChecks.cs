@@ -92,9 +92,10 @@ internal static class MenuChecks
         CheckRun.Start(options, () => new Window("Menus") { Width = 360, Height = 100, TitleBar = new TitleBar { Content = bar }, Content = new VStack(box).Padding(8) }, async (run, window) =>
         {
             PopupChecks.RequirePopups(window);
-            if (run.User is not X11User user)
+            var user = run.User;
+            if (!user.CanHoldAlt)
             {
-                throw new CheckSkippedException("Only the X server gets Alt from a program.");
+                throw new CheckSkippedException("No program presses Alt here.");
             }
 
             window.Activate();

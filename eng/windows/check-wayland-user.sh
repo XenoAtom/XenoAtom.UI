@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a program in a Wayland compositor without a screen that lets another program move the pointer, which Weston does not. The arguments are the program.
+# Runs a program in a Wayland compositor without a screen that lets another program move the pointer and press keys, which Weston does not. The arguments are the program.
 # CHECK_COMPOSITOR is labwc, or sway, whose seat has no pointer any more when the last one goes. But sway never makes a window large.
 set -euo pipefail
 source "$(dirname "$0")/start.sh"
@@ -8,8 +8,8 @@ unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
 # See check-wayland.sh.
 export SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0
 
-# With Wayland nobody knows where a window is, so each one opens at this place. The only display has 1280 × 720 pixels.
-export CHECK_PLACE=100,100
+# With Wayland nobody knows where a window is, so each one opens at this place. The only display has 1280 × 720 pixels, and the largest window 960 × 640.
+export CHECK_PLACE=100,60
 x=${CHECK_PLACE%,*} y=${CHECK_PLACE#*,}
 compositor=${CHECK_COMPOSITOR:-labwc}
 mkdir "$XDG_RUNTIME_DIR/labwc"

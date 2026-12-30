@@ -216,10 +216,7 @@ internal static class WindowChecks
 
         CheckRun.Start(options with { Name = $"{options.Name}-user" }, () => new Window("User") { Width = 200, Height = 100, Content = new Plate(new Button("Go")) }, async (run, window) =>
         {
-            for (var i = 1; i <= count; i++)
-            {
-                run.User.Resize(window, GetSize(i));
-            }
+            run.User.Resize(window, [.. Enumerable.Range(1, count).Select(GetSize)]);
 
             await run.Until(() => window.Size == GetSize(count));
             await run.ShowsItsScene(window);

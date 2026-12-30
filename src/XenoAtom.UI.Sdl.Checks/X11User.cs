@@ -41,8 +41,9 @@ internal sealed class X11User(CheckRun run) : RealUser(run)
         _ => key.ToString(),
     });
 
-    /// <summary>Presses Alt, or lets it go.</summary>
-    public void HoldAlt(bool isDown) => Execute("xdotool", isDown ? "keydown" : "keyup", "Alt_L");
+    public override bool CanHoldAlt => true;
+
+    public override void HoldAlt(bool isDown) => Execute("xdotool", isDown ? "keydown" : "keyup", "Alt_L");
 
     // The program that gives a text stays there in the background. So it must not keep the output open.
     public override string Clipboard
