@@ -163,7 +163,7 @@ public abstract partial class ItemsView : Control, IItemList
         var height = hints.Natural.Height;
         if (_rows.Count > NaturalRows)
         {
-            height = Math.Min(height, context.RoundUp(new SizeF64(0, _rows.GetPlace(NaturalRows).Top + padding.Bottom)).Height);
+            height = Math.Min(height, context.RoundUp(new SizeF64(0, _rows.GetMeasuredTop(NaturalRows) + padding.Bottom)).Height);
         }
 
         return hints with { Natural = new SizeF64(hints.Natural.Width, height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
