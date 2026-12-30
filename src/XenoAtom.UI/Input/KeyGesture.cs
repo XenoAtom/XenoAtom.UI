@@ -88,8 +88,16 @@ public readonly record struct KeyGesture
     /// <summary>Gets the text as a system writes it, such as <c>Ctrl+S</c> or <c>⌘S</c>.</summary>
     /// <param name="style">The style of the keyboard, see <see cref="Application.KeyboardStyle"/>.</param>
     /// <returns>The text.</returns>
-    public string ToString(KeyboardStyle style)
+    public string ToString(KeyboardStyle style) => ToString(style, UIStrings.English);
+
+    /// <summary>Gets the text as a system writes it, with the names of the keys in a language.</summary>
+    /// <param name="style">The style of the keyboard, see <see cref="Application.KeyboardStyle"/>.</param>
+    /// <param name="strings">What names the keys, see <see cref="UIStrings.GetKeyName"/>.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="strings"/> is <see langword="null"/>.</exception>
+    public string ToString(KeyboardStyle style, UIStrings strings)
     {
+        ArgumentNullException.ThrowIfNull(strings);
         if (Key == Key.None)
         {
             return "";
@@ -108,16 +116,24 @@ public readonly record struct KeyGesture
         }
         else
         {
-            Add(KeyModifiers.System, style == KeyboardStyle.Linux ? "Super+" : "Win+");
-            Add(KeyModifiers.Control, "Ctrl+");
-            Add(KeyModifiers.Alt, "Alt+");
-            Add(KeyModifiers.AltGr, "AltGr+");
-            Add(KeyModifiers.Shift, "Shift+");
+            Add(KeyModifiers.System, style == KeyboardStyle.Linux ? "Super" : "Win");
+            Add(KeyModifiers.Control, "Ctrl");
+            Add(KeyModifiers.Alt, "Alt");
+            Add(KeyModifiers.AltGr, "AltGr");
+            Add(KeyModifiers.Shift, "Shift");
         }
 
-        return text.Append(GetName(Key, style == KeyboardStyle.Mac)).ToString();
+        // A sign or a letter has no name.
+        var name = GetName(Key, style == KeyboardStyle.Mac);
+        return text.Append(name.Length > 1 ? strings.GetKeyName(name) : name).ToString();
 
-        void Add(KeyModifiers modifier, string name) => text.Append((modifiers & modifier) != 0 ? name : "");
+        void Add(KeyModifiers modifier, string name)
+        {
+            if ((modifiers & modifier) != 0)
+            {
+                _ = name.Length > 1 ? text.Append(strings.GetKeyName(name)).Append('+') : text.Append(name);
+            }
+        }
     }
 
     /// <summary>Gets what was pressed, without a primary key: the event knows which one it is.</summary>

@@ -1,0 +1,79 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+
+namespace Gallery.Pages;
+
+/// <summary>What comes above the window for a moment.</summary>
+internal static class AbovePages
+{
+    private const string Group = "Above";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("Tooltip", Group, Icons.Help, "Says what something is, when the pointer rests on it or the keyboard gets there. Nobody needs it to understand the app.")
+        {
+            Examples =
+            [
+                new("One line and several", null, static () => new WrapStack(
+                    new Button("Short").Tooltip("Gets what others have changed"),
+                    new Button("Long").Tooltip("Gets what others have changed, and sends what you have changed here. Both sides have the same afterwards.")) { Spacing = 8, LineSpacing = 8 }),
+            ],
+            Sample = ("TooltipSample.cs", TooltipSample.Create),
+            Doc = "doc/popups.md",
+        },
+        new("Popup", Group, Icons.External, "Anything at a place in the window. A click beside it or Esc closes it.")
+        {
+            Examples =
+            [
+                new("Sides", "It goes to the other side when there is no room.", static () => new WrapStack(
+                    Opener("Below", PopupSide.Bottom), Opener("Above", PopupSide.Top), Opener("Beside", PopupSide.Right)) { Spacing = 8, LineSpacing = 8 }),
+            ],
+            Sample = ("PopupSample.cs", PopupSample.Create),
+            Keys = [("Esc", "Closes it, and the keyboard goes back")],
+            Doc = "doc/popups.md",
+        },
+        new("Dialog", Group, Icons.Message, "A question that must be answered before the work goes on. Its keys have verbs, never Yes and No.")
+        {
+            Examples =
+            [
+                new("With a field", null, static () =>
+                {
+                    var button = new Button("Rename…");
+                    var name = new State<string>("Take 7");
+                    button.Clicked += async (_, _) =>
+                    {
+                        var box = new TextBox { Name = "Name", Text = name.Value, Width = 260 };
+                        var rename = new DialogButton("Rename") { IsMain = true, CanChoose = () => box.Text.Length > 0 };
+                        if (await new Dialog("Rename the take", box, rename, DialogButton.Cancel).ShowAsync(button) == rename)
+                        {
+                            name.Value = box.Text;
+                        }
+                    };
+                    return new HStack(button, new TextBlock(() => name.Value)).Spacing(8);
+                }),
+            ],
+            Sample = ("DialogSample.cs", DialogSample.Create),
+            Keys = [("Enter", "The main answer"), ("Esc", "The answer that changes nothing")],
+            Doc = "doc/popups.md",
+        },
+        new("Toast", Group, Icons.Bell, "Says that something has happened, and goes away by itself. What the person must know stands in the window.")
+        {
+            Sample = ("ToastSample.cs", ToastSample.Create),
+            Doc = "doc/popups.md",
+        },
+    ];
+
+    private static Visual Opener(string text, PopupSide side)
+    {
+        var button = new Button(text);
+        var popup = new Popup(new TextBlock($"Side = {side}")) { Side = side };
+        return button.Click(() => popup.Open(button));
+    }
+}

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
@@ -40,6 +41,12 @@ public sealed class Application
     private int _changes;
     private readonly WindowLoop _windowLoop;
     private readonly State<SystemSettings> _settings;
+    private readonly State<bool?> _reducesMotion = new(null);
+
+    // What the app has chosen, before the settings of the system count. With one theme for both modes, it has chosen the mode too.
+    private Theme? _theme;
+    private Theme _lightTheme = Theme.Aubade;
+    private Theme _darkTheme = Theme.Nocturne;
     private int _lastNumber;
     private TimerQueue? _timers;
 
@@ -51,6 +58,7 @@ public sealed class Application
         Queue = CreateQueue();
         FrameClock = new FrameClock(this);
         t_current = this;
+        UpdateTheme();
     }
 
     /// <summary>
@@ -91,6 +99,44 @@ public sealed class Application
     /// <summary>Gets what the user has chosen for all applications. What reads it runs again after a change.</summary>
     public SystemSettings SystemSettings => _settings.Value;
 
+    /// <summary>
+    /// Gets or sets what the look of the application takes from the <see cref="SystemSettings"/>. By default it is everything. A theme that the application uses keeps
+    /// its own <see cref="Theme.TextScale"/> and <see cref="Theme.Density"/> when they are not the normal ones.
+    /// </summary>
+    /// <remarks>
+    /// <c>Use(theme)</c> chooses the mode and the accent, so these two are off then. A user who needs strong contrasts or larger texts still gets them. To choose
+    /// everything, set <see cref="SystemLook.None"/>.
+    /// </remarks>
+    public SystemLook FollowSystem
+    {
+        get;
+        set
+        {
+            Dispatcher.VerifyAccess();
+            field = value;
+
+            // Without the mode of the system, it stays as it is now.
+            _theme = (value & SystemLook.Mode) != 0 ? null : _theme ?? ThemeOfSystem;
+            UpdateTheme();
+        }
+    } = SystemLook.All;
+
+    /// <summary>
+    /// Gets or sets whether motion is reduced: what moves is at its place at once, what comes and goes fades, and what repeats stands still. With <see langword="null"/>,
+    /// which is the default, the system decides.
+    /// </summary>
+    public bool? ReducesMotion
+    {
+        get => _reducesMotion.Value;
+        set
+        {
+            Dispatcher.VerifyAccess();
+            var hadReducedMotion = HasReducedMotion;
+            _reducesMotion.Value = value;
+            StopMotions(hadReducedMotion);
+        }
+    }
+
     /// <summary>Gets the main modifier key for shortcuts, and how keys are written.</summary>
     public KeyboardStyle KeyboardStyle => Info.KeyboardStyle;
 
@@ -112,7 +158,10 @@ public sealed class Application
     internal IKeyTable? OwnCommands { get; private set; }
 
     /// <summary>Gets whether the user wants less motion. A run does not depend on it: it counts for the next motion.</summary>
-    internal bool HasReducedMotion => _settings.Peek().HasReducedMotion == true;
+    internal bool HasReducedMotion => _reducesMotion.Peek() ?? _settings.Peek().HasReducedMotion == true;
+
+    /// <summary>Gets the same, and what reads it runs again after a change.</summary>
+    internal bool TracksReducedMotion => _reducesMotion.Value ?? _settings.Value.HasReducedMotion == true;
 
     /// <summary>Gets the windows that are open.</summary>
     public IReadOnlyList<Window> Windows => _windows;
@@ -208,14 +257,29 @@ public sealed class Application
         }
     }
 
-    /// <summary>Changes the theme of all windows.</summary>
+    /// <summary>Changes the theme of all windows. The mode and the accent of the system do not count any more, see <see cref="FollowSystem"/>.</summary>
     /// <param name="theme">The theme.</param>
     /// <returns>The application.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="theme"/> is <see langword="null"/>.</exception>
     public Application Use(Theme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        FadeLook(Scope.Use(theme));
+        _theme = theme;
+        FollowSystem &= ~(SystemLook.Mode | SystemLook.Accent);
+        return this;
+    }
+
+    /// <summary>Changes the themes of all windows. The system says which of the two counts, and its accent does not count any more, see <see cref="FollowSystem"/>.</summary>
+    /// <param name="light">The theme for a system with light colors.</param>
+    /// <param name="dark">The theme for one with dark colors, and for one that does not say it.</param>
+    /// <returns>The application.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public Application Use(Theme light, Theme dark)
+    {
+        ArgumentNullException.ThrowIfNull(light);
+        ArgumentNullException.ThrowIfNull(dark);
+        (_lightTheme, _darkTheme) = (light, dark);
+        FollowSystem = (FollowSystem | SystemLook.Mode) & ~SystemLook.Accent;
         return this;
     }
 
@@ -250,6 +314,49 @@ public sealed class Application
         ArgumentNullException.ThrowIfNull(renderer);
         Scope.Use(renderer);
         return this;
+    }
+
+    /// <summary>Changes the words that controls show by themselves, in all windows.</summary>
+    /// <param name="strings">The words, such as those of another language.</param>
+    /// <returns>The application.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="strings"/> is <see langword="null"/>.</exception>
+    public Application Use(UIStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        Scope.Use(strings);
+        return this;
+    }
+
+    private Theme ThemeOfSystem => _settings.Peek().IsDark == false ? _lightTheme : _darkTheme;
+
+    /// <summary>Makes the theme of the choices of the app and of the settings of the system.</summary>
+    private void UpdateTheme()
+    {
+        var (theme, settings) = (_theme ?? ThemeOfSystem, _settings.Peek());
+        if (Follows(SystemLook.Contrast) && settings.IsHighContrast == true && theme.Mode != ThemeMode.HighContrast)
+        {
+            theme = Theme.Marcato with { Density = theme.Density, TextScale = theme.TextScale, Fonts = theme.Fonts, Tempo = theme.Tempo };
+        }
+
+        // The system can say anything, and an app does not end because of it.
+        if (Follows(SystemLook.Accent) && settings.Accent is { } accent && Vector4.AllWhereAllBitsSet(Vector4.IsFinite(accent.ToLinear())))
+        {
+            theme = theme.WithAccent(accent);
+        }
+
+        if (Follows(SystemLook.TextScale) && theme.TextScale == 1 && settings.TextScale is { } textScale && double.IsFinite(textScale))
+        {
+            theme = theme with { TextScale = Math.Clamp(textScale, .5, 3) };
+        }
+
+        if (Follows(SystemLook.Density) && theme.Density == Density.Regular && settings.Density is { } density)
+        {
+            theme = theme with { Density = density };
+        }
+
+        FadeLook(Scope.Use(theme));
+
+        bool Follows(SystemLook look) => (FollowSystem & look) != 0;
     }
 
     private void FadeLook(bool isOther)
@@ -515,6 +622,12 @@ public sealed class Application
     {
         var hadReducedMotion = HasReducedMotion;
         _settings.Value = settings;
+        UpdateTheme();
+        StopMotions(hadReducedMotion);
+    }
+
+    private void StopMotions(bool hadReducedMotion)
+    {
         if (HasReducedMotion && !hadReducedMotion)
         {
             // What moves now stops too.

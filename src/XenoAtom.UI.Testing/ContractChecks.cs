@@ -611,7 +611,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         // Two pictures read where the keyboard is when it goes from one to the other, and a value with a second reader needs a list for them. It goes with the
         // last reader, see the doc of XenoAtom.Reactive about performance.
         const int bytesPerReaderList = 64;
-        using var stage = Open();
+
+        // A platform that reads the text around the caret gets a new string for each move of it. This is the work of the platform.
+        using var stage = Open(options.Application with { Features = options.Application.Features & ~PlatformFeatures.TextAroundCaret });
         var app = stage.App;
         if (stage.CanSee)
         {
@@ -772,10 +774,12 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         static void ExpectHidden(string what, string text) => Expect(!text.Contains(secret, StringComparison.OrdinalIgnoreCase), $"{what} shows its secret.");
     }
 
-    private Stage Open()
+    private Stage Open() => Open(options.Application);
+
+    private Stage Open(TestOptions application)
     {
         var probe = new ActionProbe();
-        var stage = new Stage(new TestApplication(() => CreateWindow(probe), options.Application), probe, hasProbe);
+        var stage = new Stage(new TestApplication(() => CreateWindow(probe), application), probe, hasProbe);
         Name = SnapshotBuilder.GetTypeName(stage.Control);
         return stage;
     }

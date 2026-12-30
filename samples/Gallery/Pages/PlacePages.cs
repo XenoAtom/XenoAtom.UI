@@ -1,0 +1,111 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using Gallery.Looks;
+using Gallery.Samples;
+using Gallery.Shell;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+
+namespace Gallery.Pages;
+
+/// <summary>What gives other things their place.</summary>
+internal static class PlacePages
+{
+    private const string Group = "Place";
+
+    public static GalleryPage[] All { get; } =
+    [
+        new("Plate", Group, Icons.Panel, "A pane of the window. Plates lie side by side with a thin seam between them, and never on each other.")
+        {
+            Stage = static () =>
+            {
+                var plate = new Plate(new TextBlock("Services")) { Padding = new InsetsF64(24, 16) };
+                return new Stage(plate, Knob.Switch("IsQuiet", plate.Bind.IsQuiet));
+            },
+            Sample = ("PlateSample.cs", PlateSample.Create),
+            Doc = "doc/looks.md",
+        },
+        new("Group", Group, Icons.List, "Controls that belong together, below a title.")
+        {
+            Stage = static () =>
+            {
+                var group = new Group("Sound", new CheckBox("Play a sound for a message"));
+                return new Stage(group, Knob.Choice("Title", group.Bind.Title, ("null", null), ("Sound", "Sound"), ("Messages", "Messages")));
+            },
+            Sample = ("GroupSample.cs", GroupSample.Create),
+            Doc = "doc/display.md",
+        },
+        new("Rule", Group, Icons.Minus, "A thin line between two groups.")
+        {
+            Stage = static () => new Stage(new Rule { Width = 200 }),
+            Examples = [new("IsVertical", "Between visuals that stand side by side.", static () => new HStack("Left", new Rule { IsVertical = true }, "Right") { Spacing = 8 })],
+            Sample = ("RuleSample.cs", RuleSample.Create),
+            Doc = "doc/display.md",
+        },
+        new("Stacks", Group, Icons.List, "Things in a row, in a column, in lines, or on top of each other.")
+        {
+            Stage = static () =>
+            {
+                var stack = new HStack(Box(1), Box(2), Box(3)) { Spacing = 8 };
+                return new Stage(stack, Knob.Number("Spacing", stack.Bind.Spacing, 0, 80));
+            },
+            Examples =
+            [
+                new("VStack", null, static () => new VStack(Box(1), Box(2), Box(3)).Spacing(4)),
+                new("WrapStack", "It begins a new line when the room ends. Make the window narrow.", static () =>
+                {
+                    var stack = new WrapStack { Spacing = 4, LineSpacing = 4 };
+                    for (var i = 1; i <= 24; i++)
+                    {
+                        stack.Add(Box(i));
+                    }
+
+                    return stack;
+                }),
+                new("ZStack", null, static () => new ZStack(
+                    new Plate(new TextBlock("Below")) { Padding = new InsetsF64(24, 20, 90, 20), IsQuiet = true },
+                    new TextBlock("On top") { HorizontalAlignment = HorizontalAlignment.End, VerticalAlignment = VerticalAlignment.Top, Margin = new InsetsF64(8) }.Color(ThemeColor.AccentInk))),
+            ],
+            Sample = ("StackSample.cs", StackSample.Create),
+            Doc = "doc/getting-started.md",
+        },
+        new("Grid", Group, Icons.Table, "Rows and columns that know of each other, such as in a form.")
+        {
+            Examples =
+            [
+                new("Fixed, shared, shared twice", null, static () => new Grid { ColumnSpacing = 4, RowSpacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch }
+                    .Columns(Track.Fixed(80), Track.Share(1), Track.Share(2))
+                    .Cell(0, 0, Wide("80")).Cell(0, 1, Wide("1")).Cell(0, 2, Wide("2"))
+                    .Cell(1, 0, 1, 2, Wide("Over two")).Cell(1, 2, Wide("2"))),
+            ],
+            Sample = ("GridSample.cs", GridSample.Create),
+            Doc = "doc/getting-started.md",
+        },
+        new("Scroll area", Group, Icons.Swap, "Shows a part of something larger. It follows the wheel, the finger and the keys, and the bar says where you are.")
+        {
+            Examples =
+            [
+                new("In both directions", null, static () => new ScrollViewer(new Grid { ColumnSpacing = 4, RowSpacing = 4 }.Fill(12, 14)) { Width = 320, Height = 150, Directions = ScrollDirections.Both }),
+            ],
+            Sample = ("ScrollSample.cs", ScrollSample.Create),
+            Keys = [("Up, Down", "One line"), ("Page Up, Page Down", "One page"), ("Home, End", "The start and the end"), ("Shift + wheel", "To the side")],
+            Doc = "doc/scrolling.md",
+        },
+    ];
+
+    private static Visual Box(int number) => new Plate(new TextBlock($"{number}")) { Padding = new InsetsF64(14, 8), IsQuiet = true };
+
+    private static Visual Wide(string text) => new Plate(new TextBlock(text)) { Padding = new InsetsF64(12, 8), IsQuiet = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+
+    private static Grid Fill(this Grid grid, int rows, int columns)
+    {
+        for (var i = 0; i < rows * columns; i++)
+        {
+            grid.Cell(i / columns, i % columns, new TextBlock($"{(char)('A' + (i % columns))}{(i / columns) + 1}") { Margin = new InsetsF64(8, 4) });
+        }
+
+        return grid;
+    }
+}

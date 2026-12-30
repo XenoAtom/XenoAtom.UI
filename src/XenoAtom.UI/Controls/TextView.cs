@@ -116,7 +116,16 @@ internal sealed partial class TextView : Visual
             var caret = layout.GetCaret(position, CaretWidth).Offset(new SizeF64(origin.X, origin.Y));
             var height = Math.Min(caret.Height, 16 * context.Theme.Sizes.TextScale);
             caret = RectF64.FromSize(caret.Left - (CaretWidth / 2), caret.Top + ((caret.Height - height) / 2), CaretWidth, height);
-            using (context.Pulsing(Pulse.Blink(new Motion(TimeSpan.FromSeconds(1))) with { Start = shown.BlinkStart }))
+            var time = Window!.Application!.SystemSettings.CaretBlinkTime ?? TimeSpan.FromSeconds(.5);
+            if (time <= TimeSpan.Zero)
+            {
+                context.Fill(caret, ThemeColor.Accent);
+                return;
+            }
+
+            // The system says how long it takes, whatever the tempo of the theme is.
+            var period = new Motion(time * 2 * (context.Theme.Tempo / Motion.NormalTempo));
+            using (context.Pulsing(Pulse.Blink(period) with { Start = shown.BlinkStart }))
             {
                 context.Fill(caret, ThemeColor.Accent);
             }

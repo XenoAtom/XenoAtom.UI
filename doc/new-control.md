@@ -186,10 +186,41 @@ private static readonly ControlState[] s_more = [ControlState.Hovered, ControlSt
 - **`ControlContract`** checks what each control must do. [Testing](testing.md#controls-of-your-own) has the list. Leave out a check only with a reason that somebody else understands.
 - **`StateSheet`** draws all states, themes and densities. Look at it at 200 % beside the recipe before you keep it. Add the states that the control has itself.
 - **What the control is for** needs tests of its own: the values, the events and the keys.
+- **Its words:** a text that the control shows by itself, such as the name of a small button in it, is a member of [`UIStrings`](languages.md) and comes from `UIStrings.Of(this)`.
 - **The random window:** add the control to `ExploreControlsTests`, and run it once with `XAUI_RANDOM=300000,7`.
 - **A program without it:** add its name to the list of `eng/native/check.sh`.
 
-## 6. Before it is done
+## 6. The page in the gallery
+
+`samples/Gallery/Pages/` has the pages. A page is data, and the window and the tests make their visuals from it:
+
+```csharp
+new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from far away.")
+{
+    Stage = static () =>
+    {
+        var lever = new Lever { Name = "Pump" };
+        return new Stage(lever, Knob.Switch("IsOn", lever.Bind.IsOn), Knob.Switch("IsEnabled", lever.Bind.IsEnabled));
+    },
+    Examples = [new("Off", "A lever without a body cannot be moved.", static () => new Lever { Name = "Locked", IsEnabled = false })],
+    Sample = ("LeverSample.cs", LeverSample.Create),
+    Keys = [("Space", "Moves the lever")],
+    Doc = "doc/levers.md",
+}
+```
+
+- **`Stage`** is one live control, with the properties that a person changes to understand it.
+- **`Examples`** show its kinds and its states.
+- **`Sample`** is a file in `Samples/`. It compiles, and the page shows its text, so write it as an app would.
+- **`GalleryTests`** draws the page in all themes, densities, skins and directions, uses it at random, and checks the contract of the stage. It fails for a control without a page.
+
+```sh
+dotnet run --project samples/Gallery -- --page Lever --theme Aubade
+```
+
+The [gallery](getting-started.md#the-gallery) has more options. An agent starts it with [`app_start`](agents.md).
+
+## 7. Before it is done
 
 - [ ] The sheet looks like the recipe in three themes, and right in Draft.
 - [ ] Each action works with the keyboard alone, and a screen reader says role, name and value.

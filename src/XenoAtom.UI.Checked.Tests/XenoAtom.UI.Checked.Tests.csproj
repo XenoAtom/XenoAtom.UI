@@ -43,6 +43,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The pages of the gallery are tests too: no page without a picture. -->
+    <Compile Include="..\..\samples\Gallery\*\*.cs" Exclude="..\..\samples\Gallery\bin\**;..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

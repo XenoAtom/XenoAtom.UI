@@ -29,7 +29,7 @@ internal sealed class ClearButton : Visual
     protected internal override void Describe(ref Semantics semantics)
     {
         semantics.Role = Role.Button;
-        semantics.Name = "Clear";
+        semantics.Name = UIStrings.Of(this).Clear;
         semantics.Actions |= SemanticActions.Press;
     }
 

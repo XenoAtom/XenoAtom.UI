@@ -71,6 +71,17 @@ public static class Fluent
             return self;
         }
 
+        /// <summary>Changes the words that controls show by themselves, for this visual and everything in it.</summary>
+        /// <param name="strings">The words, such as those of another language.</param>
+        /// <returns>The visual.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="strings"/> is <see langword="null"/>.</exception>
+        public T Use(UIStrings strings)
+        {
+            ArgumentNullException.ThrowIfNull(strings);
+            self.GetOwnScope().Use(strings);
+            return self;
+        }
+
         /// <summary>Gives the visual a name for code. See <see cref="Visual.Id"/>.</summary>
         /// <param name="id">The name. No other visual in the window has it.</param>
         /// <returns>The visual.</returns>

@@ -16,13 +16,28 @@ public class DraftSkin : Skin
     public override ControlRenderer<CheckBox> GetCheckBox(CheckBox box) => DraftCheckBox.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Group> GetGroup(Group group) => DraftGroup.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Lamp> GetLamp(Lamp lamp) => DraftLamp.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<FloatPlate> GetFloatPlate(FloatPlate plate) => DraftFloatPlate.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ProgressBar> GetProgressBar(ProgressBar bar) => DraftProgressBar.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<RadioButton> GetRadioButton(RadioButton button) => DraftRadioButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Rule> GetRule(Rule rule) => DraftRule.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
