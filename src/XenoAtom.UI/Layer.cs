@@ -186,18 +186,28 @@ internal sealed partial class Layer : Visual
             return;
         }
 
-        if (!Window.IsInPlace(this, visual))
+        if (IsSelfOrAround(visual))
         {
-            _lastFocused = null;
+            if (old is not null && !IsSelfOrAround(old))
+            {
+                _lastFocused = old;
+            }
         }
-        else if (old is not null && !Window.IsInPlace(this, old))
+        else if (Window.GetLayer(visual) is null)
         {
-            _lastFocused = old;
+            // A dialog or a menu gives it back to this layer.
+            _lastFocused = null;
         }
     }
 
     /// <summary>The keyboard leaves a layer that stays open.</summary>
-    internal bool GiveKeyboardBack() => _lastFocused is { Window: { } window } last && window.SetFocus(last);
+    /// <returns>Whether the visual that had it before has it again. It can have gone, also into another window.</returns>
+    internal bool GiveKeyboardBack()
+    {
+        var last = _lastFocused;
+        _lastFocused = null;
+        return last?.Window is { } window && ReferenceEquals(window, Window) && window.SetFocus(last);
+    }
 
     /// <summary>Gets whether a place in the window is on the content.</summary>
     public bool IsOnContent(PointF64 position) => new RectF64(Content.GetPositionInWindow(), Content.Size).Contains(position);

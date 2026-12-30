@@ -224,6 +224,25 @@ public sealed class DisplayTests
     }
 
     [TestMethod]
+    public void ASpinnerThatIsHiddenInItsFirstMoment_WakesNobody()
+    {
+        var spinner = new Spinner { Name = "Loading" };
+        using var app = TestApplication.Show(new VStack(spinner));
+        app.Advance(TimeSpan.FromMilliseconds(50));
+        spinner.IsVisible = false;
+        app.Turn();
+        var frames = app.FrameCount;
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual((frames, false), (app.FrameCount, spinner.IsShown));
+        spinner.IsVisible = true;
+        app.Turn();
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.IsFalse(spinner.IsShown);
+        app.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.IsTrue(spinner.IsShown);
+    }
+
+    [TestMethod]
     public void Spinner_WaitsAMomentBeforeItIsSeen_EachTime()
     {
         var spinner = new Spinner();

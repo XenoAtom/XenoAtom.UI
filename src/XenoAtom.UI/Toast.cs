@@ -20,15 +20,17 @@ public sealed class Toast
 {
     private const int Beats = 8;
 
-    // More than these nobody reads. The older ones come back when there is room.
-    private const int MaxShown = 3;
-
     private readonly ToastPanel _panel;
     private readonly Layer _layer;
     private readonly TimeSpan _beat;
-    private UITimer? _timer;
+    private readonly UITimer _timer;
+    private bool _isSeen;
 
-    private Toast(ToastPanel panel, Layer layer, TimeSpan beat) => (_panel, _layer, _beat) = (panel, layer, beat);
+    private Toast(ToastPanel panel, Layer layer, TimeSpan beat)
+    {
+        (_panel, _layer, _beat) = (panel, layer, beat);
+        _timer = new UITimer(beat * Beats, OnTime);
+    }
 
     /// <summary>Gets whether it can be seen.</summary>
     public bool IsOpen => _panel.Window is not null;
@@ -50,15 +52,7 @@ public sealed class Toast
             }
 
             field = value;
-            if (value)
-            {
-                _timer?.Stop();
-            }
-            else if (IsOpen && _timer is { } timer)
-            {
-                timer.Interval = _beat * Beats;
-                timer.Start();
-            }
+            StartTime();
         }
     }
 
@@ -115,7 +109,6 @@ public sealed class Toast
             // The newest one is next to the edge.
             var stack = (VStack)layer.Content;
             stack.Add(panel);
-            ShowNewest(stack);
         }
         else
         {
@@ -128,9 +121,13 @@ public sealed class Toast
         panel.Ended = toast.Close;
         if (toast.IsOpen)
         {
-            toast._timer = new UITimer(toast._beat * Beats, toast.OnTime);
-            toast._timer.Start();
-            panel.Left = toast._timer.Stop;
+            panel.IsVisible(panel.IsAmongNewest);
+            var seen = new SeenRun(panel, toast.OnSeen).Start();
+            panel.Left = () =>
+            {
+                toast._timer.Stop();
+                seen.Dispose();
+            };
         }
 
         return toast;
@@ -141,7 +138,6 @@ public sealed class Toast
     public void Close()
     {
         _panel.VerifyAccess();
-        _timer?.Stop();
         if (!IsOpen)
         {
             return;
@@ -162,10 +158,7 @@ public sealed class Toast
             }
 
             stack.Remove(_panel);
-            ShowNewest(stack);
         }
-
-        _panel.Release();
     }
 
     /// <summary>Finds the message in which a visual is.</summary>
@@ -177,18 +170,6 @@ public sealed class Toast
         }
 
         return visual as ToastPanel;
-    }
-
-    private static void ShowNewest(VStack stack)
-    {
-        var count = 0;
-        for (var i = stack.Children.Length - 1; i >= 0; i--)
-        {
-            // What the user uses now stays.
-            var panel = stack.Children[i];
-            panel.IsVisible = count < MaxShown || panel.IsHovered || panel.IsSelfOrAround(panel.Window?.FocusedVisual);
-            count += panel.IsVisible ? 1 : 0;
-        }
     }
 
     private static Layer? FindLayer(Window window)
@@ -204,12 +185,29 @@ public sealed class Toast
         return null;
     }
 
+    // Nobody has read a hidden one, so its time begins when it is seen.
+    private void OnSeen(bool isSeen)
+    {
+        _isSeen = isSeen;
+        StartTime();
+    }
+
+    private void StartTime()
+    {
+        _timer.Stop();
+        if (_isSeen && !StaysOpen && IsOpen)
+        {
+            _timer.Interval = _beat * Beats;
+            _timer.Start();
+        }
+    }
+
     private void OnTime()
     {
-        if (_panel.Window is { } window && (!_panel.IsVisible || _panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
+        if (_panel.Window is { } window && (_panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
         {
-            // The user reads it, or has not seen it yet, or has to answer something else first.
-            _timer!.Interval = _beat * (Beats / 2);
+            // The user reads it, or has to answer something else first.
+            _timer.Interval = _beat * (Beats / 2);
             _timer.Start();
             return;
         }
