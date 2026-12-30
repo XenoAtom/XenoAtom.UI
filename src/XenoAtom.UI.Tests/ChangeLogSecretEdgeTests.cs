@@ -146,9 +146,9 @@ public sealed partial class ChangeLogSecretEdgeTests
     public void TheKeyThatMovesTheFocus_IsNotTold(bool isUp)
     {
         var count = new State<int>(0) { Name = "count" };
-        var button = new KeyTarget { KeyUp = () => count.Value++ };
+        var button = new KeyTarget { UpAction = () => count.Value++ };
         var field = new SecretField();
-        field.KeyDown = () =>
+        field.DownAction = () =>
         {
             button.Focus();
             count.Value++;
@@ -325,13 +325,13 @@ public sealed partial class ChangeLogSecretEdgeTests
 
     private sealed class KeyTarget : Visual
     {
-        public Action? KeyUp { get; init; }
+        public Action? UpAction { get; init; }
 
         protected internal override bool IsFocusable => true;
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(10, 10));
 
-        protected internal override void OnKeyUp(ref KeyEvent e) => KeyUp?.Invoke();
+        protected internal override void OnKeyUp(ref KeyEvent e) => UpAction?.Invoke();
     }
 
     private sealed partial class SecretField : Visual
@@ -343,13 +343,13 @@ public sealed partial class ChangeLogSecretEdgeTests
 
         public Func<string?>? Placed { get; init; }
 
-        public Action? KeyDown { get; set; }
+        public Action? DownAction { get; set; }
 
         public bool Fails { get; init; }
 
         protected internal override bool IsFocusable => true;
 
-        protected internal override void OnKeyDown(ref KeyEvent e) => KeyDown?.Invoke();
+        protected internal override void OnKeyDown(ref KeyEvent e) => DownAction?.Invoke();
 
         protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64((Text?.Length ?? 0) * 8, 20));
 
