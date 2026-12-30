@@ -141,6 +141,22 @@ public class TestNode : TestScope
     /// <exception cref="TestFailedException">It cannot be closed now, or it is not there.</exception>
     public void Collapse() => Perform(SemanticActions.Collapse);
 
+    /// <summary>Makes its number one step larger.</summary>
+    /// <exception cref="TestFailedException">It has no number or is disabled, or it is not there.</exception>
+    public void Increase() => Perform(SemanticActions.Increase);
+
+    /// <summary>Makes its number one step smaller.</summary>
+    /// <exception cref="TestFailedException">It has no number or is disabled, or it is not there.</exception>
+    public void Decrease() => Perform(SemanticActions.Decrease);
+
+    /// <summary>Opens its menu.</summary>
+    /// <exception cref="TestFailedException">It has none or is disabled, or it is not there.</exception>
+    public void ShowMenu() => Perform(SemanticActions.ShowMenu);
+
+    /// <summary>Closes it, such as a dialog or a menu, without a choice.</summary>
+    /// <exception cref="TestFailedException">It cannot be closed so, or it is not there.</exception>
+    public void Dismiss() => Perform(SemanticActions.Dismiss);
+
     /// <summary>Scrolls what is around it, until it can be seen.</summary>
     /// <exception cref="TestFailedException">Nothing around it scrolls, or it is not there.</exception>
     public void ScrollIntoView() => Perform(SemanticActions.ScrollIntoView);
@@ -183,12 +199,7 @@ public class TestNode : TestScope
     public void Wheel(double x, double y)
     {
         var (window, center) = MovePointerToCenter(needsPointer: true);
-        _driver.Send(window, new InputEvent
-        {
-            Kind = InputEventKind.PointerScrolled,
-            Position = center,
-            Scroll = new ScrollDelta(x, y) { Source = ScrollSource.Wheel },
-        });
+        _driver.Wheel(window, center, x, y);
     }
 
     /// <summary>Draws it with some room around it, without a GPU.</summary>
@@ -247,33 +258,14 @@ public class TestNode : TestScope
     private void Drag(Func<NodeRef, PointF64> getEnd)
     {
         var (window, start) = MovePointerToCenter(needsPointer: true);
-        var end = getEnd(window);
-        SendPointer(window, InputEventKind.PointerPressed, start, PointerButton.Left, PointerButtons.Left);
-
-        // A person does not jump, and what starts a drag waits for a small way.
-        const int steps = 4;
-        for (var i = 1; i <= steps; i++)
-        {
-            var place = new PointF64(start.X + (end.X - start.X) * i / steps, start.Y + (end.Y - start.Y) * i / steps);
-            SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.Left);
-        }
-
-        SendPointer(window, InputEventKind.PointerReleased, end, PointerButton.Left, PointerButtons.None);
+        _driver.Drag(window, start, getEnd(window));
     }
 
     private void Click(PointerButton button, int count)
     {
         var (window, center) = MovePointerToCenter(needsPointer: true);
-        var held = button == PointerButton.Right ? PointerButtons.Right : PointerButtons.Left;
-        for (var i = 0; i < count; i++)
-        {
-            SendPointer(window, InputEventKind.PointerPressed, center, button, held);
-            SendPointer(window, InputEventKind.PointerReleased, center, button, PointerButtons.None);
-        }
+        _driver.Click(window, center, button, count);
     }
-
-    private void SendPointer(NodeRef window, InputEventKind kind, PointF64 position, PointerButton button, PointerButtons held)
-        => _driver.Send(window, new InputEvent { Kind = kind, Position = position, Button = button, HeldButtons = held });
 
     /// <summary>Moves the pointer as a person does, who only goes to what can be seen.</summary>
     /// <param name="needsPointer">Whether it is a failure when nothing takes the pointer there.</param>
@@ -293,7 +285,7 @@ public class TestNode : TestScope
         var center = GetVisibleCenter();
         for (var i = 0; i < maxMoves; i++)
         {
-            _driver.Send(window, new InputEvent { Kind = InputEventKind.PointerMoved, Position = center });
+            _driver.MovePointer(window, center);
             var moved = GetVisibleCenter();
             if (moved == center)
             {

@@ -42,8 +42,17 @@ internal interface ITestDriver
 
     bool Perform(NodeRef target, SemanticActions action, string? value);
 
-    /// <summary>Gives an event to a window. When the event before it has closed the window, nothing gets it.</summary>
-    void Send(NodeRef window, in InputEvent input);
+    /// <summary>Moves the pointer.</summary>
+    void MovePointer(NodeRef window, PointF64 place);
+
+    /// <summary>Presses a button of the pointer where it is, and lets it go, as often as the count says.</summary>
+    void Click(NodeRef window, PointF64 place, PointerButton button, int count);
+
+    /// <summary>Presses the left button, moves the pointer in some steps, and lets the button go.</summary>
+    void Drag(NodeRef window, PointF64 start, PointF64 end);
+
+    /// <summary>Turns the wheel.</summary>
+    void Wheel(NodeRef window, PointF64 place, double x, double y);
 
     void Resize(NodeRef window, SizeF64 size);
 
