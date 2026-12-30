@@ -25,6 +25,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private volatile bool _isStarted;
     private int _isWoken;
     private WaylandPresses? _presses;
+    private MacLoop? _macLoop;
+
+    // Whether SDL looks for events now. Then nothing here is in the middle of its work.
+    private bool _isPumping;
     private TimeSpan _clockOffset = TimeSpan.MinValue;
     private TimeSpan _clockCheck;
     private IPlatformSink? _sink;
@@ -73,6 +77,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     /// <summary>Gets or sets the menu bar of macOS, or <see langword="null"/> while no window has menus for it.</summary>
     public IAppMenus? Menus { get; set; }
+
+    /// <summary>
+    /// Gets whether a menu of macOS is open, or has closed and its item may still have to run. A change of the menus would close it, or take the item away.
+    /// </summary>
+    public bool IsMenuOpen => OperatingSystem.IsMacOS() && _macLoop is { HasRun: true };
 
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
@@ -198,9 +207,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             WaitForEvent();
         }
 
-        while (SDL_PollEvent(out var next))
+        while (Poll(out var next))
         {
             Handle(next);
+        }
+
+        if (OperatingSystem.IsMacOS() && _macLoop is { HasRun: true } loop)
+        {
+            loop.HasRun = false;
+            Menus?.OnClosed();
         }
 
         // Before the first window there is nothing to close yet.
@@ -214,12 +229,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             TellSettings();
         }
 
-        _runRequests?.Invoke();
-        foreach (var window in _windows)
-        {
-            window.TellFrameDue();
-        }
-
+        TellFrames();
         if (_nativeFailure is { } failure)
         {
             _nativeFailure = null;
@@ -227,14 +237,83 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
+    /// <summary>Answers the clipboard and the links, and tells the windows for which it is time for a frame.</summary>
+    private void TellFrames()
+    {
+        _runRequests?.Invoke();
+        foreach (var window in _windows)
+        {
+            window.TellFrameDue();
+        }
+    }
+
     public void Wake()
     {
         // Before the start, and while the last one is not taken, Wait does not block anyway.
-        if (Interlocked.Exchange(ref _isWoken, 1) == 0 && _isStarted)
+        if (Interlocked.Exchange(ref _isWoken, 1) != 0 || !_isStarted)
         {
-            var wake = new SDL_Event { type = (SDL_EventType)_wakeEvent };
-            SDL_PushEvent(ref wake);
+            return;
         }
+
+        if (OperatingSystem.IsMacOS() && _macLoop is { IsRunning: true } loop)
+        {
+            loop.Wake();
+        }
+        else
+        {
+            PushWake();
+        }
+    }
+
+    private void PushWake()
+    {
+        var wake = new SDL_Event { type = (SDL_EventType)_wakeEvent };
+        SDL_PushEvent(ref wake);
+    }
+
+    /// <summary>
+    /// Does what <see cref="Wait"/> and the window thread do after it, but looks for no event: the system has a loop of its own now, inside of one event, and all others are
+    /// for that loop.
+    /// </summary>
+    /// <returns>How long the thread can wait then, or <see langword="null"/> when nothing is planned.</returns>
+    private TimeSpan? TurnInMenu()
+    {
+        if (!_isPumping || !OperatingSystem.IsMacOS())
+        {
+            return null;
+        }
+
+        _isPumping = false;
+        try
+        {
+            TakeWake();
+            if (_nativeFailure is null)
+            {
+                if (_hasNewSettings)
+                {
+                    TellSettings();
+                }
+
+                TellFrames();
+                var hasWork = _sink!.Turn();
+                if (_windows.Count > 0 && Volatile.Read(ref _isAskedToEnd) == 0)
+                {
+                    return hasWork ? TimeSpan.Zero : GetFrameDue() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            FailLater(exception);
+        }
+        finally
+        {
+            _isPumping = true;
+        }
+
+        // Wait has to come back.
+        _macLoop!.Close();
+        return null;
     }
 
     public void Dispose()
@@ -262,6 +341,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         {
             _isStarted = false;
             RemoveWatch();
+            if (OperatingSystem.IsMacOS())
+            {
+                _macLoop?.Dispose();
+            }
+
             if (OperatingSystem.IsLinux())
             {
                 // SDL closes the connection below.
@@ -276,29 +360,51 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// <summary>Waits for an event, or until it is time for a frame of a window.</summary>
     private void WaitForEvent()
     {
+        if (GetFrameDue() is not { } time)
+        {
+            // SDL sleeps through an event that another thread pushes after its last look at the queue, and before it notes which window to wake. The application
+            // answers soon after an event, so a second look finds such an answer. Without it, the window would not show it until the user moves the pointer.
+            if (!WaitForEvent(SecondLook, out var e))
+            {
+                SdlException.Check(WaitForEvent(-1, out e));
+            }
+
+            TakeWake();
+            Handle(e);
+        }
+        else if (time - Now is var rest && rest > TimeSpan.Zero && WaitForEvent((int)Math.Min(Math.Ceiling(rest.TotalMilliseconds), 1000), out var e))
+        {
+            TakeWake();
+            Handle(e);
+        }
+    }
+
+    /// <summary>Gets the time of the next frame of all windows, or <see langword="null"/> when nobody wants one.</summary>
+    private TimeSpan? GetFrameDue()
+    {
         TimeSpan? due = null;
         foreach (var window in _windows)
         {
             due = window.FrameDueAt is { } next && !(due < next) ? next : due;
         }
 
-        if (due is not { } time)
-        {
-            // SDL sleeps through an event that another thread pushes after its last look at the queue, and before it notes which window to wake. The application
-            // answers soon after an event, so a second look finds such an answer. Without it, the window would not show it until the user moves the pointer.
-            if (!SDL_WaitEventTimeout(out var e, SecondLook))
-            {
-                SdlException.Check(SDL_WaitEvent(out e));
-            }
+        return due;
+    }
 
-            TakeWake();
-            Handle(e);
-        }
-        else if (time - Now is var rest && rest > TimeSpan.Zero && SDL_WaitEventTimeout(out var e, (int)Math.Min(Math.Ceiling(rest.TotalMilliseconds), 1000)))
-        {
-            TakeWake();
-            Handle(e);
-        }
+    private bool WaitForEvent(int milliseconds, out SDL_Event e)
+    {
+        _isPumping = true;
+        bool result = milliseconds < 0 ? SDL_WaitEvent(out e) : SDL_WaitEventTimeout(out e, milliseconds);
+        _isPumping = false;
+        return result;
+    }
+
+    private bool Poll(out SDL_Event e)
+    {
+        _isPumping = true;
+        bool result = SDL_PollEvent(out e);
+        _isPumping = false;
+        return result;
     }
 
     private bool TakeWake() => Interlocked.Exchange(ref _isWoken, 0) != 0;
@@ -351,6 +457,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         _signals[1] = PosixSignalRegistration.Create(PosixSignal.SIGINT, HandleSignal);
         var driver = SDL_GetCurrentVideoDriver();
         (IsWayland, IsX11, IsCocoa) = (driver == "wayland", driver == "x11", driver == "cocoa");
+        if (OperatingSystem.IsMacOS() && IsCocoa)
+        {
+            _macLoop = new MacLoop(TurnInMenu, PushWake);
+        }
+
         if (OperatingSystem.IsLinux() && IsX11)
         {
             X11Errors.IgnoreEventsToDeadWindows();
@@ -462,7 +573,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     }
 
     /// <summary>
-    /// Windows and macOS do not come back from an event while the user drags the edge of a window. SDL calls this method inside of the drag.
+    /// SDL calls this method when an event happens, and not only when <see cref="Wait"/> takes it. Windows and macOS do not come back from an event while the user drags the edge
+    /// of a window, so this draws inside of the drag.
     /// </summary>
     private void Watch(in SDL_Event e)
     {
@@ -476,6 +588,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             {
                 FailLater(exception);
             }
+        }
+        else if (e.type == SDL_EventType.SDL_EVENT_KEY_DOWN && e.key.windowID != 0)
+        {
+            Menus?.OnKeyHeard();
         }
     }
 

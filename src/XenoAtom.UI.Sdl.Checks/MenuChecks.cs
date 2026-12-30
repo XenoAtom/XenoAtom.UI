@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using XenoAtom.Drawing;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
@@ -14,7 +15,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A menu with a menu in it, each in a window of its own.</summary>
 internal static class MenuChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("system menu changes", RunsOnlyTheItemThatWasChosen), ("menu bar", GoesThroughTheMenusOfABar)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("system menu changes", RunsOnlyTheItemThatWasChosen), ("system menu open", RunsWhileAMenuIsOpen), ("menu bar", GoesThroughTheMenusOfABar)];
 
     private static void OpensAMenuInAMenu(CheckOptions options)
     {
@@ -207,13 +208,21 @@ internal static class MenuChecks
             await run.Until(() => log.Count == 2);
             CheckRun.AreEqual("one, save", string.Join(", ", log));
 
-            // The window and its controls hear of a key first.
+            // The active window and its controls hear of a key first, and the menu bar does not do it again.
             var saves = 0;
             window.PreviewKeyDown += (Visual _, ref KeyEvent e) => saves += e.Key == Key.J ? 1 : 0;
+            user.TellActive(window, true);
+            await run.Until(() => window.IsActive);
             user.TypeShortcut(window, "j", 38);
             await run.Settle();
-            CheckRun.AreEqual(2 + saves, log.Count);
-            CheckRun.IsTrue(saves == 1 || !run.User.CanActivate, "The window gets the shortcut.");
+            CheckRun.AreEqual((1, 3), (saves, log.Count));
+
+            // While no window is active, such as when all are minimized, only the menu bar hears of it.
+            user.TellActive(window, false);
+            await run.Until(() => !window.IsActive);
+            user.TypeShortcut(window, "j", 38);
+            await run.Settle();
+            CheckRun.AreEqual((1, 4), (saves, log.Count));
 
             // Another window brings its own, and takes them with it.
             var other = new Window("Other") { Width = 100, Height = 60, Content = new MenuBar(new MenuBarItem("Other", new MenuItem("Go", () => log.Add("go")))) };
@@ -256,16 +265,71 @@ internal static class MenuChecks
             CheckRun.AreEqual("open", log[0]);
 
             // The sign is on a key with Shift. The window has got it, so the menu does not do it a second time.
-            var keys = 0;
-            window.PreviewKeyDown += (Visual _, ref KeyEvent e) => keys += e.Key is Key.Plus ? 1 : 0;
+            user.TellActive(window, true);
+            await run.Until(() => window.IsActive);
             user.TypeShortcut(window, "+", 24, withShift: true);
             await run.Settle();
-            CheckRun.AreEqual(1 + keys, log.Count);
+            CheckRun.AreEqual("open, larger", string.Join(", ", log));
 
             // A key without Command writes or goes somewhere, and the menu bar does not listen to it.
             var all = user.ReadMenuBar();
             CheckRun.IsTrue(all.Contains("Larger 8+, Remove)", StringComparison.Ordinal), all);
         });
+    }
+
+    /// <summary>AppKit has a loop of its own while a menu of the menu bar is open. The windows go on meanwhile.</summary>
+    private static void RunsWhileAMenuIsOpen(CheckOptions options)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            throw new CheckSkippedException("Only macOS has a menu bar for all apps.");
+        }
+
+        var log = new List<string>();
+        var hasMore = new State<bool>(false);
+        var bar = new MenuBar(
+            new MenuBarItem("More", new MenuItem("Go", () => log.Add("go"))).IsVisible(() => hasMore.Value),
+            new MenuBarItem("File", new MenuItem("Open", () => log.Add("open")), new MenuItem("Close", () => log.Add("close"))));
+        var progress = new ProgressBar { Name = "Copying", Value = 0 };
+        var watch = new Stopwatch();
+        CheckRun.Start(options, () => new Window("Menus") { Width = 200, Height = 100, Content = new VStack(bar, progress).Padding(8) }, async (run, window) =>
+        {
+            var user = (MacUser)run.User;
+            await run.Until(() => user.ReadMenuBar().Contains("File(", StringComparison.Ordinal));
+
+            // A change of the app is there at once, and what moves goes on.
+            var frames = GetFrames();
+            var open = user.OpenMenu("File", TimeSpan.FromSeconds(3));
+            await run.Until(() => user.IsMenuOpen);
+            progress.Value = null;
+            await run.Until(() => GetFrames() > frames + 40);
+            CheckRun.IsTrue(user.IsMenuOpen, "The frames come while the menu is open.");
+
+            // Nothing runs while nothing changes.
+            progress.Value = 1;
+            await run.Settle();
+            CheckRun.IsTrue(user.IsMenuOpen, "The window rests while the menu is open.");
+            CheckRun.IsTrue(await open >= TimeSpan.FromSeconds(2.5), "Only the user closes the menu.");
+
+            // The menus change while one is open. It stays, and what the user chooses in it is what runs.
+            open = user.OpenMenu("File", TimeSpan.FromSeconds(30));
+            await run.Until(() => user.IsMenuOpen);
+            hasMore.Value = true;
+            await run.Settle();
+            CheckRun.IsTrue(user.IsMenuOpen, "The change does not close the menu.");
+            MacUser.ChooseInMenu("File", "Close");
+            await open;
+            await run.Until(() => log.Count > 0 && user.ReadMenuBar().Contains("More(Go), File(", StringComparison.Ordinal));
+            CheckRun.AreEqual("close", string.Join(", ", log));
+
+            // The app ends, and does not wait until the user closes the menu.
+            _ = user.OpenMenu("File", TimeSpan.FromSeconds(30));
+            await run.Until(() => user.IsMenuOpen);
+            watch.Start();
+
+            int GetFrames() => run.Platform.GetFrames(window);
+        });
+        CheckRun.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(15), "The app ends while a menu is open.");
     }
 
     /// <summary>

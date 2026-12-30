@@ -330,7 +330,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         {
             if (_platform.Menus is not MacMenu menu)
             {
-                _platform.Menus = menu = new MacMenu(_platform.FailLater);
+                _platform.Menus = menu = new MacMenu(_platform);
             }
 
             menu.Set(Sink, menus, (_state & WindowState.Active) != 0);

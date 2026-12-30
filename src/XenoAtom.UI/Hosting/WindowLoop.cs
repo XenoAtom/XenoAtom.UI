@@ -174,6 +174,19 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         UI.Post(() => UI.Application?.ChangeSettings(copy));
     }
 
+    bool IPlatformSink.Turn()
+    {
+        Turn();
+        if (SingleThreadLoop is not { } loop)
+        {
+            return HasWork();
+        }
+
+        loop.Turn();
+        Turn();
+        return loop.HasWork() || HasWork();
+    }
+
     private void CheckResponding()
     {
         if (SingleThreadLoop is null && UI.CheckIsLate() == _isResponding)

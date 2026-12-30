@@ -161,7 +161,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | :--- | :--- |
 | `IWindowPlatform` | Says what it can do, creates windows, waits for events, and can be woken by any thread |
 | `IPlatformWindow` | One window: its size and state, `Present` for a frame, the pointer and the input of text |
-| `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it |
+| `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it. `Turn` runs the window thread while the system has a loop of its own |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
 Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`, and `IWindowSemantics`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
@@ -185,7 +185,9 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 ### A menu bar of the system
 
-With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. It gives each key to the window too. When the system chooses an item because of its shortcut, the platform says nothing, or the command would run twice.
+With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. A key goes to the active window too. When the system chooses an item because of a shortcut that a window has got, the platform says nothing, or the command would run twice.
+
+macOS runs a loop of its own while a menu is open, and `Wait` does not come back until the menu closes. The platform calls `IPlatformSink.Turn` in this loop when it is woken and when it is time for a frame, so the windows go on. A change of the menus waits until the menu has closed.
 
 ### Screen readers
 

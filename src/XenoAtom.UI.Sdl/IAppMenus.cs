@@ -15,4 +15,10 @@ internal interface IAppMenus : IDisposable
     /// <param name="window">The window.</param>
     /// <param name="isActive">Whether the user works with it.</param>
     void OnOwnerChanged(IWindowSink window, bool isActive);
+
+    /// <summary>SDL gives a key that goes down now to a window. The menus hear of the same one after this.</summary>
+    void OnKeyHeard();
+
+    /// <summary>The menu that was open has closed, and its item was chosen. See <see cref="SdlPlatform.IsMenuOpen"/>.</summary>
+    void OnClosed();
 }
