@@ -3,13 +3,14 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
+using XenoAtom.UI.Helpers;
 
 namespace XenoAtom.UI.Text;
 
 /// <summary>A text with the steps that have made it.</summary>
 /// <remarks>
 /// A step remembers the pieces that have left the text, and no text. So a key allocates nothing until a list has to grow. All that was ever written since
-/// <see cref="Load"/> stays in memory.
+/// <see cref="Load(string)"/> stays in memory.
 /// </remarks>
 internal sealed class TextDocument : EditorText
 {
@@ -71,10 +72,27 @@ internal sealed class TextDocument : EditorText
     {
         ArgumentNullException.ThrowIfNull(text);
         _table.Load(text);
-        _steps.Clear();
-        _removed.Clear();
-        (_done, _isStepOpen, _string) = (0, false, text);
-        Version++;
+        BeginAgain(text);
+    }
+
+    public override void Load(ReadOnlySpan<char> text)
+    {
+        _table.Load(text);
+        BeginAgain(text: null);
+    }
+
+    /// <summary>Gets whether it is the same text, without making a string of it.</summary>
+    internal bool IsText(ReadOnlySpan<char> text)
+    {
+        if (text.Length != Length)
+        {
+            return false;
+        }
+
+        using var buffer = new PooledBuffer<char>(text.Length);
+        var own = buffer.Span[..text.Length];
+        _table.CopyTo(0, own);
+        return own.SequenceEqual(text);
     }
 
     public override void CopyTo(int start, Span<char> destination)
@@ -137,6 +155,14 @@ internal sealed class TextDocument : EditorText
 
     /// <summary>Gets the text. It is made once after a change.</summary>
     public override string ToString() => _string ??= _table.ToString();
+
+    private void BeginAgain(string? text)
+    {
+        _steps.Clear();
+        _removed.Clear();
+        (_done, _isStepOpen, _string) = (0, false, text);
+        Version++;
+    }
 
     private void OnChanged()
     {

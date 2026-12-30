@@ -67,6 +67,9 @@ internal abstract class EditorText
     /// <summary>Replaces the whole text, and forgets the one from before.</summary>
     public abstract void Load(string text);
 
+    /// <summary>Replaces the whole text with one that nobody has as a string.</summary>
+    public abstract void Load(ReadOnlySpan<char> text);
+
     /// <summary>Lets the next letter begin another step of undo, because the caret was moved.</summary>
     public virtual void EndStep()
     {

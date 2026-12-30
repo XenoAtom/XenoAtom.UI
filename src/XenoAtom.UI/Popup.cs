@@ -20,6 +20,9 @@ namespace XenoAtom.UI;
 /// </remarks>
 public sealed class Popup
 {
+    /// <summary>The space between the popup and its owner, and how far it begins before the owner.</summary>
+    internal const double Distance = 4;
+
     private readonly FloatPlate _plate;
     private readonly VStack _inner;
     private Layer? _layer;
@@ -63,6 +66,9 @@ public sealed class Popup
     /// <summary>Gets whether the keyboard goes to the first control in it, and comes back when it closes. By default <see langword="true"/>.</summary>
     public bool TakesKeyboard { get; init; } = true;
 
+    /// <summary>Gets what it is for its owner. A control whose list or panel it is takes the keys that nothing in it uses away from what is behind.</summary>
+    internal FloatKind Kind { get; init; } = FloatKind.Popup;
+
     /// <summary>Gets whether it is open.</summary>
     public bool IsOpen => _layer?.IsOpen == true;
 
@@ -90,7 +96,7 @@ public sealed class Popup
 
         try
         {
-            Layer.OpenFloat(FloatKind.Popup, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(4)), IsDismissedOutside, layer =>
+            Layer.OpenFloat(Kind, _plate, owner, new FloatPlace(owner, Side, new InsetsF64(Distance)), IsDismissedOutside, layer =>
             {
                 _layer = layer;
                 layer.Closed += _ =>

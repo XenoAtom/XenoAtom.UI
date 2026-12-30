@@ -39,6 +39,9 @@ switch (args)
     case ["trees"]:
         Trees.Run();
         return;
+    case ["colors"]:
+        ColorPanels.Run();
+        return;
 }
 
 Memory.Run();

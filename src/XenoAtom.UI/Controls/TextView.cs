@@ -142,7 +142,7 @@ internal sealed partial class TextView : Visual
     /// <param name="shown">A visual in the window: this one, or the field when nothing shows the text.</param>
     /// <param name="sizes">The sizes of the theme.</param>
     internal void SetLook(Visual shown, ThemeSizes sizes)
-        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(_field.IsNumeric ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
+        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(_field.IsNumeric || _field.IsCode ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
     private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window?.Scale ?? 1);
