@@ -155,6 +155,23 @@ public sealed class HotReloadTests
     }
 
     [TestMethod]
+    public void ScrollViewer_StaysWhereTheUserHasScrolled()
+    {
+        using var app = new Reloaded(static () => Create("Before", 0));
+        ((ScrollViewer)app.Window.Content!).Offset = new PointF64(0, 120);
+        app.Turn();
+        app.Create = static () => Create("After", 30);
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        var viewer = (ScrollViewer)app.Window.Content!;
+        Assert.AreEqual(new PointF64(0, 120), viewer.Offset);
+        Assert.AreEqual(30 - 120, viewer.Content!.Children[0].GetSeenBounds().Top);
+
+        static Window Create(string title, double top)
+            => new(title) { Content = new ScrollViewer(new VStack(new Probe(20, 1000) { Margin = new InsetsF64(0, top, 0, 0) })) { Height = 100 } };
+    }
+
+    [TestMethod]
     public void TheOverlayAndTheLog_GoOn()
     {
         using var app = new Reloaded(static () => new Window("Test") { Content = new Button("One") });

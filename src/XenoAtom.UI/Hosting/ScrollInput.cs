@@ -8,7 +8,7 @@ using XenoAtom.UI.Scenes;
 namespace XenoAtom.UI.Hosting;
 
 /// <summary>What the wheel, fingers and the thumbs of scroll bars do on the window thread. It asks the application nothing, so a scroll goes on while that works.</summary>
-internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
+internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock) : PointerFilter
 {
     // More scroll viewers within each other do not scroll with one event.
     private const int MaxDepth = 8;
@@ -45,11 +45,8 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
     private TimeSpan _lastTime;
     private PointF64 _speed;
 
-    /// <summary>Handles an event of the pointer.</summary>
-    /// <param name="input">The event.</param>
-    /// <param name="now">The time.</param>
-    /// <returns>Whether it is used up, so that the application does not get it.</returns>
-    public bool Handle(in InputEvent input, TimeSpan now) => input.Kind switch
+    /// <inheritdoc/>
+    public override bool Handle(in InputEvent input, TimeSpan now) => input.Kind switch
     {
         InputEventKind.PointerScrolled => Wheel(input, now),
         InputEventKind.PointerPressed => Press(input, now),
@@ -59,8 +56,8 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
         _ => false,
     };
 
-    /// <summary>Lets go what the user holds, such as when the window is hidden.</summary>
-    public bool Cancel()
+    /// <inheritdoc/>
+    public override bool Cancel()
     {
         if (_panned != 0 && Find(_panned, out var scroll, out var index))
         {

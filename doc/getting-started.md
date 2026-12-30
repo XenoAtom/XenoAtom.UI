@@ -200,7 +200,7 @@ The app runs the function that creates its first window again. The new content t
   });
   ```
 
-- **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree.
+- **The keyboard stays** where it was: at the visual with the same `Id`, or at the same place in the tree. A `ScrollViewer` stays where you have scrolled it. A control of your own does the same with `OnReloaded`.
 - **When the new code fails**, the window stays as it was, and the error is in the console. Save again when it is right.
 - **What the function does beside the window is done again**, such as `Application.Current.Failed += …` or another window that it opens.
 - **Other windows** show the new code when they open again.

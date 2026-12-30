@@ -2,6 +2,9 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Scenes;
+
 namespace XenoAtom.UI;
 
 public partial class Window
@@ -10,6 +13,9 @@ public partial class Window
     private const double ScrollRoom = 12;
 
     private (Visual Visual, Motion Motion)? _scrollsTo;
+
+    /// <summary>Gets or sets what makes the handler of the wheel and the fingers for a window thread. The first scroll viewer sets it, before its first scene.</summary>
+    internal Func<UILoop, WindowView, MotionClock, PointerFilter>? CreateScrollInput { get; set; }
 
     /// <summary>The content of a scroll viewer goes somewhere else.</summary>
     internal void OnScrolled()

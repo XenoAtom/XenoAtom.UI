@@ -275,7 +275,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     public void BeginThumb(ScrollBar bar)
     {
         _open = null;
-        _items.Add(new Item(ItemKind.Thumb) { Bar = bar });
+        _items.Add(new Item(ItemKind.Thumb) { Number = bar.Number, Viewer = bar.Viewer.Number, IsVertical = bar.IsVertical });
     }
 
     /// <summary>Ends the part that has begun last.</summary>
@@ -390,7 +390,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                     scene.EndGroup();
                     break;
                 case ItemKind.Thumb:
-                    scene.BeginGroup(GetThumb(scene, item.Bar!));
+                    scene.BeginGroup(GetThumb(scene, item));
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
@@ -415,14 +415,14 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         static PointF64 Add(PointF64 a, PointF64 b) => new(a.X + b.X, a.Y + b.Y);
     }
 
-    private static SceneGroup GetThumb(Scene scene, ScrollBar bar)
+    private static SceneGroup GetThumb(Scene scene, in Item item)
     {
-        var group = new SceneGroup { Number = bar.Number, Part = ThumbPart, Opacity = 1, Scroll = scene.FindScroll(bar.Viewer.Number) };
+        var group = new SceneGroup { Number = item.Number, Part = ThumbPart, Opacity = 1, Scroll = scene.FindScroll(item.Viewer) };
         if (group.Scroll != 0)
         {
             ref readonly var scroll = ref scene.Scrolls[group.Scroll - 1];
             var across = scroll.Horizontal.GetRatio(scroll.Max.X);
-            group.ScrollFactor = bar.IsVertical ? new SizeF64(0, scroll.Vertical.GetRatio(scroll.Max.Y)) : new SizeF64(scroll.IsRightToLeft ? -across : across, 0);
+            group.ScrollFactor = item.IsVertical ? new SizeF64(0, scroll.Vertical.GetRatio(scroll.Max.Y)) : new SizeF64(scroll.IsRightToLeft ? -across : across, 0);
         }
 
         return group;
@@ -563,7 +563,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
         public LookFade? Fade { get; init; }
 
-        public ScrollBar? Bar { get; init; }
+        public int Viewer { get; init; }
+
+        public bool IsVertical { get; init; }
 
         public Pulse Pulse { get; init; }
 

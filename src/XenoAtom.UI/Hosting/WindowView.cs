@@ -24,7 +24,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private readonly AutoResetEvent _published = new(false);
     private readonly MotionClock _clock = new();
     private readonly ViewMotions? _popupMotions = popup is null ? null : new ViewMotions();
-    private ScrollInput? _scrollInput;
+    private PointerFilter? _scrollInput;
     private IPlatformWindow? _platformWindow;
     private long _sentMetrics;
     private long _frameId;
@@ -286,8 +286,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
-        if ((_scrollInput is not null || Scenes.Shown.Scrolls.Length > 0)
-            && (_scrollInput ??= new ScrollInput(ui, this, _clock)).Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)))
+        if (_scrollInput is null && Scenes.Shown.Scrolls.Length > 0)
+        {
+            _scrollInput = window.CreateScrollInput?.Invoke(ui, this, _clock);
+        }
+
+        if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
         {
             return;
         }

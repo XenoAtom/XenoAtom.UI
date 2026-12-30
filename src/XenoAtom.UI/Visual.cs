@@ -295,6 +295,15 @@ public abstract partial class Visual : DispatcherObject
     {
     }
 
+    /// <summary>
+    /// Takes over what the user has done, after hot reload has put this visual into the place of another one: how far something is scrolled, or a value that
+    /// was typed. By default nothing.
+    /// </summary>
+    /// <param name="old">The visual before, of the same type. It has left its window, and its properties still have their values.</param>
+    protected internal virtual void OnReloaded(Visual old)
+    {
+    }
+
     /// <summary>Does what a screen reader or a test asks for.</summary>
     /// <param name="request">One of the actions that <see cref="Describe"/> has named, and who asks.</param>
     /// <returns>Whether it was done.</returns>

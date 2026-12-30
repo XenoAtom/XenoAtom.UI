@@ -257,6 +257,15 @@ public sealed partial class ScrollViewer : Control
     }
 
     /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        if (old is ScrollViewer { Offset: var offset } && offset != default && CanWriteOffset)
+        {
+            Offset = offset;
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>The window thread scrolls itself. Here comes only what a visual in the content wanted to have and has not used.</remarks>
     protected internal override void OnPointerScrolled(ref PointerEvent e)
     {
