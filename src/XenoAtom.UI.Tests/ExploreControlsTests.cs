@@ -64,6 +64,7 @@ public sealed class ExploreControlsTests
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new TextBox { Name = "Host", IsClearable = true },
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
+                new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
                 new TextBlock(() => $"Count {count.Value}") { IsSelectable = true },
                 log,

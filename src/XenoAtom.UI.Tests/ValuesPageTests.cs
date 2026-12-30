@@ -138,6 +138,21 @@ public sealed class ValuesPageTests
     }
 
     [TestMethod]
+    public void Memory()
+    {
+        var memory = new State<int>(512);
+
+        var box = new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 64, Maximum = 65536, Step = 64 };
+
+        using var app = TestApplication.Show(box);
+        app.PressKey(Input.Key.Tab);
+        app.PressKey(Input.Key.Up);
+        Assert.AreEqual(576, memory.Value);
+        app.Type("1024/3");
+        Assert.AreEqual(341, memory.Value);
+    }
+
+    [TestMethod]
     public void Page_HasThisCode()
     {
         var code = Squeeze(File.ReadAllText(GetPath()));
