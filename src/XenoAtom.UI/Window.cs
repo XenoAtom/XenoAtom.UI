@@ -234,7 +234,7 @@ public sealed partial class Window : Visual
                 Queue.Flush();
             }
 
-            if (ScrollNow())
+            if (ScrollNow() | CloseScrolledLayers())
             {
                 Queue.Flush();
             }

@@ -507,6 +507,62 @@ public sealed class ScrollTests
     }
 
     [TestMethod]
+    public void Popup_GoesWithItsAnchor_AndClosesWithIt()
+    {
+        var viewer = CreateButtons(20);
+        using var app = Show(viewer);
+        var anchor = Row(viewer, 2);
+        var menu = new Probe(30, 10) { Fill = ThemeColor.Ink };
+        var layer = new Layer { Content = menu, Anchor = anchor, Side = PopupSide.Right };
+        app.Run(() => layer.Open(anchor));
+        var distance = menu.GetSeenBounds().Top - anchor.GetSeenBounds().Top;
+        app.MovePointer(new PointF64(20, 95));
+        app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(20, 95), Scroll = new ScrollDelta(0, 1) { Source = ScrollSource.Wheel } });
+        for (var i = 0; i < 5; i++)
+        {
+            app.Advance(TimeSpan.FromMilliseconds(20));
+            Assert.IsTrue(app.Window.View!.IsMoving);
+            Assert.AreEqual(distance, menu.GetSeenBounds().Top - anchor.GetSeenBounds().Top, 1e-9);
+            var scene = app.Window.View!.Scenes.Shown;
+            var top = -1d;
+            foreach (ref readonly var node in scene.Nodes)
+            {
+                if (node.Group >= 0 && scene.Groups[node.Group].Part == -4)
+                {
+                    top = scene.GetShownPlace(node.Group).Transform(node.Bounds).Top + 4;
+                }
+            }
+
+            Assert.AreEqual(menu.GetSeenBounds().Top, top, 1, "What is drawn is where the tree says.");
+        }
+
+        app.FinishMotion();
+        Assert.IsTrue(layer.IsOpen);
+        Assert.AreEqual(60 - Step + distance, menu.GetSeenBounds().Top);
+        viewer.Offset = new PointF64(0, 200);
+        app.Turn();
+        Assert.IsFalse(layer.IsOpen);
+    }
+
+    [TestMethod]
+    public void Secret_IsCoveredOnItsWay()
+    {
+        var secret = new Secret { Width = 40, Height = 20 };
+        var viewer = new ScrollViewer(new VStack(new Probe(40, 60), secret, new Probe(40, 400))) { Height = 100 };
+        using var app = Show(viewer);
+        Wheel(app, 0, .5);
+        for (var i = 0; i < 5; i++)
+        {
+            app.Advance(TimeSpan.FromMilliseconds(20));
+            var seen = app.Inspector.Render(new PictureRequest { ShowSecrets = true }).Bitmap!;
+            var bounds = BitmapComparison.Compare(seen, app.Inspector.Render(default).Bitmap!).Bounds;
+            var place = secret.GetSeenBounds();
+            Assert.AreEqual(place.Top, bounds.Top, 1);
+            Assert.AreEqual(place.Bottom, bounds.Bottom, 1);
+        }
+    }
+
+    [TestMethod]
     public void Tree_SaysWhatCanBeSeen()
     {
         var viewer = CreateButtons(10);
@@ -577,6 +633,13 @@ public sealed class ScrollTests
         protected internal override bool IsPointerTarget => true;
 
         protected override void OnRender(Rendering.DrawContext context) => context.Fill(context.Bounds.Deflate(1), ThemeColor.Key);
+    }
+
+    private sealed class Secret : Visual
+    {
+        protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret) = (Role.PasswordBox, true);
+
+        protected override void OnRender(Rendering.DrawContext context) => context.Fill(context.Bounds, ThemeColor.Accent);
     }
 
     private sealed class WheelTaker : Visual

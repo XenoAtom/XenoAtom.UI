@@ -65,6 +65,7 @@ internal sealed class Scroller(Window window, ScrollViewer viewer) : Run
         }
 
         viewer.Offset = offset;
+        window.OnScrolled();
     }
 
     /// <summary>Scrolls as little as necessary to show a part of the content.</summary>
@@ -114,6 +115,7 @@ internal sealed class Scroller(Window window, ScrollViewer viewer) : Run
         if (offset != _known || _scroll.Number == 0)
         {
             viewer.ScrollVersion++;
+            window.OnScrolled();
             duration = isReduced ? TimeSpan.Zero : viewer.TakeMotion().GetDuration(theme.Tempo);
         }
 

@@ -15,7 +15,13 @@ public partial class Window
     // Nothing in the modal layer could have the keyboard when it opened. A structure in it gets its content only with the next frame.
     private bool _focusesModal;
 
+    // Something was scrolled since the last frame.
+    private bool _hasScrolled;
+
     internal IReadOnlyList<Layer> Layers => _layers;
+
+    /// <summary>Gets how far above the content of the window a layer is.</summary>
+    internal int IndexOf(Layer layer) => _layers.IndexOf(layer);
 
     /// <summary>Gets the layer that keeps everything behind it from being used.</summary>
     private Layer? ModalLayer => _layers.FindLast(static layer => layer.IsModal);
@@ -35,6 +41,7 @@ public partial class Window
                 continue;
             }
 
+            var follows = BeginFollowing(scene, layer);
             var offset = layer.GetPositionInWindow();
             if (Motions.Find(layer.Number) is { } mover)
             {
@@ -46,9 +53,87 @@ public partial class Window
             {
                 group.AddTo(scene, offset, around: null);
             }
+
+            for (var i = 0; i < follows; i++)
+            {
+                scene.EndGroup();
+            }
         }
 
         LeavingPicture.AddTo(scene, Motions.Leaving);
+    }
+
+    /// <summary>
+    /// A layer stands where its anchor is when the scroll has arrived. Until then, and while the app does not hear of a scroll, it goes with the anchor.
+    /// </summary>
+    /// <returns>The number of groups that have begun.</returns>
+    private static int BeginFollowing(Scene scene, Layer layer)
+    {
+        const int part = -4;
+        var count = 0;
+        Visual? visual = null;
+        while (layer.NextScroller(ref visual) is { } scroller)
+        {
+            ref readonly var scroll = ref scroller.Scroll;
+            var shift = scroller.GetShift(scroll.Target);
+            var group = new SceneGroup { Number = layer.Number, Part = part - count, Opacity = 1, Offset = new PointF64(-shift.Width, -shift.Height), Scroll = scene.FindScroll(scroll.Number) };
+            if (group.Scroll == 0)
+            {
+                continue;
+            }
+
+            group.ScrollFactor = new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1);
+            scene.BeginGroup(group);
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>Closes the layers whose anchor the user has scrolled away.</summary>
+    /// <returns>Whether there was one.</returns>
+    private bool CloseScrolledLayers()
+    {
+        var isClosed = false;
+        if (!_hasScrolled)
+        {
+            return false;
+        }
+
+        _hasScrolled = false;
+        while (_layers.FindLast(IsScrolledAway) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
+            isClosed = true;
+        }
+
+        return isClosed;
+
+        static bool IsScrolledAway(Layer layer)
+        {
+            if (layer is { IsModal: true } or not { Anchor.Window: not null })
+            {
+                return false;
+            }
+
+            var bounds = new RectF64(default, Layer.GetContent(layer.Anchor).Bind.Size.Peek());
+            for (var visual = Layer.GetContent(layer.Anchor); visual is not null; visual = visual.PlaceParent)
+            {
+                var position = visual.Bind.Position.Peek();
+                bounds = bounds.Offset(new SizeF64(position.X, position.Y));
+                if (visual.ScrolledBy is { } scroller)
+                {
+                    bounds = bounds.Offset(scroller.PeekShift());
+                    var viewport = scroller.Viewport;
+                    if (!(bounds.Bottom > viewport.Top && bounds.Top < viewport.Bottom && bounds.Right > viewport.Left && bounds.Left < viewport.Right))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
     }
 
     internal void OnLayerOpened(Layer layer)

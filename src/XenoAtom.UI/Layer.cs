@@ -191,6 +191,44 @@ internal sealed class Layer : Visual
         context.Draw(Content);
     }
 
+    /// <summary>Finds what scrolls the <see cref="Anchor"/>, also when it is in another layer that stands at something.</summary>
+    /// <param name="visual">Gets where to go on. It begins with <see langword="null"/>.</param>
+    /// <returns>The next one from inside to outside, or <see langword="null"/>.</returns>
+    internal Scroller? NextScroller(ref Visual? visual)
+    {
+        visual ??= this;
+        while (true)
+        {
+            visual = visual is Layer layer ? layer.GetAnchorBelow() : visual.PlaceParent;
+            if (visual?.ScrolledBy is { } scroller)
+            {
+                return scroller;
+            }
+
+            if (visual is null)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Gets the content of the <see cref="Anchor"/> when it is not in a layer above this one. So layers that stand at each other are no circle.</summary>
+    private Visual? GetAnchorBelow()
+    {
+        if (Anchor is not { Window: { } window } anchor)
+        {
+            return null;
+        }
+
+        var around = anchor;
+        while (around.PlaceParent is { } parent)
+        {
+            around = parent;
+        }
+
+        return around is Layer layer && window.IndexOf(layer) >= window.IndexOf(this) ? null : GetContent(anchor);
+    }
+
     /// <summary>Gets the visual at which a layer stands: for a structure what is in it.</summary>
     internal static Visual GetContent(Visual anchor)
     {

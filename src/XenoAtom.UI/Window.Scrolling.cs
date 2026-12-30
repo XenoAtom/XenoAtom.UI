@@ -11,6 +11,16 @@ public partial class Window
 
     private (Visual Visual, Motion Motion)? _scrollsTo;
 
+    /// <summary>The content of a scroll viewer goes somewhere else.</summary>
+    internal void OnScrolled()
+    {
+        if (_layers.Count > 0)
+        {
+            _hasScrolled = true;
+            Application?.Loop.RequestFrame();
+        }
+    }
+
     /// <summary>Scrolls to a visual after the next layout. Of several only the last one counts.</summary>
     internal void ScrollLater(Visual visual, Motion motion)
     {
