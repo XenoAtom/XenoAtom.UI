@@ -212,7 +212,7 @@ public sealed class ExploreControlsTests
                         Limits = { new ChartLimit("Most", 5) },
                         Series = { new BarSeries<int>("up", row => (row * 7 % 9) - (count.Value % 3)), new BarSeries<int>("down", static row => row % 4 == 3 ? double.NaN : -row) },
                     }
-                        .IsHorizontal(() => count.Value % 2 == 1).IsStacked(() => isOn.Value).Values(() => (BarValues)(count.Value % 3)).HasPatterns(() => isOpen.Value).Width(() => 40 + (count.Value * 53 % 500)).Height(() => 60 + (count.Value * 41 % 200))) { Spacing = 6 },
+                        .IsHorizontal(() => count.Value % 2 == 1).IsStacked(() => isOn.Value).Values(() => (BarValues)(count.Value % 3)).HasPatterns(() => isOpen.Value).MaxWidth(() => 40 + (count.Value * 53 % 500)).Height(() => 60 + (count.Value * 41 % 200))) { Spacing = 6 },
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
