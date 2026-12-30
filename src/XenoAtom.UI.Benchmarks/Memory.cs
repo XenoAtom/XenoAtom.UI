@@ -14,6 +14,8 @@ internal static class Memory
 
     private static readonly Uri s_address = new("https://example.com");
 
+    private static readonly LiveHistory s_history = CreateHistory();
+
     private static readonly (string Name, Func<Visual> Create)[] s_kinds =
     [
         ("A visual that only fills its place", static () => new Box()),
@@ -31,17 +33,21 @@ internal static class Memory
         ("`Link`", static () => new Link("Guide", s_address)),
         ("`ListView` with 3 rows", static () => new ListView<string, string>(new BindableList<string>(["One", "Two", "Three"]), static item => item, static item => new TextBlock(() => item.Value)) { Height = 90 }),
         ("`LogView` with 3 lines", static () => new LogView(CreateLog()) { Height = 60 }),
+        ("`Meter`", static () => new Meter { Value = .4 }),
         ("`NumberBox`", static () => new NumberBox<int>()),
         ("`PasswordBox`", static () => new PasswordBox()),
         ("`Plate` with nothing in it", static () => new Plate()),
         ("`ProgressBar`", static () => new ProgressBar { Value = .4 }),
         ("`RadioGroup` with 3 buttons", static () => new RadioGroup<int>(new RadioButton<int>(1, "One"), new RadioButton<int>(2, "Two"), new RadioButton<int>(3, "Three"))),
         ("`Rule`", static () => new Rule()),
+        ("`Scope` without values", static () => new Scope()),
+        ("`Scope` with 60 values", static () => new Scope { History = s_history }),
         ("`ScrollViewer` with a text", static () => new ScrollViewer("Stop") { Height = 20 }),
         ("`SearchBox`", static () => new SearchBox()),
         ("`SegmentedControl` with 3 choices", static () => new SegmentedControl<int>(1, 1, 2, 3)),
         ("`Select` with 3 choices, closed", static () => new Select<int>(1, 1, 2, 3)),
         ("`Slider`", static () => new Slider()),
+        ("`Sparkline` with 60 values", static () => new Sparkline { History = s_history }),
         ("`Spinner`", static () => new Spinner()),
         ("`Splitter` with two empty plates", static () => new Splitter(new Plate(), new Plate()) { Height = 40 }),
         ("`Switch`", static () => new Switch("Stop")),
@@ -93,6 +99,13 @@ internal static class Memory
         app.Turn();
         Console.WriteLine($"{Environment.ProcessId}: {Count} times {s_kinds[kind].Name}");
         Console.ReadLine();
+    }
+
+    private static LiveHistory CreateHistory()
+    {
+        var history = new LiveHistory(TimeSpan.FromMinutes(1), 60);
+        history.Fill([.. Enumerable.Range(0, 60).Select(static i => i * 37 % 100)]);
+        return history;
     }
 
     private static (long Alone, long Shown) Measure(Func<Visual> create)

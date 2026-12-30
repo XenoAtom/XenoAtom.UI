@@ -104,6 +104,31 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
     public virtual string ImageHasFailed => "This image cannot be shown.";
 
+    /// <summary>Gets what a screen reader says for a measured value, such as the one of a <see cref="Controls.Meter"/>.</summary>
+    /// <param name="value">The value, as it is written.</param>
+    /// <param name="maximum">The largest value, or <see langword="null"/> when it says nothing.</param>
+    /// <param name="unit">The unit.</param>
+    /// <returns>The text, such as "12.4 of 32 GiB".</returns>
+    public virtual string GetMeasure(string value, string? maximum, string unit) => maximum is null ? $"{value} {unit}" : $"{value} of {maximum} {unit}";
+
+    /// <summary>Gets what a screen reader says for a measured value of which it is known to which side it goes.</summary>
+    /// <param name="measure">The value, as <see cref="GetMeasure"/> has written it, or in percent.</param>
+    /// <param name="trend">To which side it goes.</param>
+    /// <returns>The text, such as "12.4 of 32 GiB, rising".</returns>
+    public virtual string GetMeasureTrend(string measure, Controls.ValueTrend trend) => trend switch
+    {
+        Controls.ValueTrend.Steady => $"{measure}, steady",
+        Controls.ValueTrend.Rising => $"{measure}, rising",
+        Controls.ValueTrend.Falling => $"{measure}, falling",
+        _ => measure,
+    };
+
+    /// <summary>Gets what a screen reader says for a measured value that is not there.</summary>
+    public virtual string NoSignal => "No signal";
+
+    /// <summary>Gets what a screen reader says for a <see cref="Controls.Scope"/> that stands still because somebody looks at it.</summary>
+    public virtual string Paused => "Paused";
+
     /// <summary>Gets the name of the seam of a <see cref="Controls.Splitter"/>. A screen reader says it.</summary>
     public virtual string ResizeParts => "Resize";
 
@@ -121,6 +146,21 @@ public class UIStrings
 
     /// <summary>Gets the word between the two halves of a <see cref="Controls.KeyCap"/>: first Ctrl and K, then S.</summary>
     public virtual string ThenKey => "then";
+
+    /// <summary>Gets what the command is called that opens the next tab of a <see cref="Controls.TabView"/>.</summary>
+    public virtual string NextTab => "Next tab";
+
+    /// <summary>Gets what the command is called that opens the tab before.</summary>
+    public virtual string PreviousTab => "Previous tab";
+
+    /// <summary>Gets what the cross of a <see cref="Controls.Tab"/> is called, and the command that closes the open one.</summary>
+    public virtual string CloseTab => "Close tab";
+
+    /// <summary>Gets what a screen reader says for a <see cref="Controls.Tab"/> with something that is not saved.</summary>
+    public virtual string TabIsNotSaved => "Not saved";
+
+    /// <summary>Gets what the button is called that lists all tabs, when some have no room.</summary>
+    public virtual string AllTabs => "All tabs";
 
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";

@@ -82,7 +82,7 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 | 1,000 rows of 4 visuals come and go, in two frames | | | 8.3 ms | 8 MB |
 | One row of 1,000 moves | 0.5 ms | 6 µs | 0.6 ms | 0 |
 
-Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame.
+Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame. A new value in a scope is an update of 17 µs, and one in each of 50 sparklines 37 µs for all together.
 
 **Lists and grids** with 100,000 items in a window of 1920 x 1080, with `-- lists`. The last column has the same with each frame drawn by the CPU, with `-- lists pixels`:
 
@@ -123,18 +123,21 @@ dotnet publish XenoAtom.UI.Benchmarks -c Release -p:Native=true -o <folder>
 | `ListView` | 369 KB | 43.2 KB |
 | `LogView` | 739 KB | 138 KB |
 | `Menu` | 153 KB | – |
+| `Meter` | 25 KB | 11.8 KB |
 | `NumberBox` | 366 KB | 17.6 KB |
 | `PasswordBox` | 308 KB | 7.0 KB |
 | `Plate` | 5 KB | 1.6 KB |
 | `Popup` | 75 KB | – |
-| `ProgressBar` | 14 KB | 5.2 KB |
+| `ProgressBar` | 14 KB | 15.1 KB |
 | `RadioGroup` | 25 KB | 16.4 KB |
 | `Rule` | 3 KB | 1.1 KB |
+| `Scope` | 53 KB | 52.0 KB |
 | `ScrollViewer` | 41 KB | 12.6 KB |
 | `SearchBox` | 347 KB | 17.5 KB |
 | `SegmentedControl` | 19 KB | 21.3 KB |
 | `Select` | 151 KB | 6.5 KB |
 | `Slider` | 28 KB | 3.1 KB |
+| `Sparkline` | 28 KB | 2.6 KB |
 | `Spinner` | 10 KB | 1.5 KB |
 | `Splitter` | 28 KB | 12.7 KB |
 | `Switch` | 16 KB | 9.0 KB |

@@ -129,6 +129,58 @@ Benchmark.Run("200 rows change their order, 1 + 20 frames", 200, static () =>
     });
 });
 
+Benchmark.Run("A value in a scope", 10000, static () =>
+{
+    var (history, step) = (new LiveHistory(TimeSpan.FromMilliseconds(200), 60), 0);
+    history.Fill([.. Enumerable.Range(-60, 60).Select(GetLoad)]);
+    return (new VStack(CreateScope(history)), app =>
+    {
+        app.Clock.Advance(TimeSpan.FromMilliseconds(200));
+        history.Add(GetLoad(step++));
+    });
+});
+
+Benchmark.Run("A value in a scope, 1 + 12 frames", 10000, static () =>
+{
+    // "Update" is once, and "Frame" is each of the frames in which the curve moves.
+    var (history, step) = (new LiveHistory(TimeSpan.FromMilliseconds(200), 60), 0);
+    history.Fill([.. Enumerable.Range(-60, 60).Select(GetLoad)]);
+    return (new VStack(CreateScope(history)), app =>
+    {
+        history.Add(GetLoad(step++));
+        app.Turn();
+        for (var i = 0; i < 12; i++)
+        {
+            app.Clock.Advance(TimeSpan.FromMilliseconds(200 / 12d));
+            app.Tick(1);
+        }
+    });
+});
+
+Benchmark.Run("A value in each of 50 sparklines", 1000, static () =>
+{
+    var histories = Enumerable.Range(0, 50).Select(static _ => new LiveHistory(TimeSpan.FromSeconds(1), 40)).ToArray();
+    var step = 0;
+    for (var i = 0; i < histories.Length; i++)
+    {
+        histories[i].Fill([.. Enumerable.Range(-40, 40).Select(value => GetLoad(value + (i * 7)))]);
+    }
+
+    return (new WrapStack([.. histories.Select(static history => new Sparkline { Minimum = 0, Maximum = 100, Width = 96, History = history })]) { Spacing = 4 }, app =>
+    {
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        step++;
+        for (var i = 0; i < histories.Length; i++)
+        {
+            histories[i].Add(GetLoad(step + (i * 7)));
+        }
+    });
+});
+
+static Scope CreateScope(LiveHistory history) => new() { Maximum = 100, History = history, Width = 360, Height = 96 };
+
+static double GetLoad(int step) => 48 + (26 * Math.Sin(step / 9d)) + (12 * Math.Sin(step * .7)) + (6 * Math.Sin(step * 1.9));
+
 static (Visual, Action<BenchmarkApplication>) CreateRows(Action<BenchmarkApplication, int> change)
 {
     var rows = Enumerable.Range(0, 1000).Select(static row => new HStack([.. Enumerable.Range(0, 7).Select(column => new TextBlock($"{row * column}")), new Button("Stop")]).Spacing(4));
@@ -148,12 +200,14 @@ namespace XenoAtom.UI.Benchmarks
         {
             _platform = new BenchmarkPlatform(drawsPixels);
             Window = window;
-            _runner = new ApplicationRunner(_platform, () => window);
+            _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = Clock }, () => window);
             Application = Application.Current;
             Turn();
         }
 
         public Application Application { get; }
+
+        public BenchmarkClock Clock { get; } = new();
 
         public Window Window { get; }
 
@@ -193,6 +247,18 @@ namespace XenoAtom.UI.Benchmarks
         }
 
         public void Dispose() => _runner.Dispose();
+    }
+
+    /// <summary>The clock of the system, for which somebody does not have to wait.</summary>
+    internal sealed class BenchmarkClock : TimeProvider
+    {
+        private long _skipped;
+
+        public override long GetTimestamp() => base.GetTimestamp() + _skipped;
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Stopwatch.GetElapsedTime(0, _skipped);
+
+        public void Advance(TimeSpan time) => _skipped += (long)(time.TotalSeconds * TimestampFrequency);
     }
 
     /// <summary>Does the same change again and again.</summary>

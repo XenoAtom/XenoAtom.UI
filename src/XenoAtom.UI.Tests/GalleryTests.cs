@@ -101,6 +101,42 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
+    public void EachPage_FillsTheRoomBesideTheList()
+    {
+        foreach (var page in PageList.All)
+        {
+            // Without the panel at the right, the room for the page begins behind the list and ends with the window.
+            using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = page.Name }));
+            app.Find(Role.ToggleButton, "Look").Press();
+            foreach (var width in new[] { 700, 1500, 2200, 1200 })
+            {
+                app.Resize(new SizeF64(width, 1000));
+                app.FinishMotion();
+                var body = Find(app.Window.Content!)!;
+                Assert.IsLessThan(20, width - (body.GetPositionInWindow().X + body.Size.Width), $"{page.Name} in a window with {width} units");
+            }
+        }
+
+        static ScrollViewer? Find(Visual visual)
+        {
+            if (visual is ScrollViewer { Content: ComputedVisual } body)
+            {
+                return body;
+            }
+
+            foreach (var child in visual.Children)
+            {
+                if (Find(child) is { } found)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    [TestMethod]
     public void EachControl_HasAPage()
     {
         // What stands for a type of its own on another page, or is only a part of one.

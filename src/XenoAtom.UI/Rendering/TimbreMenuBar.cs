@@ -23,6 +23,11 @@ public class TimbreMenuBar : ControlRenderer<MenuBar>
     public override void Arrange(MenuBar control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
+        if (control.IsInSystemMenu)
+        {
+            return;
+        }
+
         context.Arrange(control.ItemsPart, context.Bounds.Deflate(context.Round(GetPadding(control))), HorizontalAlignment.Stretch, VerticalAlignment.Center);
     }
 
