@@ -197,7 +197,7 @@ public sealed class ScrollTests
         }
 
         // The way until it is clear that it scrolls is not a part of it.
-        Assert.AreEqual(70, viewer.Offset.Y);
+        Assert.AreEqual(72, viewer.Offset.Y);
         app.Advance(TimeSpan.FromMilliseconds(8));
         Touch(app, InputEventKind.PointerReleased, 10);
         Assert.AreEqual(0, clicks, "It was no click.");

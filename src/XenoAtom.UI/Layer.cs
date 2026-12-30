@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI;
 
@@ -26,6 +27,9 @@ internal sealed partial class Layer : Visual
     // Its content can close it while it comes into the window. This waits until it is there.
     private bool _isOpening;
     private CloseReason? _closesWith;
+
+    // How much of the way of its anchor it goes: 1, or 0 where the edge of the window holds it.
+    private SizeF64 _following = new(1, 1);
 
     public Layer() => SetOnlyChild(Frame = new LayerFrame(this));
 
@@ -191,11 +195,18 @@ internal sealed partial class Layer : Visual
             if (WantsWindow(placement, size, room))
             {
                 place = WindowPlace?.Deflate(GetInsets()) ?? placement.Find(size, room);
+                SetFollowing(new SizeF64(1, 1));
             }
             else
             {
                 size = Measure(context, room.Size);
                 place = placement.Find(size, room);
+
+                // What the edge of the window holds does not go with its anchor.
+                var free = (placement with { Changes = PopupChanges.None }).Find(size, room);
+                SetFollowing(new SizeF64(
+                    place.Left != free.Left && (place.Left == room.Left || place.Right == room.Right) ? 0 : 1,
+                    place.Top != free.Top && (place.Top == room.Top || place.Bottom == room.Bottom) ? 0 : 1));
             }
         }
         else
@@ -208,6 +219,15 @@ internal sealed partial class Layer : Visual
         // This is the place in the window, and the layout mirrors what it gets.
         var slot = place.Inflate(GetInsets());
         context.Arrange(Frame, IsRightToLeft ? RectF64.FromSize(room.Width - slot.Right, slot.Top, slot.Width, slot.Height) : slot, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+    }
+
+    private void SetFollowing(SizeF64 following)
+    {
+        if (_following != following)
+        {
+            _following = following;
+            Window!.InvalidateScene();
+        }
     }
 
     /// <summary>Gets the size that the content wants, without its shadow.</summary>
@@ -233,14 +253,28 @@ internal sealed partial class Layer : Visual
 
     /// <summary>Finds what scrolls the <see cref="Anchor"/>, also when it is in another layer that stands at something.</summary>
     /// <param name="visual">Gets where to go on. It begins with <see langword="null"/>.</param>
+    /// <param name="factor">Gets how much of the way this layer goes with it: 1, or 0 where the edge of the window holds it.</param>
     /// <returns>The next one from inside to outside, or <see langword="null"/>.</returns>
-    internal Scroller? NextScroller(ref Visual? visual)
+    internal Scroller? NextScroller(ref Visual? visual, ref SizeF64 factor)
     {
-        visual ??= this;
+        if (visual is null)
+        {
+            (visual, factor) = (this, new SizeF64(1, 1));
+        }
+
         while (true)
         {
             // The platform has put a window of its own to where the anchor will be.
-            visual = visual is Layer layer ? layer.View is null ? layer.GetAnchorBelow() : null : visual.PlaceParent;
+            if (visual is Layer layer)
+            {
+                factor = new SizeF64(factor.Width * layer._following.Width, factor.Height * layer._following.Height);
+                visual = layer.View is null ? layer.GetAnchorBelow() : null;
+            }
+            else
+            {
+                visual = visual.PlaceParent;
+            }
+
             if (visual?.ScrolledBy is { } scroller)
             {
                 return scroller;
@@ -251,6 +285,21 @@ internal sealed partial class Layer : Visual
                 return null;
             }
         }
+    }
+
+    /// <summary>Gets how far the layer is seen from its place in the layout, because its anchor is still on its way.</summary>
+    internal SizeF64 GetSeenShift(MotionClock clock)
+    {
+        var shift = default(SizeF64);
+        Visual? visual = null;
+        var factor = default(SizeF64);
+        while (NextScroller(ref visual, ref factor) is { } scroller)
+        {
+            var (seen, target) = (scroller.GetSeenShift(clock, isElastic: false), scroller.PeekShift());
+            shift = new SizeF64(shift.Width + ((seen.Width - target.Width) * factor.Width), shift.Height + ((seen.Height - target.Height) * factor.Height));
+        }
+
+        return shift;
     }
 
     /// <summary>Gets the content of the <see cref="Anchor"/> when it is not in a layer above this one. So layers that stand at each other are no circle.</summary>

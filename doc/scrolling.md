@@ -32,6 +32,7 @@ A scroll belongs to the window thread. So it follows the fingers and the wheel w
 - **A visual that uses the wheel itself** returns `true` for `IsScrollTarget`, and sets `IsHandled` in `OnPointerScrolled`. What it does not handle scrolls what is around it, but then only when the app has time.
 - **A popup goes with its control**, and closes when the control is scrolled away. One with a window of its own is at the new place at once, without the way.
 - **Less motion:** without a spring and without gliding on.
+- **While it is disabled**, or behind a modal window, it does not scroll. When it is only disabled, what is around it scrolls.
 - **It has the keyboard itself** only when nothing in it can have it, such as for a long text.
 
 ## Its look
