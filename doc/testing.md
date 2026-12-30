@@ -98,6 +98,8 @@ app.Advance(TimeSpan.FromSeconds(2));                     // timers and frames i
 Assert.AreEqual("Saved", app.Find(Role.Text).Name);
 ```
 
+**A `LiveState<T>`** that was written twice shows its second value with the next frame, so move the clock by one: `app.Advance(TimeSpan.FromMilliseconds(17))`.
+
 **Motion** goes on in `Advance` too. `app.FinishMotion()` moves the clock until everything is at its place. It fails after 10 seconds of the clock, because something that repeats softly never ends:
 
 ```csharp

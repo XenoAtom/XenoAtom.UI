@@ -57,6 +57,9 @@ internal sealed class GalleryLook
 
     public State<bool> IsRightToLeft { get; }
 
+    /// <summary>Gets how much more room larger texts need. They can also be those of the system. Smaller ones leave the room as it is: the pictures of the themes need it.</summary>
+    public double TextScale => Math.Max(1, _application.Theme.TextScale);
+
     /// <summary>Gives everything that is chosen to the app and to the window.</summary>
     public void Apply()
     {

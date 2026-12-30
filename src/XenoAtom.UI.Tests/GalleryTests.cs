@@ -124,9 +124,9 @@ public sealed class GalleryTests
 
         app.Find(Role.ToggleButton, "Aubade").Click();
         Assert.AreEqual(Theme.Aubade, GetTheme());
-        app.Find(Role.ToggleButton, "Touch").Click();
-        app.Find(Role.ToggleButton, "90").Click();
-        app.Find(Role.ToggleButton, "150").Click();
+        app.Find(Role.RadioButton, "Touch").Click();
+        app.Find(Role.RadioButton, "90").Click();
+        app.Find(Role.RadioButton, "150").Click();
         Assert.AreEqual(Theme.Aubade with { Density = Density.Touch, Tempo = 90, TextScale = 1.5 }, GetTheme());
 
         Theme GetTheme() => app.Application.Scope.Theme;
@@ -136,15 +136,15 @@ public sealed class GalleryTests
     public void TheSkin_TheDirectionAndTheMotion_Change()
     {
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions()));
-        app.Find(Role.ToggleButton, "Draft").Click();
+        app.Find(Role.RadioButton, "Draft").Click();
         Assert.IsTrue(IsDraft());
-        app.Find(Role.ToggleButton, "Less").Click();
+        app.Find(Role.RadioButton, "Less").Click();
         Assert.IsTrue(app.Application.HasReducedMotion);
-        app.Find(Role.ToggleButton, "Right to left").Click();
+        app.Find(Role.RadioButton, "Right to left").Click();
         Assert.IsTrue(app.Window.IsRightToLeft);
-        app.Find(Role.ToggleButton, "Timbre").Click();
-        app.Find(Role.ToggleButton, "System").Click();
-        app.Find(Role.ToggleButton, "Left to right").Click();
+        app.Find(Role.RadioButton, "Timbre").Click();
+        app.Find(Role.RadioButton, "System").Click();
+        app.Find(Role.RadioButton, "Left to right").Click();
         Assert.IsFalse(app.Window.IsRightToLeft || app.Application.HasReducedMotion || IsDraft());
 
         bool IsDraft() => app.Application.Scope.GetOwnParts().Any(static part => part is DraftSkin);
@@ -270,7 +270,7 @@ public sealed class GalleryTests
     {
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Skin = SkinChoice.Draft }));
         var skin = GetSkin();
-        app.Find(Role.ToggleButton, "Touch").Click();
+        app.Find(Role.RadioButton, "Touch").Click();
         Assert.AreSame(skin, GetSkin());
 
         DraftSkin GetSkin() => app.Application.Scope.GetOwnParts().OfType<DraftSkin>().Single();
