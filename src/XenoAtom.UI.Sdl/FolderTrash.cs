@@ -38,9 +38,10 @@ internal sealed partial class FolderTrash
 
     /// <summary>Moves a file or a folder. A link goes itself, and not what it shows to.</summary>
     /// <param name="path">The full path.</param>
+    /// <returns>Where it is in the trash.</returns>
     /// <exception cref="IOException">It cannot be moved.</exception>
     /// <exception cref="UnauthorizedAccessException">The user may not move it.</exception>
-    public void Move(string path)
+    public string Move(string path)
     {
         if (Path.GetDirectoryName(path) is not { } parent)
         {
@@ -60,9 +61,9 @@ internal sealed partial class FolderTrash
             throw new IOException($"{path} is in the trash already.");
         }
 
-        if (TryMove(path, Home, path))
+        if (TryMove(path, Home, path) is { } place)
         {
-            return;
+            return place;
         }
 
         if (FindDisk(folder) is not { } disk || FindTrash(disk) is not { } trash)
@@ -76,9 +77,30 @@ internal sealed partial class FolderTrash
         }
 
         // The disk can have another place later, so the text has the way from its top folder.
-        if (!TryMove(path, trash, Path.GetRelativePath(disk, path)))
+        return TryMove(path, trash, Path.GetRelativePath(disk, path)) ?? throw new IOException($"The disk with {path} has no trash.");
+    }
+
+    /// <summary>Moves something from a trash to where it was, and takes away its text there.</summary>
+    /// <param name="place">The path that <see cref="Move"/> has given back.</param>
+    /// <param name="path">Where it was.</param>
+    /// <exception cref="IOException">It is not in the trash any more, or something is there.</exception>
+    public static void Restore(string place, string path)
+    {
+        if (Rename(place, path) is not 0 and var error)
         {
-            throw new IOException($"The disk with {path} has no trash.");
+            throw new IOException($"{Path.GetFileName(path)} cannot come back from the trash: {Marshal.GetPInvokeErrorMessage(error)}");
+        }
+
+        // The file is back, so a text that stays does no harm: a desktop shows nothing for it.
+        if (Path.GetDirectoryName(Path.GetDirectoryName(place)) is { } trash)
+        {
+            try
+            {
+                File.Delete(Path.Combine(trash, "info", Path.GetFileName(place) + ".trashinfo"));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 
@@ -139,8 +161,8 @@ internal sealed partial class FolderTrash
     }
 
     /// <summary>Moves a file into a trash.</summary>
-    /// <returns><see langword="false"/> when the trash is on another disk. Then nothing has changed.</returns>
-    private static bool TryMove(string path, string trash, string origin)
+    /// <returns>Where it is, or <see langword="null"/> when the trash is on another disk. Then nothing has changed.</returns>
+    private static string? TryMove(string path, string trash, string origin)
     {
         var (files, texts) = (Path.Combine(trash, "files"), Path.Combine(trash, "info"));
         CreateFolder(files);
@@ -160,7 +182,7 @@ internal sealed partial class FolderTrash
             var error = Rename(path, file);
             if (error == 0)
             {
-                return true;
+                return file;
             }
 
             File.Delete(text);
@@ -170,7 +192,7 @@ internal sealed partial class FolderTrash
                 continue;
             }
 
-            return error == OtherDisk ? false : throw new IOException($"{path} cannot be moved into the trash: {Marshal.GetPInvokeErrorMessage(error)}");
+            return error == OtherDisk ? null : throw new IOException($"{path} cannot be moved into the trash: {Marshal.GetPInvokeErrorMessage(error)}");
         }
     }
 

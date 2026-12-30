@@ -14,8 +14,9 @@ internal static partial class MacTrash
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
 
     /// <summary>Moves a file or a folder.</summary>
+    /// <returns>Where it is in the trash.</returns>
     /// <exception cref="IOException">macOS does not move it, for example because its disk has no trash.</exception>
-    public static void Move(string path)
+    public static string? Move(string path)
     {
         var pool = objc_autoreleasePoolPush();
         try
@@ -30,10 +31,13 @@ internal static partial class MacTrash
 
             // Cocoa writes the error only when it has one.
             nint error = 0;
-            if (Send(manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, 0, ref error) == 0)
+            nint place = 0;
+            if (Send(manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, ref place, ref error) == 0)
             {
                 throw new IOException(GetMessage(error) ?? $"macOS does not move {path} into the trash.");
             }
+
+            return place == 0 ? null : GetText(Send(place, sel_registerName("path"), 0));
         }
         finally
         {
@@ -41,8 +45,26 @@ internal static partial class MacTrash
         }
     }
 
-    private static string? GetMessage(nint error)
-        => error == 0 ? null : Marshal.PtrToStringUTF8(Send(Send(error, sel_registerName("localizedDescription"), 0), sel_registerName("UTF8String"), 0));
+    /// <summary>Moves something from the trash to where it was.</summary>
+    /// <param name="place">The path in the trash.</param>
+    /// <param name="path">Where it was.</param>
+    /// <exception cref="IOException">Something is there, or macOS does not allow it.</exception>
+    public static void Restore(string place, string path)
+    {
+        // RENAME_EXCL: it fails when there is something.
+        const uint KeepsWhatIsThere = 4;
+        if (renamex_np(place, path, KeepsWhatIsThere) != 0)
+        {
+            throw new IOException($"{Path.GetFileName(path)} cannot come back from the trash: {Marshal.GetLastPInvokeErrorMessage()}");
+        }
+    }
+
+    private static string? GetMessage(nint error) => error == 0 ? null : GetText(Send(error, sel_registerName("localizedDescription"), 0));
+
+    private static string? GetText(nint text) => text == 0 ? null : Marshal.PtrToStringUTF8(Send(text, sel_registerName("UTF8String"), 0));
+
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int renamex_np(string from, string to, uint flags);
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint objc_getClass(string name);
@@ -65,5 +87,5 @@ internal static partial class MacTrash
 
     // It answers with a BOOL, which is one byte.
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial byte Send(nint target, nint selector, nint url, nint result, ref nint error);
+    private static partial byte Send(nint target, nint selector, nint url, ref nint result, ref nint error);
 }

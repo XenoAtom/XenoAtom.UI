@@ -11,6 +11,7 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
+using XenoAtom.UI.Mcp.Agents;
 
 namespace XenoAtom.UI.Testing;
 
@@ -41,7 +42,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private static readonly TimeSpan s_longestMotion = TimeSpan.FromSeconds(10);
 
     private readonly int _threadId = Environment.CurrentManagedThreadId;
-    private readonly TestClock _clock = new();
+    private readonly TestClock _clock;
     private readonly TestPlatform _platform;
     private readonly TestThreads _threads;
     private readonly ITestRunner _runner;
@@ -62,6 +63,15 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private ThreadAllocations _allocated;
     private int _countDepth;
     private bool _isCounting;
+
+    private static readonly (PhysicalKey Key, KeyModifiers Modifier)[] s_modifierKeys =
+    [
+        (PhysicalKey.ControlLeft, KeyModifiers.Control), (PhysicalKey.AltLeft, KeyModifiers.Alt), (PhysicalKey.ShiftLeft, KeyModifiers.Shift), (PhysicalKey.SystemLeft, KeyModifiers.System),
+    ];
+
+    private (NodeRef Window, PointF64 Place)? _pointer;
+    private PointerButtons _heldButtons;
+    private KeyModifiers _heldKeys;
 
     /// <summary>Starts an application, and draws its first frame.</summary>
     /// <param name="create">Creates the window.</param>
@@ -87,6 +97,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     {
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(options);
+        _clock = new TestClock { Start = options.Start };
         _platform = new TestPlatform(options, _clock);
         System = new TestSystem(this, _platform);
         var outer = SynchronizationContext.Current;
@@ -95,7 +106,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         Func<Window> createWindow = () => window = create();
         _threads = options.Threads;
         _runner = _threads == TestThreads.Two ? new TwoThreadRunner(_platform, info, createWindow) : new OneThreadRunner(_platform, info, createWindow);
-        _clock.TimerIsDue = _runner.Wake;
+        _clock.TimerSet = due =>
+        {
+            if (due == TimeSpan.Zero)
+            {
+                // Nobody would look after it.
+                _runner.Wake();
+            }
+        };
         _turn = _runner.Turn;
         Window = window!;
         try
@@ -365,7 +383,56 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <summary>Moves the pointer. It works while one window is open, as all methods here that have a place.</summary>
     /// <param name="position">The place in the window.</param>
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
-    public void MovePointer(PointF64 position) => Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = position });
+    public void MovePointer(PointF64 position) => ((ITestDriver)this).MovePointer(OnlyWindow.GetTarget(), position);
+
+    /// <summary>Presses the left button of the pointer where it is, and holds it. Moves are a drag then, until <see cref="PointerUp()"/>.</summary>
+    /// <exception cref="TestFailedException">Nothing has moved the pointer to a window yet.</exception>
+    public void PointerDown() => PointerDown(PointerButton.Left);
+
+    /// <summary>Presses a button of the pointer where it is, and holds it.</summary>
+    /// <param name="button">The button.</param>
+    /// <exception cref="TestFailedException">Nothing has moved the pointer to a window yet.</exception>
+    public void PointerDown(PointerButton button)
+    {
+        var (window, place) = _pointer ?? throw new TestFailedException("Move the pointer to a window first.");
+        _heldButtons |= AgentTurn.GetFlag(button);
+        SendPointer(window, InputEventKind.PointerPressed, place, button);
+    }
+
+    /// <summary>Lets the left button go where the pointer is.</summary>
+    /// <exception cref="TestFailedException">The button is not down.</exception>
+    public void PointerUp() => PointerUp(PointerButton.Left);
+
+    /// <summary>Lets a button go where the pointer is.</summary>
+    /// <param name="button">The button.</param>
+    /// <exception cref="TestFailedException">The button is not down.</exception>
+    public void PointerUp(PointerButton button)
+    {
+        var flag = AgentTurn.GetFlag(button);
+        if ((_heldButtons & flag) == 0 || _pointer is not var (window, place))
+        {
+            throw new TestFailedException($"The {button} button is not down.");
+        }
+
+        _heldButtons &= ~flag;
+        SendPointer(window, InputEventKind.PointerReleased, place, button);
+    }
+
+    /// <summary>Holds modifier keys down from now on, for clicks, drags and other keys, and lets go of those that it does not name.</summary>
+    /// <param name="modifiers">The keys. <see cref="KeyModifiers.None"/> lets all go.</param>
+    /// <exception cref="TestFailedException">No window can get a key.</exception>
+    public void HoldKeys(KeyModifiers modifiers)
+    {
+        foreach (var (key, modifier) in s_modifierKeys)
+        {
+            if (((_heldKeys ^ modifiers) & modifier) != 0)
+            {
+                var isDown = (modifiers & modifier) != 0;
+                _heldKeys ^= modifier;
+                Send(new InputEvent { Kind = isDown ? InputEventKind.KeyDown : InputEventKind.KeyUp, PhysicalKey = key, Modifiers = _heldKeys });
+            }
+        }
+    }
 
     /// <summary>Moves the pointer out of the window.</summary>
     /// <exception cref="TestFailedException">There is no window, or more than one.</exception>
@@ -382,6 +449,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">There is no window, or none of several is active.</exception>
     public void PressKey(Key key, KeyModifiers modifiers)
     {
+        modifiers |= _heldKeys;
         Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
 
         // The key can have closed the window. Then it goes up in another one, or nowhere.
@@ -742,7 +810,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return isDone;
     }
 
-    void ITestDriver.MovePointer(NodeRef window, PointF64 place) => SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.None);
+    bool ITestDriver.IsPointerDown => _heldButtons != 0;
+
+    void ITestDriver.MovePointer(NodeRef window, PointF64 place) => SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None);
+
+    void ITestDriver.MovePointerToText(NodeRef target, int index)
+    {
+        (NodeRef Window, PointF64? Place) found = default;
+        RunAsApplication(() => found = Inspector.GetVisual(target) is { Window: { } window } visual ? (Inspector.GetNode(window), InspectedApp.FindCaretPlace(visual, index)) : default);
+        SendPointer(found.Window, InputEventKind.PointerMoved, found.Place ?? throw new TestFailedException($"[{target}] shows no text that can be selected."), PointerButton.None);
+    }
 
     void ITestDriver.Click(NodeRef window, PointF64 place, PointerButton button, int count)
     {
@@ -750,7 +827,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         for (var i = 0; i < count; i++)
         {
             SendPointer(window, InputEventKind.PointerPressed, place, button, held);
-            SendPointer(window, InputEventKind.PointerReleased, place, button, PointerButtons.None);
+            SendPointer(window, InputEventKind.PointerReleased, place, button);
         }
     }
 
@@ -759,20 +836,20 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         SendPointer(window, InputEventKind.PointerPressed, start, PointerButton.Left, PointerButtons.Left);
 
         // A person does not jump, and what starts a drag waits for a small way.
-        for (var i = 1; i <= InputRequest.DragSteps; i++)
+        for (var i = 1; i <= AgentTurn.UnseenSteps; i++)
         {
-            var place = new PointF64(start.X + (end.X - start.X) * i / InputRequest.DragSteps, start.Y + (end.Y - start.Y) * i / InputRequest.DragSteps);
+            var place = new PointF64(start.X + (end.X - start.X) * i / AgentTurn.UnseenSteps, start.Y + (end.Y - start.Y) * i / AgentTurn.UnseenSteps);
             SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.Left);
         }
 
-        SendPointer(window, InputEventKind.PointerReleased, end, PointerButton.Left, PointerButtons.None);
+        SendPointer(window, InputEventKind.PointerReleased, end, PointerButton.Left);
     }
 
     PointF64 ITestDriver.GetPlace(NodeRef window, NodeRef other, PointF64 place)
         => new(FindPlatformWindow(other).Left - FindPlatformWindow(window).Left + place.X, place.Y);
 
     void ITestDriver.Wheel(NodeRef window, PointF64 place, double x, double y)
-        => Send(window, new InputEvent { Kind = InputEventKind.PointerScrolled, Position = place, Scroll = new ScrollDelta(x, y) { Source = ScrollSource.Wheel } });
+        => Send(window, new InputEvent { Kind = InputEventKind.PointerScrolled, Position = place, HeldButtons = _heldButtons, Modifiers = _heldKeys, Scroll = new ScrollDelta(x, y) { Source = ScrollSource.Wheel } });
 
     void ITestDriver.Resize(NodeRef window, SizeF64 size)
     {
@@ -860,8 +937,18 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return new TestOptions { Scale = scale };
     }
 
-    private void SendPointer(NodeRef window, InputEventKind kind, PointF64 place, PointerButton button, PointerButtons held)
-        => Send(window, new InputEvent { Kind = kind, Position = place, Button = button, HeldButtons = held });
+    private void SendPointer(NodeRef window, InputEventKind kind, PointF64 place, PointerButton button, PointerButtons held = PointerButtons.None)
+    {
+        if (_heldButtons != 0 && _pointer is var (holder, _) && holder != window)
+        {
+            // The system gives a drag to the window in which it has begun.
+            place = ((ITestDriver)this).GetPlace(holder, window, place);
+            window = holder;
+        }
+
+        _pointer = (window, place);
+        Send(window, new InputEvent { Kind = kind, Position = place, Button = button, HeldButtons = held | _heldButtons, Modifiers = _heldKeys });
+    }
 
     /// <summary>Gives an event to a window. When the event before it has closed the window, nothing gets it.</summary>
     internal void Send(NodeRef window, in InputEvent input)

@@ -11,6 +11,7 @@ namespace XenoAtom.UI.Testing;
 public sealed class TestTrash : IPlatformTrash
 {
     private readonly List<FileGrant> _files = [];
+    private readonly List<FileGrant> _restored = [];
 
     internal TestTrash()
     {
@@ -21,6 +22,35 @@ public sealed class TestTrash : IPlatformTrash
 
     /// <summary>Gets or sets why the system does not take a file, or <see langword="null"/> when it does. By default it takes each one.</summary>
     public Func<FileGrant, Exception?> Answer { get; set; } = static _ => null;
+
+    /// <summary>Gets or sets whether it tells where a file is, as macOS and Linux do. Windows does not.</summary>
+    public bool TellsPlaces { get; set; } = true;
+
+    /// <summary>Gets what the app has brought back, the oldest one first.</summary>
+    public IReadOnlyList<FileGrant> Restored => _restored;
+
+    /// <inheritdoc/>
+    public ValueTask RestoreAsync(TrashResult moved, CancellationToken cancellationToken = default)
+    {
+        if (!moved.IsMoved || moved.File is null)
+        {
+            throw new ArgumentException("This is not in the trash.", nameof(moved));
+        }
+
+        if (moved.Place is null)
+        {
+            throw new NotSupportedException("This system does not tell where a file is in its trash.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_files.Remove(moved.File))
+        {
+            return ValueTask.FromException(new IOException($"{moved.File.Name} is not in the trash any more."));
+        }
+
+        _restored.Add(moved.File);
+        return default;
+    }
 
     /// <inheritdoc/>
     public ValueTask<ImmutableArray<TrashResult>> MoveAsync(FileList files, CancellationToken cancellationToken = default)
@@ -35,7 +65,7 @@ public sealed class TestTrash : IPlatformTrash
                 _files.Add(file);
             }
 
-            results.Add(new TrashResult(file, error));
+            results.Add(new TrashResult(file, error) { Place = error is null && TellsPlaces ? $"/trash/{_files.Count}/{file.Name}" : null });
         }
 
         return new ValueTask<ImmutableArray<TrashResult>>(results.MoveToImmutable());

@@ -59,6 +59,13 @@ internal sealed class InspectorBench : IDisposable
 
     public bool HasRow(string start) => App.FindAll(Role.TreeItem).Any(row => row.Name?.StartsWith(start, StringComparison.Ordinal) == true);
 
+    /// <summary>Waits until the picture has what the app shows now.</summary>
+    public void WaitForPicture(WatchedApp app)
+    {
+        var scene = app.Do(static test => test.Window.SceneNumber);
+        WaitUntil(() => Session.Picture?.Info.Scene >= scene);
+    }
+
     /// <summary>Selects a node, and waits for its details.</summary>
     public void Select(string start)
     {
@@ -80,6 +87,14 @@ internal sealed class InspectorBench : IDisposable
         }
 
         App.FinishMotion();
+    }
+
+    /// <summary>Reads something of the session in the context of the app.</summary>
+    public T Read<T>(Func<InspectorSession, T> read)
+    {
+        T value = default!;
+        App.Run(() => value = read(Session));
+        return value;
     }
 
     /// <summary>Lets real time pass, in which nothing should happen.</summary>

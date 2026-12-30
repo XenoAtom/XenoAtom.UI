@@ -82,6 +82,9 @@ public sealed record TestOptions
         }
     } = CultureInfo.InvariantCulture;
 
+    /// <summary>Gets the date and the time at which the test begins, for an app that shows what is from today. By default 2026-01-01, 00:00. The time zone is UTC.</summary>
+    public DateTimeOffset Start { get; init; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     /// <summary>Gets what the user has chosen for all applications, before this one starts. <see cref="TestApplication.System"/> changes it later.</summary>
     public SystemSettings SystemSettings { get; init; }
 

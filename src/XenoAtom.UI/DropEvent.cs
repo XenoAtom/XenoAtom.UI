@@ -32,6 +32,9 @@ public sealed class DropEvent
     /// <summary>Gets whether it comes from another application, or from the system.</summary>
     public bool IsFromOutside { get; private set; }
 
+    /// <summary>Gets whether somebody pastes with the keyboard or a menu. Then the user has chosen the <see cref="Effect"/> with Cut or Copy, and there is no pointer.</summary>
+    public bool IsPaste { get; private set; }
+
     /// <summary>
     /// Gets or sets what a drop here does. At first this is what the user wants with the keys, otherwise a move in the application, and a copy from outside. Set
     /// <see cref="DropEffect.None"/> to take nothing: then the target around this one is asked. What is not <see cref="Allowed"/> becomes <see cref="DropEffect.None"/>. After the drop the
@@ -77,7 +80,7 @@ public sealed class DropEvent
     /// <param name="style">Which keys choose the effect.</param>
     internal void Begin(Visual target, PointF64 position, KeyModifiers modifiers, DropEffect allowed, bool isFromOutside, KeyboardStyle style)
     {
-        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsByKeys) = (target, position, modifiers, allowed, isFromOutside, null, false);
+        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsPaste) = (target, position, modifiers, allowed, isFromOutside, null, false);
         var (copies, moves) = style == KeyboardStyle.Mac
             ? ((modifiers & KeyModifiers.Alt) != 0, (modifiers & KeyModifiers.System) != 0)
             : ((modifiers & KeyModifiers.Control) != 0, (modifiers & KeyModifiers.Shift) != 0);
@@ -106,12 +109,9 @@ public sealed class DropEvent
         // The place is the middle of the target, for a handler that asks for one.
         var origin = target.GetPositionInWindow();
         var size = target.Bind.Size.Peek();
-        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsByKeys) = (target, new PointF64(origin.X + size.Width / 2, origin.Y + size.Height / 2), KeyModifiers.None, effect == DropEffect.Move ? allowed : allowed & ~DropEffect.Move, isFromOutside, null, true);
+        (Target, _position, Modifiers, Allowed, IsFromOutside, Mark, IsPaste) = (target, new PointF64(origin.X + size.Width / 2, origin.Y + size.Height / 2), KeyModifiers.None, effect == DropEffect.Move ? allowed : allowed & ~DropEffect.Move, isFromOutside, null, true);
         Effect = effect;
     }
-
-    /// <summary>Gets whether it is a paste, so that a list puts it after its current row and not at the place of the pointer.</summary>
-    internal bool IsByKeys { get; private set; }
 
     /// <summary>The rows of a list go to another place in it. This is a move also when the source allows none to others.</summary>
     internal void SetMove() => _effect = DropEffect.Move;

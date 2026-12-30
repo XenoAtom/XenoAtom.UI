@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Tools.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Tools.txt;Round.txt;Round.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\XenoAtom.UI.Mcp\build\XenoAtom.UI.Mcp.targets" Link="XenoAtom.UI.Mcp.targets" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

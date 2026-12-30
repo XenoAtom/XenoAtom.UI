@@ -1,0 +1,181 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace Files.Model;
+
+/// <summary>What one work has done, so that somebody can take it back.</summary>
+/// <param name="name">What the user reads, such as "Move 3 items".</param>
+/// <param name="steps">The steps, the first one first.</param>
+internal sealed class UndoEntry(string name, List<UndoStep> steps)
+{
+    /// <summary>Gets what the user reads.</summary>
+    public string Name => name;
+
+    /// <summary>Gets what is not taken back yet.</summary>
+    public IReadOnlyList<UndoStep> Steps => steps;
+
+    /// <summary>Gets the end of the work, for one that can be taken back while it still runs.</summary>
+    public Task Ended { get; init; } = Task.CompletedTask;
+
+    /// <summary>Gets whether nobody can ever take it back.</summary>
+    public bool IsImpossible => steps.Exists(static step => step is UndoStep.Impossible or UndoStep.Trashed { File.Place: null });
+
+    /// <summary>Takes all of it back, or nothing when something is not as the work has left it.</summary>
+    /// <exception cref="FileException">Something has changed, or a step has failed. The steps that are done are not in <see cref="Steps"/> any more.</exception>
+    public void Run(WorkRun run)
+    {
+        run.Report(double.NaN, null);
+        if (Check(run) is { } problem)
+        {
+            throw new FileException($"{problem} Nothing was undone.");
+        }
+
+        while (steps.Count > 0)
+        {
+            run.CancellationToken.ThrowIfCancellationRequested();
+            Undo(run, steps[^1]);
+            steps.RemoveAt(steps.Count - 1);
+        }
+
+        run.ThrowProblems();
+    }
+
+    /// <summary>Plays all steps back without doing anything, and compares each with the disk.</summary>
+    /// <returns>What is wrong, or <see langword="null"/>.</returns>
+    private string? Check(WorkRun run)
+    {
+        var source = run.Source;
+
+        // What the steps before have changed by then.
+        var played = new Dictionary<string, EntryStamp?>(StringComparer.Ordinal);
+        for (var i = steps.Count - 1; i >= 0; i--)
+        {
+            run.CancellationToken.ThrowIfCancellationRequested();
+            switch (steps[i])
+            {
+                case UndoStep.Impossible impossible:
+                    return impossible.Reason;
+                case UndoStep.Trashed trashed:
+                    if (trashed.File.Place is not { } place)
+                    {
+                        return $"The trash of this system does not tell where {Path.GetFileName(trashed.Path)} is. You find it there.";
+                    }
+
+                    if (!IsInTrash(place, trashed.Stamp))
+                    {
+                        return $"{Path.GetFileName(trashed.Path)} is not in the trash any more, or has changed there.";
+                    }
+
+                    if (CheckPlace(trashed.Path) is { } taken)
+                    {
+                        return taken;
+                    }
+
+                    played[trashed.Path] = trashed.Stamp;
+                    break;
+                case UndoStep.Renamed renamed:
+                    if (Look(renamed.To) is not { } now || !now.IsSame(renamed.Stamp))
+                    {
+                        return GetChanged(renamed.To);
+                    }
+
+                    // For the disk, the old name can be the same as the new one.
+                    var isSameName = Look(renamed.From) is { } same && same.Number.IsSameFile(now.Number);
+                    if (!isSameName && CheckPlace(renamed.From) is { } wrong)
+                    {
+                        return wrong;
+                    }
+
+                    played[renamed.To] = null;
+                    played[renamed.From] = now;
+                    break;
+                case UndoStep.Created created:
+                    if (!created.Tree.IsSame(source, run.CancellationToken))
+                    {
+                        return GetChanged(created.Tree.Path);
+                    }
+
+                    played[created.Tree.Path] = null;
+                    break;
+                case UndoStep.MovedAcross moved:
+                    if (!moved.Tree.IsSame(source, run.CancellationToken))
+                    {
+                        return GetChanged(moved.Tree.Path);
+                    }
+
+                    if (CheckPlace(moved.From) is { } other)
+                    {
+                        return other;
+                    }
+
+                    played[moved.Tree.Path] = null;
+                    played[moved.From] = moved.Tree.Parts[0].Stamp;
+                    break;
+                case UndoStep.RemovedFolder removed:
+                    if (CheckPlace(removed.Path) is { } full)
+                    {
+                        return full;
+                    }
+
+                    played[removed.Path] = new EntryStamp(default, FileKind.Folder, 0, default);
+                    break;
+            }
+        }
+
+        return null;
+
+        EntryStamp? Look(string path) => played.TryGetValue(path, out var stamp) ? stamp : source.Look(path);
+
+        // Nothing may be at the old place, and the folder around it has to be there.
+        string? CheckPlace(string path)
+            => Look(path) is not null ? $"There is another {Path.GetFileName(path)} at the old place."
+                : Path.GetDirectoryName(path) is { } folder && Look(folder) is { Kind: FileKind.Folder or FileKind.Link } ? null
+                : $"The folder with {Path.GetFileName(path)} is not there any more.";
+
+        bool IsInTrash(string place, EntryStamp stamp)
+        {
+            try
+            {
+                return source.Look(place) is { } now && now.IsSame(stamp);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // macOS lets some apps not look into the trash. Then only the step itself says whether it works.
+                return true;
+            }
+        }
+    }
+
+    private static string GetChanged(string path) => $"{Path.GetFileName(path)} is not as it was left.";
+
+    private static void Undo(WorkRun run, UndoStep step)
+    {
+        var source = run.Source;
+        switch (step)
+        {
+            case UndoStep.Trashed trashed:
+                source.Restore(trashed.File, trashed.Path);
+                run.Placed.Add(trashed.Path);
+                break;
+            case UndoStep.Renamed renamed:
+                FileSteps.Move(run, renamed.To, renamed.From, renamed.Stamp);
+                run.Placed.Add(renamed.From);
+                break;
+            case UndoStep.Created created:
+                // It is a copy, or an empty folder. The trash has it all the same, for somebody who wants it after all.
+                RunPart(run, new FileRemoval([created.Tree.Path]).Run);
+                break;
+            case UndoStep.MovedAcross moved:
+                RunPart(run, new FileTransfer(moved.Tree.Path, moved.From).Run);
+                run.Placed.Add(moved.From);
+                break;
+            case UndoStep.RemovedFolder removed:
+                source.CreateFolder(removed.Path, isPrivate: false);
+                break;
+        }
+    }
+
+    /// <summary>Does something that has steps of its own. Nobody takes back an undo.</summary>
+    private static void RunPart(WorkRun run, Action<WorkRun> work) => work(new WorkRun(run.Source, run.Questions, run.Report, run.CancellationToken));
+}

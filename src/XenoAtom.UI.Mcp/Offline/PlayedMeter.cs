@@ -4,13 +4,13 @@
 
 using XenoAtom.UI.Hosting;
 
-namespace XenoAtom.UI.Testing;
+namespace XenoAtom.UI.Mcp.Offline;
 
 /// <summary>
 /// Draws the frames of a window as a system without a GPU does, so that a test can count the pixels. Nobody sees them. It uses one thread, because the numbers of the caches
 /// are then the same on each computer.
 /// </summary>
-internal sealed class TestMeter(TestMeter.Shared shared, TestMeter.LastFrameGetter getLastFrame) : IFrameMeter
+internal sealed class PlayedMeter(PlayedMeter.Shared shared, PlayedMeter.LastFrameGetter getLastFrame) : IFrameMeter
 {
     private RedrawHistory _history = new();
     private WritableBitmap? _pixels;

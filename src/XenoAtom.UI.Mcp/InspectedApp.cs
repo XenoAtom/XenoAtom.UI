@@ -11,11 +11,12 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp.Agents;
 
 namespace XenoAtom.UI.Mcp;
 
 /// <summary>Answers one reader. Only what needs the UI thread runs there: waiting, comparing and making a PNG do not.</summary>
-internal sealed partial class InspectedApp(Application application, McpEndpointOptions options, string instance) : IInspectedApp
+internal sealed partial class InspectedApp(Application application, McpEndpointOptions options, string instance, Agent agent) : IInspectedApp
 {
     // A message has at most 64 KiB.
     private const int MaxPageBytes = 52 * 1024;
@@ -29,6 +30,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     // One goes with its last page. This limit is for a reader that never asks for it, and for many calls at once.
     private const int MaxSnapshots = 16;
     private const int MaxChanges = 40;
+    private const int MaxMessageLength = 500;
     private const int MaxStyles = 20;
     private const int MaxCommands = 100;
     private const int MaxCommandBytes = 16 * 1024;
@@ -36,13 +38,11 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     private const int AllNodes = 1_000_000;
     private const int WholeText = 1_000_000;
 
-    private static readonly TimeSpan s_frameTime = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan s_quietTime = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_timeBetweenSizes = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan s_maxTimeToRest = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_maxTimeToDraw = TimeSpan.FromSeconds(20);
 
-    private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_input = [];
     private static readonly ConditionalWeakTable<Application, SemaphoreSlim> s_look = [];
 
     // Pictures need the most memory. The same reader gets one after the other.
@@ -377,115 +377,6 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         }
     }
 
-    public Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default)
-    {
-        if (!EnumNames.TryParse<SemanticActions>(request.Action, out var action))
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no action \"{request.Action}\". The actions are {string.Join(", ", Enum.GetNames<SemanticActions>().Skip(1))}.");
-        }
-
-        return ChangeAsync(
-            inspector =>
-            {
-                var target = Resolve(inspector, request.Node);
-                var isSecret = SnapshotBuilder.IsSecret(inspector.GetVisual(target)!);
-                return (Perform(inspector, target, action, request.Value), isSecret);
-            },
-            afterChange: null,
-            cancellationToken);
-    }
-
-    public async Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
-    {
-        // An application has one pointer and one keyboard, so the input of two calls never mixes, also when they come from two readers.
-        var turn = s_input.GetValue(application, static _ => new SemaphoreSlim(1));
-        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            List<ProgramInput> events = [];
-            Window? window = null;
-            return await ChangeAsync(
-                inspector =>
-                {
-                    (window, events) = CreateInput(inspector, request);
-                    return (true, window.FocusedVisual is { } focused && SnapshotBuilder.IsSecret(focused));
-                },
-                () => SendAsync(window!, events, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            turn.Release();
-        }
-    }
-
-    /// <summary>Sends events, and lets a button or a key go when the reader has gone or the window thread does not answer in between.</summary>
-    /// <returns>Whether the window was there.</returns>
-    private async Task<bool> SendAsync(Window window, List<ProgramInput> events, CancellationToken cancellationToken)
-    {
-        ProgramInput? release = null;
-        try
-        {
-            for (var i = 0; i < events.Count; i++)
-            {
-                // What moves goes at the rate of a display, as with a person. The clock of the application says when it was.
-                var kind = events[i].Input?.Kind;
-                if (i > 0 && kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
-                {
-                    await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
-                }
-                else if (i > 0 && kind == InputEventKind.PointerPressed && events[i - 1].Input?.Kind == InputEventKind.PointerReleased)
-                {
-                    // A person is slower than the app, so the second click goes to what the first one has opened.
-                    await FinishTurnAsync(window, cancellationToken).ConfigureAwait(false);
-                }
-
-                release = kind switch
-                {
-                    InputEventKind.PointerPressed => new InputEvent { Kind = InputEventKind.PointerCanceled },
-                    InputEventKind.KeyDown => events[i].Input!.Value with { Kind = InputEventKind.KeyUp },
-                    _ => release,
-                };
-                var sending = SendAsync(events[i]);
-                if (kind is InputEventKind.PointerReleased or InputEventKind.KeyUp)
-                {
-                    // It is on its way, also when nobody waits for it any more.
-                    release = null;
-                }
-
-                if (!await sending.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false))
-                {
-                    // The first event has found no window, or one of them has closed it, which is fine.
-                    release = null;
-                    return i > 0;
-                }
-            }
-        }
-        finally
-        {
-            if (release is { } last)
-            {
-                try
-                {
-                    _ = SendAsync(last);
-                }
-                catch (Exception exception) when (exception is InvalidOperationException)
-                {
-                    // The application has ended. What went wrong before counts.
-                }
-            }
-        }
-
-        // The turn of this call also handles the input.
-        return await CallAsync(static _ => true, cancellationToken).ConfigureAwait(false);
-
-        Task<bool> SendAsync(in ProgramInput input)
-        {
-            var time = ApplicationInfo.GetTime(application.TimeProvider);
-            return input.Input is { } device ? application.SendInput(window, device with { Time = time }) : application.SendText(window, input.Text with { Time = time });
-        }
-    }
-
     public async Task<WaitResult> WaitAsync(WaitQuery query, CancellationToken cancellationToken = default)
     {
         if (query.Seconds is not (> 0 and <= WaitQuery.MaxSeconds))
@@ -736,7 +627,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
     public Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default)
     {
-        return ChangeAsync(Change, afterChange: null, cancellationToken);
+        return ShowAsync($"set {request.Property}", request.Node, () => ChangeAsync(Change, afterChange: null, cancellationToken), cancellationToken);
 
         (bool IsDone, bool IsSecret) Change(AppInspector inspector)
         {
@@ -759,6 +650,19 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     private static bool Perform(AppInspector inspector, NodeRef target, SemanticActions action, string? value)
     {
         var visual = inspector.GetVisual(target)!;
+        VerifyAction(visual, target, action, value);
+        try
+        {
+            return inspector.Perform(target, action, value, ActionOrigin.Agent);
+        }
+        catch (Exception exception)
+        {
+            throw SnapshotBuilder.IsSecret(visual) ? CreateFailed(exception, message: null) : CreateFailed(inspector, exception);
+        }
+    }
+
+    private static void VerifyAction(Visual visual, NodeRef target, SemanticActions action, string? value)
+    {
         var actions = SnapshotBuilder.Describe(visual).Actions;
         if (!Enum.IsDefined(action) || action == SemanticActions.None || (actions & action) == 0)
         {
@@ -768,15 +672,6 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         if ((action is SemanticActions.SetValue or SemanticActions.GoToItem) != (value is not null))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, "A value belongs to fill, and to no other action.");
-        }
-
-        try
-        {
-            return inspector.Perform(target, action, value, ActionOrigin.Agent);
-        }
-        catch (Exception exception)
-        {
-            throw SnapshotBuilder.IsSecret(visual) ? CreateFailed(exception, message: null) : CreateFailed(inspector, exception);
         }
     }
 
@@ -789,125 +684,6 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
         var windows = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual }).Windows;
         return windows.Length == 1 ? (Window)inspector.GetVisual(windows[0].Target)! : throw CreateNoWindow(windows);
-    }
-
-    private static (Window Window, List<ProgramInput> Events) CreateInput(AppInspector inspector, InputRequest request)
-    {
-        if (request.Count is < 1 or > InputRequest.MaxCount)
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, $"The count is from 1 to {InputRequest.MaxCount}.");
-        }
-
-        var window = FindWindow(inspector, request.Node);
-        var modifiers = Parse(request.Modifiers, KeyModifiers.None);
-        var events = new List<ProgramInput>();
-        if (request.Kind == InputKind.Text)
-        {
-            var text = VerifyText(request.Text);
-            FocusFirst(inspector, window, request.Node);
-            if (window.IsBlocked || window.FocusedVisual is not { IsEffectivelyEnabled: true } focused || focused.GetTextInput() is null)
-            {
-                throw new JsonRpcException(InspectedAppErrors.Refused, "No node that takes text has the keyboard. Give the node of a field.");
-            }
-
-            var characters = StringInfo.GetTextElementEnumerator(text);
-            while (characters.MoveNext())
-            {
-                var character = characters.GetTextElement();
-                var commit = new TextInputEvent { Kind = TextInputEventKind.Commit, Text = character, Caret = character.Length };
-                var (letter, shift) = TypedKey.Find(character);
-                if (letter == Key.None)
-                {
-                    events.Add(commit);
-                    continue;
-                }
-
-                events.Add(new InputEvent { Kind = InputEventKind.KeyDown, Key = letter, Modifiers = shift });
-                events.Add(commit);
-                events.Add(new InputEvent { Kind = InputEventKind.KeyUp, Key = letter, Modifiers = shift });
-            }
-
-            return (window, events);
-        }
-
-        if (request.Kind == InputKind.Key)
-        {
-            var key = Parse<Key>(request.Key ?? throw new JsonRpcException(InspectedAppErrors.Refused, "The key is missing."), default);
-            FocusFirst(inspector, window, request.Node);
-            for (var i = 0; i < request.Count; i++)
-            {
-                events.Add(new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
-                events.Add(new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
-            }
-
-            return (window, events);
-        }
-
-        if (request.Kind is not (InputKind.Hover or InputKind.Click or InputKind.Wheel or InputKind.Drag))
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no kind {request.Kind} of input.");
-        }
-
-        var start = GetPlace(inspector, window, request);
-        var move = new InputEvent { Kind = InputEventKind.PointerMoved, Position = start, Modifiers = modifiers };
-
-        // A pointer that is there already does not move before a click.
-        if (request.Kind == InputKind.Hover || window.PointerPosition != start)
-        {
-            events.Add(move);
-        }
-
-        switch (request.Kind)
-        {
-            case InputKind.Click:
-                var button = Parse(request.Button, PointerButton.Left);
-                var held = button switch
-                {
-                    PointerButton.Left => PointerButtons.Left,
-                    PointerButton.Middle => PointerButtons.Middle,
-                    PointerButton.Right => PointerButtons.Right,
-                    PointerButton.Back => PointerButtons.Back,
-                    PointerButton.Forward => PointerButtons.Forward,
-                    _ => throw new JsonRpcException(InspectedAppErrors.Refused, "A click needs a button."),
-                };
-                for (var i = 0; i < request.Count; i++)
-                {
-                    events.Add(move with { Kind = InputEventKind.PointerPressed, Button = button, HeldButtons = held });
-                    events.Add(move with { Kind = InputEventKind.PointerReleased, Button = button });
-                }
-
-                break;
-            case InputKind.Wheel:
-                VerifyNumber(request.DeltaX);
-                VerifyNumber(request.DeltaY);
-                for (var i = 0; i < request.Count; i++)
-                {
-                    events.Add(move with { Kind = InputEventKind.PointerScrolled, Scroll = new ScrollDelta(request.DeltaX, request.DeltaY) { Source = ScrollSource.Wheel } });
-                }
-
-                break;
-            case InputKind.Drag:
-                if (request is not { ToX: { } toX, ToY: { } toY })
-                {
-                    throw new JsonRpcException(InspectedAppErrors.Refused, "A drag needs the place where it ends.");
-                }
-
-                VerifyNumber(toX);
-                VerifyNumber(toY);
-                events.Add(move with { Kind = InputEventKind.PointerPressed, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
-
-                // A person does not jump, and what starts a drag waits for a small way.
-                for (var i = 1; i <= InputRequest.DragSteps; i++)
-                {
-                    var place = new PointF64(start.X + ((toX - start.X) * i / InputRequest.DragSteps), start.Y + ((toY - start.Y) * i / InputRequest.DragSteps));
-                    events.Add(move with { Position = place, HeldButtons = PointerButtons.Left });
-                }
-
-                events.Add(move with { Kind = InputEventKind.PointerReleased, Position = new PointF64(toX, toY), Button = PointerButton.Left });
-                break;
-        }
-
-        return (window, events);
     }
 
     /// <summary>Gives the keyboard to the node of a key or a text. A window keeps it where it is.</summary>
@@ -943,28 +719,6 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
             : text;
     }
 
-    private static PointF64 GetPlace(AppInspector inspector, Window window, InputRequest request)
-    {
-        var size = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = inspector.GetNode(window), MaxNodes = 1 }).Windows[0].Size;
-        PointF64 place;
-        if (request is { X: { } x, Y: { } y })
-        {
-            place = new PointF64(x, y);
-        }
-        else if (request is { X: null, Y: null, Node: { } node })
-        {
-            place = inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, Target = Resolve(inspector, node), MaxNodes = 1 }).Nodes[0].Bounds.Center;
-        }
-        else
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, "Give a node, or both x and y.");
-        }
-
-        return place.X >= 0 && place.Y >= 0 && place.X < size.Width && place.Y < size.Height
-            ? place
-            : throw new JsonRpcException(InspectedAppErrors.Refused, string.Create(CultureInfo.InvariantCulture, $"The place ({place.X:0.##}, {place.Y:0.##}) is outside of the window, which has {size.Width:0.##} × {size.Height:0.##}. Scroll the node into view first."));
-    }
-
     private static T Parse<T>(string? text, T missing) where T : struct, Enum
     {
         if (string.IsNullOrEmpty(text))
@@ -994,6 +748,11 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 return (inspector, picture, inspector.GetNode(inspector.GetVisual(picture.Target)!.Window!).ToString());
             },
             cancellationToken).ConfigureAwait(false);
+        if (request.HasPointers == true && await CallAsync(inspector => inspector.GetVisual(picture.Target)?.Window, cancellationToken).ConfigureAwait(false) is { } shown)
+        {
+            picture = picture with { Above = await _desk.RecordAsync(shown).WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false) };
+        }
+
         PictureResult result;
         try
         {
@@ -1019,7 +778,8 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
         return result.Status switch
         {
-            PictureStatus.Ready => (result, result.Bitmap!.Encode(new PngEncodeOptions()), window),
+            // Who wants the pointers follows them, and the next picture counts more than a small one.
+            PictureStatus.Ready => (result, result.Bitmap!.Encode(request.HasPointers == true ? new PngEncodeOptions { CompressionLevel = 1 } : new PngEncodeOptions()), window),
             PictureStatus.NotVisible => throw new JsonRpcException(InspectedAppErrors.NotVisible, "Nothing of it can be seen: it is hidden, outside of the window, or cut off by something around it. Take a picture of the window, or look at its bounds."),
             PictureStatus.Gone => throw CreateGone(request.Node ?? "the window"),
             _ => throw new JsonRpcException(InspectedAppErrors.NotReady, "The window has not drawn anything yet. Ask again."),
@@ -1112,7 +872,8 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
             }
 
             var isQuiet = await WaitForRestAsync(turns, s_maxTimeToRest, cancellationToken).ConfigureAwait(false);
-            var (after, hasMessages) = await CallAsync(inspector => (CaptureAll(inspector), MessageLog.Get(application).Total > messages), cancellationToken).ConfigureAwait(false);
+            var (after, message) = await CallAsync(
+                inspector => (CaptureAll(inspector), MessageLog.Get(application) is { } log && log.Total > messages ? log.WriteLast(inspector) : null), cancellationToken).ConfigureAwait(false);
             var changes = Compare(before, after);
             var count = 0;
             for (var size = 0; count < Math.Min(changes.Count, MaxChanges); count++)
@@ -1124,7 +885,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
                 }
             }
 
-            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, IsAboutSecret(), HasMessages: hasMessages);
+            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, IsAboutSecret(), HasMessages: message is not null, Message: Cut(message, MaxMessageLength));
         }
         catch (JsonRpcException exception) when (isDone)
         {
@@ -1544,14 +1305,6 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
     private sealed record Tree(ImmutableArray<UINode> Nodes, string Scene, int Omitted, WindowInfo[] Windows, NodeRef Revealed);
 
     private sealed record Details(VisualDetails Visual, UINode Node, IReadOnlyList<CommandInfo>? Commands, bool IsCutOff, bool HasTextSource);
-
-    /// <summary>An event of the pointer or a key, or otherwise a text.</summary>
-    private readonly record struct ProgramInput(InputEvent? Input, TextInputEvent Text)
-    {
-        public static implicit operator ProgramInput(InputEvent input) => new(input, default);
-
-        public static implicit operator ProgramInput(TextInputEvent text) => new(null, text);
-    }
 
     /// <summary>Counts the turns of the UI thread, but not those that only ask for the number.</summary>
     private sealed class TurnCounter

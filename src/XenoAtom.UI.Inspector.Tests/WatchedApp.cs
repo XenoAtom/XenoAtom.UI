@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Testing;
@@ -16,6 +17,7 @@ internal sealed class WatchedApp : IDisposable
     private readonly Thread _thread;
     private readonly McpEndpointOptions _options;
     private TestApplication _app = null!;
+    private volatile bool _runsClock;
 
     public WatchedApp(string name, Func<Window> create, bool isReadOnly = false)
     {
@@ -27,6 +29,7 @@ internal sealed class WatchedApp : IDisposable
             using (_app = new TestApplication(create))
             {
                 isReady.Set();
+                var last = Stopwatch.GetTimestamp();
                 while (!_work.IsCompleted)
                 {
                     if (_work.TryTake(out var action, 1))
@@ -34,6 +37,13 @@ internal sealed class WatchedApp : IDisposable
                         action();
                     }
 
+                    var now = Stopwatch.GetTimestamp();
+                    if (RunsClock)
+                    {
+                        _app.Advance(Stopwatch.GetElapsedTime(last, now));
+                    }
+
+                    last = now;
                     _app.Turn();
                 }
             }
@@ -43,6 +53,9 @@ internal sealed class WatchedApp : IDisposable
     }
 
     public RunningApp Info { get; }
+
+    /// <summary>Gets or sets whether its clock goes with the real time, as that of an app does that somebody uses.</summary>
+    public bool RunsClock { get => _runsClock; set => _runsClock = value; }
 
     /// <summary>Does something on the thread of the app.</summary>
     public T Do<T>(Func<TestApplication, T> action)

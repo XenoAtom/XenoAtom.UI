@@ -18,6 +18,7 @@ public sealed class FileServiceTests
         Assert.AreSame(Icons.Image, FileIcons.Get("holiday.JPG"));
         Assert.AreSame(Icons.Code, FileIcons.Get("/src.old/Program.cs"));
         Assert.AreSame(Icons.Archive, FileIcons.Get("a.tar.gz"));
+        Assert.AreSame(Icons.Display, FileIcons.Get("talk.pptx"));
         foreach (var name in new[] { "", ".", "README", "a.", "folder.zip/file", "a.unknown", "a." + new string('x', 300), ".gitignore" })
         {
             Assert.AreSame(Icons.File, FileIcons.Get(name), name);
@@ -40,6 +41,26 @@ public sealed class FileServiceTests
         Assert.AreEqual("", link.Fragment + link.Query);
         Assert.AreEqual(path, new Uri(link.AbsoluteUri).LocalPath);
         Assert.IsNull(new Token().GetLink());
+    }
+
+    [TestMethod]
+    public void WhatIsInTheTrash_ComesBack()
+    {
+        using var app = TestApplication.Show(new TextBlock("x"));
+        var trash = app.Application.Trash!;
+        IReadOnlyList<TrashResult> results = [];
+        app.Run(async () => results = await trash.MoveAsync(new FileList(["/x/a", "/x/b"])));
+        Task? again = null;
+        app.Run(async () =>
+        {
+            await trash.RestoreAsync(results[0]);
+            again = trash.RestoreAsync(results[0]).AsTask();
+        });
+        Assert.AreEqual("b", app.System.Trash.Files.Single().Name);
+        Assert.AreEqual("a", app.System.Trash.Restored.Single().Name);
+        Assert.IsInstanceOfType<IOException>(again!.Exception!.InnerException);
+        Assert.ThrowsExactly<NotSupportedException>(() => trash.RestoreAsync(results[1] with { Place = null }));
+        Assert.ThrowsExactly<ArgumentException>(() => trash.RestoreAsync(default));
     }
 
     [TestMethod]

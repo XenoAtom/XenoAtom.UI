@@ -58,10 +58,11 @@ public sealed class MessageTests
         scope.App.Run(() => _password.Set("hunter2"));
         _act = static () => throw new InvalidOperationException("Login failed for ada:HUNTER2.", new IOException("hunter2 is refused"));
         Click(scope);
-        var action = scope.CallWithError("ui_act", """{ "node": "#act", "action": "press" }""");
+        var action = scope.CallWithError("ui_act", """{ "node": "#act", "action": "press", "way": "direct" }""");
+        var click = scope.Call("ui_act", """{ "node": "#act", "action": "press" }""");
         scope.App.Run(() => scope.App.Application.Warn("hunter2 loops"));
         var text = scope.Call("ui_messages", "{}");
-        foreach (var answer in new[] { text, action })
+        foreach (var answer in new[] { text, action, click })
         {
             Assert.DoesNotContain("hunter2", answer, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("InvalidOperationException", answer);
@@ -86,7 +87,7 @@ public sealed class MessageTests
         {
             _act = () => throw new InvalidOperationException(new string('.', length) + "hunter2");
             Click(scope);
-            Assert.DoesNotContain("hun", scope.CallWithError("ui_act", """{ "node": "#act", "action": "press" }"""));
+            Assert.DoesNotContain("hun", scope.CallWithError("ui_act", """{ "node": "#act", "action": "press", "way": "direct" }"""));
         }
 
         Assert.DoesNotContain("hun", scope.Call("ui_messages", "{}"));
