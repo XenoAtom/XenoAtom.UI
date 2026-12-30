@@ -42,6 +42,7 @@ internal static class ChartPages
                     chart,
                     Knob.Choice("Legend", chart.Bind.Legend),
                     Knob.Switch("IsFilled", chart.Series[0].Bind.IsFilled),
+                    Knob.Switch("ShowsTable", chart.Bind.ShowsTable),
                     Knob.Choice("VisibleRange", chart.Bind.VisibleRange, ("All", null), ("Last hour", ChartRange.Last(TimeSpan.FromHours(1))), ("Last ten minutes", ChartRange.Last(TimeSpan.FromMinutes(10)))),
                     Knob.Choice("Minimum", chart.ValueAxis.Bind.Minimum, ("Automatic", double.NaN), ("-100", -100))) { FillsWidth = true };
             },
@@ -65,6 +66,7 @@ internal static class ChartPages
                 ("+, -", "Closer, and further away"),
                 ("Shift+Left, Shift+Right", "Earlier, and later"),
                 ("0", "All points"),
+                ("T", "The values as a table"),
             ],
             Sample = ("LineChartSample.cs", LineChartSample.Create),
             Doc = Doc,
