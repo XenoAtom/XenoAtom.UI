@@ -281,7 +281,9 @@ internal sealed partial class ItemRows : Visual
             _ = GetHeights(width);
             if (_heights.Width != width)
             {
+                // The rows were chosen with the heights of the other width. These can be known from before, and then none of them is new.
                 (_heights, _others) = (_others, _heights);
+                _hasOtherHeights = true;
             }
 
             foreach (var row in _rows)
