@@ -77,6 +77,23 @@ public readonly ref struct DrawContext
         }
     }
 
+    /// <summary>
+    /// Draws a surface of the design system: a key, a well, a plate. The theme knows its lights, shades and lines, so a control looks right in each theme, also with a high
+    /// contrast.
+    /// </summary>
+    /// <param name="rect">The rectangle. What stands above the plate has shades a little outside of it.</param>
+    /// <param name="radius">The radius of the corners, or 0.</param>
+    /// <param name="color">The color of the surface.</param>
+    /// <param name="relief">Its edges.</param>
+    public void Surface(RectF64 rect, double radius, ThemeColor color, Relief relief)
+    {
+        Span<Shadow> layers = stackalloc Shadow[Theme.MaxReliefLayers];
+        layers = layers[..Theme.GetRelief(relief, layers)];
+        DrawLayers(rect, radius, layers, isInner: false);
+        Fill(rect, radius, color);
+        DrawLayers(rect, radius, layers, isInner: true);
+    }
+
     /// <summary>Draws a line along the edge of a rectangle, inside of it.</summary>
     /// <param name="rect">The rectangle.</param>
     /// <param name="radius">The radius of the corners, or 0.</param>
@@ -89,6 +106,16 @@ public readonly ref struct DrawContext
             var center = new RoundedRectF64(Move(rect).Deflate(width / 2), Math.Max(0, radius - (width / 2)));
             Recorder.StrokeRoundedRect(center, new Stroke(width), GetColor(color));
         }
+    }
+
+    /// <summary>Draws the ring around something that has the keyboard. It lies outside, with a space between.</summary>
+    /// <param name="rect">The rectangle of what has the keyboard.</param>
+    /// <param name="radius">The radius of its corners, or 0.</param>
+    public void FocusRing(RectF64 rect, double radius)
+    {
+        const double Gap = 1.5;
+        const double Width = 2;
+        Outline(rect.Inflate(Gap + Width), radius + Gap + Width, Width, ThemeColor.Accent);
     }
 
     /// <summary>Draws a shadow or a glow of a rectangle.</summary>
@@ -182,7 +209,7 @@ public readonly ref struct DrawContext
             throw new ArgumentException($"This context draws {_visual}, and not {control}.", nameof(control));
         }
 
-        foreach (var child in control.Children)
+        foreach (var child in control.PlacedChildren)
         {
             Draw(child, ink);
         }
@@ -262,6 +289,32 @@ public readonly ref struct DrawContext
     {
         ArgumentNullException.ThrowIfNull(get);
         return _visual.Scope!.GetStyle(get);
+    }
+
+    private void DrawLayers(RectF64 rect, double radius, ReadOnlySpan<Shadow> layers, bool isInner)
+    {
+        foreach (ref readonly var layer in layers)
+        {
+            if (layer.IsInner != isInner)
+            {
+                continue;
+            }
+
+            if (layer.Blur > 0 || (!isInner && layer.Spread == 0))
+            {
+                Shadow(rect, radius, layer);
+            }
+            else if (layer.Spread > 0)
+            {
+                // A line is sharper and costs less than a shadow without blur.
+                var room = isInner ? 0 : layer.Spread;
+                Outline(rect.Inflate(room), radius > 0 ? radius + room : 0, layer.Spread, layer.Color);
+            }
+            else
+            {
+                TopLight(rect, radius, layer.Color);
+            }
+        }
     }
 
     /// <summary>Gets where a text goes in the <see cref="Recorder"/>, with its first line on a whole pixel.</summary>

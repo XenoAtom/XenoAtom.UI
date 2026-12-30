@@ -93,6 +93,9 @@ public sealed partial class Window : Visual
     /// <summary>Gets everything that moves in the window.</summary>
     internal WindowMotions Motions { get; }
 
+    /// <summary>Gets the <see cref="Scene.Look"/> for the next scene.</summary>
+    internal (long Version, TimeSpan Duration) Look { get; private set; }
+
     /// <summary>Gets the pictures that can be used again.</summary>
     internal SegmentPool Segments { get; } = new();
 
@@ -206,6 +209,15 @@ public sealed partial class Window : Visual
         }
 
         InvalidateScene();
+    }
+
+    /// <summary>The theme or the skin is another one, here or in a part of the window. The look from before fades.</summary>
+    internal void FadeLook()
+    {
+        if (Scope is { } scope)
+        {
+            Look = (Look.Version + 1, Motion.Sixteenth.GetDuration(scope.Theme.Tempo));
+        }
     }
 
     internal void InvalidateGroups() => _groups?.Invalidate();
@@ -333,6 +345,7 @@ public sealed partial class Window : Visual
         (_isSceneInvalid, _isOverlayInvalid) = (false, false);
         var scene = view.Scenes.Back;
         scene.Reset(Group.Background, view.Metrics, view.MetricsVersion, isNew ? ++SceneNumber : SceneNumber);
+        scene.Look = Look;
         Motions.BeginScene(Motions.Main, view.MetricsVersion);
         AddTo(scene);
         Motions.EndScene(scene);

@@ -58,6 +58,9 @@ public abstract partial class TextField
                 new MenuItem(commands.SelectAll));
 
         field._menu = menu;
+
+        // Who opens it from code need not give the keyboard to the field, and its caret is seen from now on.
+        field._view.InvalidateArrange();
         menu.Closed += (_, _) => field.OnMenuClosed();
         if (field is { Editor.IsSecret: true, Parent: { } parent })
         {

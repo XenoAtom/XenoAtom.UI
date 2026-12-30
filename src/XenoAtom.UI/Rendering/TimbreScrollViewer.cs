@@ -33,5 +33,5 @@ public class TimbreScrollViewer : ControlRenderer<ScrollViewer>
     public override void Render(ScrollViewer control, DrawContext context) => context.Content(control, context.Ink);
 
     /// <inheritdoc/>
-    public override void RenderFocus(ScrollViewer control, DrawContext context) => context.Outline(context.Bounds, context.Theme.Sizes.ControlRadius, 2, ThemeColor.Accent);
+    protected override void DrawFocus(ScrollViewer control, DrawContext context) => context.Outline(context.Bounds, context.Theme.Sizes.ControlRadius, 2, ThemeColor.Accent);
 }

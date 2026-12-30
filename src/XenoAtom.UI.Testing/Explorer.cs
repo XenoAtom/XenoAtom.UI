@@ -247,7 +247,7 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
         var key = s_keys[action.What % s_keys.Length];
         var modifiers = s_modifiers[action.Value % s_modifiers.Length];
         steps.Add($"press {(modifiers == KeyModifiers.None ? "" : $"{modifiers} and ")}{key}");
-        var (before, picture) = (window.FocusedVisual, key == Key.Tab ? Draw(window) : null);
+        var (before, picture, isMoving) = (window.FocusedVisual, key == Key.Tab ? Draw(window) : null, app.Platform.IsMoving(window));
         Send(window, new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
         var focused = key == Key.Tab && window.FocusedVisual is { } visual && visual != before ? visual : null;
         Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
@@ -261,6 +261,15 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
             // It can have to scroll there first, or a popup still fades in around it or fades out over it.
             steps[^1] += ", and wait 1000 ms";
             app.Advance(TimeSpan.FromSeconds(1));
+            if (isMoving && focused.IsFocused && IsSeen(focused) && !HasChanged(window, picture, focused, before))
+            {
+                // It can have had the keyboard a moment ago, and its mark was still there in the picture. So look at it without the keyboard.
+                app.Run(() => window.SetFocus(null));
+                app.Advance(TimeSpan.FromSeconds(1));
+                (picture, before) = (Draw(window), null);
+                app.Run(() => window.SetFocus(focused));
+                app.Advance(TimeSpan.FromSeconds(1));
+            }
         }
 
         if (focused.IsFocused && (!IsSeen(focused) || !HasChanged(window, picture, focused, before)))
@@ -388,9 +397,9 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
     private bool HasChanged(Window window, Bitmap? before, Visual visual, Visual? last)
     {
         var bounds = SnapshotBuilder.GetVisibleBounds(visual).Inflate(PictureRequest.DefaultPadding);
-        if (before is null || !window.Bounds.Contains(SnapshotBuilder.GetVisibleBounds(visual)) || Draw(window) is not { } after || after.Size != before.Size)
+        if (before is null || !window.Bounds.Contains(SnapshotBuilder.GetVisibleBounds(visual)) || SnapshotBuilder.FindOver(visual, SnapshotBuilder.GetVisibleBounds(visual)) is not null || Draw(window) is not { } after || after.Size != before.Size)
         {
-            // It is in a popup with a window of its own.
+            // It is in a popup with a window of its own, or a screen reader has gone behind an open menu.
             return true;
         }
 

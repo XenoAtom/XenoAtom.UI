@@ -76,6 +76,10 @@ public sealed partial class MenuItem : Control
     /// <summary>Gets whether what the command turns on and off is on, or <see langword="null"/> when it turns nothing on.</summary>
     public bool? IsChecked => Command?.IsChecked;
 
+    /// <summary>Gets or sets whether the item does something that cannot be undone, such as deleting a file. Its text has the color of a fault.</summary>
+    [Bindable]
+    public partial bool IsDanger { get; set; }
+
     /// <summary>Gets the visual with <see cref="Text"/>. A renderer gives it its place and draws it.</summary>
     public Visual Label => _label;
 

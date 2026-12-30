@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Testing;
 
@@ -14,6 +15,9 @@ public sealed record StateSheetOptions
 
     /// <summary>Gets the densities of each theme. By default all.</summary>
     public ImmutableArray<Density> Densities { get => field.IsDefault ? [Density.Compact, Density.Regular, Density.Touch] : field; init; }
+
+    /// <summary>Gets the skins, one below the other, each with all themes. By default only the one of Timbre.</summary>
+    public ImmutableArray<Skin> Skins { get => field.IsDefault ? [Skin.Default] : field; init; }
 
     /// <summary>Gets the states, one beside the other. By default those of <see cref="ControlState"/> that the control can have.</summary>
     public ImmutableArray<ControlState> States { get; init; }

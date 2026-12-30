@@ -72,7 +72,7 @@ internal sealed class UITypes
         return method.Name switch
         {
             "OnMeasure" or "OnArrange" or "OnRender" => Same(method.ContainingType, _visual),
-            "Measure" or "Arrange" or "Render" or "RenderFocus" => Same(method.ContainingType, _rendererOfControl),
+            "Measure" or "Arrange" or "Render" or "DrawFocus" => Same(method.ContainingType, _rendererOfControl),
             _ => false,
         };
     }

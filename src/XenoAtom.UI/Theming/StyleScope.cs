@@ -42,9 +42,13 @@ internal sealed class StyleScope
     /// <summary>Gets the sizes of the theme. A run that reads them does not run again for a theme with other colors.</summary>
     public ThemeSizes Sizes => _sizes.Value;
 
-    public void Use(Theme theme) => _theme.Value = theme;
+    /// <summary>Changes the theme.</summary>
+    /// <returns>Whether it is another one than before.</returns>
+    public bool Use(Theme theme) => Change(_theme, theme);
 
-    public void Use(Skin skin) => _skin.Value = skin;
+    /// <summary>Changes the skin.</summary>
+    /// <returns>Whether it is another one than before.</returns>
+    public bool Use(Skin skin) => Change(_skin, skin);
 
     public void Use(ControlRenderer renderer) => UsePart(renderer, static (part, renderer) => part is ControlRenderer other && other.ControlType == ((ControlRenderer)renderer).ControlType);
 
@@ -63,19 +67,36 @@ internal sealed class StyleScope
         {
             foreach (var part in scope._parts.Value)
             {
-                if (part is ControlRenderer renderer && renderer.Accepts(control))
+                if (part is ControlRenderer renderer && renderer.Accepts(control) && !IsAround(renderer, control))
                 {
                     return renderer;
                 }
             }
 
-            if (scope._skin.Value is { } skin)
+            if (scope._skin.Value is { } skin && control.GetRendererOf(skin) is var drawn && !IsAround(drawn, control))
             {
-                return control.GetRendererOf(skin);
+                return drawn;
             }
         }
 
         return control.GetRendererOf(Skin.Default);
+
+        // A renderer that makes a button of others, one of which is a button, does not draw this one too. It would never end.
+        static bool IsAround(ControlRenderer renderer, Control control)
+        {
+            if (renderer.IsComposed && control.IsMadeByRenderer)
+            {
+                for (var visual = control.Parent; visual is not null; visual = visual.Parent)
+                {
+                    if (visual is ControlComposition composition && ReferenceEquals(composition.Renderer, renderer))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>Gets a value from the nearest style that has it.</summary>
@@ -95,6 +116,14 @@ internal sealed class StyleScope
         }
 
         return null;
+    }
+
+    private static bool Change<T>(State<T?> state, T value)
+        where T : class
+    {
+        var old = state.Peek();
+        state.Value = value;
+        return !value.Equals(old);
     }
 
     private Computed<ThemeSizes> CreateSizes() => new(() => Theme.Sizes);

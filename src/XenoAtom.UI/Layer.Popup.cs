@@ -52,7 +52,7 @@ internal sealed partial class Layer
 
     private InsetsF64 GetShadowInsets()
     {
-        if (Shadow.Color.A <= 0)
+        if (Shadow.Color.A <= 0 && !HasFloatShadow)
         {
             return default;
         }
@@ -154,6 +154,7 @@ internal sealed partial class Layer
 
         var (window, scene) = (Window!, view.Scenes.Back);
         scene.Reset(view.Metrics.IsTransparent ? default : window.Group!.Background, view.Metrics, view.MetricsVersion, number);
+        scene.Look = window.Look;
         window.Motions.BeginScene(view.Motions, view.MetricsVersion);
         if (IsEffectivelyVisible)
         {

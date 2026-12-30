@@ -15,6 +15,9 @@ namespace XenoAtom.UI;
 /// </remarks>
 public sealed record Theme
 {
+    /// <summary>The most layers that an edge has.</summary>
+    internal const int MaxReliefLayers = 3;
+
     private Theme(string name, ThemeMode mode, ThemeColors colors)
     {
         Name = name;
@@ -42,8 +45,22 @@ public sealed record Theme
     public Density Density
     {
         get;
-        init => (field, Sizes) = (value, CreateSizes(value, Fonts));
+        init => (field, Sizes) = (value, CreateSizes(value, TextScale, Fonts));
     } = Density.Regular;
+
+    /// <summary>
+    /// Gets the factor for the size of each text, for a user who wants to read larger ones. Controls grow with their text. By default 1; Timbre is made for up to 2.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not from 0.5 to 3.</exception>
+    public double TextScale
+    {
+        get;
+        init
+        {
+            field = value is >= .5 and <= 3 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The scale of the text is from 0.5 to 3.");
+            Sizes = CreateSizes(Density, value, Fonts);
+        }
+    } = 1;
 
     /// <summary>Gets the fonts. By default <see cref="ThemeFonts.Default"/>.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
@@ -53,7 +70,7 @@ public sealed record Theme
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            (field, Sizes) = (value, CreateSizes(Density, value));
+            (field, Sizes) = (value, CreateSizes(Density, TextScale, value));
         }
     } = ThemeFonts.Default;
 
@@ -65,47 +82,14 @@ public sealed record Theme
         init => field = value > 0 && double.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A tempo is a positive number.");
     } = 120;
 
-    /// <summary>Gets the sizes of <see cref="Density"/>, and the texts with the <see cref="Fonts"/>.</summary>
+    /// <summary>Gets the sizes of <see cref="Density"/>, with texts of <see cref="TextScale"/> and the <see cref="Fonts"/>.</summary>
     public ThemeSizes Sizes { get; private init; } = ThemeSizes.Get(Density.Regular);
 
-    /// <summary>Gets the width of the lines around controls. Only a theme with a high contrast has them.</summary>
-    public double Outline => Mode == ThemeMode.HighContrast ? 1 : 0;
-
-    /// <summary>Gets the shade below a key. It is transparent in a theme without light.</summary>
-    public Color KeyShade => Mode switch
-    {
-        ThemeMode.Dark => Drawing.Colors.Black.WithAlpha(.35),
-        ThemeMode.Light => Color.FromOklch(.34, .05, 258, .17),
-        _ => Drawing.Colors.Transparent,
-    };
-
-    /// <summary>Gets the shade below the upper edge of a well, such as a field for text. It is transparent in a theme without light.</summary>
-    public Color WellShade => Mode switch
-    {
-        ThemeMode.Dark => Drawing.Colors.Black.WithAlpha(.55),
-        ThemeMode.Light => Color.FromOklch(.34, .05, 258, .2),
-        _ => Drawing.Colors.Transparent,
-    };
-
-    /// <summary>Gets the light on the plate below a well. It is transparent in a theme without light.</summary>
-    public Color WellLight => Mode switch
-    {
-        ThemeMode.Dark => Color.FromSrgb(0x26, 0x2C, 0x38),
-        ThemeMode.Light => Drawing.Colors.White,
-        _ => Drawing.Colors.Transparent,
-    };
-
-    /// <summary>Gets the shadow of what floats above the plates, such as a menu. It is transparent in a theme without light.</summary>
-    public Shadow FloatShadow => Mode == ThemeMode.HighContrast ? default : new Shadow { Color = FloatColor(.55, .26), Offset = new SizeF64(0, 14), Blur = 38 };
-
-    /// <summary>Gets the smaller shadow close to what floats. It is transparent in a theme without light.</summary>
-    public Shadow FloatContact => Mode == ThemeMode.HighContrast ? default : new Shadow { Color = FloatColor(.4, .16), Offset = new SizeF64(0, 3), Blur = 9 };
-
-    /// <summary>Gets the color of the line around what floats. It is transparent in a theme without light, which has <see cref="Outline"/>.</summary>
-    public Color FloatEdge => Mode == ThemeMode.HighContrast ? Drawing.Colors.Transparent : FloatColor(.45, .2);
-
-    /// <summary>Gets the color over all that is behind a dialog.</summary>
-    public Color Scrim => Mode == ThemeMode.HighContrast ? Drawing.Colors.Black.WithAlpha(.75) : FloatColor(.55, .34);
+    /// <summary>
+    /// Gets the large shadow of what floats above the plates, such as a menu. It lies on what is behind, so it does not belong to <see cref="Relief.Float"/>. In a high
+    /// contrast it is transparent, and takes the same room.
+    /// </summary>
+    public Shadow FloatShadow => (Mode == ThemeMode.HighContrast ? new Shadow { Color = Drawing.Colors.Transparent } : Shade(.55, .26)) with { Offset = new SizeF64(0, 14), Blur = 38 };
 
     private ThemeColors Colors { get; init; }
 
@@ -133,11 +117,115 @@ public sealed record Theme
     public Theme WithAccent(Color accent)
         => Mode == ThemeMode.HighContrast ? this : this with { Colors = ThemeColors.Create(Mode == ThemeMode.Dark, accent, Colors[ColorRole.Signal]) };
 
-    private static ThemeSizes CreateSizes(Density density, ThemeFonts fonts)
+    /// <summary>
+    /// Gets how the edges of a shape look: lights, shades and lines. The inner ones lie on the shape, and the others are behind it.
+    /// </summary>
+    /// <param name="relief">The kind of edge.</param>
+    /// <param name="layers">Gets the layers, those behind first. There are at most <see cref="MaxReliefLayers"/>.</param>
+    /// <returns>The number of layers.</returns>
+    internal int GetRelief(Relief relief, Span<Shadow> layers)
     {
-        var sizes = ThemeSizes.Get(density);
-        return fonts == ThemeFonts.Default ? sizes : sizes with { Fonts = fonts };
+        var count = 0;
+        if (Mode == ThemeMode.HighContrast)
+        {
+            // Lines do what light does in the other themes.
+            Shadow? line = relief switch
+            {
+                Relief.Plate or Relief.Key or Relief.KeyDown or Relief.Well or Relief.Choice or Relief.Float => Line(ColorRole.LineStrong, isInner: true, 1),
+                Relief.Selection => Line(ColorRole.Accent, isInner: true, 1),
+                Relief.Lit => Line(ColorRole.Accent, isInner: false, 2),
+                Relief.Window => Line(ColorRole.LineStrong, isInner: false, 1),
+                _ => null,
+            };
+            if (line is { } only)
+            {
+                layers[count++] = only;
+            }
+
+            return count;
+        }
+
+        switch (relief)
+        {
+            case Relief.Plate:
+                layers[count++] = TopLight(ColorRole.Edge);
+                break;
+            case Relief.Lit:
+                if (Mode == ThemeMode.Dark)
+                {
+                    layers[count++] = Line(ColorRole.GlowAccent, isInner: false, 2) with { Blur = 16 };
+                }
+
+                layers[count++] = Line(ColorRole.Accent, isInner: false, 2);
+                layers[count++] = TopLight(ColorRole.Edge);
+                break;
+            case Relief.Key:
+                layers[count++] = Line(ColorRole.Shade, isInner: false, .5);
+                layers[count++] = Below(Colors[ColorRole.Shade], 1.5);
+                layers[count++] = TopLight(ColorRole.KeyEdge);
+                break;
+            case Relief.MainKey:
+                if (Mode == ThemeMode.Dark)
+                {
+                    layers[count++] = new Shadow { Color = Colors[ColorRole.Accent].WithAlpha(.13), Blur = 14 };
+                }
+
+                layers[count++] = Below(Colors[ColorRole.Shade], 1.5);
+                layers[count++] = TopLight(ColorRole.AccentEdge);
+                break;
+            case Relief.KeyDown:
+                layers[count++] = Below(Shade(.45, .22).Color, 2) with { IsInner = true };
+                break;
+            case Relief.Well:
+                layers[count++] = Below(Colors[ColorRole.Edge], 0);
+                layers[count++] = Below(Shade(.55, .2).Color, 2.5) with { IsInner = true };
+                break;
+            case Relief.Cap:
+                if (Mode == ThemeMode.Dark)
+                {
+                    layers[count++] = Below(Shade(.5, 0).Color, 3);
+                    layers[count++] = TopLight(ColorRole.CapEdge);
+                }
+                else
+                {
+                    layers[count++] = Line(ColorRole.Shade, isInner: false, .5);
+                    layers[count++] = Below(Shade(0, .36).Color, 3);
+                }
+
+                break;
+            case Relief.Float:
+                layers[count++] = Below(Shade(.4, .16).Color, 9) with { Offset = new SizeF64(0, 3) };
+                layers[count++] = Shade(.45, .2) with { Spread = 1 };
+                layers[count++] = TopLight(ColorRole.KeyEdge);
+                break;
+            case Relief.Window:
+                layers[count++] = Shade(.5, .22) with { Offset = new SizeF64(0, 6), Blur = 18 };
+                layers[count++] = Shade(.6, .34) with { Offset = new SizeF64(0, 30), Blur = 80, Spread = -10 };
+                layers[count++] = Shade(.6, .3) with { Spread = 1 };
+                break;
+            case Relief.Live:
+                if (Mode == ThemeMode.Dark)
+                {
+                    layers[count++] = new Shadow { Color = Colors[ColorRole.GlowSignal], Blur = 10 };
+                }
+
+                break;
+        }
+
+        return count;
+
+        Shadow Line(ColorRole role, bool isInner, double width) => new() { Color = Colors[role], Spread = width, IsInner = isInner };
+
+        Shadow TopLight(ColorRole role) => new() { Color = Colors[role], Offset = new SizeF64(0, 1), IsInner = true };
+
+        static Shadow Below(Color color, double blur) => new() { Color = color, Offset = new SizeF64(0, 1), Blur = blur };
     }
 
-    private Color FloatColor(double dark, double light) => Mode == ThemeMode.Dark ? Drawing.Colors.Black.WithAlpha(dark) : Color.FromSrgb(0x27, 0x39, 0x52).WithAlpha(light);
+    private Shadow Shade(double dark, double light) => new() { Color = Colors[ColorRole.Shade].WithAlpha(Mode == ThemeMode.Dark ? dark : light) };
+
+    private static ThemeSizes CreateSizes(Density density, double textScale, ThemeFonts fonts)
+    {
+        var sizes = ThemeSizes.Get(density, textScale);
+        return fonts == ThemeFonts.Default ? sizes : sizes with { Fonts = fonts };
+    }
 }
