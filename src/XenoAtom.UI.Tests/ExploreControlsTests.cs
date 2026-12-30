@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -37,6 +38,8 @@ public sealed class ExploreControlsTests
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
         var log = new TextBlock();
+        var lines = new LogDocument();
+        LogViewTests.AddLines(lines, 30);
         var isOn = new State<bool>(false);
         var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
@@ -99,6 +102,14 @@ public sealed class ExploreControlsTests
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, Width = 80, Height = 100, SelectionMode = SelectionMode.Several }),
+                new HStack(
+                    new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
+                    new Button("Clear the log").Click(lines.Clear),
+                    new LogView(lines) { Name = "Lines", SearchText = "1", Width = 220, Height = 100 }.Wrapping(() => count.Value % 2 == 0 ? TextWrapping.NoWrap : TextWrapping.Wrap).Filter(() =>
+                    {
+                        var rest = count.Value % 3;
+                        return line => line.Number % 3 != rest;
+                    })) { Spacing = 6 },
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,
