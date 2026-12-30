@@ -269,6 +269,8 @@ public partial class Window
             Application!.Loop.RequestFrame();
         }
 
+        WatchState();
+
         // The last step, because a handler of the application can fail.
         if ((old & ~state & WindowState.Active) != 0)
         {
@@ -291,6 +293,7 @@ public partial class Window
     {
         Overlay?.Dispose();
         LastScene?.Reset(default, default, 0, 0);
+        LeaveWatches();
         (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
     }
 
@@ -373,6 +376,7 @@ public partial class Window
         _isAsking = _isHidden = HasToClose = false;
         (_contentSize, _awaitedSize) = (default, null);
         Motions.Leave();
+        LeaveWatches();
 
         // A window that opens again is seen, also when it was minimized.
         _wantedState = Bind.ShownState.Peek() & Choices & ~WindowState.Hidden;

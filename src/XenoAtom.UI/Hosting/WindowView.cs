@@ -65,6 +65,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isDestroyed;
     private Action? _changePulse;
 
+    // The scene from which on the UI thread wants to know that one was seen, or 0. The UI thread writes it.
+    private long _awaitedScene;
+
+    // The first frame that shows it, and the number of the scene in it.
+    private (long Awaited, long FrameId, long Scene) _awaitedFrame;
+
     // When the frame that is due will be seen.
     private TimeSpan? _due;
 
@@ -108,9 +114,6 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     /// <summary>Gets when the frame that is drawn now will be seen.</summary>
     public FrameTiming Timing { get; private set; }
-
-    /// <summary>Gets or sets who wants to know when each frame was seen. The window thread calls it.</summary>
-    public Action<long, FrameTiming>? FrameWasShown { get; set; }
 
     /// <summary>Creates the window. Its first scene makes it visible.</summary>
     public void Create()
@@ -173,6 +176,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         _isTickWanted = true;
         AskForMotion();
     });
+
+    /// <summary>
+    /// Called on the UI thread, which wants to know when somebody has seen a scene with this number or a later one. Call it before <see cref="Publish"/>.
+    /// </summary>
+    public void AwaitScene(long number) => Volatile.Write(ref _awaitedScene, number);
 
     /// <summary>Called on the UI thread, with a scene in the buffers.</summary>
     public void Publish()
@@ -254,7 +262,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void FrameShown(long frameId, in FrameTiming timing)
     {
-        FrameWasShown?.Invoke(frameId, timing);
+        if (_awaitedFrame is { Awaited: not 0 } awaited && frameId >= awaited.FrameId)
+        {
+            TellSeen(awaited.Awaited, awaited.Scene, timing.Time);
+        }
+
         if (window.Frames is { } frames && ReferenceEquals(frames.View, this))
         {
             frames.Shown(frameId, timing.Time);
@@ -355,13 +367,21 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
 
             frames?.BeginPresent(_frameId + 1, time, IsMoving);
+            var awaited = Volatile.Read(ref _awaitedScene);
+            var isAwaited = awaited != 0 && scene.Number >= awaited;
+            var canTellShown = (windows.Features & PlatformFeatures.FrameShown) != 0;
+            if (isAwaited && _awaitedFrame.Awaited != awaited)
+            {
+                _awaitedFrame = (awaited, _frameId + 1, scene.Number);
+            }
+
             var result = Present(platformWindow, new WindowFrame
             {
                 Picture = _frame,
                 Background = scene.Background,
                 Metrics = scene.Metrics,
                 FrameId = ++_frameId,
-                WantsShown = FrameWasShown is not null || (frames is not null && (windows.Features & PlatformFeatures.FrameShown) != 0),
+                WantsShown = canTellShown && (isAwaited || frames is not null),
                 Parts = GetParts(scene),
             });
             frames?.EndFrame(isShown: result == PresentResult.Shown);
@@ -369,6 +389,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
+                if (isAwaited && !canTellShown)
+                {
+                    TellSeen(awaited, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
+                }
+
                 window.Motions.Share(_clock);
             }
             else
@@ -384,6 +409,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         {
             _isDrawing = false;
         }
+    }
+
+    private void TellSeen(long awaited, long scene, TimeSpan time)
+    {
+        _awaitedFrame = default;
+
+        // The UI thread can wait for a newer one meanwhile.
+        Interlocked.CompareExchange(ref _awaitedScene, 0, awaited);
+        ui.Post(new UIMessage(this, UIMessageKind.SceneSeen) { SceneNumber = scene, Time = time });
     }
 
     /// <summary>Gets when the frame that is drawn now will be seen. A change that is drawn at once does not wait for the time of a frame.</summary>

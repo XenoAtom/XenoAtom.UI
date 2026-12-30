@@ -23,6 +23,8 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
 
     public TimeSpan Time { get; init; }
 
+    public long SceneNumber { get; init; }
+
     public Action? Answered { get; init; }
 }
 
@@ -34,5 +36,6 @@ internal enum UIMessageKind
     StateChanged,
     CloseRequested,
     Tick,
+    SceneSeen,
     Answered,
 }

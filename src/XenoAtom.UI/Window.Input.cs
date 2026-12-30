@@ -40,7 +40,17 @@ public partial class Window
         var application = Application!;
         application.Changes?.BeginInput(this, input);
         Frames?.BeginInput(input.Kind, input.Time);
-        Dispatch(view, input);
+        var actedAt = PersonActedAt;
+        PersonActedAt = input.IsFromProgram ? null : input.Time;
+        try
+        {
+            Dispatch(view, input);
+        }
+        finally
+        {
+            PersonActedAt = actedAt;
+        }
+
         Frames?.EndInput();
         application.Changes?.EndInput();
     }
