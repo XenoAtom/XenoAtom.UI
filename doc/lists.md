@@ -88,7 +88,7 @@ Items with the same name of a group come together under a header. The header of 
 - **`GroupHeader`** makes another header than the name and the number of the items. It gets a `ListGroup` that changes, as a row gets its item: read it in functions. A button in a header can be used.
 - **A header is a row, and no item.** The keys go past it, and it cannot be selected. `CurrentIndex`, `IndexOf`, `GoTo` and `ScrollTo` count it. `RowCount` is the number of rows, and `ItemCount` the one of the items.
 - **`GroupHeaderKind`** says what a header looks like. By default it is a band that stays at the top. `Plain` is only the text, which scrolls with its items and is quieter between pictures. `Line` is a line, for a list with no room for names.
-- With `RowHeight` the headers have the same height as the rows, but not in a [`TileView`](#tiles). `GroupHeaderHeight` gives them their own, such as for rows with a picture.
+- With `RowHeight` the headers have the same height as the rows, but not in a [`TileView`](#tiles). `GroupHeaderHeight` gives them their own, such as for rows with a picture. With both the length of the list is known before anybody has seen its end.
 
 ## Items that are not here
 

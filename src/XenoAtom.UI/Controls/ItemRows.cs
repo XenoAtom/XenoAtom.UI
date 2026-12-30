@@ -37,6 +37,9 @@ internal sealed partial class ItemRows : Visual
     // Some rows wait for the next scroll, so that nothing is made then.
     private const int MostSpare = 32;
 
+    // How many headers get their height before anybody has seen them.
+    private const int MostToldHeaders = 1000;
+
     private readonly ItemsView _owner;
 
     // The rows in the order of the items, and those without one, which are hidden.
@@ -55,6 +58,9 @@ internal sealed partial class ItemRows : Visual
     private ThemeSizes? _sizes;
     private int _fixedHeight;
     private int _headerHeight;
+
+    // Whether there can be headers whose height nobody has told the lists of heights.
+    private bool _hasNewHeaders;
     private TileSettings _tiles;
     private RealizeRun? _run;
 
@@ -237,6 +243,7 @@ internal sealed partial class ItemRows : Visual
     {
         _heights.Items.Reset(count, _fixedHeight);
         _others.Items.Reset(count, _fixedHeight);
+        _hasNewHeaders = true;
         (_anchor, _isAnchorAtEnd, _way, _kept, _changes) = (null, false, null, null, -1);
         Viewer.NeededWidth = 0;
     }
@@ -550,6 +557,25 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Gets the height that the app gives a row, in pixels, or 0 when it is as high as its content.</summary>
     private int GetFixedHeight(ItemRow row) => row.IsHeader && _headerHeight > 0 ? _headerHeight : row.IsHeader && _heights.Items.HasSides ? 0 : _fixedHeight;
 
+    /// <summary>When the app says how high all rows and headers are, the list is as long as it says from the start. Otherwise the headers are measured like all others, when somebody sees them.</summary>
+    private void TellHeaders(ItemLayout items)
+    {
+        if (_fixedHeight == 0 || _headerHeight == 0 || _headerHeight == _fixedHeight || items.HasSides)
+        {
+            return;
+        }
+
+        // With very many groups the search for each would take longer than the length is worth.
+        var most = MostToldHeaders;
+        for (var index = 0; index < items.Count && most > 0 && _owner.FindGroup(index) is var (first, end); index = end, most--)
+        {
+            if (!items.IsKnown(first))
+            {
+                items.SetKnown(first, _headerHeight);
+            }
+        }
+    }
+
     private void SetHeight(WidthHeights heights, ItemRow row, in SizeHints hints)
     {
         if (row.Kind == RowKind.Waiting && heights.Items.HasEstimate)
@@ -588,12 +614,20 @@ internal sealed partial class ItemRows : Visual
             _others.Items.Configure(tiles, scale);
             _heights.Items.Reset(Count, fixedHeight);
             _others.Items.Reset(Count, fixedHeight);
+            _hasNewHeaders = true;
             ForgetWidth();
             OnRowsChanged();
         }
 
         // From here on it hears of each change of the items.
         _owner.UpdateItems();
+        if (_hasNewHeaders)
+        {
+            _hasNewHeaders = false;
+            TellHeaders(_heights.Items);
+            TellHeaders(_others.Items);
+        }
+
         var viewer = Viewer;
         var viewport = viewer.Viewport.Height;
         var movesWithEnd = StaysAtEnd && _anchor is not null && _isAnchorAtEnd;
@@ -897,6 +931,7 @@ internal sealed partial class ItemRows : Visual
     {
         _heights.Items.Insert(index, count);
         _others.Items.Insert(index, count);
+        _hasNewHeaders = true;
         MoveRows(new ListChange(ListChangeKind.Insert, index, count, index));
         if (_anchor is var (anchor, top) && index <= anchor)
         {
@@ -924,6 +959,7 @@ internal sealed partial class ItemRows : Visual
         _others.Items.Remove(oldIndex, count);
         _heights.Items.Insert(index, count);
         _others.Items.Insert(index, count);
+        _hasNewHeaders = true;
         MoveRows(new ListChange(ListChangeKind.Move, index, count, oldIndex));
         if (anchor is var (item, top))
         {
@@ -1204,6 +1240,7 @@ internal sealed partial class ItemRows : Visual
             _others.Items.Reset(Count, _fixedHeight > 0 ? _fixedHeight : _heights.Items.HasEstimate ? _heights.Items.Estimate : 0);
             (_others.Width, _others.Widest) = (width, 0);
             _others.Items.SetWidth(width);
+            TellHeaders(_others.Items);
             _others.Items.StartFrom(_heights.Items, CollectionsMarshal.AsSpan(_rows));
         }
 

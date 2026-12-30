@@ -167,6 +167,9 @@ internal sealed class ItemHeights : ItemLayout
     public override void Measured(ItemRow row, int index, int height) => Set(index, height);
 
     /// <inheritdoc/>
+    public override void SetKnown(int index, int height) => Set(index, height);
+
+    /// <inheritdoc/>
     public override void StartFrom(ItemLayout other, ReadOnlySpan<ItemRow> rows)
     {
         foreach (var row in rows)

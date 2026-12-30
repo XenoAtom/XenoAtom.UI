@@ -72,6 +72,44 @@ public sealed class GroupHeaderKindTests
         Assert.AreEqual(80, app.FindAll(Role.Heading).First().Bounds.Height);
     }
 
+    /// <summary>When the app says how high all rows and headers are, nothing is guessed: the scroll bar is right before anybody has seen the last ones, and stays so.</summary>
+    [TestMethod]
+    public void GivenHeights_TellTheWholeLength_FromTheStart()
+    {
+        ListView<string, string> list = null!;
+        var items = new BindableList<string>(Enumerable.Range(0, 60).Select(static i => $"{(char)('a' + (i / 3))}{i}"));
+        using var app = new TestApplication(() =>
+        {
+            list = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { RowHeight = 50, GroupHeaderHeight = 20, VerticalAlignment = VerticalAlignment.Stretch }.GroupBy(static item => item[..1]);
+            return new Window("Test") { Width = 200, Height = 300, Content = list };
+        });
+        app.FinishMotion();
+        var length = GetLength(20, 60);
+        for (var i = 0; i < 8; i++)
+        {
+            app.Run(() => list.ScrollPart.Offset = new PointF64(0, i * 400));
+            app.FinishMotion();
+            Assert.AreEqual(length, GetLength(20, 60), $"After {i * 400}.");
+        }
+
+        app.Run(() =>
+        {
+            items.RemoveRange(3, 3);
+            items.Add("z");
+            items.Insert(0, "a");
+        });
+        app.FinishMotion();
+        Assert.AreEqual(length - (3 * 50) - 20 + 50 + 20 + 50, GetLength(20, 59));
+
+        double GetLength(int headers, int rows)
+        {
+            var extent = 0.0;
+            app.Run(() => extent = list.ScrollPart.Extent.Height);
+            Assert.AreEqual((headers * 20) + (rows * 50), extent, 24, "The list has a small margin.");
+            return extent;
+        }
+    }
+
     [TestMethod]
     [DataRow(ListHeaderKind.Band, true)]
     [DataRow(ListHeaderKind.Plain, false)]
