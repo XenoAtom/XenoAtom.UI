@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Text that a person writes into a field, through the window system and its input method.</summary>
 internal static class TextChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("text-held", AKeyThatIsHeldWrites), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites)];
 
     private static void KeysWrite(CheckOptions options)
     {
@@ -33,6 +33,82 @@ internal static class TextChecks
             run.User.Type(Key.E);
             await Has(run, second, "e");
             CheckRun.AreEqual("ab d", first.Text);
+        });
+    }
+
+    // Somebody goes to a field and writes at once, and the app does something else meanwhile. The window thread hears only later that the field takes text.
+    private static void KeysWriteWhileTheAppIsBusy(CheckOptions options)
+    {
+        var (first, second) = (new TextBox(), new TextBox());
+        var button = new Button("Before");
+        CheckRun.Start(options, () => new Window("Early") { Size = new SizeF64(320, 200), Content = new VStack(button, first, second).Spacing(12).Margin(20) }, async (run, window) =>
+        {
+            await Activate(run, window);
+            button.Focus();
+            await run.Until(() => button.IsFocused);
+            await run.Settle();
+
+            // The script runs on the UI thread, so nothing is answered before it waits.
+            run.User.Type(Key.Tab);
+            Write(run);
+            await Has(run, first, "asd");
+            CheckRun.AreEqual(3, Missed(run, window));
+
+            // The same after a click, from a place that takes no text.
+            button.Focus();
+            await run.Until(() => button.IsFocused);
+            await run.Settle();
+            run.User.Click(second);
+            Write(run);
+            await Has(run, second, "asd");
+            CheckRun.AreEqual(6, Missed(run, window));
+
+            // Now the window system writes the text itself, and nothing comes twice.
+            await run.Settle();
+            run.User.Type(Key.D);
+            await Has(run, second, "asdd");
+            CheckRun.AreEqual(6, Missed(run, window));
+            CheckRun.AreEqual("asd", first.Text);
+            await run.ShowsItsScene(window);
+        });
+
+        static void Write(CheckRun run)
+        {
+            foreach (var key in (Key[])[Key.A, Key.S, Key.D])
+            {
+                run.User.Type(key);
+            }
+
+            Thread.Sleep(300);
+        }
+
+        static int Missed(CheckRun run, Window window) => run.Platform.Get(window).Inputs.Count(static input => input.MissedCharacter.Value != 0);
+    }
+
+    // The key goes down before the window takes text, and repeats long after it. With Wayland SDL repeats it without its text.
+    private static void AKeyThatIsHeldWrites(CheckOptions options)
+    {
+        var (button, box) = (new Button("Before"), new TextBox());
+        CheckRun.Start(options, () => CreateWindow(button, box), async (run, window) =>
+        {
+            await Activate(run, window);
+            button.Focus();
+            await run.Until(() => button.IsFocused);
+            await run.Settle();
+            run.User.Type(Key.Tab);
+            run.User.Hold(Key.A, isDown: true);
+            try
+            {
+                await run.Until(() => box.Text.Length >= 8);
+            }
+            finally
+            {
+                run.User.Hold(Key.A, isDown: false);
+            }
+
+            await run.Settle();
+            var keys = run.Platform.Get(window).Inputs.Count(static input => input is { Kind: InputEventKind.KeyDown, Key: Key.A });
+            CheckRun.AreEqual(new string('a', keys), box.Text);
         });
     }
 
@@ -187,7 +263,7 @@ internal static class TextChecks
         });
     }
 
-    private static Window CreateWindow(TextBox first, TextBox second) => new("Text")
+    private static Window CreateWindow(Visual first, Visual second) => new("Text")
     {
         Size = new SizeF64(320, 160),
         Content = new VStack(first, second).Spacing(12).Margin(20),

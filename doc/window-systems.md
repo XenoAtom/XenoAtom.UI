@@ -125,7 +125,7 @@ On Wayland, the pixels of the CPU go to the compositor in memory that both share
 ### Input
 
 - **Keys** have a meaning and a place. On a French keyboard, the key at the place of `PhysicalKey.Q` is `Key.A`. A character without a name in `Key`, such as `ü`, is `Key.None`.
-- **AltGr** is `KeyModifiers.AltGr`, and not Control and Alt.
+- **AltGr** is `KeyModifiers.AltGr`, and not Control and Alt. On Windows, SDL gives a right Alt, and the layout of the keyboard says whether it is AltGr: some key writes something else with it. This comes from the source of SDL, and nobody has tried it on Windows yet.
 - **Fingers and pens** are pointers with an own `PointerId`. The events of the mouse that SDL makes of them are left out.
 - **Scrolling** has parts of a step, in the direction that the user has chosen in the system. SDL does not tell whether a wheel or fingers scroll, and when the fingers leave.
 - **Text** comes with the parts of a composition. SDL does not know the text around the caret, so `PlatformFeatures.TextAroundCaret` is not set.
