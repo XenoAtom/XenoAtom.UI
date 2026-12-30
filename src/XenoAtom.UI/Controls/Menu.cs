@@ -285,7 +285,8 @@ public sealed partial class Menu : Visual
                 Close();
                 break;
             case >= Key.A and <= Key.Z:
-                Find(focused, (char)('A' + (e.Key - Key.A)));
+                // The small one, because the capital of a key depends on the language.
+                Find(focused, (char)('a' + (e.Key - Key.A)));
                 break;
             case >= Key.D0 and <= Key.D9:
                 Find(focused, (char)('0' + (e.Key - Key.D0)));
@@ -478,7 +479,7 @@ public sealed partial class Menu : Visual
         for (var i = 1; i <= count; i++)
         {
             var item = ItemTree.Get<MenuItem>(_items, (index + i) % count)!;
-            if (CultureInfo.CurrentCulture.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
+            if (UIStrings.Of(item).Language.CompareInfo.IsPrefix(item.Text, [letter], CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
             {
                 ChooseWithKey(item);
                 return;

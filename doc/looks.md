@@ -80,7 +80,7 @@ What the windows of `XenoAtom.UI.Sdl` know:
 | Dark or light | Yes | Yes | Yes |
 | Accent | Yes | Yes, except for "Multicolor" | From the portal of GNOME and KDE |
 | Strong contrasts, less motion | Yes | Yes | Yes |
-| Size of texts | Yes | The system has none | GNOME. On X11 it is a part of the scale of the display |
+| Text size | Yes | The system has none | GNOME. On X11 it is a part of the scale of the display |
 | Time of a double click, rate of the caret | Yes | Yes. The caret only when somebody has changed it | GNOME |
 
 - **What a system does not tell** stays as it is by default. `app.SystemSettings` has what is known. In a test, `app.System` changes it.

@@ -37,6 +37,21 @@ A control of your own reads its words with `UIStrings.Of(this)`. In a function o
 new TextBlock(() => UIStrings.Of(this).TryAgain)
 ```
 
+## The language of the words
+
+`UIStrings.Language` tells in which language the words are, also those that the app writes itself. Texts in capitals follow it, such as the title of a `Group`, and so does the letter that finds an item of a menu. Only few languages need it: the capital of `i` is `İ` in Turkish and Azerbaijani. By default it is the invariant culture, which has the capitals of English and of most other languages.
+
+```csharp
+sealed class TurkishStrings : UIStrings
+{
+    public override CultureInfo Language { get; } = CultureInfo.GetCultureInfo("tr");
+
+    public override string Copy => "Kopyala";
+}
+```
+
+It does not come from the system, because only the app knows what it is written in. An app with English words shows `MOTION` on a computer in Turkey too, and its numbers are still those of the user.
+
 ## Numbers and dates
 
 `ApplicationInfo.Culture` says how numbers, dates and times are written and read. By default it is what the user has chosen for the system. The app makes it the `CultureInfo.CurrentCulture` of the UI thread, so your own `$"{size:N1}"` and a `TextBox.For<double>()` agree.
@@ -46,7 +61,7 @@ var info = new ApplicationInfo { Name = "Counter", Culture = CultureInfo.GetCult
 ```
 
 - **It stays the same while the app runs.** One app has one culture, because the code of .NET knows only one for a thread.
-- **`InvariantGlobalization`** in the project file makes a program smaller, and takes the cultures away: each user then reads `1,234.5`. Without it, a program needs the library ICU on Linux, which desktops have.
+- **`InvariantGlobalization`** in the project file makes a program smaller, and takes the cultures away: each user then reads `1,234.5`, and `CultureInfo.GetCultureInfo("tr")` fails. Without it, a program needs the library ICU on Linux, which desktops have.
 - **A test** has the invariant culture on each computer. `TestOptions.Culture` gives it another one.
 
 ## Direction

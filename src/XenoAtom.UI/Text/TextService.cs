@@ -87,7 +87,19 @@ internal sealed class TextService : IDisposable
 
     /// <summary>Gets whether a layout has been made from a text.</summary>
     public static bool IsSame(ReadOnlySpan<char> text, ReadOnlySpan<char> laidOut, in ThemeText style)
-        => style.IsCapitals ? text.Equals(laidOut, StringComparison.CurrentCultureIgnoreCase) : text.SequenceEqual(laidOut);
+    {
+        if (!style.IsCapitals || text.Length != laidOut.Length)
+        {
+            return text.SequenceEqual(laidOut);
+        }
+
+        using var capitals = new PooledBuffer<char>(text.Length);
+        WriteCapitals(text, capitals.Span, style);
+        return laidOut.SequenceEqual(capitals.Span[..text.Length]);
+    }
+
+    /// <summary>Writes a text in the capitals of its language. The casing of .NET keeps the number of characters.</summary>
+    public static void WriteCapitals(ReadOnlySpan<char> text, Span<char> capitals, in ThemeText style) => text.ToUpper(capitals, style.Language ?? CultureInfo.InvariantCulture);
 
     public void Dispose()
     {
@@ -175,10 +187,9 @@ internal sealed class TextService : IDisposable
                 return;
             }
 
-            // The casing of .NET keeps the number of characters.
             using var capitals = new PooledBuffer<char>(text.Length);
-            var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
-            builder.Append(capitals.Span[..length], style);
+            WriteCapitals(text, capitals.Span, parts.Style);
+            builder.Append(capitals.Span[..text.Length], style);
         }
     }
 
