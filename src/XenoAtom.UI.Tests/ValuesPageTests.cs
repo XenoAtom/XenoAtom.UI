@@ -112,6 +112,32 @@ public sealed class ValuesPageTests
     }
 
     [TestMethod]
+    public void Gain()
+    {
+        var saved = new List<double>();
+        void Save(double value) => saved.Add(value);
+
+        var gain = new State<double>(-6);
+
+        var fader = new Slider(gain)
+        {
+            Name = "Gain",
+            Minimum = -60,
+            Maximum = 12,
+            Step = .5,
+            DefaultValue = 0,
+            Format = static value => $"{value:0.0} dB",
+        };
+        fader.ValueCommitted += (_, _) => Save(gain.Value);
+
+        using var app = TestApplication.Show(fader);
+        app.PressKey(Input.Key.Tab);
+        app.PressKey(Input.Key.Up);
+        app.PressKey(Input.Key.PageUp);
+        CollectionAssert.AreEqual(new[] { -5.5, -.5 }, saved);
+    }
+
+    [TestMethod]
     public void Page_HasThisCode()
     {
         var code = Squeeze(File.ReadAllText(GetPath()));

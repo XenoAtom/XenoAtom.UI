@@ -86,3 +86,29 @@ var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
 - **Keys:** it is one stop for Tab. The arrows at its sides, Home and End choose. At its end, an arrow goes on to what is beside it in a bar of tools.
 - **Room:** each segment is as wide as its text. When the control is stretched, they share the rest.
 - **One that is disabled:** `views.Segments[2].IsEnabled(() => hasDetails.Value)`.
+
+## A number in a range
+
+```csharp
+var gain = new State<double>(-6);
+
+var fader = new Slider(gain)
+{
+    Name = "Gain",
+    Minimum = -60,
+    Maximum = 12,
+    Step = .5,
+    DefaultValue = 0,
+    Format = static value => $"{value:0.0} dB",
+};
+fader.ValueCommitted += (_, _) => Save(gain.Value);
+```
+
+- **Value and event:** `Value` changes while the cap moves. `ValueCommitted` comes once at the end: when the button or the key goes up, or after a value of a screen reader. Do there what takes long.
+- **Pointer:** a press on the track brings the cap. Escape while the hand holds it goes back to the value before. A double click goes to the `DefaultValue`, which has a mark.
+- **A finger** moves the cap. When it goes in the other direction, it scrolls what is around, and the value stays.
+- **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range.
+- **Marks:** `MarkDistance` has a mark for each such step.
+- **Direction:** `IsVertical` has the largest value at the top. From right to left, it is at the left.
+- **Room:** it takes all that there is in its direction. Set `Width` or `Height` for a fixed length.
+- **Text:** `Format` is what a screen reader says for a value.

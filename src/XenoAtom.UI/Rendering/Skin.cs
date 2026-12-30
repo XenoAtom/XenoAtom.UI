@@ -87,6 +87,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => TimbreSegmentedControl.Default;
 
+    /// <summary>Gets what draws a slider.</summary>
+    /// <param name="slider">The slider.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Slider> GetSlider(Slider slider) => TimbreSlider.Default;
+
     /// <summary>Gets what draws a switch.</summary>
     /// <param name="control">The switch.</param>
     /// <returns>The renderer.</returns>

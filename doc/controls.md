@@ -29,7 +29,7 @@ public sealed partial class Steps : Visual
 
     protected override void OnPointerPressed(ref PointerEvent e)
     {
-        Value = (int)(e.Position.X / 16) + 1;
+        Value = (int)(e.GetPosition(this).X / 16) + 1;
         e.IsHandled = true;
     }
 

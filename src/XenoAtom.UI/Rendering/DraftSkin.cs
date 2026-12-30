@@ -31,6 +31,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => DraftSegmentedControl.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Slider> GetSlider(Slider slider) => DraftSlider.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
 
     /// <inheritdoc/>
