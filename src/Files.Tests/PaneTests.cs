@@ -242,6 +242,47 @@ public sealed class PaneTests
         Assert.IsTrue(title.IsVisible);
     }
 
+    /// <summary>In each view, and in the folder on the other side, which becomes the active one.</summary>
+    [TestMethod]
+    [DataRow(FilesView.Tiles)]
+    [DataRow(FilesView.Wall)]
+    [DataRow(FilesView.List)]
+    public void ARectangle_SelectsFiles_AndMovesNone(FilesView view)
+    {
+        using var bench = new FilesBench(new SizeF64(1500, 800));
+        bench.Open("Letters");
+        bench.Show(view);
+        bench.App.PressKey(Key.D, KeyModifiers.Control);
+        bench.WaitForFiles();
+        bench.Open("Code");
+        bench.Show(view);
+        var files = bench.App.FindAll(view == FilesView.List ? Role.Grid : Role.List, static node => node.Name == "Files")[0].Bounds;
+        var first = bench.Row("Garden.txt").Bounds;
+
+        // From below all files to the first ones.
+        Send(InputEventKind.PointerMoved, new PointF64(first.Center.X, files.Bottom - 12), PointerButtons.None);
+        Send(InputEventKind.PointerPressed, new PointF64(first.Center.X, files.Bottom - 12), PointerButtons.Left);
+        Assert.AreEqual("Letters", bench.Pane.Current!.Name);
+        Send(InputEventKind.PointerMoved, new PointF64(first.Center.X, files.Center.Y), PointerButtons.Left);
+        Send(InputEventKind.PointerMoved, new PointF64(first.Left + 4, files.Top), PointerButtons.Left);
+        Send(InputEventKind.PointerReleased, new PointF64(first.Left + 4, files.Top), PointerButtons.None);
+        CollectionAssert.IsSubsetOf((string[])["Garden.txt"], bench.View.GetSelected().Select(static file => file.Name).ToArray());
+        if (view == FilesView.List)
+        {
+            Assert.HasCount(bench.Names.Length, bench.View.GetSelected());
+        }
+
+        // A click at an empty place takes all of it back.
+        bench.Pass(1);
+        Send(InputEventKind.PointerPressed, new PointF64(first.Center.X, files.Bottom - 80), PointerButtons.Left);
+        Send(InputEventKind.PointerReleased, new PointF64(first.Center.X, files.Bottom - 80), PointerButtons.None);
+        Assert.IsEmpty(bench.View.GetSelected());
+        Assert.HasCount(3, bench.Names);
+
+        void Send(InputEventKind kind, PointF64 place, PointerButtons held)
+            => bench.App.Send(new InputEvent { Kind = kind, Position = place, HeldButtons = held, Button = kind == InputEventKind.PointerMoved ? PointerButton.None : PointerButton.Left });
+    }
+
     [TestMethod]
     public void TheBarForSeveralFiles_HidesNoFile()
     {
