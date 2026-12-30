@@ -64,6 +64,9 @@ public abstract class Structure : Visual
     /// <summary>Decides again what is in this structure, before the next frame or in this one.</summary>
     private protected void InvalidateContent() => _build?.Invalidate();
 
+    /// <inheritdoc/>
+    internal sealed override IEnumerable<Run> GetRuns() => _build is null ? base.GetRuns() : base.GetRuns().Prepend(_build);
+
     /// <summary>Shows another visual. When this is not possible, nothing changes.</summary>
     private protected void SetContent(Visual? content)
     {

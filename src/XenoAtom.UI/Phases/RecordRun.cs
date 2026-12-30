@@ -26,6 +26,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
+    private int _count;
     private ThemeColor _ink = ThemeColor.Ink;
 
     // The looks of the controls that have a state now or that fade, and those from the last time.
@@ -106,6 +107,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             return;
         }
 
+        _count++;
         var size = visual.Size;
         var isClipped = visual.ClipToBounds;
         if (isClipped)
@@ -392,6 +394,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             Background = window.Scope!.Theme[window.Background];
         }
 
+        _count = 0;
         try
         {
             Record(root, default, _ink);
@@ -401,6 +404,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             _open = null;
             ReleaseLooks(ref _oldLooks);
         }
+
+        window.Application?.Changes?.Recorded(this, _count);
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);

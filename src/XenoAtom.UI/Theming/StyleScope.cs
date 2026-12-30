@@ -50,6 +50,9 @@ internal sealed class StyleScope
 
     public void Use(IControlStyle style) => UsePart(style, static (part, style) => part.GetType() == style.GetType());
 
+    /// <summary>Gets whether a value tells how something looks. Each control reads such ones.</summary>
+    public static bool IsStyle(ReactiveValue value) => value is State<Theme?> or State<Skin?> or State<object[]> or Computed<ThemeSizes>;
+
     /// <summary>Gets what was set here: renderers and styles, the skin, the theme.</summary>
     public IEnumerable<object> GetOwnParts() => [.. _parts.Value, .. new object?[] { _skin.Value, _theme.Value }.OfType<object>()];
 
