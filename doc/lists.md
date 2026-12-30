@@ -138,5 +138,5 @@ app.Find(Role.ListItem, "Service 5000").Select();
 
 ## What it costs
 
-- **A scroll** allocates nothing, makes no row and shapes only the texts that are new. The rows come from the UI thread, and the scroll from the window thread. When the app is busy for longer than half a view, the rest is empty for a moment. `FramesWithoutRows` in the [statistics](diagnostics.md) counts these frames.
+- **A scroll** allocates nothing, makes no row and shapes only the texts that are new. The rows come from the UI thread, and the scroll from the window thread. Somebody who drags the scroll bar can be faster than the app. The list then shows the last rows that it has until the next ones are there, and never an empty place. The thumb stays at the hand. `FramesWithoutRows` in the [statistics](diagnostics.md) counts these frames.
 - **A change of one item** costs the same in each list. Only what looks at all items grows with their number: a list that gets all items again finds its rows by their keys, and letters that no item has are compared with each `ItemText`.

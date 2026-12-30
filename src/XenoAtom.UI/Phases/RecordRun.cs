@@ -605,7 +605,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
 
     private static SceneGroup GetThumb(Scene scene, in Item item)
     {
-        var group = new SceneGroup { Number = item.Number, Part = ThumbPart, Opacity = 1, Scroll = scene.FindScroll(item.Viewer) };
+        var group = new SceneGroup { Number = item.Number, Part = ThumbPart, Opacity = 1, IsThumb = true, Scroll = scene.FindScroll(item.Viewer) };
         if (group.Scroll != 0)
         {
             ref readonly var scroll = ref scene.Scrolls[group.Scroll - 1];

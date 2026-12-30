@@ -35,7 +35,7 @@ public readonly record struct FrameStatistics
     public int? MissedFrames { get; init; }
 
     /// <summary>
-    /// Gets the number of frames in which a list was scrolled so far that its rows were not there yet. The scroll does not wait for them, so a person sees an empty place for a moment.
+    /// Gets the number of frames in which a list was scrolled so far that its rows were not there yet. The list shows the last rows that it has until the next ones are there, so a person sees it stop for a moment.
     /// </summary>
     public int FramesWithoutRows { get; init; }
 

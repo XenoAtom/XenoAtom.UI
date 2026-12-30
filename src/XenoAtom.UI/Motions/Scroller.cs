@@ -78,11 +78,11 @@ internal sealed class Scroller : Run
     /// <param name="clock">The time of that frame.</param>
     /// <param name="isElastic">Whether it can be beyond its end. What stands at something in the content does not go there.</param>
     public SizeF64 GetSeenShift(MotionClock clock, bool isElastic)
-        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(Move(clock.Scrolls.GetSeenOffset(index, clock.Time, isElastic), clock.Scrolls[index].Origin)) : ShiftInScene;
+        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(Move(clock.Scrolls.GetSeenOffsetOfRows(index, clock.Time, isElastic), clock.Scrolls[index].Origin)) : ShiftInScene;
 
     /// <summary>
-    /// Gets the offset at which the user sees the content now, when it is on its way to where it goes. Otherwise it is where it goes, also when no frame has shown this yet. The current run does not
-    /// hear of a change.
+    /// Gets the offset of the content now, when it is on its way to where it goes. Otherwise it is where it goes, also when no frame has shown this yet. A list makes its rows there. The current run
+    /// does not hear of a change.
     /// </summary>
     public PointF64 GetOffsetOnWay()
     {
