@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -496,7 +497,7 @@ public sealed partial class BarCursor : Control
     public BarChart Chart { get; }
 
     /// <summary>Gets the texts of the values, which are used again for the next ones.</summary>
-    internal ChartTexts Texts { get; } = new();
+    internal ReusableTexts Texts { get; } = new();
 
     /// <inheritdoc/>
     internal override bool StartsPictures => true;

@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -46,7 +47,7 @@ public sealed partial class ChartTable : Control
     internal partial int RowsVersion { get; private set; }
 
     /// <summary>Gets the texts of the cells, which are used again for the next ones.</summary>
-    internal ChartTexts Texts { get; } = new();
+    internal ReusableTexts Texts { get; } = new();
 
     [Bindable]
     private partial int ScrollVersion { get; set; }
