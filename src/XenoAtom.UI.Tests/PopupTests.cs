@@ -7,6 +7,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -250,7 +251,7 @@ public sealed class PopupTests
         Bitmap expected;
         using (var other = new TestApplication(() => new Window("Test") { Width = 200, Height = 400, Content = new VStack(new Probe(80, 200), new Button("Item")) }, scale))
         {
-            expected = other.Find(Role.Button, "Item").Capture();
+            expected = other.Find(Role.Button, "Item").Capture(new CaptureOptions { Padding = 0 });
         }
 
         var button = new Button("Menu");
@@ -260,8 +261,40 @@ public sealed class PopupTests
         app.Turn();
         Assert.IsTrue(layer.HasWindow);
         Assert.IsTrue(app.Window.GetSemanticTree().Nodes.Single(static node => node.Name == "Item").IsVisible);
-        var comparison = BitmapComparison.Compare(expected, app.Find(Role.Button, "Item").Capture(), tolerance: 2);
+        var comparison = BitmapComparison.Compare(expected, app.Find(Role.Button, "Item").Capture(new CaptureOptions { Padding = 0 }), tolerance: 2);
         Assert.IsTrue(comparison.IsEqual, $"{comparison}");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PopupOfASecret_IsCoveredInPictures(bool isKept)
+    {
+        var secret = new SecretVisual();
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = new VStack(secret) });
+        if (isKept)
+        {
+            // From the first picture on, each scene is copied when it is made.
+            app.Inspector.Render(new PictureRequest());
+        }
+
+        var content = new Probe(80, 300) { Fill = ThemeColor.Signal };
+        var layer = new Layer { Content = content, Anchor = secret };
+        layer.Open(secret);
+        app.Turn();
+        Assert.IsTrue(layer.HasWindow);
+        var target = content.GetNodeRef();
+        var open = app.Inspector.Render(new PictureRequest { Target = target, Padding = 0, ShowSecrets = true }).Bitmap!.Pixels.ToArray();
+        var covered = app.Inspector.Render(new PictureRequest { Target = target, Padding = 0 }).Bitmap!.Pixels.ToArray();
+        CollectionAssert.AreNotEqual(open[..4], covered[..4]);
+        CollectionAssert.AreNotEqual(open[^4..], covered[^4..]);
+    }
+
+    private sealed class SecretVisual : Visual
+    {
+        protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret) = (Role.TextBox, true);
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(40, 20));
     }
 
     [TestMethod]

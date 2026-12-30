@@ -19,7 +19,8 @@ internal sealed partial class Layer
     public WindowView? View { get; private set; }
 
     /// <summary>Gets whether the content has a window of its own. It keeps it until the layer closes.</summary>
-    public bool HasWindow => View is not null;
+    [Bindable]
+    public partial bool HasWindow { get; private set; }
 
     /// <summary>Gets where the platform has put the content with its shadow, in units of the window of the owner. Until it says so there is no place.</summary>
     [Bindable]
@@ -68,6 +69,7 @@ internal sealed partial class Layer
         // The menu in a menu belongs to the window of that one, when it has one.
         _sentRequest = _request;
         View = new WindowView(window, application.Loop, application.WindowLoop, _request, FindOuter()?.View ?? ownerView, this);
+        HasWindow = true;
         application.WindowLoop.Post(View.Create);
         window.InvalidateGroups();
         InvalidateArrange();
@@ -120,7 +122,9 @@ internal sealed partial class Layer
         if (View is { } view)
         {
             View = null;
+            HasWindow = false;
             WindowPlace = null;
+            WindowMetrics = default;
             Window?.Application?.WindowLoop.Post(view.Destroy);
         }
 

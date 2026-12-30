@@ -32,11 +32,10 @@ internal sealed class Scene
     /// <summary>Gets the number of this scene in its window. The next scene has the next number.</summary>
     public long Number { get; private set; }
 
-    /// <summary>Gets or sets the number of the picture of the overlay in this scene, or 0 without one. See <see cref="SceneOverlay.Version"/>.</summary>
-    public long OverlayVersion { get; set; }
-
-    /// <summary>Gets the places in the window that a picture must not show, when somebody has looked for them. Only a copy for pictures has them.</summary>
-    public List<RectF64>? Secrets { get; set; }
+    /// <summary>
+    /// Gets or sets the same scene without what is in secrets, or <see langword="null"/> when there are none. Only a copy for pictures has one.
+    /// </summary>
+    public Scene? Covered { get; set; }
 
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
@@ -50,7 +49,8 @@ internal sealed class Scene
         }
 
         _nodes.Clear();
-        Secrets?.Clear();
+        Covered?.Reset(default, default, 0, 0);
+        Covered = null;
         _clips.Clear();
         Background = background;
         Metrics = metrics;

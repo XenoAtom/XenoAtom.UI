@@ -49,7 +49,7 @@ if (picture.IsReady)
 - **What it shows:** a window, a visual with room for the mark of its focus, or a `Region` of the window. `Origin` and `Scale` tell where a pixel is in the window. `IsCut` tells that a part is outside of the window.
 - **Scale:** text and shapes are drawn again, so they are sharp with each scale.
 - **`ShowNumbers`** puts a frame and the number of its visual around each node.
-- **Secrets are covered**, because a password box can show its text for a moment. `ShowSecrets` turns this off, for a test of its look.
+- **Secrets are not in it:** a plain area is in their place, because a password box can show its text for a moment. `ShowSecrets` turns this off, for a test of its look.
 - **`BitmapComparison`** compares two pictures, see [Testing](testing.md).
 
 ## Details and properties
@@ -99,7 +99,7 @@ meter.CreateObservableGauge("frame.p99", () => frames.GetStatistics(window, Time
 
 ## The numbers on the screen
 
-`ShowOverlay` shows the statistics of a window above everything in it. With `OverlayKey` a key does it. The sample `Counter` has it in a debug build:
+`ShowOverlay` shows the statistics of a window above everything in it. With `OverlayKey` a key from F1 to F24 does it. The sample `Counter` has it in a debug build:
 
 ```csharp
 #if DEBUG
@@ -120,9 +120,9 @@ The second press of the key also shows the innermost visual under the pointer, w
 
 - **It is no part of the app:** it takes no pointer and no focus, and is in no tree and in no picture of `Render`.
 - **It does not count itself.** A frame in which only the overlay is new is not in the statistics.
-- **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs.
+- **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs. The next frame wakes it, also one that something draws which moves without the app. When a visual fails while the overlay asks it, the panel says so and the app goes on.
 - **In a small window** it shows less, the most useful lines first.
 
 ## What a visual tells
 
-`Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual.
+`Describe` fills a `Semantics`: role, name, value, states and actions. It can also have a range, a position in a list, a help text, an error and the visual that is its label. With `IsSecret`, only the number of characters of the value gets out, and nothing of what is in the visual. A layer that belongs to it or stands at it, such as a list of suggestions, is as secret as the visual.

@@ -209,15 +209,22 @@ internal sealed partial class Layer : Visual
         }
     }
 
-    /// <summary>Gets the place of a visual in the window. Unlike <see cref="Visual.GetPositionInWindow"/>, the run that reads it runs again when it moves.</summary>
-    private static RectF64 GetArea(Visual anchor)
+    /// <summary>Gets the visual at which a layer stands: for a structure what is in it.</summary>
+    internal static Visual GetContent(Visual anchor)
     {
-        // A structure can have more room than what is in it.
         while (anchor is { HasContentOnly: true, Children: [var content, ..] })
         {
             anchor = content;
         }
 
+        return anchor;
+    }
+
+    /// <summary>Gets the place of a visual in the window. Unlike <see cref="Visual.GetPositionInWindow"/>, the run that reads it runs again when it moves.</summary>
+    private static RectF64 GetArea(Visual anchor)
+    {
+        // A structure can have more room than what is in it.
+        anchor = GetContent(anchor);
         double x = 0, y = 0;
         for (var visual = anchor; visual is not null; visual = visual.PlaceParent)
         {
