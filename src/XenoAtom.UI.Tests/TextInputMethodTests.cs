@@ -42,21 +42,22 @@ public sealed class TextInputMethodTests
     [TestMethod]
     public void NoKey_ReachesACommandOrTheField_DuringTheTextInWork()
     {
-        var (runs, commits) = (0, 0);
+        var (runs, commits, previews) = (0, 0, 0);
         var box = new TextBox().Text("ab").OnCommitted(_ => commits++);
         var next = new Button("Next");
-        var root = new VStack(box, next);
+        var root = new VStack(box, next).OnPreviewKeyDown((_, ref _) => previews++);
         root.Commands.Add(new Command("Save", () => runs++) { Gesture = KeyGesture.Primary(Key.S) });
         using var app = TextFieldTests.Start(root);
         app.PressKey(Key.Tab);
         app.PressKey(Key.End);
         Compose(app, "か", 1);
+        previews = 0;
         app.PressKey(Key.S, KeyModifiers.Control);
         app.PressKey(Key.Enter);
         app.PressKey(Key.Backspace);
         app.PressKey(Key.Escape);
         app.PressKey(Key.Tab);
-        Assert.AreEqual((0, 0), (runs, commits));
+        Assert.AreEqual((0, 0, 0), (runs, commits, previews));
         Assert.IsTrue(box.IsFocused);
         Assert.AreEqual("abか", box.Editor.Layout.Text.ToString());
         app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "蚊" });
