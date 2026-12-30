@@ -111,18 +111,30 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
     /// <param name="size">The size that the popup wants.</param>
     /// <param name="room">Where a popup can be, in the same coordinates as <see cref="Anchor"/>: the window, or the display without its bars.</param>
     /// <returns>The place. It can be outside of the room when <see cref="Changes"/> does not allow enough.</returns>
-    public RectF64 Find(SizeF64 size, RectF64 room)
+    public RectF64 Find(SizeF64 size, RectF64 room) => Find(size, room, Anchor, margin: 0, smallest: default);
+
+    /// <summary>Finds the place, with some space to the edges of the room.</summary>
+    /// <remarks>
+    /// To each edge the popup keeps the margin, or the distance that its owner has to this edge when that is smaller. So it stays aligned with an owner at an edge, and it never moves
+    /// by more than its owner, unless it goes to the other side of it.
+    /// </remarks>
+    /// <param name="size">The size that the popup wants.</param>
+    /// <param name="room">Where a popup can be.</param>
+    /// <param name="owner">What the popup stands at, without the space around it that <see cref="Anchor"/> has.</param>
+    /// <param name="margin">The largest space to an edge.</param>
+    /// <param name="smallest">The size below which the margin makes no popup.</param>
+    internal RectF64 Find(SizeF64 size, RectF64 room, RectF64 owner, double margin, SizeF64 smallest)
     {
         if (IsRightToLeft)
         {
             // The same calculation in a mirror.
-            var place = (this with { IsRightToLeft = false, Anchor = Mirror(Anchor) }).Find(size, Mirror(room));
+            var place = (this with { IsRightToLeft = false, Anchor = Mirror(Anchor) }).Find(size, Mirror(room), Mirror(owner), margin, smallest);
             return Mirror(place);
         }
 
         if (Side == PopupSide.Over)
         {
-            return FindOver(size, room);
+            return FindOver(size, room, margin, smallest);
         }
 
         var isVertical = Side is PopupSide.Bottom or PopupSide.Top;
@@ -134,35 +146,47 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
         var (edgeStart, edgeEnd) = isVertical ? (room.Left, room.Right) : (room.Top, room.Bottom);
         var (anchorStart, anchorEnd) = isVertical ? (Anchor.Top, Anchor.Bottom) : (Anchor.Left, Anchor.Right);
         var start = isVertical ? Anchor.Left : Anchor.Top;
+        var (spaceLeft, spaceTop, spaceRight, spaceBottom) = GetSpaces(room, owner, margin);
+        var (spaceBefore, spaceAfter) = isVertical ? (spaceTop, spaceBottom) : (spaceLeft, spaceRight);
+        var (spaceStart, spaceEnd) = isVertical ? (spaceLeft, spaceRight) : (spaceTop, spaceBottom);
+        var (smallestAlong, smallestAcross) = isVertical ? (smallest.Height, smallest.Width) : (smallest.Width, smallest.Height);
 
         var (before, after) = (anchorStart - roomStart, roomEnd - anchorEnd);
-        if ((Changes & PopupChanges.Flip) != 0 && along > (isAfter ? after : before) && (isAfter ? before > after : after > before))
+        var (roomBefore, roomAfter) = (before - spaceBefore, after - spaceAfter);
+        if ((Changes & PopupChanges.Flip) != 0 && along > (isAfter ? roomAfter : roomBefore) && (isAfter ? roomBefore > roomAfter : roomAfter > roomBefore))
         {
             isAfter = !isAfter;
         }
 
         if ((Changes & PopupChanges.Shrink) != 0)
         {
-            along = Math.Min(along, Math.Max(0, isAfter ? after : before));
-            across = Math.Min(across, Math.Max(0, (Changes & PopupChanges.Slide) != 0 ? edgeEnd - edgeStart : edgeEnd - start));
+            // It gets smaller as soon as the space does, and not only when nothing is left of it. Otherwise it would lose all of the space at once.
+            var side = Math.Max(0, isAfter ? after : before);
+            along = Math.Min(along, Math.Max(isAfter ? roomAfter : roomBefore, Math.Min(side, smallestAlong)));
+            across = (Changes & PopupChanges.Slide) != 0
+                ? Shorten(across, edgeEnd - edgeStart, 2 * margin, smallestAcross)
+                : Shorten(across, edgeEnd - start, margin, smallestAcross);
         }
 
         if ((Changes & PopupChanges.Slide) != 0)
         {
-            start = Math.Max(edgeStart, Math.Min(start, edgeEnd - across));
+            start = Slide(start, across, edgeStart, edgeEnd, spaceStart, spaceEnd);
         }
 
         var position = isAfter ? anchorEnd : anchorStart - along;
         return isVertical ? RectF64.FromSize(start, position, across, along) : RectF64.FromSize(position, start, along, across);
     }
 
-    private RectF64 FindOver(SizeF64 size, RectF64 room)
+    private RectF64 FindOver(SizeF64 size, RectF64 room, double margin, SizeF64 smallest)
     {
         var (canSlide, canShrink) = ((Changes & PopupChanges.Slide) != 0, (Changes & PopupChanges.Shrink) != 0);
+
+        // The space around the owner puts the text of the popup over the one of the owner. The margin does not take that away.
+        var (spaceLeft, spaceTop, spaceRight, spaceBottom) = GetSpaces(room, Anchor, margin);
         var (left, width) = (Anchor.Left, size.Width);
         if (canShrink && canSlide)
         {
-            width = Math.Min(width, room.Width);
+            width = Shorten(width, room.Width, 2 * margin, smallest.Width);
         }
         else if (canShrink)
         {
@@ -174,18 +198,43 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
         var (top, bottom) = (Anchor.Top - Line, Anchor.Top - Line + size.Height);
         if (canShrink)
         {
-            (top, bottom) = (Math.Max(top, room.Top), Math.Min(bottom, room.Bottom));
+            (top, bottom) = (Math.Max(top, room.Top + spaceTop), Math.Min(bottom, room.Bottom - spaceBottom));
         }
 
         if (canSlide)
         {
-            left = Math.Max(room.Left, Math.Min(left, room.Right - width));
+            left = Slide(left, width, room.Left, room.Right, spaceLeft, spaceRight);
             var height = canShrink ? Math.Max(bottom - top, Math.Min(Math.Min(SmallestHeight, size.Height), room.Height)) : size.Height;
-            top = Math.Max(room.Top, Math.Min(top, room.Bottom - height));
+            top = Slide(top, height, room.Top, room.Bottom, spaceTop, spaceBottom);
             bottom = top + height;
         }
 
         return RectF64.FromSize(left, top, width, Math.Max(0, bottom - top));
+    }
+
+    /// <summary>Gets a length that fits. What does not fit leaves the margin free too, unless it would be smaller than it can be.</summary>
+    private static double Shorten(double length, double room, double margin, double smallest)
+    {
+        room = Math.Max(0, room);
+        return length <= room ? length : Math.Max(room - margin, Math.Min(room, smallest));
+    }
+
+    /// <summary>Gets where a length begins that has to be between two edges. Without room for both spaces, what is there is shared between them.</summary>
+    private static double Slide(double start, double length, double from, double to, double spaceStart, double spaceEnd)
+    {
+        var free = Math.Max(0, to - from - length);
+        return spaceStart + spaceEnd > free
+            ? from + (free * spaceStart / (spaceStart + spaceEnd))
+            : Math.Max(from + spaceStart, Math.Min(start, to - spaceEnd - length));
+    }
+
+    /// <summary>Gets the space that a popup keeps to each edge.</summary>
+    private static (double Left, double Top, double Right, double Bottom) GetSpaces(RectF64 room, RectF64 owner, double margin)
+    {
+        return (Get(owner.Left - room.Left), Get(owner.Top - room.Top), Get(room.Right - owner.Right), Get(room.Bottom - owner.Bottom));
+
+        // An owner beyond the edge has a distance too.
+        double Get(double distance) => Math.Min(margin, Math.Abs(distance));
     }
 
     private static RectF64 Mirror(RectF64 rect) => new(-rect.Right, rect.Top, -rect.Left, rect.Bottom);
