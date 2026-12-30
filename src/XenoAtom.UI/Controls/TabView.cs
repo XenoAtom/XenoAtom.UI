@@ -25,6 +25,14 @@ namespace XenoAtom.UI.Controls;
 /// <para>
 /// Ctrl+Tab and Ctrl+PageDown go to the next tab from everywhere in the view, and Ctrl+W closes the open one. On the tabs the arrows go from one to the next, and Delete closes one.
 /// </para>
+/// <para>
+/// With <see cref="HasContentApart"/> the tabs can be in the title bar, and <see cref="ContentPart"/> in the window:
+/// </para>
+/// <code>
+/// var tabs = new TabView { HasContentApart = true, NewTabCommand = open };
+/// window.TitleBar = new TitleBar { Content = tabs };
+/// window.Content = tabs.ContentPart;
+/// </code>
 /// </remarks>
 public sealed partial class TabView : Control
 {
@@ -44,6 +52,8 @@ public sealed partial class TabView : Control
     private Tab? _held;
     private double _grip;
     private int _heldFrom;
+
+    private Visual? _newTab;
 
     /// <summary>Initializes a new instance of the <see cref="TabView"/> class.</summary>
     /// <param name="tabs">The tabs. The first one is open.</param>
@@ -91,10 +101,86 @@ public sealed partial class TabView : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial InsetsF64 Padding { get; set; } = new InsetsF64(12);
 
+    /// <summary>
+    /// Gets whether the view has only the tabs, and the app puts <see cref="ContentPart"/> into another visual of the same window. Then the keys of the tabs work everywhere in the window. By default
+    /// <see langword="false"/>.
+    /// </summary>
+    public bool HasContentApart
+    {
+        get;
+        init
+        {
+            if (value == field)
+            {
+                return;
+            }
+
+            field = value;
+            if (value)
+            {
+                RemoveChild(_body);
+            }
+            else
+            {
+                AddChild(_body);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets what the button behind the last tab does, such as to open one more, or <see langword="null"/> for no button. The keys of the command work only when it is also in the
+    /// <see cref="Visual.Commands"/> of a visual, such as the window.
+    /// </summary>
+    /// <exception cref="ArgumentException">The command has no icon.</exception>
+    public Command? NewTabCommand
+    {
+        get
+        {
+            _ = Children;
+            return field;
+        }
+        set
+        {
+            VerifyAccess();
+            if (ReferenceEquals(field, value))
+            {
+                return;
+            }
+
+            Button? button = null;
+            if (value is not null)
+            {
+                button = Button.IconOnly(value);
+                (button.Kind, button.IsTool) = (ButtonKind.Quiet, true);
+            }
+
+            if (_newTab is { } old)
+            {
+                RemoveChild(old);
+            }
+
+            (field, _newTab) = (value, button);
+            if (button is not null)
+            {
+                AddChild(button);
+            }
+        }
+    }
+
+    /// <summary>Gets the button of <see cref="NewTabCommand"/>, or <see langword="null"/>. A renderer gives it its place and draws it.</summary>
+    public Visual? NewTabPart
+    {
+        get
+        {
+            _ = Children;
+            return _newTab;
+        }
+    }
+
     /// <summary>Gets the visual with the tabs. A renderer gives it its place and draws it.</summary>
     public Visual TabsPart => _row;
 
-    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it.</summary>
+    /// <summary>Gets the visual with the content of the open tab. A renderer gives it its place and draws it, unless <see cref="HasContentApart"/> is set: then the app puts it somewhere.</summary>
     public Visual ContentPart => _body;
 
     /// <summary>Gets <see cref="SelectedTab"/> when it is in this view, or <see langword="null"/>.</summary>
@@ -163,6 +249,34 @@ public sealed partial class TabView : Control
         }
 
         return true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        if (HasContentApart)
+        {
+            // The keyboard is in the content, and that is not in this view.
+            foreach (var command in Commands)
+            {
+                Window!.Commands.Add(command);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        if (HasContentApart)
+        {
+            foreach (var command in Commands)
+            {
+                Window!.Commands.Remove(command);
+            }
+        }
+
+        base.OnDetached();
     }
 
     /// <inheritdoc/>

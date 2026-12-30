@@ -176,6 +176,7 @@ The function is asked for all items after each change, so it only gives a number
 | Ctrl or ⌘ with a click | Selects one more, or one less |
 | Ctrl+A, ⌘A | Selects all, with `SelectionMode.Several` |
 | Enter, double click | Raises `Activated` |
+| Ctrl+Enter, middle button | Raises `ActivatedApart`, for an app that opens the item in a new tab. The selection stays. With `SelectionMode.One` also Ctrl and a click |
 | Alt with Up or Down, in a `TileView` with Left or Right | Moves the row, or the selected ones, with [`CanMoveItems`](drag-and-drop.md#the-rows-of-a-list). The pointer does it too |
 | Tab | Goes to the controls in the current row, and then out of the list |
 | The right button | Selects the row when it was not selected, so a `ContextMenu` is about the selection |

@@ -161,9 +161,9 @@ public sealed class ExploreControlsTests
             new Button("Another word").Click(() => words.Insert(0, $"One {count.Value++}")),
             new Button("Fewer words").IsEnabled(() => words.Count > 0).Click(() => words.RemoveAt(count.Value % words.Count))) { Spacing = 6 };
         var tabs = new TabView(
-            new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
+            new Tab("One", new TextBox { Name = "Of the first tab" }) { Tint = ThemeColor.Chart2 }.IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
-            new Tab("Three", new TextBlock("Nothing")) { CanClose = false }.IsVisible(() => count.Value % 4 != 3)) { Height = 90 }.CanMoveTabs(() => !isOpen.Value);
+            new Tab("Three", new TextBlock("Nothing")) { CanClose = false }.IsVisible(() => count.Value % 4 != 3)) { Height = 90, NewTabCommand = new Command("One more tab", () => { }) { Icon = Icons.Plus } }.CanMoveTabs(() => !isOpen.Value);
         tabs.Tabs[0].Closing += async e =>
         {
             await Task.Yield();

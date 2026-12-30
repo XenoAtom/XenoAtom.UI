@@ -249,6 +249,12 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Tells the app that somebody wants to use an item.</summary>
     private protected abstract void Activate(RoutedEventArgs activation);
 
+    /// <summary>Gets whether the app wants to know that somebody opens an item beside what is open.</summary>
+    private protected abstract bool HasActivationApart { get; }
+
+    /// <summary>Tells the app that somebody wants to open an item beside what is open. An item that is not here does nothing.</summary>
+    private protected abstract void ActivateApart(int index);
+
     /// <summary>Called when another item is the current one.</summary>
     private protected abstract void OnCurrentChanged();
 
@@ -521,12 +527,26 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        if (e.Button == PointerButton.Middle && HasActivationApart)
+        {
+            e.IsHandled = true;
+            _waiting = row;
+            return;
+        }
+
         if (e.Button != PointerButton.Left)
         {
             return;
         }
 
         e.IsHandled = true;
+        if (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart)
+        {
+            // Where only one item is selected, this has no other meaning.
+            _waiting = row;
+            return;
+        }
+
         if (e.Kind == PointerKind.Touch || (e.ClickCount == 1 && (e.Modifiers & KeyModifiers.Shift) == 0 && RowDrag is { CanDrag: true } && WouldTakeOut(index, (e.Modifiers & PrimaryKey) != 0)))
         {
             _waiting = row;
@@ -541,7 +561,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         var row = _waiting;
         _waiting = null;
-        if (row is null || e.Button != PointerButton.Left || !e.IsInside || e.IsDragging)
+        if (row is null || e.Button is not (PointerButton.Left or PointerButton.Middle) || !e.IsInside || e.IsDragging)
         {
             return;
         }
@@ -550,7 +570,15 @@ public abstract partial class ItemsView : Control, IItemList
         if (row.Bind.Index.Peek() is >= 0 and var index)
         {
             e.IsHandled = true;
-            Press(row, index, e);
+            if (e.Button == PointerButton.Middle || (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart))
+            {
+                // What is open stays as it is, and so does the selection.
+                ActivateApart(index);
+            }
+            else
+            {
+                Press(row, index, e);
+            }
         }
     }
 
@@ -600,6 +628,14 @@ public abstract partial class ItemsView : Control, IItemList
                 if (!e.IsRepeat && CreateActivation(current) is { } activation)
                 {
                     Activate(activation);
+                }
+
+                break;
+            case Key.Enter when modifiers == PrimaryKey && current >= 0 && HasActivationApart:
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    ActivateApart(current);
                 }
 
                 break;

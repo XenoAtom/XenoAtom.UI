@@ -61,6 +61,13 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     [RoutedEvent]
     public partial event EventHandler<ChosenEventArgs<T>>? Activated;
 
+    /// <summary>
+    /// Called when somebody wants to open an item beside what is open, such as in a new tab: with the middle button, or with Ctrl (Command on macOS) and Enter. Where not several items can be selected,
+    /// also with Ctrl and a click. The selection stays as it is.
+    /// </summary>
+    [RoutedEvent]
+    public partial event EventHandler<ChosenEventArgs<T>>? ActivatedApart;
+
     /// <summary>Gets or sets which items are selected. The app can read and change it, and share it.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     [Bindable]
@@ -118,6 +125,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
+
+    /// <inheritdoc/>
+    private protected sealed override bool HasActivationApart => HasListener(ActivatedApartEvent);
 
     /// <summary>Gets the current item as the list has seen it last. The items can have changed since.</summary>
     [Bindable]
@@ -771,6 +781,15 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <inheritdoc/>
     private protected sealed override void Activate(RoutedEventArgs activation) => Raise(ActivatedEvent, (ChosenEventArgs<T>)activation);
+
+    /// <inheritdoc/>
+    private protected sealed override void ActivateApart(int index)
+    {
+        if (_items.IsLoaded(index))
+        {
+            Raise(ActivatedApartEvent, new ChosenEventArgs<T>(_items[index]));
+        }
+    }
 
     /// <inheritdoc/>
     private protected sealed override void OnCurrentChanged()
