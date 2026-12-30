@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -16,20 +17,28 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     private readonly ConcurrentDictionary<IWindowSink, WatchedWindow> _windows = new();
     private readonly ConcurrentQueue<string> _events = new();
     private long _activity;
+    private volatile bool _isPresenting;
 
     /// <summary>Gets whether a frame is drawn now. A driver that draws with the CPU can take seconds for the first ones.</summary>
-    public bool IsPresenting { get; private set; }
+    public bool IsPresenting => _isPresenting;
 
     /// <summary>Gets a number that grows with each frame and each event.</summary>
     public long Activity => Interlocked.Read(ref _activity);
 
     public PlatformFeatures Features => inner.Features;
 
+    /// <summary>Gets the window system that SDL has chosen. Only the window thread may ask SDL.</summary>
+    public string? Driver { get; private set; }
+
     public AppIdentity? Identity => inner.Identity;
 
     public IPlatformLauncher Launcher => inner.Launcher;
 
-    public void Start(IPlatformSink sink) => inner.Start(sink);
+    public void Start(IPlatformSink sink)
+    {
+        inner.Start(sink);
+        Driver = SDL.GetCurrentVideoDriver();
+    }
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
@@ -121,9 +130,17 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         {
             var start = Stopwatch.GetTimestamp();
             Count(details: $"begins, {frame.Metrics.Pixels}");
-            platform.IsPresenting = true;
-            var result = Inner.Present(frame);
-            platform.IsPresenting = false;
+            PresentResult result;
+            platform._isPresenting = true;
+            try
+            {
+                result = Inner.Present(frame);
+            }
+            finally
+            {
+                platform._isPresenting = false;
+            }
+
             if (result == PresentResult.Shown)
             {
                 FirstFrame ??= frame.Metrics.Size;
