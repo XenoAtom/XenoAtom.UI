@@ -35,9 +35,6 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     // The Format of the text that is there.
     private string? _shownFormat;
 
-    // Whether the keyboard has just come, by the press that comes next. Then the hand can drag the number. Later it selects the text.
-    private bool _isNew;
-
     // While the hand holds the number: where it was last, and the value before, with whether the text stood for it.
     private bool _isHeld;
     private double _hand;
@@ -175,7 +172,6 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        _isNew = false;
         if (_isHeld)
         {
             // The hand has the number. Only Escape means it.
@@ -227,18 +223,10 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     }
 
     /// <inheritdoc/>
-    protected internal override void OnTextInput(in TextInputEvent e)
-    {
-        _isNew = false;
-        base.OnTextInput(e);
-    }
-
-    /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        var isNew = _isNew;
-        _isNew = false;
-        if (!isNew || e.Button != PointerButton.Left || !CanStepAtAll)
+        // Only the press that brings the keyboard can drag the number. A later one selects the text.
+        if (!IsFocused || Window?.HasPressMovedFocus != true || e.Button != PointerButton.Left || !CanStepAtAll)
         {
             base.OnPointerPressed(ref e);
             return;
@@ -317,27 +305,15 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
-        (_isNew, _key, _rest, _stepsBefore) = (false, default, 0, null);
+        (_key, _rest, _stepsBefore) = (default, 0, null);
         base.OnFocusLost();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        (_isNew, _isHeld, _key, _rest, _stepsBefore) = (false, false, default, 0, null);
+        (_isHeld, _key, _rest, _stepsBefore) = (false, default, 0, null);
         base.OnDetached();
-    }
-
-    internal override void OnFocusGot()
-    {
-        base.OnFocusGot();
-        _isNew = Window?.IsPressing == true;
-    }
-
-    internal override void OnReachedByTab()
-    {
-        _isNew = false;
-        base.OnReachedByTab();
     }
 
     /// <inheritdoc/>
@@ -381,7 +357,6 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
 
     void IStepped.Step(int steps)
     {
-        _isNew = false;
         if (CanStepAtAll)
         {
             StepBy(steps);

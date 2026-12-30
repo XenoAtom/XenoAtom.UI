@@ -262,12 +262,12 @@ public partial class Window
         }
 
         // The second time everything was seen once.
-        for (var (ends, isFirst) = (0, true); ends < 2; isFirst = false)
+        for (var ends = 0; ends < 2;)
         {
             var group = FindGroup(visual, root);
 
             // The items of a group are a stop where the group begins. Between them can be stops that are not items.
-            var isPassed = !isFirst && group is IItemGroup && !ReferenceEquals(group, visual);
+            var isPassed = group is IItemGroup && !ReferenceEquals(group, visual);
             visual = isPassed ? visual : group ?? visual;
             if (!isStart && !isPassed && (group is not null ? FindIn(group) : CanStopAt(visual) ? visual : null) is { } stop)
             {

@@ -89,10 +89,9 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     {
         Typed.Start(Window!);
         _pointer = Window!.PointerPosition;
-        Update();
 
         // The list has its place already, and does not scroll to the row. Who loses the keyboard can close the list.
-        if (!(_first < _rows.Children.Length && Window.SetFocus(_rows.Children[_first])) && _select.IsOpen)
+        if (Update() && !(_first < _rows.Children.Length && Window.SetFocus(_rows.Children[_first])) && _select.IsOpen)
         {
             Focus();
         }
@@ -104,10 +103,8 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     /// <summary>The user goes to a row with the button down.</summary>
     public void Slide(PointF64 position)
     {
-        if (_pressedAt is { } start)
+        if (_pressedAt is { } start && Update())
         {
-            Update();
-
             // Back at the first row, it is a choice too. When the button went down, the rows had no place yet.
             _hasSlid |= GoWithPointer(position) != FindRow(start);
         }
@@ -116,7 +113,11 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     /// <summary>The button goes up. After a click the list stays open.</summary>
     public void EndSlide(PointF64 position, bool isDragging)
     {
-        Update();
+        if (!Update())
+        {
+            return;
+        }
+
         if (isDragging && _pressedAt is { } start)
         {
             // The window system does not tell each place on the way.
@@ -132,8 +133,10 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
 
     public void OnText(in TextInputEvent e)
     {
-        Update();
-        GoTo(Typed.OnText(e, this, Current));
+        if (Update())
+        {
+            GoTo(Typed.OnText(e, this, Current));
+        }
     }
 
     public (double Line, double SmallestHeight) GetLine(double height, double anchorHeight)
@@ -200,9 +203,8 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     {
         // It gets the pointer for all rows, so that the user can go to another one before the button is up.
         e.IsHandled = true;
-        if (e.Button == PointerButton.Left)
+        if (e.Button == PointerButton.Left && Update())
         {
-            Update();
             _pressed = FindRow(e.Position);
             GoTo(_pressed);
         }
@@ -212,9 +214,8 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     protected internal override void OnPointerMoved(ref PointerEvent e)
     {
         e.IsHandled = true;
-        if (e.Kind != PointerKind.Touch)
+        if (e.Kind != PointerKind.Touch && Update())
         {
-            Update();
             GoWithPointer(e.Position);
         }
     }
@@ -223,9 +224,8 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     protected internal override void OnPointerReleased(ref PointerEvent e)
     {
         e.IsHandled = true;
-        if (e.Button == PointerButton.Left)
+        if (e.Button == PointerButton.Left && Update())
         {
-            Update();
             _select.Take(e.IsDragging ? FindRow(e.Position) : _pressed);
         }
     }
@@ -233,7 +233,12 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        Update();
+        if (!Update())
+        {
+            e.IsHandled = true;
+            return;
+        }
+
         var current = Current;
         if (e.Modifiers == KeyModifiers.None && ItemWay.Find(this, current, e.Key, Math.Max(1, (int)(_viewer.Viewport.Height / Math.Max(1, _rows.RowHeight)) - 1)) is >= 0 and var next)
         {
@@ -309,15 +314,17 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
             return -1;
         }
 
-        var row = (int)((position.Y - _rows.GetSeenBounds().Top) / _rows.RowHeight);
-        return row < _rows.Children.Length ? row : -1;
+        var row = (int)Math.Floor((position.Y - _rows.GetSeenBounds().Top) / _rows.RowHeight);
+        return row >= 0 && row < _rows.Children.Length ? row : -1;
     }
 
     /// <summary>Brings the rows to the choices before somebody uses them. A change of these can wait for the next frame.</summary>
-    private void Update()
+    /// <returns>Whether the list is still open. Code of the app that says which choice can be used can close it.</returns>
+    private bool Update()
     {
         using var untracked = Run.Untracked();
         UpdateRows();
+        return Window is not null;
     }
 
     /// <summary>Makes as many rows as there are choices, and goes with the current one. A row follows its text itself.</summary>
@@ -329,8 +336,9 @@ internal sealed class SelectList : Visual, IItemList, ILiesOver
         using var untracked = Run.Untracked();
         if (Window is not null && kept < 0 && current >= 0)
         {
-            // Its choice has gone. The keyboard stays there, or goes to the last row before it.
-            var next = current < count ? current : ItemWay.Find(this, count - 1, -1);
+            // Its choice has gone. The keyboard stays there, or goes to the next row that can be used, or to the last one before it.
+            var next = current < count ? ItemWay.Find(this, current, 1) : -1;
+            next = next >= 0 && next < count ? next : ItemWay.Find(this, Math.Min(current, count - 1), -1);
             _select.KeepChoice(next);
             if (next >= 0 && next != current)
             {

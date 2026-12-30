@@ -197,6 +197,62 @@ public sealed class VisitPropertiesGeneratorTests
     }
 
     [TestMethod]
+    [DataRow("int", "", "default", DisplayName = "None")]
+    [DataRow("string", " = null!", "null", DisplayName = "Null")]
+    [DataRow("double", " = 1", "1", DisplayName = "Integer for a double")]
+    [DataRow("double", " = -Limit * 2", "-1.5D", DisplayName = "Constant")]
+    [DataRow("double", " = double.NaN", "double.NaN", DisplayName = "Not a number")]
+    [DataRow("float", " = float.NegativeInfinity", "float.NegativeInfinity", DisplayName = "Infinity")]
+    [DataRow("decimal", " = 1.50m", "1.50M", DisplayName = "Decimal")]
+    [DataRow("ulong", " = ulong.MaxValue", "18446744073709551615", DisplayName = "Largest number")]
+    [DataRow("char", " = '\\''", "'\\''", DisplayName = "Letter")]
+    [DataRow("string", " = \"a\\\"b\\n\"", "\"a\\\"b\\n\"", DisplayName = "Text")]
+    [DataRow("DayOfWeek", " = DayOfWeek.Friday", "(global::System.DayOfWeek)(5)", DisplayName = "Enum")]
+    [DataRow("DayOfWeek?", " = DayOfWeek.Friday", "(global::System.DayOfWeek)(5)", DisplayName = "Enum or null")]
+    [DataRow("ThemeColor", " = ThemeColor.Accent", "global::XenoAtom.UI.ThemeColor.@Accent", DisplayName = "Static property")]
+    [DataRow("T", " = T.MaxValue", "T.@MaxValue", DisplayName = "Of a type parameter")]
+    [DataRow("T", " = default!", "default", DisplayName = "Default of a type parameter")]
+    [DataRow("object", " = new()", null, DisplayName = "New object")]
+    [DataRow("double", " = Math.Sqrt(2)", null, DisplayName = "Call")]
+    public void Default_IsWrittenAsCode(string type, string initializer, string? expected)
+    {
+        var project = new TestProject($$"""
+            public partial class Dial<T> : Visual where T : System.Numerics.INumber<T>, System.Numerics.IMinMaxValue<T>
+            {
+                private const double Limit = .75;
+                [Bindable] public partial {{type}} Value { get; set; }{{initializer}}{{(initializer.Length > 0 ? ";" : "")}}
+            }
+            """);
+        Assert.AreEqual("", string.Join("\n", project.GetProblems()));
+        var code = string.Concat(GetGenerated(project));
+        if (expected is null)
+        {
+            Assert.DoesNotContain("WithDefault", code);
+        }
+        else
+        {
+            Assert.Contains($".WithDefault({expected}));", code);
+        }
+    }
+
+    [TestMethod]
+    public void Default_OfAnAttribute_Wins()
+    {
+        var project = new TestProject("""
+            public partial class Dial : Visual
+            {
+                public Dial() => (Gain, Day) = (double.NaN, DayOfWeek.Friday);
+                [Bindable, System.ComponentModel.DefaultValue(double.NaN)] public partial double Gain { get; set; }
+                [Bindable, System.ComponentModel.DefaultValue(DayOfWeek.Friday)] public partial DayOfWeek Day { get; set; }
+            }
+            """);
+        Assert.AreEqual("", string.Join("\n", project.GetProblems()));
+        var code = string.Concat(GetGenerated(project));
+        Assert.Contains(".WithDefault(double.NaN));", code);
+        Assert.Contains(".WithDefault((global::System.DayOfWeek)(5)));", code);
+    }
+
+    [TestMethod]
     public void OwnMethod_IsKept()
     {
         var source = """

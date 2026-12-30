@@ -114,6 +114,7 @@ public sealed partial class TestingMeasureTests
         // Somebody else who listens changes nothing.
         using var listener = app.Inspector.Frames.Listen();
         app.LeavePointer();
+        app.FinishMotion();
         Assert.AreEqual(hover, app.CountWork(button.Hover));
     }
 

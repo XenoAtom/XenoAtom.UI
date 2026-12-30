@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Inspection;
 
-/// <summary>A frame that took longer than the display waits between two frames.</summary>
+/// <summary>A frame that took longer than the display waits between two frames, on the window thread or on the GPU.</summary>
 /// <param name="Scene">The number of its scene.</param>
 /// <param name="Age">How long ago it was finished.</param>
 /// <param name="DrawTime">The time for <see cref="FrameStep.Draw"/>.</param>
@@ -12,6 +12,9 @@ namespace XenoAtom.UI.Inspection;
 /// <param name="Interval">The time that it had.</param>
 public readonly record struct LateFrame(long Scene, TimeSpan Age, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval)
 {
+    /// <summary>Gets the time for <see cref="FrameStep.Gpu"/>, or <see langword="null"/> when nobody knows it.</summary>
+    public TimeSpan? GpuTime { get; init; }
+
     /// <summary>Gets the step that took the most of the time.</summary>
-    public FrameStep Step => DrawTime > PresentTime ? FrameStep.Draw : FrameStep.Present;
+    public FrameStep Step => GpuTime > DrawTime && GpuTime > PresentTime ? FrameStep.Gpu : DrawTime > PresentTime ? FrameStep.Draw : FrameStep.Present;
 }

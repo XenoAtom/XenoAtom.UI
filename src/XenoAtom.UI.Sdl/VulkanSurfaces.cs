@@ -102,6 +102,8 @@ internal sealed class VulkanSurfaces : WindowSurfaces
 
         public override bool? IsTransparent => _presenter.IsTransparent;
 
+        public override IFrameMeter Meter => _presenter.Meter;
+
         public override void Invalidate() => _presenter.Invalidate();
 
         public override void Dispose()

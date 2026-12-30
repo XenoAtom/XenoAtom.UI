@@ -7,6 +7,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Tests;
 
@@ -172,5 +173,120 @@ public sealed class ControlReview2Tests
         app.PressKey(Key.Enter);
         Assert.AreEqual("text", box.Text);
         Assert.AreEqual("False", string.Join(", ", acts));
+    }
+
+    [TestMethod]
+    [DataRow(false, "after")]
+    [DataRow(true, "field")]
+    public void Tab_AfterEscapeInAFieldOfARadioGroup_GoesOnFromThere(bool isBackwards, string expected)
+    {
+        var field = new TextBox { Name = "field" };
+        var group = new RadioGroup<int>(new State<int>(1), new RadioButton<int>(1, "One"), field, new RadioButton<int>(2, "Two"));
+        using var app = TestApplication.Show(new VStack(new Button("Before") { Name = "before" }, group, new Button("After") { Name = "after" }));
+        app.Run(() => field.Focus());
+        app.PressKey(Key.Escape);
+        Assert.IsNull(app.Application.Windows[0].FocusedVisual);
+        app.PressKey(Key.Tab, isBackwards ? KeyModifiers.Shift : KeyModifiers.None);
+        Assert.AreEqual(expected, app.Application.Windows[0].FocusedVisual?.Name);
+    }
+
+    [TestMethod]
+    public void NumberBox_AfterAPressOnItsClearButton_SelectsWithTheHand()
+    {
+        var box = new NumberBox<int> { Value = 50, IsClearable = true, Width = 200 };
+        using var app = TestApplication.Show(box);
+        var clear = app.Find<ClearButton>().Bounds.Center;
+        var center = app.Find<NumberBox<int>>().Bounds.Center;
+        app.MovePointer(clear);
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = clear, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = new PointF64(1, 1), Button = PointerButton.Left });
+        Assert.AreEqual(50, box.Value);
+        Assert.IsTrue(box.IsFocused);
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = center, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = center + new SizeF64(40, 0), HeldButtons = PointerButtons.Left });
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = center + new SizeF64(40, 0), Button = PointerButton.Left });
+        Assert.AreEqual(50, box.Value);
+    }
+
+    [TestMethod]
+    public void TextDocument_StepAfterUndo_HasANewNumber()
+    {
+        var text = new TextDocument();
+        void Add(string added) => text.Replace(text.Length, 0, added, EditKind.Other, default, default, default);
+        Add("a");
+        Add("b");
+        var old = text.LastStep;
+        text.Undo();
+        var first = text.LastStep;
+        Assert.IsTrue(text.HasStep(old));
+        text.Undo();
+        Assert.AreEqual(0, text.LastStep);
+        Add("c");
+        Add("d");
+        Assert.IsFalse(text.HasStep(old) || text.HasStep(first));
+        Assert.IsTrue(text.HasStep(text.LastStep) && text.HasStep(0));
+    }
+
+    [TestMethod]
+    public void NumberBox_UndoAfterTwoStepsAtOnce_DoesNotBringBackAnotherNumber()
+    {
+        var box = new NumberBox<double> { Step = .125, Format = "0.0" };
+        using var app = TestApplication.Show(box);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Up);
+        Assert.AreEqual(.125, box.Value);
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        app.PressKey(Key.Home);
+        app.PressKey(Key.Right);
+        app.PressKey(Key.Right, KeyModifiers.Shift);
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Delete, DeleteBefore = 1, DeleteAfter = 1 });
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual(0, box.Value);
+    }
+
+    [TestMethod]
+    public void Select_ChosenRowRemoved_GoesToARowThatCanBeUsed()
+    {
+        var choices = new BindableList<string>(["A", "B", "C"]);
+        var select = new Select<string>("B") { Choices = choices, Filter = static choice => choice != "C" };
+        using var app = TestApplication.Show(select);
+        app.Find<Select>().Click();
+        app.Run(() => choices.RemoveAt(1));
+        Assert.AreEqual(0, (app.Application.Windows[0].FocusedVisual as SelectItem)?.Index);
+        app.PressKey(Key.Enter);
+        Assert.AreEqual("A", select.Value);
+    }
+
+    [TestMethod]
+    public void Select_ClosedByItsFilterDuringAKey_DoesNotThrow()
+    {
+        var choices = new BindableList<string>(["A", "B"]);
+        var closes = false;
+        var select = new Select<string>("B") { Choices = choices };
+        select.Filter = _ =>
+        {
+            if (closes)
+            {
+                select.Close();
+            }
+
+            return true;
+        };
+        using var app = TestApplication.Show(select);
+        app.Find<Select>().Click();
+        app.Run(() =>
+        {
+            closes = true;
+            choices.RemoveAt(1);
+            app.Application.Windows[0].HandleInput(app.Application.Windows[0].View!, new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Z, Modifiers = KeyModifiers.Alt });
+        });
+        Assert.IsFalse(select.IsOpen);
+    }
+
+    [TestMethod]
+    public void Slider_WithMoreStepsThanADouble_GoesTheRightWay()
+    {
+        Assert.AreEqual(0, RangeMath.StepBy(0, -1, -1e200, 1e200, 1e-200), 1e-190);
+        Assert.AreEqual(0, RangeMath.GetValue(.5, -1e200, 1e200, 1e-200), 1e190);
     }
 }

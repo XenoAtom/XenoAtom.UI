@@ -23,7 +23,7 @@ namespace XenoAtom.UI.Inspection;
 /// or for a reader, and neither allocates memory.
 /// </para>
 /// </remarks>
-public sealed class FrameLog
+public sealed partial class FrameLog
 {
     private readonly Application _application;
     private volatile Recorder? _recorder;
@@ -112,6 +112,16 @@ public sealed class FrameLog
     /// <returns>How many there are. The newest one is the last.</returns>
     internal int CopyFrameTimes(Window window, TimeSpan span, Span<TimeSpan> times) => window.Frames is WindowRecorder recorder ? recorder.CopyFrameTimes(span, times) : 0;
 
+    /// <summary>Gets what can have changed on the screen with the last frame of the app in a window of the system.</summary>
+    /// <param name="view">The window.</param>
+    /// <param name="size">The size of the window in this frame, in pixels.</param>
+    /// <returns>The pixels, or <see langword="null"/> when nobody knows them.</returns>
+    internal static PixelArea? GetLastChanges(WindowView view, out Size32 size)
+    {
+        size = default;
+        return view.Recorder?.GetLastChanges(out size);
+    }
+
     /// <summary>Gets the number of frames of a window since the start of the log.</summary>
     internal long GetFrameCount(Window window) => window.Frames is WindowRecorder recorder ? recorder.FrameCount : 0;
 
@@ -137,6 +147,11 @@ public sealed class FrameLog
         foreach (var window in _application.Windows)
         {
             window.Frames = null;
+            window.View?.EndRecording();
+            foreach (var layer in window.Layers)
+            {
+                layer.View?.EndRecording();
+            }
         }
     }
 
@@ -157,22 +172,6 @@ public sealed class FrameLog
         public int Collections { get; init; }
         public TimeSpan PauseTime { get; init; }
     }
-
-    /// <summary>What the window thread did for a frame.</summary>
-    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown)
-    {
-        public long Frame { get; init; }
-
-        // When it will be seen, and whether another one should follow directly.
-        public TimeSpan Time { get; init; }
-        public bool IsMoving { get; init; }
-
-        // Whether nobody could see the window before it.
-        public bool IsAfterPause { get; init; }
-    }
-
-    /// <summary>When the display has shown a frame.</summary>
-    private readonly record struct ShownEntry(long Frame, TimeSpan Time);
 
     /// <summary>A turn of the UI thread.</summary>
     private readonly record struct WakeEntry(long End, WakeReasons Reasons);
@@ -244,12 +243,9 @@ public sealed class FrameLog
         }
     }
 
-    private sealed class WindowRecorder(Recorder owner, WindowView view) : WindowFrameRecorder(view)
+    private sealed partial class WindowRecorder(Recorder owner, WindowView view) : WindowFrameRecorder(view)
     {
         private readonly FrameRing<SceneEntry> _scenes = new();
-        private readonly FrameRing<FrameEntry> _frames = new();
-        private readonly FrameRing<ShownEntry> _shown = new();
-        private Action? _frameCame;
 
         // Of the UI thread, for the scene that it makes.
         private int _rounds;
@@ -293,22 +289,9 @@ public sealed class FrameLog
         private TimeSpan _handlerTime;
         private TimeSpan _currentStart;
 
-        // Of the window thread, for the frame that it draws.
-        private long _frame;
-        private TimeSpan _time;
-        private bool _isMoving;
-
-        // Whether nobody has seen the window since the last frame, and before the one that is drawn.
-        private bool _isAfterPause;
-        private bool _startsAfterPause;
-        private long _scene;
-        private long _drawStart;
-        private long _presentStart;
-        private long _allocatedBefore;
-        private TimeSpan _interval;
-        private bool _isOfOverlay;
-
         public Application Application => owner.Application;
+
+        public TimeProvider Clock => owner.Clock;
 
         public Action<Visual>? Watcher { get; set; }
 
@@ -423,59 +406,9 @@ public sealed class FrameLog
             _slowestRoot = null;
         }
 
-        public override void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval)
-        {
-            (_scene, _isOfOverlay, _interval) = (scene, isOfOverlay, interval);
-            if (!isOfOverlay)
-            {
-                (_startsAfterPause, _isAfterPause) = (_isAfterPause, false);
-            }
-
-            _allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            _drawStart = owner.Clock.GetTimestamp();
-        }
-
-        public override Action? FrameCame
-        {
-            set => Interlocked.Exchange(ref _frameCame, value);
-        }
-
-        public long FrameCount => _frames.Count;
-
-        public override void BeginPresent(long frame, TimeSpan time, bool isMoving)
-        {
-            (_frame, _time, _isMoving) = (frame, time, isMoving);
-            _presentStart = owner.Clock.GetTimestamp();
-        }
-
-        public override void Pause() => _isAfterPause = true;
-
-        public override void Shown(long frame, TimeSpan time) => _shown.Add(new ShownEntry(frame, time));
-
         private TimeSpan Now() => ToTime(owner.Clock.GetTimestamp());
 
         private TimeSpan ToTime(long timestamp) => owner.Clock.GetElapsedTime(0, timestamp);
-
-        public override void EndFrame(bool isShown)
-        {
-            var end = owner.Clock.GetTimestamp();
-            var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBefore;
-            if (!_isOfOverlay)
-            {
-                _frames.Add(new FrameEntry(
-                    _scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), _interval, allocated, isShown)
-                {
-                    Frame = _frame,
-                    Time = _time,
-                    IsMoving = _isMoving,
-                    IsAfterPause = _startsAfterPause,
-                });
-                if (Volatile.Read(ref _frameCame) is not null)
-                {
-                    Interlocked.Exchange(ref _frameCame, null)?.Invoke();
-                }
-            }
-        }
 
         public FrameStatistics GetStatistics(TimeSpan span)
         {
@@ -493,40 +426,40 @@ public sealed class FrameLog
             var all = GetAll();
             long allocatedByFrames = 0;
             long allocatedByUpdates = 0;
-            var (shown, late, missed) = (0, 0, 0);
-            var isAfterPause = false;
+            var (shown, late) = (0, 0);
             var interval = TimeSpan.Zero;
 
-            // The display tells it later, and nobody says in which order.
-            using var shownBuffer = new PooledBuffer<ShownEntry>(FrameRing<ShownEntry>.Capacity);
-            var shownSpan = _shown.CopyTo(shownBuffer.Span, out _);
-            shownSpan.Sort(static (a, b) => a.Frame.CompareTo(b.Frame));
-            ReadOnlySpan<ShownEntry> shownFrames = shownSpan;
-            var (last, lastSeen) = (default(FrameEntry), default(TimeSpan?));
+            // Both are told later, and nobody says in which order.
+            using var shownBuffer = new PooledBuffer<TimeEntry>(FrameRing<TimeEntry>.Capacity);
+            using var gpuBuffer = new PooledBuffer<TimeEntry>(FrameRing<TimeEntry>.Capacity);
+            var shownFrames = CopySorted(_shown, shownBuffer.Span);
+            var gpuTimes = CopySorted(_gpuTimes, gpuBuffer.Span);
+            var gpuCount = 0;
+            var (drawings, lastDrawing) = (default(DrawStatistics?), default(DrawStatistics?));
             foreach (ref readonly var frame in frames)
             {
-                isAfterPause |= frame.IsAfterPause;
-                if (frame.IsShown)
-                {
-                    // While something moves, each picture of the display should be another one. What the display has told counts more than the plan.
-                    var seen = FindShown(shownFrames, frame.Frame);
-                    if (last.IsMoving && frame.Interval > TimeSpan.Zero && !isAfterPause)
-                    {
-                        var time = seen is { } to && lastSeen is { } from ? to - from : frame.Time - last.Time;
-                        missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1);
-                    }
-
-                    (last, lastSeen, isAfterPause) = (frame, seen, false);
-                }
-
                 allocatedByFrames += frame.AllocatedBytes;
                 shown += frame.IsShown ? 1 : 0;
                 if (frame.IsShown && frame.Interval > TimeSpan.Zero)
                 {
                     interval = frame.Interval;
-                    late += frame.DrawTime + frame.PresentTime > interval ? 1 : 0;
+                    late += IsLate(frame, FindTime(gpuTimes, frame.Frame)) ? 1 : 0;
+                }
+
+                if (frame.IsShown && FindTime(gpuTimes, frame.Frame) is { } gpuTime)
+                {
+                    timeBuffer.Span[gpuCount++] = gpuTime;
+                }
+
+                if (frame.KnowsDrawing)
+                {
+                    drawings = (drawings ?? default) + frame.Drawing;
+                    lastDrawing = frame.Drawing.Frames > 0 && !frame.HasNewOverlay ? frame.Drawing : lastDrawing;
                 }
             }
+
+            var gpuDistribution = TimeDistribution.Create(timeBuffer.Span[..gpuCount]);
+            var allDrawings = GetDrawings();
 
             foreach (ref readonly var scene in scenes)
             {
@@ -540,7 +473,7 @@ public sealed class FrameLog
             foreach (ref readonly var scene in scenes)
             {
                 slowest = scene.SlowestGroup.Time > slowest.Time || slowest.Target.IsNone ? scene.SlowestGroup : slowest;
-                if (GetTiming(scene, allFrames, hasLostFrames, shownFrames, ref nextFrame) is { } timing)
+                if (GetTiming(scene, allFrames, hasLostFrames, shownFrames, gpuTimes, ref nextFrame) is { } timing)
                 {
                     lastInput = timing;
                     inputBuffer.Span[inputs++] = timing.Total;
@@ -550,7 +483,12 @@ public sealed class FrameLog
             return new FrameStatistics
             {
                 IsCut = (hasLostFrames && frames.Length == allFrames.Length) || (hasLostScenes && scenes.Length == allScenes.Length),
-                MissedFrames = interval > TimeSpan.Zero ? missed : null,
+                MissedFrames = interval > TimeSpan.Zero ? CountMissed(frames, shownFrames) : null,
+                GpuTime = gpuCount > 0 ? gpuDistribution : null,
+                Drawings = drawings,
+                LastDrawing = lastDrawing,
+                AllDrawings = allDrawings.All,
+                RendererMemory = allDrawings.Memory,
                 InputTime = TimeDistribution.Create(inputBuffer.Span[..inputs]),
                 LastInput = lastInput,
                 SlowestGroup = slowest.Target.IsNone ? null : slowest,
@@ -579,12 +517,15 @@ public sealed class FrameLog
             using var buffer = new PooledBuffer<FrameEntry>(FrameRing<FrameEntry>.Capacity);
             var now = owner.Clock.GetTimestamp();
             var frames = _frames.CopyTo(buffer.Span, out _);
+            using var gpuBuffer = new PooledBuffer<TimeEntry>(FrameRing<TimeEntry>.Capacity);
+            var gpuTimes = CopySorted(_gpuTimes, gpuBuffer.Span);
             var late = new List<LateFrame>();
             foreach (ref readonly var frame in frames[GetStart(frames, static (in FrameEntry entry) => entry.End, now, span)..])
             {
-                if (frame.IsShown && frame.Interval > TimeSpan.Zero && frame.DrawTime + frame.PresentTime > frame.Interval)
+                var gpuTime = FindTime(gpuTimes, frame.Frame);
+                if (frame.IsShown && IsLate(frame, gpuTime))
                 {
-                    late.Add(new LateFrame(frame.Scene, owner.Clock.GetElapsedTime(frame.End, now), frame.DrawTime, frame.PresentTime, frame.Interval));
+                    late.Add(new LateFrame(frame.Scene, owner.Clock.GetElapsedTime(frame.End, now), frame.DrawTime, frame.PresentTime, frame.Interval) { GpuTime = gpuTime });
                 }
             }
 
@@ -593,7 +534,8 @@ public sealed class FrameLog
 
         /// <summary>Puts together what the two threads and the display know about an input. The scenes come in their order, so nothing is searched twice.</summary>
         /// <returns>The way, or <see langword="null"/> without an input, or while its frame has not come yet.</returns>
-        private InputTiming? GetTiming(in SceneEntry scene, ReadOnlySpan<FrameEntry> frames, bool hasLostFrames, ReadOnlySpan<ShownEntry> shown, ref int nextFrame)
+        private InputTiming? GetTiming(
+            in SceneEntry scene, ReadOnlySpan<FrameEntry> frames, bool hasLostFrames, ReadOnlySpan<TimeEntry> shown, ReadOnlySpan<TimeEntry> gpuTimes, ref int nextFrame)
         {
             // When the oldest frame that is known has shown the scene, one before it can have been the first.
             if (!scene.HasInput || (hasLostFrames && (frames.IsEmpty || frames[0].Scene >= scene.Scene)))
@@ -602,7 +544,7 @@ public sealed class FrameLog
             }
 
             // A newer scene shows the change too, when this one was replaced.
-            while (nextFrame < frames.Length && (!frames[nextFrame].IsShown || frames[nextFrame].Scene < scene.Scene))
+            while (nextFrame < frames.Length && (!frames[nextFrame].IsShown || frames[nextFrame].IsOfPopup || frames[nextFrame].Scene < scene.Scene))
             {
                 nextFrame++;
             }
@@ -612,12 +554,26 @@ public sealed class FrameLog
                 return null;
             }
 
-            ref readonly var frame = ref frames[nextFrame];
-            var end = ToTime(frame.End);
-            TimeSpan? display = FindShown(shown, frame.Frame) is { } seen ? (seen > end ? seen - end : TimeSpan.Zero) : null;
+            ref readonly var first = ref frames[nextFrame];
+            ref readonly var last = ref first;
+            var (draw, present, gpu) = (first.DrawTime, first.PresentTime, FindTime(gpuTimes, first.Frame));
+
+            // The change can be in a popup with a window of its own, whose frame comes directly after this one.
+            for (var i = nextFrame + 1; i < frames.Length && frames[i].IsOfPopup && frames[i].Scene == first.Scene; i++)
+            {
+                if (frames[i].IsShown && frames[i].IsFirstOfScene)
+                {
+                    last = ref frames[i];
+                    (draw, present) = (draw + last.DrawTime, present + last.PresentTime);
+                    gpu = FindTime(gpuTimes, last.Frame) is { } time ? (gpu ?? default) + time : gpu;
+                }
+            }
+
+            var end = ToTime(last.End);
+            TimeSpan? display = FindTime(shown, last.Frame) is { } seen ? (seen > end ? seen - end : TimeSpan.Zero) : null;
 
             var published = ToTime(scene.End);
-            var drawStart = end - frame.PresentTime - frame.DrawTime;
+            var drawStart = ToTime(first.End) - first.PresentTime - first.DrawTime;
             return new InputTiming
             {
                 Kind = scene.Input,
@@ -626,23 +582,11 @@ public sealed class FrameLog
                 Handler = scene.HandlerTime,
                 Update = published - scene.HandlerStart - scene.HandlerTime,
                 Wait = drawStart > published ? drawStart - published : TimeSpan.Zero,
-                Draw = frame.DrawTime,
-                Present = frame.PresentTime,
+                Draw = draw,
+                Present = present,
                 Display = display,
+                Gpu = gpu,
             };
-        }
-
-        /// <summary>Finds when the display has shown a frame, or <see langword="null"/> when it has not told.</summary>
-        private static TimeSpan? FindShown(ReadOnlySpan<ShownEntry> shown, long frame)
-        {
-            var (start, end) = (0, shown.Length);
-            while (start < end)
-            {
-                var middle = (start + end) / 2;
-                (start, end) = shown[middle].Frame < frame ? (middle + 1, end) : (start, middle);
-            }
-
-            return start < shown.Length && shown[start].Frame == frame ? shown[start].Time : null;
         }
 
         /// <summary>Ends the step that ran. The runs come in the order of the steps, so the clock is read a few times for an update, and not for each run.</summary>
@@ -772,10 +716,14 @@ public sealed class FrameLog
         {
             var count = 0;
             var next = 0;
+
+            // Whether a frame before the next one is known. Those of popups say nothing about it.
+            var hasEarlier = !hasLostFrames;
             foreach (ref readonly var scene in scenes)
             {
-                while (next < frames.Length && frames[next].Scene < scene.Scene)
+                while (next < frames.Length && (frames[next].IsOfPopup || frames[next].Scene < scene.Scene))
                 {
+                    hasEarlier |= !frames[next].IsOfPopup;
                     next++;
                 }
 
@@ -784,7 +732,7 @@ public sealed class FrameLog
                     break;
                 }
 
-                count += frames[next].Scene != scene.Scene && (next > 0 || !hasLostFrames) ? 1 : 0;
+                count += frames[next].Scene != scene.Scene && hasEarlier ? 1 : 0;
             }
 
             return count;

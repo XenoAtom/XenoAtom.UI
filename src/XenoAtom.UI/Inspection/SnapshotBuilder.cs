@@ -564,20 +564,17 @@ internal sealed class SnapshotBuilder
     /// <summary>Finds the innermost visual at a place in the window, also one that takes no pointer. Of a secret it finds nothing that is in it.</summary>
     public static Visual? FindVisual(Window window, PointF64 position)
     {
-        // What goes out of the window cannot be seen there.
-        if (!GetBounds(window).Contains(position))
-        {
-            return null;
-        }
-
+        // What goes out of the window cannot be seen there, except a popup with a window of its own.
+        var isInWindow = GetBounds(window).Contains(position);
         Visual? found = null;
         for (var i = window.Layers.Count - 1; i >= 0 && found is null; i--)
         {
             // A layer is as large as the window. What counts is in it, unless nothing behind it can be used.
-            found = Find(window.Layers[i]) is { } inLayer and not Layer { IsModal: false } ? inLayer : null;
+            var layer = window.Layers[i];
+            found = (isInWindow || layer.HasWindow) && Find(layer) is { } inLayer and not Layer { IsModal: false } ? inLayer : null;
         }
 
-        found ??= Find(window);
+        found ??= isInWindow ? Find(window) : null;
         return found is null ? null : Secrets.Find(found) ?? found;
 
         Visual? Find(Visual visual)
