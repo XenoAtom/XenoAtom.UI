@@ -432,7 +432,7 @@ public partial class Window
     /// <summary>
     /// Gets whether a visual is another one or in it, as the pointer sees it. What is in the menu of a button is not in the button.
     /// </summary>
-    private static bool IsInPlace(Visual around, Visual? visual)
+    internal static bool IsInPlace(Visual around, Visual? visual)
     {
         for (; visual is not null; visual = visual.PlaceParent)
         {

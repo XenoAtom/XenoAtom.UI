@@ -51,6 +51,14 @@ public partial class Window
         var old = _focused;
         _focused = visual;
         _firstKey = null;
+        if (visual is not null)
+        {
+            foreach (var layer in _layers)
+            {
+                layer.OnFocusMoved(old, visual);
+            }
+        }
+
         try
         {
             FocusedVisual = visual;
@@ -444,11 +452,6 @@ public partial class Window
 
         if (pane is not null && FindIn(pane) is { } target)
         {
-            if (GetLayer(target) is { IsPassive: true } layer && !layer.IsSelfOrAround(_focused))
-            {
-                layer.KeepLastFocused(_focused);
-            }
-
             SetFocus(target);
             target.ScrollIntoView();
         }

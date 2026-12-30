@@ -13,12 +13,15 @@ namespace XenoAtom.UI;
 /// <code>
 /// Toast.Show(window, "3 files are in the trash", undoCommand);
 /// </code>
-/// It stands in the lower corner of the window for eight beats of the theme, and longer while the pointer or the keyboard is on it. F6 goes to its button. An error does not
-/// belong here: it stays where it has happened.
+/// It stands in the lower corner of the window for eight beats of the theme, and longer while the pointer or the keyboard is on it. F6 goes to its button. The three newest
+/// messages are shown, and older ones wait for their place. An error does not belong here: it stays where it has happened.
 /// </remarks>
 public sealed class Toast
 {
     private const int Beats = 8;
+
+    // More than these nobody reads. The older ones come back when there is room.
+    private const int MaxShown = 3;
 
     private readonly ToastPanel _panel;
     private readonly Layer _layer;
@@ -70,7 +73,7 @@ public sealed class Toast
     /// <summary>Shows a text with a button, such as one that undoes what has ended.</summary>
     /// <param name="owner">The window, or a visual in it. The message stays when the visual goes away.</param>
     /// <param name="text">The text.</param>
-    /// <param name="action">The command of the button, or <see langword="null"/>. The button shows its keys too, and the message closes when it has run the command.</param>
+    /// <param name="action">The command of the button, or <see langword="null"/>. The button shows its keys too. The message closes when the command has run, also with its keys.</param>
     /// <returns>The message.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> or <paramref name="text"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
@@ -91,7 +94,7 @@ public sealed class Toast
     /// <summary>Shows something else than a text alone, with a button.</summary>
     /// <param name="owner">The window, or a visual in it. The message stays when the visual goes away.</param>
     /// <param name="content">What it says.</param>
-    /// <param name="action">The command of the button, or <see langword="null"/>. The button shows its keys too, and the message closes when it has run the command.</param>
+    /// <param name="action">The command of the button, or <see langword="null"/>. The button shows its keys too. The message closes when the command has run, also with its keys.</param>
     /// <returns>The message.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="owner"/> or <paramref name="content"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The owner is not in a window, the content is in a visual already, or this is not the UI thread.</exception>
@@ -110,7 +113,9 @@ public sealed class Toast
         if (FindLayer(window) is { } layer)
         {
             // The newest one is next to the edge.
-            ((VStack)layer.Content).Add(panel);
+            var stack = (VStack)layer.Content;
+            stack.Add(panel);
+            ShowNewest(stack);
         }
         else
         {
@@ -135,6 +140,7 @@ public sealed class Toast
     /// <exception cref="InvalidOperationException">This is not the UI thread.</exception>
     public void Close()
     {
+        _panel.VerifyAccess();
         _timer?.Stop();
         if (!IsOpen)
         {
@@ -148,13 +154,40 @@ public sealed class Toast
         }
         else
         {
-            if (_panel.IsSelfOrAround(_panel.Window!.FocusedVisual))
+            var window = _panel.Window!;
+            if (_panel.IsSelfOrAround(window.FocusedVisual) && !_layer.GiveKeyboardBack())
             {
-                // It goes to where the user was, and not to the next message.
-                _layer.GiveKeyboardBack();
+                // It goes to where the user was. When this has gone too, nobody has it, and not the next message.
+                window.SetFocus(null);
             }
 
             stack.Remove(_panel);
+            ShowNewest(stack);
+        }
+
+        _panel.Release();
+    }
+
+    /// <summary>Finds the message in which a visual is.</summary>
+    internal static ToastPanel? FindPanel(Visual? visual)
+    {
+        while (visual is not null and not ToastPanel)
+        {
+            visual = visual.Parent;
+        }
+
+        return visual as ToastPanel;
+    }
+
+    private static void ShowNewest(VStack stack)
+    {
+        var count = 0;
+        for (var i = stack.Children.Length - 1; i >= 0; i--)
+        {
+            // What the user uses now stays.
+            var panel = stack.Children[i];
+            panel.IsVisible = count < MaxShown || panel.IsHovered || panel.IsSelfOrAround(panel.Window?.FocusedVisual);
+            count += panel.IsVisible ? 1 : 0;
         }
     }
 
@@ -173,9 +206,9 @@ public sealed class Toast
 
     private void OnTime()
     {
-        if (_panel.Window is { } window && (_panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
+        if (_panel.Window is { } window && (!_panel.IsVisible || _panel.IsHovered || _panel.IsSelfOrAround(window.FocusedVisual) || window.IsBehindModalLayer(_panel)))
         {
-            // The user reads it, or has to answer something else first.
+            // The user reads it, or has not seen it yet, or has to answer something else first.
             _timer!.Interval = _beat * (Beats / 2);
             _timer.Start();
             return;

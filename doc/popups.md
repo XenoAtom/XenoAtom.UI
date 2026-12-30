@@ -112,9 +112,9 @@ A toast says that something has ended. It goes by itself.
 Toast.Show(list, "3 files are in the trash", undoCommand);
 ```
 
-It stands in the lower corner of the window for eight beats of the theme, which are 4 seconds. It stays longer while the pointer or the keyboard is on it, and behind a dialog. It does not go with its owner, only with the window. Several stand above each other.
+It stands in the lower corner of the window for eight beats of the theme, which are 4 seconds. It stays longer while the pointer or the keyboard is on it, and behind a dialog. It does not go with its owner, only with the window. Up to three stand above each other. When a fourth comes, the oldest one is hidden until there is room, and its time goes on.
 
-- The command gets a button with its keys. The toast closes when it has run.
+- The command gets a button with its keys. The toast closes when the command has run, by the button or by its keys anywhere in the window.
 - Anything can be in a toast, such as a lamp: `Toast.Show(list, new Lamp("The update is installed", LampState.Ok))`.
 - One for work that goes on has `StaysOpen`. Set it back to `false` when the work has ended, and the toast has its eight beats again.
 - F6 goes to this button, and F6 or Escape goes back. Escape also closes the toast.

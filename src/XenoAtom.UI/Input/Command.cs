@@ -154,6 +154,9 @@ public sealed partial class Command
     /// <returns>The text.</returns>
     public override string ToString() => Bind.Text.Peek();
 
+    /// <summary>Called when it has begun, with the visual that has asked. A message that offers it goes then.</summary>
+    internal event Action<Visual?>? HasRun;
+
     internal bool Run(Visual? source, bool isFromProgram)
     {
         // The code can run because of something else that a person has done.
@@ -168,12 +171,14 @@ public sealed partial class Command
         if (_action is not null)
         {
             _action(new CommandContext(this, source, isFromProgram, CancellationToken.None));
+            HasRun?.Invoke(source);
             return true;
         }
 
         _cancellation = new CancellationTokenSource();
         IsRunning = true;
         _ = RunAsync(new CommandContext(this, source, isFromProgram, _cancellation.Token));
+        HasRun?.Invoke(source);
         return true;
     }
 
