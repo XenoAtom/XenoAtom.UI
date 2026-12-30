@@ -1155,7 +1155,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
     }
 
-    /// <summary>Gets whether something moves by itself. A window thread that does not answer moves nothing.</summary>
+    /// <summary>Gets whether something moves by itself. While the window thread does not answer, nobody knows, and that is no rest.</summary>
     private async Task<bool> IsMovingAsync(CancellationToken cancellationToken)
     {
         try
@@ -1164,7 +1164,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         catch (TimeoutException)
         {
-            return false;
+            return true;
         }
     }
 

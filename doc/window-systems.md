@@ -64,6 +64,7 @@ var window = new Window("Letters")
 - **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
 - **A dialog** in the window does not block these buttons, as it does not block those of a system. A window with a modal window above it is blocked completely.
 - **The mouse** does what people know: a drag moves the window, two clicks make it large or do what the settings of macOS say, and on Windows and Linux the right button opens the menu of the system, when the window manager has one.
+- **A press on the title** closes an open menu or popup, as each press beside it. The system takes the pointer then, so the app gets `PointerPressed` and right after it `PointerCanceled`. A window system of your own sends both too.
 
 | | The buttons and the edges |
 | :--- | :--- |

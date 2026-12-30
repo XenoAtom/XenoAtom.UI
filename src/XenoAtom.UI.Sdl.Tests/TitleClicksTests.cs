@@ -34,8 +34,8 @@ public sealed class TitleClicksTests
     [DataRow(200)]
     public void PressThatIsToldTwice_IsOne(int later)
     {
-        Press(1000);
-        Press(1000 + later);
+        Assert.IsTrue(Press(1000));
+        Assert.IsFalse(Press(1000 + later));
         Assert.IsFalse(_clicks.Release(At(20)));
         Press(1300);
         Press(1300 + later);
@@ -61,7 +61,7 @@ public sealed class TitleClicksTests
 
     private static SDL.Point At(int x) => new() { X = x, Y = 10 };
 
-    private void Press(int time, int x = 20, bool isOnTitle = true) => _clicks.Press(TimeSpan.FromMilliseconds(time), At(x), isOnTitle);
+    private bool Press(int time, int x = 20, bool isOnTitle = true) => _clicks.Press(TimeSpan.FromMilliseconds(time), At(x), isOnTitle);
 
     private bool Click(int time, int x = 20, bool isOnTitle = true)
     {
