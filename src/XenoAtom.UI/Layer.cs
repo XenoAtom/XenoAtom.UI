@@ -73,6 +73,9 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets whether no key goes on to the owner.</summary>
     public bool KeepsKeys { get; init; }
 
+    /// <summary>Gets or sets what says whether it still has a reason to be open, or <see langword="null"/>. Otherwise it closes with the next frame.</summary>
+    public Func<bool>? HasReason { get; set; }
+
     /// <summary>Gets the visual at which the content stands, or <see langword="null"/> for the center of the window.</summary>
     public Visual? Anchor { get; init; }
 

@@ -34,7 +34,6 @@ public sealed partial class SplitButton : Control
         FocusScope = FocusScope.Group;
         AddChild(_main = new SplitButtonPart(this, isArrow: false) { Content = content });
         AddChild(_arrow = new SplitButtonPart(this, isArrow: true));
-        menu.Closed += (_, _) => IsMenuOpen = false;
     }
 
     /// <summary>
@@ -90,8 +89,20 @@ public sealed partial class SplitButton : Control
     /// <exception cref="InvalidOperationException">The button is not in a window, or this is not the UI thread.</exception>
     public void OpenMenu()
     {
+        // The menu can live longer than the button, so it knows it only while it is open.
+        Menu.Closed -= OnMenuClosed;
         Menu.Open(this);
         IsMenuOpen = Menu.IsOpen;
+        if (IsMenuOpen)
+        {
+            Menu.Closed += OnMenuClosed;
+        }
+    }
+
+    private void OnMenuClosed(object? sender, EventArgs e)
+    {
+        Menu.Closed -= OnMenuClosed;
+        IsMenuOpen = false;
     }
 
     internal void OnMainPressed() => Raise(ClickedEvent);

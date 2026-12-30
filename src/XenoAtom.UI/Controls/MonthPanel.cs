@@ -81,6 +81,16 @@ internal sealed partial class MonthPanel : Visual
         Fill(text.GetMonth(current));
     }
 
+    /// <summary>Marks another date as the one of the field. The month and the current day stay.</summary>
+    public void ShowChosen(DateOnly? chosen)
+    {
+        if (chosen != _look.Chosen)
+        {
+            _look.Chosen = chosen;
+            Fill(_month);
+        }
+    }
+
     /// <summary>Gives the keyboard to the current day.</summary>
     public void TakeKeyboard() => FindDay(_current)?.Focus();
 

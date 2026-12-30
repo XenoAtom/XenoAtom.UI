@@ -24,6 +24,9 @@ internal sealed class ComboPart
     private string[]? _searchedIn;
     private string? _term;
 
+    // The value for which somebody searches. When the app has another one, they do not any more.
+    private string? _valueText;
+
     // A tool writes. It does not look at a list.
     private bool _isQuiet;
 
@@ -65,6 +68,7 @@ internal sealed class ComboPart
     public void Open()
     {
         using var untracked = Run.Untracked();
+        _valueText = _combo.ValueText;
         Search(null);
         Show(_combo.ChosenIndex);
     }
@@ -78,6 +82,7 @@ internal sealed class ComboPart
     {
         using var untracked = Run.Untracked();
         var text = PaletteSearch.Fold(_field.Editor.Text.ToString()!);
+        _valueText = _combo.ValueText;
         Search(text.Length == 0 ? null : text);
         var hasFound = _items.Count > 0;
         if (_isQuiet || !_field.IsFocused)
@@ -213,11 +218,18 @@ internal sealed class ComboPart
         }
     }
 
-    /// <summary>Searches again when the choices are other ones. A run that calls this runs again after the next change.</summary>
+    /// <summary>Searches again when the choices are other ones, and shows all of them when the app has set another value. A run that calls this runs again after the next change.</summary>
     public void Update()
     {
-        var texts = _texts.Value;
-        if (!ReferenceEquals(texts, _searchedIn))
+        var (texts, value) = (_texts.Value, _combo.ValueText);
+        if (_list is { } list && value != _valueText)
+        {
+            using var untracked = Run.Untracked();
+            _valueText = value;
+            Search(null);
+            list.Show(_combo.ChosenIndex);
+        }
+        else if (!ReferenceEquals(texts, _searchedIn))
         {
             using var untracked = Run.Untracked();
             var current = _list?.TryGetCurrent(out var index) == true ? index : -1;
@@ -300,6 +312,9 @@ internal interface IComboField
 
     /// <summary>Gets the index of the choice that the field has now, or -1.</summary>
     int ChosenIndex { get; }
+
+    /// <summary>Gets the text of the value that the app has. The text in the field can be another one.</summary>
+    string ValueText { get; }
 
     /// <summary>Gets the text of a choice.</summary>
     string GetChoiceText(int index);

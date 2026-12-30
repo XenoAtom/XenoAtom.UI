@@ -200,7 +200,7 @@ var grid = new PropertyGrid(PropertyList.Of(button)) { ShowsSearch = true };
 
 It needs no reflection, but an app that calls it contains the editors of all types. A visual with a secret, such as a `PasswordBox`, has no properties there.
 
-A `RemoteProperty` is for a value in another process. It reads a text, and writes it when somebody has finished it. The answer says what is wrong, or `null`:
+A `RemoteProperty` is for a value in another process. It reads a text, and writes it when somebody has finished it. A value that comes while somebody writes does not take their text away. The answer says what is wrong, or `null`:
 
 ```csharp
 var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
