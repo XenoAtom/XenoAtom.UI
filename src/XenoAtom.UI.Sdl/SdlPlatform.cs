@@ -32,12 +32,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private readonly PosixSignalRegistration?[] _signals = new PosixSignalRegistration?[2];
     private int _isAskedToEnd;
 
-    // The clipboard through delegates, so that NativeAOT leaves it out of an app that never asks for it.
-    private readonly Lock _clipboardLock = new();
-    private IPlatformClipboard? _clipboard;
-    private volatile Action? _runClipboard;
-    private Action? _closeClipboard;
-    private bool _isClipboardClosed;
+    // What the clipboard and the links ask for. It goes through delegates, so that NativeAOT leaves it out of an app that uses neither of them.
+    private readonly Lock _requestsLock = new();
+    private WindowThreadRequests? _requests;
+    private volatile Action? _runRequests;
+    private Action? _closeRequests;
+    private bool _areRequestsClosed;
 
     public SdlPlatform(WindowSurfaces surfaces) : this(surfaces, NativeSettings.Start)
     {
@@ -86,29 +86,31 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public AppIdentity? Identity => _sink?.Application.AppId is { } id ? SdlFolders.GetIdentity(id) : null;
 
-    public IPlatformLauncher Launcher { get; } = new SdlLauncher();
+    public IPlatformLauncher Launcher => field ??= new SdlLauncher(Requests);
 
-    /// <summary>Gets the clipboard, which is made for the first one who asks.</summary>
-    public IPlatformClipboard Clipboard
+    public IPlatformClipboard Clipboard => field ??= new SdlClipboard(Requests);
+
+    /// <summary>Gets what waits for the window thread. It is made for the first one who asks.</summary>
+    private WindowThreadRequests Requests
     {
         get
         {
-            lock (_clipboardLock)
+            lock (_requestsLock)
             {
-                if (_clipboard is null)
+                if (_requests is null)
                 {
-                    var clipboard = new SdlClipboard(Wake);
-                    if (_isClipboardClosed)
+                    var requests = new WindowThreadRequests(Wake);
+                    if (_areRequestsClosed)
                     {
-                        clipboard.Close();
+                        requests.Close();
                     }
 
-                    _clipboard = clipboard;
-                    _closeClipboard = clipboard.Close;
-                    _runClipboard = clipboard.Run;
+                    _requests = requests;
+                    _closeRequests = requests.Close;
+                    _runRequests = requests.Run;
                 }
 
-                return _clipboard;
+                return _requests;
             }
         }
     }
@@ -179,7 +181,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             TellSettings();
         }
 
-        _runClipboard?.Invoke();
+        _runRequests?.Invoke();
         foreach (var window in _windows)
         {
             window.TellFrameDue();
@@ -209,10 +211,10 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             _windows[^1].Dispose();
         }
 
-        lock (_clipboardLock)
+        lock (_requestsLock)
         {
-            _isClipboardClosed = true;
-            _closeClipboard?.Invoke();
+            _areRequestsClosed = true;
+            _closeRequests?.Invoke();
         }
 
         foreach (var signal in _signals)
