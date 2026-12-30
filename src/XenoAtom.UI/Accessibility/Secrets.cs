@@ -47,6 +47,7 @@ internal static class Secrets
         try
         {
             visual.Describe(ref semantics);
+            semantics.IsSecret |= visual.Parent?.IsSecretPart(visual) == true;
         }
         catch (Exception)
         {

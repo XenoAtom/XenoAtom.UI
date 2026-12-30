@@ -198,6 +198,7 @@ public sealed partial class Window : Visual
             Overlay?.Dispose();
             LastScene?.Reset(default, default, 0, 0);
             (Application, View, Frames, Overlay, LastScene) = (null, null, null, null, null);
+            LeaveInput();
             LeaveHosting();
         }
     }

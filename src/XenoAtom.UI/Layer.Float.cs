@@ -20,6 +20,12 @@ internal sealed partial class Layer
     public static void OpenFloat(FloatKind kind, Visual content, Visual owner, in FloatPlace place, bool isDismissedOutside, Action<Layer> opening)
     {
         var theme = GetTheme(owner);
+        if (!IsSeen(owner) || !IsSeen(place.Anchor))
+        {
+            // It would close with the next frame. Who hears of this can open it again, and there would be no end.
+            return;
+        }
+
         var layer = new Layer
         {
             Content = content,
@@ -47,6 +53,8 @@ internal sealed partial class Layer
             layer.Frame.Content = null;
             throw;
         }
+
+        static bool IsSeen(Visual visual) => visual is { IsEffectivelyVisible: true, IsLeaving: false };
     }
 
     /// <summary>Opens a layer with a dialog: in the middle of the window, over a scrim that keeps all that is behind it from being used.</summary>

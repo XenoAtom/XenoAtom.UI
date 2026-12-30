@@ -29,6 +29,9 @@ internal sealed partial class Layer : Visual
     private bool _isOpening;
     private CloseReason? _closesWith;
 
+    // What is in it can close it again while it leaves.
+    private bool _isClosing;
+
     // How much of the way of its anchor it goes: 1, or 0 where the edge of the window holds it.
     private SizeF64 _following = new(1, 1);
 
@@ -142,6 +145,7 @@ internal sealed partial class Layer : Visual
         }
         catch
         {
+            _lastFocused = null;
             DetachLayer();
             throw;
         }
@@ -152,7 +156,10 @@ internal sealed partial class Layer : Visual
 
         try
         {
-            window.OnLayerOpened(this);
+            if (ReferenceEquals(owner.Window, window))
+            {
+                window.OnLayerOpened(this);
+            }
         }
         catch
         {
@@ -204,7 +211,7 @@ internal sealed partial class Layer : Visual
 
     internal void Close(CloseReason reason)
     {
-        if (Window is not { } window)
+        if (Window is not { } window || _isClosing)
         {
             return;
         }
@@ -216,7 +223,7 @@ internal sealed partial class Layer : Visual
             return;
         }
 
-        _closesWith = null;
+        (_closesWith, _isClosing) = (null, true);
         var owner = Parent;
         var hadFocus = window.FocusedVisual is null || IsSelfOrAround(window.FocusedVisual);
         window.OnLayerClosing(this);
@@ -236,6 +243,17 @@ internal sealed partial class Layer : Visual
         {
             // The layers in this one have closed theirs, and they belong to it for the platform.
             view?.Close();
+            _isClosing = false;
+        }
+
+        try
+        {
+            // What has left can have opened something meanwhile.
+            window.ForgetLost();
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
         }
 
         _hasFailed = false;
