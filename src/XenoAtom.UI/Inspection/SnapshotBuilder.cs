@@ -177,7 +177,7 @@ internal sealed class SnapshotBuilder
 
         static bool HasText(Visual around)
         {
-            foreach (var child in around.UntrackedChildren)
+            foreach (var child in around.PlacedChildren)
             {
                 if (child.IsVisible && (child.Name is not null || child is TextBlock { Text.Length: > 0 } || HasText(child)))
                 {
