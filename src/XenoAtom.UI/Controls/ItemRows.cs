@@ -981,8 +981,10 @@ internal sealed partial class ItemRows : Visual
         (start, end) = end - start > viewport ? (top, top + height) : (start, end);
         if (_owner.FindGroup(index) is var (header, _) && header != index)
         {
-            // Nothing is seen below the header. With the first item the header itself comes into view.
-            start = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : start - GetPlace(header).Height;
+            // With the first item the header comes into view, and nothing is seen below a header that stays at the top. The item comes first when both do not fit, as in a
+            // narrow list with large texts.
+            var shown = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : _owner.HeaderLook <= ListHeaderKind.Float ? start - GetPlace(header).Height : start;
+            start = end - shown <= viewport ? shown : start;
         }
 
         var wanted = Math.Max(0, double.IsNaN(last) ? Math.Min(start, Math.Max(offset.Y, end - viewport)) : last);
