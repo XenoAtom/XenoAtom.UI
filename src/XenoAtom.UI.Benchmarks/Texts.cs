@@ -12,13 +12,16 @@ internal static class Texts
 {
     private const int Length = 100_000_000;
 
-    public static void Run()
+    public static void Run() => WithFile(Run);
+
+    /// <summary>Makes a file of 100 MB, which looks like code, and removes it again.</summary>
+    public static void WithFile(Action<string> action)
     {
         var path = Path.Combine(Path.GetTempPath(), $"xaui-{Environment.ProcessId}.txt");
         try
         {
             Write(path);
-            Run(path);
+            action(path);
         }
         finally
         {
@@ -79,7 +82,7 @@ internal static class Texts
         return count;
     }
 
-    private static async Task<TextContent> ReadAsync(string path)
+    public static async Task<TextContent> ReadAsync(string path)
     {
         await using var stream = await new FileGrant(path).OpenReadAsync();
         return await TextContent.ReadAsync(stream);

@@ -16,6 +16,7 @@ public abstract partial class DocumentEditor
     // The document that the lines and the carets are for, and which of its versions.
     private TextDocument? _shownDocument;
     private int _version;
+    private bool _wasLoading;
 
     // The text in work of an input method.
     private TextInputEvent _composition;
@@ -119,6 +120,7 @@ public abstract partial class DocumentEditor
         {
             ArgumentNullException.ThrowIfNull(document, nameof(Document));
             (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
+            _wasLoading = document.IsLoading;
             _composition = default;
             DropPastes();
             Lines.Load(document.Root);
@@ -150,6 +152,9 @@ public abstract partial class DocumentEditor
             return;
         }
 
+        // What was read of a file since then comes at the end, and nobody has written it. So a caret at the end, such as in the empty text at the start, stays.
+        var isRead = _wasLoading;
+        _wasLoading = document.IsLoading;
         if (!document.TryGetChanges(_version, out var changes))
         {
             _version = version;
@@ -170,13 +175,17 @@ public abstract partial class DocumentEditor
         KeepPlace();
         MovePlace(changes);
         Lines.Apply(document.Root, changes);
-        MoveDrag(changes);
+        if (!isRead)
+        {
+            MoveDrag(changes);
+        }
+
         foreach (var request in CollectionsMarshal.AsSpan(_pastes))
         {
             request.Carets.Apply(changes);
         }
 
-        if (movesCarets && CaretList.Apply(changes))
+        if (movesCarets && !isRead && CaretList.Apply(changes))
         {
             TellCarets();
         }
