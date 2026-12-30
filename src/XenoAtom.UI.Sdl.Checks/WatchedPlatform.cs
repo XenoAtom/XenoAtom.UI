@@ -5,7 +5,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -32,6 +31,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public string? Driver { get; private set; }
 
     public AppIdentity? Identity => inner.Identity;
+
+    public GraphicsInfo? Graphics => inner.Graphics;
 
     public IPlatformLauncher Launcher => inner.Launcher;
 

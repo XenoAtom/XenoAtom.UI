@@ -21,7 +21,7 @@ if (!GalleryOptions.TryParse(args, out var options, out var error))
 }
 
 var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
-Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Vulkan).WithScreenReaders(), info, () =>
+Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
 {
 #if DEBUG
     // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.

@@ -2,11 +2,11 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Globalization;
 using System.Reflection.Metadata;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 
@@ -252,7 +252,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 // Who disposes an application can do so because of another error, which this one must not hide.
                 if (!application.Report(exception))
                 {
-                    Trace.TraceError($"XenoAtom.UI: a window has failed while it was closed. {exception}");
+                    DebugOutput.WriteError($"a window has failed while it was closed. {exception}");
                 }
             }
         }

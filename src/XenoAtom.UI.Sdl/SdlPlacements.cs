@@ -83,7 +83,7 @@ internal sealed class SdlPlacements(string? folder)
 
             try
             {
-                File.WriteAllLines(temporary, _all.Select(static item => Format(item.Key, item.Placement)));
+                File.WriteAllLines(temporary, _all.ConvertAll(static item => Format(item.Key, item.Placement)));
                 File.Move(temporary, path, overwrite: true);
             }
             finally
@@ -146,7 +146,8 @@ internal sealed class SdlPlacements(string? folder)
         var all = new List<(string, SdlPlacement)>();
         if (folder is not null && Path.Combine(folder, FileName) is var path && Path.Exists(path))
         {
-            foreach (var line in File.ReadLines(path).Take(MaxCount))
+            using var reader = File.OpenText(path);
+            for (var i = 0; i < MaxCount && reader.ReadLine() is { } line; i++)
             {
                 if (Parse(line) is { } item)
                 {

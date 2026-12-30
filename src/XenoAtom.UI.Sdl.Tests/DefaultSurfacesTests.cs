@@ -1,0 +1,304 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Graphics;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Sdl.Tests;
+
+/// <summary>What draws with <see cref="Desktop.Default"/>: the GPU while it works, and the CPU after that. The checks of the real windows have a real driver that is missing or fails.</summary>
+[TestClass]
+public sealed class DefaultSurfacesTests
+{
+    [TestMethod]
+    public void WithoutADriver_TheCpuDraws()
+    {
+        var gpu = new PlayedGpu { CreateError = new PlatformNotSupportedException("For an app with only this one.", new GraphicsException("No driver.")) };
+        using var test = new Setup(gpu);
+        Assert.AreEqual(new GraphicsInfo("CPU", IsCpu: true) { FallbackReason = "No driver." }, test.Platform.Graphics);
+        Assert.IsTrue(gpu.IsDisposed);
+        var window = test.Open();
+        Assert.AreEqual(PresentResult.Shown, test.Present(window));
+        Assert.AreEqual(1, gpu.Created, "Nobody asks again.");
+    }
+
+    [TestMethod]
+    public void WithADriver_TheGpuDraws()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+        Assert.AreEqual(new GraphicsInfo("Played", IsCpu: false), test.Platform.Graphics);
+        Assert.AreEqual(1, gpu.Frames);
+        Assert.IsFalse(gpu.IsDisposed);
+        test.Platform.Dispose();
+        Assert.IsTrue(gpu.IsDisposed);
+    }
+
+    [TestMethod]
+    public void WhenTheDeviceIsLost_TheCpuGoesOnInAllWindows()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        var second = test.Open();
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+        Assert.AreEqual(PresentResult.Shown, test.Present(second));
+        var meter = test.First.Meter!;
+        meter.IsOn = true;
+        test.Exposed = 0;
+
+        gpu.Errors.Enqueue(new GraphicsDeviceLostException());
+        Assert.AreEqual(PresentResult.Again, test.Present(test.First));
+        Assert.AreEqual((0, true), (gpu.Open, gpu.IsDisposed));
+        Assert.AreEqual(2, test.Exposed, "Both windows need their last frame again.");
+        Assert.IsTrue(test.Platform.Graphics is { IsCpu: true, FallbackReason.Length: > 0 });
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+        Assert.AreEqual(PresentResult.Shown, test.Present(second));
+        Assert.AreEqual(2, gpu.Frames);
+
+        // Who measures the first window has asked for its meter only once.
+        Assert.AreSame(meter, test.First.Meter);
+        Assert.IsTrue(meter.IsOn);
+        Assert.IsNotNull(meter.LastFrame);
+        Assert.IsFalse(second.Meter!.IsOn);
+        second.Dispose();
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+    }
+
+    [TestMethod]
+    public void OneFrameThatFails_IsTriedAgain()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        for (var i = 0; i < 2; i++)
+        {
+            gpu.Errors.Enqueue(new GraphicsException("Once."));
+            Assert.AreEqual(PresentResult.Again, test.Present(test.First));
+            Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+        }
+
+        Assert.IsFalse(test.Platform.Graphics!.IsCpu);
+        gpu.Errors.Enqueue(new GraphicsException("Once."));
+        gpu.Errors.Enqueue(new GraphicsException("And again."));
+        Assert.AreEqual(PresentResult.Again, test.Present(test.First));
+        Assert.AreEqual(PresentResult.Again, test.Present(test.First));
+        Assert.AreEqual("And again.", test.Platform.Graphics!.FallbackReason);
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+    }
+
+    [TestMethod]
+    public void ErrorsWhileTheDriverGoes_HideNothing()
+    {
+        var gpu = new PlayedGpu { DisposeError = new GraphicsException("It is gone.") };
+        using var test = new Setup(gpu);
+        gpu.Errors.Enqueue(new GraphicsDeviceLostException());
+        Assert.AreEqual(PresentResult.Again, test.Present(test.First));
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+    }
+
+    [TestMethod]
+    public void AnErrorOfTheApp_IsNoReason()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        gpu.Errors.Enqueue(new InvalidOperationException("A bug."));
+        Assert.ThrowsExactly<InvalidOperationException>(() => test.Present(test.First));
+        Assert.IsFalse(test.Platform.Graphics!.IsCpu);
+    }
+
+    /// <summary>The windows of these tests are of a driver of SDL without a screen, for which Vulkan has no surface. So this is a real failure, with a driver for Vulkan and without one.</summary>
+    [TestMethod]
+    [Timeout(60_000)]
+    public void Default_DrawsWithTheCpuWhereVulkanHasNoWindow()
+    {
+        using var test = new Setup((SdlPlatform)Desktop.Default);
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+        Assert.IsTrue(test.Platform.Graphics is { IsCpu: true, FallbackReason.Length: > 0 });
+    }
+
+    [TestMethod]
+    public void Software_IsAChoiceAndNoFallback()
+    {
+        using var platform = Desktop.Software;
+        Assert.AreEqual(new GraphicsInfo("CPU", IsCpu: true), platform.Graphics);
+    }
+
+    /// <summary>A GPU that fails when a test wants it.</summary>
+    private sealed class PlayedGpu : WindowSurfaces
+    {
+        public Exception? CreateError { get; init; }
+
+        public Exception? DisposeError { get; init; }
+
+        public Queue<Exception> Errors { get; } = new();
+
+        public int Created { get; private set; }
+
+        public int Open { get; private set; }
+
+        public int Frames { get; private set; }
+
+        public bool IsDisposed { get; private set; }
+
+        public override SDL.WindowFlags WindowFlags => 0;
+
+        public override WindowSurface Create(nint window, bool isTransparent)
+        {
+            Created++;
+            if (CreateError is not null)
+            {
+                throw CreateError;
+            }
+
+            Open++;
+            Graphics = new GraphicsInfo("Played", IsCpu: false);
+            return new Surface(this);
+        }
+
+        public override void Dispose()
+        {
+            IsDisposed = true;
+            if (DisposeError is not null)
+            {
+                throw DisposeError;
+            }
+        }
+
+        private sealed class Surface(PlayedGpu gpu) : WindowSurface, IFrameMeter
+        {
+            public override bool? IsTransparent => false;
+
+            public override IFrameMeter Meter => this;
+
+            public bool IsOn { get; set; }
+
+            public RenderStatistics? LastFrame => null;
+
+            public PixelArea LastChanges => default;
+
+            public bool AwaitsGpuTimes => false;
+
+            public int ReadGpuTimes(Span<FrameGpuTime> times) => 0;
+
+            public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+            {
+                if (gpu.Errors.TryDequeue(out var error))
+                {
+                    throw error;
+                }
+
+                gpu.Frames++;
+                return PresentResult.Shown;
+            }
+
+            public override void Invalidate()
+            {
+            }
+
+            public override void Dispose()
+            {
+                gpu.Open--;
+                if (gpu.DisposeError is not null)
+                {
+                    throw gpu.DisposeError;
+                }
+            }
+        }
+    }
+
+    private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
+    {
+        public Setup(WindowSurfaces gpu) : this(new SdlPlatform(new DefaultSurfaces(gpu)))
+        {
+        }
+
+        public Setup(SdlPlatform platform)
+        {
+            SDL.SetHint(SDL.Hints.VideoDriver, "dummy");
+            Platform = platform;
+            Platform.Start(this);
+            First = Open();
+        }
+
+        public SdlPlatform Platform { get; }
+
+        public IPlatformWindow First { get; }
+
+        public int Exposed { get; set; }
+
+        public ApplicationInfo Application { get; } = new();
+
+        public TimeProvider TimeProvider => TimeProvider.System;
+
+        public IPlatformWindow Open()
+        {
+            var window = Platform.Create(new WindowRequest("Test", new SizeF64(100, 100)), this);
+            Platform.Wait(false);
+            return window;
+        }
+
+        public PresentResult Present(IPlatformWindow window)
+        {
+            var picture = new PictureRecorder();
+            picture.FillRect(RectF64.FromSize(10, 10, 20, 20), Colors.Red);
+            return window.Present(new WindowFrame { Picture = picture, Metrics = window.Metrics!.Value });
+        }
+
+        void IWindowSink.Exposed() => Exposed++;
+
+        public void Dispose()
+        {
+            Platform.Dispose();
+            SDL.ResetHint(SDL.Hints.VideoDriver);
+        }
+
+        public void StateChanged(WindowState state) { }
+
+        public void FrameDue(in FrameTiming timing) { }
+
+        public void Stopping()
+        {
+        }
+
+        public void SettingsChanged(in SystemSettings settings)
+        {
+        }
+
+        public void Resized(in WindowMetrics metrics)
+        {
+        }
+
+        public void FrameShown(long frameId, in FrameTiming timing)
+        {
+        }
+
+        public void Input(in InputEvent input)
+        {
+        }
+
+        public void TextInput(in TextInputEvent input)
+        {
+        }
+
+        public void CloseRequested(CloseReason reason)
+        {
+        }
+
+        public void DrawNow()
+        {
+        }
+    }
+
+    internal sealed class ManualTime : TimeProvider
+    {
+        private long _now = 1000;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _now;
+
+        public void Advance(TimeSpan time) => _now += time.Ticks;
+    }
+}

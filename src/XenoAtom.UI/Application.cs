@@ -2,10 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
-using XenoAtom.UI.Controls;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -98,6 +98,10 @@ public sealed class Application
 
     /// <summary>Gets what the window system can do.</summary>
     public PlatformFeatures Features => _windowLoop.Features;
+
+    /// <summary>Gets what draws the frames, for a page about the application or its log. It is <see langword="null"/> before the first window is there, or when the window system does not tell.</summary>
+    /// <remarks>It changes when the driver of the GPU stops working and something else goes on, as with <c>Desktop.Default</c>.</remarks>
+    public GraphicsInfo? Graphics => _windowLoop.Platform.Graphics;
 
     /// <summary>Gets the clipboard, or <see langword="null"/> when the window system has none.</summary>
     /// <remarks>What a person has copied can be a secret. Read it only when somebody asks for it.</remarks>
@@ -772,14 +776,14 @@ public sealed class Application
     /// <summary>Tells the application about a part of a window that has failed, after the frame that runs now.</summary>
     internal void ReportPart(Exception exception, string part)
     {
-        Trace.TraceError($"XenoAtom.UI: {part} has failed. {exception}");
+        DebugOutput.WriteError($"{part} has failed. {exception}");
         Dispatcher.Post(() => Report(exception, part));
     }
 
     /// <summary>Tells a developer that the application does something that it should not.</summary>
     internal void Warn(string message)
     {
-        Trace.TraceWarning($"XenoAtom.UI: {message}");
+        DebugOutput.WriteWarning(message);
         Noticed?.Invoke(message, null);
     }
 
@@ -789,9 +793,10 @@ public sealed class Application
         // A window goes before its owner, which was open before it.
         for (var i = _windows.Count - 1; i >= 0; i--)
         {
-            foreach (var layer in _windows[i].Layers.Reverse())
+            var layers = _windows[i].Layers;
+            for (var j = layers.Count - 1; j >= 0; j--)
             {
-                layer.CloseWindow();
+                layers[j].CloseWindow();
             }
 
             _windows[i].View!.Close();
