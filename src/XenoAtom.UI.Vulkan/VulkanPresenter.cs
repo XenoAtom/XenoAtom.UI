@@ -14,6 +14,10 @@ namespace XenoAtom.UI.Vulkan;
 /// </remarks>
 public sealed class VulkanPresenter : IDisposable
 {
+    // Nearly each window system has these. When a surface has others, the first frame compiles its pipelines itself.
+    internal const PixelFormat ColorFormat = PixelFormat.B8_G8_R8_A8_UNorm_SRgb;
+    internal const PixelFormat DepthFormat = PixelFormat.R32_Float;
+
     // An image is free after one or two refreshes. When none is, something is wrong, and the other windows must not wait for it.
     private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(100);
 
@@ -45,7 +49,7 @@ public sealed class VulkanPresenter : IDisposable
 
         // With a depth, the GPU skips what an opaque shape hides. With sRGB, transparent colors are mixed in linear light.
         _createSwapchain = (device, size) => device.CreateSwapchain(
-            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, PixelFormat.R32_Float, syncToVerticalBlank: true) { ColorSrgb = true });
+            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, DepthFormat, syncToVerticalBlank: true) { ColorSrgb = true, PreferBgraOrder = true });
         graphics.Add(this);
     }
 

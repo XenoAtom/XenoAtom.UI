@@ -1,0 +1,82 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Graphics;
+
+namespace XenoAtom.UI.Vulkan;
+
+/// <summary>The file with what the driver has compiled in earlier runs. It only makes the start faster, so an error of the disk is ignored.</summary>
+internal sealed class PipelineCache(string path)
+{
+    // The size of what the device has taken from the file, or what was written since.
+    private int _size;
+
+    /// <summary>Reads the file. The device checks whether it is right for its driver.</summary>
+    /// <returns>The data, or nothing.</returns>
+    public byte[] Load()
+    {
+        try
+        {
+            return File.ReadAllBytes(path);
+        }
+        catch (Exception exception) when (IsOfDisk(exception))
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Looks at what a new device has taken. It takes nothing of a file that is damaged or was made by another driver, and then the file has to be written again.
+    /// </summary>
+    public void OnCreated(GraphicsDevice device) => _size = device.GetPipelineCacheData().Length;
+
+    /// <summary>Writes the file when the device has compiled something new.</summary>
+    public void Save(GraphicsDevice device)
+    {
+        byte[] data;
+        try
+        {
+            data = device.GetPipelineCacheData();
+        }
+        catch (GraphicsException)
+        {
+            // The device is lost. The next run compiles again.
+            return;
+        }
+
+        // The same pipelines do not always have exactly the same size.
+        if (data.Length - _size <= _size / 100)
+        {
+            return;
+        }
+
+        // Another instance of the application can read or write it at the same time, so it only sees whole files.
+        var temporary = $"{path}.{Environment.ProcessId}.tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            File.WriteAllBytes(temporary, data);
+            File.Move(temporary, path, overwrite: true);
+            _size = data.Length;
+        }
+        catch (Exception exception) when (IsOfDisk(exception))
+        {
+            Delete(temporary);
+        }
+    }
+
+    private static void Delete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception exception) when (IsOfDisk(exception))
+        {
+            // The next run of this process number writes it again.
+        }
+    }
+
+    private static bool IsOfDisk(Exception exception) => exception is IOException or UnauthorizedAccessException;
+}

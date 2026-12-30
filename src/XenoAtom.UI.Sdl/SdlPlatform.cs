@@ -183,6 +183,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             SdlException.Check(SDL.SetAppMetadata(info.Name!, info.Version!, info.AppId!));
         }
 
+        // The driver of the GPU starts on another thread, and before SDL: on macOS it takes 0.2 seconds longer when the application object is there.
+        Surfaces.Start(Identity?.CacheFolder);
         SdlException.Check(SDL.InitSubSystem(SDL.InitFlags.Video));
         _threadId = Environment.CurrentManagedThreadId;
         _wakeEvent = SDL.RegisterEvents(1);
