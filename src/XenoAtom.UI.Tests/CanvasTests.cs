@@ -283,6 +283,34 @@ public sealed class CanvasTests
         }));
     }
 
+    /// <summary>A person cannot change what follows a function, and nothing fails when they try.</summary>
+    [TestMethod]
+    public void WhatFollowsAFunction_StaysAsItIs()
+    {
+        var (isAll, zoom, place) = (new State<bool>(true), new State<double>(1), new State<double>(40));
+        var create = CreateBoard().ShowsAll(() => isAll.Value).Zoom(() => zoom.Value);
+        create.Nodes[0].Area(() => RectF64.FromSize(place.Value, 40, 100, 60));
+        using var app = Show(create, out var canvas);
+        Try();
+        isAll.Value = false;
+        app.Turn();
+        Try();
+        Assert.AreEqual((1d, default, RectF64.FromSize(40, 40, 100, 60)), (canvas.Zoom, canvas.Origin, canvas.Nodes[0].Area));
+
+        void Try()
+        {
+            app.Find<Canvas>().Wheel(0, -1);
+            Drag(app, canvas, new PointF64(350, 40), new PointF64(300, 90));
+            Drag(app, canvas, canvas.ToView(new PointF64(80, 70)), new PointF64(200, 90));
+            Drag(app, canvas, canvas.ToView(new PointF64(220, 150)), new PointF64(250, 190));
+            app.PressKey(Key.Tab);
+            app.PressKey(Key.Right, KeyModifiers.Alt);
+            app.PressKey(Key.Plus);
+            app.PressKey(Key.D0);
+            app.PressKey(Key.Left, KeyModifiers.Shift);
+        }
+    }
+
     /// <summary>Values that are no numbers draw nothing, and nothing fails.</summary>
     [TestMethod]
     public void BadNumbers_AreNoReasonToFail()

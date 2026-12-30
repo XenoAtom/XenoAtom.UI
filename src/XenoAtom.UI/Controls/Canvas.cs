@@ -134,6 +134,11 @@ public sealed partial class Canvas : Visual
         }
     }
 
+    private bool CanGo => CanNavigate && CanChangeView;
+
+    /// <summary>Gets whether what is seen can change. It cannot while it follows a function.</summary>
+    private bool CanChangeView => ((Binding)Bind.Zoom).CanBeWritten() && ((Binding)Bind.Origin).CanBeWritten() && ((Binding)Bind.ShowsAll).CanBeWritten();
+
     /// <inheritdoc/>
     internal override bool StartsPictures => true;
 
@@ -162,7 +167,8 @@ public sealed partial class Canvas : Visual
     }
 
     /// <inheritdoc/>
-    protected internal override DragDirections TouchDrag => CanNavigate ? DragDirections.Horizontal | DragDirections.Vertical : DragDirections.None;
+    /// <remarks>A finger draws, too, when the app takes the press.</remarks>
+    protected internal override DragDirections TouchDrag => CanNavigate || HasListener(PointerPressedEvent) ? DragDirections.Horizontal | DragDirections.Vertical : DragDirections.None;
 
     /// <summary>Gets the point of the plane at a place in this visual, such as the one of the pointer: <c>canvas.ToPlane(e.GetPosition(canvas))</c>.</summary>
     public PointF64 ToPlane(PointF64 place) => View.ToPlane(place);
@@ -177,9 +183,9 @@ public sealed partial class Canvas : Visual
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void ZoomBy(double factor, PointF64 center)
     {
-        VerifyAccess();
         ArgumentOutOfRangeException.ThrowIfNotEqual(factor > 0 && double.IsFinite(factor), true, nameof(factor));
         ArgumentOutOfRangeException.ThrowIfNotEqual(double.IsFinite(center.X) && double.IsFinite(center.Y), true, nameof(center));
+        VerifyAccess();
         var (view, least) = (View, GetPositive(MinZoom, .1));
         var zoom = Math.Clamp(view.Zoom * factor, Math.Min(least, view.Zoom), Math.Max(Math.Max(least, GetPositive(MaxZoom, 8)), view.Zoom));
         var place = view.ToView(center);
@@ -243,14 +249,16 @@ public sealed partial class Canvas : Visual
     /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
-        var canvas = (Canvas)old;
-        (Zoom, Origin, ShowsAll) = (canvas.Zoom, canvas.Origin, canvas.ShowsAll);
+        if (CanChangeView && old is Canvas canvas)
+        {
+            (Zoom, Origin, ShowsAll) = (canvas.Zoom, canvas.Origin, canvas.ShowsAll);
+        }
     }
 
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        if (!CanNavigate || e.Button is not (PointerButton.Left or PointerButton.Middle) || _isPanning)
+        if (!CanGo || e.Button is not (PointerButton.Left or PointerButton.Middle) || _isPanning)
         {
             return;
         }
@@ -313,7 +321,7 @@ public sealed partial class Canvas : Visual
     /// <inheritdoc/>
     protected internal override void OnPointerScrolled(ref PointerEvent e)
     {
-        if (!CanNavigate || (e.Scroll.X == 0 && e.Scroll.Y == 0))
+        if (!CanGo || (e.Scroll.X == 0 && e.Scroll.Y == 0))
         {
             return;
         }
@@ -335,7 +343,7 @@ public sealed partial class Canvas : Visual
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
-        if (!CanNavigate || (e.Modifiers & ~KeyModifiers.Shift) != 0)
+        if (!CanGo || (e.Modifiers & ~KeyModifiers.Shift) != 0)
         {
             return;
         }
@@ -364,7 +372,7 @@ public sealed partial class Canvas : Visual
             case Key.Minus:
                 ZoomBy(1 / WheelZoom, center);
                 break;
-            case Key.D0 when FindExtent() is not null:
+            case Key.D0 when FindExtent() is not null && !ShowsAll:
                 ShowsAll = true;
                 break;
             default:
@@ -377,12 +385,12 @@ public sealed partial class Canvas : Visual
     internal override CursorShape? FindCursor(Visual hovered, PointF64 position) => _isPanning ? CursorShape.Move : null;
 
     /// <inheritdoc/>
-    internal override bool CanBringIntoView => CanNavigate;
+    internal override bool CanBringIntoView => CanGo;
 
     /// <inheritdoc/>
     internal override SizeF64 BringIntoView(RectF64 part)
     {
-        if (!CanNavigate)
+        if (!CanGo)
         {
             return default;
         }
@@ -403,7 +411,7 @@ public sealed partial class Canvas : Visual
     /// <summary>Ends <see cref="ShowsAll"/>, with everything where it is. Otherwise the plane would move under a node that the user moves.</summary>
     internal void HoldView()
     {
-        if (ShowsAll)
+        if (ShowsAll && CanChangeView)
         {
             var (seen, zoom) = (Seen, ActualZoom);
             (Zoom, Origin, ShowsAll) = (zoom, seen.TopLeft, false);

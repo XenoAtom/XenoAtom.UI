@@ -22,8 +22,8 @@ namespace XenoAtom.UI.Controls;
 /// }
 /// </code>
 /// <para>
-/// It is a visual as all others: a tooltip, a context menu, a cursor, the keyboard, a test and a screen reader find it. Give it a <see cref="Visual.Name"/>. What says more, such as a state, comes
-/// from an override of <see cref="Visual.Describe"/>.
+/// It is a visual as all others: a tooltip, a context menu, a cursor, the keyboard, a test and a screen reader find it. Give it a <see cref="Visual.Name"/>, and a <see cref="Description"/> when its
+/// picture says more than that.
 /// </para>
 /// </remarks>
 public abstract partial class CanvasNode : Visual
@@ -58,6 +58,13 @@ public abstract partial class CanvasNode : Visual
     /// <summary>Gets or sets how round its corners are, in the units of the canvas. The pointer and the ring of the keyboard follow them.</summary>
     [Bindable]
     public partial double CornerRadius { get; set; }
+
+    /// <summary>Gets or sets what its picture says besides the <see cref="Visual.Name"/>, such as "Done". A screen reader reads it after the name.</summary>
+    [Bindable]
+    public partial string? Description { get; set; }
+
+    /// <summary>Gets whether somebody can move it now. Nobody can while its place follows a function.</summary>
+    private bool IsMovable => CanMove && ((Binding)Bind.Area).CanBeWritten();
 
     /// <summary>Gets the canvas in which it is, or <see langword="null"/>.</summary>
     public Canvas? Canvas => Parent as Canvas;
@@ -111,7 +118,7 @@ public abstract partial class CanvasNode : Visual
     protected internal override void Describe(ref Semantics semantics)
     {
         var isButton = HasListener(ClickedEvent);
-        semantics.Role = isButton ? Role.Button : Role.Group;
+        (semantics.Role, semantics.Value) = (isButton ? Role.Button : Role.Group, Description);
         semantics.Help ??= CanMove ? UIStrings.Of(this).MoveNode : null;
         if (isButton && IsEffectivelyEnabled)
         {
@@ -156,7 +163,7 @@ public abstract partial class CanvasNode : Visual
         }
 
         e.IsHandled = true;
-        if (!e.IsDragging || !CanMove || Canvas is not { } canvas)
+        if (!e.IsDragging || !(_isMoving || IsMovable) || Canvas is not { } canvas)
         {
             return;
         }
@@ -223,7 +230,7 @@ public abstract partial class CanvasNode : Visual
             e.IsHandled = true;
             Raise(ClickedEvent);
         }
-        else if ((e.Modifiers & ~KeyModifiers.Shift) == KeyModifiers.Alt && CanMove && !_isPressed && Canvas is { } canvas && GetWay(e.Key) is { } way)
+        else if ((e.Modifiers & ~KeyModifiers.Shift) == KeyModifiers.Alt && IsMovable && !_isPressed && Canvas is { } canvas && GetWay(e.Key) is { } way)
         {
             e.IsHandled = true;
             canvas.HoldView();

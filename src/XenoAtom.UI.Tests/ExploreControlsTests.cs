@@ -6,6 +6,7 @@ using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -58,6 +59,8 @@ public sealed class ExploreControlsTests
         var owner = new Button("Popup").Tooltip("Opens something");
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
+        Node[] nodes = [new("One", count) { Area = RectF64.FromSize(10, 10, 60, 30) }, new("Two", count) { Area = RectF64.FromSize(110, 40, 60, 30) }, new("Far", count) { Area = RectF64.FromSize(500, 300, 60, 30), CanMove = false }];
+        nodes[2].Clicked += (_, _) => count.Value++;
         var menuOwner = new Button("Menu");
         var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar, Importance = CommandImportance.High };
         var menu = new Menu(
@@ -213,6 +216,14 @@ public sealed class ExploreControlsTests
                         Series = { new BarSeries<int>("up", row => (row * 7 % 9) - (count.Value % 3)), new BarSeries<int>("down", static row => row % 4 == 3 ? double.NaN : -row) },
                     }
                         .IsHorizontal(() => count.Value % 2 == 1).IsStacked(() => isOn.Value).Values(() => (BarValues)(count.Value % 3)).HasPatterns(() => isOpen.Value).MaxWidth(() => 40 + (count.Value * 53 % 500)).Height(() => 60 + (count.Value * 41 % 200))) { Spacing = 6 },
+                new Canvas
+                {
+                    Name = "Plan",
+                    CanNavigate = true,
+                    Description = "Three nodes",
+                    Ground = context => context.Line(nodes[0].Area.Center, nodes[1].Area.Center, 2, ThemeColor.InkFaint),
+                    Nodes = { nodes[0], nodes[1], nodes[2] },
+                }.Grid(() => count.Value % 3 * 10).ShowsAll(() => isOn.Value).MaxWidth(() => 60 + (count.Value * 61 % 400)).Height(() => 60 + (count.Value * 37 % 160)),
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
@@ -305,6 +316,20 @@ public sealed class ExploreControlsTests
         };
         window.Commands.Add(toggle);
         return isAnimated ? window.WithAnimatedControls() : window;
+    }
+
+    /// <summary>A node of a canvas with a text that changes.</summary>
+    private sealed class Node : CanvasNode
+    {
+        private readonly State<int> _count;
+
+        public Node(string name, State<int> count) => (Name, _count, CanMove, CornerRadius) = (name, count, true, 6);
+
+        protected override void OnDraw(CanvasContext context)
+        {
+            context.Surface(context.Bounds, CornerRadius, ThemeColor.Float, Relief.Float);
+            context.Text($"{Name} {_count.Value}", context.Bounds.Deflate(6), TextKind.Label, ThemeColor.Ink);
+        }
     }
 
     /// <summary>An item of a tree with three others, which sometimes cannot be read.</summary>
