@@ -444,4 +444,44 @@ public class Skin
     /// <param name="separator">The line.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<MenuSeparator> GetMenuSeparator(MenuSeparator separator) => TimbreMenuSeparator.Default;
+
+    /// <summary>Gets what gives the parts of a chart with lines their places.</summary>
+    /// <param name="chart">The chart.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LineChart> GetLineChart(LineChart chart) => TimbreLineChart.Default;
+
+    /// <summary>Gets what draws the lines and the axes of a chart.</summary>
+    /// <param name="plot">The lines.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LinePlot> GetLinePlot(LinePlot plot) => TimbreLinePlot.Default;
+
+    /// <summary>Gets what draws the values at the pointer in a chart with lines.</summary>
+    /// <param name="cursor">What follows the pointer.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<LineCursor> GetLineCursor(LineCursor cursor) => TimbreLineCursor.Default;
+
+    /// <summary>Gets what gives the parts of a chart with bars their places.</summary>
+    /// <param name="chart">The chart.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BarChart> GetBarChart(BarChart chart) => TimbreBarChart.Default;
+
+    /// <summary>Gets what draws the bars, their names and the axis of a chart.</summary>
+    /// <param name="plot">The bars.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BarPlot> GetBarPlot(BarPlot plot) => TimbreBarPlot.Default;
+
+    /// <summary>Gets what draws the item at the pointer in a chart with bars, and its values.</summary>
+    /// <param name="cursor">What follows the pointer.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BarCursor> GetBarCursor(BarCursor cursor) => TimbreBarCursor.Default;
+
+    /// <summary>Gets what draws the values of a chart as a table.</summary>
+    /// <param name="table">The table.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ChartTable> GetChartTable(ChartTable table) => TimbreChartTable.Default;
+
+    /// <summary>Gets what draws the name of a series in the legend of a chart.</summary>
+    /// <param name="key">The name.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key) => TimbreChartKey.Default;
 }
