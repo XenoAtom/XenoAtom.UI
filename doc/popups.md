@@ -85,7 +85,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 - When the window is small, the content scrolls and the buttons stay.
 
 > [!NOTE]
-> When the last window closes, the application ends. The code after the `await` then runs on another thread, perhaps while the program ends, and it cannot use a window or a control any more. To ask before a window closes, open the dialog in `Window.Closing`.
+> When the last window closes, its dialogs still give their answers, and the code after the `await` runs before the application ends. It can use its controls. Code that then waits for something else, such as a file or a delay, goes on on another thread after the end, and cannot use a control any more. To ask before a window closes, open the dialog in `Window.Closing`.
 
 ## Tooltips
 
@@ -101,7 +101,7 @@ The hint comes when the mouse stays for 250 ms. The next one comes at once, so a
 - A screen reader and a tool get its text as the help of the visual.
 - At a visual higher than 80, the hint stands at the pointer.
 - A button with a command has none while the command has neither a `Description` nor keys: the button says all of it.
-- While the window [watches what a person has seen](testing.md), there are no hints. They could cover the question.
+- While the window [watches what a person has seen](window-systems.md), there are no hints. They could cover the question.
 
 ## Toasts
 
