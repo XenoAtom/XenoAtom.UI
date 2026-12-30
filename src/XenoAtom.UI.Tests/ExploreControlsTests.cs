@@ -161,9 +161,9 @@ public sealed class ExploreControlsTests
             new Button("Another word").Click(() => words.Insert(0, $"One {count.Value++}")),
             new Button("Fewer words").IsEnabled(() => words.Count > 0).Click(() => words.RemoveAt(count.Value % words.Count))) { Spacing = 6 };
         var tabs = new TabView(
-            new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
+            new Tab("One", new TextBox { Name = "Of the first tab" }) { Tint = ThemeColor.Chart2 }.IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
-            new Tab("Three", new TextBlock("Nothing")) { CanClose = false }.IsVisible(() => count.Value % 4 != 3)) { Height = 90 }.CanMoveTabs(() => !isOpen.Value);
+            new Tab("Three", new TextBlock("Nothing")) { CanClose = false }.IsVisible(() => count.Value % 4 != 3)) { Height = 90, NewTabCommand = new Command("One more tab", () => { }) { Icon = Icons.Plus } }.CanMoveTabs(() => !isOpen.Value);
         tabs.Tabs[0].Closing += async e =>
         {
             await Task.Yield();
@@ -245,6 +245,16 @@ public sealed class ExploreControlsTests
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
                     new ListView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
+                new HStack(
+                    new TileView<int, int>(rows, static row => row, row => new Button(new TextBlock(() => $"Tile {row.Value}")).Click(() => count.Value++))
+                    {
+                        Name = "Tiles",
+                        ItemText = static row => $"Tile {row}",
+                        TileWidth = 60,
+                        Width = 180,
+                        Height = 100,
+                    }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
+                    new TileView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Tiles of pages", TileWidth = 30, ItemText = static row => $"{row}", Width = 110, Height = 100 }),
                 new DataGrid<int, int>(rows, static row => row)
                 {
                     Name = "Grid",

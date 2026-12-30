@@ -8,7 +8,7 @@
 | [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, lists of choices, sliders and numbers |
 | [Dates, times and colors](pickers.md) | Fields for a date and a time, in the culture and the calendar of the user, and a color from faders |
 | [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
-| [Lists](lists.md) | Very many items in rows: `ListView`, the selection, check boxes with a `SelectionList`, groups, a filter with a `SearchBox`, rows that go from one item to the next |
+| [Lists](lists.md) | Very many items in rows: `ListView`, or as tiles: `TileView`, the selection, check boxes with a `SelectionList`, groups, a filter with a `SearchBox`, rows that go from one item to the next |
 | [Trees](trees.md) | Items with others in them: `TreeView`, what is read when somebody opens an item, names that somebody writes |
 | [Data grids](grids.md) | Items in rows with a column for each value: `DataGrid`, its columns, sorting, filters, writing in a cell |
 | [Logs](logs.md) | `LogView` and `LogDocument`: lines from any thread, 100,000 each second, with a filter, a search and copy |
@@ -64,4 +64,4 @@ An app builds its tree of visuals once. After that nothing is built again and no
 | Theme | The colors and the sizes |
 | Scene | What the UI thread gives to the window thread to draw |
 
-The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Meter`, `Sparkline`, `Scope`, `Image`, `Paragraph`, `TextSelectionArea`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `ComboBox`, `Slider`, `NumberBox`, `DatePicker`, `TimePicker`, `ColorPicker`, `TextBlock`, `TextBox`, `PasswordBox`, `SearchBox`, `Field`, `Form`, `PropertyGrid`, `ScrollViewer`, `ListView`, `DataGrid`, `LogView`, `Splitter`, `TitleBar`, `ToolBar`, `StatusBar`, `KeyCap`, `NavigationList`, `TabView`, `Menu`, `MenuBar`, `CommandPalette`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.
+The project has only a few controls: `Window`, `Plate`, `Group`, `Rule`, `Lamp`, `ProgressBar`, `Spinner`, `Meter`, `Sparkline`, `Scope`, `Image`, `Paragraph`, `TextSelectionArea`, `Link`, `Button`, `ToggleButton`, `CheckBox`, `Switch`, `RadioGroup`, `SegmentedControl`, `Select`, `ComboBox`, `Slider`, `NumberBox`, `DatePicker`, `TimePicker`, `ColorPicker`, `TextBlock`, `TextBox`, `PasswordBox`, `SearchBox`, `Field`, `Form`, `PropertyGrid`, `ScrollViewer`, `ListView`, `TileView`, `DataGrid`, `LogView`, `Splitter`, `TitleBar`, `ToolBar`, `StatusBar`, `KeyCap`, `NavigationList`, `TabView`, `Menu`, `MenuBar`, `CommandPalette`, `Popup` and `Dialog`, and the panels. More controls come next. The [proposal](../artifacts/ui-framework/) has the roadmap.

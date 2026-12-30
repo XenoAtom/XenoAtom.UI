@@ -144,6 +144,28 @@ public sealed record Theme
     }
 
     /// <summary>
+    /// Gets the ground of something with a color of its own, such as the head of a folder that the user has made orange: <see cref="ThemeColor.Plate"/> with a part of the color. The part gets smaller
+    /// until the faintest ink of the theme can be read on it, so a text there needs no other color.
+    /// </summary>
+    /// <param name="color">The color, or its role.</param>
+    /// <returns>The color of the ground. With a high contrast it is the plate itself.</returns>
+    public Color GetTint(ThemeColor color)
+    {
+        const double Step = .02;
+        var (plate, full) = (Colors[ColorRole.Plate], this[color].WithAlpha(1));
+        for (var part = Mode switch { ThemeMode.Dark => .3, ThemeMode.Light => .2, _ => 0 }; part > 0; part -= Step)
+        {
+            var tint = Color.Lerp(plate, full, part, ColorSpace.Oklab);
+            if (ThemeColors.GetContrast(Colors[ColorRole.InkFaint], tint) >= ThemeColors.Text)
+            {
+                return tint;
+            }
+        }
+
+        return plate;
+    }
+
+    /// <summary>
     /// Gets how the edges of a shape look: lights, shades and lines. The inner ones lie on the shape, and the others are behind it.
     /// </summary>
     /// <param name="relief">The kind of edge.</param>

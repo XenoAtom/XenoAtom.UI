@@ -12,6 +12,9 @@ public class TimbreTabView : ControlRenderer<TabView>
     // So much the tabs reach over the edge of the plate, whose light ends at the open one.
     private const double Overlap = 1;
 
+    // Between the last tab and the button behind it.
+    private const double ButtonGap = 2;
+
     /// <summary>Gets the renderer.</summary>
     public static TimbreTabView Default { get; } = new();
 
@@ -20,6 +23,14 @@ public class TimbreTabView : ControlRenderer<TabView>
     {
         ArgumentNullException.ThrowIfNull(control);
         var tabs = context.Measure(control.TabsPart, new LayoutConstraints(context.Constraints.MaxWidth, double.PositiveInfinity), TextKind.Label);
+        var button = control.NewTabPart is { } part ? context.Measure(part, LayoutConstraints.Unbounded).Natural : default;
+        var room = button.Width > 0 ? button.Width + context.Round(ButtonGap) : 0;
+        tabs = tabs with { Min = new SizeF64(tabs.Min.Width + room, tabs.Min.Height), Natural = new SizeF64(tabs.Natural.Width + room, Math.Max(tabs.Natural.Height, button.Height)) };
+        if (control.HasContentApart)
+        {
+            return tabs with { Max = new SizeF64(double.PositiveInfinity, double.PositiveInfinity), ShrinkX = 1, Baseline = null };
+        }
+
         var (top, padding) = (GetTop(tabs, context.Round(Overlap)), context.Round(control.Padding));
         var around = new InsetsF64(padding.Left, padding.Top + top, padding.Right, padding.Bottom);
         var content = context.Measure(control.ContentPart, context.Constraints.Deflate(around));
@@ -40,7 +51,25 @@ public class TimbreTabView : ControlRenderer<TabView>
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
         var tabs = context.Measure(control.TabsPart, new LayoutConstraints(bounds.Width, double.PositiveInfinity));
-        context.Arrange(control.TabsPart, RectF64.FromSize(0, 0, bounds.Width, tabs.Natural.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        var button = control.NewTabPart is { } part ? context.Measure(part, LayoutConstraints.Unbounded).Natural : default;
+        tabs = tabs with { Natural = new SizeF64(tabs.Natural.Width, Math.Max(tabs.Natural.Height, button.Height)) };
+        var (width, height) = (bounds.Width, tabs.Natural.Height);
+
+        // Apart from the content, the tabs stand on the lower edge, where the content can go on.
+        var line = control.HasContentApart ? Math.Max(0, bounds.Height - height) : 0;
+        if (control.NewTabPart is { } plus)
+        {
+            var gap = context.Round(ButtonGap);
+            width = Math.Clamp(tabs.Natural.Width, 0, Math.Max(0, bounds.Width - button.Width - gap));
+            context.Arrange(plus, RectF64.FromSize(Math.Min(width + gap, Math.Max(0, bounds.Width - button.Width)), line, Math.Min(button.Width, bounds.Width), height), HorizontalAlignment.Center, VerticalAlignment.Center);
+        }
+
+        context.Arrange(control.TabsPart, RectF64.FromSize(0, line, width, height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        if (control.HasContentApart)
+        {
+            return;
+        }
+
         var plate = new RectF64(0, Math.Min(bounds.Height, GetTop(tabs, context.Round(Overlap))), bounds.Width, bounds.Height);
         context.Arrange(control.ContentPart, plate.Deflate(context.Round(control.Padding)), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
@@ -49,11 +78,19 @@ public class TimbreTabView : ControlRenderer<TabView>
     public override void Render(TabView control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var bounds = context.Bounds;
-        var top = Math.Min(bounds.Height, Math.Max(0, control.TabsPart.Size.Height - Overlap));
-        DrawFace(control, context, new RectF64(0, top, bounds.Width, bounds.Height));
-        context.Draw(control.ContentPart, ThemeColor.Ink);
+        if (!control.HasContentApart)
+        {
+            var bounds = context.Bounds;
+            var top = Math.Min(bounds.Height, Math.Max(0, control.TabsPart.Size.Height - Overlap));
+            DrawFace(control, context, new RectF64(0, top, bounds.Width, bounds.Height));
+            context.Draw(control.ContentPart, ThemeColor.Ink);
+        }
+
         context.Draw(control.TabsPart, ThemeColor.InkSoft);
+        if (control.NewTabPart is { } part)
+        {
+            context.Draw(part, ThemeColor.InkSoft);
+        }
     }
 
     /// <summary>Draws the plate without the tabs.</summary>
