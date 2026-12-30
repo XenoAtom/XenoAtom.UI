@@ -217,24 +217,35 @@ public sealed class RemoteProperty : Property
         init => (_default, _hasDefault) = (value, true);
     }
 
+    /// <summary>
+    /// Gets what a press on the dot does, and gets what is wrong, or <see langword="null"/>. Without it the press writes the <see cref="Default"/>. The other
+    /// side can have a way back that is more than a write, such as the end of an override.
+    /// </summary>
+    public Func<Task<string?>>? GoBack { get; init; }
+
+    /// <summary>Gets when the dot is there, or <see langword="null"/> for each value that is not the <see cref="Default"/>. The row follows what it reads.</summary>
+    public Func<bool>? ChangedWhen { get; init; }
+
     /// <inheritdoc/>
     public override bool IsReadOnly => _write is null;
 
     /// <inheritdoc/>
-    public override bool IsChanged => _hasDefault && _read() != _default;
+    public override bool IsChanged => ChangedWhen is { } changed ? changed() : _hasDefault && _read() != _default;
 
     /// <inheritdoc/>
     /// <remarks>An error of <c>write</c> is one of its handler, as with each press of a button.</remarks>
-    public override async void Reset()
-    {
-        if (_hasDefault && _write is { } write)
-        {
-            await write(_default);
-        }
-    }
+    public override async void Reset() => await ResetAsync();
+
+    /// <summary>Brings the default back.</summary>
+    /// <returns>What is wrong, or <see langword="null"/>.</returns>
+    internal Task<string?> ResetAsync()
+        => IsReadOnly ? Task.FromResult<string?>(null)
+            : GoBack is { } goBack ? goBack()
+            : _hasDefault ? _write!(_default)
+            : Task.FromResult<string?>(null);
 
     /// <inheritdoc/>
-    internal override Visual CreateEditor() => new RemoteBox(_read, _write!);
+    internal override Visual CreateEditor() => new RemoteBox(_read, _write!, ResetAsync);
 
     /// <inheritdoc/>
     internal override string? GetText(UIStrings strings) => _read();

@@ -205,3 +205,5 @@ A `RemoteProperty` is for a value in another process. It reads a text, and write
 ```csharp
 var width = new RemoteProperty("Width", () => values.Value["Width"], text => WriteAsync("Width", text)) { Default = "100" };
 ```
+
+The dot writes the `Default` again, and the field says why when the other side refuses. When the way back is more than a write, such as the end of an override, `GoBack` is this way and `ChangedWhen` says when the dot is there.
