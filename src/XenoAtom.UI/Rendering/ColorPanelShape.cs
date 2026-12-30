@@ -7,7 +7,7 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>
-/// The size and the places of a <see cref="ColorPanel"/> for all skins, from the top to the bottom: the text with its label, the area with the strip for the hue, the color of now
+/// The size and the places of a <see cref="ColorPanel"/> for all skins, from the top to the bottom: the text with its label and the pipette, the area with the strip for the hue, the color of now
 /// and from before with the contrasts, the models, the rows of a model, and the colors of the app.
 /// </summary>
 internal static class ColorPanelShape
@@ -31,7 +31,8 @@ internal static class ColorPanelShape
         var width = Math.Min(usual, context.Constraints.MaxWidth);
         var gap = context.Round(Gap);
         var (label, field) = (MeasureAll(context, control.FormatPart), MeasureAll(context, control.Field));
-        var top = Math.Max(label.Natural.Height, field.Natural.Height);
+        var pipette = MeasureAll(context, control.PipettePart).Natural;
+        var top = Math.Max(Math.Max(label.Natural.Height, field.Natural.Height), pipette.Height);
         var strip = context.Measure(control.HueStrip, LayoutConstraints.Unbounded).Natural.Width;
         _ = context.Measure(control.Area, LayoutConstraints.Unbounded);
         var line = context.Measure(control.BlackText, LayoutConstraints.Unbounded).Natural.Height;
@@ -40,7 +41,7 @@ internal static class ColorPanelShape
         var (black, white) = control.GetContrastWidth(context);
         var contrasts = ((NowWidth + BeforeWidth) * scale) + SwatchGap + gap + GetIcon(context.Sizes) + IconGap + Math.Max(black, white);
         var height = top + gap + context.Round(AreaHeight) + gap + pair;
-        var least = Math.Max(contrasts, label.Natural.Width + LabelGap + field.Min.Width);
+        var least = Math.Max(contrasts, label.Natural.Width + LabelGap + field.Min.Width + (pipette.Width > 0 ? LabelGap + pipette.Width : 0));
         least = Math.Max(least, LeastArea + gap + strip);
         for (var i = -1; i <= 4; i++)
         {
@@ -71,10 +72,14 @@ internal static class ColorPanelShape
 
         var label = context.Measure(control.FormatPart, LayoutConstraints.Unbounded).Natural;
         var field = context.Measure(control.Field, LayoutConstraints.Unbounded).Natural.Height;
-        var y = context.Round(Math.Max(label.Height, field));
+        var pipette = context.Measure(control.PipettePart, LayoutConstraints.Unbounded).Natural;
+        var y = context.Round(Math.Max(Math.Max(label.Height, field), pipette.Height));
         var from = Math.Min(bounds.Right, context.Round(label.Width + LabelGap));
+        var button = Math.Max(from, bounds.Right - pipette.Width);
+        var to = pipette.Width > 0 ? Math.Max(from, button - LabelGap) : bounds.Right;
         context.Arrange(control.FormatPart, new RectF64(0, 0, Math.Min(bounds.Right, label.Width), y), HorizontalAlignment.Stretch, VerticalAlignment.Center);
-        context.Arrange(control.Field, new RectF64(from, 0, bounds.Right, y), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+        context.Arrange(control.Field, new RectF64(from, 0, to, y), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+        context.Arrange(control.PipettePart, new RectF64(button, 0, bounds.Right, y), HorizontalAlignment.Stretch, VerticalAlignment.Center);
 
         y += gap;
         var (area, strip) = (context.Round(AreaHeight), context.Measure(control.HueStrip, LayoutConstraints.Unbounded).Natural.Width);

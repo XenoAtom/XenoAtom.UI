@@ -16,6 +16,8 @@ namespace XenoAtom.UI.Testing;
 /// <summary>The checks of <see cref="ControlContract"/>.</summary>
 internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractOptions options, bool hasProbe)
 {
+    private const double UsualHeight = 440;
+    private const double Padding = 20;
     private const string HolderId = "xaui-contract";
 
     // What the pointer can do with a control. Without one of these, nobody needs to come to it with a key.
@@ -78,7 +80,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
                 VerifySecret();
                 break;
             case ContractCheck.Random:
-                Explorer.Run(() => CreateWindow(new ActionProbe()), options.Application with { RecordFolder = null }, seed: 1, count: 400, options.Has(ContractCheck.FocusIsSeen));
+                var height = GetHeight();
+                Explorer.Run(() => CreateWindow(new ActionProbe(), height), options.Application with { RecordFolder = null }, seed: 1, count: 400, options.Has(ContractCheck.FocusIsSeen));
                 break;
         }
     }
@@ -878,8 +881,16 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         return stage;
     }
 
+    /// <summary>Gets how high the window has to be, so that Tab never leads out of it, also with the largest texts that the random keys choose.</summary>
+    private double GetHeight()
+    {
+        using var stage = Open();
+        stage.App.System.TextScale = 2;
+        return Math.Max(UsualHeight, Math.Ceiling(stage.After.GetPositionInWindow().Y + stage.After.Size.Height + Padding));
+    }
+
     /// <summary>The control has a neighbor on each side, so that the keyboard can come and go.</summary>
-    private Window CreateWindow(ActionProbe probe)
+    private Window CreateWindow(ActionProbe probe, double height = UsualHeight)
     {
         var control = create(probe) ?? throw new InvalidOperationException("The function has created no control.");
         if (!hasProbe && control is Button button)
@@ -894,11 +905,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         return new Window("Contract")
         {
             Width = 600,
-            Height = 440,
+            Height = height,
 
             // The window of an app has to be large enough for its controls. This is not a question for the control.
-            MinSize = new SizeF64(600, 440),
-            Content = new VStack(new Button("Before"), new VStack(control) { Id = HolderId }, new Button("After")) { Spacing = 12, Padding = new InsetsF64(20) },
+            MinSize = new SizeF64(600, height),
+            Content = new VStack(new Button("Before"), new VStack(control) { Id = HolderId }, new Button("After")) { Spacing = 12, Padding = new InsetsF64(Padding) },
         };
     }
 

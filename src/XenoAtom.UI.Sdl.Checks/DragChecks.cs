@@ -232,7 +232,7 @@ internal static class DragChecks
 
         public static async Task<Source> Start(CheckRun run, int left, string kind, string[] values, int top = Top)
         {
-            var script = Path.Combine(FindFolder(), "eng", "windows", "drag-source.py");
+            var script = FindScript("drag-source.py");
             var info = new ProcessStartInfo("python3") { RedirectStandardOutput = true };
             foreach (var argument in (string[])[script, $"{left}", $"{top}", kind, .. values])
             {
@@ -259,18 +259,20 @@ internal static class DragChecks
             _process.WaitForExit();
             _process.Dispose();
         }
+    }
 
-        private static string FindFolder()
+    /// <summary>Finds a program of <c>eng/windows</c> that plays something for a check.</summary>
+    internal static string FindScript(string name)
+    {
+        for (var folder = AppContext.BaseDirectory; folder is not null; folder = Path.GetDirectoryName(folder))
         {
-            for (var folder = AppContext.BaseDirectory; folder is not null; folder = Path.GetDirectoryName(folder))
+            var script = Path.Combine(folder, "eng", "windows", name);
+            if (File.Exists(script))
             {
-                if (File.Exists(Path.Combine(folder, "eng", "windows", "drag-source.py")))
-                {
-                    return folder;
-                }
+                return script;
             }
-
-            throw new CheckSkippedException("The program that drags is not here.");
         }
+
+        throw new CheckSkippedException($"The program {name} is not here.");
     }
 }
