@@ -1,8 +1,8 @@
 ﻿Window "Test"
   Button "Close"
     Dialog "Remove melody.printing?" (Modal)
-      Text "Remove melody.printing?"
       ScrollArea
+        Text "Remove melody.printing?"
         Text "Two apps use this service: Files and Notes. They cannot print until you install it again."
       Button "Remove"
       Button "Keep" (Focused)

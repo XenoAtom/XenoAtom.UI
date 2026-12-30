@@ -54,7 +54,7 @@ public sealed class InputEdgeTests
         app.Run(() => child.Open(childOwner));
         child.Closed += (_, _) => throw new FormatException();
         Assert.ThrowsExactly<FormatException>(outer.Close);
-        Assert.AreEqual((1, true, true), (closed, _owner.IsFocused, childOwner.Parent?.Parent is null));
+        Assert.AreEqual((1, true, true), (closed, _owner.IsFocused, childOwner.Window is null));
         outer.Open(_owner);
     }
 
@@ -527,6 +527,48 @@ public sealed class InputEdgeTests
         app.Run(() => app.Window.HandleInput(app.Window.View!, new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Enter }));
         Assert.AreEqual((true, null, null), result);
         Assert.IsNotNull(after, "The click itself goes on as the act of the person.");
+    }
+
+    [TestMethod]
+    [DataRow(264, 97)]
+    [DataRow(120, 60)]
+    public void TabInAPopupWithoutRoom_ShowsTheControl(int width, int height)
+    {
+        var (field, button) = (new TextBox(), new Button("Save"));
+        var popup = new Popup(new VStack(new TextBlock("Name"), field, button) { Spacing = 8 });
+        using var app = new TestApplication(() => new Window("Test") { Width = width, Height = height, Content = new VStack(_owner) }, new TestOptions { Features = PlatformFeatures.None });
+        app.Run(() => popup.Open(_owner));
+        for (var i = 0; i < 4; i++)
+        {
+            app.PressKey(Key.Tab);
+            app.FinishMotion();
+            AssertIsSeen(app, app.Window.FocusedVisual!);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(181, 121, "It cannot be undone.")]
+    [DataRow(110, 200, "It cannot be undone.")]
+    [DataRow(181, 121, null)]
+    [DataRow(320, 90, "It cannot be undone.")]
+    public void TabInADialogWithoutRoom_ShowsTheControl(int width, int height, string? details)
+    {
+        using var app = new TestApplication(() => new Window("Test") { Width = width, Height = height, Content = new VStack(_owner) });
+        app.Run(() => _ = new Dialog("Really?", details is null ? null : new TextBlock(details), DialogButton.OK, DialogButton.Cancel).ShowAsync(_owner));
+        for (var i = 0; i < 4; i++)
+        {
+            app.PressKey(Key.Tab);
+            app.FinishMotion();
+            AssertIsSeen(app, app.Window.FocusedVisual!);
+        }
+    }
+
+    private static void AssertIsSeen(TestApplication app, Visual visual)
+    {
+        var node = app.Inspector.Capture(new SnapshotOptions { Target = visual.GetNodeRef() }).Nodes[0];
+        var window = new RectF64(default, app.Window.Size);
+        var seen = RectF64.Intersect(node.Bounds, window);
+        Assert.IsTrue(node.IsVisible && seen.Width >= Math.Min(node.Bounds.Width, 40) && seen.Height >= Math.Min(node.Bounds.Height, 20), $"{visual} at {node.Bounds} in {window}");
     }
 
     private sealed class Probe : Visual

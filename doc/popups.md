@@ -1,6 +1,6 @@
 # Popups, menus, dialogs and hints
 
-What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Nothing in your code changes for this.
+What floats above a window belongs to the visual that opens it. It has the theme of its owner, and closes when the owner goes away, is hidden or is scrolled out of sight. When it does not fit into the window, it gets a window of its own. Where the window system has none for it, its content scrolls. Nothing in your code changes for this.
 
 ## Popups
 
@@ -82,7 +82,7 @@ if ((await rename.ShowAsync(list)).IsMain)
 - **`IsMain`:** Enter gives this answer when the control with the keyboard does not use the key. A button uses it.
 - **`IsSafe`:** nothing happens with this answer. Escape gives it, and so does the end of the owner or of the window. When no button is safe, the last one counts.
 - **`IsAnsweredByPerson`** is `false` after a test, an agent or code. Check it right after the `await` when only a person may decide: it belongs to the last answer.
-- When the window is small, the content scrolls and the buttons stay.
+- When the window is small, the title and the content scroll, and the buttons stay. In a narrow window they take several lines.
 
 > [!NOTE]
 > When the last window closes, its dialogs still give their answers, and the code after the `await` runs before the application ends. It can use its controls. Code that then waits for something else, such as a file or a delay, goes on on another thread after the end, and cannot use a control any more. To ask before a window closes, open the dialog in `Window.Closing`.
