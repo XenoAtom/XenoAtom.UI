@@ -158,7 +158,7 @@ public sealed class DisplayTests
     }
 
     [TestMethod]
-    public void WhatMoves_DrawsOnlyItsSteps_AndNothingWhileNobodySeesIt()
+    public void WhatMoves_LeavesTheAppAlone_AndDrawsNothingWhileNobodySeesIt()
     {
         var bar = new ProgressBar { Name = "Waiting" };
         var spinner = new Spinner();
@@ -168,13 +168,16 @@ public sealed class DisplayTests
         app.Advance(TimeSpan.FromSeconds(1));
         var seen = Count();
 
-        // 24 lights of the bar go on and off in three beats, and those of the spinner in one. Nothing is measured or drawn again.
-        Assert.IsTrue(seen.Frames is > 10 and < 60, $"{seen}");
+        // The bar runs in each refresh of the display. Nothing is measured or recorded again.
+        Assert.IsTrue(seen.Frames is 60 or 61, $"{seen}");
         Assert.AreEqual((0, 0, 0), (seen.Scenes, seen.Measured, seen.RecordedGroups));
 
         bar.Value = .5;
         app.Turn();
-        Assert.IsLessThan(seen.Frames, Count().Frames);
+        app.FinishMotion();
+
+        // The three marks of the spinner go on and off, and then there is a rest: four times in a beat.
+        Assert.IsTrue(Count().Frames is 8 or 9);
         bar.Value = null;
         place.IsVisible = false;
         app.Turn();

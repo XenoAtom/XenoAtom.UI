@@ -138,7 +138,7 @@ A letter has the same width in each weight, so a row can become bold and nothing
 | A lamp with a word | A color alone |
 | A quiet unit: `14.2 MiB` | A number without its unit |
 | A hairline between two groups | A box around each group, a card in a card |
-| Marks with the slope 3 : 8 for progress | A gradient as decoration |
+| A solid piece with the slope 3 : 8 for progress, over marks for what is left | A gradient as decoration |
 | A glow on what is live, in the dark | A glow on what only wants attention |
 | A control that is off lies flat: no light, a hairline, `ink-off` | A control that is off and looks like a pale one that is on |
 
