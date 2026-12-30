@@ -39,7 +39,7 @@ internal sealed class SemanticReading : IDisposable
         }
 
         var action = FindFirst(SnapshotBuilder.Describe(visual).Actions & actions);
-        if (action != SemanticActions.None && (action == SemanticActions.SetValue) == (value is not null))
+        if (action != SemanticActions.None && (action is SemanticActions.SetValue or SemanticActions.GoToItem) == (value is not null))
         {
             inspector.Perform(target, action, value, origin);
         }
@@ -60,6 +60,7 @@ internal sealed class SemanticReading : IDisposable
     {
         if (AppInspector.Get(application).GetVisual(target) is Controls.TextField { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } field && field.Window!.CanUse(field))
         {
+            field.MarkUsed();
             field.Select(selection);
         }
     }

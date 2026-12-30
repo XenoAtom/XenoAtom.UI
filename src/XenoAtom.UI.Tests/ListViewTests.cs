@@ -339,7 +339,7 @@ public sealed class ListViewTests
         Assert.AreSequenceEqual((bool[])[true, false, true, false], list.Rows.Rows.ToArray().Select(static row => row.IsSelected));
         app.Run(() => Sort(items));
         app.Turn();
-        Assert.AreEqual(0, list.CurrentIndex, "Nobody knows which one it was, so it is the first one.");
+        Assert.AreEqual("A", items[list.CurrentIndex], "Nobody knows which one it was.");
         Assert.AreSequenceEqual((bool[])[true, true, false, false], list.Rows.Rows.ToArray().Select(static row => row.IsSelected));
         items.AddRange(Enumerable.Repeat("A", 40));
         items.Insert(0, "A");
@@ -439,6 +439,23 @@ public sealed class ListViewTests
         Assert.AreEqual(app.Find(Role.ListItem, "Item 70000").Node.Target, app.Find(Role.List).Node.ActiveItem);
         Assert.IsTrue(list.Selection.IsEmpty, "To go there is not to select it.");
         Assert.ThrowsExactly<TestFailedException>(() => app.Find(Role.List).GoToItem(100_000));
+    }
+
+    [TestMethod]
+    public void AScreenReader_GoesFromRowToRow_PastTheLastOneThatIsThere()
+    {
+        var list = Create(100_000);
+        using var app = Show(list);
+        for (var i = 0; i < 200; i++)
+        {
+            // It asks for the row to be seen, and finds the next one behind it in the order of the tree.
+            app.Find(Role.ListItem, $"Item {i}").ScrollIntoView();
+            AssertIsSeen(list, i);
+            var rows = app.Window.GetSemanticTree().Nodes.Where(static node => node.Role == Role.ListItem).Select(static node => node.Name).ToList();
+            Assert.AreEqual($"Item {i + 1}", rows[rows.IndexOf($"Item {i}") + 1]);
+        }
+
+        Assert.IsTrue(list.Selection.IsEmpty);
     }
 
     [TestMethod]

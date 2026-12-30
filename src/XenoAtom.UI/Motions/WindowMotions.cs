@@ -193,7 +193,7 @@ internal sealed class WindowMotions(Window window)
     /// <summary>A visual leaves the window.</summary>
     public void Forget(Visual visual)
     {
-        if (Remove(visual) is { } mover)
+        if (Remove(visual.Number) is { } mover)
         {
             mover.Leave();
             mover.Dispose();
@@ -201,12 +201,30 @@ internal sealed class WindowMotions(Window window)
     }
 
     /// <summary>A visual shows something else from now on. What it was is gone at once.</summary>
-    public void Renew(Visual visual) => Remove(visual)?.Dispose();
-
-    private Mover? Remove(Visual visual)
+    /// <param name="visual">The visual, which has its new number already.</param>
+    /// <param name="old">The number that it had.</param>
+    public void Renew(Visual visual, int old)
     {
-        _parts.Remove(visual.Number);
-        return _movers.Remove(visual.Number, out var mover) ? mover : null;
+        if (Remove(old) is not { } mover)
+        {
+            return;
+        }
+
+        if (visual.Effects is null)
+        {
+            mover.Dispose();
+            return;
+        }
+
+        // A row in a list shows another item in each frame of a scroll, and its effects stay.
+        mover.Renew();
+        _movers.Add(visual.Number, mover);
+    }
+
+    private Mover? Remove(int number)
+    {
+        _parts.Remove(number);
+        return _movers.Remove(number, out var mover) ? mover : null;
     }
 
     /// <summary>Gets what a transition does for this user.</summary>

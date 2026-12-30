@@ -58,7 +58,7 @@ With `RowHeight` all rows have the same height. Then the bar is exact, and a con
 | Tab | Goes to the controls in the current row, and then out of the list |
 | The right button | Selects the row when it was not selected, so a `ContextMenu` is about the selection |
 
-`ItemSelection` is a value of its own. The app reads it in functions and changes it, and two lists can share one. After ⌘A it has no list of keys, but `HasAll`, and `Keys` are those that are taken out again. So ask it with `Contains`. An item that has left the list stays selected, because it can come back: an app that deletes something removes its key.
+`ItemSelection` is a value of its own. The app reads it in functions and changes it, and two lists can share one. After ⌘A it has no list of keys, but `HasAll`, and `Keys` are those that are taken out again. So ask it with `Contains`. Its comparer says which keys are the same, also for the list: `new ItemSelection<string>(StringComparer.OrdinalIgnoreCase)`. An item that has left the list stays selected, because it can come back: an app that deletes something removes its key.
 
 `GoTo(index)` moves the current row, and `ScrollTo(index, motion)` only shows an item.
 
