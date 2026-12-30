@@ -18,7 +18,7 @@ internal static class DriverChecks
 
     public const string LosesArgument = "loses";
 
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver), ("gpu-replaced", GoesOnWithTheNextGpu)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("no-opengl", static _ => RunsWithoutOpenGL()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver), ("gpu-replaced", GoesOnWithTheNextGpu)];
 
     public static void RunApp(bool loses)
     {
@@ -59,13 +59,28 @@ internal static class DriverChecks
         }
     }
 
-    private static void RunsWithoutADriver()
-    {
-        var start = CreateStart();
+    private static void RunsWithoutADriver() => EndsWithTheCpu(CreateStartWithoutADriver());
 
-        // The loader of Vulkan then looks nowhere else for a driver.
-        start.Environment["VK_DRIVER_FILES"] = start.Environment["VK_ICD_FILENAMES"] = Path.Combine(AppContext.BaseDirectory, "no-driver.json");
+    /// <summary>A small Linux system can lack both.</summary>
+    private static void RunsWithoutOpenGL()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            throw new CheckSkippedException("Only Linux can be without OpenGL.");
+        }
+
+        // The library that finds the drivers of OpenGL then looks nowhere else for one.
+        var start = CreateStartWithoutADriver();
+        start.Environment["__EGL_VENDOR_LIBRARY_FILENAMES"] = Path.Combine(AppContext.BaseDirectory, "no-driver.json");
         EndsWithTheCpu(start);
+    }
+
+    private static ProcessStartInfo CreateStartWithoutADriver()
+    {
+        // The loader of Vulkan then looks nowhere else for a driver.
+        var start = CreateStart();
+        start.Environment["VK_DRIVER_FILES"] = start.Environment["VK_ICD_FILENAMES"] = Path.Combine(AppContext.BaseDirectory, "no-driver.json");
+        return start;
     }
 
     private static void RunsAfterItsDriver(CheckOptions options)
@@ -118,12 +133,21 @@ internal static class DriverChecks
             gpu.Fails = true;
             text.Value = "with the CPU, after the driver has failed";
             await run.Until(() => run.Platform.Graphics is { IsCpu: true, FallbackReason: not null });
-            await run.ShowsItsScene(window);
+            await ShowsItsScene("cpu");
 
             // The other size makes new pixels.
-            run.User.Resize(window, new SizeF64(380, 200));
+            window.Resize(new SizeF64(380, 200));
             await run.Until(() => window.Size == new SizeF64(380, 200));
-            await run.ShowsItsScene(window);
+            await ShowsItsScene("cpu-size");
+
+            async Task ShowsItsScene(string what)
+            {
+                await run.ShowsItsScene(window);
+                if (run.Platform.Driver == "wayland")
+                {
+                    await PixelChecks.IsOnTheScreen(run, window, window, what);
+                }
+            }
         });
     }
 
