@@ -495,6 +495,33 @@ public sealed class CommandTests
     }
 
     [TestMethod]
+    [DataRow("layout")]
+    [DataRow("same")]
+    public void HotReload_ThatFailsLate_KeepsTheCommandsOfTheOldWindow(string failure)
+    {
+        var name = "Old";
+        Visual content = new Button("Before");
+        Window? shown = null;
+        using var app = new Reloaded(() =>
+        {
+            Application.Current.Commands.Add(new Command(name, static () => { }) { Gesture = KeyGesture.Primary(Key.Q) });
+            return shown = failure == "same" && shown is not null ? shown : new Window("Test") { Content = content };
+        });
+        HotReload.Watch(app.Application);
+        (name, content) = ("New", new Broken());
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.IsFalse(app.Reload());
+            Assert.AreEqual("Old", string.Join(", ", app.Application.Commands));
+        }
+
+        // The next one is right again, and takes the place of the old one.
+        (failure, content) = ("", new Button("After"));
+        Assert.IsTrue(app.Reload());
+        Assert.AreEqual("New", string.Join(", ", app.Application.Commands));
+    }
+
+    [TestMethod]
     [DoNotParallelize] // It counts allocations.
     public void KeysOfCommands_AllocateNothing()
     {
@@ -536,6 +563,11 @@ public sealed class CommandTests
         protected internal override bool IsTextTarget => true;
 
         protected internal override void OnTextInput(in TextInputEvent e) => typed(e.Text);
+    }
+
+    private sealed class Broken : Visual
+    {
+        protected override SizeHints OnMeasure(Rendering.MeasureContext context) => throw new InvalidOperationException("It cannot measure.");
     }
 
     private sealed class Secret(State<string> value) : Visual

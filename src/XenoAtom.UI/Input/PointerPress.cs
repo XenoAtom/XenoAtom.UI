@@ -10,6 +10,9 @@ internal struct PointerPress
     // How soon the next press has to come so that both are a double click.
     private static readonly TimeSpan s_nextClickTime = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>Gets how long a button stays down for a long press.</summary>
+    public static TimeSpan LongTime { get; } = TimeSpan.FromMilliseconds(500);
+
     private readonly TimeSpan _time;
     private readonly PointerKind _kind;
     private readonly long _id;
