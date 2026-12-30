@@ -65,6 +65,7 @@ new CodeEditor(document) { Name = "Code", Colorizer = CSharpColorizer.Default, L
 | Ctrl + D | Selects the word, and then the next one like it |
 | Ctrl + Shift + L | Selects all of them |
 | Ctrl + Shift + \ | Goes to the other bracket |
+| Ctrl + G | Goes to a line, such as `120`, or `120:5` for a character in it. The text is there while somebody writes the number, and Esc goes back |
 
 ### Find and replace
 
@@ -88,7 +89,7 @@ var found = () => editor.SearchStatus == TextSearchStatus.Running ? "…" : $"{e
 editor.ReplaceAllMatches("DONE");   // one step of undo
 ```
 
-- `ShowFindBar`, `ShowReplaceBar` and `CloseFindBar` do what the keys do.
+- `ShowFindBar`, `ShowReplaceBar` and `CloseBar` do what the keys do.
 - `ReplaceMatch` changes the selected match and goes to the next one, and `SelectMatches` puts a caret at each.
 - `EditorPartRenderer.DrawMark` draws the matches, and the two brackets at the caret.
 

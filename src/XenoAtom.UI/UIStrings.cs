@@ -133,6 +133,14 @@ public class UIStrings
     /// <summary>Gets what a bar for a search says when a pattern needs too long for a line.</summary>
     public virtual string SlowPattern => "The pattern takes too long.";
 
+    /// <summary>Gets the command that asks for a line and goes there, and the name of its field.</summary>
+    public virtual string GoToLine => "Go to line";
+
+    /// <summary>Gets how many lines a text has.</summary>
+    /// <param name="count">The number, as it is written.</param>
+    /// <returns>The text. It has to be short.</returns>
+    public virtual string GetLineCount(string count) => count == "1" ? "1 line" : $"{count} lines";
+
     /// <summary>Gets what a screen reader says about an editor in which the Tab key writes. Without it, nobody would find the way out.</summary>
     public virtual string LeaveWithTab => "Press Esc and then Tab to leave the editor";
 

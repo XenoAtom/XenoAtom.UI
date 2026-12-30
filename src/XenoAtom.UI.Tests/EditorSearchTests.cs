@@ -372,6 +372,84 @@ public sealed class EditorSearchTests
     }
 
     [TestMethod]
+    public void TheLineBar_ShowsTheLineAtOnce()
+    {
+        var (app, editor) = Start(string.Concat(Enumerable.Repeat("a line\n", 200)));
+        using var _ = app;
+        app.Run(() => editor.Select(3, 5));
+        app.PressKey(Key.G, Ctrl);
+        app.Type("15");
+        Assert.AreEqual((15, 1), (editor.Line, editor.Column));
+        app.Type("0:4");
+        app.Turn();
+        Assert.AreEqual((150, 4), (editor.Line, editor.Column));
+        AssertIsSeen(editor);
+
+        // Escape goes back, with the selection and the view.
+        app.PressKey(Key.Escape);
+        app.Turn();
+        Assert.AreEqual((3, 5), Selected(editor));
+        Assert.AreEqual(0, editor.ScrollPart.Offset.Y);
+        Assert.IsTrue(editor.IsFocused);
+        Assert.IsNull(editor.CornerPart);
+
+        app.PressKey(Key.G, Ctrl);
+        app.Type("150");
+        app.PressKey(Key.Enter);
+        app.Turn();
+        Assert.AreEqual((150, 1), (editor.Line, editor.Column));
+        Assert.IsTrue(editor.IsFocused);
+        Assert.IsNull(editor.CornerPart);
+    }
+
+    [TestMethod]
+    [DataRow("0", 1, 1, true)]
+    [DataRow("2x", 2, 1, true)]
+    [DataRow("-3", 1, 1, true)]
+    [DataRow("2:", 2, 1, false)]
+    [DataRow("2, 3", 2, 3, false)]
+    [DataRow("99999999999999", 4, 1, false)]
+    public void TheLineBar_ReadsNumbers(string text, int line, int column, bool isWrong)
+    {
+        var (app, editor) = Start(Text);
+        using var _ = app;
+        app.PressKey(Key.G, Ctrl);
+        app.Type(text);
+        Assert.AreEqual((line, column), (editor.Line, editor.Column));
+        Assert.AreEqual(isWrong, ((LineBar)editor.CornerPart!).LinePart.Error is not null);
+    }
+
+    /// <summary>Who presses into the text has found the place. After a change nobody goes back to a place of another text.</summary>
+    [TestMethod]
+    public void TheLineBar_GoesWithTheUser()
+    {
+        var (app, editor) = Start(Text);
+        using var _ = app;
+        app.PressKey(Key.G, Ctrl);
+        app.Type("3");
+        app.Run(() => editor.Document.Insert(0, "x"));
+        app.PressKey(Key.Escape);
+        Assert.AreEqual(3, editor.Line);
+
+        app.PressKey(Key.G, Ctrl);
+        app.Type("2");
+        app.Run(() => editor.Focus());
+        app.Turn();
+        Assert.IsNull(editor.CornerPart);
+        Assert.AreEqual(2, editor.Line);
+
+        // One bar takes the place of the other one, and the search ends.
+        app.PressKey(Key.F, Ctrl);
+        app.Type("two");
+        app.PressKey(Key.G, Ctrl);
+        Assert.IsInstanceOfType<LineBar>(editor.CornerPart);
+        Assert.IsNull(editor.Search);
+        app.PressKey(Key.F, Ctrl);
+        Assert.IsInstanceOfType<FindBar>(editor.CornerPart);
+        Assert.AreEqual("Two", Bar(editor).SearchPart.Text, "It begins with what is selected.");
+    }
+
+    [TestMethod]
     public void HotReload_KeepsTheBar()
     {
         CodeEditor? editor = null;

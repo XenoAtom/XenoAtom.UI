@@ -146,7 +146,7 @@ internal sealed partial class FindBar : Panel
         e.IsHandled = true;
     }
 
-    private void Close() => _editor.CloseFindBar();
+    private void Close() => _editor.CloseBar();
 
     /// <summary>Looks for what is written now, from the place of the last match on, so that the next letter finds the same one.</summary>
     private void Look()

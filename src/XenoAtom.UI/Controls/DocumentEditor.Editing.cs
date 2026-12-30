@@ -360,7 +360,7 @@ public abstract partial class DocumentEditor
     }
 
     /// <summary>Sets carets without a scroll.</summary>
-    private protected void SelectQuietly(ReadOnlySpan<EditorCaret> carets, int main)
+    internal void SelectQuietly(ReadOnlySpan<EditorCaret> carets, int main)
     {
         BeginCommand();
         using var buffer = new PooledBuffer<EditorSelection>(carets.Length);
