@@ -101,26 +101,26 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 
 | | |
 | :--- | ---: |
-| `Desktop.Software` | 5,805,416 |
-| `Desktop.Vulkan` | 10,102,232 |
-| `Desktop.Default`, with both | 10,615,976 |
+| `Desktop.Software` | 5,888,440 |
+| `Desktop.Vulkan` | 7,725,224 |
+| `Desktop.Default`, with both | 8,222,472 |
 
-Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.5 MB, and the archive of the gallery for Linux on Arm 9.0 MB.
+Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 22.6 MB, and the archive of the gallery for Linux on Arm about 9 MB.
 
 This is in the program with `Desktop.Vulkan`:
 
 | Part | KB |
 | :--- | ---: |
-| The shaders of XenoAtom.Drawing.Vulkan | 3,440 |
-| .NET: the runtime, the garbage collector and the base library | 1,970 |
-| Names, tables and constants that belong to no single part, with the font (150) | 1,677 |
-| XenoAtom.Drawing | 1,000 |
-| XenoAtom.Drawing.Vulkan without its shaders | 418 |
-| XenoAtom.UI, with its bridges to SDL (79) and Vulkan (10) | 422 |
-| XenoAtom.Graphics and the functions of Vulkan | 334 |
-| XenoAtom.Drawing.Text | 289 |
-| XenoAtom.Collections, Interop and Allocators | 222 |
-| XenoAtom.Reactive | 73 |
+| .NET: the runtime, the garbage collector and the base library | 1,820 |
+| Names, tables and constants that belong to no single part, with the font (150) | 1,707 |
+| XenoAtom.Drawing | 1,206 |
+| The shaders of XenoAtom.Drawing.Vulkan, which are compressed | 882 |
+| XenoAtom.UI, with its bridges to SDL (89) and Vulkan (17) | 550 |
+| XenoAtom.Drawing.Vulkan without its shaders | 526 |
+| XenoAtom.Graphics and the functions of Vulkan | 453 |
+| XenoAtom.Drawing.Text | 382 |
+| XenoAtom.Collections, Interop and Allocators | 101 |
+| XenoAtom.Reactive | 98 |
 
 [`eng/native/check.sh`](../eng/native/check.sh) measures it for each change, and fails when `Counter` gets larger than 12 MB and the font, or contains something that it does not use.
 
