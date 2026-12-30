@@ -52,6 +52,12 @@ internal static unsafe class SharedClipboard
     /// <exception cref="InvalidOperationException">The system refuses.</exception>
     public static bool Set(Dictionary<string, ReadOnlyMemory<byte>> formats)
     {
+        if (formats.Count == 0)
+        {
+            // SDL refuses a list without a name.
+            return SDL_ClearClipboardData() ? true : throw new InvalidOperationException($"The clipboard cannot be emptied: {SDL_GetError()}");
+        }
+
         var content = new Content(formats);
         var handle = GCHandle.Alloc(content);
         fixed (byte** names = content.Names)
