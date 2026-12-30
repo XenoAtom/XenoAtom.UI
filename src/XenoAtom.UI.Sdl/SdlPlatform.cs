@@ -89,6 +89,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public bool IsX11 { get; private set; }
 
+    /// <summary>Gets whether something here listens to a pointer of Wayland now, for a check.</summary>
+    internal bool HearsPointer => OperatingSystem.IsLinux() && _presses is { HasPointer: true };
+
     /// <summary>Gets whether a press on a title comes to the application with Wayland.</summary>
     private bool HearsPresses => OperatingSystem.IsLinux() && _presses is not null;
 
@@ -157,13 +160,14 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     /// <summary>Tells the window with a surface of Wayland that the left button goes down or up there.</summary>
     /// <param name="surface">The surface.</param>
-    /// <param name="time">When, in milliseconds on the clock of the compositor.</param>
+    /// <param name="time">When, on the clock of SDL.</param>
+    /// <param name="seat">Which pointer it is.</param>
     /// <param name="isDown">Whether it goes down.</param>
-    public void TellPress(nint surface, uint time, bool isDown)
+    public void TellPress(nint surface, ulong time, int seat, bool isDown)
     {
         foreach (var window in _windows)
         {
-            if (window.TellPress(surface, time, isDown))
+            if (window.TellPress(surface, time, seat, isDown))
             {
                 return;
             }

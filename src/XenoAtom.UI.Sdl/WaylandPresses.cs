@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Sdl;
 /// Hears the left button of each pointer with Wayland. SDL gives a press on the title to the compositor and tells nobody, so this has pointers of its own on the connection of SDL.
 /// </summary>
 /// <remarks>
-/// Its objects are in the queue of SDL. So SDL wakes for their events and calls the functions here, on the window thread and only while it looks for events itself.
+/// Its objects are in the queue of SDL. So SDL wakes for their events and calls the functions here, while the window thread is in a call of SDL.
 /// The compositor tells each move twice now, which costs one call that does nothing.
 /// </remarks>
 [SupportedOSPlatform("linux")]
@@ -46,6 +46,7 @@ internal sealed unsafe class WaylandPresses : IDisposable
     private readonly nint _pointerType;
     private readonly nint _registry;
     private GCHandle<WaylandPresses> _self;
+    private WaylandClock _clock;
 
     /// <summary>Begins to listen. The pointers come with the next events, and also later.</summary>
     /// <param name="platform">Whose windows hear of the presses.</param>
@@ -73,6 +74,9 @@ internal sealed unsafe class WaylandPresses : IDisposable
             return null;
         }
     }
+
+    /// <summary>Gets whether a seat has a pointer now.</summary>
+    internal bool HasPointer => _seats.Exists(static seat => seat.HasPointer);
 
     /// <summary>Ends all objects. It comes before SDL closes the connection, and also works after the compositor has closed it.</summary>
     public void Dispose()
@@ -139,7 +143,7 @@ internal sealed unsafe class WaylandPresses : IDisposable
         var seat = GCHandle<Seat>.FromIntPtr(data).Target;
         if (button == LeftButton && seat.Surface != 0)
         {
-            seat.Owner._platform.TellPress(seat.Surface, time, isDown: state != 0);
+            seat.Owner._platform.TellPress(seat.Surface, seat.Owner._clock.GetTime(time, SDL.GetTicksNS()), (int)seat.Name, isDown: state != 0);
         }
     }
 
@@ -165,6 +169,8 @@ internal sealed unsafe class WaylandPresses : IDisposable
         public WaylandPresses Owner { get; }
 
         public uint Name { get; }
+
+        public bool HasPointer => _pointer != 0;
 
         /// <summary>Gets or sets where the pointer is: only an address to compare, because SDL ends it.</summary>
         public nint Surface { get; set; }
@@ -200,5 +206,26 @@ internal sealed unsafe class WaylandPresses : IDisposable
             wl_proxy_destroy(_proxy);
             _self.Dispose();
         }
+    }
+}
+
+/// <summary>
+/// Brings the times of a compositor to the clock of SDL. They are milliseconds since any moment, in 32 bits, and they are right also when the window thread reads several
+/// events at once.
+/// </summary>
+internal struct WaylandClock
+{
+    private uint _last;
+    private ulong _time;
+
+    /// <summary>Gets the time of an event in nanoseconds.</summary>
+    /// <param name="time">The time of the compositor.</param>
+    /// <param name="now">The time of SDL now. No event is later.</param>
+    public ulong GetTime(uint time, ulong now)
+    {
+        // The difference is also right when the number begins again at 0, which it does after 49 days.
+        var next = _time + (unchecked(time - _last) * 1_000_000ul);
+        (_last, _time) = (time, _time == 0 || next > now ? now : next);
+        return _time;
     }
 }

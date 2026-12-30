@@ -16,8 +16,9 @@ internal sealed partial class SdlWindow
     private const double EdgeWidth = 5;
     private const double CornerWidth = 12;
 
-    // In an event of TellPress. SDL has 0 for a press, and Asked has the parts from 1 on.
+    // What Data1 of an event has. SDL has 0 for a press. Asked has the parts from 1 on, and says whether the button was still down then.
     private const int ButtonUp = -1;
+    private const int IsStillDown = 0x100;
 
     // SDL keeps only a pointer to it.
     private SDL.HitTest? _hitTest;
@@ -162,14 +163,20 @@ internal sealed partial class SdlWindow
             return;
         }
 
+        // The pointer can move before the window manager has taken it. Later the button can be down again.
+        var isDown = (SDL.GetGlobalMouseState(out _, out _) & SDL.MouseButtonFlags.Left) != 0;
         var e = default(SDL.Event);
-        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, WindowID = Id, Data1 = 1 + (int)part, Data2 = (point.X & 0xFFFF) | (point.Y << 16) };
+        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, WindowID = Id, Data1 = (1 + (int)part) | (isDown ? IsStillDown : 0), Data2 = (point.X & 0xFFFF) | (point.Y << 16) };
         SDL.PushEvent(ref e);
     }
 
     /// <summary>Keeps as an event that the left button goes down or up, as SDL does it with X11. SDL can still have moves before it that it has not told.</summary>
+    /// <param name="surface">The surface of Wayland below the pointer.</param>
+    /// <param name="time">When, on the clock of SDL.</param>
+    /// <param name="seat">Which pointer it is.</param>
+    /// <param name="isDown">Whether it goes down.</param>
     /// <returns>Whether the surface belongs to this window.</returns>
-    public bool TellPress(nint surface, uint time, bool isDown)
+    public bool TellPress(nint surface, ulong time, int seat, bool isDown)
     {
         if (_hitTest is null || SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowWaylandSurfacePointer, 0) != surface)
         {
@@ -177,7 +184,7 @@ internal sealed partial class SdlWindow
         }
 
         var e = default(SDL.Event);
-        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, WindowID = Id, Data1 = isDown ? 0 : ButtonUp, Data2 = (int)time };
+        e.Window = new SDL.WindowEvent { Type = SDL.EventType.WindowHitTest, Timestamp = time, WindowID = Id, Data1 = isDown ? 0 : ButtonUp, Data2 = seat };
         SDL.PushEvent(ref e);
         return true;
     }
@@ -218,10 +225,15 @@ internal sealed partial class SdlWindow
         var time = _platform.GetTime(e.Timestamp);
         if (e.Data1 == 0)
         {
-            // With Wayland this comes for each press, also for one that SDL tells the application. The clock of the compositor is right also when two wait here.
+            if (_asked.Part == WindowPart.Content)
+            {
+                // Only with Wayland, where this comes for each press. The application gets this one.
+                _titleClicks.Forget();
+                return;
+            }
+
             var isOnTitle = _asked.Part == WindowPart.Title;
-            var clickTime = _platform.IsWayland ? TimeSpan.FromMilliseconds((uint)e.Data2) : time;
-            if (_asked.Part != WindowPart.Content && _titleClicks.Press(clickTime, _asked.Point, isOnTitle) && isOnTitle)
+            if (_titleClicks.Press(time, _asked.Point, isOnTitle, _platform.IsWayland ? e.Data2 : 0) && isOnTitle)
             {
                 PressTitle(time, _asked.Point.X, _asked.Point.Y);
             }
@@ -231,16 +243,10 @@ internal sealed partial class SdlWindow
 
         if (e.Data1 != ButtonUp)
         {
-            _asked = ((WindowPart)(e.Data1 - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
+            _asked = ((WindowPart)((e.Data1 & ~IsStillDown) - 1), new SDL.Point { X = (short)e.Data2, Y = (short)(e.Data2 >> 16) });
         }
 
-        if ((SDL.GetGlobalMouseState(out _, out _) & SDL.MouseButtonFlags.Left) != 0)
-        {
-            // The pointer has moved before the window manager has taken it. The button is still down.
-            return;
-        }
-
-        if (_titleClicks.Release(_asked.Point) && CanBeLarge)
+        if ((e.Data1 == ButtonUp || (e.Data1 & IsStillDown) == 0) && _titleClicks.Release(time, _asked.Point) && CanBeLarge)
         {
             SetState((_state & WindowState.Maximized) != 0 ? WindowState.None : WindowState.Maximized);
         }

@@ -48,10 +48,14 @@ internal sealed unsafe partial class WaylandUser : RealUser
         wl_display_roundtrip(_display);
         if (name == 0)
         {
+            wl_proxy_destroy(registry);
             throw new CheckFailedException("The compositor has no protocol for a pointer of a program.");
         }
 
         _manager = Check(Bind(registry, name, CreateType("zwlr_virtual_pointer_manager_v1", ("create_virtual_pointer", "?on"), ("destroy", "")), 1));
+
+        // Its functions write into a variable of this method.
+        wl_proxy_destroy(registry);
         HasPointer = true;
     }
 
@@ -82,6 +86,11 @@ internal sealed unsafe partial class WaylandUser : RealUser
         var (x, y) = GetPlace(window);
         SendInput(MotionAbsolute, (nint)Math.Round(x + position.X), (nint)Math.Round(y + position.Y), Width, Height);
     }
+
+    public override void MoveOnScreen(int x, int y) => SendInput(MotionAbsolute, x, y, Width, Height);
+
+    /// <summary>Gets where a window opens on the screen.</summary>
+    public PointF64 Place => _place;
 
     public override void Press(PointerButton button) => SendInput(Button, GetButton(button), 1);
 

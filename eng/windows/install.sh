@@ -4,7 +4,7 @@
 set -euo pipefail
 sudo=$([ "$(id -u)" = 0 ] || echo sudo)
 packages=(
-  xvfb x11-utils x11-xserver-utils openbox picom hsetroot xsettingsd procps xdotool wmctrl imagemagick weston labwc grim
+  xvfb x11-utils x11-xserver-utils openbox picom hsetroot xsettingsd procps xdotool wmctrl imagemagick weston labwc sway grim
   mesa-vulkan-drivers libvulkan1
   libxkbcommon0 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxext6 libwayland-client0 libwayland-cursor0 libwayland-egl1
   ibus ibus-libpinyin dbus locales fonts-noto-cjk xclip
