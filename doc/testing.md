@@ -115,7 +115,7 @@ app.Turn();
 Assert.AreEqual("melody", app.Find(Role.Text).Name);
 ```
 
-For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` sleeps until something is posted, at most 5 seconds.
+For real work of other threads, `app.WaitUntil(() => app.Exists(Role.Row))` sleeps until something is posted, at most 5 seconds. When it waits in vain, the message has the tree, and each `AsyncState` that still loads.
 
 > [!IMPORTANT]
 > Do not use `await` in a test while an app runs: the test would go on on another thread, and the app says so with an exception. When a test calls an asynchronous method of a view or a model itself, `app.Run(() => _ = model.LoadAsync())` makes it come back to the app.

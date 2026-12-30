@@ -342,8 +342,10 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
             var rest = timeout - Stopwatch.GetElapsedTime(start);
             if (rest <= TimeSpan.Zero)
             {
+                var loading = IsRunning ? LoadingValues.Find(Application) : [];
+                var waits = loading.Count == 0 ? "" : $"\nThese still load:{string.Concat(loading.Select(static value => $"\n  {value}"))}";
                 var tree = IsRunning ? $"The tree:\n{NodeQuery.WriteTree(this, scope: default, SnapshotTree.Semantic)}" : "The application has ended.";
-                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"This was not true after {timeout.TotalSeconds} seconds: {text}\n{tree}"));
+                throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"This was not true after {timeout.TotalSeconds} seconds: {text}{waits}\n{tree}"));
             }
 
             _runner.WaitForWork(rest);
