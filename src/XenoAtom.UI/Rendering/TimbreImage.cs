@@ -45,7 +45,9 @@ public class TimbreImage : ControlRenderer<Image>
         }
 
         var bounds = context.Bounds;
-        var size = Image.GetSize(control.Fit, new SizeF64(image.Size.Width, image.Size.Height), bounds.Size);
+
+        // The pixels can be fewer, and are rounded then. The shape of the image is not.
+        var size = Image.GetSize(control.Fit, control.NaturalSize, bounds.Size);
         var place = RectF64.FromSize((bounds.Width - size.Width) / 2, (bounds.Height - size.Height) / 2, size.Width, size.Height);
         var options = default(ImageOptions);
         if (control.Fit == ImageFit.Cover && size.Width > 0 && size.Height > 0)

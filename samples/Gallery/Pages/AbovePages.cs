@@ -65,6 +65,30 @@ internal static class AbovePages
         },
         new("Toast", Group, Icons.Bell, "Says that something has happened, and goes away by itself. What the person must know stands in the window.")
         {
+            Examples =
+            [
+                new("With a lamp", "The lamp has a word. A color alone says nothing.", static () =>
+                {
+                    var button = new Button("Install");
+                    return button.Click(() => Toast.Show(button, new Lamp("The update is installed", LampState.Ok)));
+                }),
+                new("StaysOpen", "While the work goes on. Then it has its eight beats.", static () =>
+                {
+                    Toast? toast = null;
+                    var isCopying = new State<bool>(false);
+                    var button = new Button(new TextBlock(() => isCopying.Value ? "End" : "Copy"));
+                    return button.Click(() =>
+                    {
+                        isCopying.Value = !isCopying.Value;
+                        if (isCopying.Value)
+                        {
+                            toast = Toast.Show(button, new Lamp().Text(() => isCopying.Value ? "Copying 12 takes" : "12 takes are copied").State(() => isCopying.Value ? LampState.Busy : LampState.Ok));
+                        }
+
+                        toast!.StaysOpen = isCopying.Value;
+                    });
+                }),
+            ],
             Sample = ("ToastSample.cs", ToastSample.Create),
             Doc = "doc/popups.md",
         },

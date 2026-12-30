@@ -6,20 +6,19 @@ using SDL3;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
-using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>A window that draws its own title.</summary>
 internal static class TitleChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("title", MovesWithItsTitle), ("title-buttons", HasButtonsThatWork)];
 
     private static void MovesWithItsTitle(CheckOptions options)
     {
         var clicks = 0;
         var button = new Button("Menu").Click(() => clicks++);
-        CheckRun.Start(options, () => new Window("Title") { Width = 320, Height = 160, FrameKind = WindowFrameKind.Content, Content = new TitleBar(button) }, async (run, window) =>
+        CheckRun.Start(options, () => new Window("Title") { Width = 320, Height = 160, FrameKind = WindowFrameKind.Content, Content = new VStack(new TitleBar { Content = button }) { HorizontalAlignment = HorizontalAlignment.Stretch } }, async (run, window) =>
         {
             var handle = run.Platform.Get(window).Inner.NativeWindow;
             CheckRun.IsTrue((window.Application!.Features & PlatformFeatures.WindowParts) != 0);
@@ -47,7 +46,7 @@ internal static class TitleChecks
 
             // The window follows the pointer at its title.
             var before = await GetPlace();
-            await Drag(new PointF64(200, 15), new PointF64(260, 55));
+            await Drag(new PointF64(135, 15), new PointF64(195, 55));
             await run.Until(() => GetPlace().Result != before);
             await run.Settle();
             var after = await GetPlace();
@@ -82,31 +81,57 @@ internal static class TitleChecks
         });
     }
 
-    /// <summary>A title of 30 units with a button in it.</summary>
-    private sealed class TitleBar : Visual
+    private static void HasButtonsThatWork(CheckOptions options)
     {
-        public TitleBar(Visual content)
+        var closing = 0;
+        var bar = new TitleBar { Subtitle = "Check" };
+        CheckRun.Start(options, () =>
         {
-            (Height, HorizontalAlignment) = (30, HorizontalAlignment.Stretch);
-            AddChild(content);
-        }
-
-        protected internal override bool IsPointerTarget => true;
-
-        protected internal override WindowPart? WindowPart => Hosting.WindowPart.Title;
-
-        protected override void OnArrange(ArrangeContext context)
-        {
-            foreach (var child in Children)
+            var window = new Window("Title") { Width = 320, Height = 160, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+            window.Closing += e =>
             {
-                context.Arrange(child, context.Bounds.Deflate(new InsetsF64(Window!.SystemButtons.Right + 4, 1, 0, 1)));
-            }
-        }
-
-        protected override void OnRender(DrawContext context)
+                closing++;
+                e.IsCanceled = closing == 1;
+                return default;
+            };
+            return window;
+        }, async (run, window) =>
         {
-            context.Fill(context.Bounds, ThemeColor.PlateLow);
-            base.OnRender(context);
-        }
+            var (minimize, maximize, close) = (bar.Buttons[0], bar.Buttons[1], bar.Buttons[2]);
+            CheckRun.AreEqual(!bar.HasSystemButtons, close.IsVisible);
+            await run.ShowsItsScene(window);
+            if (bar.HasSystemButtons)
+            {
+                // They are on the line of the title.
+                CheckRun.IsTrue(Math.Abs(window.SystemButtons.Center.Y - (bar.TitlePart.Position.Y + (bar.TitlePart.Size.Height / 2))) <= 1);
+                CheckRun.IsTrue(bar.TitlePart.Position.X >= window.SystemButtons.Right);
+                return;
+            }
+
+            if (!run.User.CanActivate)
+            {
+                return;
+            }
+
+            var size = window.Size;
+            run.User.Click(maximize);
+            await run.Until(() => (window.State & WindowState.Maximized) != 0 && window.Size.Width > size.Width);
+            await run.ShowsItsScene(window);
+            CheckRun.IsTrue(maximize.IsRestoring);
+            run.User.Click(maximize);
+            await run.Until(() => (window.State & WindowState.Maximized) == 0 && window.Size == size);
+            await run.ShowsItsScene(window);
+            run.User.Click(minimize);
+            await run.Until(() => (window.State & WindowState.Hidden) != 0);
+            if (run.User.CanRestore)
+            {
+                window.State = WindowState.None;
+                await run.Until(() => (window.State & WindowState.Hidden) == 0);
+                await run.ShowsItsScene(window);
+                run.User.Click(close);
+                await run.Until(() => closing == 1);
+                CheckRun.IsTrue(window.Application is not null, "The app has said no.");
+            }
+        });
     }
 }

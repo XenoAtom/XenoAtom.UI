@@ -94,6 +94,51 @@ public sealed class LinkTests
     }
 
     [TestMethod]
+    [DataRow(false, DisplayName = "Another address")]
+    [DataRow(true, DisplayName = "Away and back")]
+    public void AnAnswerForTheAddressBefore_ShowsNothing(bool isRemoved)
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var link = new Link("Guide", s_guide);
+        var stack = new VStack(link);
+        using var app = TestApplication.Show(stack);
+        app.System.Launcher.Answer = address => address == s_guide ? new ValueTask<bool>(answer.Task) : new ValueTask<bool>(true);
+        app.Find(Role.Link).Click();
+        if (isRemoved)
+        {
+            stack.Remove(link);
+            app.Turn();
+            stack.Add(link);
+        }
+        else
+        {
+            link.Address = new Uri("https://example.com/other");
+        }
+
+        app.Turn();
+        app.Run(() => answer.SetResult(false));
+        app.Turn();
+        Assert.IsEmpty(app.FindAll(Role.Button));
+    }
+
+    [TestMethod]
+    [DataRow("https://example.com/\" --flag")]
+    [DataRow("https://example.com/a b")]
+    [DataRow("https://example.com/a\r\nb")]
+    [DataRow("https://example.com/a\0b")]
+    [DataRow("mailto:somebody@example.com?subject=\"x")]
+    public void AnAddressThatIsNotEscaped_IsNeverOpened(string address)
+    {
+        // .NET escapes these, unless the app has said that it must not.
+        var link = new Uri(address, new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
+        using var app = TestApplication.Show(new Link("Guide", link));
+        app.Find(Role.Link).Click();
+        app.Turn();
+        Assert.IsEmpty(app.System.Launcher.Links);
+        Assert.AreEqual(1, app.Window.Layers.Count);
+    }
+
+    [TestMethod]
     public void AHandler_DoesItInstead()
     {
         var count = 0;

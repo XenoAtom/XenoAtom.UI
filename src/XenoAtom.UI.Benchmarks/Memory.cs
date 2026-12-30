@@ -12,6 +12,8 @@ internal static class Memory
 {
     private const int Count = 1000;
 
+    private static readonly Uri s_address = new("https://example.com");
+
     private static readonly (string Name, Func<Visual> Create)[] s_kinds =
     [
         ("A visual that only fills its place", static () => new Box()),
@@ -19,6 +21,29 @@ internal static class Memory
         ("A `TextBlock`", static () => new TextBlock("Stop")),
         ("A `Button` with a text", static () => new Button("Stop")),
         ("A row with a text and a button", static () => new HStack(new TextBlock("12"), new Button("Stop"))),
+        ("`CheckBox`", static () => new CheckBox("Stop")),
+        ("`Field` with a `TextBox`", static () => new Field("Host", new TextBox())),
+        ("`Group` with nothing in it", static () => new Group { Title = "Sound" }),
+        ("`Icon`", static () => new Icon(Icons.Save)),
+        ("`Image` without a file", static () => new Image { Width = 40, Height = 30 }),
+        ("`Lamp`", static () => new Lamp("Ready", LampState.Ok)),
+        ("`Link`", static () => new Link("Guide", s_address)),
+        ("`NumberBox`", static () => new NumberBox<int>()),
+        ("`PasswordBox`", static () => new PasswordBox()),
+        ("`Plate` with nothing in it", static () => new Plate()),
+        ("`ProgressBar`", static () => new ProgressBar { Value = .4 }),
+        ("`RadioGroup` with 3 buttons", static () => new RadioGroup<int>(new RadioButton<int>(1, "One"), new RadioButton<int>(2, "Two"), new RadioButton<int>(3, "Three"))),
+        ("`Rule`", static () => new Rule()),
+        ("`ScrollViewer` with a text", static () => new ScrollViewer("Stop") { Height = 20 }),
+        ("`SegmentedControl` with 3 choices", static () => new SegmentedControl<int>(1, 1, 2, 3)),
+        ("`Select` with 3 choices, closed", static () => new Select<int>(1, 1, 2, 3)),
+        ("`Slider`", static () => new Slider()),
+        ("`Spinner`", static () => new Spinner()),
+        ("`Splitter` with two empty plates", static () => new Splitter(new Plate(), new Plate()) { Height = 40 }),
+        ("`Switch`", static () => new Switch("Stop")),
+        ("`TextBox`", static () => new TextBox()),
+        ("`TitleBar`", static () => new TitleBar()),
+        ("`ToggleButton`", static () => new ToggleButton("Stop")),
     ];
 
     /// <summary>Writes a table: what one visual takes, in a stack with 1,000 of them.</summary>

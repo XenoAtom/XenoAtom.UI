@@ -69,17 +69,29 @@ internal sealed partial class Layer
             HasFloatShadow = true,
             ShadowRadius = theme.Sizes.PlateRadius,
         };
-        layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Sixteenth);
+        layer.SetTransition(GrowFrom(owner), Motion.Eighth, Motion.Sixteenth);
         opening(layer);
         layer.Open(owner);
     }
 
-    /// <summary>Creates the layer for the messages of a window, at its lower edge. The pointer goes past them.</summary>
+    /// <summary>Creates the layer for the messages of a window, in its lower corner. The pointer goes past them.</summary>
     public static Layer CreateToasts(Visual content)
     {
-        var layer = new Layer { Content = content, IsPassive = true, IsAtBottom = true };
+        var layer = new Layer { Content = content, IsPassive = true, IsInCorner = true };
         layer.SetTransition(Transition.Fade, Motion.Eighth, Motion.Eighth);
         return layer;
+    }
+
+    /// <summary>Lets something in the middle of the window grow from a visual. The picture grows around the middle, and slides so that the place of the visual stands still.</summary>
+    private static Transition GrowFrom(Visual owner)
+    {
+        const double Scale = .96;
+        var (window, place) = (owner.Window!.Size, owner.GetPositionInWindow());
+        var way = new SizeF64(place.X + ((owner.Size.Width - window.Width) / 2), place.Y + ((owner.Size.Height - window.Height) / 2));
+        return Transition.Fade.And(Transition.Grow(Scale)).And(Transition.Slide(Limit(way.Width, window.Width), Limit(way.Height, window.Height)));
+
+        // What is scrolled away is outside of the window.
+        static double Limit(double way, double size) => Math.Clamp(way, -size / 2, size / 2) * (1 - Scale);
     }
 
     private static Theme GetTheme(Visual owner)

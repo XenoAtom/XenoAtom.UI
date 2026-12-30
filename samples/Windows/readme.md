@@ -28,6 +28,14 @@ A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../..
 - [ ] *That asks*: close it with the button of the system. *No* keeps it open.
 - [ ] End the app with the command of the system (⌘Q on macOS). The window that asks can say no.
 
+**A title of the app:** *With its own title*
+
+- [ ] Drag it by the title and by a free part of the bar, and click the title twice. On Windows, the right button on it opens the menu of the system.
+- [ ] macOS: the three round buttons are on one line with the title, and the app has none of its own. Go to the whole display and back: the title takes the place of the buttons, and gives it back.
+- [ ] Windows and Linux: the three buttons at the end do what they show. When the window is large, the corner of the display closes it.
+- [ ] Windows 11: the pointer on the middle button shows the layouts.
+- [ ] Click into another window: the title gets quieter.
+
 **Popups and pointers**
 
 - [ ] *Popup*, and *Menu* in the window *With its own title*, leave their window, with round corners and a soft shadow. The title of the window stays the one of an active window.

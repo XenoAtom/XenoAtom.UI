@@ -33,7 +33,16 @@ public sealed partial class Form : Panel
     [Bindable(Kind = PropertyKind.Content)]
     private partial double LabelWidth { get; set; }
 
-    internal void AddField(Field field) => _fields.Add(field);
+    /// <summary>Gets or sets how often a field has come. The form looks then which ones are hidden.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    private partial int FieldsVersion { get; set; }
+
+    internal void AddField(Field field)
+    {
+        field.IsCounted = true;
+        _fields.Add(field);
+        FieldsVersion = Bind.FieldsVersion.Peek() + 1;
+    }
 
     internal void RemoveField(Field field)
     {
@@ -51,6 +60,7 @@ public sealed partial class Form : Panel
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
+        CountFields();
         var padding = context.Round(Padding);
         return StackLayout.Measure(context.Deflate(padding), Children, Spacing, isVertical: true).Inflate(padding);
     }
@@ -58,6 +68,46 @@ public sealed partial class Form : Panel
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
         => StackLayout.Arrange(context, Children, context.Bounds.Deflate(context.Round(Padding)), Spacing, isVertical: true);
+
+    /// <summary>A field that is hidden, or in something that is, has no label that needs room.</summary>
+    private void CountFields()
+    {
+        _ = FieldsVersion;
+        foreach (var field in _fields)
+        {
+            field.IsCounted = IsShown(field);
+        }
+
+        var widest = GetWidest();
+        if (widest != Bind.LabelWidth.Peek())
+        {
+            LabelWidth = widest;
+        }
+    }
+
+    private bool IsShown(Field field)
+    {
+        for (Visual? visual = field; visual is not null && !ReferenceEquals(visual, this); visual = visual.Parent)
+        {
+            if (!visual.IsVisible)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private double GetWidest()
+    {
+        var widest = 0.0;
+        foreach (var field in _fields)
+        {
+            widest = field.IsCounted ? Math.Max(widest, field.LabelWidth) : widest;
+        }
+
+        return widest;
+    }
 
     private void TakeWidth(Field field, double width)
     {
@@ -72,13 +122,7 @@ public sealed partial class Form : Panel
         if (width < widest && old == widest)
         {
             // It was the widest one.
-            widest = 0;
-            foreach (var other in _fields)
-            {
-                widest = Math.Max(widest, other.LabelWidth);
-            }
-
-            LabelWidth = widest;
+            LabelWidth = GetWidest();
         }
         else if (width > widest)
         {

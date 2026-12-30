@@ -59,13 +59,13 @@ public sealed class SplitterTests
             using var app = Show(splitter, isVertical ? 90 : room, isVertical ? room : 90);
             if (room >= 73)
             {
-                // With less room a part is cut off, because no visual is smaller than its MinWidth.
+                // With less room its frame cuts a part off, because no visual is smaller than its MinWidth.
                 Assert.AreEqual(first, GetLength(one.Size));
                 Assert.AreEqual(room - 3 - first, GetLength(other.Size));
             }
 
             Assert.AreEqual(90, isVertical ? one.Size.Width : one.Size.Height);
-            Assert.AreEqual(first + 3, isVertical ? other.Position.Y : other.Position.X);
+            Assert.AreEqual(first + 3, isVertical ? other.GetPositionInWindow().Y : other.GetPositionInWindow().X);
 
             double GetLength(SizeF64 size) => isVertical ? size.Height : size.Width;
         }
@@ -95,7 +95,7 @@ public sealed class SplitterTests
         splitter.First = other;
         app.Turn();
         Assert.AreEqual(new SizeF64(50, 60), other.Size);
-        Assert.AreEqual(53, one.Position.X);
+        Assert.AreEqual(53, one.GetPositionInWindow().X);
     }
 
     [TestMethod]
@@ -209,7 +209,7 @@ public sealed class SplitterTests
         using var app = Show(splitter, 203, 60);
         app.Window.FlowDirection(FlowDirection.RightToLeft);
         app.Turn();
-        Assert.AreEqual(153, splitter.First!.Position.X);
+        Assert.AreEqual(153, splitter.First!.GetPositionInWindow().X);
         Press(app, 151);
         Move(app, 131);
         Assert.AreEqual(.35, splitter.Share, 1e-9);
@@ -258,20 +258,93 @@ public sealed class SplitterTests
     }
 
     [TestMethod]
-    public void DisabledWhileItIsHeld_StaysWhereItIs()
+    public void DisabledWhileItIsHeld_GoesBack()
     {
         var splitter = new Splitter(new Plate(), new Plate());
         using var app = Show(splitter, 203, 60);
         Press(app, 101);
         Move(app, 121);
+        Assert.AreEqual(.6, splitter.Share, 1e-9);
         splitter.IsEnabled = false;
         app.Turn();
         Move(app, 151);
-        Assert.AreEqual(.6, splitter.Share, 1e-9);
+        Assert.AreEqual(.5, splitter.Share);
         splitter.IsEnabled = true;
         app.Turn();
         Move(app, 161);
-        Assert.AreEqual(.6, splitter.Share, 1e-9);
+        Assert.AreEqual(.5, splitter.Share);
+    }
+
+    [TestMethod]
+    public void AFingerThatScrolls_LeavesTheSeam()
+    {
+        var splitter = new Splitter(new Plate(), new Plate()) { Width = 203, Height = 203 };
+        var viewer = new ScrollViewer(new VStack(splitter, new Plate { Height = 500 }));
+        using var app = Show(viewer, 300, 150);
+        Touch(app, InputEventKind.PointerPressed, new PointF64(101, 100));
+        Touch(app, InputEventKind.PointerMoved, new PointF64(105, 95));
+        for (var y = 85; y > 40; y -= 10)
+        {
+            Touch(app, InputEventKind.PointerMoved, new PointF64(105, y));
+        }
+
+        Touch(app, InputEventKind.PointerReleased, new PointF64(105, 45));
+        app.FinishMotion();
+        Assert.IsGreaterThan(0, viewer.Offset.Y);
+        Assert.AreEqual(.5, splitter.Share);
+    }
+
+    [TestMethod]
+    public void AWindowThatIsTooSmall_KeepsTheShare_AndCutsBothPartsOff()
+    {
+        var clicks = "";
+        var (one, other) = (new Button("1") { MinWidth = 80 }.Click(() => clicks += "1"), new Button("2") { MinWidth = 80 }.Click(() => clicks += "2"));
+        var splitter = new Splitter(one, other) { Share = .75 };
+        using var app = Show(splitter, 120, 40);
+        app.SetScale(1.25);
+        Assert.IsFalse(splitter.Children[2].IsFocusable);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Right);
+        Assert.IsFalse(app.Find(Role.Splitter).Node.Actions.HasFlag(SemanticActions.Increase));
+        Assert.AreEqual(.75, splitter.Share);
+
+        // The first one is 80 wide, and is seen up to the seam at about 58.
+        Assert.AreEqual(80, one.Size.Width);
+        foreach (var x in new[] { 50, 70 })
+        {
+            app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(x, 20), Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+            app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = new PointF64(x, 20), Button = PointerButton.Left });
+        }
+
+        Assert.AreEqual("12", clicks);
+        app.Resize(new SizeF64(403, 40));
+        Assert.AreEqual(300, one.Size.Width);
+    }
+
+    [TestMethod]
+    public void ASeamThatGoes_LosesTheKeyboardAndThePointer()
+    {
+        var (one, other) = (new Plate(), new Button("Other"));
+        var splitter = new Splitter(one, other);
+        using var app = Show(splitter, 203, 60);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Tab);
+        Assert.IsInstanceOfType<SplitterHandle>(app.Window.FocusedVisual);
+        one.IsVisible = false;
+        app.Turn();
+        Assert.IsNotInstanceOfType<SplitterHandle>(app.Window.FocusedVisual);
+        one.IsVisible = true;
+        app.Turn();
+        Press(app, 101);
+        Move(app, 121);
+        one.IsVisible = false;
+        app.Turn();
+        one.IsVisible = true;
+        app.Turn();
+        Move(app, 141);
+        Assert.AreEqual(.5, splitter.Share);
+        Release(app, 141);
     }
 
     [TestMethod]

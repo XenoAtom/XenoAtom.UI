@@ -63,10 +63,18 @@ public sealed class GalleryTests
     [DynamicData(nameof(Stages))]
     public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control);
 
+    /// <summary>The variable <c>XAUI_RANDOM</c> makes the run longer: it has the actions for each page.</summary>
     [TestMethod]
     [DynamicData(nameof(Pages))]
     public void Page_CanBeUsedAtRandom(string name)
-        => TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length, actions: 40);
+    {
+        const int ActionsPerLife = 200;
+        var (actions, first) = Environment.GetEnvironmentVariable("XAUI_RANDOM") is null ? (40, 0) : RandomTests.Settings;
+        for (var (life, left) = (first * 10_000, actions); left > 0; life++, left -= ActionsPerLife)
+        {
+            TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length + life, actions: Math.Min(left, ActionsPerLife));
+        }
+    }
 
     [TestMethod]
     [DataRow("Dark", "")]
@@ -191,6 +199,26 @@ public sealed class GalleryTests
         app.PressKey(Key.Enter);
         app.FinishMotion();
         Assert.AreEqual(default, body.Offset);
+    }
+
+    /// <summary>Beside the page, the look would leave it no room in a narrow window. The page is there again when the look has gone.</summary>
+    [TestMethod]
+    public void TheLook_TakesThePlaceOfThePage_InANarrowWindow()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Button" }));
+        app.Resize(new SizeF64(420, 360));
+        Assert.IsTrue(app.Exists(Role.Text, "In code"));
+        Assert.IsFalse(app.Exists(Role.ToggleButton, "Aubade"));
+
+        app.Find(Role.ToggleButton, "Look").Click();
+        app.FinishMotion();
+        Assert.IsFalse(app.Exists(Role.Text, "In code"));
+        Assert.IsGreaterThan(400, app.Find<ScrollViewer>(static viewer => viewer.IsEffectivelyVisible && viewer.Content is not ComputedVisual).Bounds.Width);
+
+        app.Find(Role.ToggleButton, "Look").Click();
+        app.FinishMotion();
+        Assert.IsTrue(app.Exists(Role.Text, "In code"));
+        Assert.IsFalse(app.Exists(Role.ToggleButton, "Aubade"));
     }
 
     /// <summary>What cannot be a size is not given to the control. The field says what works.</summary>

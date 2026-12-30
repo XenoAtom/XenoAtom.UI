@@ -12,6 +12,9 @@ internal sealed class ImageCache
     // About eight images as large as a window. Those that are shown now stay in memory without it.
     private const long MaxCacheBytes = 64L << 20;
 
+    // An entry without pixels, or with a few of them, takes memory too.
+    private const int MaxImages = 1024;
+
     // A photo with 64 million pixels.
     private const long MaxImageBytes = 256L << 20;
 
@@ -19,12 +22,16 @@ internal sealed class ImageCache
     private const long LargeImageBytes = 16L << 20;
     private const long MaxPacking = 4096;
 
-    private readonly Dictionary<string, LinkedListNode<LoadedImage>> _images = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LinkedListNode<Entry>> _images = new(StringComparer.Ordinal);
 
     // The one that was used last is the first.
-    private readonly LinkedList<LoadedImage> _order = new();
+    private readonly LinkedList<Entry> _order = new();
     private readonly SemaphoreSlim _gate = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
     private long _byteCount;
+    private long _lastLook;
+
+    /// <summary>For a test: holds each answer until this task has ended, just before the image gets it. So the test decides what happens first.</summary>
+    internal Func<string, Task>? Answering { get; set; }
 
     /// <summary>Gets the memory of all pixels in it.</summary>
     public long ByteCount
@@ -34,6 +41,18 @@ internal sealed class ImageCache
             lock (_images)
             {
                 return _byteCount;
+            }
+        }
+    }
+
+    /// <summary>Gets how many files it knows.</summary>
+    public int Count
+    {
+        get
+        {
+            lock (_images)
+            {
+                return _images.Count;
             }
         }
     }
@@ -50,30 +69,92 @@ internal sealed class ImageCache
     /// <param name="path">The path as the app has written it.</param>
     /// <param name="fit">How the image fills the room.</param>
     /// <param name="room">The room in pixels of the display. For an empty one, only the size is read.</param>
+    /// <param name="isAgain">Whether the file is read in any case. It can be another one with the same length and time.</param>
     /// <param name="cancellationToken">Ends the work.</param>
-    public async Task<LoadedImage> LoadAsync(string path, ImageFit fit, SizeF64 room, CancellationToken cancellationToken)
+    public async Task<LoadedImage> LoadAsync(string path, ImageFit fit, SizeF64 room, bool isAgain, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var image = await Task.Run(() => Read(GetCompletePath(path)), cancellationToken).ConfigureAwait(false);
-            if (!image.IsEnoughFor(fit, room))
+            var complete = GetCompletePath(path);
+            for (var attempt = 1; ; attempt++)
             {
-                var divisor = LoadedImage.GetDivisor(image.PixelSize, fit, room);
-                var size = new Size32(DivideUp(image.PixelSize.Width, divisor), DivideUp(image.PixelSize.Height, divisor));
+                var look = Interlocked.Increment(ref _lastLook);
+                LoadedImage image;
+                try
+                {
+                    image = await Task.Run(() => Read(complete, isAgain), cancellationToken).ConfigureAwait(false);
+                    if (!image.IsEnoughFor(fit, room))
+                    {
+                        var divisor = LoadedImage.GetDivisor(image.PixelSize, fit, room);
+                        var size = new Size32(DivideUp(image.PixelSize.Width, divisor), DivideUp(image.PixelSize.Height, divisor));
 
-                // Colors that are nearly right are better than no image.
-                var options = new BitmapDecodeOptions { MinSize = size, MaxBytes = MaxImageBytes, IgnoreUnsupportedProfile = true };
-                var bitmap = await Bitmap.LoadAsync(image.Path, options, cancellationToken).ConfigureAwait(false);
-                image = image with { Divisor = divisor, Bitmap = Shrink(bitmap, size) };
+                        // Colors that are nearly right are better than no image.
+                        var options = new BitmapDecodeOptions { MinSize = size, MaxBytes = MaxImageBytes, IgnoreUnsupportedProfile = true };
+                        var bitmap = await Bitmap.LoadAsync(complete, options, cancellationToken).ConfigureAwait(false);
+                        if (attempt < 3 && GetStamp(new FileInfo(complete)) != image.Stamp)
+                        {
+                            // Somebody has written the file meanwhile, so the size and the pixels can be of two images.
+                            continue;
+                        }
+
+                        image = image with { Divisor = divisor, Bitmap = Shrink(bitmap, size) };
+                    }
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    Remove(complete, look);
+                    throw;
+                }
+
+                Add(image, look, isAgain);
+                return image;
             }
-
-            Add(image);
-            return image;
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>Keeps an image.</summary>
+    /// <param name="image">The image.</param>
+    /// <param name="look">The number of the look at the file that has found it. A large file can come after a newer one that has taken its place.</param>
+    /// <param name="isAgain">Whether its pixels are newer in any case.</param>
+    internal void Add(LoadedImage image, long look, bool isAgain)
+    {
+        lock (_images)
+        {
+            if (_images.TryGetValue(image.Path, out var node))
+            {
+                var (old, oldLook) = node.Value;
+                if (oldLook > look && (isAgain || old.Stamp != image.Stamp))
+                {
+                    return;
+                }
+
+                if (!isAgain && old.Stamp == image.Stamp && old.Bitmap is not null && (image.Bitmap is null || old.Divisor <= image.Divisor))
+                {
+                    // Another load has brought as many pixels.
+                    node.Value = new Entry(old, Math.Max(look, oldLook));
+                    return;
+                }
+
+                Remove(node);
+            }
+
+            if (image.ByteCount > MaxCacheBytes / 2)
+            {
+                // It would push out all others.
+                return;
+            }
+
+            _images.Add(image.Path, _order.AddFirst(new Entry(image, look)));
+            _byteCount += image.ByteCount;
+            while (_byteCount > MaxCacheBytes || _images.Count > MaxImages)
+            {
+                Remove(_order.Last!);
+            }
         }
     }
 
@@ -124,12 +205,12 @@ internal sealed class ImageCache
         return ((r + half) / count) | (((g + half) / count) << 8) | (((b + half) / count) << 16) | (((a + half) / count) << 24);
     }
 
-    private static int DivideUp(int value, int divisor) => (value + divisor - 1) / divisor;
+    private static int DivideUp(int value, int divisor) => value <= 0 ? 0 : ((value - 1) / divisor) + 1;
 
     private static string GetCompletePath(string path) => Path.GetFullPath(path, AppContext.BaseDirectory);
 
     // Looks at the file. A pipe or a device has no length, and to open it could take forever.
-    private LoadedImage Read(string path)
+    private LoadedImage Read(string path, bool isAgain)
     {
         var file = new FileInfo(path);
         if (!file.Exists)
@@ -137,8 +218,8 @@ internal sealed class ImageCache
             throw new FileNotFoundException($"There is no file \"{path}\".", path);
         }
 
-        var stamp = (file.Length, file.LastWriteTimeUtc);
-        if (FindComplete(path) is { } known && known.Stamp == stamp)
+        var stamp = GetStamp(file);
+        if (!isAgain && FindComplete(path) is { } known && known.Stamp == stamp)
         {
             return known;
         }
@@ -150,11 +231,13 @@ internal sealed class ImageCache
 
         var info = BitmapInfo.Read(path);
         var (size, natural) = (info.Size, info.NaturalSize);
-        var bytes = 4L * size.Width * size.Height;
+        var bytes = 4.0 * size.Width * size.Height;
         return bytes > LargeImageBytes && bytes / MaxPacking > file.Length
             ? throw new BitmapDecodeException(BitmapDecodeError.LimitExceeded, $"The file \"{path}\" promises {size.Width} × {size.Height} pixels, and has only {file.Length} bytes.")
             : new LoadedImage(path, stamp, size, new SizeF64(natural.Width, natural.Height), 1, null);
     }
+
+    private static (long Length, DateTime WrittenAt) GetStamp(FileInfo file) => file.Exists ? (file.Length, file.LastWriteTimeUtc) : default;
 
     private LoadedImage? FindComplete(string path)
     {
@@ -167,44 +250,28 @@ internal sealed class ImageCache
 
             _order.Remove(node);
             _order.AddFirst(node);
-            return node.Value;
+            return node.Value.Image;
         }
     }
 
-    private void Add(LoadedImage image)
+    // The file cannot be shown any more, so the next image does not begin with what it was.
+    private void Remove(string path, long look)
     {
         lock (_images)
         {
-            if (_images.TryGetValue(image.Path, out var old))
+            if (_images.TryGetValue(path, out var node) && node.Value.Look <= look)
             {
-                if (ReferenceEquals(old.Value, image) || (old.Value.Stamp == image.Stamp && old.Value.Bitmap is not null && (image.Bitmap is null || old.Value.Divisor < image.Divisor)))
-                {
-                    // Another load has brought more pixels.
-                    return;
-                }
-
-                Remove(old);
-            }
-
-            if (image.ByteCount > MaxCacheBytes / 2)
-            {
-                // It would push out all others.
-                return;
-            }
-
-            _images.Add(image.Path, _order.AddFirst(image));
-            _byteCount += image.ByteCount;
-            while (_byteCount > MaxCacheBytes)
-            {
-                Remove(_order.Last!);
+                Remove(node);
             }
         }
     }
 
-    private void Remove(LinkedListNode<LoadedImage> node)
+    private void Remove(LinkedListNode<Entry> node)
     {
         _order.Remove(node);
-        _images.Remove(node.Value.Path);
-        _byteCount -= node.Value.ByteCount;
+        _images.Remove(node.Value.Image.Path);
+        _byteCount -= node.Value.Image.ByteCount;
     }
+
+    private readonly record struct Entry(LoadedImage Image, long Look);
 }

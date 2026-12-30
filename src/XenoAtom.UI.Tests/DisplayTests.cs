@@ -198,6 +198,32 @@ public sealed class DisplayTests
     }
 
     [TestMethod]
+    public void AHiddenSpinner_DrawsNothing_AndWaitsItsMomentWhenItIsSeen()
+    {
+        var spinner = new Spinner { Name = "Loading", IsVisible = false };
+        using var app = TestApplication.Show(new VStack(spinner));
+        var frames = app.FrameCount;
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.AreEqual((frames, false), (app.FrameCount, spinner.IsShown));
+        spinner.IsVisible = true;
+        app.Turn();
+        Assert.IsFalse(spinner.IsShown);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsTrue(spinner.IsShown);
+    }
+
+    [TestMethod]
+    public void ProgressBar_IsNotDone_BeforeItIs()
+    {
+        var bar = new ProgressBar { Name = "Copying", Value = Math.BitDecrement(1.0) };
+        using var app = TestApplication.Show(bar);
+        Assert.AreEqual("99 %", app.Find(Role.ProgressBar).Node.Value);
+        bar.Value = 1;
+        app.Turn();
+        Assert.AreEqual("100 %", app.Find(Role.ProgressBar).Node.Value);
+    }
+
+    [TestMethod]
     public void Spinner_WaitsAMomentBeforeItIsSeen_EachTime()
     {
         var spinner = new Spinner();

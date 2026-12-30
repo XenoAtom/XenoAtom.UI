@@ -68,6 +68,7 @@ public sealed class ExploreControlsTests
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
                 new HStack(new Link("Page", new Uri("https://example.com")), new Link("File", new Uri("file:///nothing")), new Link().Text(() => $"Link {count.Value}").Click(() => count.Value++)) { Spacing = 6 },
                 new Splitter(new Plate("Left") { MinWidth = 60 }, new Plate(new Button("Right").Click(() => count.Value++)) { MinWidth = 60 }) { Height = 70 }.IsVertical(() => count.Value % 7 == 6),
+                new TitleBar { Icon = new Icon(Icons.Star), Content = new Button("On the title").Click(() => count.Value++) }.Subtitle(() => count.Value % 2 == 0 ? null : $"Number {count.Value}"),
                 new Form(
                     new Field("Own", new TextBox().Validate(static text => text.Length > 1 ? "Too long" : null)) { Help = "One letter" },
                     new If(() => count.Value % 3 == 1, static () => new Field("Comes and goes", new CheckBox("In a field")))),

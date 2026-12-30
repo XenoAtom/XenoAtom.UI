@@ -46,6 +46,31 @@ public sealed class FieldTests
         }).Verify();
 
     [TestMethod]
+    public void ASwitchWithoutAText_HasTheLabelAsItsName()
+    {
+        var hasText = new State<bool>(false);
+        using var app = TestApplication.Show(new Form(
+            new Field("Network", new Switch()) { Help = "Others find this machine", Error = "There is no network." },
+            new Field("Backup", new CheckBox()),
+            new Field("Sound", new If(() => hasText.Value, static () => new Switch("For each message"), static () => new Switch()))));
+        app.ExpectTree("""
+            Window "Test"
+              Switch "Network" = off (Invalid) error "There is no network." help "Others find this machine"
+              CheckBox "Backup" = off
+              Switch "Sound" = off
+            """);
+        hasText.Value = true;
+        app.Turn();
+        app.ExpectTree("""
+            Window "Test"
+              Switch "Network" = off (Invalid) error "There is no network." help "Others find this machine"
+              CheckBox "Backup" = off
+              Group "Sound"
+                Switch "For each message" = off
+            """);
+    }
+
+    [TestMethod]
     public void Tools_SeeTheControlWithItsLabel()
     {
         var port = new State<int>(5432);
