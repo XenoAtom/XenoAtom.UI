@@ -26,6 +26,9 @@ public partial class Window
     // Something was scrolled since the last frame.
     private bool _hasScrolled;
 
+    // The number of the layer that was opened last.
+    private long _lastLayer;
+
     internal IReadOnlyList<Layer> Layers => _layers;
 
     /// <summary>Gets how far above the content of the window a layer is.</summary>
@@ -36,6 +39,9 @@ public partial class Window
 
     /// <summary>Gets whether a visual cannot be used, because a dialog has to be answered first.</summary>
     internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
+
+    /// <summary>Gets whether the user can scroll what is in this window now. Behind a dialog, also a finger that is still there scrolls no more.</summary>
+    internal bool CanScroll(Visual content) => !_isBlocked && !IsBehindModalLayer(content);
 
     /// <summary>Adds the pictures of the window to a scene: its content, and the layers above it that have no window of their own.</summary>
     /// <param name="scene">The scene.</param>
@@ -264,6 +270,7 @@ public partial class Window
     internal void OnLayerOpened(Layer layer)
     {
         layer.Size = Size;
+        layer.Order = ++_lastLayer;
         _layers.Add(layer);
         if (layer.Effects is not null)
         {

@@ -105,7 +105,7 @@ sequenceDiagram
 These rules are for everything that draws with `MotionCurve`, such as a compositor:
 
 - **The scene has the whole formula with its absolute start.** The window thread only calculates it, and never makes one. So both threads know each place, and no message goes back and forth.
-- **A motion starts with the first frame that is seen.** All motions of one scene are a batch. When its first frame comes late, the whole batch starts one frame before it. So a slow frame does not eat the motion.
+- **A motion starts with the first frame that is seen.** All motions of one scene are a batch. When its first frame comes late, the whole batch starts one frame before it. When drawing that frame takes long, such as the first one of a window, the next one goes on from there. So a slow frame does not eat the motion.
 - **A frame that was not shown did not happen.** Its batches have not started, and the time of the last frame is that of the one before.
 - **A new target starts from the last frame that was shown**, at the time of that frame. When more frames of the old scene were shown meanwhile, the new way has the same place and speed there, so nothing jumps back.
 - **Nothing remembers a motion in a visual.** The window has a table for those with effects.
