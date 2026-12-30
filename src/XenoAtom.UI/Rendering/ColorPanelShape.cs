@@ -20,7 +20,7 @@ internal static class ColorPanelShape
     private const double AreaHeight = 136;
     private const double LeastArea = 80;
     private const double Gap = 8;
-    private const double LabelGap = 4;
+    private const double LabelGap = 6;
     private const double SwatchGap = 3;
     private const double IconGap = 5;
 

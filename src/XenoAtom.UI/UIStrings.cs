@@ -207,7 +207,7 @@ public class UIStrings
     public virtual string WhiteTextContrast => "White {0}:1";
 
     /// <summary>Gets what stands there in the place of a contrast when something can be seen through the color.</summary>
-    public virtual string ContrastDepends => "Depends on what is behind";
+    public virtual string ContrastDepends => "Contrast depends on the background";
 
     /// <summary>Gets what a screen reader says about text on a color.</summary>
     /// <param name="isBlack">Whether black text can be read.</param>

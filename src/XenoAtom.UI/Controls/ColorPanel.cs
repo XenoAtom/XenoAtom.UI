@@ -62,7 +62,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         // This is the order of Tab. The text is first, so that somebody can write or paste at once.
         AddChild(_field = new ColorField(this));
         _field.Name(() => UIStrings.Of(this).ColorText).OnCommitted(_ => CommitText());
-        AddChild(FormatPart = new Button(new TextBlock(() => TextFormat == ColorTextFormat.Hex ? "Hex" : GetName(ShownModel))) { Kind = ButtonKind.Quiet });
+        AddChild(FormatPart = new Button(new TextBlock(() => TextFormat == ColorTextFormat.Hex ? "Hex" : GetName(ShownModel))));
         FormatPart.OnClicked(_ => ToggleFormat());
         FormatPart.Tooltip(() => string.Format(null, UIStrings.Of(this).ShowColorAs, TextFormat == ColorTextFormat.Hex ? GetName(ShownModel) : "Hex"));
         AddChild(Area = new ColorArea(this));

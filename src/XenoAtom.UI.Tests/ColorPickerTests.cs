@@ -184,7 +184,7 @@ public sealed class ColorPickerTests
         app.Find(Role.Slider, "Hue").Fill("30");
         Assert.AreEqual(128, ((ColorRgba8)color.Value).A);
         Assert.IsTrue(double.IsNaN(Panel(app).BlackTextContrast));
-        Assert.AreEqual("Depends on what is behind", Panel(app).BlackText.Shown!.Text.ToString());
+        Assert.AreEqual("Contrast depends on the background", Panel(app).BlackText.Shown!.Text.ToString());
     }
 
     [TestMethod]
