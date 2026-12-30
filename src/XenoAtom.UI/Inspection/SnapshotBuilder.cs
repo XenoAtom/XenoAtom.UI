@@ -445,7 +445,8 @@ internal sealed class SnapshotBuilder
             Selection = semantics.Selection,
             Position = semantics.Position,
             ItemCount = semantics.ItemCount,
-            Help = Cut(HideSecret(semantics, semantics.Help)),
+            // A field without a label often has its name as the placeholder too, and nobody wants to hear it twice.
+            Help = semantics.Help == semantics.Name ? null : Cut(HideSecret(semantics, semantics.Help)),
             Error = Cut(HideSecret(semantics, semantics.Error)),
             LabeledBy = label?.GetNodeRef() ?? default,
             IsSecret = semantics.IsSecret,

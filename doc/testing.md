@@ -60,6 +60,7 @@ var isOpen = app.Exists(Role.Dialog);
 - **It is strict.** No match and two matches both fail. The message has the tree, and what has almost the same name.
 - **What `Find` returns is a question.** A `TestNode` looks again each time it is used, so it always says how things are now, also when another control has taken the place. The nodes of `FindAll` stay the same visuals.
 - **By role and name** a test sees what a screen reader sees. By id and by type it also finds panels.
+- **What the app says** with `Window.Announce` is in no tree. `app.Inspector.Semantics.Listen` tells it, see [Only what has changed](inspection.md#only-what-has-changed).
 - **Several windows:** `app.FindWindow("Details")` has the same methods for one window, and `MovePointer`, `Resize`, `SetScale`, `ChangeState`, `Activate`, `RequestClose` and `Capture`. On `app` these work while one window is open.
 
 ## Act
