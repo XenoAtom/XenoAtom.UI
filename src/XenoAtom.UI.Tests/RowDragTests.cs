@@ -235,6 +235,27 @@ public sealed class RowDragTests
     }
 
     [TestMethod]
+    [DataRow(30, "")]
+    [DataRow(100, "text on c")]
+    public void AHeaderThatStaysAtTheTop_CoversTheRowBelow_AndOneThatScrollsDoesNot(double header, string expected)
+    {
+        // Only a header that is at most half as high as the list stays.
+        var list = new ListView<string, string>(CreateItems(), static item => item, static item => new TextBlock(() => item.Value) { Height = 40 })
+        {
+            ItemGroup = static _ => "All",
+            GroupHeader = _ => new TextBlock("All") { Height = header },
+            Width = 150,
+            Height = 130,
+        }.DropOnItems((DropEvent _, string _, string? _) => { }, (DropEvent _, string item, string text) => _said.Add($"{text} on {item}"));
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.ScrollTo(new PointF64(0, list.Rows.GetPlace(3).Top), Motion.None));
+        app.FinishMotion();
+        var origin = GetOrigin(list.ScrollPart);
+        Drop(app, new PointF64(origin.X + 30, origin.Y + 12));
+        Assert.AreEqual(expected, string.Join("\n", _said));
+    }
+
+    [TestMethod]
     public void AnEmptyList_TakesTheFirstItem()
     {
         var items = new BindableList<string>();

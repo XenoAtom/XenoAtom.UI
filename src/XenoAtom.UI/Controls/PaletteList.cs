@@ -133,8 +133,9 @@ internal sealed partial class PaletteList : ItemsView<PaletteEntry, int>, ILeads
         Sync();
         if (Bind.RowCount.Peek() > 0)
         {
+            // From the start, as far as necessary to see it.
+            ScrollPart.ScrollTo(default, Motion.None);
             GoTo(0);
-            ScrollTo(0, Motion.None);
         }
     }
 }
