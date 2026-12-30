@@ -37,14 +37,15 @@ within_limit() { # program, file
 publish samples/Counter
 within_limit Counter "$(find samples/Counter/bin/Release -path '*/publish/Counter' -type f | head -1)"
 has Counter TimbreButton
-lacks Counter SDL3_CS ComposedRenderer ControlComposition___ctor ComposeRun__Execute Button__ActWhileHeld DraftSkin Icons__get DrawContext__Icon HotReload TextField TextSelection__OpenMenu ClipboardWriter ClearButton SdlClipboard TextEditor TextDocument SecretText EditorKey ScrollViewer ScrollBar ScrollInput CommandCollection CommandContext FloatPlate MenuItem DialogPanel TooltipFluent ToastPanel VisitProperties PropertyText AppInspector SnapshotBuilder SemanticUpdates SemanticRun DetailsReader PictureDrawing SeenPart BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog Toggleable LabeledMark ChoiceMark DescribedText RadioGroup RadioButton SegmentedControl ChoiceControl SelectList SelectShape TypeToFind ItemWay ItemTree NumberBox NumberReader StepButtons Slider RangeMath TimbreCheckBox TimbreSwitch TimbreToggleButton LeaningMarks TimbreGroup TimbreLamp TimbreProgressBar TimbreRule TimbreSpinner Controls_ImageCache Controls_ImageLoader Controls_Form_ TimbreField TimbreImage TimbreLink TimbreSplitterHandle ValueSource FunctionPlace VulkanMeter__ReadTimes WindowMeter__ReadGpuTimes GpuTimer__Read DrawStatistics RendererMemory
+lacks Counter SDL3_CS System_Console TraceSource TraceListener TimeZoneInfo ColorNames ComposedRenderer ControlComposition___ctor ComposeRun__Execute Button__ActWhileHeld DraftSkin Icons__get DrawContext__Icon HotReload TextField TextSelection__OpenMenu ClipboardWriter ClearButton SdlClipboard TextEditor TextDocument SecretText EditorKey ScrollViewer ScrollBar ScrollInput CommandCollection CommandContext FloatPlate MenuItem DialogPanel TooltipFluent ToastPanel VisitProperties PropertyText AppInspector SnapshotBuilder SemanticUpdates SemanticRun DetailsReader PictureDrawing SeenPart BitmapComparison FrameLog FrameRing StatisticsOverlay ChangeLog Toggleable LabeledMark ChoiceMark DescribedText RadioGroup RadioButton SegmentedControl ChoiceControl SelectList SelectShape TypeToFind ItemWay ItemTree NumberBox NumberReader StepButtons Slider RangeMath TimbreCheckBox TimbreSwitch TimbreToggleButton LeaningMarks TimbreGroup TimbreLamp TimbreProgressBar TimbreRule TimbreSpinner Controls_ImageCache Controls_ImageLoader Controls_Form_ TimbreField TimbreImage TimbreLink TimbreSplitterHandle ValueSource FunctionPlace VulkanMeter__ReadTimes WindowMeter__ReadGpuTimes GpuTimer__Read DrawStatistics RendererMemory
 
 publish eng/native/Frames
 has Frames FrameLog
 has Frames FrameRing
 has Frames VulkanMeter__ReadTimes
 has Frames GpuTimer__Read
-lacks Frames VisitProperties PropertyText SnapshotBuilder SemanticUpdates SemanticRun SeenPart DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace
+has Frames Controls_Link
+lacks Frames TextField TextSelection__OpenMenu EditorKey MenuItem VisitProperties PropertyText SnapshotBuilder SemanticUpdates SemanticRun SeenPart DetailsReader BitmapComparison StatisticsOverlay ValueSource FunctionPlace
 
 [ $failed -eq 0 ] && echo "The native programs contain only what they use."
 exit $failed

@@ -12,6 +12,8 @@ Application.Run(Desktop.Vulkan, static () =>
     var window = new Window("Frames");
     var frames = AppInspector.Get(Application.Current).Frames;
     frames.Listen();
-    window.Content = new Button("Print").Click(() => Console.WriteLine(frames.GetStatistics(window, TimeSpan.FromSeconds(2)).FrameTime.P99));
+    window.Content = new VStack(
+        new Button("Print").Click(() => Console.WriteLine(frames.GetStatistics(window, TimeSpan.FromSeconds(2)).FrameTime.P99)),
+        new Link("XenoAtom", new Uri("https://xenoatom.github.io")));
     return window;
 });
