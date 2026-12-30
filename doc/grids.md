@@ -86,6 +86,7 @@ These come in addition to the keys of a [list](lists.md#what-the-user-does):
 | :--- | :--- |
 | Left, Right | Go to a cell of the row |
 | Space | Turns a check box on or off when its cell is the current one, otherwise it selects the row |
+| A drag from a row that can be dragged | Drags it from the text or the control of a cell. From its free part, beside a text or behind the last column, it draws [a rectangle](lists.md#with-a-rectangle) that selects. A row that is selected is dragged from everywhere |
 | Ctrl+C, ⌘C | Copies the selected rows, or the current one. A spreadsheet reads them, with the columns that are visible in their order |
 | Shift+Tab | Goes from the rows to the filters and the titles |
 | Left, Right in the titles | Go to a title |
@@ -101,6 +102,7 @@ The grid has the role `Grid`, each row is a `Row` with all its cells in its name
 ```csharp
 app.Find(Role.ColumnHeader, "Memory").Click();
 app.Find(Role.TextBox, "Filter Name").Fill("audio");
+app.Find(Role.Row, "Audio").Select();                      // before DragTo: the middle of a row is often free, and there only a selected one is dragged
 ```
 
 ## What it costs

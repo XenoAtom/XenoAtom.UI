@@ -75,6 +75,13 @@ internal sealed class FilesBench : IDisposable
     public TestNode Row(string name) => App.FindAll(Role.Row).Concat(App.FindAll(Role.ListItem)).FirstOrDefault(row => row.Name == name || row.Name?.StartsWith($"{name}, ", StringComparison.Ordinal) == true || row.Name?.StartsWith($"{name} ", StringComparison.Ordinal) == true)
         ?? throw new AssertFailedException($"There is no {name}.\n{App.GetTree()}");
 
+    /// <summary>Selects a file and drags it. One that is not selected yet is only dragged by what its row shows.</summary>
+    public void Drag(string name, TestNode target)
+    {
+        Row(name).Select();
+        Row(name).DragTo(target);
+    }
+
     /// <summary>Shows the tree with all folders in the place of the bar with the places.</summary>
     public void ShowTree()
     {

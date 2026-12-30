@@ -15,9 +15,6 @@ internal sealed class DragSession : DragController
     // How long the pointer stays over something closed until it opens.
     private static readonly TimeSpan s_openTime = TimeSpan.FromMilliseconds(700);
 
-    // How often something scrolls while the pointer is near its edge.
-    private static readonly TimeSpan s_scrollTime = TimeSpan.FromSeconds(1) / 60;
-
     private readonly Application _application;
     private readonly DropEvent _event = new();
     private readonly UITimer _opening;
@@ -57,7 +54,7 @@ internal sealed class DragSession : DragController
     {
         _application = application;
         _opening = new UITimer(s_openTime, OpenFound);
-        _scrolling = new UITimer(s_scrollTime, Scroll) { IsRepeating = true };
+        _scrolling = new UITimer(EdgeScroll.Interval, Scroll) { IsRepeating = true };
     }
 
     /// <summary>Gets what Cut, Copy and Paste do.</summary>
@@ -554,10 +551,10 @@ internal sealed class DragSession : DragController
             }
 
             var (origin, viewport, offset, max) = (viewer.GetPositionInWindow(), viewer.Viewport, viewer.Offset, viewer.MaxOffset);
-            var x = GetSpeed(_position.X - origin.X, viewport.Left, viewport.Right);
-            var y = GetSpeed(_position.Y - origin.Y, viewport.Top, viewport.Bottom);
+            var x = EdgeScroll.GetSpeed(_position.X - origin.X, viewport.Left, viewport.Right);
+            var y = EdgeScroll.GetSpeed(_position.Y - origin.Y, viewport.Top, viewport.Bottom);
             x = viewer.IsRightToLeft ? -x : x;
-            speed = new SizeF64(CanScroll(x, offset.X, max.X) ? x : 0, CanScroll(y, offset.Y, max.Y) ? y : 0);
+            speed = new SizeF64(EdgeScroll.CanScroll(x, offset.X, max.X) ? x : 0, EdgeScroll.CanScroll(y, offset.Y, max.Y) ? y : 0);
             if (speed != default)
             {
                 return viewer;
@@ -566,18 +563,6 @@ internal sealed class DragSession : DragController
 
         speed = default;
         return null;
-
-        static bool CanScroll(double speed, double offset, double max) => speed < 0 ? offset > 0 : speed > 0 && offset < max;
-
-        static double GetSpeed(double place, double start, double end)
-        {
-            // Slow at first, so that the user can aim, and 1200 units in a second at the edge.
-            var room = Math.Min(32, (end - start) / 4);
-            var (before, after) = (start + room - place, place - (end - room));
-            return room <= 0 ? 0 : before > 0 ? -Speed(before / room) : after > 0 ? Speed(after / room) : 0;
-        }
-
-        static double Speed(double depth) => 60 + (1140 * Math.Min(depth, 1) * Math.Min(depth, 1));
     }
 
     private void Scroll()
@@ -588,7 +573,7 @@ internal sealed class DragSession : DragController
             return;
         }
 
-        viewer.ScrollBy(speed.Width * s_scrollTime.TotalSeconds, speed.Height * s_scrollTime.TotalSeconds, Motion.None);
+        viewer.ScrollBy(speed.Width * EdgeScroll.Interval.TotalSeconds, speed.Height * EdgeScroll.Interval.TotalSeconds, Motion.None);
         Find();
     }
 }

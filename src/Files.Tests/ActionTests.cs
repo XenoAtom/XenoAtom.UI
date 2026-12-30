@@ -154,15 +154,15 @@ public sealed class ActionTests
         using var bench = new FilesBench();
         bench.ShowTree();
         bench.Open("Code");
-        bench.Row("readme.md").DragTo(bench.Row("data"));
+        bench.Drag("readme.md", bench.Row("data"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("Code/data/readme.md")) is not null && bench.Names.Length == 3);
-        bench.Row("kettle.cs").DragTo(bench.App.Find(Role.TreeItem, "Letters"));
+        bench.Drag("kettle.cs", bench.App.Find(Role.TreeItem, "Letters"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("Letters/kettle.cs")) is not null && bench.Names.Length == 2);
-        bench.Row("kettle.zip").DragTo(bench.App.Find(Role.Link, "Practice disk"));
+        bench.Drag("kettle.zip", bench.App.Find(Role.Link, "Practice disk"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("kettle.zip")) is not null && bench.Names is ["data"]);
 
         // To its own place nothing goes, and no work begins.
-        bench.Row("data").DragTo(bench.App.Find(Role.TreeItem, "Code"));
+        bench.Drag("data", bench.App.Find(Role.TreeItem, "Code"));
         bench.Pass(.3);
         Assert.AreEqual("Move kettle.zip", bench.Files.Changes.UndoName);
     }
@@ -176,7 +176,7 @@ public sealed class ActionTests
         bench.App.PressKey(Key.F5);
         bench.PassUntil(() => bench.Names.Contains("Stick"));
         bench.PassUntil(() => bench.App.FindAll(Role.TreeItem, static node => node.Name == "Stick").Count == 1);
-        bench.Row("Letters").DragTo(bench.Row("Stick"));
+        bench.Drag("Letters", bench.Row("Stick"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("Stick/Letters/Garden.txt")) is not null);
         Assert.IsNotNull(bench.Source.Look(bench.Path("Letters/Garden.txt")));
         bench.PassUntil(() => bench.Files.Changes.UndoName == "Copy Letters");

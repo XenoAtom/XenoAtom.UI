@@ -81,7 +81,7 @@ public sealed class PaneTests
         bench.App.Run(() => bench.Files.OpenTabOf(bench.Session.Find(bench.Path("Letters"))));
         bench.App.Run(() => bench.Files.Tabs.SelectedTab = bench.Files.Tabs.Tabs[0]);
         bench.WaitForFiles();
-        bench.Row("Read me.txt").DragTo(bench.App.Find(Role.Tab, "Letters"));
+        bench.Drag("Read me.txt", bench.App.Find(Role.Tab, "Letters"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("Letters/Read me.txt")) is not null && !bench.Names.Contains("Read me.txt"));
     }
 
@@ -91,7 +91,7 @@ public sealed class PaneTests
         using var bench = new FilesBench();
         bench.App.Run(() => bench.Session.SetPinned(bench.Session.Find(bench.Path("Letters"))!, isPinned: true));
         bench.Open("Code");
-        bench.Row("kettle.cs").DragTo(bench.App.Find(Role.ListItem, "Letters"));
+        bench.Drag("kettle.cs", bench.App.Find(Role.ListItem, "Letters"));
         bench.PassUntil(() => bench.Source.Look(bench.Path("Letters/kettle.cs")) is not null);
         Assert.AreEqual("Code", bench.Pane.Current!.Name, "Files that fall on a place do not open it.");
     }
