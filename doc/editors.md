@@ -138,3 +138,10 @@ Derive from `DocumentEditor`. It has the document, the carets, the keys, the cli
 | `OnSelectionChanged` | After a caret has moved |
 
 `Write` writes a text at each caret as a person does, and `Edit` changes any part.
+
+What it shows can be changed too:
+
+- **A margin of your own** stands before the text: derive from `EditorMargin`, draw the lines that `GetShownLine` tells, and add it with `AddMargin`. `FindLineAt` says which line somebody presses.
+- `DrawBehindLine` and `DrawOverLine` draw behind and above the letters of each line that is seen. A property that they read draws them again, and so does `InvalidateLines`.
+- `GetPlaceOf` says where a character is in the editor, and `GetPositionAt` which one is at a point. So an app can put something of its own at a word.
+- `Commands` has all commands with their keys. Add one, or give one other keys.

@@ -137,8 +137,12 @@ public sealed partial class EditorPart : Control
                 part.Layout.Draw(colors, context.PlaceText(part.Layout.Lines, new PointF64(place.Width - origin.X, place.Height - origin.Y)));
                 colors.End();
             }
+
+            Editor.DrawOverLine(context, GetPlace(line));
         }
     }
+
+    private EditorLinePlace GetPlace(EditorLine line) => new(line.Index + 1, -Origin.X, Lines.GetTop(line.Index) - Origin.Y, Lines.RowHeight, Lines.GetHeight(line.Index));
 
     private void DrawMarks(DrawContext context, EditorPartRenderer renderer)
     {
@@ -148,6 +152,11 @@ public sealed partial class EditorPart : Control
         if (Lines.Shown is not [var first, ..] shown)
         {
             return;
+        }
+
+        foreach (var line in shown)
+        {
+            Editor.DrawBehindLine(context, GetPlace(line));
         }
 
         var (start, end) = (first.Start, shown[^1].Start + shown[^1].Length);

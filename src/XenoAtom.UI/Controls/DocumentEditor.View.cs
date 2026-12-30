@@ -28,8 +28,6 @@ public abstract partial class DocumentEditor
     private const int LeastNaturalRows = 8;
     private const int MostNaturalRows = 40;
 
-    private readonly List<EditorMargin> _margins = [];
-
     // What keeps its place on the screen, and where that was in the scroll viewer.
     private (EditorAnchor Anchor, double Place)? _kept;
 
@@ -45,9 +43,6 @@ public abstract partial class DocumentEditor
 
     // What the pictures show.
     private (int Version, double Top, PointF64 Origin) _shownLines = (-1, 0, default);
-
-    /// <summary>Gets what stands before the text, from the left to the right.</summary>
-    internal ReadOnlySpan<EditorMargin> Margins => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_margins);
 
     /// <summary>Gets whether it is known how the text looks. It is not before the first frame.</summary>
     private bool HasLook => Lines.Look.Texts is not null;
@@ -118,14 +113,6 @@ public abstract partial class DocumentEditor
         }
 
         Surface.Padding = padding;
-    }
-
-    /// <summary>Adds something that stands before the text, such as the numbers of the lines.</summary>
-    private protected void InsertMargin(int index, EditorMargin margin)
-    {
-        _margins.Insert(index, margin);
-        Surface.AddMargin(margin);
-        Surface.Invalidate();
     }
 
     /// <summary>Finds the lines that are seen, and makes their glyphs. It runs in the first phase of a frame, and again when the layout has given the editor another size.</summary>
