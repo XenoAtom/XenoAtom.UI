@@ -93,6 +93,30 @@ public sealed class SdlLauncherTests
     }
 
     [TestMethod]
+    public void WhatIsCanceledBeforeItsTurn_IsNotDone_AndWhatHasBegunEnds()
+    {
+        var (count, requests) = (0, new WindowThreadRequests(static () => { }));
+        using var early = new CancellationTokenSource();
+        var given = requests.Ask(() => ++count, early.Token);
+        early.Cancel();
+        requests.Run();
+        Assert.IsTrue(given.IsCanceled);
+        Assert.AreEqual(0, count);
+
+        // It is canceled while it runs. Who asks hears that it was done, and does not do it a second time.
+        using var late = new CancellationTokenSource();
+        var begun = requests.Ask(
+            () =>
+            {
+                late.Cancel();
+                return ++count;
+            },
+            late.Token);
+        requests.Run();
+        Assert.AreEqual(1, begun.GetAwaiter().GetResult());
+    }
+
+    [TestMethod]
     public void Platform_KeepsItsServices()
     {
         using var platform = (SdlPlatform)Desktop.Software;

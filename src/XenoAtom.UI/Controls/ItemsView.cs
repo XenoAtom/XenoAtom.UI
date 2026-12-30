@@ -601,7 +601,7 @@ public abstract partial class ItemsView : Control, IItemList
                 }
 
                 break;
-            case Key.Space when !_typed.IsTyping(e.Time) && current >= 0 && SelectionMode != SelectionMode.None && (modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0:
+            case Key.Space when !_typed.IsTyping(e.Time) && current >= 0 && TakesSpace && (modifiers & ~(KeyModifiers.Shift | PrimaryKey)) == 0:
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
@@ -762,7 +762,11 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
-    private void PressSpace(int index, KeyModifiers modifiers)
+    /// <summary>Gets whether Space does something with the current item.</summary>
+    private protected virtual bool TakesSpace => SelectionMode != SelectionMode.None;
+
+    /// <summary>Does what Space does with an item.</summary>
+    private protected virtual void PressSpace(int index, KeyModifiers modifiers)
     {
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {

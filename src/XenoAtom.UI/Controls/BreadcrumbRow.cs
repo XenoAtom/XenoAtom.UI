@@ -23,13 +23,16 @@ internal sealed partial class BreadcrumbRow : Panel
     // The parts from the first index on and before the second one are left out.
     private (int Start, int End) _hidden;
 
+    // Whether there is room for the part that has them in its menu.
+    private bool _showsMore;
+
     public BreadcrumbRow(BreadcrumbPart more) => AddChild(_more = more);
 
     /// <summary>Gets all parts, also those without room.</summary>
     public ReadOnlySpan<BreadcrumbPart> Parts => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_parts);
 
-    /// <summary>Gets whether some parts have no room. A function that asks runs again when this changes.</summary>
-    public bool ShowsMore => ShownVersion >= 0 && _hidden.End > _hidden.Start;
+    /// <summary>Gets whether some parts have no room, and are in a menu. A function that asks runs again when this changes.</summary>
+    public bool ShowsMore => ShownVersion >= 0 && _showsMore;
 
     [Bindable(Kind = PropertyKind.Picture)]
     private partial int ShownVersion { get; set; }
@@ -51,7 +54,7 @@ internal sealed partial class BreadcrumbRow : Panel
     internal override bool ShowsChild(Visual child)
     {
         _ = ShownVersion;
-        return ReferenceEquals(child, _more) ? _hidden.End > _hidden.Start : !IsHidden(_parts.IndexOf((BreadcrumbPart)child));
+        return ReferenceEquals(child, _more) ? _showsMore : !IsHidden(_parts.IndexOf((BreadcrumbPart)child));
     }
 
     /// <inheritdoc/>
@@ -60,15 +63,15 @@ internal sealed partial class BreadcrumbRow : Panel
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var (width, height) = (0d, 0d);
+        var (width, height, more) = (0d, 0d, 0d);
         foreach (var child in Children)
         {
             var size = context.Measure(child, new LayoutConstraints(double.PositiveInfinity, context.Constraints.MaxHeight)).Natural;
-            width += ReferenceEquals(child, _more) ? 0 : size.Width;
+            (width, more) = ReferenceEquals(child, _more) ? (width, size.Width) : (width + size.Width, more);
             height = Math.Max(height, size.Height);
         }
 
-        return new SizeHints { Min = new SizeF64(Math.Min(width, LeastOfLast), height), Natural = new SizeF64(width, height), ShrinkX = 1 };
+        return new SizeHints { Min = new SizeF64(Math.Min(width, more + LeastOfLast), height), Natural = new SizeF64(width, height), ShrinkX = 1 };
     }
 
     /// <inheritdoc/>
@@ -103,14 +106,15 @@ internal sealed partial class BreadcrumbRow : Panel
             }
         }
 
-        if (hidden != _hidden)
+        // Where somebody is comes before the way out: without a place of its own, nobody could see that it has the keyboard.
+        var hasMore = hidden.End > hidden.Start && (hidden.Start > 0 || room - GetWidth(context, _more) >= context.Measure(_parts[^1], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Min.Width);
+        if ((hidden, hasMore) != (_hidden, _showsMore))
         {
-            _hidden = hidden;
+            (_hidden, _showsMore) = (hidden, hasMore);
             ShownVersion = Bind.ShownVersion.Peek() + 1;
         }
 
         var left = 0d;
-        var hasMore = hidden.End > hidden.Start;
         for (var i = 0; i < count; i++)
         {
             if (hasMore && i == hidden.Start)

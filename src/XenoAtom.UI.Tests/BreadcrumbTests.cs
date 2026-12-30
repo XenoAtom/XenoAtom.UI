@@ -143,6 +143,22 @@ public sealed class BreadcrumbTests
     }
 
     [TestMethod]
+    [DataRow(24)]
+    [DataRow(30)]
+    [DataRow(45)]
+    [DataRow(60)]
+    [DataRow(80)]
+    public void WithHardlyAnyRoom_TheLastOneCanStillBeSeen(int width)
+    {
+        var breadcrumb = Create();
+        breadcrumb.Width = width;
+        using var app = Show(breadcrumb);
+        var last = app.Find(Role.Link, "drivers");
+        Assert.IsTrue(last.Bounds.Width >= 24 && last.Bounds.Right <= breadcrumb.Bounds.Right + .5, $"{last.Bounds} in {breadcrumb.Bounds}");
+        Assert.AreEqual(app.Exists(Role.Button, "More"), breadcrumb.HasMore);
+    }
+
+    [TestMethod]
     public void APath_GoesThere_OrSaysWhyNot()
     {
         var breadcrumb = Create();

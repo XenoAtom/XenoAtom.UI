@@ -147,6 +147,32 @@ public sealed class ValuesPageTests
     }
 
     [TestMethod]
+    public void ManyChoices()
+    {
+        Country[] countries = [new("Andorra"), new("Belgium"), new("Côte d’Ivoire"), new("Norway")];
+        var host = new State<string>("");
+
+        var country = new State<Country>(countries[0]);
+
+        var countryBox = new ComboBox<Country>(country, static c => c.Name) { Choices = countries, Name = "Country" };
+        var hostBox = new ComboBox(host, "studio.local", "stage.local") { Name = "Host" };
+
+        using var app = TestApplication.Show(new VStack(countryBox, hostBox));
+        countryBox.Focus();
+        countryBox.SelectAll();
+        app.Turn();
+        app.Type("cot");
+        app.PressKey(Input.Key.Enter);
+        Assert.AreEqual(countries[2], country.Value);
+        hostBox.Focus();
+        app.Turn();
+        app.Type("st");
+        app.PressKey(Input.Key.Down);
+        app.PressKey(Input.Key.Enter);
+        Assert.AreEqual("studio.local", host.Value);
+    }
+
+    [TestMethod]
     public void Gain()
     {
         var saved = new List<double>();
@@ -203,4 +229,6 @@ public sealed class ValuesPageTests
 
         static string GetPath([CallerFilePath] string path = "") => path;
     }
+
+    private sealed record Country(string Name);
 }

@@ -71,7 +71,12 @@ public sealed class GalleryTests
 
     [TestMethod]
     [DynamicData(nameof(Stages))]
-    public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control);
+    public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control, name switch
+    {
+        // SelectionListTests looks at the memory of a press without the line for all.
+        "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
+        _ => new ContractOptions(),
+    });
 
     /// <summary>The variable <c>XAUI_RANDOM</c> makes the run longer: it has the actions for each page.</summary>
     [TestMethod]
@@ -108,6 +113,10 @@ public sealed class GalleryTests
         string[] code = ["null", "NaN", "true", "false", "True", "False", "-1"];
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = name }));
         Visit(FindBody(app));
+        foreach (var field in app.FindAll(Role.TextBox))
+        {
+            CollectionAssert.DoesNotContain(code, field.Value, field.Name);
+        }
 
         void Visit(Visual visual)
         {
@@ -179,7 +188,7 @@ public sealed class GalleryTests
     public void EachControl_HasAPage()
     {
         // What stands for a type of its own on another page, or is only a part of one.
-        HashSet<string> others = [nameof(ScrollBar), nameof(CalendarDay), nameof(FloatPlate), nameof(MenuItem), nameof(CommandRow), nameof(NavigationRow), nameof(MenuSeparator), nameof(SelectItem), nameof(TreeFailureRow), nameof(WaitingRow)];
+        HashSet<string> others = [nameof(ScrollBar), nameof(CalendarDay), nameof(FloatPlate), nameof(MenuItem), nameof(CommandRow), nameof(NavigationRow), nameof(ComboRow), nameof(MenuSeparator), nameof(SelectItem), nameof(TreeFailureRow), nameof(WaitingRow)];
         var shown = new HashSet<string>(others);
         foreach (var page in PageList.All)
         {

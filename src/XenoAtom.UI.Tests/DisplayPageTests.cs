@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Svg;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -77,6 +78,25 @@ public sealed class DisplayPageTests
         using var app = TestApplication.Show(alps);
         app.WaitUntil(() => alps.Error is not null);
         Assert.AreEqual(new SizeF64(240, 160), alps.Size);
+    }
+
+    [TestMethod]
+    public void Logo()
+    {
+        // The sample reads a file of the current folder, which is the one of the tests.
+        File.WriteAllText("logo.svg", """<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#f80"/></svg>""");
+
+        var file = SvgPicture.Load("logo.svg");
+        var size = new Size32((int)Math.Ceiling(file.Size.Width), (int)Math.Ceiling(file.Size.Height));
+        var logo = new Image(new PictureImage(file.Picture, new RectF64(PointF64.Zero, file.Size), size) { BlendSpace = BlendSpace.EncodedSrgb })
+        {
+            Name = "Logo",
+            Height = 96,
+        };
+
+        using var app = TestApplication.Show(new VStack(logo) { HorizontalAlignment = HorizontalAlignment.Start });
+        Assert.AreEqual(new SizeF64(192, 96), logo.Size);
+        Assert.IsNull(logo.Error);
     }
 
     [TestMethod]

@@ -20,7 +20,7 @@ internal sealed class WindowThreadRequests(Action wake)
 
     /// <summary>Asks for something. Any thread can call it.</summary>
     /// <param name="work">What the window thread does. Its exception goes to the one who waits.</param>
-    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <param name="cancellationToken">Takes it back while the window thread has not begun with it. What has begun ends, and its result comes.</param>
     public Task<T> Ask<T>(Func<T> work, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -28,7 +28,7 @@ internal sealed class WindowThreadRequests(Action wake)
             return Task.FromCanceled<T>(cancellationToken);
         }
 
-        var request = new Request<T>(work);
+        var request = new Request<T>(work, cancellationToken);
         lock (_requests)
         {
             if (_isClosed)
@@ -40,7 +40,7 @@ internal sealed class WindowThreadRequests(Action wake)
         }
 
         wake();
-        return cancellationToken.CanBeCanceled ? request.Task.WaitAsync(cancellationToken) : request.Task;
+        return request.Task;
     }
 
     /// <summary>Does what was asked for, on the window thread.</summary>
@@ -74,13 +74,31 @@ internal sealed class WindowThreadRequests(Action wake)
         }
     }
 
-    private sealed class Request<T>(Func<T> work) : TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously), IRequest
+    private sealed class Request<T> : TaskCompletionSource<T>, IRequest
     {
+        private readonly Func<T> _work;
+        private readonly CancellationTokenRegistration _cancellation;
+
+        // The window thread has it, or nobody: the first one of Run and Cancel decides.
+        private int _isTaken;
+
+        public Request(Func<T> work, CancellationToken cancellationToken) : base(TaskCreationOptions.RunContinuationsAsynchronously)
+        {
+            _work = work;
+            _cancellation = cancellationToken.UnsafeRegister(static request => ((Request<T>)request!).Cancel(), this);
+        }
+
         public void Run()
         {
+            if (Interlocked.Exchange(ref _isTaken, 1) != 0)
+            {
+                return;
+            }
+
+            _cancellation.Unregister();
             try
             {
-                TrySetResult(work());
+                TrySetResult(_work());
             }
             catch (Exception exception)
             {
@@ -88,6 +106,12 @@ internal sealed class WindowThreadRequests(Action wake)
             }
         }
 
-        public void Cancel() => TrySetCanceled();
+        public void Cancel()
+        {
+            if (Interlocked.Exchange(ref _isTaken, 1) == 0)
+            {
+                TrySetCanceled();
+            }
+        }
     }
 }

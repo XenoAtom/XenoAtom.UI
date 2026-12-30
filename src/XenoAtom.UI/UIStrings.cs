@@ -83,6 +83,9 @@ public class UIStrings
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
 
+    /// <summary>Gets what a <see cref="Controls.ComboBox{T}"/> says while no choice has what somebody has written.</summary>
+    public virtual string NoSuchChoice => "No choice has this text.";
+
     /// <summary>Gets what a field for a number says while its text is none.</summary>
     public virtual string InvalidNumber => "Use a number.";
 
@@ -276,6 +279,9 @@ public class UIStrings
 
     /// <summary>Gets what the field of a <see cref="Controls.Breadcrumb"/> is called, in which somebody writes where to go.</summary>
     public virtual string Path => "Path";
+
+    /// <summary>Gets what a screen reader says for the arrow of a <see cref="Controls.SplitButton"/> that has no name of its own.</summary>
+    public virtual string OtherActions => "Other actions";
 
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
