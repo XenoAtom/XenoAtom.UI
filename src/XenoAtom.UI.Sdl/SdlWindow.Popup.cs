@@ -78,6 +78,9 @@ internal sealed partial class SdlWindow
         }
     }
 
+    /// <summary>The owner has another scale, so the same place in units is another one for SDL.</summary>
+    public void PlaceAgain() => Place(_request);
+
     /// <summary>Changes the size and the place.</summary>
     private void Place(in WindowRequest request)
     {
