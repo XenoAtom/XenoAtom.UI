@@ -37,26 +37,6 @@ public partial class Window
         }
     }
 
-    /// <summary>Handles a text of the window system, and tells the logs that there is one. They do not get to know the text.</summary>
-    internal void HandleText(in TextInputEvent input)
-    {
-        var application = Application!;
-        application.Changes?.BeginText(this);
-        Frames?.BeginInput(kind: null, input.Time);
-        var actedAt = PersonActedAt;
-        PersonActedAt = input.IsFromProgram ? null : input.Time;
-        try
-        {
-            Dispatch(input);
-        }
-        finally
-        {
-            PersonActedAt = actedAt;
-            Frames?.EndInput();
-            application.Changes?.EndInput();
-        }
-    }
-
     /// <summary>Handles an event of the window system.</summary>
     /// <param name="view">The window that tells it: this one, or the one of a popup.</param>
     /// <param name="input">The event, with a place in this window.</param>
@@ -147,26 +127,13 @@ public partial class Window
     {
         CancelPointer();
         (_firstKey, _isKeyUsed) = (null, false);
+        if (_isComposing)
+        {
+            EndComposition();
+        }
+
         _focused?.OnFocusLost();
         DismissLayers();
-    }
-
-    /// <summary>Gives a text to the visual with the keyboard.</summary>
-    internal void Dispatch(in TextInputEvent input)
-    {
-        // It can have been hidden since the last frame.
-        ReleaseHidden();
-        FocusNeighbor();
-        if (_isKeyUsed && input.Kind == TextInputEventKind.Commit)
-        {
-            // The key with this character has done something else.
-            return;
-        }
-
-        if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
-        {
-            focused.OnTextInput(input);
-        }
     }
 
     private void DispatchKey(in InputEvent input)
@@ -176,6 +143,13 @@ public partial class Window
         {
             _isKeyUsed = false;
             SendKey(KeySource, isDown: false, ref e);
+            return;
+        }
+
+        if (_isComposing)
+        {
+            // It is for the input method: Enter confirms its text, and an arrow chooses a candidate. Not each system keeps it away itself.
+            _isKeyUsed = false;
             return;
         }
 

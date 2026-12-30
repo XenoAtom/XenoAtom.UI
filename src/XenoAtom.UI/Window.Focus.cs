@@ -53,6 +53,7 @@ public partial class Window
         try
         {
             FocusedVisual = visual;
+            EndComposition(old);
             if (old is not null)
             {
                 old.IsFocused = false;
@@ -230,7 +231,11 @@ public partial class Window
             visual = group ?? visual;
             if (!isStart && (group is not null ? FindIn(group) : CanFocus(visual) ? visual : null) is { } stop)
             {
-                SetFocus(stop);
+                if (SetFocus(stop))
+                {
+                    stop.OnReachedByTab();
+                }
+
                 stop.ScrollIntoView();
                 return;
             }

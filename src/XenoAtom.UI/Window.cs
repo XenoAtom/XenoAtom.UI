@@ -235,6 +235,18 @@ public sealed partial class Window : Visual
         }
     }
 
+    /// <summary>
+    /// Shows what has changed until now, in the middle of an event. A field calls this before it tells the app about a new text, so a slow handler does not
+    /// keep the letter from the screen.
+    /// </summary>
+    internal void FrameNow()
+    {
+        if (!_isInFrame && Application is not null)
+        {
+            Frame();
+        }
+    }
+
     private void Update()
     {
         var frames = Frames;
@@ -278,6 +290,7 @@ public sealed partial class Window : Visual
 
         // What the pointer shows can follow a value of the app.
         UpdateCursor();
+        UpdateTextInput();
         frames?.EndUpdate();
         if (FitContent())
         {
