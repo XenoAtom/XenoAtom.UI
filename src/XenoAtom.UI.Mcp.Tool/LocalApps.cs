@@ -19,6 +19,9 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
     private readonly ConcurrentDictionary<Task, bool> _starting = new();
     private readonly CancellationTokenSource _end = new();
 
+    /// <summary>Gets what waits for the end of a process. A test replaces it, to let a process end at a certain moment.</summary>
+    internal Func<int, CancellationToken, Task<bool>> WaitForEndAsync { get; init; } = AppProcess.WaitForEndAsync;
+
     public async Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
     {
         var running = await FindRunningAsync(key: null, cancellationToken).ConfigureAwait(false);
@@ -181,11 +184,13 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
                     _connections.Remove(instance);
                     if (running.FirstOrDefault(app => app.Instance == instance) is { } app)
                     {
-                        _ending[app] = AppProcess.WaitForEndAsync(app.ProcessId, _end.Token);
+                        _ending[app] = WaitForEndAsync(app.ProcessId, _end.Token);
                     }
                 }
             }
 
+            // One that has ended since the search counts too, because the list still has it.
+            ending = [.. _ending.Where(pair => key is null || GetKey(pair.Key) == key).Select(static pair => pair.Value)];
             foreach (var (app, end) in _ending)
             {
                 if (end.IsCompleted)
@@ -193,8 +198,6 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
                     _ending.Remove(app);
                 }
             }
-
-            ending = [.. _ending.Where(pair => key is null || GetKey(pair.Key) == key).Select(static pair => pair.Value)];
         }
 
         if (ending.Length == 0)
