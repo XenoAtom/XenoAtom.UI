@@ -84,6 +84,15 @@ public abstract partial class ValueField<T> : TextField
         }
     }
 
+    /// <summary>Shows the value again, in the place of what somebody has written. A form calls this when somebody discards a text that stands for no value.</summary>
+    /// <remarks>The value stays as it is, and what was written cannot be brought back.</remarks>
+    public void ShowValue()
+    {
+        VerifyAccess();
+        Show(ValueProperty.Peek());
+        ShowText();
+    }
+
     /// <summary>Lets the text be made again from the value, because it is written another way now.</summary>
     private protected void ForgetText() => _isKnown = false;
 

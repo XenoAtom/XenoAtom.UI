@@ -156,7 +156,8 @@ public sealed partial class TextBox : TextField
     {
         if (!Bind.Text.IsBound)
         {
-            // From now on the text is the one of the document, and nobody makes a string until it is read.
+            // From now on the text is the one of the document, and nobody makes a string until it is read. A source that comes later brings its own.
+            _known = null;
             TextVersion++;
             Bind.Text.BindTo(new Binding<string>(this, s_document));
         }
@@ -169,6 +170,13 @@ public sealed partial class TextBox : TextField
             // Before the write: the source can answer with another text.
             _known = Document.ToString();
             Text = _known;
+            if (Bind.Text.Peek() != _known)
+            {
+                // When its answer is the text that it had before, nothing changes there, and nobody else would tell this field of it.
+                using var untracked = Run.Untracked();
+                ReadText();
+                ShowText();
+            }
         }
     }
 
