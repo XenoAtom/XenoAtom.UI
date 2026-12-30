@@ -117,6 +117,33 @@ public sealed partial class Window : Visual
             : SnapshotBuilder.Create([this], new SnapshotOptions { MaxNodes = int.MaxValue, MaxTextLength = int.MaxValue });
     }
 
+    /// <summary>
+    /// Lets a screen reader say something that a person who sees the window notices by themself, such as "Saved". It does not interrupt what the screen reader
+    /// says now.
+    /// </summary>
+    /// <param name="text">A short text in the language of the user.</param>
+    /// <remarks>
+    /// Without a screen reader, and while the window is not open, nothing happens. A toast, an error of a field and a <see cref="Role.Alert"/> are
+    /// said without this.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void Announce(string text) => Announce(text, isUrgent: false);
+
+    /// <summary>Lets a screen reader say something. See <see cref="Announce(string)"/>.</summary>
+    /// <param name="text">A short text in the language of the user.</param>
+    /// <param name="isUrgent">Whether it interrupts what the screen reader says now. This is only for what cannot wait, such as a lost connection.</param>
+    /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void Announce(string text, bool isUrgent)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        VerifyAccess();
+        Application?.Announce(this, new SemanticAnnouncement(text, isUrgent));
+    }
+
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {

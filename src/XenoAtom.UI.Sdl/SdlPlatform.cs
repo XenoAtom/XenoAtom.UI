@@ -4,7 +4,6 @@
 
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
-using SDL3;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -61,7 +60,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public WindowSurfaces Surfaces { get; }
 
+    public GraphicsInfo? Graphics => Surfaces.Graphics;
+
     public SdlCursors Cursors { get; } = new();
+
+    /// <summary>Gets what connects each window with the screen readers of the system, or <see langword="null"/>.</summary>
+    public IScreenReaderBridge? ScreenReaders { get; private set; }
 
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
@@ -250,6 +254,12 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     }
 
     private bool TakeWake() => Interlocked.Exchange(ref _isWoken, 0) != 0;
+
+    public void UseScreenReaders(IScreenReaderBridge bridge)
+    {
+        ArgumentNullException.ThrowIfNull(bridge);
+        ScreenReaders = bridge;
+    }
 
     public void Start(IPlatformSink sink)
     {

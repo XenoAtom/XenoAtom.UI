@@ -14,6 +14,12 @@ if (args.Contains(RemoteChecks.AppArgument))
     return 0;
 }
 
+if (args.Contains(DriverChecks.AppArgument))
+{
+    DriverChecks.RunApp(args.Contains(DriverChecks.LosesArgument));
+    return 0;
+}
+
 if (args.Contains(SignalChecks.AppArgument))
 {
     SignalChecks.RunApp(isSoftware, args.Contains(SignalChecks.HangArgument));
@@ -22,7 +28,7 @@ if (args.Contains(SignalChecks.AppArgument))
 
 var pictures = Array.IndexOf(args, "--pictures") is var place and >= 0 && place + 1 < args.Length ? args[place + 1] : null;
 var names = args.Where((arg, i) => arg is not ("software" or "--pictures") && !(i > 0 && args[i - 1] == "--pictures")).ToArray();
-(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. WakeChecks.All, .. MenuChecks.All, .. SelectChecks.All, .. FormChecks.All, .. ControlChecks.All, .. TitleChecks.All, .. TextChecks.All, .. RemoteChecks.All, .. SignalChecks.All, .. SettingsChecks.All, .. PlatformChecks.All];
+(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. WakeChecks.All, .. MenuChecks.All, .. SelectChecks.All, .. FormChecks.All, .. ControlChecks.All, .. TitleChecks.All, .. TextChecks.All, .. RemoteChecks.All, .. SignalChecks.All, .. DriverChecks.All, .. SettingsChecks.All, .. PlatformChecks.All, .. ReaderChecks.All];
 if (names.Except(all.Select(static check => check.Name), StringComparer.OrdinalIgnoreCase).ToArray() is [_, ..] unknown)
 {
     Console.WriteLine($"There is no check {string.Join(", ", unknown)}. There are {string.Join(", ", all.Select(static check => check.Name))}.");

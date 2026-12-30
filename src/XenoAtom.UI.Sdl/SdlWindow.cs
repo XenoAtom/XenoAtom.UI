@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -41,6 +40,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private WindowState _state;
     private WindowState _firstState;
     private Bitmap? _icon;
+
+    // The connection with the screen readers, when the application wants one.
+    private readonly IScreenReaderWindow? _screenReader;
 
     // When the last frame was due. The next ones follow it in the rhythm of the display.
     private TimeSpan? _lastDue;
@@ -111,6 +113,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
             (_normalSize, _restoresSize) = (request.Size, _state != 0);
             StartPlacement(request, placement);
             _surface = platform.Surfaces.Create(_handle, isTransparent: false);
+
+            // The last one, because it has to end before the window.
+            _screenReader = sink.Semantics is { } semantics ? platform.ScreenReaders?.Connect(GetNativeWindow(), semantics) : null;
         }
         catch
         {
@@ -389,6 +394,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         UpdatePlacement();
+        if (_screenReader is not null && e.Type is (SDL.EventType.WindowMoved or SDL.EventType.WindowResized or SDL.EventType.WindowShown))
+        {
+            TellPlace(_screenReader);
+        }
     }
 
     public void Dispose()
@@ -398,6 +407,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _isDisposed = true;
             _platform.Remove(this);
             KeepPlacement();
+            _screenReader?.Dispose();
             _windowsFrame?.Dispose();
             _surface.Dispose();
             SDL.DestroyWindow(_handle);
@@ -461,6 +471,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
+        if (((state ^ _state) & WindowState.Active) != 0)
+        {
+            _screenReader?.SetActive((state & WindowState.Active) != 0);
+        }
+
         _state = state;
         if ((state & WindowState.Hidden) != 0)
         {
@@ -468,6 +483,29 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
 
         Sink.StateChanged(state);
+    }
+
+    private NativeWindow GetNativeWindow()
+    {
+        var properties = SDL.GetWindowProperties(_handle);
+        return SDL.GetCurrentVideoDriver() switch
+        {
+            "windows" => new NativeWindow(NativeWindowKind.Windows, SDL.GetPointerProperty(properties, SDL.Props.WindowWin32HWNDPointer, 0)),
+            "cocoa" => new NativeWindow(NativeWindowKind.MacOS, SDL.GetPointerProperty(properties, SDL.Props.WindowCocoaWindowPointer, 0)),
+            "x11" => new NativeWindow(NativeWindowKind.X11, (nint)SDL.GetNumberProperty(properties, SDL.Props.WindowX11WindowNumber, 0)),
+            "wayland" => new NativeWindow(NativeWindowKind.Wayland, SDL.GetPointerProperty(properties, SDL.Props.WindowWaylandSurfacePointer, 0)),
+            _ => default,
+        };
+    }
+
+    /// <summary>With X11, a screen reader does not get the place of a window from the system. With Wayland, nobody knows it.</summary>
+    private void TellPlace(IScreenReaderWindow screenReader)
+    {
+        if (_platform.IsX11 && SDL.GetWindowPosition(_handle, out var x, out var y) && SDL.GetWindowSize(_handle, out var width, out var height))
+        {
+            SDL.GetWindowBordersSize(_handle, out var top, out var left, out var bottom, out var right);
+            screenReader.SetPlace(new RectF64(x - left, y - top, x + width + right, y + height + bottom), RectF64.FromSize(x, y, width, height));
+        }
     }
 
     private WindowState GetSizeState()

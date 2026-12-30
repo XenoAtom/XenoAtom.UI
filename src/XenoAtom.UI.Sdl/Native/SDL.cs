@@ -1,0 +1,383 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.InteropServices;
+
+namespace XenoAtom.UI.Sdl;
+
+/// <summary>The part of SDL 3 that the windows need. The names are those of SDL, without its prefix.</summary>
+/// <remarks>
+/// SDL3-CS has all of SDL, but its first use makes a delegate for each of its functions. Nothing can leave them out: they were 1.4 MB of a native program.
+/// A test compares the numbers and the structures here with those of SDL3-CS.
+/// </remarks>
+internal static unsafe partial class SDL
+{
+    private const string Library = "SDL3";
+
+    /// <summary>Hears of an event. SDL ignores the answer of a watch.</summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public delegate bool EventFilter(nint userdata, ref Event e);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate HitTestResult HitTest(nint window, in Point area, nint data);
+
+    public static string GetError() => Marshal.PtrToStringUTF8(SDL_GetError()) ?? "";
+
+    public static string? GetHint(string name) => Marshal.PtrToStringUTF8(SDL_GetHint(name));
+
+    public static string? GetCurrentVideoDriver() => Marshal.PtrToStringUTF8(SDL_GetCurrentVideoDriver());
+
+    public static string GetClipboardText()
+    {
+        var text = SDL_GetClipboardText();
+        try
+        {
+            return Marshal.PtrToStringUTF8(text) ?? "";
+        }
+        finally
+        {
+            SDL_free(text);
+        }
+    }
+
+    public static DisplayMode? GetCurrentDisplayMode(uint displayID)
+    {
+        var mode = SDL_GetCurrentDisplayMode(displayID);
+        return mode is null ? null : *mode;
+    }
+
+    public static uint[]? GetDisplays(out int count) => Take((uint*)SDL_GetDisplays(out count), count);
+
+    public static bool UpdateWindowSurfaceRects(nint window, ReadOnlySpan<Rect> rects, int count) => SDL_UpdateWindowSurfaceRects(window, rects, count);
+
+    [LibraryImport(Library, EntryPoint = "SDL_AddEventWatch")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool AddEventWatch(EventFilter filter, nint userdata);
+
+    /// <summary>Starts a program.</summary>
+    /// <param name="args">Its path and its arguments, with <see langword="null"/> at the end.</param>
+    /// <param name="pipeStdio">Whether this process reads and writes its streams.</param>
+    [LibraryImport(Library, EntryPoint = "SDL_CreateProcess", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial nint CreateProcess(string?[] args, [MarshalAs(UnmanagedType.U1)] bool pipeStdio);
+
+    [LibraryImport(Library, EntryPoint = "SDL_CreateProperties")]
+    public static partial uint CreateProperties();
+
+    [LibraryImport(Library, EntryPoint = "SDL_CreateSurfaceFrom")]
+    public static partial nint CreateSurfaceFrom(int width, int height, PixelFormat format, nint pixels, int pitch);
+
+    [LibraryImport(Library, EntryPoint = "SDL_CreateSystemCursor")]
+    public static partial nint CreateSystemCursor(SystemCursor id);
+
+    [LibraryImport(Library, EntryPoint = "SDL_CreateWindow", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial nint CreateWindow(string title, int w, int h, WindowFlags flags);
+
+    [LibraryImport(Library, EntryPoint = "SDL_CreateWindowWithProperties")]
+    public static partial nint CreateWindowWithProperties(uint props);
+
+    [LibraryImport(Library, EntryPoint = "SDL_DestroyCursor")]
+    public static partial void DestroyCursor(nint cursor);
+
+    [LibraryImport(Library, EntryPoint = "SDL_DestroyProperties")]
+    public static partial void DestroyProperties(uint props);
+
+    [LibraryImport(Library, EntryPoint = "SDL_DestroySurface")]
+    public static partial void DestroySurface(nint surface);
+
+    [LibraryImport(Library, EntryPoint = "SDL_DestroyProcess")]
+    public static partial void DestroyProcess(nint process);
+
+    [LibraryImport(Library, EntryPoint = "SDL_DestroyWindow")]
+    public static partial void DestroyWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetDefaultCursor")]
+    public static partial nint GetDefaultCursor();
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetDisplayContentScale")]
+    public static partial float GetDisplayContentScale(uint displayID);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetDisplayForPoint")]
+    public static partial uint GetDisplayForPoint(in Point point);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetDisplayForWindow")]
+    public static partial uint GetDisplayForWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetDisplayUsableBounds")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool GetDisplayUsableBounds(uint displayID, out Rect rect);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetModState")]
+    public static partial Keymod GetModState();
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetMouseFocus")]
+    public static partial nint GetMouseFocus();
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetNumberProperty", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial long GetNumberProperty(uint props, string name, long defaultValue);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetPointerProperty", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial nint GetPointerProperty(uint props, string name, nint defaultValue);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetPrimaryDisplay")]
+    public static partial uint GetPrimaryDisplay();
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetSystemTheme")]
+    public static partial SystemTheme GetSystemTheme();
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetTicksNS")]
+    public static partial ulong GetTicksNS();
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetTouchDeviceType")]
+    public static partial TouchDeviceType GetTouchDeviceType(ulong touchID);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowDisplayScale")]
+    public static partial float GetWindowDisplayScale(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowFlags")]
+    public static partial WindowFlags GetWindowFlags(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowID")]
+    public static partial uint GetWindowID(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowMaximumSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool GetWindowMaximumSize(nint window, out int w, out int h);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowMinimumSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool GetWindowMinimumSize(nint window, out int w, out int h);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowPixelDensity")]
+    public static partial float GetWindowPixelDensity(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowPosition")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool GetWindowPosition(nint window, out int x, out int y);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowProperties")]
+    public static partial uint GetWindowProperties(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool GetWindowSize(nint window, out int w, out int h);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowSizeInPixels")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool GetWindowSizeInPixels(nint window, out int w, out int h);
+
+    [LibraryImport(Library, EntryPoint = "SDL_GetWindowSurface")]
+    public static partial nint GetWindowSurface(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_HasClipboardText")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool HasClipboardText();
+
+    [LibraryImport(Library, EntryPoint = "SDL_HideCursor")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool HideCursor();
+
+    [LibraryImport(Library, EntryPoint = "SDL_InitSubSystem")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool InitSubSystem(InitFlags flags);
+
+    [LibraryImport(Library, EntryPoint = "SDL_MaximizeWindow")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool MaximizeWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_Metal_CreateView")]
+    public static partial nint MetalCreateView(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_Metal_DestroyView")]
+    public static partial void MetalDestroyView(nint view);
+
+    [LibraryImport(Library, EntryPoint = "SDL_Metal_GetLayer")]
+    public static partial nint MetalGetLayer(nint view);
+
+    [LibraryImport(Library, EntryPoint = "SDL_MinimizeWindow")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool MinimizeWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_OpenURL", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool OpenURL(string url);
+
+    [LibraryImport(Library, EntryPoint = "SDL_PollEvent")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool PollEvent(out Event e);
+
+    [LibraryImport(Library, EntryPoint = "SDL_PushEvent")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool PushEvent(ref Event e);
+
+    [LibraryImport(Library, EntryPoint = "SDL_QuitSubSystem")]
+    public static partial void QuitSubSystem(InitFlags flags);
+
+    [LibraryImport(Library, EntryPoint = "SDL_RaiseWindow")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool RaiseWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_RegisterEvents")]
+    public static partial uint RegisterEvents(int numevents);
+
+    [LibraryImport(Library, EntryPoint = "SDL_RemoveEventWatch")]
+    public static partial void RemoveEventWatch(EventFilter filter, nint userdata);
+
+    [LibraryImport(Library, EntryPoint = "SDL_ResetHint", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool ResetHint(string name);
+
+    [LibraryImport(Library, EntryPoint = "SDL_RestoreWindow")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool RestoreWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetAppMetadata", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetAppMetadata(string? name, string? version, string? identifier);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetBooleanProperty", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetBooleanProperty(uint props, string name, [MarshalAs(UnmanagedType.U1)] bool value);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetClipboardText", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetClipboardText(string text);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetCursor")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetCursor(nint cursor);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetHint", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetHint(string name, string value);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetMainReady")]
+    public static partial void SetMainReady();
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetNumberProperty", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetNumberProperty(uint props, string name, long value);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetPointerProperty", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetPointerProperty(uint props, string name, nint value);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetTextInputArea")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetTextInputArea(nint window, in Rect rect, int cursor);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowBordered")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowBordered(nint window, [MarshalAs(UnmanagedType.U1)] bool bordered);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowFullscreen")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowFullscreen(nint window, [MarshalAs(UnmanagedType.U1)] bool fullscreen);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowHitTest")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowHitTest(nint window, HitTest? callback, nint callbackData);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowIcon")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowIcon(nint window, nint icon);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowMaximumSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowMaximumSize(nint window, int maxWidth, int maxHeight);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowMinimumSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowMinimumSize(nint window, int minW, int minH);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowModal")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowModal(nint window, [MarshalAs(UnmanagedType.U1)] bool modal);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowParent")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowParent(nint window, nint parent);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowPosition")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowPosition(nint window, int x, int y);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowSize")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowSize(nint window, int w, int h);
+
+    [LibraryImport(Library, EntryPoint = "SDL_SetWindowTitle", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool SetWindowTitle(nint window, string title);
+
+    [LibraryImport(Library, EntryPoint = "SDL_ShowCursor")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool ShowCursor();
+
+    [LibraryImport(Library, EntryPoint = "SDL_ShowWindow")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool ShowWindow(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_StartTextInputWithProperties")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool StartTextInputWithProperties(nint window, uint props);
+
+    [LibraryImport(Library, EntryPoint = "SDL_StopTextInput")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool StopTextInput(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_UpdateWindowSurface")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool UpdateWindowSurface(nint window);
+
+    [LibraryImport(Library, EntryPoint = "SDL_WaitEvent")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool WaitEvent(out Event e);
+
+    [LibraryImport(Library, EntryPoint = "SDL_WaitEventTimeout")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool WaitEventTimeout(out Event e, int timeoutMs);
+
+    [LibraryImport(Library, EntryPoint = "SDL_WaitProcess")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool WaitProcess(nint process, [MarshalAs(UnmanagedType.U1)] bool block, out int exitcode);
+
+    /// <summary>Copies a list that SDL has made, and frees it.</summary>
+    private static T[]? Take<T>(T* list, int count) where T : unmanaged
+    {
+        if (list is null)
+        {
+            return null;
+        }
+
+        var copy = new ReadOnlySpan<T>(list, count).ToArray();
+        SDL_free((nint)list);
+        return copy;
+    }
+
+    [LibraryImport(Library)]
+    private static partial void SDL_free(nint memory);
+
+    [LibraryImport(Library)]
+    private static partial nint SDL_GetError();
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint SDL_GetHint(string name);
+
+    [LibraryImport(Library)]
+    private static partial nint SDL_GetCurrentVideoDriver();
+
+    [LibraryImport(Library)]
+    private static partial nint SDL_GetClipboardText();
+
+    [LibraryImport(Library)]
+    private static partial DisplayMode* SDL_GetCurrentDisplayMode(uint displayID);
+
+    [LibraryImport(Library)]
+    private static partial nint SDL_GetDisplays(out int count);
+
+    [LibraryImport(Library)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static partial bool SDL_UpdateWindowSurfaceRects(nint window, ReadOnlySpan<Rect> rects, int count);
+}

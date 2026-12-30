@@ -14,6 +14,9 @@ namespace XenoAtom.UI.Vulkan;
 /// </remarks>
 public sealed class VulkanGraphics : IDisposable
 {
+    // The default writes the messages of a debug layer, which is off, to the console. It would be in each native app.
+    private static readonly GraphicsManagerOptions s_options = new(debug: false, static (_, _, _) => { }, DebugLogLevel.None, DebugLogKind.None);
+
     private readonly bool _ownsDevice;
     private readonly PipelineCache? _pipelineCache;
     private readonly List<VulkanPresenter> _presenters = [];
@@ -106,13 +109,13 @@ public sealed class VulkanGraphics : IDisposable
         using var framebuffer = device.CreateFramebuffer(new FramebufferDescription(depth, color));
         using var commands = device.CreateCommandBuffer();
         var picture = new PictureRecorder();
-        var (rect, ink) = (new RoundedRectF64(RectF64.FromSize(8, 8, 40, 24), 6), Color.Parse("#80808080"));
+        var (rect, ink) = (new RoundedRectF64(RectF64.FromSize(8, 8, 40, 24), 6), Color.FromSrgb(0x80, 0x80, 0x80, 0x80));
         picture.FillRect(rect.Rect, ink);
         picture.FillRoundedRect(rect, ink);
         picture.StrokeRoundedRect(rect, new Stroke(1), ink);
         picture.DrawShadow(rect, new Shadow { Color = ink, Blur = 4 });
         commands.Begin();
-        Renderer.Render(commands, framebuffer, picture, new RenderOptions { Background = Color.Parse("#ffffff") });
+        Renderer.Render(commands, framebuffer, picture, new RenderOptions { Background = Colors.White });
         commands.End();
         device.Submit(commands).Wait();
         _pipelineCache?.Save(device);
@@ -174,7 +177,7 @@ public sealed class VulkanGraphics : IDisposable
         try
         {
             // The list of the GPUs can be another one than before.
-            _manager = GraphicsManager.Create();
+            _manager = GraphicsManager.Create(s_options);
             _device = _manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions { PipelineCacheData = _pipelineCache?.Load() ?? default });
             _pipelineCache?.OnCreated(_device);
             _renderer = new VulkanRenderer(_device);

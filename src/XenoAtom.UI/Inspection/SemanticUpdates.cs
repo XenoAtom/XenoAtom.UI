@@ -4,6 +4,7 @@
 
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -52,11 +53,18 @@ public sealed class SemanticUpdates
     public IDisposable Listen(Action<SemanticUpdate> reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
+        return ListenTo(view: null, reader);
+    }
+
+    /// <summary>Starts to tell what changes in one window. After hot reload it is the new one in the same place.</summary>
+    internal IDisposable ListenTo(WindowView? view, Action<SemanticUpdate> reader)
+    {
         _application.Dispatcher.VerifyAccess();
         if (_readers.Length == 0)
         {
             _application.TurnEnded += Tell;
             _application.Leaving += Forget;
+            _application.Announced += Announce;
             _application.Ended += Stop;
             using (Run.Untracked())
             {
@@ -71,7 +79,7 @@ public sealed class SemanticUpdates
             Tell();
         }
 
-        var added = new Reader(this, reader);
+        var added = new Reader(this, view, reader);
         _readers = [.. _readers, added];
         try
         {
@@ -202,9 +210,21 @@ public sealed class SemanticUpdates
 
     private void TellAll(Reader reader)
     {
+        // A window can have closed since the reader has missed something.
+        foreach (var known in reader.Windows)
+        {
+            if (!_windows.Exists(window => window.Window.Number == known.Target.Number))
+            {
+                reader.Tell(SemanticUpdate.CreateClosed(known));
+            }
+        }
+
         foreach (var window in _windows.ToArray())
         {
-            reader.Tell(window.CreateWhole());
+            if (reader.Reads(window.Window))
+            {
+                reader.Tell(window.CreateWhole());
+            }
         }
     }
 
@@ -219,6 +239,17 @@ public sealed class SemanticUpdates
         }
 
         return null;
+    }
+
+    private void Announce(Window window, SemanticAnnouncement announcement)
+    {
+        if (Find(window) is not { } known)
+        {
+            // It has just opened.
+            _windows.Add(known = new SemanticWindow(this, window));
+        }
+
+        known.Announce(announcement);
     }
 
     private void Forget(Visual visual) => Find(visual.Window!)?.Forget(visual);
@@ -237,6 +268,7 @@ public sealed class SemanticUpdates
     {
         _application.TurnEnded -= Tell;
         _application.Leaving -= Forget;
+        _application.Announced -= Announce;
         _application.Ended -= Stop;
         _readers = [];
         foreach (var window in _windows)
@@ -247,18 +279,40 @@ public sealed class SemanticUpdates
         _windows.Clear();
     }
 
-    private sealed class Reader(SemanticUpdates updates, Action<SemanticUpdate> tell) : IDisposable
+    private sealed class Reader(SemanticUpdates updates, WindowView? view, Action<SemanticUpdate> tell) : IDisposable
     {
+        // What the reader was told of, and not that it has closed.
+        private readonly Dictionary<int, SnapshotWindow> _windows = [];
         private bool _hasStopped;
+
+        /// <summary>Gets the windows that the reader knows.</summary>
+        public SnapshotWindow[] Windows => [.. _windows.Values];
 
         /// <summary>Gets or sets whether it has missed an update.</summary>
         public bool HasFailed { get; set; }
 
+        /// <summary>Gets whether it reads this window.</summary>
+        public bool Reads(Window window) => view is null || ReferenceEquals(view.Window, window);
+
         public void Tell(SemanticUpdate update)
         {
-            if (!_hasStopped)
+            // A window that is replaced by hot reload is not closed for who reads what is in its place.
+            if (_hasStopped || (view is not null && view.Window.Number != update.Window.Target.Number))
             {
-                tell(update);
+                return;
+            }
+
+            // When the reader fails, it still can have taken a part of a tree, and it has to hear again that a window has closed.
+            var number = update.Window.Target.Number;
+            if (!update.IsClosed)
+            {
+                _windows[number] = update.Window;
+            }
+
+            tell(update);
+            if (update.IsClosed)
+            {
+                _windows.Remove(number);
             }
         }
 

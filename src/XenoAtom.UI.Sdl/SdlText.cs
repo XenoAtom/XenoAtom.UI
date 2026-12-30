@@ -5,7 +5,6 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Text;
-using SDL3;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 

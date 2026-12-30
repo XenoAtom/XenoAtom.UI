@@ -9,6 +9,9 @@ namespace XenoAtom.UI.Hosting;
 /// <summary>What a platform tells about a window. The framework implements it, and the platform calls it on the window thread.</summary>
 public interface IWindowSink
 {
+    /// <summary>Gets what is in the window for a bridge to screen readers, or <see langword="null"/> when nobody knows it, such as in a test of the platform.</summary>
+    IWindowSemantics? Semantics => null;
+
     /// <summary>The window has its first size, another one or another scale.</summary>
     /// <param name="metrics">The new ones.</param>
     void Resized(in WindowMetrics metrics);

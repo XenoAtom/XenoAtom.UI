@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
-using SDL3;
 using XenoAtom.Reactive;
 using XenoAtom.UI.Controls;
 
