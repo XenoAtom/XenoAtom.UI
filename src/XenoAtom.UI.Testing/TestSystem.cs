@@ -60,12 +60,14 @@ public sealed class TestSystem
     /// <summary>Ends the application, as the system does when the user logs out. No window is asked.</summary>
     public void Stop()
     {
+        _app.Record("end the application by the system");
         _platform.Do(_platform.Sink.Stopping);
         _app.Turn();
     }
 
     private void Change(in SystemSettings settings)
     {
+        _app.Record($"the settings of the system are {settings}");
         _platform.ChangeSettings(settings);
         _app.Turn();
     }

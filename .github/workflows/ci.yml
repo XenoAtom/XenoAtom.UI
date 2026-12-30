@@ -81,5 +81,7 @@ jobs:
         if: failure()
         with:
           name: received
-          path: src/**/*.received.* # the trees and pictures that differ. Nothing accepts them here
+          path: | # the trees and pictures that differ, which nothing accepts here, and the records of the tests that failed
+            src/**/*.received.*
+            src/**/TestRecords/**
           if-no-files-found: ignore
