@@ -41,10 +41,10 @@ public sealed class ExploreControlsTests
         var popup = new Popup(new VStack(new TextBlock("Name"), new TextBox { Name = "Name" }, new Button("Add").Click(() => count.Value++)));
         owner.Click(() => popup.Open(owner));
         var menuOwner = new Button("Menu");
-        var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S) };
+        var toggle = new Command("Open", () => isOpen.Value = !isOpen.Value) { CheckedWhen = () => isOpen.Value, Gesture = KeyGesture.Primary(Key.S), Icon = Icons.Sidebar };
         var menu = new Menu(
             new MenuItem(toggle),
-            new MenuItem("More", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value))),
+            new MenuItem("More", new ForEach<int, int>(rows, static row => row, row => new MenuItem($"Row {row.Value}", () => count.Value = row.Value).Icon(() => count.Value % 2 == 0 ? Icons.Star : null))),
             new MenuSeparator(),
             new MenuItem(new Command("Off", static () => { }) { CanExecute = static () => false }));
         menuOwner.Click(() => menu.Open(menuOwner));

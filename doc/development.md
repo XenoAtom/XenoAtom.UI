@@ -116,3 +116,7 @@ grep -c TimbrePlate ../samples/Counter/obj/Release/net11.0/*/native/Counter.map.
 ## Fonts
 
 [eng/fonts](../eng/fonts/readme.md) describes the font in the library, and how to make it again.
+
+## Icons
+
+[eng/icons](../eng/icons/readme.md) has the icons that are not in the design system, and the tool that writes `Icons.cs`.

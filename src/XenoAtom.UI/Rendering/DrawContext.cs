@@ -118,6 +118,38 @@ public readonly ref struct DrawContext
         Outline(rect.Inflate(Gap + Width), radius + Gap + Width, Width, ThemeColor.Accent);
     }
 
+    /// <summary>Draws an icon in the middle of a place, as large as it fits. One with a direction is mirrored where the text goes from right to left.</summary>
+    /// <param name="icon">The icon.</param>
+    /// <param name="place">The place. Icons of Timbre are drawn for 16, or for 14 beside a label: see <see cref="ThemeSizes.Icon"/>.</param>
+    /// <param name="color">The color.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="icon"/> is <see langword="null"/>.</exception>
+    public void Icon(IconData icon, RectF64 place, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(icon);
+        var side = Math.Min(place.Width, place.Height);
+        if (!(side > 0))
+        {
+            return;
+        }
+
+        // From a whole pixel on, so that the same icon looks the same everywhere.
+        var pixels = _visual.Window!.Scale;
+        var left = Math.Round((_offset.X + place.Left + ((place.Width - side) / 2)) * pixels) / pixels;
+        var top = Math.Round((_offset.Y + place.Top + ((place.Height - side) / 2)) * pixels) / pixels;
+        var scale = side / icon.Grid;
+        var transform = icon.IsDirectional && _visual.IsRightToLeft
+            ? new Matrix3x2F64(-scale, 0, 0, scale, left + side, top)
+            : new Matrix3x2F64(scale, 0, 0, scale, left, top);
+        if (icon.IsFilled)
+        {
+            Recorder.Fill(icon.Shape, GetColor(color), transform);
+        }
+        else
+        {
+            Recorder.Stroke(icon.Shape, new Stroke(icon.LineWidth) { Cap = LineCap.Round, Join = LineJoin.Round }, GetColor(color), transform);
+        }
+    }
+
     /// <summary>Draws a shadow or a glow of a rectangle.</summary>
     /// <param name="rect">The rectangle.</param>
     /// <param name="radius">The radius of the corners, or 0.</param>

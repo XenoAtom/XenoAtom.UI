@@ -29,20 +29,34 @@ public sealed partial class Button : Pressable
     public Button(Visual content) => Content = content;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Button"/> class for a command. It has its text, and is off while the command is.
+    /// Initializes a new instance of the <see cref="Button"/> class for a command. It has its icon and its text, and is off while the command is.
     /// </summary>
     /// <param name="command">The command.</param>
     /// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
-    public Button(Command command)
+    public Button(Command command) : this(command, isIconOnly: false)
+    {
+    }
+
+    private Button(Command command, bool isIconOnly)
     {
         // Nothing else of a button knows of commands, so a native application without them has none of their code.
         ArgumentNullException.ThrowIfNull(command);
-        Content = new TextBlock().Text(() => command.Text);
+        var icon = new Icon().Data(() => command.Icon);
+        if (isIconOnly)
+        {
+            Content = icon;
+            this.Name(() => command.Text);
+        }
+        else
+        {
+            Content = new HStack(icon.IsVisible(() => command.Icon is not null), new TextBlock().Text(() => command.Text)) { Spacing = 6 };
+        }
+
         this.IsEnabled(() => command.IsEnabled);
         this.IsChecked(() => command.IsChecked);
 
-        // The text alone would say what the button says already.
-        GetInput().Tooltip = new Tooltip(() => command.Description ?? (command.Gesture.IsEmpty ? null : command.Text), command.Gesture);
+        // Beside its text, a button would say the same again.
+        GetInput().Tooltip = new Tooltip(() => command.Description ?? (isIconOnly || !command.Gesture.IsEmpty ? command.Text : null), command.Gesture);
         Clicked += (_, e) => command.Execute(e);
     }
 
@@ -88,6 +102,20 @@ public sealed partial class Button : Pressable
             }
         }
     }
+
+    /// <summary>Makes a square button for a command that shows only its icon, such as in a tool bar. The text is its name for a screen reader, and is in its tooltip.</summary>
+    /// <param name="command">The command.</param>
+    /// <returns>The button.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="command"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The command has no icon.</exception>
+    public static Button IconOnly(Command command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command.Bind.Icon.Peek() is null ? throw new ArgumentException($"The command \"{command}\" has no icon.", nameof(command)) : new Button(command, isIconOnly: true);
+    }
+
+    /// <summary>Gets the space at both sides of what is on it. With nothing but an icon, it is a square.</summary>
+    internal double GetSidePadding(ThemeSizes sizes) => Content is Icon ? 0 : sizes.ControlPadding;
 
     /// <inheritdoc/>
     protected override bool TakesEnter => true;

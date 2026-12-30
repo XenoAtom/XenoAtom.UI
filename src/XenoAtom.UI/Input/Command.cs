@@ -83,6 +83,10 @@ public sealed partial class Command
     [Bindable]
     public partial string? Description { get; set; }
 
+    /// <summary>Gets or sets the icon that a button and a menu show beside the text, such as <see cref="Icons.Save"/>, or <see langword="null"/>.</summary>
+    [Bindable]
+    public partial IconData? Icon { get; set; }
+
     /// <summary>Gets the keys, or none. They work where the command is in <see cref="Visual.Commands"/> or <see cref="Application.Commands"/>.</summary>
     public KeySequence Gesture { get; init; }
 

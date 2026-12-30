@@ -409,10 +409,10 @@ public sealed class MenuTests
     {
         _menu = new Menu(
             new MenuItem(new Command("Show the grid", static () => { }) { CheckedWhen = static () => true, Gesture = KeyGesture.Primary(Key.G) }),
-            new MenuItem(new Command("Keep at the top", static () => { }) { CanExecute = static () => false }),
+            new MenuItem(new Command("Keep at the top", static () => { }) { CanExecute = static () => false, Icon = Icons.Pin }),
             new MenuSeparator(),
-            new MenuItem("Permissions", new MenuItem("Read", static () => { }), new MenuItem(new Command("Write", static () => { }) { Gesture = new KeyGesture(Key.F2) })),
-            new MenuItem("Remove\u2026", static () => { }));
+            new MenuItem("Permissions", new MenuItem("Read", static () => { }), new MenuItem(new Command("Write", static () => { }) { Gesture = new KeyGesture(Key.F2) })) { Icon = Icons.Key },
+            new MenuItem("Remove\u2026", static () => { }) { Icon = Icons.Close, IsDanger = true });
         using var app = Show(hasWindows: false);
         app.Window.Use(new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name));
         _button.Focus();

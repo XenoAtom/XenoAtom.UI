@@ -32,7 +32,7 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.
 - **`MaxLength`** counts characters of .NET, and limits the user, not the app.
-- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text.
+- **`Prefix` and `Suffix`** are visuals beside the text, such as an icon or a unit. `IsClearable(true)` shows a cross at the end that deletes the text. A field whose text is wrong has a warning at its end, beside its red ring.
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
 

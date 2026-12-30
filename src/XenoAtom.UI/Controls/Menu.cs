@@ -32,12 +32,13 @@ public sealed partial class Menu : Visual
     private static readonly TimeSpan s_delay = TimeSpan.FromMilliseconds(250);
 
     private readonly VStack _items;
+    private readonly BindableList<MenuItem> _attached = [];
+    private readonly Computed<bool> _hasMarks;
     private Layer? _layer;
 
     // The item that has opened this menu, and its menu. Both can have left the window when this one hears that it has closed.
     private MenuItem? _opener;
     private Menu? _outer;
-    private int _marks;
 
     // The item whose menu is open, and the one that waits for the timer.
     private MenuItem? _opened;
@@ -56,6 +57,18 @@ public sealed partial class Menu : Visual
     public Menu(params ReadOnlySpan<Visual> items)
     {
         _items = new VStack(items) { MinWidth = 120, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _hasMarks = new Computed<bool>(() =>
+        {
+            foreach (var item in _attached)
+            {
+                if (item.HasMark)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        });
         SetOnlyChild(new FloatPlate(new ScrollViewer(_items)) { Padding = new InsetsF64(4) });
     }
 
@@ -65,9 +78,8 @@ public sealed partial class Menu : Visual
     /// <summary>Gets whether it is open.</summary>
     public bool IsOpen => _layer?.IsOpen == true;
 
-    /// <summary>Gets whether one of the items shows whether it is on. Then all of them leave room for a mark.</summary>
-    [Bindable]
-    public partial bool HasMarks { get; private set; }
+    /// <summary>Gets whether one of the items has an icon, or shows whether it is on. Then all of them leave room for it, and the texts begin at the same place.</summary>
+    public bool HasMarks => _hasMarks.Value;
 
     /// <inheritdoc/>
     /// <remarks>It has the keyboard while no item is chosen.</remarks>
@@ -126,8 +138,7 @@ public sealed partial class Menu : Visual
 
     internal void OnItemAdded(MenuItem item)
     {
-        _marks += item.Command?.CheckedWhen is null ? 0 : 1;
-        HasMarks = _marks > 0;
+        _attached.Add(item);
         if (_choosesFirst && item.Focus())
         {
             _choosesFirst = false;
@@ -136,8 +147,7 @@ public sealed partial class Menu : Visual
 
     internal void OnItemRemoved(MenuItem item)
     {
-        _marks -= item.Command?.CheckedWhen is null ? 0 : 1;
-        HasMarks = _marks > 0;
+        _attached.Remove(item);
         if (ReferenceEquals(item, _wanted))
         {
             Forget();
