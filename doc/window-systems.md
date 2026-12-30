@@ -252,7 +252,7 @@ The user pulls an edge, and the system makes the window larger at once. Its next
 
 | | |
 | :--- | :--- |
-| Windows | The answer to `WM_ERASEBKGND`, which comes before the window hears of its size. Nobody has looked at it on Windows yet |
+| Windows | The answer to `WM_ERASEBKGND`, which comes before the window hears of its size. This was tried with Wine, and not on Windows yet |
 | macOS | The background of the layer with the pictures. Without it, macOS would stretch the last picture |
 | X11 | The background of the window, and its gravity: the server would drop the last picture |
 | Wayland | Nothing: a window is as large as its picture |

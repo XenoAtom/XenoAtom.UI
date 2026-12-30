@@ -47,6 +47,9 @@ internal sealed class CheckRun
 
     public WatchedPlatform Platform { get; }
 
+    /// <summary>Gets whether the CPU draws the frames.</summary>
+    public bool IsSoftware => _options.IsSoftware;
+
     public RealUser User { get; private set; } = null!;
 
     /// <summary>Runs an application until the script ends.</summary>

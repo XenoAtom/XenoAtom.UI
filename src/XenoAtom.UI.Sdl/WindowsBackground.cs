@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Sdl;
 /// The background of a window on Windows. When a window becomes larger, Windows asks it to erase the new part, before the window hears of its size. SDL 3.4 paints
 /// that black for the first window of a program, and not at all later, so that it is black too. Windows lets this class paint only the new part.
 /// </summary>
-/// <remarks>Written by the documentation of Microsoft and the source of SDL 3.4. Nobody has looked at it on a computer with Windows yet.</remarks>
+/// <remarks>Written by the documentation of Microsoft and the source of SDL 3.4. The check <c>new-strip</c> has run with Wine. Nobody has looked at it on a computer with Windows yet.</remarks>
 internal sealed partial class WindowsBackground : WindowBackground
 {
     private const uint EraseBackground = 0x0014;
