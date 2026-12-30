@@ -154,6 +154,11 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
 
     public void Wait(bool mayBlock)
     {
+        if (mayBlock && !HasWork)
+        {
+            WaitForWake(Timeout.InfiniteTimeSpan);
+        }
+
         lock (_lock)
         {
             _isWoken = false;
