@@ -12,6 +12,9 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>Windows and events of SDL.</summary>
 internal sealed partial class SdlPlatform : IWindowPlatform
 {
+    // How long the window thread sleeps at first with X11, in milliseconds.
+    private const int SecondLook = 50;
+
     private readonly List<SdlWindow> _windows = [];
 
     // What SDL gives back with an event.
@@ -364,7 +367,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         if (GetFrameDue() is not { } time)
         {
-            SdlException.Check(WaitForEvent(-1, out var e));
+            // With X11, Vulkan reads from the connection of SDL while it waits until the display has a frame, and can take the event with it that would wake SDL. The
+            // application answers soon after an event, so a second look finds such an answer. Without it, SDL looks again only after three seconds. The driver reads nothing
+            // while the window rests. This can go when SDL listens for its wake on a connection of its own.
+            SDL_Event e;
+            if (!IsX11 || !WaitForEvent(SecondLook, out e))
+            {
+                SdlException.Check(WaitForEvent(-1, out e));
+            }
+
             TakeWake();
             Handle(e);
         }
