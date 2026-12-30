@@ -29,6 +29,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const string AfterTheEnd = "The app has ended after this.";
 
     private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
+    private static readonly string[] s_propertyChanges = [PropertyChange.Set, PropertyChange.Override, PropertyChange.Reset];
+    private static readonly string[] s_inputKinds = [InputKind.Hover, InputKind.Click, InputKind.Drag, InputKind.Wheel, InputKind.Key, InputKind.Text];
 
     private const string App = """ "app": { "type": "string", "description": "The app, by its name or its key from app_list. Leave it out when only one runs." } """;
     private const string Node = """ "node": { "type": "string", "description": "The number of the node in brackets, such as 12, or its id, such as #save." } """;
@@ -496,13 +498,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> SetAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
-        var mode = arguments.GetText("mode") ?? nameof(PropertyChange.Set);
-        if (!Enum.GetNames<PropertyChange>().Contains(mode, StringComparer.OrdinalIgnoreCase))
-        {
-            throw new UIToolException($"There is no mode \"{mode}\". There are set, override and reset.");
-        }
-
-        var change = Enum.Parse<PropertyChange>(mode, ignoreCase: true);
+        var mode = arguments.GetText("mode") ?? PropertyChange.Set;
+        var change = s_propertyChanges.FirstOrDefault(name => name.Equals(mode, StringComparison.OrdinalIgnoreCase))
+            ?? throw new UIToolException($"There is no mode \"{mode}\". There are set, override and reset.");
         var request = new PropertyRequest(arguments.GetRequiredText("node"), arguments.GetRequiredText("property"), arguments.GetText("value"), change);
         if (change == PropertyChange.Reset && request.Value is not null)
         {
@@ -523,13 +521,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private async Task<string> InputAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var kind = arguments.GetRequiredText("kind");
-        if (!Enum.GetNames<InputKind>().Contains(kind, StringComparer.OrdinalIgnoreCase))
-        {
-            throw new UIToolException($"There is no kind \"{kind}\". There are hover, click, drag, wheel, key and text.");
-        }
-
         var request = new InputRequest(
-            Enum.Parse<InputKind>(kind, ignoreCase: true),
+            s_inputKinds.FirstOrDefault(name => name.Equals(kind, StringComparison.OrdinalIgnoreCase))
+                ?? throw new UIToolException($"There is no kind \"{kind}\". There are hover, click, drag, wheel, key and text."),
             arguments.GetText("node"),
             arguments.GetNumber("x"),
             arguments.GetNumber("y"),
@@ -544,7 +538,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetText("text"));
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
         var isForKeyboard = request.Kind is InputKind.Key or InputKind.Text;
-        var place = !isForKeyboard && request is { X: { } x, Y: { } y } ? new Place(x, y) : (Place?)null;
+        var place = !isForKeyboard && request is { X: { } x, Y: { } y } ? new Place(x, y) : null;
         var locator = await LocateAsync(app, new ProbeRequest(request.Node, place, HasLocator: true), cancellationToken).ConfigureAwait(false);
         var isSecret = false;
         if (isForKeyboard)

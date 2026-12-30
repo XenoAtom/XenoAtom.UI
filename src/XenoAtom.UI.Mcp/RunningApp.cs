@@ -183,6 +183,6 @@ public sealed record RunningApp(string Instance, string Name, int ProcessId, Dat
     }
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(RunningApp))]
 internal sealed partial class RunningAppJson : JsonSerializerContext;

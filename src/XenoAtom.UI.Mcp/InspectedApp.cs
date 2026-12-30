@@ -725,6 +725,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             return (window, events);
         }
 
+        if (request.Kind is not (InputKind.Hover or InputKind.Click or InputKind.Wheel or InputKind.Drag))
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no kind {request.Kind} of input.");
+        }
+
         var start = GetPlace(inspector, window, request);
         var move = new InputEvent { Kind = InputEventKind.PointerMoved, Position = start, Modifiers = modifiers };
         events.Add(move);
@@ -1282,9 +1287,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 node.Toggle == SemanticToggle.None ? null : node.Toggle.ToString(),
                 node.IsVisible,
                 node.IsSecret,
-                node.Range is { } range ? new SemanticRange(GetNumber(range.Value), GetNumber(range.Minimum), GetNumber(range.Maximum), GetNumber(range.Step)) : null,
-                node.Selection,
-                node.Position,
+                node.Range is { } range ? new NodeRange(GetNumber(range.Value), GetNumber(range.Minimum), GetNumber(range.Maximum), GetNumber(range.Step)) : null,
+                node.Selection?.Start,
+                node.Selection?.Length,
+                node.Position?.Index,
+                node.Position?.Count,
                 node.ItemCount,
                 help,
                 error,
