@@ -16,7 +16,7 @@
 | A date that the machine knows: today | An ember mark | `signal` |
 | A state that lasts | A lamp and a word | `ok`, `caution`, `fault` |
 | An action that destroys | Red text on a normal key | `fault-ink` |
-| Code | Azure words, green strings, yellow numbers, faint comments | `accent-ink`, `ok-ink`, `caution-ink`, `ink-faint` |
+| Code | Azure words, violet types, teal methods and properties, green strings, yellow numbers, faint comments | `accent-ink`, `code-type`, `code-name`, `ok-ink`, `caution-ink`, `ink-faint` |
 | A match of a search | A yellow ground | `caution-soft` |
 | Everything else | Ink | `ink`, `ink-soft`, `ink-faint` |
 
@@ -64,6 +64,8 @@ At least 4.5 : 1 by WCAG 2.2, and at least Lc 60 by APCA. Marcato has at least 7
 | `caution-ink` on `plate` | 5.4 : 1, Lc 72 | 12.8 : 1, Lc 84 | 17.4 : 1, Lc 94 |
 | `caution-ink` on `caution-soft` | 5.1 : 1, Lc 68 | 8.7 : 1, Lc 78 | 10.8 : 1, Lc 89 |
 | `ink` on `caution-soft` | 14.2 : 1, Lc 91 | 10.5 : 1, Lc 91 | 13.1 : 1, Lc 103 |
+| `code-type` on `plate` | 5.8 : 1, Lc 73 | 9.6 : 1, Lc 67 | 12.3 : 1, Lc 72 |
+| `code-name` on `plate` | 5.5 : 1, Lc 72 | 11.6 : 1, Lc 78 | 15.2 : 1, Lc 85 |
 | `fault-ink` on `plate` | 5.8 : 1, Lc 72 | 9.1 : 1, Lc 64 | 11.3 : 1, Lc 68 |
 | `fault-ink` on `fault-soft` | 5.2 : 1, Lc 65 | 7.2 : 1, Lc 61 | 8.4 : 1, Lc 64 |
 | `fault-ink` on `float` | 6.3 : 1, Lc 77 | 7.9 : 1, Lc 62 | 11.3 : 1, Lc 68 |

@@ -14,19 +14,26 @@ public class TimbreEditorPart : EditorPartRenderer
     public static TimbreEditorPart Default { get; } = new();
 
     /// <inheritdoc/>
-    /// <remarks>Code has four colors, and all names have the one of the text. More of them would only be louder.</remarks>
+    /// <remarks>Each color says one thing in all languages. The text itself is most of the code and has none, and comments are quieter than all else.</remarks>
     protected internal override ThemeColor GetTextColor(TextColorKind kind) => kind switch
     {
         TextColorKind.Keyword => ThemeColor.AccentInk,
         TextColorKind.String => ThemeColor.OkInk,
         TextColorKind.Number => ThemeColor.CautionInk,
-        TextColorKind.Comment or TextColorKind.Directive => ThemeColor.InkFaint,
+        TextColorKind.Comment => ThemeColor.InkFaint,
+        TextColorKind.Type or TextColorKind.Directive => ThemeColor.CodeType,
+        TextColorKind.Name or TextColorKind.CommentTag => ThemeColor.CodeName,
         TextColorKind.Error => ThemeColor.FaultInk,
         _ => ThemeColor.Inherited,
     };
 
     /// <inheritdoc/>
-    protected internal override void DrawCurrentLine(EditorPart control, DrawContext context, RectF64 place, bool isUsed) => context.Fill(place, ThemeColor.Hover);
+    /// <remarks>A hairline above and one below. A ground would be a second selection, and louder than the first.</remarks>
+    protected internal override void DrawCurrentLine(EditorPart control, DrawContext context, RectF64 place, bool isUsed)
+    {
+        context.Fill(RectF64.FromSize(place.Left, place.Top, place.Width, 1), ThemeColor.Line);
+        context.Fill(RectF64.FromSize(place.Left, place.Bottom - 1, place.Width, 1), ThemeColor.Line);
+    }
 
     /// <inheritdoc/>
     protected internal override void DrawSelection(EditorPart control, DrawContext context, RectF64 place, bool isUsed)

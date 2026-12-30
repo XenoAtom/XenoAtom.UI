@@ -117,12 +117,12 @@ internal sealed class IniColorizer : ITextColorizer
 }
 ```
 
-- **It says what a part is, and not how it looks.** The theme gives the colors.
+- **It says what a part is, and not how it looks.** The theme gives the colors: `ThemeColor.CodeType` for types, `CodeName` for methods and properties, and those of the texts for the rest. Text without a kind keeps the ink. `EditorPartRenderer.GetTextColor` says which kind has which color.
 - **It is called by several threads**, so it keeps nothing between two calls. An error in it turns the colors off, and the application hears of it.
 - `IsQuick` says that a line takes a few microseconds. Then a letter has its color in the same frame. Without it, another thread finds the colors, and they come a moment later.
 - After a change, only the lines whose number is another one are read again.
 
-The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with.
+The [gallery](../samples/Gallery/Code/) has colorizers for C#, JSON and XML to begin with. That for C# has no compiler, and finds types and methods by what is around a name.
 
 ## An editor of your own
 

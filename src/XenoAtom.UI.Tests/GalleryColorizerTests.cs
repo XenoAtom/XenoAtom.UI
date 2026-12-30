@@ -15,7 +15,19 @@ public sealed class GalleryColorizerTests
     [DataRow("var x = 12.5e-3f; // now", "K:var N:12.5e-3f C:// now")]
     [DataRow("a.is(1..2)", "M:is N:1 N:2")]
     [DataRow("int /* a */ b", "K:int C:/* a */")]
-    [DataRow("public class Foo(Bar b) : Base", "K:public K:class T:Foo")]
+    [DataRow("public class Foo(Bar b) : Base", "K:public K:class T:Foo T:Bar T:Base")]
+    [DataRow("sealed class A<T>(int b) : B(b), IC<T, D.E> where T : F, new() { G; }", "K:sealed K:class T:A T:T K:int T:B T:IC T:T T:D T:E K:where T:T T:F K:new")]
+    [DataRow("private readonly Dictionary<string, List<Foo?>> _a = new Bar();", "K:private K:readonly T:Dictionary K:string T:List T:Foo K:new T:Bar")]
+    [DataRow("Foo a = b.Get<Bar>(c < d, e > f);", "T:Foo M:Get T:Bar")]
+    [DataRow("public Foo[,]? A(Bar? b, System.IO.Stream c)", "K:public T:Foo M:A T:Bar T:Stream")]
+    [DataRow("if (A < B && C is D or E.F) A = B;", "K:if K:is T:D K:or")]
+    [DataRow("public Foo this[int a] => A switch { _ => B };", "K:public T:Foo K:this K:int K:switch")]
+    [DataRow("  [Foo(1), Bar]", "T:Foo N:1")]
+    [DataRow("[assembly: Foo]", "K:assembly T:Foo")]
+    [DataRow("[a.B, c]", "")]
+    [DataRow("a = b ? C : D;", "")]
+    [DataRow("/// <summary>A <see cref=\"Foo.Bar\"/> < b</summary>", "C:///  A:<summary> C:A  A:<see cref=\" T:Foo.Bar A:\"/> C: < b A:</summary>")]
+    [DataRow("//// <a>", "C://// <a>")]
     [DataRow("#if DEBUG // yes", "D:#if DEBUG // yes")]
     [DataRow("f('\"', '\\'', \"\", \"a\\\"b\")", "M:f S:'\"' S:'\\'' S:\"\" S:\"a\\\"b\"")]
     [DataRow("\"not closed; var", "S:\"not closed; var")]
@@ -97,5 +109,5 @@ public sealed class GalleryColorizerTests
         return result;
     }
 
-    private static char GetLetter(TextColorKind kind) => kind switch { TextColorKind.Name => 'M', TextColorKind.Sign => 'G', _ => kind.ToString()[0] };
+    private static char GetLetter(TextColorKind kind) => kind switch { TextColorKind.Name => 'M', TextColorKind.CommentTag => 'A', TextColorKind.Sign => 'G', _ => kind.ToString()[0] };
 }

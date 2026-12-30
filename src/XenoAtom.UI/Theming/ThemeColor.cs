@@ -186,6 +186,12 @@ public readonly partial struct ThemeColor : IEquatable<ThemeColor>
     /// <summary>Gets the role: the sixth curve of a chart.</summary>
     public static ThemeColor Chart6 => new(ColorRole.Chart6);
 
+    /// <summary>Gets the role: violet, the name of a type in code.</summary>
+    public static ThemeColor CodeType => new(ColorRole.CodeType);
+
+    /// <summary>Gets the role: teal, the name of a method or a property in code.</summary>
+    public static ThemeColor CodeName => new(ColorRole.CodeName);
+
     internal ColorRole Role { get; }
 
     internal Color Color => _color;

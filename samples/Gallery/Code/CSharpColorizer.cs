@@ -8,6 +8,8 @@ namespace Gallery.Code;
 
 /// <summary>Finds the colors of C#. It knows how words, texts, numbers and comments are written, and nothing about what they mean.</summary>
 /// <remarks>
+/// Much can still be said about a name from what is around it: two names with a space between are a type and what has it, a name before a <c>(</c> is a method, and one after <c>new</c> or in
+/// <c>&lt;&gt;</c> is a type. What stays open, such as <c>A</c> in <c>A.B</c>, has no color.
 /// The state for the next line says in what it begins: a comment, or a text of several lines with the number of its quotes and dollars. Within the braces of such a text there is code again.
 /// </remarks>
 public sealed class CSharpColorizer : ITextColorizer
@@ -47,6 +49,14 @@ public sealed class CSharpColorizer : ITextColorizer
         private readonly ReadOnlySpan<char> _line = line;
         private int _place;
 
+        // Up to here, all names are types, because they are between < and >.
+        private int _typesEnd;
+
+        // Whether the line declares a type or says what one can do, and whether the types after the colon follow.
+        private bool _isHead;
+        private bool _isBase;
+        private int _parentheses;
+
         public State ReadLine(State state)
         {
             if (state.Kind == Kind.Comment)
@@ -66,7 +76,70 @@ public sealed class CSharpColorizer : ITextColorizer
                 return default;
             }
 
+            if (start >= 0 && _line[start..] is ['[', var first, ..] && IsLetter(first))
+            {
+                ReadAttribute(start + 1);
+            }
+
             return ReadCode(0, out _);
+        }
+
+        /// <summary>Reads the start of an attribute, such as <c>[assembly: Name</c>. A list of values can begin a line too, but not with a name alone.</summary>
+        private void ReadAttribute(int start)
+        {
+            var end = SkipWord(start);
+            if (end < _line.Length && _line[end] == ':')
+            {
+                colors.Add(start, end - start, TextColorKind.Keyword);
+                start = end + 1;
+                start += _line[start..].StartsWith(" ") ? 1 : 0;
+                end = SkipWord(start);
+            }
+
+            if (end > start && end < _line.Length && _line[end] is ']' or '(' or ',')
+            {
+                colors.Add(start, end - start, TextColorKind.Type);
+                _place = end;
+            }
+            else
+            {
+                _place = start;
+            }
+        }
+
+        /// <summary>Reads a comment with tags, from the three slashes to the end of the line.</summary>
+        private void ReadDocument()
+        {
+            while (_place < _line.Length)
+            {
+                var start = _place;
+                var length = _line[start..].IndexOf('<');
+                var isTag = length == 0 && start + 1 < _line.Length && (_line[start + 1] == '/' || IsLetter(_line[start + 1]));
+                if (!isTag)
+                {
+                    length = _line[(start + 1)..].IndexOf('<');
+                    _place = length < 0 ? _line.Length : start + 1 + length;
+                    colors.Add(start, _place - start, TextColorKind.Comment);
+                    continue;
+                }
+
+                length = _line[start..].IndexOf('>');
+                var end = length < 0 ? _line.Length : start + length + 1;
+                const string Reference = "cref=\"";
+                if (_line[start..end].IndexOf(Reference) is > 0 and var index)
+                {
+                    // What it is about is a name of the code.
+                    var name = start + index + Reference.Length;
+                    var last = _line[name..end].IndexOf('"');
+                    last = last < 0 ? end : name + last;
+                    colors.Add(start, name - start, TextColorKind.CommentTag);
+                    colors.Add(name, last - name, TextColorKind.Type);
+                    start = last;
+                }
+
+                colors.Add(start, end - start, TextColorKind.CommentTag);
+                _place = end;
+            }
         }
 
         private State ReadRestOfText(State state)
@@ -99,7 +172,11 @@ public sealed class CSharpColorizer : ITextColorizer
             {
                 var (start, c) = (_place, _line[_place]);
                 var next = _place + 1 < _line.Length ? _line[_place + 1] : '\0';
-                if (c == '/' && next == '/')
+                if (c == '/' && next == '/' && _line[start..].StartsWith("///") && !_line[start..].StartsWith("////"))
+                {
+                    ReadDocument();
+                }
+                else if (c == '/' && next == '/')
                 {
                     _place = _line.Length;
                     colors.Add(start, _place - start, TextColorKind.Comment);
@@ -134,6 +211,8 @@ public sealed class CSharpColorizer : ITextColorizer
                 else
                 {
                     _place++;
+                    _parentheses += c switch { '(' => 1, ')' => -1, _ => 0 };
+                    _isBase = c is not ('{' or ';' or '=') && (_isBase || (_isHead && c == ':' && _parentheses == 0));
                     if (isInText && c == '{')
                     {
                         left++;
@@ -162,23 +241,89 @@ public sealed class CSharpColorizer : ITextColorizer
         /// <returns>Whether the next word is the name of a type.</returns>
         private bool ReadWord(bool isType)
         {
-            var start = _place++;
-            while (_place < _line.Length && (IsLetter(_line[_place]) || char.IsDigit(_line[_place])))
-            {
-                _place++;
-            }
-
+            var start = _place;
+            _place = SkipWord(start + 1);
             var word = _line[start.._place];
             var isMember = start > 0 && _line[start - 1] == '.' && (start == 1 || _line[start - 2] != '.');
             if (!isMember && IsKeyword(word))
             {
                 colors.Add(start, word.Length, TextColorKind.Keyword);
+                _isHead |= word is "class" or "struct" or "record" or "interface" or "enum" or "where";
                 return word is "class" or "struct" or "record" or "interface" or "enum" or "new" or "is" or "as";
             }
 
-            var kind = isType ? TextColorKind.Type : _place < _line.Length && _line[_place] == '(' ? TextColorKind.Name : TextColorKind.Plain;
-            colors.Add(start, word.Length, kind);
+            var arguments = char.IsUpper(word[0]) ? SkipTypeArguments(_place) : _place;
+            var next = arguments < _line.Length ? _line[arguments] : '\0';
+            isType |= start < _typesEnd || (char.IsUpper(word[0]) && ((_isBase && _parentheses == 0) || (next != '(' && (arguments > _place || IsBeforeName(arguments)))));
+            _typesEnd = Math.Max(_typesEnd, arguments);
+            colors.Add(start, word.Length, isType ? TextColorKind.Type : next == '(' ? TextColorKind.Name : TextColorKind.Plain);
             return false;
+        }
+
+        private readonly int SkipWord(int place)
+        {
+            while (place < _line.Length && (IsLetter(_line[place]) || char.IsDigit(_line[place])))
+            {
+                place++;
+            }
+
+            return place;
+        }
+
+        /// <summary>Gets the place after <c>&lt;A, B&lt;C&gt;&gt;</c>, or the same place when there is something else, such as a comparison.</summary>
+        private readonly int SkipTypeArguments(int place)
+        {
+            if (place == _line.Length || _line[place] != '<')
+            {
+                return place;
+            }
+
+            var open = 0;
+            for (var i = place; i < _line.Length; i++)
+            {
+                var c = _line[i];
+                open += c switch { '<' => 1, '>' => -1, _ => 0 };
+                if (open == 0)
+                {
+                    return i + 1;
+                }
+
+                if (!(IsLetter(c) || char.IsDigit(c) || c is '<' or '>' or ',' or ' ' or '.' or '?' or '[' or ']' or '(' or ')'))
+                {
+                    break;
+                }
+            }
+
+            return place;
+        }
+
+        /// <summary>Gets whether a name follows after a space. Then what is before it is its type.</summary>
+        private readonly bool IsBeforeName(int place)
+        {
+            while (place < _line.Length && _line[place] is '?' or '[' or ']' or ',')
+            {
+                // In "a, b" the comma ends the first name.
+                if (_line[place] == ',' && _line[place - 1] is not ('[' or ','))
+                {
+                    return false;
+                }
+
+                place++;
+            }
+
+            var start = place;
+            while (place < _line.Length && _line[place] == ' ')
+            {
+                place++;
+            }
+
+            if (place == start || place == _line.Length || !(IsLetter(_line[place]) || _line[place] == '@'))
+            {
+                return false;
+            }
+
+            var next = _line[place..SkipWord(place + 1)];
+            return !IsKeyword(next) || next is "this" or "operator";
         }
 
         private void ReadNumber()
