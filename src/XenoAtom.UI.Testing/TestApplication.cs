@@ -41,13 +41,14 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private readonly int _threadId = Environment.CurrentManagedThreadId;
     private readonly TestClock _clock = new();
     private readonly TestPlatform _platform;
-    private readonly ApplicationRunner _runner;
+    private readonly TestThreads _threads;
+    private readonly ITestRunner _runner;
     private readonly SynchronizationContext? _context;
     private readonly Action _turn;
     private bool _isDisposed;
 
     // What the application has allocated. The code of a test can run in the one of the application and the other way around, and each byte counts once.
-    private long _allocated;
+    private ThreadAllocations _allocated;
     private int _countDepth;
     private bool _isCounting;
 
@@ -77,10 +78,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         ArgumentNullException.ThrowIfNull(options);
         _platform = new TestPlatform(options, _clock);
         System = new TestSystem(this, _platform);
-        _clock.TimerIsDue = _platform.Wake;
         var outer = SynchronizationContext.Current;
         Window? window = null;
-        _runner = new ApplicationRunner(_platform, new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle }, () => window = create());
+        var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle };
+        Func<Window> createWindow = () => window = create();
+        _threads = options.Threads;
+        _runner = _threads == TestThreads.Two ? new TwoThreadRunner(_platform, info, createWindow) : new OneThreadRunner(_platform, info, createWindow);
+        _clock.TimerIsDue = _runner.Wake;
         _turn = _runner.Turn;
         Window = window!;
         try
@@ -177,7 +181,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
                 _clock.RunDueTimers();
                 RunAsApplication(_turn);
             }
-            while (_runner.IsRunning && (_platform.HasWork || _runner.HasWork || _clock.HasDueTimer));
+            while (_runner.IsRunning && (_runner.HasWork || _clock.HasDueTimer));
         }
         finally
         {
@@ -288,7 +292,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
                 throw new TestFailedException(string.Create(CultureInfo.InvariantCulture, $"This was not true after {timeout.TotalSeconds} seconds: {text}\n{tree}"));
             }
 
-            _platform.WaitForWake(rest);
+            _runner.WaitForWork(rest);
         }
     }
 
@@ -396,30 +400,19 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The action uses one of a screen reader.</exception>
-    public long Allocations(Action action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-        Turn();
-        _isCounting = true;
-        try
-        {
-            // Pictures use their memory again in turn, so it takes some runs until each one is large enough. Then nothing may come for several runs.
-            var quietRuns = 0;
-            for (var i = 0; i < 64 && quietRuns < 4; i++)
-            {
-                _allocated = 0;
-                action();
-                Turn();
-                quietRuns = _allocated == 0 && i >= 4 ? quietRuns + 1 : 0;
-            }
+    public long Allocations(Action action) => CountAllocations(action).Total;
 
-            return _allocated;
-        }
-        finally
-        {
-            _isCounting = false;
-        }
-    }
+    /// <summary>Counts the bytes as <see cref="Allocations"/> does, and says which thread has allocated them.</summary>
+    /// <param name="action">What the user does.</param>
+    /// <returns>The bytes of each thread.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The application does not run with <see cref="TestThreads.Two"/>, or the action uses one of a screen reader.
+    /// </exception>
+    public ThreadAllocations AllocationsByThread(Action action)
+        => _threads == TestThreads.Two
+            ? CountAllocations(action)
+            : throw new InvalidOperationException($"This application has one thread. Set {nameof(TestOptions)}.{nameof(TestOptions.Threads)} to {nameof(TestThreads)}.{nameof(TestThreads.Two)}.");
 
     /// <summary>Counts what the application does for an action, in all windows that are open after it.</summary>
     /// <param name="action">What the user does. It runs once.</param>
@@ -583,31 +576,35 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     void ITestDriver.Resize(NodeRef window, SizeF64 size)
     {
-        FindPlatformWindow(window).Resize(size);
+        var platformWindow = FindPlatformWindow(window);
+        _platform.Do(() => platformWindow.Resize(size));
         Turn();
     }
 
     void ITestDriver.SetScale(NodeRef window, double scale)
     {
-        FindPlatformWindow(window).SetScale(scale);
+        var platformWindow = FindPlatformWindow(window);
+        _platform.Do(() => platformWindow.SetScale(scale));
         Turn();
     }
 
     void ITestDriver.ChangeState(NodeRef window, WindowState state)
     {
-        FindPlatformWindow(window).ChangeState(state);
+        var platformWindow = FindPlatformWindow(window);
+        _platform.Do(() => platformWindow.ChangeState(state));
         Turn();
     }
 
     void ITestDriver.Activate(NodeRef window)
     {
-        FindPlatformWindow(window).Activate();
+        _platform.Do(FindPlatformWindow(window).Activate);
         Turn();
     }
 
     void ITestDriver.RequestClose(NodeRef window)
     {
-        FindPlatformWindow(window).Sink.CloseRequested(CloseReason.User);
+        var sink = FindPlatformWindow(window).Sink;
+        _platform.Do(() => sink.CloseRequested(CloseReason.User));
         Turn();
     }
 
@@ -639,19 +636,48 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
     }
 
-    private long BeginCount()
+    private ThreadAllocations CountAllocations(Action action)
     {
-        _countDepth++;
-        return GC.GetAllocatedBytesForCurrentThread();
+        ArgumentNullException.ThrowIfNull(action);
+        Turn();
+        _isCounting = true;
+        try
+        {
+            // Pictures use their memory again in turn, so it takes some runs until each one is large enough. Then nothing may come for several runs.
+            var quietRuns = 0;
+            for (var i = 0; i < 64 && quietRuns < 4; i++)
+            {
+                _allocated = default;
+                action();
+                Turn();
+                quietRuns = _allocated == default && i >= 4 ? quietRuns + 1 : 0;
+            }
+
+            return _allocated;
+        }
+        finally
+        {
+            _isCounting = false;
+        }
     }
 
-    private void EndCount(long before)
+    private ThreadAllocations BeginCount()
+    {
+        _countDepth++;
+        return GetAllocated();
+    }
+
+    private void EndCount(ThreadAllocations before)
     {
         if (--_countDepth == 0)
         {
-            _allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+            var now = GetAllocated();
+            _allocated = new ThreadAllocations(_allocated.UIThread + now.UIThread - before.UIThread, _allocated.WindowThread + now.WindowThread - before.WindowThread);
         }
     }
+
+    /// <summary>The window thread tells its bytes each time it rests, and it does at the start and at the end of a turn.</summary>
+    private ThreadAllocations GetAllocated() => new(GC.GetAllocatedBytesForCurrentThread(), _runner.AllocatedByWindowThread);
 
     private TimeSpan? GetNextDeadline()
     {

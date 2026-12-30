@@ -10,6 +10,8 @@ namespace XenoAtom.UI.Testing;
 /// <summary>How a <see cref="TestApplication"/> runs.</summary>
 public sealed record TestOptions
 {
+    private static readonly TestThreads s_defaultThreads = AppContext.TryGetSwitch("XenoAtom.UI.Testing.TwoThreads", out var isOn) && isOn ? TestThreads.Two : TestThreads.One;
+
     /// <summary>Gets the pixels of the display in one unit. By default 1.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a positive number.</exception>
     public double Scale
@@ -24,6 +26,12 @@ public sealed record TestOptions
 
     /// <summary>Gets what the window system can do. By default all that <c>XenoAtom.UI.Testing</c> knows.</summary>
     public PlatformFeatures Features { get; init; } = TestPlatform.AllFeatures;
+
+    /// <summary>
+    /// Gets on which threads the application runs. By default <see cref="TestThreads.One"/>, or <see cref="TestThreads.Two"/> in a project that sets
+    /// <c>XenoAtom.UI.Testing.TwoThreads</c> to <c>true</c> with a <c>RuntimeHostConfigurationOption</c>.
+    /// </summary>
+    public TestThreads Threads { get; init; } = s_defaultThreads;
 
     /// <summary>
     /// Gets whether a component that fails shows this in its place, as for a user. By default <see langword="false"/>: the exception comes out of the

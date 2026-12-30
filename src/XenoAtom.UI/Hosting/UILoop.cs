@@ -256,6 +256,13 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         _signal.Dispose();
     }
 
+    /// <summary>Makes <see cref="WaitForSignal"/> return, the next one when none runs. Any thread can call it.</summary>
+    public void SignalWork() => _signal.Set();
+
+    /// <summary>Sleeps until something is posted, for a loop that is not <see cref="RunThread"/>.</summary>
+    /// <returns>Whether something was, also when that was before this call.</returns>
+    public bool WaitForSignal(TimeSpan timeout) => _signal.WaitOne(timeout);
+
     protected override void Wake()
     {
         if (_windows.SingleThreadLoop is null)
