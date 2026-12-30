@@ -40,6 +40,10 @@ internal sealed partial class WindowsBackground : WindowBackground
         }
     }
 
+    // So the next size and its picture have a whole refresh to come to the screen together, and no more sizes are drawn than the screen can show. Each one
+    // needs new images of the driver. Flutter does the same.
+    public override void WaitForScreen() => DwmFlush();
+
     public override void Dispose()
     {
         if (!_isDisposed)
@@ -61,6 +65,9 @@ internal sealed partial class WindowsBackground : WindowBackground
 
         return WindowsFrame.CallWindowProcW(_next, window, message, wide, @long);
     }
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmFlush();
 
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateSolidBrush(uint color);

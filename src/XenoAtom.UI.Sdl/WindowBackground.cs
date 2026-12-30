@@ -30,6 +30,11 @@ internal abstract class WindowBackground : IDisposable
     {
     }
 
+    /// <summary>Waits until the screen has the picture that the window has got for a new size. The user pulls an edge, and the next size comes after that.</summary>
+    public virtual void WaitForScreen()
+    {
+    }
+
     public virtual void Dispose()
     {
     }

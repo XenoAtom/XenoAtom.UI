@@ -56,6 +56,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
     private WindowBackground? _background;
     private Color? _backgroundColor;
 
+    // The size for which the last picture was made.
+    private Size32 _pictureSize;
+
     // When somebody has asked for a frame that has not come yet.
     private TimeSpan? _frameRequest;
 
@@ -372,6 +375,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (_surface.FrameCount != presented)
         {
             _background?.OnPresented();
+            _pictureSize = frame.Metrics.Pixels;
             var now = Now;
             _pace.OnPresented(now, _surface.LastWait);
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now);
@@ -449,6 +453,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
         finally
         {
             _surface.IsUrgent = false;
+        }
+
+        // Not for an application that is slower than the edge.
+        if (isNewSize && _pictureSize == _metrics.Pixels)
+        {
+            _background?.WaitForScreen();
         }
     }
 

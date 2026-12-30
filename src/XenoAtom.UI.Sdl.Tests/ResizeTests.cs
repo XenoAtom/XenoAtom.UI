@@ -34,6 +34,23 @@ public sealed class ResizeTests
         }
     }
 
+    /// <summary>The next size comes after the screen has the picture of this one. A size for which the application has no picture yet is not worth it.</summary>
+    [TestMethod]
+    [Timeout(30_000)]
+    public void EachPictureOfANewSize_IsWaitedFor()
+    {
+        using var model = new ResizeModel(drawsInEvents: true);
+        var waits = model.CountWaits();
+        for (var i = 1; i <= 5; i++)
+        {
+            model.Resize(200 + i);
+        }
+
+        model.TellTimer();
+        Assert.AreEqual(5, waits.Count);
+        Assert.IsTrue(waits.TrueForAll(static wait => wait.Window == wait.Picture));
+    }
+
     /// <summary>With X11 the sizes wait in the queue of SDL, and only the last one is worth a frame.</summary>
     [TestMethod]
     [Timeout(30_000)]
@@ -119,6 +136,16 @@ public sealed class ResizeTests
 
         private TimeSpan Now => ApplicationInfo.GetTime(_time);
 
+        public void Resize(int width) => Assert.IsTrue(SDL.SetWindowSize(_platform.Window.NativeWindow, width, 100));
+
+        /// <summary>Gets a list with the width of the window and the one of its picture, for each time that the platform waits for the screen.</summary>
+        public List<(int Window, int Picture)> CountWaits()
+        {
+            var background = new Screen(this);
+            _platform.Window.Background = background;
+            return background.Waits;
+        }
+
         public void TellTimer()
         {
             _time.Advance(s_timer);
@@ -174,6 +201,17 @@ public sealed class ResizeTests
             var e = default(SDL.Event);
             (e.Window.Type, e.Window.WindowID, e.Window.Data1) = (SDL.EventType.WindowExposed, _platform.Window.Id, 1);
             PlayedPlatform.Push(e);
+        }
+
+        private sealed class Screen(ResizeModel model) : WindowBackground
+        {
+            public List<(int Window, int Picture)> Waits { get; } = [];
+
+            public override void SetColor(ColorRgba8 color)
+            {
+            }
+
+            public override void WaitForScreen() => Waits.Add((model._platform.Window.Metrics!.Value.Pixels.Width, model.ShownWidth));
         }
 
         private sealed class Slow(ResizeModel model) : Visual
