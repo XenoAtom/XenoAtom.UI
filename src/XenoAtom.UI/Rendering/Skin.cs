@@ -200,6 +200,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SelectItem> GetSelectItem(SelectItem item) => TimbreSelectItem.Default;
 
+    /// <summary>Gets what draws a row in the list of a <see cref="ComboBox"/> or a <see cref="ComboBox{T}"/>. The field itself is a <see cref="TextField"/>.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row) => TimbreComboRow.Default;
+
     /// <summary>Gets what draws a slider.</summary>
     /// <param name="slider">The slider.</param>
     /// <returns>The renderer.</returns>

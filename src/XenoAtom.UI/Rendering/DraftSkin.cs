@@ -85,6 +85,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ComboRow> GetComboRow(ComboRow row) => DraftComboRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<MenuBar> GetMenuBar(MenuBar bar) => DraftMenuBar.Default;
 
     /// <inheritdoc/>

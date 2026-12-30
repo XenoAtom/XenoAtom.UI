@@ -109,6 +109,23 @@ var files = new Select<string>(file) { Choices = names, Placeholder = "No file" 
 - **Event:** `Chosen` comes after the list has closed, when somebody has chosen another value.
 - **Room:** it is as wide as its widest text, so it keeps its width. In less room, the text is cut.
 
+With hundreds of choices, it is faster to write a part of the one that you want. A `ComboBox<T>` is a field with a list below it:
+
+```csharp
+var country = new State<Country>(countries[0]);
+
+var countryBox = new ComboBox<Country>(country, static c => c.Name) { Choices = countries, Name = "Country" };
+var hostBox = new ComboBox(host, "studio.local", "stage.local") { Name = "Host" };
+```
+
+- **Only what is in the list, or any text:** with `ComboBox<T>` the value is one of the choices. With `ComboBox`, which is a `TextBox`, the list only helps.
+- **What fits:** first the choices that begin with the text, then those with a word that does, then those that have it somewhere. Capitals and accents make no difference.
+- **The value of a `ComboBox<T>`** changes when somebody has chosen, and not with each letter. The best row is the current one while somebody writes, and Enter, Tab or a press takes it. A text that fits nothing is an error. Who leaves with a text that is no choice, or presses Escape, has the value back.
+- **The text of a `ComboBox`** changes with each letter, as in a `TextBox`. No row is the current one until Up or Down goes there, so Enter means the text as it is.
+- **Keys:** a letter, Up, Down or the arrow opens the list. The keyboard stays in the field, so Left and Right go through the text. Alt with Down opens the list, and closes it again.
+- **Pointer:** a press beside the list closes it, and also does what it does there.
+- **Event:** `Chosen` comes after the list has closed.
+
 ## A number in a range
 
 ```csharp

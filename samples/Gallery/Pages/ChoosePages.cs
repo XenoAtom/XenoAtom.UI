@@ -118,6 +118,28 @@ internal static class ChoosePages
             Keys = [("Enter, Space, Up, Down", "Open the list"), ("Arrows, Page Up, Page Down, Home, End", "Go to a row"), ("Letters", "Go to the next row that begins with them"), ("Enter, Space", "Choose"), ("Esc", "Closes the list")],
             Doc = Doc,
         },
+        new("Combo box", Group, Icons.Search, "One of very many, found by writing a part of it. Or any text, with a list of those that are often meant.")
+        {
+            Stage = static () =>
+            {
+                var control = new ComboBox<string>("New York", "Aachen", "Bergen", "Genève", "Kyoto", "New Delhi", "New York", "Old New Town", "Oslo", "York", "Zürich") { Name = "City", Placeholder = "Choose a city", Width = 220 };
+                return new Stage(
+                    control,
+                    Knob.Value("Value", () => control.Value),
+                    Knob.Index("ChosenIndex", () => control.ChosenIndex),
+                    Knob.Value("IsOpen", () => control.IsOpen),
+                    Knob.Switch("IsReadOnly", control.Bind.IsReadOnly),
+                    Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Any text", "The list only helps. Enter takes the text as it is, until somebody goes to a row.", static () => new ComboBox("", "studio.local", "stage.local", "render.local") { Name = "Host", Placeholder = "Any host", Width = 220 }),
+                new("Many", "Write \"12\": first those that begin with it, then those that have it somewhere.", static () => new ComboBox<int>(120, static tempo => $"{tempo} bpm") { Name = "Tempo", Choices = [.. Enumerable.Range(40, 201)], Width = 160 }),
+            ],
+            Sample = ("ComboBoxSample.cs", ComboBoxSample.Create),
+            Keys = [("Letters", "Open the list with what fits"), ("Up, Down", "Open the list, and go to a row"), ("Page Up, Page Down", "Go further"), ("Enter, Tab", "Take the row"), ("Esc", "Closes the list, and brings the value back")],
+            Doc = Doc,
+        },
         new("Slider", Group, Icons.Faders, "A number that is set by its place, when the hand and the ear or the eye find it, and not its digits.")
         {
             Stage = static () =>

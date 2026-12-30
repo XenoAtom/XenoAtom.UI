@@ -124,8 +124,15 @@ public sealed class ExploreControlsTests
             new Collapsible("Parts", new TextBox { Name = "In the first part" }),
             new If(() => count.Value % 3 != 1, () => new Collapsible("Checks", () => new CheckBox("In the second part").IsOn(isOn)).Summary(() => $"{count.Value} of them")),
             new Collapsible("Around", new Accordion(new Collapsible("Inside", new TextBlock("Nothing")))).IsExpanded(isOpen)).AllowsSeveral(() => count.Value % 2 == 1);
-        var split = new SplitButton("Split", new Menu(new MenuItem("Other", () => count.Value++), new MenuItem("Off", static () => { }) { IsEnabled = false }))
+        var split = new SplitButton("Split", new Menu(new MenuItem("Other", () => count.Value++), new MenuItem(new Command("Off", static () => { }) { CanExecute = static () => false })))
             .Kind(() => (ButtonKind)(count.Value % 4)).Click(() => log.Text = "Split");
+        var words = new BindableList<string>(["One", "Only", "On", "None"]);
+        var any = new State<string>("");
+        var combos = new WrapStack(
+            new ComboBox(any) { Name = "Any text", Choices = words, IsClearable = true }.IsReadOnly(() => count.Value % 5 == 4),
+            new ComboBox<string>("One") { Name = "One of the words", Choices = words }.OnChosen(_ => count.Value++),
+            new Button("Another word").Click(() => words.Insert(0, $"One {count.Value++}")),
+            new Button("Fewer words").IsEnabled(() => words.Count > 0).Click(() => words.RemoveAt(count.Value % words.Count))) { Spacing = 6 };
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -152,6 +159,7 @@ public sealed class ExploreControlsTests
                 new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
                 accordion.Width(() => 60 + (count.Value * 43 % 280)),
                 new WrapStack(split, checks, new Button("Check none").Click(picked.Clear)) { Spacing = 6 },
+                combos,
                 places.Width(() => 40 + (count.Value * 59 % 200)),
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),

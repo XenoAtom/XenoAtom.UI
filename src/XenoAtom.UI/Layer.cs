@@ -55,6 +55,9 @@ internal sealed partial class Layer : Visual
     /// </summary>
     public bool IsDismissedOutside { get; init; }
 
+    /// <summary>Gets whether it closes with a press outside of it and of its owner, or when the user works with another window, and the press still does what it does there.</summary>
+    public bool PassesPress { get; init; }
+
     /// <summary>Gets whether a press on its content is one for it, also when what was opened in it is above it: a menu closes its submenu itself.</summary>
     public bool KeepsInnerLayers { get; init; }
 
