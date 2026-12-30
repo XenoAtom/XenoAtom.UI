@@ -245,29 +245,23 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     }
 
     /// <summary>Gets the rows that a key such as Copy is about: all that are selected, and without one the current row.</summary>
-    /// <returns>The rows in their order, or <see langword="null"/> when there is none, or when the item of one of them is not here.</returns>
+    /// <returns>The rows in their order, or <see langword="null"/> when there is none, when a filter hides all that are selected, or when the item of one of them is not here.</returns>
     internal List<int>? GetRowsForKeys()
     {
         using var untracked = Run.Untracked();
         var current = CurrentIndex;
         if (SelectionMode != SelectionMode.None && !Selection.IsEmpty && !(GetKeyAt(current).IsHere && IsItemSelected(current)))
         {
-            // The user can take the current row out of the selection. Then nobody means it.
-            var hasMissing = false;
+            // The user can take the current row out of the selection. Then nobody means it, also when a filter hides all that is selected.
             for (var i = 0; i < _items.Count; i++)
             {
-                var kind = GetKind(i);
-                hasMissing |= kind == RowKind.Waiting;
-                if (kind == RowKind.Item && IsItemSelected(i))
+                if (GetKind(i) == RowKind.Item && IsItemSelected(i))
                 {
                     return GetDraggedRows(i);
                 }
             }
 
-            if (hasMissing)
-            {
-                return null;
-            }
+            return null;
         }
 
         return GetKeyAt(current).IsHere ? GetDraggedRows(current) : null;
