@@ -44,6 +44,20 @@ public sealed class ExploredFaultTests
         Assert.AreEqual(left, field.View.Bind.Shown.Peek().Left);
     }
 
+    /// <summary>The keyboard goes from a pane to a button that lies over it. The ring is in the area of the pane, and is seen.</summary>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void AButtonOverTheLastFocus_IsSeen(int seed) => TestApplication.Explore(static () => new Window("Test")
+    {
+        Width = 300,
+        Height = 200,
+        Content = new ZStack(
+            new ScrollViewer(new TextBlock(string.Join('\n', Enumerable.Range(0, 60)))) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch },
+            new Button("Copy") { HorizontalAlignment = HorizontalAlignment.End, VerticalAlignment = VerticalAlignment.Top, Margin = new InsetsF64(40) }),
+    }, seed, actions: 60, new TestOptions { SystemSettings = new() { HasReducedMotion = true } });
+
     [TestMethod]
     public void AScrollViewerWithoutAnyRoom_IsNoStopForTab()
     {
