@@ -110,6 +110,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>Gets which items the list shows. A run that reads it runs again when it is another one.</summary>
     private protected virtual ItemsQuery<T> Query => new(ItemFilter, ItemOrder, ItemGroup, GroupOrder, UIStrings.Of(this).Language, Refreshes);
 
+    /// <summary>Gets a number that is another one after each change of what the list shows.</summary>
+    private protected int ItemsVersion { get; private set; }
+
     /// <summary>Gets whether the items are loaded when somebody looks at them.</summary>
     private protected bool IsPaged => _source.IsPaged;
 
@@ -271,6 +274,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         {
             return;
         }
+
+        ItemsVersion++;
 
         // Keys and texts are code of the app, and what they read must not find the rows again.
         using var untracked = Run.Untracked();
@@ -761,7 +766,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         _rangeKey = _isRangeKnown ? GetKey(RangeStart) : default;
     }
 
-    private IEnumerable<TKey> GetKeys(int first, int last)
+    private protected IEnumerable<TKey> GetKeys(int first, int last)
     {
         for (var i = first; i <= last; i++)
         {

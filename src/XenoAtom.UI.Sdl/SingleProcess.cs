@@ -31,6 +31,12 @@ internal sealed class SingleProcess : IDisposable
     /// <summary>Gets how long the first process has time to answer. One that hangs does not hold up the user.</summary>
     public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// Gets how much longer the second process waits. The first one decides who opens the files, also when its patience ends: so the second one opens them itself only when it hears so, or when
+    /// the whole first process stands still.
+    /// </summary>
+    public TimeSpan Grace { get; init; } = TimeSpan.FromSeconds(2);
+
     /// <summary>Gets the text with which the desktop allows a window to come to the front.</summary>
     public string? Token { get; init; } = Environment.GetEnvironmentVariable("XDG_ACTIVATION_TOKEN") ?? Environment.GetEnvironmentVariable("DESKTOP_STARTUP_ID");
 
@@ -39,9 +45,9 @@ internal sealed class SingleProcess : IDisposable
 
     /// <summary>Becomes the first process, or gives the start to it.</summary>
     /// <param name="folder">A folder of this user for the application.</param>
-    /// <param name="open">Opens something, in the first process. The task ends when the application has it.</param>
+    /// <param name="open">Opens something, in the first process. The task ends when the application has it, or is canceled by the token, and then the application never gets it.</param>
     /// <returns>Whether another process has taken the start.</returns>
-    public bool GiveAway(string folder, Func<ActivationRequest, Task> open)
+    public bool GiveAway(string folder, Func<ActivationRequest, CancellationToken, Task> open)
     {
         // A user can have several sessions on Windows, and a window comes only in its own.
         var name = OperatingSystem.IsWindows() ? $"start-{GetSession()}" : "start";
@@ -55,14 +61,15 @@ internal sealed class SingleProcess : IDisposable
                 return false;
             }
 
-            if (TryGive(pipe))
+            if (TryGive(pipe) is { } isTaken)
             {
-                return true;
+                // The other one takes it, or has no time for it: a second process is better than none.
+                return isTaken;
             }
 
             if (Environment.TickCount64 - start > Patience.TotalMilliseconds)
             {
-                // The other one hangs, or nothing works here. A second process is better than none.
+                // The other one hangs, or nothing works here.
                 return false;
             }
 
@@ -102,7 +109,7 @@ internal sealed class SingleProcess : IDisposable
         }
     }
 
-    private void Listen(string pipe, Func<ActivationRequest, Task> open)
+    private void Listen(string pipe, Func<ActivationRequest, CancellationToken, Task> open)
     {
         NamedPipeServerStream server;
         try
@@ -122,7 +129,7 @@ internal sealed class SingleProcess : IDisposable
     private static NamedPipeServerStream CreateServer(string pipe)
         => new(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
-    private async Task ListenAsync(NamedPipeServerStream server, string pipe, Func<ActivationRequest, Task> open)
+    private async Task ListenAsync(NamedPipeServerStream server, string pipe, Func<ActivationRequest, CancellationToken, Task> open)
     {
         try
         {
@@ -143,18 +150,30 @@ internal sealed class SingleProcess : IDisposable
         }
     }
 
-    private async Task AnswerAsync(NamedPipeServerStream server, Func<ActivationRequest, Task> open)
+    private async Task AnswerAsync(NamedPipeServerStream server, Func<ActivationRequest, CancellationToken, Task> open)
     {
         // One that says nothing must not keep the others away.
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
-        time.CancelAfter(Patience);
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
+        time.CancelAfter(Patience + Grace);
+        patience.CancelAfter(Patience);
         try
         {
             await server.WriteAsync(BitConverter.GetBytes(Environment.ProcessId), time.Token).ConfigureAwait(false);
             if (await ReadAsync(server, time.Token).ConfigureAwait(false) is { } request)
             {
-                await open(request).WaitAsync(time.Token).ConfigureAwait(false);
-                await server.WriteAsync(new byte[] { 1 }, time.Token).ConfigureAwait(false);
+                var isTaken = true;
+                try
+                {
+                    await open(request, patience.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (patience.IsCancellationRequested)
+                {
+                    isTaken = false;
+                }
+
+                // Without an answer, because this process ends, the other one tries again.
+                await server.WriteAsync(new byte[] { isTaken ? (byte)1 : (byte)0 }, time.Token).ConfigureAwait(false);
             }
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException)
@@ -198,7 +217,9 @@ internal sealed class SingleProcess : IDisposable
         }
     }
 
-    private bool TryGive(string pipe)
+    /// <summary>Gives the start to the first process.</summary>
+    /// <returns>Whether it has taken it, or <see langword="null"/> when it says nothing.</returns>
+    private bool? TryGive(string pipe)
     {
         try
         {
@@ -208,13 +229,13 @@ internal sealed class SingleProcess : IDisposable
         }
         catch (Exception exception) when (exception is IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException or ArgumentException)
         {
-            return false;
+            return null;
         }
     }
 
     private async Task<bool> GiveAsync(NamedPipeClientStream client)
     {
-        using var time = new CancellationTokenSource(Patience);
+        using var time = new CancellationTokenSource(Patience + Grace);
         var answer = new byte[4];
         await client.ReadExactlyAsync(answer, time.Token).ConfigureAwait(false);
         if (OperatingSystem.IsWindows())

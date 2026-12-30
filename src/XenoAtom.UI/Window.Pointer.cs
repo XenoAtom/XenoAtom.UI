@@ -123,6 +123,7 @@ public partial class Window
                 return;
             }
 
+            ClosePassed(target);
             var focused = _focused;
             FocusFrom(target);
             HasPressMovedFocus = !ReferenceEquals(_focused, focused);

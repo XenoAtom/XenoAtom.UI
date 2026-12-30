@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "id": "combo-box",
+  "name": "ComboBox",
+  "category": "Edit",
+  "description": "One choice out of very many, found by writing a part of it. The list opens below the field with the first letter, and the keyboard stays in the field. First comes what begins with the text, then a word that does, then the rest. The best row is the current one, and Enter takes it. A text that fits nothing is an error. For any text there is the same field without a current row: there the list only helps. For a few choices, use Select.",
+  "states": [
+    "rest",
+    "open",
+    "focus",
+    "error",
+    "off"
+  ],
+  "variants": [
+    {
+      "id": "open",
+      "label": "Closed and open",
+      "root": {
+        "tag": "div",
+        "className": "pair",
+        "children": [
+          {
+            "tag": "div",
+            "className": "stack3",
+            "children": [
+              {
+                "tag": "div",
+                "className": "well",
+                "children": [
+                  {
+                    "tag": "input",
+                    "attributes": {
+                      "type": "text",
+                      "role": "combobox",
+                      "value": "New York",
+                      "aria-label": "City"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "icon i-down"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "well is-bad",
+                "children": [
+                  {
+                    "tag": "input",
+                    "attributes": {
+                      "type": "text",
+                      "role": "combobox",
+                      "value": "Atlantis",
+                      "aria-label": "City",
+                      "aria-invalid": "true"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "icon i-down"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "icon i-warning bad"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "well is-off",
+                "children": [
+                  {
+                    "tag": "input",
+                    "attributes": {
+                      "type": "text",
+                      "role": "combobox",
+                      "value": "New York",
+                      "disabled": "disabled",
+                      "aria-label": "City"
+                    }
+                  },
+                  {
+                    "tag": "span",
+                    "className": "icon i-down"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "div",
+            "className": "stack1",
+            "children": [
+              {
+                "tag": "div",
+                "className": "well is-focus",
+                "children": [
+                  {
+                    "tag": "span",
+                    "className": "typed",
+                    "text": "ne"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "caret"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "fill"
+                  },
+                  {
+                    "tag": "span",
+                    "className": "icon i-down"
+                  }
+                ]
+              },
+              {
+                "tag": "div",
+                "className": "float",
+                "children": [
+                  {
+                    "tag": "div",
+                    "className": "item is-on",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "blank"
+                      },
+                      {
+                        "tag": "span",
+                        "text": "New Delhi"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "option"
+                    }
+                  },
+                  {
+                    "tag": "div",
+                    "className": "item",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "icon i-check"
+                      },
+                      {
+                        "tag": "span",
+                        "text": "New York"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "option"
+                    }
+                  },
+                  {
+                    "tag": "div",
+                    "className": "item",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "blank"
+                      },
+                      {
+                        "tag": "span",
+                        "text": "Old New Town"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "option"
+                    }
+                  },
+                  {
+                    "tag": "div",
+                    "className": "item",
+                    "children": [
+                      {
+                        "tag": "span",
+                        "className": "blank"
+                      },
+                      {
+                        "tag": "span",
+                        "text": "Renew"
+                      }
+                    ],
+                    "attributes": {
+                      "role": "option"
+                    }
+                  }
+                ],
+                "attributes": {
+                  "role": "listbox",
+                  "aria-label": "City"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .icon{display:inline-block;flex:none;width:var(--ds-size-icon);height:var(--ds-size-icon);background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;} .well{display:flex;align-items:center;gap:7px;height:var(--ds-size-control);padding:0 var(--ds-space-sm);min-width:0;border-radius:var(--ds-radius-control);background:var(--ds-color-well);box-shadow:var(--ds-shadow-well);color:var(--ds-color-ink-faint);} .well .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);} .well input{appearance:none;flex:1;min-width:0;width:100%;height:100%;padding:0;border:0;outline:none;background:none;color:var(--ds-color-ink);font:var(--ds-typography-body);} .well input::placeholder{color:var(--ds-color-ink-faint);opacity:1;} .well:focus-within,.well.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:0;} .well.is-bad{outline:var(--ds-border-width-focus) solid var(--ds-color-fault);outline-offset:0;} .well.is-off{background:none;box-shadow:inset 0 0 0 1px var(--ds-color-line);color:var(--ds-color-ink-off);} .well.is-off input{color:var(--ds-color-ink-off);} .i-warning{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.8 14 13.2H2zM8 6.7v3.1M8 11.5h.01'/%3E%3C/svg%3E\");} .typed{color:var(--ds-color-ink);} .caret{width:1.5px;height:16px;margin-left:-6px;background:var(--ds-color-accent);animation:blink 1s steps(1) infinite;} .bad{color:var(--ds-color-fault-ink);} @keyframes blink{50%{opacity:0;}} @media (prefers-reduced-motion:reduce){.caret{animation:none;}} .float{padding:var(--ds-space-xs);min-width:0;border-radius:var(--ds-radius-plate);background:var(--ds-color-float);box-shadow:var(--ds-shadow-float);} .item{display:flex;align-items:center;gap:9px;min-height:var(--ds-size-menu-row);padding:0 var(--ds-space-sm);border-radius:var(--ds-radius-choice);color:var(--ds-color-ink);white-space:nowrap;} .item .icon{width:var(--ds-size-icon-small);height:var(--ds-size-icon-small);color:var(--ds-color-ink-soft);} .item.is-on{background:var(--ds-color-accent);color:var(--ds-color-on-accent);font-weight:600;} .item.is-on .icon,.item.is-on .keys{color:inherit;} .i-check{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2 6.6 11.3 12.5 4.8'/%3E%3C/svg%3E\");} .pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--ds-space-md);align-items:start;} .stack3{display:grid;gap:var(--ds-space-sm);} .blank{width:14px;} .i-down{--icon:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E\");} .stack1{display:grid;gap:var(--ds-space-xs);min-width:0;} .fill{flex:1;} .well .caret{margin-left:-6px;}"
+}

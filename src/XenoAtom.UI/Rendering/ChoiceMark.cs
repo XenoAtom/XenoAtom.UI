@@ -10,21 +10,24 @@ namespace XenoAtom.UI.Rendering;
 internal static class ChoiceMark
 {
     public static void DrawFace(Pressable control, DrawContext context, RectF64 place, double radius, bool isOn)
+        => DrawFace(context, place, radius, isOn, control.IsEffectivelyEnabled, control.IsHovered, control.IsPressed);
+
+    public static void DrawFace(DrawContext context, RectF64 place, double radius, bool isOn, bool isEnabled, bool isHovered, bool isPressed)
     {
-        if (!control.IsEffectivelyEnabled)
+        if (!isEnabled)
         {
             context.Outline(place, radius, 1, ThemeColor.Line);
         }
         else if (isOn)
         {
-            context.Fill(place, radius, control.IsPressed ? ThemeColor.AccentDown : control.IsHovered ? ThemeColor.AccentHover : ThemeColor.Accent);
+            context.Fill(place, radius, isPressed ? ThemeColor.AccentDown : isHovered ? ThemeColor.AccentHover : ThemeColor.Accent);
         }
         else
         {
             context.Fill(place, radius, ThemeColor.Well);
-            if (control.IsPressed || control.IsHovered)
+            if (isPressed || isHovered)
             {
-                context.Fill(place, radius, control.IsPressed ? ThemeColor.Choice : ThemeColor.Hover);
+                context.Fill(place, radius, isPressed ? ThemeColor.Choice : ThemeColor.Hover);
             }
 
             context.Outline(place, radius, 1, ThemeColor.LineStrong);

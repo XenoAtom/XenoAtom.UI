@@ -73,6 +73,24 @@ public class DraftSkin : Skin
     public override ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area) => DraftTextSelectionArea.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row) => DraftPropertyRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<PropertyReset> GetPropertyReset(PropertyReset reset) => DraftPropertyReset.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header) => DraftCollapsibleHeader.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitButton> GetSplitButton(SplitButton button) => DraftSplitButton.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<SplitButtonPart> GetSplitButtonPart(SplitButtonPart part) => DraftSplitButtonPart.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<CheckRow> GetCheckRow(CheckRow row) => DraftCheckRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => DraftTreeRow.Default;
 
     /// <inheritdoc/>
@@ -80,6 +98,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ComboRow> GetComboRow(ComboRow row) => DraftComboRow.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<MenuBar> GetMenuBar(MenuBar bar) => DraftMenuBar.Default;

@@ -33,6 +33,7 @@ internal static class VisitPropertiesWriter
         text.Append(type.CallsBase
             ? $"        base.{VisitedTypeModel.MethodName}(visitor);\n"
             : "        global::System.ArgumentNullException.ThrowIfNull(visitor);\n");
+        text.Append($"        visitor.VisitType(\"{type.Name}\");\n");
         foreach (var property in properties)
         {
             // The name of a property can be a keyword.

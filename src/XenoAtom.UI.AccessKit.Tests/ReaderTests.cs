@@ -455,6 +455,32 @@ public class ReaderTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFieldWithAList_IsAnEditableChoice(bool isForLinux)
+    {
+        var bridge = new ModelBridge { IsForLinux = isForLinux };
+        var combo = new ComboBox<string>("York", "Aachen", "New York", "York") { Name = "City" };
+        using var app = Create(bridge, () => new VStack(combo, new Select<string>("48 kHz", "48 kHz") { Name = "Sample rate" }));
+        app.Turn();
+        Assert.AreEqual(accesskit_role.ACCESSKIT_ROLE_COMBO_BOX, Find("Sample rate").Role);
+        Assert.AreEqual(accesskit_role.ACCESSKIT_ROLE_EDITABLE_COMBO_BOX, Find("City").Role);
+        Assert.AreEqual("York", GetText(), "Its text is in it, and not in a field of its own.");
+        combo.Focus();
+        combo.SelectAll();
+        app.Turn();
+        app.Type("ne");
+        Assert.AreEqual("ne", GetText());
+        combo.IsReadOnly = true;
+        app.Turn();
+        Assert.AreEqual(accesskit_role.ACCESSKIT_ROLE_EDITABLE_COMBO_BOX, Find("City").Role);
+
+        AccessNode Find(string name) => bridge.Window.Model.Nodes.Single(node => node.Label == name);
+
+        string GetText() => string.Concat(Find("City").Children.Select(child => bridge.Window.Model[child].Run?.Text));
+    }
+
+    [TestMethod]
     public void AToast_IsSaidAndALampIsNot()
     {
         var bridge = new ModelBridge();

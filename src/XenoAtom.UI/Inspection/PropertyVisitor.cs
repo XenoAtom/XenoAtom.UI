@@ -7,6 +7,12 @@ namespace XenoAtom.UI.Inspection;
 /// <summary>Looks at the properties of a visual, see <see cref="Visual.VisitProperties"/>.</summary>
 public abstract class PropertyVisitor
 {
+    /// <summary>Begins with the properties that a class declares itself. The base class comes first.</summary>
+    /// <param name="name">The name of the class, such as <c>TextBox</c>.</param>
+    public virtual void VisitType(string name)
+    {
+    }
+
     /// <summary>Looks at a property.</summary>
     /// <typeparam name="T">The type of the property.</typeparam>
     /// <param name="property">
