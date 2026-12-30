@@ -19,6 +19,7 @@
     <File Path="../samples/Directory.Build.targets" />
     <File Path="../samples/Directory.Packages.props" />
     <Project Path="../samples/Counter/Counter.csproj" />
+    <Project Path="../samples/Faults/Faults.csproj" />
     <Project Path="../samples/Looks/Looks.csproj" />
     <Project Path="../samples/Motion/Motion.csproj" />
     <Project Path="../samples/Windows/Windows.csproj" />

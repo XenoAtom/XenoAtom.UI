@@ -310,6 +310,7 @@ public sealed record DetailQuery(string Node, long Snapshot = 0, int Skip = 0);
 /// first page has them.
 /// </param>
 /// <param name="Commands">What can be done in the window now, one command in each line, in the first page of a window only.</param>
+/// <param name="IsCutOff">Whether a part of its text is not shown, because there is no room for it.</param>
 public sealed record DetailPage(
     long Snapshot,
     NodeInfo Node,
@@ -325,7 +326,8 @@ public sealed record DetailPage(
     string? Renderer = null,
     string? CoveredBy = null,
     IReadOnlyList<string>? Reads = null,
-    IReadOnlyList<string>? Commands = null);
+    IReadOnlyList<string>? Commands = null,
+    bool IsCutOff = false);
 
 /// <summary>A property.</summary>
 /// <param name="Name">Its name.</param>

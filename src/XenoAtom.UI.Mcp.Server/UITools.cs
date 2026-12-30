@@ -434,7 +434,17 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             text.Append("its layout reads\n  ").AppendJoin("\n  ", reads).Append('\n');
         }
 
-        text.Append("actions ").Append(page.Node.Actions.Length == 0 ? "none" : page.Node.Actions).Append('\n');
+        if (page.IsCutOff)
+        {
+            text.Append("its text is cut off: it does not fit into the size, or into the lines that it may have\n");
+        }
+
+        text.Append("actions ").Append(page.Node.Actions.Length == 0 ? "none" : page.Node.Actions).Append(page.DisabledBy is null ? "" : ", but not while it is turned off").Append('\n');
+        if (properties.Exists(static property => property.Origin is null && property.CanSet))
+        {
+            text.Append("properties. One without ← follows nothing: it stays as it is until code sets it\n");
+        }
+
         foreach (var property in properties)
         {
             text.Append("  ").Append(property.Name);
@@ -471,7 +481,15 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             entry,
             () => app.ActAsync(new ActRequest(node, action, value), cancellationToken),
             () => TestWriter.WriteAction(locator, Enum.Parse<SemanticActions>(action, ignoreCase: true), value)).ConfigureAwait(false);
-        return Write(result, "Done.", "It was not done: the node is disabled or hidden, or it refuses. ui_get tells which.");
+        return Write(result, "Done.", result.IsDone ? "" : $"It was not done: {await FindReasonAsync().ConfigureAwait(false)}");
+
+        async Task<string> FindReasonAsync()
+        {
+            var now = await app.ProbeAsync(new ProbeRequest(node), cancellationToken).ConfigureAwait(false);
+            return !now.IsShown ? "nobody can see the node, or it is gone."
+                : !now.IsEnabled ? "the node is disabled. ui_get tells what turns it off."
+                : "the node refuses, for example because it does not have this action or the value is wrong. ui_get tells its actions.";
+        }
     }
 
     private async Task<string> SetAsync(UIToolArguments arguments, CancellationToken cancellationToken)
