@@ -65,6 +65,11 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <summary>Makes what somebody writes with in a cell.</summary>
     internal virtual CellEditor<T> CreateEditor(T item) => throw new NotSupportedException();
 
+    /// <summary>Selects a part of the text when somebody begins to write. All of it is selected before.</summary>
+    internal virtual void SelectForEdit(T item, Visual editor)
+    {
+    }
+
     /// <summary>Turns what is in a cell on or off.</summary>
     internal virtual void Toggle(T item)
     {

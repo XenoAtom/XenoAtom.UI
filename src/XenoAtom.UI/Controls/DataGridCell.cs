@@ -77,6 +77,21 @@ public readonly ref struct DataGridCell
         _renderer?.DrawLamp(_cells, _context, place, state);
     }
 
+    /// <summary>Shows an icon.</summary>
+    /// <param name="icon">The icon.</param>
+    /// <param name="color">The color, or <see cref="ThemeColor.Inherited"/> for the one of a text. In a grid that is off all icons have the same.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="icon"/> is <see langword="null"/>.</exception>
+    public void Icon(IconData icon, ThemeColor color)
+    {
+        ArgumentNullException.ThrowIfNull(icon);
+        var size = _cells.Sizes.Icon;
+        var place = _cells.Take(size, size, DataGridCells.LampGap);
+        if (_renderer is not null)
+        {
+            _context.Icon(icon, place, _cells.IsEffectivelyEnabled ? color : ThemeColor.InkOff);
+        }
+    }
+
     /// <summary>Shows a check box.</summary>
     /// <param name="isOn">Whether it is on.</param>
     /// <param name="canChange">Whether the user can press it.</param>
