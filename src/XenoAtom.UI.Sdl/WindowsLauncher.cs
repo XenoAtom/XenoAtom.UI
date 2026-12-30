@@ -7,7 +7,7 @@ using System.Runtime.Versioning;
 
 namespace XenoAtom.UI.Sdl;
 
-/// <summary>Opens a link on Windows. SDL would do it on the window thread, where no window shows a frame until the other program has started.</summary>
+/// <summary>Opens a link on Windows, and shows a file in the Explorer. SDL would do it on the window thread, where no window shows a frame until the other program has started.</summary>
 internal static unsafe partial class WindowsLauncher
 {
     // The thread has no loop for messages and ends right after the call. Windows shows no error of its own, because the application tells the user.
@@ -17,14 +17,22 @@ internal static unsafe partial class WindowsLauncher
     /// <summary>Opens a link on a thread of its own, because some extensions of the shell need one with a single-threaded apartment.</summary>
     /// <returns>Whether Windows has found an application for it.</returns>
     [SupportedOSPlatform("windows")]
-    public static Task<bool> OpenAsync(string link)
+    public static Task<bool> OpenAsync(string link) => RunAsync(() => Open(link));
+
+    /// <summary>Shows a file in its folder.</summary>
+    /// <returns>Whether the Explorer shows it.</returns>
+    [SupportedOSPlatform("windows")]
+    public static Task<bool> ShowInFolderAsync(string path) => RunAsync(() => ShowInFolder(path));
+
+    [SupportedOSPlatform("windows")]
+    private static Task<bool> RunAsync(Func<bool> work)
     {
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             try
             {
-                answer.SetResult(Open(link));
+                answer.SetResult(work());
             }
             catch (Exception exception)
             {
@@ -48,6 +56,34 @@ internal static unsafe partial class WindowsLauncher
             return ShellExecuteExW(ref info) != 0;
         }
     }
+
+    private static bool ShowInFolder(string path)
+    {
+        var item = ILCreateFromPathW(path);
+        if (item == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            // Without a list of files, the path itself is what it selects in its folder.
+            return SHOpenFolderAndSelectItems(item, 0, 0, 0) >= 0;
+        }
+        finally
+        {
+            ILFree(item);
+        }
+    }
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint ILCreateFromPathW(string path);
+
+    [LibraryImport("shell32.dll")]
+    private static partial void ILFree(nint item);
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHOpenFolderAndSelectItems(nint folder, uint count, nint items, uint flags);
 
     [LibraryImport("shell32.dll")]
     private static partial int ShellExecuteExW(ref ExecuteInfo info);

@@ -614,8 +614,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         var size = stage.Control.Size;
         var wasSeen = !stage.IsBlank();
 
-        // Each of several choices goes to whole pixels for itself.
-        var parts = Math.Max(1, stage.GetChoices().Count);
+        // Each of several choices goes to whole pixels for itself, and so does an icon in it.
+        var choices = stage.GetChoices().Count;
+        var parts = choices > 1 ? choices + CountIcons(stage.Control) : 1;
         foreach (var scale in s_scales)
         {
             stage.App.SetScale(scale);
@@ -896,6 +897,17 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
     /// <summary>Gets the node of the control, which is the first one in its place.</summary>
     private static TestNode GetSubject(TestApplication app) => app.Find<Visual>(static visual => visual.Parent is { Id: HolderId });
+
+    private static int CountIcons(Visual visual)
+    {
+        var count = visual is Icon { IsEffectivelyVisible: true } ? 1 : 0;
+        foreach (var child in visual.Children)
+        {
+            count += CountIcons(child);
+        }
+
+        return count;
+    }
 
     private static bool IsNear(SizeF64 one, SizeF64 other, int parts = 1) => Math.Abs(one.Width - other.Width) <= 1.01 * parts && Math.Abs(one.Height - other.Height) <= 1.01 * parts;
 

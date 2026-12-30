@@ -39,6 +39,12 @@ internal static class AbovePages
             Keys = [("Esc", "Closes it, and the keyboard goes back")],
             Doc = "doc/popups.md",
         },
+        new("Command palette", Group, Icons.Search, "A field that finds each command of the app by a part of its name. The last ones that were used come first.")
+        {
+            Sample = ("CommandPaletteSample.cs", CommandPaletteSample.Create),
+            Keys = [("Up, Down", "Goes to the command above or below"), ("Page Up, Page Down", "Goes as far as the list is high"), ("Enter", "Runs the chosen command"), ("Esc", "Closes it, and the keyboard goes back")],
+            Doc = "doc/popups.md",
+        },
         new("Dialog", Group, Icons.Message, "A question that must be answered before the work goes on. Its keys have verbs, never Yes and No.")
         {
             Examples =

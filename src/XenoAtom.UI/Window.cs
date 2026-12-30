@@ -171,6 +171,11 @@ public sealed partial class Window : Visual
     {
         semantics.Role = Role.Window;
         semantics.Name = Title;
+        if (SystemDialog is not null)
+        {
+            // Nothing in the window tells it otherwise, and a tool would wonder why nobody answers.
+            semantics.Help = UIStrings.Of(this).SystemDialogIsOpen;
+        }
     }
 
     /// <inheritdoc/>
@@ -249,6 +254,7 @@ public sealed partial class Window : Visual
     /// <summary>Lets the visuals go. After this the window can be opened again.</summary>
     internal void Leave()
     {
+        Application?.Drags?.Cancel(this, isClosing: true);
         _groups?.Dispose();
         _requestRun?.Dispose();
         (_groups, _requestRun, _begun) = (null, null, null);

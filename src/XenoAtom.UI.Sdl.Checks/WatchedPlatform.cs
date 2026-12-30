@@ -49,7 +49,11 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public IPlatformLauncher Launcher => inner.Launcher;
 
+    public IPlatformTrash? Trash => inner.Trash;
+
     public IPlatformClipboard Clipboard => inner.Clipboard;
+
+    public IPlatformDialogs Dialogs => field ??= new WatchedDialogs(inner);
 
     public void Start(IPlatformSink sink)
     {
@@ -164,6 +168,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
         return 1;
     }
 
+    private sealed class WatchedDialogs(SdlPlatform inner) : IPlatformDialogs
+    {
+        public ValueTask<FileList> ShowAsync(FileDialogRequest request, CancellationToken cancellationToken)
+            => inner.Dialogs.ShowAsync(request with { Owner = (request.Owner as WatchedWindow)?.Inner }, cancellationToken);
+    }
+
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
     {
         private int _frames;
@@ -207,6 +217,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void Activate() => Inner.Activate();
 
+        public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
+        {
+            var found = Inner.FindWindow(position, out place);
+            return platform._windows.Values.FirstOrDefault(window => ReferenceEquals(window.Inner, found));
+        }
+
         public PresentResult Present(in WindowFrame frame)
         {
             var start = Stopwatch.GetTimestamp();
@@ -247,6 +263,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void SetMenu(ImmutableArray<SystemMenuItem> menus) => ((IPlatformWindow)Inner).SetMenu(menus);
 
+        public void SetProgress(WindowProgress progress)
+        {
+            Count(details: $"{progress.Kind} {progress.Value}");
+            ((IPlatformWindow)Inner).SetProgress(progress);
+        }
+
         public void MenuChosen(SystemMenuItem item) => sink.MenuChosen(item);
 
         public void SetResponding(bool isResponding) => ((IPlatformWindow)Inner).SetResponding(isResponding);
@@ -274,6 +296,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             Count(details: $"{input.Kind} {input.Position} {input.Button} {input.Key}");
             Inputs.Enqueue(input);
             sink.Input(input);
+        }
+
+        public void Drag(in InputEvent input, DropContent? content)
+        {
+            Count(details: $"{input.Kind} {input.Position} {content?.Files} {content?.Text}");
+            sink.Drag(input, content);
         }
 
         public void TextInput(in TextInputEvent input)

@@ -39,7 +39,7 @@ public sealed partial class ToolBar : Control
         FocusScope = FocusScope.Group;
         _more = new Button(new Icon(Icons.More)) { Kind = ButtonKind.Quiet, IsTool = true }.Name(() => UIStrings.Of(this).More);
         _more.Clicked += (_, _) => OpenMore();
-        AddChild(_row = new OverflowRow(_more) { Spacing = 2, GetImportance = GetImportance });
+        AddChild(_row = new OverflowRow(_more) { Spacing = 2, GetImportance = GetImportance, CanStandFor = item => _commands.ContainsKey(item) });
     }
 
     /// <summary>Initializes a new instance of the <see cref="ToolBar"/> class.</summary>
@@ -73,7 +73,7 @@ public sealed partial class ToolBar : Control
     public Visual ItemsPart => _row;
 
     /// <summary>Gets whether some commands have no room, and are in the menu at the end. A binding can read this.</summary>
-    public bool HasMore => _row.HasLeftOut;
+    public bool HasMore => _row.ShowsMore;
 
     /// <summary>Adds a command at the end. With an icon it shows only this.</summary>
     /// <param name="command">The command.</param>

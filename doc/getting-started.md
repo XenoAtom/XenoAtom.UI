@@ -273,3 +273,12 @@ dotnet run --project samples/Gallery -- --page Button --theme Aubade --density C
 ```sh
 dotnet run --project samples/Settings/Settings.Desktop
 ```
+
+## An app with live values
+
+[`samples/System`](../samples/System) shows what a computer does: its processes in a grid that is sorted while it changes, curves that move, menus, a palette of commands, a window for each process, and a log. It measures only while somebody can see it, and it asks before it ends something.
+
+```sh
+dotnet run --project samples/System/SystemApp.Desktop
+dotnet run --project samples/System/SystemApp.Desktop -- --practice   # a machine that is only played
+```

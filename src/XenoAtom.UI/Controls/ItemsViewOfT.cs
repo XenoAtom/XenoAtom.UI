@@ -160,6 +160,79 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>The selection says which keys are the same, so that the current row and the selected rows agree.</summary>
     private bool IsSameKey(TKey a, TKey? b) => Bind.Selection.Peek().Comparer.Equals(a, b);
 
+    /// <summary>Gets the part for drag and drop. The list has it from the first call on.</summary>
+    private protected RowDrag<T, TKey> Drags
+    {
+        get
+        {
+            if (RowDrag is not RowDrag<T, TKey> drags)
+            {
+                RowDrag = drags = new RowDrag<T, TKey>(this);
+            }
+
+            return drags;
+        }
+    }
+
+    /// <summary>Gets the list of the app when the rows are its items in their order, and otherwise <see langword="null"/>.</summary>
+    internal BindableList<T>? MovableItems => _view is null && _source is ListItems<T> source ? source.Items : null;
+
+    /// <summary>Takes the changes of the items, before somebody uses an index.</summary>
+    internal void UpdateNow() => Sync();
+
+    /// <summary>Gets the key of a row, when it has an item that is here.</summary>
+    internal (bool IsHere, TKey? Key) GetKeyAt(int index)
+        => (uint)index < (uint)_items.Count && GetKind(index) == RowKind.Item ? (true, GetKey(index)) : default;
+
+    /// <summary>Gets the text by which somebody finds the item of a row.</summary>
+    internal string? GetText(int index) => GetItemText(index);
+
+    /// <summary>Finds the row of an item that was at an index before, or -1.</summary>
+    internal int FindRow(int index, TKey key) => Has(index, key) ? index : IndexOf(key);
+
+    /// <summary>Finds the rows of items, in their order.</summary>
+    internal List<int> FindRows(TKey[] keys)
+    {
+        Sync();
+        var wanted = new HashSet<TKey>(keys, Bind.Selection.Peek().Comparer);
+        var rows = new List<int>(keys.Length);
+        for (var i = _items.FindLoaded(0); i < _items.Count && rows.Count < keys.Length; i = _items.FindLoaded(i + 1))
+        {
+            if (!_items.IsHeader(i) && wanted.Contains(GetKey(i)))
+            {
+                rows.Add(i);
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>Gets the rows that go with one: all that are selected when it is one of them, and otherwise only this one.</summary>
+    /// <returns>The rows in their order, or <see langword="null"/> when the item of one of them is not here, so that nobody knows all.</returns>
+    internal List<int>? GetDraggedRows(int index)
+    {
+        using var untracked = Run.Untracked();
+        if (SelectionMode == SelectionMode.None || !IsItemSelected(index) || !HasSeveralSelected)
+        {
+            return [index];
+        }
+
+        var selection = Bind.Selection.Peek();
+        var rows = new List<int>();
+        var hasMissing = false;
+        for (var i = 0; i < _items.Count && (selection.HasAll || rows.Count < selection.Keys.Count); i++)
+        {
+            var kind = GetKind(i);
+            hasMissing |= kind == RowKind.Waiting;
+            if (kind == RowKind.Item && IsItemSelected(i))
+            {
+                rows.Add(i);
+            }
+        }
+
+        return hasMissing && (selection.HasAll || rows.Count < selection.Keys.Count) ? null : rows;
+    }
+
     internal T GetItem(int index) => _items[index];
 
     internal TKey GetKey(int index) => GetKey(_items[index]);
@@ -509,6 +582,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private protected sealed override bool IsItemSelected(int index) => _items.IsLoaded(index) ? Selection.Contains(GetKey(index)) : Selection.HasAll;
 
     /// <inheritdoc/>
+    private protected sealed override bool HasSeveralSelected => Bind.Selection.Peek() is { } selection && (selection.HasAll || selection.Keys.Count > 1);
+
+    /// <inheritdoc/>
     private protected sealed override void SelectOnly(int index)
     {
         EndLater();
@@ -643,11 +719,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         if (next != version)
         {
             _isUsed = true;
-            Raise(SelectionChangedEvent);
+            OnSelected();
         }
 
         return next;
     }
+
+    /// <summary>Called when a person or a program has changed the selection.</summary>
+    private protected virtual void OnSelected() => Raise(SelectionChangedEvent);
 
     /// <inheritdoc/>
     private protected sealed override RoutedEventArgs? CreateActivation(int index) => HasListener(ActivatedEvent) && _items.IsLoaded(index) ? new ChosenEventArgs<T>(_items[index]) : null;

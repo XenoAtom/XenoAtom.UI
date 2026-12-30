@@ -20,6 +20,6 @@ internal static class MeterSample
             new Meter { Name = "Memory", Maximum = 32, Unit = "GiB", CautionFrom = 24, FaultFrom = 29 }.Value(() => memory.Value),
             new WrapStack(
                 new Button("Open a file").IsEnabled(() => memory.Value < 30).Click(() => memory.Value += 4.2),
-                new Button("Close all").Click(() => memory.Value = 3.1)) { Spacing = 8, LineSpacing = 8 }) { Spacing = 8, Width = 280 };
+                new Button("Close all").Click(() => memory.Value = 3.1)) { Spacing = 8, LineSpacing = 8 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 }

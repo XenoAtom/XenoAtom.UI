@@ -164,7 +164,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it. `Turn` runs the window thread while the system has a loop of its own |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake` and the services that answer later, such as `IPlatformLauncher`, and `IWindowSemantics`. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher` and `IPlatformTrash`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 
@@ -175,6 +175,10 @@ foreach (var name in PlatformTests.Names)
 }
 ```
 
+### Files that the user opens
+
+`IPlatformSink.Activated` tells the app what the user opens with it. The window system may call it from `Start` on, also before there is a window. A system that starts another process for each file can let this one end: `GivesStartAway` is called before `Start`, and with `true` `Application.Run` returns at once.
+
 ### What a window system can do
 
 `Features` says it before the first window, and an app reads it in `Application.Features`. Without `SeveralWindows`, a second `Application.Show` throws a `PlatformNotSupportedException`.
@@ -182,6 +186,14 @@ foreach (var name in PlatformTests.Names)
 A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor in the owner, and the platform answers with `WindowMetrics.PlaceInOwner`. `PopupPlacement.Find` calculates the place for a platform that does not know how. The edges in `Insets` are only for a shadow. A platform leaves them away when the popup cannot be transparent, and says so with `IsTransparent`. A color in a transparent frame is multiplied by its alpha after the encoding for sRGB, because window systems mix the encoded numbers.
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
+
+### Progress in the task bar
+
+`IPlatformWindow.SetProgress` gets how far the [long work](long-work.md) of a window is, for its button in the task bar. `WindowProgress.Kind` says that there is none, that nobody knows how far it is, or that it has failed. A platform without a task bar leaves the method out.
+
+### Dragging
+
+With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
 
 ### A menu bar of the system
 

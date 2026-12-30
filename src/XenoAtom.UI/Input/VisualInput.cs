@@ -32,6 +32,17 @@ internal sealed partial class VisualInput
         }
     }
 
+    /// <summary>Gets or sets what the visual has for dragging and dropping, or <see langword="null"/>.</summary>
+    public DragDrop.DragPart? Drag
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateListening();
+        }
+    }
+
     /// <summary>Gets whether somebody waits for the pointer over the visual, so that it is a target also when its class is none.</summary>
     /// <remarks>Who listens on the way down does not count: it wants to hear of what is in the visual, and must not hide what is behind it.</remarks>
     [Bindable]
@@ -120,6 +131,6 @@ internal sealed partial class VisualInput
             hasHandler |= entry.Event is RoutedEvent<PointerEventHandler> { Strategy: not RoutingStrategy.Tunnel } || ReferenceEquals(entry.Event, Visual.ContextRequestedEvent);
         }
 
-        (HasPointerHandler, IsListening) = (hasHandler, hasHandler || Tooltip is not null);
+        (HasPointerHandler, IsListening) = (hasHandler || Drag is not null, hasHandler || Drag is not null || Tooltip is not null);
     }
 }

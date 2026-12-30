@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Rendering;
 /// </summary>
 internal ref struct ScopeShape : IDisposable
 {
-    // What a glow reaches beyond the line. A tile has so much of its neighbors.
+    // What a glow reaches beyond the line. A tile has so much of its neighbors, but in a very narrow scope not a multiple of what is seen.
     private const double Reach = 12;
 
     // The time from a new value to the frame that has it.
@@ -26,9 +26,16 @@ internal ref struct ScopeShape : IDisposable
     private readonly TimeSpan _delay;
     private readonly TimeSpan _now;
     private readonly bool _isStill;
+    private readonly bool _isReduced;
+
+    // The time that is at the right side, with the delay.
+    private readonly TimeSpan _shown;
 
     // The width of a second.
     private readonly double _speed;
+
+    // The time that the glow reaches.
+    private readonly double _reach;
     private PooledBuffer<CurveCorner> _corners;
     private readonly int _count;
 
@@ -51,32 +58,38 @@ internal ref struct ScopeShape : IDisposable
         }
 
         // Without motion, the last value is at the right side, and all goes one step further with the next one.
-        var isReduced = control.Window!.Application!.TracksReducedMotion;
-        if (isReduced && !control.IsPaused)
-        {
-            _now = values[^1].Time;
-        }
-
-        _isStill = isReduced || control.IsPaused;
-        _delay = isReduced ? TimeSpan.Zero : HistoryCurve.GetDelay(history) + s_grace;
+        _isReduced = control.Window!.Application!.TracksReducedMotion;
+        _shown = _isReduced ? values[^1].Time : _now;
+        _isStill = _isReduced || control.IsPaused;
+        _delay = _isReduced ? TimeSpan.Zero : HistoryCurve.GetDelay(history) + s_grace;
         _speed = plot.Width / history.Span.TotalSeconds;
+        _reach = Math.Min(Reach / _speed, history.Span.TotalSeconds / 2);
 
         // It stays the same for a long time, so a part of the curve is at the same place in each picture. Too far away, a place would not be exact any more.
         var block = 8 * history.Span.Ticks;
         _origin = new TimeSpan(_now.Ticks / block * block);
         _corners = new PooledBuffer<CurveCorner>(HistoryCurve.GetMaxCount(values.Length));
-        _count = HistoryCurve.Create(history, values, _origin, holdsLast: !isReduced, _corners.Span);
+        _count = HistoryCurve.Create(history, values, _origin, holdsLast: !_isReduced, _corners.Span);
+
+        // It can have left long ago, when nothing was drawn for a while. Then it has no place in the time from the origin on.
+        if (_count > 0 && Gone <= _now)
+        {
+            _count = 0;
+        }
     }
 
     /// <summary>Gets whether there is a curve.</summary>
     public readonly bool HasCurve => _count > 0;
 
+    /// <summary>Gets where the last part of the curve is now that has come in, for a test.</summary>
+    internal readonly double Edge => GetOffset(_shown).X + GetX(Corners[^1].Time);
+
     private readonly ReadOnlySpan<CurveCorner> Corners => _corners.Span[.._count];
 
     // When the last part of the curve has come in, and when it has gone out at the other side.
-    private readonly TimeSpan End => _origin + TimeSpan.FromSeconds(Corners[^1].Time) + _delay + (_isStill && !_control.IsPaused ? _history!.Patience : TimeSpan.Zero);
+    private readonly TimeSpan End => _origin + TimeSpan.FromSeconds(Corners[^1].Time) + _delay + (_isReduced ? _history!.Patience : TimeSpan.Zero);
 
-    private readonly TimeSpan Gone => End + _history!.Span + TimeSpan.FromSeconds(Reach / _speed);
+    private readonly TimeSpan Gone => End + _history!.Span + TimeSpan.FromSeconds(_reach);
 
     /// <summary>Lets the curve go with the time. What is drawn has the place of <see cref="GetX"/>.</summary>
     public readonly PartScope Move(DrawContext context)
@@ -84,11 +97,11 @@ internal ref struct ScopeShape : IDisposable
         var away = new PointF64(-1e6, 0);
         if (_control.IsPaused)
         {
-            return context.Passing(new WayPoint(TimeSpan.Zero, GetOffset(_now)));
+            return context.Passing(new WayPoint(TimeSpan.Zero, GetOffset(_shown)));
         }
 
         return _isStill
-            ? context.Passing(new(TimeSpan.Zero, GetOffset(_now)), new(Gone, GetOffset(_now)), new(Gone, away))
+            ? context.Passing(new(TimeSpan.Zero, GetOffset(_shown)), new(Gone, GetOffset(_shown)), new(Gone, away))
             : context.Passing(new(_origin, GetOffset(_origin)), new(Gone, GetOffset(Gone)));
     }
 
@@ -97,11 +110,11 @@ internal ref struct ScopeShape : IDisposable
     {
         var corners = Corners;
         var (x, away) = (_plot.Right, new PointF64(-1e6, 0));
-        var edge = (_now - _delay - _origin).TotalSeconds;
+        var edge = (_shown - _delay - _origin).TotalSeconds;
         if (_isStill)
         {
-            var place = TryGetValue(edge, out var value) ? new PointF64(x, GetY(value)) : away;
-            return _control.IsPaused ? context.Passing(new WayPoint(TimeSpan.Zero, place)) : context.Passing(new(TimeSpan.Zero, place), new(End, place), new(End, away));
+            var place = _now < End && TryGetValue(edge, out var value) ? new PointF64(x, GetY(value)) : away;
+            return _control.IsPaused || _now >= End ? context.Passing(new WayPoint(TimeSpan.Zero, place)) : context.Passing(new(TimeSpan.Zero, place), new(End, place), new(End, away));
         }
 
         // From the last corner that has come in already to the end of the curve.
@@ -140,7 +153,7 @@ internal ref struct ScopeShape : IDisposable
     {
         var away = new PointF64(-1e6, 0);
         return !HasCurve ? context.Passing(new WayPoint(TimeSpan.Zero, default))
-            : _control.IsPaused ? context.Passing(new WayPoint(TimeSpan.Zero, _now >= Gone ? default : away))
+            : _control.IsPaused ? context.Passing(new WayPoint(TimeSpan.Zero, away))
             : context.Passing(new(Gone, away), new(Gone, default));
     }
 
@@ -149,23 +162,34 @@ internal ref struct ScopeShape : IDisposable
     {
         var length = GetTileLength();
 
-        // The round end of a line reaches a little beyond its piece.
-        var left = (_now - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds - (Reach / _speed);
-        return ((int)Math.Floor(Math.Max(left, Corners[0].Time) / length), (int)Math.Floor(Corners[^1].Time / length));
+        // The glow of a line reaches a little beyond it.
+        var left = (_shown - _delay - _origin).TotalSeconds - _history!.Span.TotalSeconds - _reach;
+
+        // The piece in which a line begins has it up to its end, so the first one is where the line at the left side begins.
+        var first = FindFrom(left);
+        if (first > 0 && !Corners[first].IsStart)
+        {
+            first--;
+        }
+
+        // The round ends of the glow can be in the pieces beside the curve.
+        var begin = Corners[first].Time;
+        return ((int)Math.Floor((begin < left ? begin : begin - _reach) / length), (int)Math.Floor((Corners[^1].Time + _reach) / length));
     }
 
     /// <summary>Gets the place of a piece, from the lower edge of the plot on.</summary>
     public readonly RectF64 GetTile(int tile)
     {
         var length = GetTileLength() * _speed;
-        return new RectF64(tile * length, _plot.Top - Reach, (tile + 1) * length, _plot.Bottom);
+        return new RectF64(tile * length, _plot.Top - Reach, (tile + 1) * length, _plot.Bottom + Reach);
     }
 
     /// <summary>Makes the line of a piece. It ends at the corner with which the next one begins.</summary>
     public readonly bool TryCreateLine(int tile, PathBuilder path)
     {
         var length = GetTileLength();
-        return TryCreate(FindFrom(tile * length), FindFrom((tile + 1) * length), double.NaN, path);
+        var (first, last) = (FindFrom(tile * length), FindFrom((tile + 1) * length));
+        return first < last && TryCreate(first, last, double.NaN, path);
     }
 
     /// <summary>Makes the line of a piece and of so much of its neighbors that a wide line or the ground below it has no seam in a clip of <see cref="GetTile"/>.</summary>
@@ -174,8 +198,8 @@ internal ref struct ScopeShape : IDisposable
     /// <param name="path">Gets the line.</param>
     public readonly bool TryCreateWide(int tile, bool isGround, PathBuilder path)
     {
-        var (length, reach) = (GetTileLength(), Reach / _speed);
-        return TryCreate(Math.Max(0, FindFrom((tile * length) - reach) - 1), FindFrom(((tile + 1) * length) + reach), isGround ? _plot.Bottom : double.NaN, path);
+        var length = GetTileLength();
+        return TryCreate(Math.Max(0, FindFrom((tile * length) - _reach) - 1), FindFrom(((tile + 1) * length) + _reach), isGround ? _plot.Bottom : double.NaN, path);
     }
 
     public void Dispose() => _corners.Dispose();

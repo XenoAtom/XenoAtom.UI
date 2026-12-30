@@ -339,7 +339,7 @@ internal sealed partial class ItemRows : Visual
     {
         var index = header.Bind.Index.Peek();
         var (top, height) = GetPlace(index);
-        if (_owner.FindGroup(index) is not var (_, end))
+        if (_owner.HeaderLook > ListHeaderKind.Float || _owner.FindGroup(index) is not var (_, end))
         {
             return (top, 0, 0);
         }
@@ -981,8 +981,10 @@ internal sealed partial class ItemRows : Visual
         (start, end) = end - start > viewport ? (top, top + height) : (start, end);
         if (_owner.FindGroup(index) is var (header, _) && header != index)
         {
-            // Nothing is seen below the header. With the first item the header itself comes into view.
-            start = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : start - GetPlace(header).Height;
+            // With the first item the header comes into view, and nothing is seen below a header that stays at the top. The item comes first when both do not fit, as in a
+            // narrow list with large texts.
+            var shown = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : _owner.HeaderLook <= ListHeaderKind.Float ? start - GetPlace(header).Height : start;
+            start = end - shown <= viewport ? shown : start;
         }
 
         var wanted = Math.Max(0, double.IsNaN(last) ? Math.Min(start, Math.Max(offset.Y, end - viewport)) : last);
@@ -996,6 +998,9 @@ internal sealed partial class ItemRows : Visual
         viewer.ScrollTo(new PointF64(offset.X, wanted), isFar ? Motion.None : motion);
         OwnOffset = wanted;
     }
+
+    /// <summary>Forgets how wide the rows were, because all of them show something else.</summary>
+    internal void ForgetWidth() => (_heights.Widest, _others.Widest, Viewer.NeededWidth) = (0, 0, 0);
 
     /// <summary>Gets the heights for a width. Those for the width that nobody wants any more are forgotten.</summary>
     private WidthHeights GetHeights(double width)

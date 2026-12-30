@@ -6,15 +6,15 @@ using System.Collections.Immutable;
 
 namespace XenoAtom.UI.Hosting;
 
-/// <summary>The dialogs of a system for files. Any thread can call them. They never block: the answer comes later.</summary>
+/// <summary>The dialogs of a system for files. An application uses <see cref="FileDialog"/>.</summary>
 public interface IPlatformDialogs
 {
-    /// <summary>Asks the user for a file or a folder.</summary>
+    /// <summary>Asks the user for a file or a folder. It is called on the window thread and never blocks it: the answer comes later, on any thread.</summary>
     /// <param name="request">What to ask for.</param>
-    /// <param name="cancellationToken">Ends the wait. The dialog can stay open.</param>
-    /// <returns>The paths, or none when the user has canceled.</returns>
+    /// <param name="cancellationToken">Nobody waits for the answer any more: the application has canceled, or the owner closes. The dialog should close when the system can do this.</param>
+    /// <returns>The files, or none when the user has canceled.</returns>
     /// <exception cref="IOException">The system cannot show the dialog.</exception>
-    ValueTask<ImmutableArray<string>> ShowAsync(FileDialogRequest request, CancellationToken cancellationToken = default);
+    ValueTask<FileList> ShowAsync(FileDialogRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>What a dialog for files asks for.</summary>
@@ -29,30 +29,15 @@ public sealed record FileDialogRequest
     /// <summary>Gets whether the user can choose more than one.</summary>
     public bool AllowsSeveral { get; init; }
 
-    /// <summary>Gets the folder or the file that is chosen at the start, or <see langword="null"/>.</summary>
-    public string? StartPath { get; init; }
+    /// <summary>Gets the folder that is shown first, or <see langword="null"/>.</summary>
+    public FileGrant? StartFolder { get; init; }
+
+    /// <summary>Gets the name that a <see cref="FileDialogKind.Save"/> suggests, or <see langword="null"/>.</summary>
+    public string? SuggestedName { get; init; }
 
     /// <summary>Gets the kinds of files that the user can choose. Without one, all files.</summary>
     public ImmutableArray<FileDialogFilter> Filters { get => field.IsDefault ? [] : field; init; }
 
-    /// <summary>Gets the window that the dialog belongs to, or <see langword="null"/>.</summary>
-    public Window? Owner { get; init; }
-}
-
-/// <summary>A kind of files.</summary>
-/// <param name="Name">The name that the user reads.</param>
-/// <param name="Extensions">The endings of the names, without a dot.</param>
-public readonly record struct FileDialogFilter(string Name, ImmutableArray<string> Extensions);
-
-/// <summary>What a user chooses in a dialog for files.</summary>
-public enum FileDialogKind
-{
-    /// <summary>A file that exists.</summary>
-    Open,
-
-    /// <summary>A file that will be written.</summary>
-    Save,
-
-    /// <summary>A folder.</summary>
-    Folder,
+    /// <summary>Gets the window that the dialog belongs to. A dialog of the framework always has one.</summary>
+    public IPlatformWindow? Owner { get; init; }
 }

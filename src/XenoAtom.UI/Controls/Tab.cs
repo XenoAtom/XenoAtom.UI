@@ -21,7 +21,10 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class Tab : Control
 {
     private readonly HStack _label;
-    private bool _isAsking;
+
+    // How often it has left a view, and for which of these times a question is open. An answer is only for the tab as it was when somebody asked.
+    private int _stay;
+    private int _askedStay = -1;
 
     /// <summary>Initializes a new instance of the <see cref="Tab"/> class.</summary>
     /// <param name="text">What a user reads.</param>
@@ -139,20 +142,28 @@ public sealed partial class Tab : Control
     {
         VerifyAccess();
         using var untracked = Reactive.Run.Untracked();
-        if (View is not { } view || !CanBeClosed || !IsEffectivelyEnabled || _isAsking)
+        if (View is not { } view || !CanBeClosed || !IsEffectivelyEnabled || _askedStay == _stay)
         {
             return;
         }
 
-        var canClose = AskAsync();
+        var stay = _stay;
+        var canClose = AskAsync(stay);
         if (!canClose.IsCompleted)
         {
-            _ = CloseAsync(view, view.Window?.Application, canClose.AsTask());
+            _ = CloseAsync(view, stay, view.Window?.Application, canClose.AsTask());
         }
         else if (canClose.GetAwaiter().GetResult())
         {
-            Close(view);
+            Close(view, stay);
         }
+    }
+
+    /// <summary>The tab is in no view any more.</summary>
+    internal void Leave()
+    {
+        View = null;
+        _stay++;
     }
 
     /// <inheritdoc/>
@@ -262,14 +273,14 @@ public sealed partial class Tab : Control
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e) => View?.OnTabKey(this, ref e);
 
-    private async ValueTask<bool> AskAsync()
+    private async ValueTask<bool> AskAsync(int stay)
     {
         if (Closing is not { } closing)
         {
             return true;
         }
 
-        _isAsking = true;
+        _askedStay = stay;
         try
         {
             var e = new TabClosingEvent();
@@ -286,17 +297,20 @@ public sealed partial class Tab : Control
         }
         finally
         {
-            _isAsking = false;
+            if (_askedStay == stay)
+            {
+                _askedStay = -1;
+            }
         }
     }
 
-    private async Task CloseAsync(TabView view, Application? application, Task<bool> canClose)
+    private async Task CloseAsync(TabView view, int stay, Application? application, Task<bool> canClose)
     {
         try
         {
             if (await canClose.ConfigureAwait(true))
             {
-                Close(view);
+                Close(view, stay);
             }
         }
         catch (Exception exception) when (application is not null)
@@ -306,10 +320,10 @@ public sealed partial class Tab : Control
         }
     }
 
-    private void Close(TabView view)
+    private void Close(TabView view, int stay)
     {
-        // The app can have removed it while somebody thought about the answer.
-        if (ReferenceEquals(View, view) && view.Remove(this))
+        // The app can have removed it while somebody thought about the answer, and added it again.
+        if (stay == _stay && view.Remove(this))
         {
             Closed?.Invoke(this, EventArgs.Empty);
         }

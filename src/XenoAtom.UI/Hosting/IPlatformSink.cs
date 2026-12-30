@@ -22,8 +22,8 @@ public interface IPlatformSink
     /// <param name="settings">All settings.</param>
     void SettingsChanged(in SystemSettings settings);
 
-    /// <summary>The application was started again, or with a file.</summary>
-    /// <param name="request">What it should do.</param>
+    /// <summary>The user opens something with the application, or has started it again. The platform can call it from its start on.</summary>
+    /// <param name="request">What to open.</param>
     void Activated(in ActivationRequest request)
     {
     }

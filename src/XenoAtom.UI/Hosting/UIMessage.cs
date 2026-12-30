@@ -31,6 +31,9 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
 
     public long SceneNumber { get; init; }
 
+    /// <summary>Gets what comes from another application, as far as the system tells it.</summary>
+    public DropContent? Dropped { get; init; }
+
     /// <summary>Gets what runs, for an answer and for a tool.</summary>
     public Action? Action { get; init; }
 }
@@ -46,6 +49,9 @@ internal enum UIMessageKind
     SceneSeen,
     Answered,
     Scrolled,
+
+    /// <summary>Something from another application is over the window.</summary>
+    Drag,
 
     /// <summary>A tool such as the overlay does something. This is no work of the app.</summary>
     Tool,

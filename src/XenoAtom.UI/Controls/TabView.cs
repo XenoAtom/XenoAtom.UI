@@ -34,6 +34,9 @@ public sealed partial class TabView : Control
     private readonly Menu _menu = new();
     private readonly TabList _tabs;
 
+    // The tabs in the menu with all of them, as it was opened last.
+    private readonly List<(Tab Tab, MenuItem Item)> _listed = [];
+
     // Whether somebody has opened a tab. Only then it outlives a hot reload: else it is the one of the new code.
     private bool _isUsed;
 
@@ -80,7 +83,7 @@ public sealed partial class TabView : Control
     [Bindable]
     public partial bool CanCloseTabs { get; set; } = true;
 
-    /// <summary>Gets or sets whether the user can move tabs with the pointer. By default <see langword="true"/>.</summary>
+    /// <summary>Gets or sets whether the user can move tabs, with the pointer or with Alt and an arrow. By default <see langword="true"/>.</summary>
     [Bindable]
     public partial bool CanMoveTabs { get; set; } = true;
 
@@ -145,8 +148,14 @@ public sealed partial class TabView : Control
             Choose(FindUsable(index + 1, 1, wraps: false) ?? FindUsable(index - 1, -1, wraps: false));
         }
 
+        if (_listed.FindIndex(listed => ReferenceEquals(listed.Tab, tab)) is >= 0 and var place)
+        {
+            _menu.Remove(_listed[place].Item);
+            _listed.RemoveAt(place);
+        }
+
         _body.Release(tab);
-        tab.View = null;
+        tab.Leave();
         _row.Remove(tab);
         if (hadKeyboard && Bind.SelectedTab.Peek() is { } next)
         {
@@ -194,7 +203,7 @@ public sealed partial class TabView : Control
     /// <param name="takesFocus">Whether the keyboard goes into its content.</param>
     internal void Open(Tab tab, bool takesFocus)
     {
-        if (!ReferenceEquals(tab.Bind.View.Peek(), this) || !tab.IsEffectivelyEnabled)
+        if (!ReferenceEquals(tab.Bind.View.Peek(), this) || !tab.IsVisible || !tab.IsEffectivelyEnabled)
         {
             return;
         }
@@ -229,6 +238,13 @@ public sealed partial class TabView : Control
     /// <summary>A key comes to a tab.</summary>
     internal void OnTabKey(Tab tab, ref KeyEvent e)
     {
+        if (e is { Modifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right } && _held is null && Bind.CanMoveTabs.Peek())
+        {
+            e.IsHandled = true;
+            MoveTab(tab, (e.Key == Key.Right) == IsRightToLeft ? -1 : 1);
+            return;
+        }
+
         if (e.Modifiers != KeyModifiers.None)
         {
             return;
@@ -350,6 +366,20 @@ public sealed partial class TabView : Control
         }
     }
 
+    /// <summary>Moves a tab behind the next one that the user sees on a way.</summary>
+    private void MoveTab(Tab tab, int step)
+    {
+        var from = _row.UntrackedItems.IndexOf(tab);
+        for (var to = from + step; to >= 0 && to < _tabs.UntrackedCount; to += step)
+        {
+            if (_tabs.Get(to).Bind.IsVisible.Peek())
+            {
+                _row.Move(from, to);
+                return;
+            }
+        }
+    }
+
     /// <summary>Finds the first tab on a way that can be opened, also one that has no room.</summary>
     private Tab? FindUsable(int index, int step, bool wraps)
     {
@@ -377,13 +407,15 @@ public sealed partial class TabView : Control
     private void OpenList()
     {
         _menu.Clear();
+        _listed.Clear();
         foreach (var tab in Tabs)
         {
             if (tab.IsVisible)
             {
-                var command = new Command(tab.Bind.Text.Peek(), () => Open(tab, takesFocus: true)) { CheckedWhen = () => tab.IsSelected, CanExecute = () => tab.IsEffectivelyEnabled };
+                var command = new Command(tab.Bind.Text.Peek(), () => Open(tab, takesFocus: true)) { CheckedWhen = () => tab.IsSelected, CanExecute = () => tab.IsVisible && tab.IsEffectivelyEnabled };
                 command.Bind.Text.BindTo(tab.Bind.Text);
-                _menu.Add(new MenuItem(command));
+                _listed.Add((tab, new MenuItem(command)));
+                _menu.Add(_listed[^1].Item);
             }
         }
 

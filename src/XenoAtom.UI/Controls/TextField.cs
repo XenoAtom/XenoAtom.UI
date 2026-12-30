@@ -56,6 +56,12 @@ public abstract partial class TextField : Control
     [Bindable(Kind = PropertyKind.Content)]
     public partial string? Placeholder { get; set; }
 
+    /// <summary>Gets the placeholder of a field that has none of its own, in the language of now.</summary>
+    private protected virtual string? DefaultPlaceholder => null;
+
+    /// <summary>Gets what stands in the field while it is empty.</summary>
+    internal string? ShownPlaceholder => Placeholder ?? DefaultPlaceholder;
+
     /// <summary>Gets or sets whether the text can be read, selected and copied, and not changed.</summary>
     [Bindable]
     public partial bool IsReadOnly { get; set; }
@@ -259,7 +265,7 @@ public abstract partial class TextField : Control
     /// <inheritdoc/>
     protected internal override void Describe(ref Semantics semantics)
     {
-        semantics.Help = Placeholder;
+        semantics.Help = ShownPlaceholder;
         semantics.Error = Error;
         if (CanEdit)
         {

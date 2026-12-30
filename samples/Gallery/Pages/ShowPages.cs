@@ -115,19 +115,38 @@ internal static class ShowPages
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
         },
+        new("Task list", Group, Icons.List, "Work of the app that takes long, with how far it is and a button that cancels it. Without a list, each one shows a message.")
+        {
+            Examples =
+            [
+                new("It fails", "The error stays until the person has read it, and they can try again.", static () =>
+                {
+                    var button = new Button("Copy to a full disk");
+                    return new VStack(
+                        button.Click(() => BackgroundTask.Start(button, "Copy 40 takes", static async task =>
+                        {
+                            task.Report(.4, "Take 17.wav");
+                            await Task.Delay(1000, task.CancellationToken);
+                            throw new IOException("The disk is full.");
+                        })),
+                        new TextBlock("It is in the list of this page.") { Kind = TextKind.Caption }) { Spacing = 4 };
+                }),
+            ],
+            Sample = ("TaskListSample.cs", TaskListSample.Create),
+            Doc = "doc/long-work.md",
+        },
         new("Scope", Group, Icons.Wave, "A curve that moves evenly with the display while the values come from another thread.")
         {
             Stage = static () =>
             {
                 var history = CreateHistory(TimeSpan.FromMilliseconds(200), 60, GetLoad);
-                var (scope, step) = (new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = history, Width = 280, Height = 96 }, 0);
+                var (scope, step) = (new Scope { Name = "Processor", Maximum = 100, Unit = "%", History = history, Height = 96 }, 0);
                 return new Stage(
                     new Measuring(TimeSpan.FromMilliseconds(200), () => history.Add(GetLoad(step++)), scope),
                     Knob.Switch("IsPaused", scope.Bind.IsPaused),
                     Knob.Number("Minimum", scope.Bind.Minimum, 0, 40),
                     Knob.Number("Maximum", scope.Bind.Maximum, 60, 200),
-                    Knob.Number("Width", scope.Bind.Width, 80, 300),
-                    Knob.Value("HasSignal", () => scope.HasSignal));
+                    Knob.Value("HasSignal", () => scope.HasSignal)) { FillsWidth = true };
             },
             Examples = [new("No signal", "After four intervals without a value the curve goes out, and then the words come.", static () => new Scope { Name = "Microphone", Width = 200, Height = 64 })],
             Sample = ("ScopeSample.cs", ScopeSample.Create),

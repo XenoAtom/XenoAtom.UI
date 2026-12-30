@@ -42,6 +42,12 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets whether the user must close this window before the <see cref="Owner"/> can be used again.</summary>
     public bool IsModal { get; init; }
 
+    /// <summary>
+    /// Gets whether something in the window takes what the user drops from another application. Otherwise the system should not offer the window for it. The platform tells of it with
+    /// <see cref="IWindowSink.Drag"/>.
+    /// </summary>
+    public bool TakesDrops { get; init; }
+
     /// <summary>Gets who draws the frame of the window.</summary>
     public WindowFrameKind Frame { get; init; }
 

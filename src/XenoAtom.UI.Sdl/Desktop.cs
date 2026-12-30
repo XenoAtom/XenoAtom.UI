@@ -31,4 +31,33 @@ public static class Desktop
     /// Creates a window system whose frames are drawn by the CPU, for a computer without a GPU. Each use of the property creates another one.
     /// </summary>
     public static IWindowPlatform Software => new SdlPlatform(new SoftwareSurfaces());
+
+    /// <summary>Lets the application run only once for each user. A second start gives its files to the first one, whose <see cref="Application.Opened"/> gets them, and ends.</summary>
+    /// <param name="platform">The window system, before the application runs with it.</param>
+    /// <returns>The same window system.</returns>
+    /// <remarks>
+    /// <para>The application needs an <see cref="ApplicationInfo.AppId"/>. The arguments of the first start come to <see cref="Application.Opened"/> too, so it is one place for all files.</para>
+    /// <para>When the first process does not answer for three seconds, the second one runs too.</para>
+    /// <code>
+    /// Application.Run(Desktop.Default.WithSingleProcess(), new ApplicationInfo { AppId = "com.example.notes" }, () =>
+    /// {
+    ///     var window = new NotesWindow();
+    ///     Application.Current.Opened += request => window.Open(request.Files);
+    ///     return window;
+    /// });
+    /// </code>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="platform"/> is <see langword="null"/>.</exception>
+    /// <exception cref="NotSupportedException">The window system is another one.</exception>
+    public static IWindowPlatform WithSingleProcess(this IWindowPlatform platform)
+    {
+        ArgumentNullException.ThrowIfNull(platform);
+        if (platform is not SdlPlatform sdl)
+        {
+            throw new NotSupportedException($"{platform.GetType().Name} is no window system of Desktop.");
+        }
+
+        sdl.UseSingleProcess(new SingleProcess());
+        return platform;
+    }
 }

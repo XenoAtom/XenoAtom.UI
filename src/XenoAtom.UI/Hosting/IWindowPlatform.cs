@@ -25,6 +25,9 @@ public interface IWindowPlatform : IDisposable
     /// <summary>Gets what opens a link or a file with another application, or <see langword="null"/> when nothing does.</summary>
     IPlatformLauncher? Launcher => null;
 
+    /// <summary>Gets the trash, or <see langword="null"/> when there is none.</summary>
+    IPlatformTrash? Trash => null;
+
     /// <summary>
     /// Gets the id and the folders of the application, where the system gives them, or <see langword="null"/>. It is read once, after <see cref="Start"/>.
     /// </summary>
@@ -40,6 +43,14 @@ public interface IWindowPlatform : IDisposable
     /// <param name="bridge">The bridge.</param>
     /// <exception cref="NotSupportedException">This window system cannot do it.</exception>
     void UseScreenReaders(IScreenReaderBridge bridge) => throw new NotSupportedException($"{GetType().Name} does not connect its windows with screen readers.");
+
+    /// <summary>
+    /// Gives the start of the application to one that runs already, when the application wants only one process. It is called once, before <see cref="Start"/>.
+    /// </summary>
+    /// <param name="info">What the application says about itself.</param>
+    /// <returns>Whether the other one has taken it. Then <c>Application.Run</c> returns at once.</returns>
+    /// <exception cref="InvalidOperationException">The application needs an id for this.</exception>
+    bool GivesStartAway(ApplicationInfo info) => false;
 
     /// <summary>Starts the window system on the window thread. It is called once, before the first window and before the application runs.</summary>
     /// <param name="sink">What the platform tells about the application. It can be called from here on.</param>
