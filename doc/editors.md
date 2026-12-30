@@ -66,6 +66,32 @@ new CodeEditor(document) { Name = "Code", Colorizer = CSharpColorizer.Default, L
 | Ctrl + Shift + L | Selects all of them |
 | Ctrl + Shift + \ | Goes to the other bracket |
 
+### Find and replace
+
+| Keys (⌘ in place of Ctrl on macOS) | |
+| :--- | :--- |
+| Ctrl + F | Opens the bar. It begins with the text that is selected |
+| Ctrl + H, on macOS Alt + ⌘ + F | Opens it with the field for what comes in the place of a match |
+| Enter, Shift + Enter in the bar | The next match, the one before |
+| F3, Shift + F3, on macOS ⌘ + G | The same while somebody writes in the text |
+| Alt + Enter in the bar | Selects all matches, with a caret at each |
+| Esc in the bar | Closes it |
+
+The bar looks for a text or for a pattern of .NET, and tells which match is selected and how many there are. A long text is searched by another thread. A pattern that takes too long ends by itself, and the bar says so.
+
+An app can do the same without the bar, or with a bar of its own:
+
+```csharp
+editor.Search = new TextSearch(@"\bTODO\b", TextSearchOptions.Pattern);
+editor.FindNext();
+var found = () => editor.SearchStatus == TextSearchStatus.Running ? "…" : $"{editor.MatchNumber} of {editor.MatchCount}";
+editor.ReplaceAllMatches("DONE");   // one step of undo
+```
+
+- `ShowFindBar`, `ShowReplaceBar` and `CloseFindBar` do what the keys do.
+- `ReplaceMatch` changes the selected match and goes to the next one, and `SelectMatches` puts a caret at each.
+- `EditorPartRenderer.DrawMark` draws the matches, and the two brackets at the caret.
+
 ### Colors
 
 The library knows no language. An `ITextColorizer` gets one line at a time, with a number that says how the line before has ended, such as in a comment, and it returns this number for the next line:

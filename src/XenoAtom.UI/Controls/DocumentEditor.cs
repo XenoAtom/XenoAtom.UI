@@ -279,6 +279,7 @@ public abstract partial class DocumentEditor : Control
         editor.CaretList.Items.CopyTo(buffer.Span);
         Clamp(buffer.Span);
         SetCarets(buffer.Span, editor.CaretList.MainIndex, reveals: false);
+        editor._takeBarOver?.Invoke(this);
     }
 
     /// <inheritdoc/>

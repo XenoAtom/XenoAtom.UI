@@ -169,6 +169,7 @@ public abstract partial class DocumentEditor
             DropPastes();
             Lines.Load(document.Root);
             Colors.Load(document.Root);
+            _matches?.Apply(document, default);
             CaretList.Set(new EditorSelection(0));
             ForgetView();
             OnDocumentChanged(default);
@@ -211,6 +212,7 @@ public abstract partial class DocumentEditor
             KeepPlace();
             Lines.Load(document.Root);
             Colors.Load(document.Root);
+            _matches?.Apply(document, default);
             var wasComposing = ForgetComposition();
             DropPastes();
             using var buffer = new PooledBuffer<EditorSelection>(CaretList.Count);
@@ -232,6 +234,7 @@ public abstract partial class DocumentEditor
         MovePlace(changes);
         Lines.Apply(document.Root, changes);
         Colors.Apply(document.Root, changes);
+        _matches?.Apply(document, changes);
         if (!isRead)
         {
             MoveDrag(changes);
@@ -293,6 +296,7 @@ public abstract partial class DocumentEditor
         var caret = CaretList.Main.Caret.Index;
         var line = Root is { } root ? TextNode.GetLineIndex(root, caret) : 0;
         (Line, Column) = (line + 1, caret - (Root is null ? 0 : TextNode.GetLineStart(Root, line)) + 1);
+        TellMatchNumber();
         OnSelectionChanged();
     }
 

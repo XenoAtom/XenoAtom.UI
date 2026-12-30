@@ -39,6 +39,13 @@ public abstract class EditorPartRenderer : ControlRenderer<EditorPart>
     /// <param name="isUsed">Whether the editor has the keyboard.</param>
     protected internal abstract void DrawSelection(EditorPart control, DrawContext context, RectF64 place, bool isUsed);
 
+    /// <summary>Draws the ground of a part of the text that says something about it. It is behind the selection and the letters.</summary>
+    /// <param name="control">The part.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place, as high as the row.</param>
+    /// <param name="kind">What it says. A renderer that does not know a kind draws nothing.</param>
+    protected internal abstract void DrawMark(EditorPart control, DrawContext context, RectF64 place, EditorMarkKind kind);
+
     /// <summary>Draws what is seen while there is no text.</summary>
     /// <param name="control">The part.</param>
     /// <param name="context">What it draws with.</param>

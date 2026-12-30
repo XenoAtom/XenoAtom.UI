@@ -14,6 +14,11 @@ public sealed partial class CodeEditor
         base.AddCommands();
         const KeyModifiers alt = KeyModifiers.Alt;
         const KeyModifiers shift = KeyModifiers.Shift;
+        var isMac = Window!.Application!.KeyboardStyle == KeyboardStyle.Mac;
+        AddForAll(new WordAccessor(static words => words.Find), KeyGesture.Primary(Key.F), ShowFindBar);
+        AddForAll(new WordAccessor(static words => words.ReplaceInText), isMac ? KeyGesture.Primary(Key.F, alt) : KeyGesture.Primary(Key.H), ShowReplaceBar);
+        AddForAll(new WordAccessor(static words => words.FindNext), isMac ? KeyGesture.Primary(Key.G) : new KeyGesture(Key.F3), FindNextOrShow, isRepeatable: true);
+        AddForAll(new WordAccessor(static words => words.FindPrevious), isMac ? KeyGesture.Primary(Key.G, shift) : new KeyGesture(Key.F3, shift), FindPrevious, isRepeatable: true);
         Add(new WordAccessor(static words => words.ToggleComment), KeyGesture.Primary(Key.Slash), ToggleComment, canExecute: () => CanEdit && LineComment is { Length: > 0 });
         Add(new WordAccessor(static words => words.MoveLinesUp), new KeyGesture(Key.Up, alt), () => MoveLines(isDown: false), isRepeatable: true);
         Add(new WordAccessor(static words => words.MoveLinesDown), new KeyGesture(Key.Down, alt), () => MoveLines(isDown: true), isRepeatable: true);
@@ -32,10 +37,26 @@ public sealed partial class CodeEditor
 
     private void Add(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false) => Add(word, keys, execute, isRepeatable, () => CanEdit);
 
+    /// <summary>Adds a command for the text. While somebody writes in the bar for a search, it is off, and its keys do nothing.</summary>
     private void Add(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
+        => AddForAll(word, keys, execute, isRepeatable, canExecute is null ? () => !IsCornerUsed : () => !IsCornerUsed && canExecute());
+
+    private void AddForAll(WordAccessor word, KeyGesture keys, Action execute, bool isRepeatable = false, Func<bool>? canExecute = null)
     {
         var command = new Command("", execute) { Gesture = keys, IsDefault = true, IsRepeatable = isRepeatable, CanExecute = canExecute };
         command.Bind.Text.BindTo(word.For(this));
         Commands.Add(command);
+    }
+
+    private void FindNextOrShow()
+    {
+        if (Search is null)
+        {
+            ShowFindBar();
+        }
+        else
+        {
+            FindNext();
+        }
     }
 }
