@@ -185,7 +185,7 @@ public sealed class TitleBarTests
         var (title, subtitle) = (bar.TitlePart.Size.Width, bar.SubtitlePart.Size.Width);
         Assert.IsTrue(title > 80 && subtitle > 60);
         var last = 700.0;
-        for (var width = 690; width >= 130; width -= 10)
+        for (var width = 690; width >= 200; width -= 10)
         {
             bar.Window!.Resize(new SizeF64(width, 200));
             app.Turn();
@@ -197,6 +197,45 @@ public sealed class TitleBarTests
         }
 
         Assert.IsTrue(bar.TitlePart.Size.Width is > 0 and < 80);
+    }
+
+    [TestMethod]
+    public void InANarrowWindow_NothingIsOverTheButtonsOfTheSystem()
+    {
+        var icon = new Button("Icon");
+        var bar = new TitleBar { Title = "The title of a letter that is long", Icon = icon, Content = new Probe(120, 20) { MinWidth = 100 } };
+        var window = new Window("System") { Width = 220, Height = 200, MinSize = default, FrameKind = WindowFrameKind.Content, Content = new VStack(bar) { HorizontalAlignment = HorizontalAlignment.Stretch } };
+        using var test = HostingTests.Start(new ScriptedPlatform { Features = WithParts | PlatformFeatures.SystemButtons }, window);
+        test.Turn();
+        Assert.IsFalse(icon.IsEffectivelyVisible, "Nobody sees it, so Tab does not go there.");
+        test.Window.Sink.Resized(test.Window.Metrics!.Value with { SystemButtons = RectF64.FromSize(148, 0, 72, 28) });
+        test.Turn();
+        Assert.IsLessThanOrEqualTo(148, bar.Content!.Position.X + bar.Content.Size.Width);
+
+        // Narrower than the buttons at the left, they are still at the left.
+        test.Window.Sink.Resized(test.Window.Metrics!.Value with { Size = new SizeF64(60, 200), SystemButtons = RectF64.FromSize(0, 0, 72, 28) });
+        test.Turn();
+        Assert.AreEqual(76, bar.TitlePart.Position.X);
+    }
+
+    [TestMethod]
+    public void AWindowThatChangesWhileTheButtonIsDown_StaysAsItIs()
+    {
+        var bar = new TitleBar();
+        using var app = Show(bar, width: 300);
+        var place = RealCenter(bar.Buttons[1]);
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = place, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
+        app.Window.State = WindowState.Maximized;
+        app.Turn();
+        app.Send(new InputEvent { Kind = InputEventKind.PointerReleased, Position = RealCenter(bar.Buttons[1]), Button = PointerButton.Left });
+        Assert.AreEqual(WindowState.Maximized, app.Window.State & WindowState.Maximized);
+        Assert.IsFalse(bar.Buttons[1].IsPressed);
+
+        static PointF64 RealCenter(Visual visual)
+        {
+            var position = visual.GetPositionInWindow();
+            return new PointF64(position.X + (visual.Size.Width / 2), position.Y + (visual.Size.Height / 2));
+        }
     }
 
     [TestMethod]

@@ -39,7 +39,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         var title = context.Measure(control.TitlePart, LayoutConstraints.Unbounded, TitleKind).Natural;
         var subtitle = context.Measure(control.SubtitlePart, LayoutConstraints.Unbounded, SubtitleKind).Natural;
         var content = control.Content is { } controls ? context.Measure(controls, LayoutConstraints.Unbounded, TextKind.Body).Natural : default;
-        var icon = HasIcon(control) ? context.Measure(control.Icon!, new LayoutConstraints(GetIconSize(context.Sizes))).Natural : default;
+        var icon = control.IconPart.IsVisible ? context.Measure(control.IconPart, new LayoutConstraints(GetIconSize(context.Sizes))).Natural : default;
         var buttons = 0.0;
         foreach (var button in control.Buttons)
         {
@@ -72,20 +72,18 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         var right = bounds.Right - context.Round(end > 0 ? end + SystemGap : End);
         PlaceButtons(control, context, ref right);
 
-        var icon = HasIcon(control) ? context.Measure(control.Icon!, new LayoutConstraints(GetIconSize(context.Sizes))).Natural.Width : 0;
-        if (control.Icon is { } sign)
-        {
-            context.Arrange(sign, Place(left, icon), HorizontalAlignment.Center, VerticalAlignment.Center);
-        }
-
+        var icon = control.IconPart.IsVisible ? context.Measure(control.IconPart, new LayoutConstraints(GetIconSize(context.Sizes))).Natural.Width : 0;
+        context.Arrange(control.IconPart, Place(left, icon), HorizontalAlignment.Center, VerticalAlignment.Center);
         left += WithGap(icon, gap);
         var room = Math.Max(0, right - left);
-        var content = control.Content is { } visual ? context.Measure(visual, LayoutConstraints.Unbounded).Natural.Width : 0;
+        var hints = control.Content is { } visual ? context.Measure(visual, LayoutConstraints.Unbounded) : default;
+        var (content, least) = (hints.Natural.Width, hints.Smallest.Width);
         var (title, subtitle) = Share(
             room,
             context.Measure(control.TitlePart, LayoutConstraints.Unbounded).Natural.Width,
             context.Measure(control.SubtitlePart, LayoutConstraints.Unbounded).Natural.Width,
-            content > 0 ? content + gap : 0,
+            WithGap(content, gap),
+            WithGap(least, gap),
             gap);
         context.Arrange(control.TitlePart, Place(left, title), HorizontalAlignment.Start, VerticalAlignment.Center);
         left += WithGap(title, gap);
@@ -93,6 +91,8 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         left += WithGap(subtitle, gap);
         if (control.Content is { } controls)
         {
+            // What cannot be smaller goes over the title, and never over the buttons.
+            left = Math.Min(left, right - least);
             context.Arrange(controls, Place(left, right - left), HorizontalAlignment.End, VerticalAlignment.Center);
         }
 
@@ -105,11 +105,7 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
         var ink = control.IsWindowActive ? ThemeColor.Ink : ThemeColor.InkFaint;
-        if (HasIcon(control))
-        {
-            context.Draw(control.Icon!, ink);
-        }
-
+        context.Draw(control.IconPart, ink);
         context.Draw(control.TitlePart, ink);
         context.Draw(control.SubtitlePart, ThemeColor.InkFaint);
         if (control.Content is { } content)
@@ -129,10 +125,10 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
     protected virtual void DrawFace(TitleBar control, DrawContext context)
         => context.Surface(context.Bounds, context.Theme.Sizes.PlateRadius, ThemeColor.PlateLow, Relief.Plate);
 
-    /// <summary>Shares the room between the texts. The controls come first, but a long title keeps half of it. What the window shows goes before the title gets short.</summary>
-    private static (double Title, double Subtitle) Share(double room, double title, double subtitle, double content, double gap)
+    /// <summary>Shares the room between the texts. The controls come first, but a long title keeps half of it when they can be smaller. What the window shows goes before the title gets short.</summary>
+    private static (double Title, double Subtitle) Share(double room, double title, double subtitle, double content, double least, double gap)
     {
-        var left = Math.Max(room - content, room / 2);
+        var left = Math.Max(room - content, Math.Max(0, Math.Min(room / 2, room - least)));
         title = Math.Min(title, left);
         left -= WithGap(title, gap);
         return (title, left >= Math.Min(subtitle, LeastSubtitle) ? Math.Min(subtitle, left) : 0);
@@ -166,12 +162,11 @@ public class TimbreTitleBar : ControlRenderer<TitleBar>
             return default;
         }
 
-        var isLeft = buttons.Center.X < window.Size.Width / 2;
-        var room = isLeft ? buttons.Right : window.Size.Width - buttons.Left;
+        // The window can be narrower than they are, or have no size yet.
+        var isLeft = buttons.Left <= Math.Max(0, window.Size.Width - buttons.Right);
+        var room = isLeft ? buttons.Right : Math.Max(buttons.Width, window.Size.Width - buttons.Left);
         return isLeft != control.IsRightToLeft ? (room, 0) : (0, room);
     }
-
-    private static bool HasIcon(TitleBar control) => control.Icon is not null && !control.HasSystemButtons;
 
     private static SizeF64 GetIconSize(ThemeSizes sizes) => new(sizes.Icon + 2, sizes.Icon + 2);
 

@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -13,6 +14,7 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class WindowButton : Pressable
 {
     private readonly WindowPart _part;
+    private bool _wasRestoring;
 
     internal WindowButton(WindowPart part) => _part = part;
 
@@ -58,6 +60,25 @@ public sealed partial class WindowButton : Pressable
             Hosting.WindowPart.Maximize => IsRestoring ? words.Restore : words.Maximize,
             _ => words.Close,
         };
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e)
+    {
+        _wasRestoring = IsRestoring;
+        base.OnPointerPressed(ref e);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerReleased(ref PointerEvent e)
+    {
+        if (IsRestoring != _wasRestoring)
+        {
+            // The system has changed the window meanwhile, and the user did not mean the opposite.
+            CancelPress();
+        }
+
+        base.OnPointerReleased(ref e);
     }
 
     /// <inheritdoc/>

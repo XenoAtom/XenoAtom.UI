@@ -60,7 +60,7 @@ var window = new Window("Letters")
 ```
 
 - **The title** is the one of the window, or the `Title` of the bar. When the window gets narrow, the `Subtitle` goes first.
-- **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar.
+- **The controls** in `Content` have the room between the title and the buttons. They stay controls, and the system moves the window with the rest of the bar. When they cannot get smaller, the title gives them its room.
 - **The keyboard** never goes to the buttons of the window. Each system has keys of its own for them.
 
 | | The buttons |

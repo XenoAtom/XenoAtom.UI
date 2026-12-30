@@ -27,6 +27,7 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class TitleBar : Control
 {
+    private readonly PartFrame _icon;
     private readonly TextBlock _title;
     private readonly TextBlock _subtitle;
     private readonly WindowButton[] _buttons;
@@ -35,6 +36,7 @@ public sealed partial class TitleBar : Control
     public TitleBar()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
+        AddChild(_icon = new PartFrame().IsVisible(() => Icon is not null && !HasSystemButtons));
         AddChild(_title = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Title ?? Window?.Title));
         AddChild(_subtitle = new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Subtitle));
         _buttons =
@@ -64,12 +66,8 @@ public sealed partial class TitleBar : Control
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
     public Visual? Icon
     {
-        get;
-        set
-        {
-            Replace(field, value, 0);
-            field = value;
-        }
+        get => _icon.Content;
+        set => _icon.Content = value;
     }
 
     /// <summary>
@@ -82,10 +80,13 @@ public sealed partial class TitleBar : Control
         get;
         set
         {
-            Replace(field, value, Icon is null ? 2 : 3);
+            Replace(field, value, 3);
             field = value;
         }
     }
+
+    /// <summary>Gets the visual with the <see cref="Icon"/>. A renderer gives it its place and draws it. It is not visible when there is no icon to show.</summary>
+    public Visual IconPart => _icon;
 
     /// <summary>Gets the visual with the title. A renderer gives it its place and draws it.</summary>
     public Visual TitlePart => _title;
