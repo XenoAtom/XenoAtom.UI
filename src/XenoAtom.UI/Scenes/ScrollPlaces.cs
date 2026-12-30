@@ -223,7 +223,7 @@ internal sealed class ScrollPlaces
 
     /// <summary>
     /// Moves the content with the hand. What was on its way keeps the rest of it, unless the hand goes against it: then the content stays where the hand brings it from
-    /// where it is seen.
+    /// where it is seen. What still comes back from beyond an end does not have to do so first.
     /// </summary>
     /// <param name="place">The place.</param>
     /// <param name="scroll">The scroll viewer.</param>
@@ -249,9 +249,9 @@ internal sealed class ScrollPlaces
             axis.Raw = raw;
             var to = raw < 0 ? -Give(-raw, viewport) : raw > max ? max + Give(raw - max, viewport) : Round(raw, scroll, max);
             var seen = axis.Curve.GetPoint(last).Position;
-            if (!wasHeld && !gives && to != axis.Curve.Target && (axis.Curve.Target - seen) * by < 0)
+            if (!wasHeld && !gives && to != axis.Curve.Target && (seen < 0 || seen > max || (axis.Curve.Target - seen) * by < 0))
             {
-                axis.Raw = Math.Clamp(seen + by, 0, max);
+                axis.Raw = Math.Clamp(Math.Clamp(seen, 0, max) + by, 0, max);
                 axis.Curve = MotionCurve.Rest(Round(axis.Raw, scroll, max));
                 return;
             }

@@ -26,6 +26,8 @@ public sealed class InstantLayerTests
         using var app = Show(isAnimated: false, hasWindows, out var button);
         var close = Open(app, button, kind);
         Assert.HasCount(kind == "Submenu" ? 2 : 1, app.Window.Layers);
+
+        Assert.AreEqual(hasWindows && !StaysInTheWindow(kind), app.Platform.Popups.Count > 0);
         AssertRests(app);
         close();
         Assert.IsEmpty(app.Window.Layers);
@@ -43,9 +45,11 @@ public sealed class InstantLayerTests
         Assert.IsNotNull(app.Platform.NextFrame);
         app.FinishMotion();
         close();
-        Assert.IsNotNull(app.Platform.NextFrame);
+        Assert.IsEmpty(app.Window.Layers);
+        AssertLeaves(app, kind, hasWindows);
         app.FinishMotion();
         AssertRests(app);
+        Assert.IsEmpty(app.Platform.Popups);
     }
 
     [TestMethod]
@@ -128,7 +132,7 @@ public sealed class InstantLayerTests
         Change(true);
         app.FinishMotion();
         close();
-        Assert.IsNotNull(app.Platform.NextFrame);
+        AssertLeaves(app, kind, hasWindows);
         app.FinishMotion();
 
         void Change(bool isAnimated) => app.Run(() => app.Window.Use(Theme.Nocturne with { AnimatesControls = isAnimated }));
@@ -201,15 +205,25 @@ public sealed class InstantLayerTests
 
     private static TestApplication Show(bool isAnimated, bool hasWindows, out Button button)
     {
-        button = new Button("Go").Tooltip("Goes");
+        button = new Button("Go").Tooltip("Goes to a place that nobody here has seen before");
         return Show(new VStack(button, new Select<string>("One", "One", "Two")) { Padding = new InsetsF64(40) }, isAnimated, hasWindows);
     }
 
     private static TestApplication Show(Visual content, bool isAnimated, bool hasWindows) => new(() =>
     {
-        var window = new Window("Test") { Width = 400, Height = 300, Content = content };
+        // In a small one, what floats has no room and gets a window of its own.
+        var window = new Window("Test") { Width = hasWindows ? 160 : 400, Height = hasWindows ? 110 : 300, Content = content };
         return isAnimated ? window.WithAnimatedControls() : window;
     }, new TestOptions { Features = new TestOptions().Features & ~(hasWindows ? PlatformFeatures.None : PlatformFeatures.Popups) });
+
+    private static bool StaysInTheWindow(string kind) => kind is "Dialog" or "Toast";
+
+    /// <summary>The last picture of what has closed is still there. A window of its own closes at once in any case.</summary>
+    private static void AssertLeaves(TestApplication app, string kind, bool hasWindows)
+    {
+        Assert.AreEqual(!hasWindows || StaysInTheWindow(kind), app.Window.Motions.Leaving.Count > 0);
+        Assert.IsEmpty(app.Platform.Popups);
+    }
 
     /// <summary>Nothing asks for another frame, and what is seen is the end.</summary>
     private static void AssertRests(TestApplication app)

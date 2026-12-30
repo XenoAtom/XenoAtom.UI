@@ -84,14 +84,14 @@ public sealed class InstantScrollTests
     public void StepAgainstAThrow_CountsFromWhatIsSeen(double lines, ScrollSource source)
     {
         using var app = Show(isAnimated: false, out var viewer);
-        Touch(InputEventKind.PointerPressed, 75);
+        Touch(app, InputEventKind.PointerPressed, 75);
         for (var y = 55; y >= 15; y -= 20)
         {
             app.Advance(TimeSpan.FromMilliseconds(16));
-            Touch(InputEventKind.PointerMoved, y);
+            Touch(app, InputEventKind.PointerMoved, y);
         }
 
-        Touch(InputEventKind.PointerReleased, 15);
+        Touch(app, InputEventKind.PointerReleased, 15);
         app.Advance(TimeSpan.FromMilliseconds(32));
         var seen = GetSeen(viewer).Y;
         Assert.IsGreaterThan(seen + 20, viewer.Offset.Y, "It is on its way.");
@@ -102,15 +102,31 @@ public sealed class InstantScrollTests
         // The window has asked for this frame before.
         app.Advance(TimeSpan.FromSeconds(1) / 60);
         AssertIsThere(app, viewer);
+    }
 
-        void Touch(InputEventKind kind, double y) => app.Send(new InputEvent
+    /// <summary>What a finger has pulled beyond the end comes back softly, but a step of the wheel does not wait for it.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void StepWhileTheContentComesBack_IsThereAtOnce(bool isAnimated)
+    {
+        using var app = Show(isAnimated, out var viewer);
+        Touch(app, InputEventKind.PointerPressed, 15);
+        for (var y = 30; y <= 75; y += 15)
         {
-            Kind = kind,
-            Position = new PointF64(60, y),
-            PointerKind = PointerKind.Touch,
-            PointerId = 7,
-            Button = kind == InputEventKind.PointerMoved ? PointerButton.None : PointerButton.Left,
-        });
+            app.Advance(TimeSpan.FromMilliseconds(100));
+            Touch(app, InputEventKind.PointerMoved, y);
+        }
+
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        Touch(app, InputEventKind.PointerReleased, 75);
+        app.Advance(TimeSpan.FromMilliseconds(32));
+        Assert.IsLessThan(-3, GetSeen(viewer).Y, "It is beyond its end.");
+        Send(app, 0, 1, ScrollSource.Wheel);
+        Assert.AreEqual(viewer.Step, viewer.Offset.Y, 1);
+        Assert.AreEqual(!isAnimated, viewer.Offset == GetSeen(viewer));
+        app.FinishMotion();
+        AssertIsThere(app, viewer);
     }
 
     /// <summary>A theme that a part of the window gets for the first time counts for the next step.</summary>
@@ -263,6 +279,15 @@ public sealed class InstantScrollTests
 
     private static void Send(TestApplication app, double x, double y, ScrollSource source, ScrollPhase phase = ScrollPhase.Unknown)
         => app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = s_middle, Scroll = new ScrollDelta(x, y) { Source = source, Phase = phase } });
+
+    private static void Touch(TestApplication app, InputEventKind kind, double y) => app.Send(new InputEvent
+    {
+        Kind = kind,
+        Position = new PointF64(60, y),
+        PointerKind = PointerKind.Touch,
+        PointerId = 7,
+        Button = kind == InputEventKind.PointerMoved ? PointerButton.None : PointerButton.Left,
+    });
 
     private static TestApplication Show(bool isAnimated, out ScrollViewer viewer)
     {
