@@ -5,6 +5,8 @@
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Helpers;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Text;
 using XenoAtom.UI.Phases;
@@ -27,9 +29,12 @@ public sealed partial class TextBlock : Visual
     // From this change of the text on, its lines use their memory again. A text that is set once more, such as after loading, still stays.
     private const int ChangesOfALiveText = 2;
 
+    private static readonly EventHandler<ContextRequestedEventArgs> s_openMenu = OpenMenu;
+
     // The lines for the last questions, the newest first: a panel asks first without a limit, and then with the width that it can give.
     private TextLines? _lines;
     private int _version;
+    private TextSelection? _selection;
     private byte _changes;
 
     /// <summary>Initializes a new instance of the <see cref="TextBlock"/> class.</summary>
@@ -94,8 +99,47 @@ public sealed partial class TextBlock : Visual
     [Bindable(Kind = PropertyKind.Content)]
     public partial TextAlign TextAlign { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the user can select the text with the pointer, and copy it with the keys of the system or a menu. The keyboard does not stop at such a text.
+    /// </summary>
+    public bool IsSelectable
+    {
+        get => _selection is not null;
+        set
+        {
+            VerifyAccess();
+            if (value && _selection is null)
+            {
+                // With a cursor, the pointer finds the text.
+                _selection = new TextSelection(this);
+                Cursor = CursorShape.Text;
+                ContextRequested += s_openMenu;
+            }
+            else if (!value && _selection is { } selection)
+            {
+                selection.End();
+                _selection = null;
+                Cursor = null;
+                ContextRequested -= s_openMenu;
+                if (IsFocused)
+                {
+                    Window!.SetFocus(null);
+                }
+            }
+        }
+    }
+
     /// <summary>Gets whether a part of the text is not shown. A function that reads it runs again when it changes, such as one for a tooltip.</summary>
     public bool IsTrimmed => Shown is { IsTrimmed: true };
+
+    /// <summary>Gets what the user has selected, or <see langword="null"/> when nobody can select.</summary>
+    internal TextSelection? Selection => _selection;
+
+    /// <inheritdoc/>
+    protected internal override bool IsFocusable => _selection is not null;
+
+    /// <inheritdoc/>
+    internal override bool IsFocusStop => false;
 
     /// <summary>Gets the lines that are drawn, or <see langword="null"/> before the text has got its size.</summary>
     internal TextLines? Shown => Layout.Lines;
@@ -132,7 +176,9 @@ public sealed partial class TextBlock : Visual
     {
         if (Shown is { } lines)
         {
-            lines.Draw(context, new PointF64(GetLeft(lines), 0), Color);
+            var position = new PointF64(GetLeft(lines), 0);
+            _selection?.Draw(context, lines, position);
+            lines.Draw(context, position, Color);
         }
     }
 
@@ -143,8 +189,38 @@ public sealed partial class TextBlock : Visual
         semantics.Name = Source is null ? Text : Shown?.Text.ToString();
     }
 
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e) => _selection?.Press(ref e);
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerMoved(ref PointerEvent e) => _selection?.Move(ref e);
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerReleased(ref PointerEvent e) => _selection?.Release(ref e);
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerCanceled() => _selection?.Cancel();
+
+    /// <inheritdoc/>
+    protected internal override void OnFocusLost() => _selection?.LoseFocus();
+
+    /// <inheritdoc/>
+    protected override void OnDetached() => _selection?.End();
+
+    internal override void OnFocusGot() => _selection?.GetFocus();
+
+    /// <summary>Shows the menu of the text, except when the app has a handler of its own here.</summary>
+    private static void OpenMenu(object? sender, ContextRequestedEventArgs e)
+    {
+        var text = (TextBlock)sender!;
+        if (ReferenceEquals(text.Input!.Find(ContextRequestedEvent), s_openMenu))
+        {
+            text._selection?.OpenMenu(e);
+        }
+    }
+
     /// <summary>Gets where the lines start, from the left edge.</summary>
-    private double GetLeft(TextLines lines)
+    internal double GetLeft(TextLines lines)
     {
         var side = Layout.Side;
         if (side == TextSide.Left || lines.Lines is not [var line, ..])

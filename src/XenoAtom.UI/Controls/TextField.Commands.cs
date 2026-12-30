@@ -135,7 +135,8 @@ public abstract partial class TextField
         PrepareCommand();
         if (CanEdit && !Editor.IsSecret && !Editor.Selection.IsEmpty)
         {
-            PutIntoClipboard(Editor.GetSelectedText());
+            // Undo brings it back when the system does not take it.
+            ClipboardWriter.Write(Clipboard, Editor.GetSelectedText());
             Edit(Editor.Delete(CaretMove.Left, GetTime()));
         }
     }
@@ -145,7 +146,7 @@ public abstract partial class TextField
         PrepareCommand();
         if (!Editor.IsSecret && !Editor.Selection.IsEmpty)
         {
-            PutIntoClipboard(Editor.GetSelectedText());
+            ClipboardWriter.Write(Clipboard, Editor.GetSelectedText());
         }
     }
 
@@ -184,22 +185,6 @@ public abstract partial class TextField
         finally
         {
             Editor.Remove(mark);
-        }
-    }
-
-    // See Paste.
-    private async void PutIntoClipboard(string text)
-    {
-        if (Clipboard is { } clipboard)
-        {
-            try
-            {
-                await clipboard.SetTextAsync(text);
-            }
-            catch (InvalidOperationException)
-            {
-                // The system does not take it. Undo brings back what was cut.
-            }
         }
     }
 

@@ -179,7 +179,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             {
                 Radius = visual.PointerRadius,
                 Drags = drags,
-                IsControl = visual.IsFocusable,
+                IsControl = visual is { IsFocusable: true, IsFocusStop: true },
             });
         }
 

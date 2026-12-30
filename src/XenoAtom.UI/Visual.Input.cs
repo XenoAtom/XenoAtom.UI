@@ -63,6 +63,9 @@ public partial class Visual
     /// <summary>Gets whether this visual can have the keyboard. By default <see langword="false"/>.</summary>
     protected internal virtual bool IsFocusable => false;
 
+    /// <summary>Gets whether Tab, the arrows and a dialog that opens can give the keyboard to this visual. Otherwise only a click or the app does.</summary>
+    internal virtual bool IsFocusStop => true;
+
     /// <summary>
     /// Gets whether this visual takes the text that the user types, such as a field. Then a letter is no shortcut, and Escape takes the keyboard away from it. By default
     /// <see langword="false"/>.

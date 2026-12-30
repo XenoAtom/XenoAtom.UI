@@ -1,4 +1,23 @@
-# Text input
+# Text
+
+## Text to read
+
+```csharp
+new TextBlock(file.Path) { MaxLines = 1, Trimming = TextTrimming.Middle }     // /Users/ada/…/engine.txt
+new TextBlock("Run dotnet test first.") { Spans = [new TextSpan(4, 11) { IsMono = true, Color = ThemeColor.AccentInk }] }
+new TextBlock(error.Message).IsSelectable(true)
+```
+
+- **Lines:** a text gets more lines when it has no room, and `Wrapping` changes this. `MaxLines` limits them.
+- **`Trimming`** says where the `…` stands when not all of the text is shown. The middle is for one line, such as a path. `IsTrimmed` is `true` then, and a tooltip can show the rest. A screen reader and a test always get the whole text.
+- **`TextAlign`** moves the lines inside of the text block. `Start` is left, also for Hebrew and Arabic: it belongs to the layout, and not to the text.
+- **`Spans`** give parts of the text a color, a weight, the font for code or a line below. They are in the order of the text. A new look needs a new list. A color of the theme follows the theme.
+
+`IsSelectable(true)` lets the user select a part with the pointer and copy it, with the keys of a field or with the menu. A double click selects a word, a third click a paragraph. A part that is behind the `…` is copied too. Tab does not stop at such a text. One text of a window has a selection at a time, and loses it with the keyboard.
+
+[Looks](looks.md#fonts) has the fonts, and how an app brings its own.
+
+## Fields
 
 ```csharp
 var host = new State<string>("");
@@ -17,7 +36,7 @@ A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
 - **`IsReadOnly`** lets the user select, and change nothing.
 - **Size:** a field is 200 units wide, or what the layout gives it. It does not grow with its text: a long text goes to the side, so that the caret is seen.
 
-## Errors and values
+### Errors and values
 
 ```csharp
 var host = new TextBox().Name("Host").Validate(text => text.Contains(' ') ? "A host name has no spaces." : null);
@@ -32,7 +51,7 @@ var save = new Command("Save", Save) { CanExecute = () => host.Error is null && 
 
 A letter is on its way to the screen before the app gets the new text, so slow code of the app does not hold it back. The next letter waits until this code has ended.
 
-## Keys
+### Keys
 
 A field has the keys of the system. `TestOptions.KeyboardStyle` gives a test those of another one.
 

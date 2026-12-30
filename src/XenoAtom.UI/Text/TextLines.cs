@@ -158,6 +158,56 @@ internal sealed class TextLines
         };
     }
 
+    /// <summary>Finds the place in <see cref="LaidOutText"/> at a point.</summary>
+    public TextHit HitTest(PointF64 point) => _reusable?.HitTest(point) ?? _layout!.HitTest(point);
+
+    /// <summary>Gets the word at a place in <see cref="LaidOutText"/>.</summary>
+    public TextRange GetWord(int index) => _reusable?.GetWord(index) ?? _layout!.GetWord(index);
+
+    /// <summary>Gets the place in <see cref="Text"/> of one in <see cref="LaidOutText"/>.</summary>
+    public int GetWholeIndex(int index) => _wholeLength < 0 || index <= _hidden.Start ? index : index - TextService.Ellipsis.Length + _hidden.Length;
+
+    /// <summary>Fills what is behind a part of the text.</summary>
+    /// <param name="context">What draws it.</param>
+    /// <param name="range">The part of <see cref="Text"/>.</param>
+    /// <param name="position">The upper left corner of the lines.</param>
+    /// <param name="color">The color.</param>
+    public void FillRange(Rendering.DrawContext context, TextRange range, PointF64 position, ThemeColor color)
+    {
+        if (_wholeLength >= 0)
+        {
+            // The ellipsis stands for all that is hidden.
+            var after = TextService.Ellipsis.Length - _hidden.Length;
+            range = new TextRange(
+                range.Start >= _hidden.End ? range.Start + after : Math.Min(range.Start, _hidden.Start),
+                range.End <= _hidden.Start ? range.End : Math.Max(range.End, _hidden.End) + after);
+        }
+
+        // A line that changes its direction has several areas.
+        var areas = new PooledBuffer<RectF64>(16);
+        try
+        {
+            var count = GetAreas(range, areas.Span);
+            if (count > areas.Length)
+            {
+                areas.Dispose();
+                areas = new PooledBuffer<RectF64>(count);
+                count = GetAreas(range, areas.Span);
+            }
+
+            foreach (var area in areas.Span[..count])
+            {
+                context.Fill(area.Offset(new SizeF64(position.X, position.Y)), color);
+            }
+        }
+        finally
+        {
+            areas.Dispose();
+        }
+    }
+
+    private int GetAreas(TextRange range, Span<RectF64> areas) => _reusable?.GetSelection(range, areas) ?? _layout!.GetSelection(range, areas);
+
     private void Build(TextService texts, in TextParts parts, TextLayoutOptions options)
     {
         if (_reusable is not null)
