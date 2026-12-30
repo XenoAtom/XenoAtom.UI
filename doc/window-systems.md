@@ -166,7 +166,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 | `IPlatformSink` | What the platform tells about the app: settings of the user, or that the system ends it. `Turn` runs the window thread while the system has a loop of its own |
 | `IWindowSink` | What it tells about a window: input, another size or state, a request to close, the time for a frame |
 
-Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher` and `IPlatformTrash`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
+Everything runs on the window thread, except `Wake`, `IWindowSemantics`, and the services that answer later: `IPlatformClipboard`, `IPlatformLauncher`, `IPlatformTrash` and `IPlatformColorSampler`. `IPlatformDialogs` is called on the window thread, with the window that asks, and answers later on any thread. `Start` is the first call, before the app runs. The platform of SDL is an example: [SdlPlatform.cs](../src/XenoAtom.UI.Sdl/SdlPlatform.cs), [SdlWindow.cs](../src/XenoAtom.UI.Sdl/SdlWindow.cs) and, for the input, [SdlInput.cs](../src/XenoAtom.UI.Sdl/SdlInput.cs).
 
 `PlatformTests` in `XenoAtom.UI.Testing` has what each window system must do, with the features that it says. Run them in your own tests:
 

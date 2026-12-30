@@ -51,6 +51,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public IPlatformTrash? Trash => inner.Trash;
 
+    public IPlatformColorSampler? ColorSampler => inner.ColorSampler;
+
     public IPlatformClipboard Clipboard => inner.Clipboard;
 
     public IPlatformDialogs Dialogs => field ??= new WatchedDialogs(inner);
