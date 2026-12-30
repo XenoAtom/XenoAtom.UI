@@ -20,6 +20,12 @@ public sealed record SettingsViewOptions
     /// <summary>Gets the icons of the groups, by their names.</summary>
     public IReadOnlyDictionary<string, IconData> Icons { get; init; } = new Dictionary<string, IconData>();
 
+    /// <summary>
+    /// Gets whether only a person can keep values that are tried, who has seen the question for a second, and whether a password that is not saved goes away when
+    /// the user goes to another window. This is for the settings of a system, where another program must not answer.
+    /// </summary>
+    public bool NeedsPerson { get; init; }
+
     /// <summary>Gets the name of the group that is shown first, or <see langword="null"/> for the first one.</summary>
     public string? FirstGroup { get; init; }
 }
@@ -31,12 +37,16 @@ public sealed partial class SettingsView : Component
     // In units with texts of 100 %. Below, the list is a popup, and one plate has the whole window.
     private const double RoomForList = 640;
 
+    // How long somebody has to see a question before the answer counts.
+    private static readonly TimeSpan s_seenTime = TimeSpan.FromSeconds(1);
+
     private readonly SettingsViewOptions _options;
     private readonly Dictionary<GroupEditor, SettingsPage> _pages = [];
     private readonly BindableList<GroupEditor> _opened = [];
     private readonly State<string> _filter = new("");
     private readonly TextBox _search;
     private Popup? _popup;
+    private (Window Window, SeenWatch Watch)? _seen;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsView"/> class.</summary>
     /// <param name="session">The settings. All work with the source ends when the view leaves its window.</param>
@@ -49,7 +59,11 @@ public sealed partial class SettingsView : Component
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         _search = CreateSearch(_filter);
-        SaveCommand = CreateCommand(Icons.Save, static words => words.Save, SaveAsync, () => Page is { SavesAtOnce: false, IsChanged: true, IsSaving: false }, KeyGesture.Primary(Key.S));
+        SaveCommand = CreateCommand(Icons.Save, static words => words.Save, () =>
+        {
+            Save(Page);
+            return Task.CompletedTask;
+        }, () => Page is { IsChanged: true } and ({ IsSaving: false } or { Progress: SaveProgress.NeedsConfirmation }), KeyGesture.Primary(Key.S));
         UndoCommand = CreateCommand(Icons.Undo, static words => words.Undo, () => StepAsync(isUndo: true), () => session.NextUndo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z));
         RedoCommand = CreateCommand(Icons.Redo, static words => words.Redo, () => StepAsync(isUndo: false), () => session.NextRedo is { Group.IsSaving: false }, KeyGesture.Primary(Key.Z, KeyModifiers.Shift));
         FindCommand = CreateCommand(Icons.Search, static words => words.FindSetting, () =>
@@ -144,6 +158,13 @@ public sealed partial class SettingsView : Component
         base.OnAttached();
         Session.Saved += OnSaved;
         Session.NoticeGiven += OnNoticeGiven;
+        if (_options.NeedsPerson)
+        {
+            var seen = Window!.WatchSeen();
+            _seen = (Window, seen);
+            Session.AcceptsAnswer = () => seen.IsAnsweredByPerson(s_seenTime);
+            Window.StateChanged += OnWindowStateChanged;
+        }
     }
 
     /// <inheritdoc/>
@@ -151,11 +172,31 @@ public sealed partial class SettingsView : Component
     {
         Session.Saved -= OnSaved;
         Session.NoticeGiven -= OnNoticeGiven;
+        if (_seen is { } seen)
+        {
+            seen.Window.StateChanged -= OnWindowStateChanged;
+            seen.Watch.Dispose();
+            _seen = null;
+        }
+
         Session.Dispose();
         base.OnDetached();
     }
 
-    private static TextBox CreateSearch(State<string> filter) => new TextBox { Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
+    private TextBox CreateSearch(State<string> filter)
+        => new TextBox { Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(new Binding<string>(new SearchText(filter, TellFound), SearchAccessor.Default));
+
+    /// <summary>Somebody who does not see the list hears what the search has found.</summary>
+    private void TellFound(string text)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var found = Session.Search(text);
+            Window?.Announce(found is [var first, ..]
+                ? Words.GetFound(found.Count, $"{first.Title}, {first.Place}")
+                : Words.GetNothingFound(text));
+        }
+    }
 
     private Command CreateCommand(IconData icon, Func<SettingsWords, string> text, Func<Task> execute, Func<bool> canExecute, KeyGesture gesture)
     {
@@ -213,7 +254,18 @@ public sealed partial class SettingsView : Component
         }
     }
 
-    private Task SaveAsync() => Page?.SaveAsync() ?? Task.CompletedTask;
+    private void Save(GroupEditor? page)
+    {
+        if (page is { Progress: SaveProgress.NeedsConfirmation })
+        {
+            // The old values come back soon, and with Tab the way to the question can be long.
+            _pages.GetValueOrDefault(page)?.FocusQuestion();
+            return;
+        }
+
+        // The command does not wait for the end, or its key would not lead to the question. The group knows by itself whether it saves.
+        _ = page?.SaveAsync();
+    }
 
     private async Task StepAsync(bool isUndo)
     {
@@ -234,10 +286,28 @@ public sealed partial class SettingsView : Component
         }
     }
 
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (!((Window)sender!).IsActive)
+        {
+            foreach (var group in Session.Groups)
+            {
+                group.ForgetPasswords();
+            }
+        }
+    }
+
     private void OnNoticeGiven(GroupEditor group, string text)
     {
         Window?.Announce(text, isUrgent: true);
-        _pages.GetValueOrDefault(group)?.ShowMessages();
+        var page = _pages.GetValueOrDefault(group);
+        page?.ShowMessages();
+
+        // Save cannot be used while the question is asked, so nobody needs the keyboard there. A field keeps it, because somebody can be writing.
+        if (group == Page && group.Progress == SaveProgress.NeedsConfirmation && Window?.FocusedVisual is { IsEffectivelyEnabled: false })
+        {
+            page?.FocusQuestion();
+        }
     }
 
     /// <summary>The search, and below it the pages or what the search has found.</summary>
@@ -326,5 +396,22 @@ public sealed partial class SettingsView : Component
     {
         await Session.LoadAsync();
         Open(Session.Groups);
+    }
+
+    private sealed record SearchText(State<string> Filter, Action<string> Written);
+
+    /// <summary>The text of a search, which tells when somebody has changed it.</summary>
+    private sealed class SearchAccessor() : BindingAccessor<string>("Search", isReadOnly: false, isCorrected: false)
+    {
+        public static readonly SearchAccessor Default = new();
+
+        public override string GetValue(object owner) => ((SearchText)owner).Filter.Value;
+
+        public override void SetValue(object owner, string value)
+        {
+            var search = (SearchText)owner;
+            search.Filter.Value = value;
+            search.Written(value);
+        }
     }
 }

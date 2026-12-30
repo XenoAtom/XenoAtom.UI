@@ -4,7 +4,7 @@
     Text
     Button "Undo" (Disabled)
     Button "Redo" (Disabled)
-  TextBox "Find a setting" = "" help "Find a setting"
+  TextBox "Find a setting" = ""
   ScrollArea
     Text "THIS COMPUTER"
     ToggleButton "Look" = on

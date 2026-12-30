@@ -7,8 +7,12 @@ using XenoAtom.UI.Hosting;
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>Opens a link with the application that the user has chosen for it.</summary>
-internal sealed class SdlLauncher : IPlatformLauncher
+/// <param name="requests">What waits for the window thread.</param>
+internal sealed class SdlLauncher(WindowThreadRequests requests) : IPlatformLauncher
 {
+    /// <summary>Gets how SDL opens a link. A test has another way.</summary>
+    internal Func<string, bool> OpenUrl { get; init; } = SDL.OpenURL;
+
     public ValueTask<bool> OpenAsync(Uri link, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -17,8 +21,19 @@ internal sealed class SdlLauncher : IPlatformLauncher
             throw new ArgumentException("A link to open is absolute.", nameof(link));
         }
 
-        return OperatingSystem.IsLinux() ? OpenOnLinuxAsync(link.AbsoluteUri, cancellationToken) : new ValueTask<bool>(Task.Run(() => SDL.OpenURL(link.AbsoluteUri), cancellationToken));
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ValueTask.FromCanceled<bool>(cancellationToken);
+        }
+
+        var address = link.AbsoluteUri;
+        return OperatingSystem.IsLinux() ? OpenOnLinuxAsync(address, cancellationToken)
+            : OperatingSystem.IsWindows() ? new ValueTask<bool>(WindowsLauncher.OpenAsync(address).WaitAsync(cancellationToken))
+            : OpenWithSdlAsync(address, cancellationToken);
     }
+
+    /// <summary>SDL opens links only on the main thread, and this is the one of the windows.</summary>
+    internal ValueTask<bool> OpenWithSdlAsync(string link, CancellationToken cancellationToken) => new(requests.Ask(() => OpenUrl(link), cancellationToken));
 
     // SDL says yes there as soon as the program has started, also when no other one can open the link.
     private static async ValueTask<bool> OpenOnLinuxAsync(string link, CancellationToken cancellationToken)

@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
     runs-on: 'ubuntu-latest'
-    timeout-minutes: 10
+    timeout-minutes: 20 # It takes 7 minutes, and more when the mirrors of Ubuntu are slow
     env:
       CHECKS: dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll
     steps:
@@ -44,6 +44,8 @@ jobs:
       - run: eng/windows/install.sh
       - run: dotnet build XenoAtom.UI.Sdl.Checks -c Release
         id: build
+        working-directory: src
+      - run: dotnet build ../samples/Settings/Settings.Desktop -c Debug # the check settings-app drives it through its endpoint
         working-directory: src
 
       # Each one also runs after a failure of another one, so a run shows all that is wrong. The job fails when one of them has failed.

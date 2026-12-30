@@ -101,6 +101,10 @@ public sealed partial class GroupEditor : IDisposable
     [Bindable]
     public partial SaveProgress Progress { get; private set; }
 
+    /// <summary>Gets whether somebody has answered the question before the answer could count.</summary>
+    [Bindable]
+    public partial bool IsAnswerRejected { get; private set; }
+
     /// <summary>Gets about how many seconds are left to keep the new values. It goes down in steps of 5.</summary>
     [Bindable]
     public partial int SecondsLeft { get; private set; }
@@ -268,6 +272,14 @@ public sealed partial class GroupEditor : IDisposable
     {
         if (Progress != SaveProgress.NeedsConfirmation || _confirmId is not { } id)
         {
+            return;
+        }
+
+        // Before the first await, because it asks about the key or the click that is handled now.
+        if (_session.AcceptsAnswer?.Invoke() == false)
+        {
+            IsAnswerRejected = true;
+            _session.Tell(this, Words.LookFirst);
             return;
         }
 
@@ -520,13 +532,15 @@ public sealed partial class GroupEditor : IDisposable
                         break;
                     case SaveStage.NeedsConfirmation:
                         _confirmId = request.Id;
-                        if (Progress != SaveProgress.NeedsConfirmation)
+                        var isNew = Progress != SaveProgress.NeedsConfirmation;
+                        IsAnswerRejected &= !isNew;
+                        SecondsLeft = (int)Math.Ceiling(step.Left.TotalSeconds / SecondsStep) * SecondsStep;
+                        Progress = SaveProgress.NeedsConfirmation;
+                        if (isNew)
                         {
                             _session.Tell(this, $"{Words.TrialQuestion} {Words.KeepSettings}");
                         }
 
-                        SecondsLeft = (int)Math.Ceiling(step.Left.TotalSeconds / SecondsStep) * SecondsStep;
-                        Progress = SaveProgress.NeedsConfirmation;
                         break;
                     case SaveStage.Saved:
                         // The next change, and undo, are made on what this one has left.

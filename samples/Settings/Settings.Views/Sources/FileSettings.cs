@@ -22,6 +22,7 @@ public sealed record SettingsFile(string Schema, string Path, string? Section = 
 /// <remarks>
 /// An editor or another program can change a file at any time. A save is refused as a conflict when the file is not the one that was read, and replaces it as a whole, so
 /// nobody ever reads half of it. A value that is wrong does not count, and what the schema does not know stays in the file.
+/// Comments in the file are read over, and the next save writes it without them.
 /// </remarks>
 public sealed class FileSettings : ISettingsSource
 {

@@ -182,6 +182,51 @@ public sealed class ViewTests
     }
 
     [TestMethod]
+    public void SaveKey_AlsoEndsAFieldThatCountsAtOnce()
+    {
+        using var bench = new ViewBench();
+        var app = bench.App;
+        Find(bench, "time zone");
+        app.Type("Europe/Paris");
+        Assert.AreEqual(0, bench.Machine.RequestCount);
+        app.PressKey(Key.S, KeyModifiers.Control);
+        bench.Settle("practice.machine");
+        Assert.AreEqual("\"Europe/Paris\"", bench.Machine.GetValue("practice.machine", "timeZone"));
+        Assert.IsFalse(bench.Group("practice.machine").IsChanged);
+    }
+
+    [TestMethod]
+    public void Question_GetsTheKeyboardOfSave_ButNotOfAField()
+    {
+        using var bench = new ViewBench(Network);
+        var app = bench.App;
+        Fill(bench, "Gateway", "192.168.1.7");
+        bench.Find(Role.Button, "Save").Focus();
+        app.PressKey(Key.Space);
+        app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
+        app.FinishMotion();
+        Assert.IsTrue(bench.Find(Role.Button, "Keep them").IsFocused);
+        app.PressKey(Key.Space);
+        bench.Settle(Network);
+        Assert.AreEqual("\"192.168.1.7\"", bench.Machine.GetValue(Network, "gateway"));
+
+        // Somebody can still be writing in a field. The key for Save leads to the question from there.
+        Fill(bench, "Gateway", "192.168.1.8");
+        bench.Find(Role.TextBox, "Gateway").Focus();
+        app.PressKey(Key.S, KeyModifiers.Control);
+        app.WaitUntil(() => app.Exists(Role.Button, "Keep them"));
+        app.FinishMotion();
+        Assert.IsTrue(bench.Find(Role.TextBox, "Gateway").IsFocused);
+        app.PressKey(Key.S, KeyModifiers.Control);
+        Assert.IsTrue(bench.Find(Role.Button, "Keep them").IsFocused);
+
+        // It comes back to where it was.
+        app.PressKey(Key.Space);
+        bench.Settle(Network);
+        Assert.IsTrue(bench.Find(Role.TextBox, "Gateway").IsFocused);
+    }
+
+    [TestMethod]
     public void UndoInAField_IsTheUndoOfTheText()
     {
         using var bench = new ViewBench("practice.machine");
@@ -264,6 +309,10 @@ public sealed class ViewTests
         Assert.IsFalse(app.Exists(Role.Dialog));
         Assert.HasCount(3, app.FindAll(Role.TextBox, "Address"));
         Assert.IsTrue(app.FindAll(Role.TextBox, "Address")[2].IsFocused);
+
+        // The search leads to a value, and not to the button that removes a card.
+        Find(bench, "network cards");
+        Assert.IsTrue(app.FindAll(Role.TextBox, "Address")[1].IsFocused);
     }
 
     [TestMethod]
