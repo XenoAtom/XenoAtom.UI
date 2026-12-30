@@ -59,7 +59,7 @@ internal ref struct NumberReader
             if (reader.TryReadSum(out var result) && reader.IsAtEnd() && reader._hasOperator)
             {
                 value = T.CreateChecked(T.IsInteger(T.One / (T.One + T.One)) ? Math.Round(result, MidpointRounding.AwayFromZero) : result);
-                return true;
+                return T.IsFinite(value);
             }
         }
         catch (OverflowException)
@@ -203,12 +203,22 @@ internal ref struct NumberReader
 
     private void SkipSpace()
     {
-        // The minus of some cultures, such as Arabic, comes with a sign for the direction.
-        while (_position < _text.Length && (char.IsWhiteSpace(_text[_position]) || _text[_position] is '\u200E' or '\u200F' or '\u061C'))
+        while (_position < _text.Length && (char.IsWhiteSpace(_text[_position]) || IsDirectionMark(_text[_position])))
         {
             _position++;
         }
     }
+
+    private void SkipDirectionMarks()
+    {
+        while (_position < _text.Length && IsDirectionMark(_text[_position]))
+        {
+            _position++;
+        }
+    }
+
+    // The sign of some cultures, such as Arabic, has them around it.
+    private static bool IsDirectionMark(char character) => character is '\u200E' or '\u200F' or '\u061C';
 
     /// <summary>
     /// Reads the digits of a number, and writes them as .NET does everywhere: without groups, and with a point. A group has to be a whole one. Otherwise somebody who writes 1,5
@@ -264,9 +274,16 @@ internal ref struct NumberReader
             return true;
         }
 
+        // Without a space: 1e + 2 is no number.
         _position++;
-        var isNegative = TryReadSign(out var isMinus) && isMinus;
-        SkipSpace();
+        SkipDirectionMarks();
+        var isNegative = _position < _text.Length && _text[_position] is '-' or '\u2212';
+        if (isNegative || (_position < _text.Length && _text[_position] == '+'))
+        {
+            _position++;
+        }
+
+        SkipDirectionMarks();
         var start = _position;
         while (_position < _text.Length && char.IsAsciiDigit(_text[_position]))
         {

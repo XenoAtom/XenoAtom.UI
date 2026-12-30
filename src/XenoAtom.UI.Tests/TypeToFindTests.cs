@@ -92,7 +92,7 @@ public sealed class TypeToFindTests
     {
         // After a finger the window gets no text yet, so the name of the first key counts.
         var e = new KeyEvent(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.I });
-        Assert.AreEqual(expected, new TypeToFind().OnKey(ref e, new Items("Exit", "Import", "\u0130ndir") { Language = CultureInfo.GetCultureInfo(language) }, 0));
+        Assert.AreEqual(expected, new TypeToFind().OnKey(ref e, new Window("Letters"), new Items("Exit", "Import", "\u0130ndir") { Language = CultureInfo.GetCultureInfo(language) }, 0));
     }
 
     private static TextInputEvent Commit(string text, TimeSpan time) => new() { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = time };

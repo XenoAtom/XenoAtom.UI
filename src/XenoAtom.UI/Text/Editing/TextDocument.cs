@@ -122,7 +122,7 @@ internal sealed class TextDocument : EditorText
     }
 
     /// <summary>The steps that were taken back cannot come again after another change.</summary>
-    private void ForgetUndone()
+    internal void ForgetUndone()
     {
         if (CanRedo)
         {

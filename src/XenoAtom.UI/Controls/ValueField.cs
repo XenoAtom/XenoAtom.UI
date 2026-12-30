@@ -22,9 +22,15 @@ public abstract partial class ValueField<T> : TextField
     private T? _known;
     private bool _isKnown;
 
+    // The values whose texts say less, such as 0.125 as "0.1", with how many steps Undo has there. So Undo brings back the value and not what its text says.
+    private List<(int Steps, T Value)>? _exact;
+
     private protected ValueField() : base(new TextDocument(), isSecret: false)
     {
     }
+
+    /// <summary>Gets the text with the steps of Undo.</summary>
+    private protected TextDocument Document => (TextDocument)Editor.Text;
 
     /// <inheritdoc/>
     public override string? Error => IsValid ? GetError(ValueProperty.GetValue()) : GetInvalidText();
@@ -58,6 +64,9 @@ public abstract partial class ValueField<T> : TextField
     /// <summary>Gets what is wrong with a value, or <see langword="null"/>.</summary>
     private protected virtual string? GetError(T value) => _check?.Invoke(value);
 
+    /// <summary>Gets whether the text can stand for a value now. The app can have changed what is valid since it was there.</summary>
+    private protected virtual bool CanTake(T value) => true;
+
     private protected void SetCheck(Func<T, string?> check)
     {
         ArgumentNullException.ThrowIfNull(check);
@@ -81,6 +90,7 @@ public abstract partial class ValueField<T> : TextField
     /// <inheritdoc/>
     private protected override void TellText()
     {
+        ForgetExact();
         if (!TryRead(Editor.Text.ToString()!, out var value))
         {
             IsValid = false;
@@ -91,12 +101,44 @@ public abstract partial class ValueField<T> : TextField
     }
 
     /// <inheritdoc/>
+    private protected override void TellUndone()
+    {
+        if (!TryGetExact(out var exact))
+        {
+            TellText();
+        }
+        else if (CanTake(exact))
+        {
+            Take(exact);
+        }
+        else
+        {
+            IsValid = false;
+        }
+    }
+
+    /// <inheritdoc/>
     private protected override void FinishText()
     {
         using var untracked = Run.Untracked();
+        if (!IsValid)
+        {
+            // The app can have changed what is valid.
+            TellText();
+        }
+
         if (IsValid)
         {
-            Show(ValueProperty.GetValue());
+            var value = ValueProperty.GetValue();
+            var text = Write(value) ?? "";
+            if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()) && !(TryGetExact(out var exact) && EqualityComparer<T>.Default.Equals(exact, value)))
+            {
+                // Undo still brings back what was written before.
+                WriteFinished(text);
+            }
+
+            (_known, _isKnown) = (value, true);
+            KeepExact(value);
             ShowText();
         }
     }
@@ -111,8 +153,16 @@ public abstract partial class ValueField<T> : TextField
             return;
         }
 
+        if (box.IsValid && box.Editor.Text.ToString() == box.Write(box.ValueProperty.GetValue()))
+        {
+            // Nobody is writing it now, so the new code says how it looks.
+            Take(box.ValueProperty.GetValue());
+            Show(ValueProperty.GetValue());
+            return;
+        }
+
         // A wrong text comes with the last good value.
-        Editor.Load(box.Editor.Text.ToString()!);
+        Load(box.Editor.Text.ToString()!);
         Take(box.ValueProperty.GetValue());
         IsValid = box.IsValid;
     }
@@ -134,7 +184,54 @@ public abstract partial class ValueField<T> : TextField
         var text = Write(value) ?? "";
         if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
         {
-            Editor.Load(text);
+            Load(text);
         }
+
+        KeepExact(value);
+    }
+
+    /// <summary>Begins with another text, without anything to undo.</summary>
+    private void Load(string text)
+    {
+        Editor.Load(text);
+        _exact?.Clear();
+    }
+
+    /// <summary>Keeps the value of the text that has just been written, when the text says less.</summary>
+    private protected void KeepExact(T value)
+    {
+        ForgetExact();
+        if (!TryRead(Editor.Text.ToString()!, out var read) || !EqualityComparer<T>.Default.Equals(read, value))
+        {
+            (_exact ??= []).Add((Document.UndoCount, value));
+        }
+    }
+
+    /// <summary>Forgets the value of the text that is there, and of those that cannot come again.</summary>
+    private void ForgetExact()
+    {
+        for (var i = (_exact?.Count ?? 0) - 1; i >= 0; i--)
+        {
+            var steps = _exact![i].Steps;
+            if (steps == Document.UndoCount || (steps > Document.UndoCount && !Document.CanRedo))
+            {
+                _exact.RemoveAt(i);
+            }
+        }
+    }
+
+    private bool TryGetExact([MaybeNullWhen(false)] out T value)
+    {
+        for (var i = 0; i < _exact?.Count; i++)
+        {
+            if (_exact[i].Steps == Document.UndoCount)
+            {
+                value = _exact[i].Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
     }
 }

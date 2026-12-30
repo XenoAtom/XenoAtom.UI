@@ -34,6 +34,10 @@ public sealed class PopupOverTests
         => Assert.AreEqual(RectF64.FromSize(x, y, width, height), Create(380, 260, 40, changes).Find(new SizeF64(80, 100), s_room));
 
     [TestMethod]
+    public void Over_BeyondTheLeftEdge_IsCut()
+        => Assert.AreEqual(RectF64.FromSize(0, 60, 60, 100), Create(-20, 100, 40, PopupChanges.Shrink).Find(new SizeF64(80, 100), s_room));
+
+    [TestMethod]
     public void Over_LargerThanTheRoom_FillsIt()
         => Assert.AreEqual(s_room, Create(20, 100, 400, All).Find(new SizeF64(900, 900), s_room));
 

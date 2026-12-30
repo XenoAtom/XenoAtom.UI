@@ -37,7 +37,7 @@ internal static class RangeMath
         }
 
         var value = (minimum * (1 - fraction)) + (maximum * fraction);
-        return step > 0 ? AtStep(Math.Round((value - minimum) / step), minimum, maximum, step) : Clamp(value, minimum, maximum);
+        return step > 0 ? AtStep(Math.Round(GetIndex(value, minimum, step)), minimum, maximum, step) : Clamp(value, minimum, maximum);
     }
 
     /// <summary>Goes some steps from a number. From between two steps, the first one goes to the next.</summary>
@@ -51,13 +51,16 @@ internal static class RangeMath
 
         // A number that was calculated is not always exactly on its step.
         const double near = 1e-6;
-        var at = (value - minimum) / step;
+        var at = GetIndex(value, minimum, step);
         return AtStep((steps > 0 ? Math.Floor(at + near) : Math.Ceiling(at - near)) + steps, minimum, maximum, step);
     }
 
+    /// <summary>Gets how many steps a number is from the smallest one. Half of each, because the way can be longer than the largest number.</summary>
+    private static double GetIndex(double value, double minimum, double step) => ((value / 2) - (minimum / 2)) / step * 2;
+
     private static double AtStep(double index, double minimum, double maximum, double step)
     {
-        var value = minimum + (index * step);
+        var value = ((minimum / 2) + (index * (step / 2))) * 2;
 
         // 3 steps of 0.1 are 0.3, and not 0.30000000000000004.
         var digits = Math.Max(GetDigits(step), GetDigits(minimum));
@@ -70,7 +73,7 @@ internal static class RangeMath
     private static int GetDigits(double value)
     {
         var digits = 0;
-        for (var scale = 1d; digits <= MaxDigits && Math.Abs((value * scale) - Math.Round(value * scale)) > 1e-9 * Math.Max(1, Math.Abs(value * scale)); scale *= 10)
+        for (var scale = 1d; digits <= MaxDigits && Math.Abs((value * scale) - Math.Round(value * scale)) > 1e-9 * Math.Abs(value * scale); scale *= 10)
         {
             digits++;
         }

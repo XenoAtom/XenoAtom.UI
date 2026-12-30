@@ -32,6 +32,9 @@ public abstract partial class TextField : Control
 
     // Whether somebody has changed the text since the last Committed, and since the start.
     private bool _isEdited;
+
+    // Whether a program has a part in it. Then it is no act of the person who finishes it.
+    private bool _isOfProgram;
     private bool _wasEdited;
     private ClearButton? _clear;
 
@@ -173,6 +176,9 @@ public abstract partial class TextField : Control
     /// <summary>Tells the app about a text that somebody has changed.</summary>
     private protected abstract void TellText();
 
+    /// <summary>Tells the app about a text that was there before, after Undo or Redo.</summary>
+    private protected virtual void TellUndone() => TellText();
+
     /// <summary>Takes the text of the app when it is another one. A run that calls this runs again when the app changes the text.</summary>
     internal virtual void ReadText()
     {
@@ -208,7 +214,7 @@ public abstract partial class TextField : Control
         if (field._wasEdited && CanEdit)
         {
             TakeText(field);
-            (_isEdited, _wasEdited) = (field._isEdited, true);
+            (_isEdited, _isOfProgram, _wasEdited) = (field._isEdited, field._isOfProgram, true);
         }
 
         // It is another text when the app has a new one.
@@ -506,18 +512,28 @@ public abstract partial class TextField : Control
     private void Edit(bool hasNewText) => Edit(hasNewText, GetTime());
 
     /// <summary>Shows what has changed, and then tells the app.</summary>
-    private void Edit(bool hasNewText, TimeSpan time)
+    /// <param name="hasNewText">Whether somebody has changed the text.</param>
+    /// <param name="time">When it was.</param>
+    /// <param name="isUndone">Whether it is a text that was there before.</param>
+    private void Edit(bool hasNewText, TimeSpan time, bool isUndone = false)
     {
         // The caret stands still while somebody types.
         _view.BlinkStart = time;
         _view.Update();
         if (hasNewText)
         {
-            _isEdited = _wasEdited = true;
+            MarkEdited();
 
             // Code of the app can take long. The new text is on its way to the screen before it runs.
             Window?.FrameNow();
-            TellText();
+            if (isUndone)
+            {
+                TellUndone();
+            }
+            else
+            {
+                TellText();
+            }
         }
     }
 
@@ -529,25 +545,42 @@ public abstract partial class TextField : Control
         Editor.SelectAll();
         if (Editor.Insert(text, EditKind.Other, GetTime()))
         {
-            _isEdited = _wasEdited = true;
+            MarkEdited();
         }
 
         Editor.SelectAll();
         Edit(hasNewText: false);
     }
 
+    /// <summary>Writes the text of a value in the place of what somebody has written for it. The caret stays, and it can be undone.</summary>
+    private protected void WriteFinished(string text)
+    {
+        var selection = Editor.Selection;
+        Editor.MaxLength = 0;
+        Editor.SelectAll();
+        Editor.Insert(text, EditKind.Other, GetTime());
+        Editor.Select(Editor.FindCharacterStart(selection.Anchor), new TextPosition(Editor.FindCharacterStart(selection.Caret.Index)));
+    }
+
     /// <summary>Lets nobody hear of a change that was taken back.</summary>
-    private protected void ForgetEdit() => _isEdited = false;
+    private protected void ForgetEdit() => _isEdited = _isOfProgram = false;
 
     /// <summary>Tells the app that somebody has finished.</summary>
     private protected void Commit(bool isEnter)
     {
         if (_isEdited || isEnter)
         {
-            _isEdited = false;
+            using var act = ProgramAct.BeginIf(_isOfProgram);
+            ForgetEdit();
             FinishText();
             Raise(CommittedEvent);
         }
+    }
+
+    private void MarkEdited()
+    {
+        _isEdited = _wasEdited = true;
+        _isOfProgram |= Window?.PersonActedAt is null;
     }
 
     private TimeSpan GetTime() => Window?.Application is { } application ? ApplicationInfo.GetTime(application.TimeProvider) : default;

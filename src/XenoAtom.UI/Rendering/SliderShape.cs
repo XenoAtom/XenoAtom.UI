@@ -51,10 +51,11 @@ internal static class SliderShape
         var (minimum, maximum, distance) = (control.Minimum, control.Maximum, control.MarkDistance);
         if (distance > 0 && maximum > minimum && Math.Abs(control.GetPlace(minimum + distance) - control.GetPlace(minimum)) >= MinMarkDistance)
         {
-            // The distance in pixels says that there are not many.
-            for (var i = 0; minimum + (i * distance) <= maximum + (distance * 1e-6); i++)
+            // The distance in pixels says that there are not many. Half of each, because the range can be larger than the largest number.
+            var last = Math.Floor((((maximum / 2) - (minimum / 2)) / distance * 2) + 1e-6);
+            for (var i = 0; i <= last; i++)
             {
-                DrawMark(control, context, track, color, minimum + (i * distance), 3);
+                DrawMark(control, context, track, color, ((minimum / 2) + (i * (distance / 2))) * 2, 3);
             }
         }
 
