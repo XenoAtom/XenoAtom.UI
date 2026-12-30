@@ -411,9 +411,9 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>Gets the name of a type as in C#, without its arguments.</summary>
-    public static string GetTypeName(Visual visual)
+    public static string GetTypeName(object value)
     {
-        var name = visual.GetType().Name;
+        var name = value.GetType().Name;
         var end = name.IndexOf('`');
         return end < 0 ? name : name[..end];
     }

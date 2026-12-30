@@ -91,6 +91,9 @@ public sealed class Application
     /// <summary>Gets the theme of the application. A window or a visual can use another one.</summary>
     public Theme Theme => Scope.Theme;
 
+    /// <summary>Gets or sets who writes down why something changes, while somebody listens.</summary>
+    internal ChangeRecorder? Changes { get; set; }
+
     /// <summary>Called at the end of a turn, before <see cref="TurnEnded"/>: each scene has all that has changed. Who listens must not throw.</summary>
     internal event Action? SceneIsReady;
 

@@ -11,6 +11,8 @@ internal sealed class ArrangeRun(Visual visual) : Run
 {
     private bool _isStarted;
 
+    public Visual Visual => visual;
+
     public override int Order => Phase.Arrange.GetOrder(visual.Depth);
 
     public override string ToString() => $"Arrange {visual}";
