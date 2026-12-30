@@ -499,7 +499,7 @@ internal sealed class Scene
             };
             if (group.Clip is { } clip)
             {
-                (place.Clip, place.IsClipped) = (Intersect(place.Clip, around.Transform(clip)), true);
+                (place.Clip, place.IsClipped) = (group.IsWindow ? clip : Intersect(place.Clip, around.Transform(clip)), true);
             }
 
             if (place.IsVisible && (right < double.PositiveInfinity || bottom < double.PositiveInfinity))
