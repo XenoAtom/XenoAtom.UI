@@ -27,6 +27,8 @@ internal sealed class ScriptedPlatform : IWindowPlatform
     /// <summary>Gets what happens to a new window before its first frame.</summary>
     public Action<ScriptedWindow>? Created { get; init; }
 
+    public Action<ScriptedWindow>? Closed { get; set; }
+
     public IPlatformSink Sink { get; private set; } = null!;
 
     public List<ScriptedWindow> Windows { get; } = [];
@@ -153,6 +155,7 @@ internal sealed class ScriptedWindow(ScriptedPlatform platform, WindowRequest re
     {
         platform.Windows.Remove(this);
         platform.Log.Add($"Close {Request.Title}");
+        platform.Closed?.Invoke(this);
     }
 }
 

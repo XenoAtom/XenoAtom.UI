@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI.Hosting;
@@ -267,6 +268,9 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>Gets whether something has changed since the last frame.</summary>
+    public bool IsFrameRequested => _isFrameRequested || _isPostponed;
+
     /// <summary>Gets whether the next turn has something to do without any event.</summary>
     public bool HasWork()
     {
@@ -369,6 +373,11 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private void Handle(in UIMessage message)
     {
         var window = message.View.Window;
+        if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved })
+        {
+            window.UpdateWatches();
+        }
+
         var reason = message.Kind switch
         {
             UIMessageKind.Input or UIMessageKind.TextInput or UIMessageKind.Scrolled => WakeReasons.Input,
@@ -419,7 +428,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 message.View.Motions.Hear(window);
                 break;
             case UIMessageKind.SceneSeen:
-                window.OnSceneSeen(message.SceneNumber, message.Time);
+                window.OnSceneSeen(message.View, message.SceneNumber, message.Time);
                 break;
             case UIMessageKind.CloseRequested:
                 window.RequestCloseBySystem(message.CloseReason);

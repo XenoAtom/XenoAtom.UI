@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
@@ -18,9 +19,21 @@ public partial class Window
     private bool _isAsking;
     private Window? _owner;
 
-    // What the content needs, and the size for which the platform has not answered yet.
+    // How often the content can change its mind when it gets the size that it wants.
+    private const int MaxSizeRounds = 8;
+
+    // What the content needs, and which question to the platform has no answer yet.
     private SizeF64 _contentSize;
-    private SizeF64? _awaitedSize;
+    private int _sizeQuestions;
+    private bool _awaitsSize;
+
+    // The size of the window when the platform was asked last, how often its answer has led to the next question, and the wish that was not asked any more.
+    private SizeF64 _askedAt;
+    private int _sizeRounds;
+    private SizeF64 _refusedSize;
+
+    // Whether somebody could see the window since it is open.
+    private bool _hasPublished;
 
     /// <summary>
     /// Called when the user or the system wants to close the window, but not after <see cref="Close"/>. It can say no, also after an <c>await</c>.
@@ -45,10 +58,15 @@ public partial class Window
             VerifyAccess();
             _wantedState = value & Choices;
             ShownState = _wantedState | (Bind.ShownState.Peek() & ~Choices);
-            // While this one comes into the place of another one, the system does not hear of it.
-            if (View is { } view && ReferenceEquals(view.Window, this))
+            if (View is { } view)
             {
-                view.SetState(_wantedState);
+                // While this one comes into the place of another one, the system does not hear of it.
+                if (ReferenceEquals(view.Window, this))
+                {
+                    view.SetState(_wantedState);
+                }
+
+                WatchState();
             }
         }
     }
@@ -326,7 +344,9 @@ public partial class Window
         var max = MaxSize;
         var natural = context.Measure(content, new LayoutConstraints(max.Width > 0 ? max.Width : double.PositiveInfinity, max.Height > 0 ? max.Height : double.PositiveInfinity)).Natural;
         var min = MinSize;
-        _contentSize = new SizeF64(Math.Max(1, Math.Max(min.Width, natural.Width)), Math.Max(1, Math.Max(min.Height, natural.Height)));
+        _contentSize = new SizeF64(Limit(natural.Width, min.Width, max.Width), Limit(natural.Height, min.Height, max.Height));
+
+        static double Limit(double length, double min, double max) => Math.Max(1, Math.Max(min, max > 0 ? Math.Min(length, max) : length));
     }
 
     /// <summary>Asks the platform for the size of the content.</summary>
@@ -338,25 +358,39 @@ public partial class Window
             return true;
         }
 
-        if (_contentSize != _request.Size)
+        var size = Bind.Size.Peek();
+        if (_contentSize != _request.Size && (size != _askedAt || _contentSize != _refusedSize))
         {
-            AskForSize(View!, _contentSize);
+            // With the same size of the window, the content itself has changed.
+            _sizeRounds = size == _askedAt ? 1 : _sizeRounds + 1;
+            _askedAt = size;
+            if (_sizeRounds <= MaxSizeRounds)
+            {
+                _refusedSize = default;
+                AskForSize(View!, _contentSize);
+            }
+            else
+            {
+                _refusedSize = _contentSize;
+                Trace.TraceWarning($"XenoAtom.UI: the content of {this} wants another size with each size that it gets.");
+            }
         }
 
-        return _awaitedSize is null || SceneNumber > 0;
+        return !_awaitsSize || _hasPublished;
     }
 
     // Not in the method above, because the function in it would allocate for each frame.
     private void AskForSize(WindowView view, SizeF64 size)
     {
         _request = _request with { Size = size };
-        _awaitedSize = size;
+        _awaitsSize = true;
+        var question = ++_sizeQuestions;
         view.Update(_request, () =>
         {
             // It can also have said no. Then the content is seen in the size that there is.
-            if (ReferenceEquals(View, view) && _awaitedSize == size)
+            if (ReferenceEquals(View, view) && _sizeQuestions == question)
             {
-                _awaitedSize = null;
+                _awaitsSize = false;
                 InvalidateScene();
             }
         });
@@ -379,7 +413,8 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
-        (_contentSize, _awaitedSize) = (default, null);
+        (_contentSize, _askedAt, _refusedSize) = (default, default, default);
+        (_awaitsSize, _hasPublished) = (false, false);
         Motions.Leave();
         LeaveWatches();
 

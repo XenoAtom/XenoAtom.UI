@@ -45,7 +45,7 @@ public sealed class SizeToContentTests
     {
         var window = new Window("Test") { SizeToContent = true, MinSize = new SizeF64(100, 80), MaxSize = new SizeF64(200, 0), Content = new Probe(500, 20) };
         using var app = new TestApplication(() => window);
-        Assert.AreEqual(80, window.Size.Height);
+        Assert.AreEqual(new SizeF64(200, 80), window.Size, "Also for content that does not care about its limits.");
         window.Content = new Probe(20, 300);
         app.Turn();
         Assert.AreEqual(new SizeF64(100, 300), window.Size);
@@ -67,22 +67,80 @@ public sealed class SizeToContentTests
     }
 
     [TestMethod]
-    public void ContentThatGoesOnToGrow_DoesNotKeepTheApplicationBusy()
+    public void ContentThatIsNeverContent_IsShown_AndDoesNotKeepTheApplicationBusy()
     {
-        // The content wants more than the window, whatever the window has.
-        var content = new Greedy();
-        var window = new Window("Test") { SizeToContent = true, Content = content };
-        using var test = HostingTests.Start(CreatePlatform(), window);
-        for (var i = 0; i < 10; i++)
+        // One wants more than the window, whatever the window has. The other one changes its mind with each size.
+        foreach (var content in new Changing[] { new(static width => width + 1), new(static width => width > 200 ? 100 : 300) })
         {
-            test.Runner.Turn();
-        }
+            var updates = 0;
+            var platform = new ScriptedPlatform
+            {
+                Updated = (window, request) =>
+                {
+                    updates++;
+                    window.Resize(request.Size.Width, request.Size.Height);
+                },
+            };
+            using var test = HostingTests.Start(platform, new Window("Test") { SizeToContent = true, Content = content });
+            for (var i = 0; i < 30; i++)
+            {
+                test.Runner.Turn();
+            }
 
-        Assert.IsTrue(test.Runner.IsRunning);
+            Assert.IsNotEmpty(test.Window.Frames);
+            Assert.IsLessThan(12, updates);
+
+            // When the content has settled, its size counts again.
+            content.Want(static _ => 150);
+            test.Turn();
+            Assert.AreEqual(new SizeF64(150, 20), test.Window.Frames[^1].Metrics.Size);
+        }
     }
 
-    private sealed class Greedy : Visual
+    [TestMethod]
+    public void WindowThatOpensAgain_WaitsForItsSizeAgain()
     {
-        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(Math.Min(5000, Window!.Size.Width + 1), 20));
+        using var test = HostingTests.Start(CreatePlatform(), new Window("Main"));
+        var window = new Window("Dialog") { SizeToContent = true, Content = new Probe(100, 50) };
+        for (var i = 0; i < 2; i++)
+        {
+            Application.Current.Show(window);
+            test.Turn();
+            Assert.AreEqual(new SizeF64(100, 50), test.Platform.Windows[1].Frames[0].Metrics.Size);
+            window.Close();
+            test.Turn();
+        }
+    }
+
+    [TestMethod]
+    public void AnswerToAnOlderQuestion_DoesNotShowTheWindow()
+    {
+        // The content goes from one size to another and back, and the window thread is behind.
+        var content = new Probe(200, 100);
+        var updates = 0;
+        var platform = new ScriptedPlatform
+        {
+            Updated = (window, request) =>
+            {
+                window.Resize(request.Size.Width, request.Size.Height);
+                if (++updates < 3)
+                {
+                    // Before anybody hears of the answer.
+                    content.Wanted = updates == 1 ? new SizeF64(300, 150) : new SizeF64(200, 100);
+                }
+            },
+        };
+        using var test = HostingTests.Start(platform, new Window("Test") { SizeToContent = true, Content = content });
+        test.Turn();
+        Assert.AreEqual(new SizeF64(200, 100), test.Window.Frames[0].Metrics.Size);
+    }
+
+    private sealed class Changing(Func<double, double> getWidth) : Visual
+    {
+        private readonly State<Func<double, double>> _getWidth = new(getWidth);
+
+        public void Want(Func<double, double> width) => _getWidth.Value = width;
+
+        protected override SizeHints OnMeasure(MeasureContext context) => new(new SizeF64(Math.Min(5000, _getWidth.Value(Window!.Size.Width)), 20));
     }
 }
