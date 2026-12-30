@@ -63,10 +63,18 @@ public sealed class GalleryTests
     [DynamicData(nameof(Stages))]
     public void Control_KeepsTheContract(string name) => ControlContract.Verify(() => PageList.Find(name)!.Stage!().Control);
 
+    /// <summary>The variable <c>XAUI_RANDOM</c> makes the run longer: it has the actions for each page.</summary>
     [TestMethod]
     [DynamicData(nameof(Pages))]
     public void Page_CanBeUsedAtRandom(string name)
-        => TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length, actions: 40);
+    {
+        const int ActionsPerLife = 200;
+        var (actions, first) = Environment.GetEnvironmentVariable("XAUI_RANDOM") is null ? (40, 0) : RandomTests.Settings;
+        for (var (life, left) = (first * 10_000, actions); left > 0; life++, left -= ActionsPerLife)
+        {
+            TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length + life, actions: Math.Min(left, ActionsPerLife));
+        }
+    }
 
     [TestMethod]
     [DataRow("Dark", "")]

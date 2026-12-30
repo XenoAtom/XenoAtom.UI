@@ -434,9 +434,6 @@ internal sealed class Explorer(TestApplication app, bool looksAtFocus)
     /// <summary>Lays out and draws everything again. When this changes something, an update was forgotten before.</summary>
     private void VerifyLayout()
     {
-        // What moves goes on with the frame that the check draws, and can get under a pointer that rests. So one comes before.
-        app.AdvanceToFrame();
-
         var before = app.Application.Windows.Select(Look).ToArray();
         foreach (var window in app.Application.Windows)
         {

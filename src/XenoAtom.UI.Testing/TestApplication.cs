@@ -150,15 +150,6 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     /// <summary>Gets when the next timer runs, or <see langword="null"/> when there is none.</summary>
     internal TimeSpan? NextTimer => _clock.NextTimer;
 
-    /// <summary>Moves the clock to the next frame, when something moves and wants one.</summary>
-    internal void AdvanceToFrame()
-    {
-        if (_platform.NextFrame is { } next)
-        {
-            Advance(next - _clock.Now);
-        }
-    }
-
     /// <summary>Gets or sets whether the test goes on while the window thread still works, to find races. What looks at a window waits for its thread.</summary>
     internal bool IsRestless
     {
