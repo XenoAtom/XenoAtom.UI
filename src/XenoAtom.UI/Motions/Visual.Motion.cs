@@ -13,18 +13,26 @@ public partial class Visual
 
     private bool _hasEffects;
 
+    // Whether what is directly in this visual glides, comes and goes as a structure wants it: this one, or the one around it.
+    private bool _movesChildren;
+
     /// <summary>
     /// Gets or sets how this visual goes to another place that the layout gives it. By default it is there at once.
     /// </summary>
     /// <remarks>
-    /// Only the picture takes time. <see cref="Position"/> is the new place at once, and the pointer finds the visual where it is seen. When the size of the window changes, the visual
+    /// Only the picture takes time. In a <see cref="Controls.ForEach{T, TKey}"/> each row glides too.
+    /// <see cref="Position"/> is the new place at once, and the pointer finds the visual where it is seen. When the size of the window changes, the visual
     /// follows without a motion.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public Motion Animation
     {
         get => GetEffects().Animation;
-        set => GetEffects().Animation = value;
+        set
+        {
+            GetEffects().Animation = value;
+            MoveRows();
+        }
     }
 
     /// <summary>
@@ -57,6 +65,29 @@ public partial class Visual
         // Nobody could read them until now. The visual around says where this one is.
         PlaceParent?.Group?.Invalidate();
         return effects;
+    }
+
+    /// <summary>Gets whether this visual is a group of its own in a scene, because it can move or fade.</summary>
+    /// <param name="owner">The structure that decides how it comes and goes, or <see langword="null"/>.</param>
+    internal bool HasMover(out Visual? owner)
+    {
+        owner = PlaceParent is { _movesChildren: true } parent ? (parent.HasContentOnly ? parent : parent.Parent) : null;
+        return _hasEffects || owner is not null;
+    }
+
+    /// <summary>For a list: lets its rows glide too.</summary>
+    private protected virtual void MoveRows()
+    {
+    }
+
+    /// <summary>Says that what is directly in this visual can move.</summary>
+    internal void MoveChildren()
+    {
+        if (!_movesChildren)
+        {
+            _movesChildren = true;
+            Group?.Invalidate();
+        }
     }
 
     /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>

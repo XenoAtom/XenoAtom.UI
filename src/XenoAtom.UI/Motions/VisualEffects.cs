@@ -12,4 +12,14 @@ internal sealed partial class VisualEffects
 
     [Bindable]
     public partial double Opacity { get; set; } = 1;
+
+    /// <summary>How what is in the visual comes and goes, or the visual itself when it is a layer.</summary>
+    [Bindable]
+    public partial Transition Transition { get; set; }
+
+    [Bindable]
+    public partial Motion Coming { get; set; }
+
+    [Bindable]
+    public partial Motion Leaving { get; set; }
 }

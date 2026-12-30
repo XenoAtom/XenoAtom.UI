@@ -52,10 +52,10 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             return;
         }
 
-        if (!ReferenceEquals(visual, root) && visual.Effects is { } effects)
+        if (!ReferenceEquals(visual, root) && visual.HasMover(out var owner))
         {
             // It is recorded at its own corner, so it can move without another recording.
-            var mover = window.Motions.Get(visual, effects);
+            var mover = window.Motions.Get(visual, owner);
             _open = null;
             _items.Add(new Item(ItemKind.Mover) { Mover = mover, Offset = offset });
             RecordAt(visual, default, ink);

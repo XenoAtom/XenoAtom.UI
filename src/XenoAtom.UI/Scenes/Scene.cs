@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Numerics;
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
 
@@ -141,6 +142,37 @@ internal sealed class Scene
     {
         ref var group = ref _groups.UnsafeGetRefAt(_open.Pop().Group);
         (group.End, group.NextGroup) = (_nodes.Count, _groups.Count);
+    }
+
+    /// <summary>Adds what is in a group of another scene to the group that has just begun. Both use the same pictures.</summary>
+    /// <param name="other">The other scene.</param>
+    /// <param name="index">The index of one of its groups.</param>
+    public void AddContent(Scene other, int index)
+    {
+        var parent = _open.Peek().Group;
+        var firstGroup = index + 1;
+        ref readonly var group = ref other._groups.AsSpan()[index];
+        foreach (ref readonly var nested in other._groups.AsSpan()[firstGroup..group.NextGroup])
+        {
+            _groups.Add(nested with
+            {
+                Parent = nested.Parent < firstGroup ? parent : nested.Parent - firstGroup + parent + 1,
+                Start = nested.Start - group.Start + _nodes.Count,
+                End = nested.End - group.Start + _nodes.Count,
+                NextGroup = nested.NextGroup - firstGroup + parent + 1,
+                FirstCurve = _curves.Count,
+            });
+            for (var i = 0; i < BitOperations.PopCount((uint)nested.Moving); i++)
+            {
+                _curves.Add(other._curves.AsSpan()[nested.FirstCurve + i]);
+            }
+        }
+
+        foreach (ref readonly var node in other._nodes.AsSpan()[group.Start..group.End])
+        {
+            node.Segment.AddUse();
+            _nodes.Add(node with { Group = node.Group < firstGroup ? parent : node.Group - firstGroup + parent + 1 });
+        }
     }
 
     /// <summary>Finds where everything is in one frame.</summary>

@@ -47,6 +47,17 @@ public abstract class Structure : Visual
         }
     }
 
+    /// <summary>Gets the visual whose children come and go.</summary>
+    private protected virtual Visual Holder => this;
+
+    /// <summary>Says how what is in this structure comes and goes.</summary>
+    internal void SetTransition(Transition transition, Motion coming, Motion leaving)
+    {
+        var effects = GetEffects();
+        (effects.Transition, effects.Coming, effects.Leaving) = (transition, coming, leaving);
+        Holder.MoveChildren();
+    }
+
     /// <summary>Decides what is in this structure. It runs again when something changes that it has read.</summary>
     internal abstract void UpdateContent();
 
