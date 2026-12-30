@@ -133,7 +133,9 @@ internal sealed partial class SdlWindow
         var place = _request.Placement.Find(size, _owner.GetRoom(_request.Placement.Anchor)).Inflate(insets);
         var (left, top) = ((int)Math.Round(place.Left / units), (int)Math.Round(place.Top / units));
         _placeInOwner = new PointF64(left * units, top * units);
-        return new SDL.Rect { X = left, Y = top, W = Math.Max(1, (int)Math.Round(place.Right / units) - left), H = Math.Max(1, (int)Math.Round(place.Bottom / units) - top) };
+
+        // One step too few, and a text would wrap.
+        return new SDL.Rect { X = left, Y = top, W = Math.Max(1, (int)Math.Ceiling((place.Width / units) - .001)), H = Math.Max(1, (int)Math.Ceiling((place.Height / units) - .001)) };
     }
 
     /// <summary>Gets the part of the display in which a popup can be, in units from the upper left corner of this window.</summary>

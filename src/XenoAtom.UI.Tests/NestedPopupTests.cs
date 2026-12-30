@@ -17,6 +17,32 @@ public sealed class NestedPopupTests
     private readonly Button _button = new("Menu");
 
     [TestMethod]
+    public void LayerOverAPopupWithAWindow_HasOneToo()
+    {
+        var button = new Button("Menu");
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = new VStack(button) });
+        var menu = new Layer { Anchor = button, Content = new Probe(80, 300) };
+        menu.Open(button);
+        app.Turn();
+        var beside = new Layer { Anchor = button, Side = PopupSide.Right, Content = new Probe(20, 10) };
+        beside.Open(button);
+        var tooltip = new Layer { Anchor = button, Content = new Probe(60, 20) };
+        tooltip.Open(button);
+        app.Turn();
+        Assert.IsTrue(menu.HasWindow);
+        Assert.IsTrue(tooltip.HasWindow, "The window of the menu would cover it.");
+        Assert.IsFalse(beside.HasWindow, "It fits, and nothing lies there.");
+
+        // Both open in the same frame.
+        tooltip.Close();
+        menu.Close();
+        menu.Open(button);
+        tooltip.Open(button);
+        app.Turn();
+        Assert.IsTrue(tooltip.HasWindow);
+    }
+
+    [TestMethod]
     public void OuterPopupThatCloses_LosesItsWindowLast()
     {
         // The window system closes what belongs to a window together with it.

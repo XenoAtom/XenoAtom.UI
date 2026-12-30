@@ -175,6 +175,25 @@ internal sealed partial class Layer
         return null;
     }
 
+    /// <summary>Finds out whether a layer below this one has a window there. That one lies over the window of the owner, with all that is in it.</summary>
+    private bool IsCoveredByWindow(RectF64 place)
+    {
+        foreach (var layer in Window!.Layers)
+        {
+            if (ReferenceEquals(layer, this))
+            {
+                break;
+            }
+
+            if (layer.HasWindow && RectF64.Intersect(place, layer.WindowPlace ?? new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Size)) is { Width: > 0, Height: > 0 })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Finds out whether the content needs a window, and what this window should be.</summary>
     /// <param name="placement">Where it wants to be in the window of the owner.</param>
     /// <param name="size">The size that it wants, without the shadow.</param>
@@ -189,7 +208,7 @@ internal sealed partial class Layer
         if (!_wantsWindow)
         {
             var place = (placement with { Changes = placement.Changes & ~PopupChanges.Shrink }).Find(size, room);
-            if (room.Contains(place))
+            if (room.Contains(place) && !IsCoveredByWindow(place))
             {
                 return false;
             }
