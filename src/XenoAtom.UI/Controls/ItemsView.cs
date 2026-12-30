@@ -29,6 +29,7 @@ public abstract partial class ItemsView : Control, IItemList
     private readonly TypeToFind _typed = new();
 
     private int _rangeStart = -1;
+    private int _ways;
 
     private Visual? _lastFocused;
 
@@ -685,6 +686,9 @@ public abstract partial class ItemsView : Control, IItemList
         return found >= 0 ? found : ItemWay.Find(this, index, -1);
     }
 
+    /// <summary>Gets how often somebody has gone to an item with a key or a press.</summary>
+    private protected int Ways => _ways;
+
     /// <summary>Goes to an item with a key.</summary>
     private protected void Go(int index, KeyModifiers modifiers)
     {
@@ -693,6 +697,7 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        _ways++;
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
         SetCurrent(index, GetControlMotion(Motion.Eighth));
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
@@ -715,6 +720,7 @@ public abstract partial class ItemsView : Control, IItemList
 
     private void Press(ItemRow row, int index, in PointerEvent e)
     {
+        _ways++;
         var (modifiers, clicks) = (e.Modifiers, e.ClickCount);
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
 
