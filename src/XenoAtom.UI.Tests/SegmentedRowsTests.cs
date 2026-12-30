@@ -127,6 +127,7 @@ public sealed class SegmentedRowsTests
     {
         var control = new SegmentedControl<string>("Touch", "Compact", "Regular", "Touch") { Width = 90 };
         using var app = TestApplication.Show(new VStack(control).Use(isDraft ? new DraftSkin() : Skin.Default));
+        app.Run(() => app.Window.WithAnimatedControls());
         app.FinishMotion();
         app.Run(() => control.Width = 300);
         app.Turn();

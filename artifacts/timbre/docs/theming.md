@@ -15,6 +15,7 @@ A control says what it is. A renderer says how it looks. A theme says which colo
 ```csharp
 app.Use(Theme.Nocturne.WithAccent(Color.FromOklch(.74, .15, 152)));   // colors
 app.Use(app.Theme with { Density = Density.Compact, Tempo = 144 });    // sizes and times
+app.Use(app.Theme with { AnimatesControls = true });                   // controls glide and fade
 toolbar.Use(new ButtonStyle { Height = 24, Radius = 3 });              // some buttons
 pin.Use(RailButton.Default);                                           // one button
 app.Use(new DraftSkin());                                              // everything
