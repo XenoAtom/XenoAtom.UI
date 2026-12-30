@@ -109,6 +109,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>Gets which items the list shows. A run that reads it runs again when it is another one.</summary>
     private protected virtual ItemsQuery<T> Query => new(ItemFilter, ItemOrder, ItemGroup, GroupOrder, UIStrings.Of(this).Language, Refreshes);
 
+    /// <summary>Gets whether the items are loaded when somebody looks at them.</summary>
+    private protected bool IsPaged => _source.IsPaged;
+
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
 
@@ -475,7 +478,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private protected sealed override int GetRow(int item) => _items.GetRow(item);
 
     /// <inheritdoc/>
-    private protected sealed override string? GetItemText(int index) => !_items.IsLoaded(index) ? null : ItemText is { } get ? get(_items[index]) : _items[index] as string;
+    private protected sealed override string? GetItemText(int index) => !_items.IsLoaded(index) ? null : ItemText is { } get ? get(_items[index]) : GetDefaultText(_items[index]);
+
+    /// <summary>Gets the text by which somebody finds an item when the app says nothing about it.</summary>
+    private protected virtual string? GetDefaultText(T item) => item as string;
 
     /// <inheritdoc/>
     private protected sealed override bool IsItemSelected(int index) => _items.IsLoaded(index) ? Selection.Contains(GetKey(index)) : Selection.HasAll;

@@ -449,7 +449,7 @@ internal sealed partial class ItemRows : Visual
             }
         }
 
-        _owner.UpdateRows();
+        _owner.UpdateRows(viewer.Scroller?.GetOffsetOnWay().X ?? viewer.Offset.X);
         _owner.TellNeed(CollectionsMarshal.AsSpan(_rows), isShown: viewport > 0);
     }
 

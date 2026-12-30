@@ -68,6 +68,10 @@ public partial class Window
             {
                 old.IsFocused = false;
                 old.OnFocusLost();
+                for (var around = old.PlaceParent; around is not null; around = around.PlaceParent)
+                {
+                    around.OnFocusLeft(visual);
+                }
             }
         }
         finally

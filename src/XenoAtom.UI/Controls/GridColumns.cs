@@ -1,0 +1,407 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>What a grid knows of its columns: their places, the order of the items, the column to which the keys have gone. The items have no part in it.</summary>
+/// <param name="grid">The grid.</param>
+internal abstract partial class GridColumns(ItemsView grid)
+{
+    // How many viewports of columns are made before only those near the viewport are.
+    private const double AllWithin = 3;
+
+    /// <summary>How far a key moves the end of a column.</summary>
+    public const double Step = 16;
+
+    private Computed<ColumnSet>? _set;
+
+    /// <summary>Gets the grid.</summary>
+    public ItemsView Grid => grid;
+
+    /// <summary>Gets the columns by which the items are sorted.</summary>
+    public BindableList<DataGridSort> Sorts { get; } = [];
+
+    /// <summary>Gets whether there are fields for the filters.</summary>
+    public bool ShowsFilters => Owner.ShowsFilters;
+
+    /// <summary>Gets or sets the column to which the keys have gone.</summary>
+    public DataGridColumn? Current
+    {
+        get => Owner.CurrentColumn;
+        set => Owner.CurrentColumn = value;
+    }
+
+    private IDataGrid Owner => (IDataGrid)grid;
+
+    /// <summary>Gets where the columns are, or <see langword="null"/> before the first frame.</summary>
+    [Bindable]
+    public partial ColumnPlaces? Places { get; private set; }
+
+    /// <summary>Gets which of the columns that are scrolled are near what the user sees.</summary>
+    [Bindable]
+    public partial (int First, int End) Reach { get; private set; }
+
+    /// <summary>Gets the columns that are visible.</summary>
+    public ColumnSet Set => (_set ??= new Computed<ColumnSet>(CreateSet)).Value;
+
+    /// <summary>Gets the number of columns, with those that are not visible.</summary>
+    protected abstract int Count { get; }
+
+    /// <summary>Gets a column.</summary>
+    protected abstract DataGridColumn GetColumn(int index);
+
+    /// <summary>Brings a column to another place.</summary>
+    protected abstract void MoveColumn(int index, int newIndex);
+
+    /// <summary>Gets the width of all columns together in a room.</summary>
+    public double GetTotal(double width) => Set.GetPlaces(width, grid.Window?.Scale ?? 1).Total;
+
+    /// <summary>Finds the places again. The rows are made after this.</summary>
+    /// <param name="room">The width of a row, or 0 when nobody knows it yet.</param>
+    /// <param name="offset">Where the grid is scrolled to.</param>
+    /// <param name="seen">Where the user sees it now.</param>
+    public void Update(double room, double offset, double seen)
+    {
+        using (Run.Untracked())
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                // What was measured in the last layout counts from now on.
+                var column = GetColumn(i);
+                if (column.Widest != column.ContentWidth)
+                {
+                    column.ContentWidth = column.Widest;
+                }
+            }
+        }
+
+        var places = Set.GetPlaces(room > 0 ? room : double.PositiveInfinity, grid.Window!.Scale);
+        Places = places;
+        Reach = FindReach(places, room, Math.Min(offset, seen), Math.Max(offset, seen));
+    }
+
+    /// <summary>Tells how wide a cell or a title wants to be.</summary>
+    public void Tell(DataGridColumn column, double width)
+    {
+        width = Math.Ceiling(width);
+        if (width > column.Widest)
+        {
+            column.Widest = width;
+            grid.Rows.Invalidate();
+        }
+    }
+
+    /// <summary>Gets the order that a column gives the items, and which one it is of several, from 1 on.</summary>
+    public (DataGridSort Sort, int Number)? FindSort(DataGridColumn column)
+    {
+        for (var i = 0; i < Sorts.Count; i++)
+        {
+            if (ReferenceEquals(Sorts[i].Column, column))
+            {
+                return (Sorts[i], i + 1);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Does what a click on a title does.</summary>
+    /// <param name="column">The column.</param>
+    /// <param name="adds">Whether the others stay. Then the third time takes this one out.</param>
+    public void Sort(DataGridColumn column, bool adds)
+    {
+        if (!column.IsSortable)
+        {
+            return;
+        }
+
+        var found = FindSort(column);
+        if (!adds)
+        {
+            var next = new DataGridSort(column, found is { Sort.IsDescending: false });
+            for (var i = Sorts.Count - 1; i > 0; i--)
+            {
+                Sorts.RemoveAt(i);
+            }
+
+            if (Sorts.Count > 0)
+            {
+                Sorts[0] = next;
+            }
+            else
+            {
+                Sorts.Add(next);
+            }
+        }
+        else if (found is not var (sort, number))
+        {
+            Sorts.Add(new DataGridSort(column, IsDescending: false));
+        }
+        else if (sort.IsDescending)
+        {
+            Sorts.RemoveAt(number - 1);
+        }
+        else
+        {
+            Sorts[number - 1] = sort with { IsDescending = true };
+        }
+    }
+
+    /// <summary>Gives a column a width. Those before it stay as they are, so its end is where the hand is.</summary>
+    public void Resize(DataGridColumn column, double width)
+    {
+        if (!column.CanResize || Places is not { } places || places.IndexOf(column) is not (>= 0 and var index))
+        {
+            return;
+        }
+
+        for (var i = 0; i < index; i++)
+        {
+            var before = places.Items[i];
+            if (before.Column.Width.Kind == TrackKind.Share)
+            {
+                before.Column.Width = With(before.Column.Width, before.Width);
+            }
+        }
+
+        column.Width = With(column.Width, Math.Round(width));
+
+        static Track With(Track old, double width)
+            => Track.Fixed(Math.Min(Math.Max(width, Math.Max(old.Minimum, Step * 2)), Math.Max(old.Maximum, old.Minimum))).Min(old.Minimum).Max(old.Maximum);
+    }
+
+    /// <summary>Makes a column wider or narrower.</summary>
+    public void ResizeBy(DataGridColumn column, double by)
+    {
+        if (Places is { } places && places.IndexOf(column) is >= 0 and var index)
+        {
+            Resize(column, places.Items[index].Width + by);
+        }
+    }
+
+    /// <summary>Makes a column as wide as what can be seen of it needs.</summary>
+    public void Fit(DataGridColumn column)
+    {
+        if (column.CanResize)
+        {
+            var old = column.Width;
+            column.Widest = 0;
+            column.Width = Track.Auto.Min(old.Minimum).Max(old.Maximum);
+
+            // Also when nothing is another one, all cells are measured again.
+            Fits = Bind.Fits.Peek() + 1;
+            grid.Rows.Invalidate();
+        }
+    }
+
+    /// <summary>Gets a number that changes when all cells have to tell their width again.</summary>
+    [Bindable]
+    public partial int Fits { get; private set; }
+
+    /// <summary>Brings a column to the place before another one, or to the end.</summary>
+    public void Move(DataGridColumn column, DataGridColumn? before)
+    {
+        var (from, to) = (IndexOf(column), before is null ? Count : IndexOf(before));
+        if (from < 0 || to < 0)
+        {
+            return;
+        }
+
+        to -= to > from ? 1 : 0;
+        if (to != from)
+        {
+            MoveColumn(from, to);
+        }
+    }
+
+    /// <summary>Gets the current column when it has a place, and nobody hears of a change.</summary>
+    public DataGridColumn? PeekCurrent()
+    {
+        using var untracked = Run.Untracked();
+        return Places?.IndexOf(Current) >= 0 ? Current : null;
+    }
+
+    /// <summary>Goes to the next column that has a place.</summary>
+    /// <returns>Whether there is one.</returns>
+    public bool GoOn(int step)
+    {
+        if (Places is not { Items.Length: > 0 } places)
+        {
+            return false;
+        }
+
+        var index = places.IndexOf(Current);
+        var next = index < 0 ? 0 : index + step;
+        if ((uint)next >= (uint)places.Items.Length)
+        {
+            return false;
+        }
+
+        Current = places.Items[next].Column;
+        Show(Current);
+        return true;
+    }
+
+    /// <summary>Scrolls to the side until a column can be seen.</summary>
+    public void Show(DataGridColumn column)
+    {
+        if (Places is not { } places || places.IndexOf(column) is not (>= 0 and var index) || index < places.Frozen)
+        {
+            return;
+        }
+
+        var (place, viewer) = (places.Items[index], grid.ScrollPart);
+        var offset = viewer.Bind.Offset.Peek();
+        var (start, end) = (place.Left - places.FrozenWidth, place.Right - places.Width);
+
+        // At the ends the space around the rows can be seen too.
+        end = index == places.Items.Length - 1 ? double.PositiveInfinity : end;
+        var x = Math.Clamp(Math.Min(start, Math.Max(offset.X, end)), 0, viewer.PeekMaxOffset().X);
+        if (x != offset.X)
+        {
+            viewer.ScrollTo(new PointF64(x, offset.Y), grid.GetControlMotion(Motion.Eighth));
+        }
+    }
+
+    private int IndexOf(DataGridColumn column)
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            if (ReferenceEquals(GetColumn(i), column))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private ColumnSet CreateSet()
+    {
+        var (all, count, frozen) = (new DataGridColumn[Count], 0, 0);
+        for (var i = 0; i < all.Length; i++)
+        {
+            if (GetColumn(i) is { IsVisible: true } column)
+            {
+                // The first ones that can be seen stay, and one that is not there does not count.
+                all[count++] = column;
+            }
+        }
+
+        frozen = Math.Clamp(Owner.FrozenColumns, 0, count);
+        var columns = all[..count];
+        return new ColumnSet(columns, Array.ConvertAll(columns, ColumnSet.Read), frozen);
+    }
+
+    /// <summary>Finds the columns that need cells. A step to the side changes nothing in most cases, so that the rows are not drawn again.</summary>
+    private (int First, int End) FindReach(ColumnPlaces places, double room, double from, double to)
+    {
+        // Before the first layout nobody knows the room, but it is not wider than the window.
+        room = room > 0 ? room : grid.Window!.Size.Width;
+        var (first, end) = (places.Frozen, places.Items.Length);
+        if (places.Total <= room * AllWithin)
+        {
+            return (first, end);
+        }
+
+        // It has a viewport more at both sides, and stays until less than a half is left.
+        var (start, stop) = (from + places.FrozenWidth, to + room);
+        var last = Bind.Reach.Peek();
+        if (last.First >= first && last.End <= end && last.First < last.End && Has(last, room / 2) && !HasTooMany(last))
+        {
+            return last;
+        }
+
+        while (first < end - 1 && places.Items[first].Right <= start - room)
+        {
+            first++;
+        }
+
+        while (end > first + 1 && places.Items[end - 1].Left >= stop + room)
+        {
+            end--;
+        }
+
+        return (first, end);
+
+        bool Has((int First, int End) range, double around)
+            => (range.First == places.Frozen || places.Items[range.First].Left <= start - around) && (range.End == places.Items.Length || places.Items[range.End - 1].Right >= stop + around);
+
+        bool HasTooMany((int First, int End) range) => places.Items[range.End - 1].Right - places.Items[range.First].Left > (stop - start) + (room * 4);
+    }
+}
+
+/// <summary>The columns for items of a type.</summary>
+internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
+{
+    private Computed<Func<T, bool>?>? _filter;
+    private Computed<Comparison<T>?>? _order;
+
+    /// <summary>Gets all columns, in their order.</summary>
+    public BindableList<DataGridColumn<T>> Items { get; } = [];
+
+    /// <summary>Gets what says whether an item matches the filters of all columns, or <see langword="null"/> without one.</summary>
+    public Func<T, bool>? Filter => (_filter ??= new Computed<Func<T, bool>?>(CreateFilter)).Value;
+
+    /// <summary>Gets the order of the items, or <see langword="null"/> when nobody has sorted them.</summary>
+    public Comparison<T>? Order => (_order ??= new Computed<Comparison<T>?>(CreateOrder)).Value;
+
+    /// <inheritdoc/>
+    protected override int Count => Items.Count;
+
+    private CultureInfo Language => UIStrings.Of(Grid).Language;
+
+    /// <inheritdoc/>
+    protected override DataGridColumn GetColumn(int index) => Items[index];
+
+    /// <inheritdoc/>
+    protected override void MoveColumn(int index, int newIndex) => Items.Move(index, newIndex);
+
+    private Func<T, bool>? CreateFilter()
+    {
+        Func<T, bool>? all = null;
+        foreach (var column in Items)
+        {
+            if (column.IsFilterable && column.Filter is { Length: > 0 } text && !string.IsNullOrWhiteSpace(text) && column.GetFilter(text, Language) is { } filter)
+            {
+                all = all is { } others ? item => others(item) && filter(item) : filter;
+            }
+        }
+
+        return all;
+    }
+
+    private Comparison<T>? CreateOrder()
+    {
+        Comparison<T>? all = null;
+        foreach (var sort in Sorts)
+        {
+            if (sort.Column is DataGridColumn<T> column && column.GetOrder(Language) is { } order)
+            {
+                if (sort.IsDescending)
+                {
+                    var up = order;
+                    order = (a, b) => up(b, a);
+                }
+
+                if (column.GetMissing() is { } isMissing)
+                {
+                    // Nothing is neither small nor large, so it is last in both directions.
+                    var present = order;
+                    order = (a, b) => (isMissing(a), isMissing(b)) switch
+                    {
+                        (false, false) => present(a, b),
+                        var (first, second) => first.CompareTo(second),
+                    };
+                }
+
+                all = all is { } before ? (a, b) => before(a, b) is not 0 and var result ? result : order(a, b) : order;
+            }
+        }
+
+        return all;
+    }
+}

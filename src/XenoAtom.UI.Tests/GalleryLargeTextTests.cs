@@ -180,8 +180,8 @@ public sealed class GalleryLargeTextTests
 
         void Visit(Visual visual, RectF64 room, bool isScrolled)
         {
-            // Code is as wide as it is, and scrolls to its side.
-            if (!visual.IsVisible || visual is ScrollViewer { Directions: not ScrollDirections.Vertical })
+            // Code and the columns of a grid are as wide as they are, and scroll to their side.
+            if (!visual.IsVisible || visual is DataGridHeader or ScrollViewer { Directions: not ScrollDirections.Vertical })
             {
                 return;
             }

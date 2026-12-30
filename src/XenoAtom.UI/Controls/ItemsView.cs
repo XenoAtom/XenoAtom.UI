@@ -90,6 +90,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets what scrolls the rows. A renderer gives it its place.</summary>
     public ScrollViewer ScrollPart { get; }
 
+    /// <summary>Gets what stands above the rows and does not go up and down with them, such as the titles of columns, or <see langword="null"/>. A renderer gives it its place, and draws it last.</summary>
+    public Visual? HeaderPart { get; private protected init; }
+
     /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
     public Visual EmptyPart { get; }
 
@@ -344,8 +347,16 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Called when each item that can be seen has its row.</summary>
-    internal void UpdateRows()
+    /// <param name="seen">How far the user sees the content scrolled to the side.</param>
+    private protected virtual void OnRowsFound(double seen)
     {
+    }
+
+    /// <summary>Called when each item that can be seen has its row.</summary>
+    /// <param name="seen">How far the user sees the content scrolled to the side.</param>
+    internal void UpdateRows(double seen)
+    {
+        OnRowsFound(seen);
         var current = CurrentIndex;
         foreach (var row in _rows.Rows)
         {
@@ -492,7 +503,7 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
-        Press(index, e.Modifiers, e.ClickCount);
+        Press(row!, index, e);
     }
 
     /// <inheritdoc/>
@@ -509,7 +520,7 @@ public abstract partial class ItemsView : Control, IItemList
         if (row.Bind.Index.Peek() is >= 0 and var index)
         {
             e.IsHandled = true;
-            Press(index, e.Modifiers, e.ClickCount);
+            Press(row, index, e);
         }
     }
 
@@ -579,7 +590,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
-    private KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+    internal KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
     private protected void Sync()
@@ -654,8 +665,15 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
-    private void Press(int index, KeyModifiers modifiers, int clicks)
+    /// <summary>Called when somebody has pressed a row, after it was selected.</summary>
+    /// <param name="row">The row. The app can have changed the items meanwhile.</param>
+    /// <param name="e">The press.</param>
+    /// <returns>Whether the press was for something in the row, so that a double click does not use the item.</returns>
+    private protected virtual bool OnRowPressed(ItemRow row, in PointerEvent e) => false;
+
+    private void Press(ItemRow row, int index, in PointerEvent e)
     {
+        var (modifiers, clicks) = (e.Modifiers, e.ClickCount);
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
 
         // The app can change the items when it hears of the selection, and the user means the one that was pressed.
@@ -672,7 +690,7 @@ public abstract partial class ItemsView : Control, IItemList
             Choose(index, isPrimary);
         }
 
-        if (activation is not null)
+        if (!OnRowPressed(row, e) && activation is not null)
         {
             Activate(activation);
         }

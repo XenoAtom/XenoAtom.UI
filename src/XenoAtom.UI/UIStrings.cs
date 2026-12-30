@@ -62,6 +62,17 @@ public class UIStrings
     /// <summary>Gets what an empty <see cref="Controls.SearchBox"/> shows.</summary>
     public virtual string Search => "Search";
 
+    /// <summary>Gets what a screen reader says for the title of a column by which a grid is sorted, with the smallest value first.</summary>
+    public virtual string SortedAscending => "Sorted ascending";
+
+    /// <summary>Gets what a screen reader says for the title of a column by which a grid is sorted, with the largest value first.</summary>
+    public virtual string SortedDescending => "Sorted descending";
+
+    /// <summary>Gets the name of the field that filters a column of a grid.</summary>
+    /// <param name="title">The title of the column.</param>
+    /// <returns>The name.</returns>
+    public virtual string GetFilterName(string title) => $"Filter {title}";
+
     /// <summary>Gets what a <see cref="Controls.SearchBox"/> says about its results.</summary>
     /// <param name="count">How many there are, as it is written.</param>
     /// <param name="total">Among how many items, or <see langword="null"/> when nobody knows.</param>

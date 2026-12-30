@@ -1,0 +1,331 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Rendering;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>The titles of the columns that stay, or of those that are scrolled to the side, with the fields for their filters below them.</summary>
+internal sealed partial class DataGridTitles : Visual
+{
+    private readonly DataGridHeader _header;
+    private readonly bool _isFrozen;
+
+    // The parts of each column, in the order of the columns.
+    private readonly List<Part> _parts = [];
+
+    // Whether something was added that does not have its place among the children yet.
+    private bool _hasNewParts;
+
+    private readonly LeavingParts _leaving;
+
+    public DataGridTitles(DataGridHeader header, bool isFrozen)
+    {
+        (_header, _isFrozen, _leaving) = (header, isFrozen, new LeavingParts(this, RemoveChild));
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
+    }
+
+    /// <summary>Gets or sets where these titles are seen in the header.</summary>
+    [Bindable]
+    public partial RectF64 SeenPart { get; set; }
+
+    /// <summary>Gets where a title goes that the hand holds, or <see cref="double.NaN"/>.</summary>
+    [Bindable]
+    private partial double Insertion { get; set; } = double.NaN;
+
+    /// <inheritdoc/>
+    internal override ScrollLink? FollowedScroll
+        => !_isFrozen && _header.Grid.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
+
+    private GridColumns Columns => _header.Columns;
+
+    /// <summary>Makes the titles that are needed now. It runs before the header is measured.</summary>
+    public void Update()
+    {
+        var places = Columns.Places!;
+        var (first, end) = _isFrozen ? (0, places.Frozen) : Columns.Reach;
+        var (firstHere, endHere) = _isFrozen ? (0, places.Frozen) : (places.Frozen, places.Items.Length);
+        _leaving.Update();
+        for (var i = _parts.Count - 1; i >= 0; i--)
+        {
+            // One that somebody uses stays while it is scrolled away.
+            var index = places.IndexOf(_parts[i].Column);
+            var isHere = index >= firstHere && index < endHere;
+            if ((index < first || index >= end) && !(isHere && IsUsed(_parts[i])))
+            {
+                Remove(_parts[i]);
+                _parts.RemoveAt(i);
+            }
+        }
+
+        for (var i = first; i < end; i++)
+        {
+            var column = places.Items[i].Column;
+            var part = Find(column);
+            if (part is null)
+            {
+                part = new Part(column, new DataGridTitle(_header, column));
+                _hasNewParts = true;
+                AddChild(part.Title);
+                _parts.Add(part);
+            }
+
+            if (column.CanResize != part.Seam is not null)
+            {
+                part.Seam = Set(part.Seam, column.CanResize ? new DataGridSeam(_header, column) : null);
+            }
+
+            var hasFilter = Columns.ShowsFilters && column.IsFilterable;
+            if (hasFilter != part.Filter is not null)
+            {
+                part.Filter = Set(part.Filter, hasFilter ? CreateFilter(column) : null);
+            }
+        }
+
+        SortParts(places);
+    }
+
+    /// <summary>Shows where a title goes when the hand lets it go.</summary>
+    public void ShowInsertion(DataGridColumn column, double x) => Insertion = FindInsertion(column, x)?.X ?? double.NaN;
+
+    public void HideInsertion() => Insertion = double.NaN;
+
+    /// <summary>Finds the place for a title.</summary>
+    /// <param name="column">Its column.</param>
+    /// <param name="x">Where the hand is, in this visual.</param>
+    /// <returns>The column after it, or <see langword="null"/> at the end, and the place in this visual from the start. There is none when the title would stay where it is.</returns>
+    public (DataGridColumn? Before, double X)? FindInsertion(DataGridColumn column, double x)
+    {
+        if (Columns.Bind.Places.Peek() is not { } places)
+        {
+            return null;
+        }
+
+        // A title stays among those that are scrolled with it.
+        var (first, end, start) = _isFrozen ? (0, places.Frozen, 0) : (places.Frozen, places.Items.Length, places.FrozenWidth);
+        x = start + (IsRightToLeft ? Size.Width - x : x);
+        var next = first;
+        while (next < end && x >= (places.Items[next].Left + places.Items[next].Right) / 2)
+        {
+            next++;
+        }
+
+        var index = places.IndexOf(column);
+        if (index < 0 || next == index || next == index + 1)
+        {
+            return null;
+        }
+
+        var edge = next < places.Items.Length ? places.Items[next].Left : places.Total;
+        return (next < places.Items.Length ? places.Items[next].Column : null, edge - start);
+    }
+
+    /// <summary>Gets the title of a column.</summary>
+    public DataGridTitle? FindTitle(DataGridColumn column) => Find(column)?.Title;
+
+    /// <inheritdoc/>
+    protected override SizeHints OnMeasure(MeasureContext context)
+    {
+        _ = Children.Length;
+        var places = Columns.Places;
+
+        // Fields far to the side are not made, and the header has the same height without them.
+        var (title, filter) = (0d, HasFilters() ? context.Sizes.Control + FilterGap : 0);
+        foreach (var part in _parts)
+        {
+            // It says how wide it wants to be, whatever room it has.
+            title = Math.Max(title, context.Measure(part.Title, LayoutConstraints.Unbounded).Natural.Height);
+            if (part.Filter is { } field)
+            {
+                var width = places?.IndexOf(part.Column) is >= 0 and var index ? places.Items[index].Width : 0;
+                filter = Math.Max(filter, context.Measure(field, new LayoutConstraints(Math.Max(0, width - (2 * FilterSide)), double.PositiveInfinity)).Natural.Height + FilterGap);
+            }
+        }
+
+        return new SizeHints(context.RoundUp(new SizeF64(places is null ? 0 : _isFrozen ? places.FrozenWidth : places.Total - places.FrozenWidth, title + filter)));
+    }
+
+    /// <inheritdoc/>
+    protected override void OnArrange(ArrangeContext context)
+    {
+        _ = Children.Length;
+        if (Columns.Places is not { } places)
+        {
+            return;
+        }
+
+        var (start, height, title) = (_isFrozen ? 0 : places.FrozenWidth, context.Bounds.Height, 0d);
+        foreach (var part in _parts)
+        {
+            title = Math.Max(title, context.Measure(part.Title, LayoutConstraints.Unbounded).Natural.Height);
+        }
+
+        foreach (var part in _parts)
+        {
+            if (places.IndexOf(part.Column) is not (>= 0 and var index))
+            {
+                part.Arrange(context, default, default, default);
+                continue;
+            }
+
+            var (_, left, width) = places.Items[index];
+            left -= start;
+            part.Arrange(
+                context,
+                RectF64.FromSize(left, 0, width, title),
+                RectF64.FromSize(left + width - Math.Min(width, DataGridSeam.Thickness), 0, Math.Min(width, DataGridSeam.Thickness), title),
+                RectF64.FromSize(left + FilterSide, title, Math.Max(0, width - (2 * FilterSide)), Math.Max(0, height - title - FilterGap)));
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawContext context)
+    {
+        foreach (var child in Children)
+        {
+            context.Draw(child);
+        }
+
+        if (Insertion is var place && !double.IsNaN(place))
+        {
+            var width = context.Bounds.Width;
+            var x = Math.Clamp((IsRightToLeft ? width - place : place) - 1, 0, Math.Max(0, width - 2));
+            context.Fill(RectF64.FromSize(x, 0, 2, context.Bounds.Height), ThemeColor.Accent);
+        }
+    }
+
+    private const double FilterSide = 2;
+    private const double FilterGap = 4;
+
+    private bool HasFilters()
+    {
+        if (Columns.ShowsFilters)
+        {
+            foreach (var column in Columns.Set.Columns)
+            {
+                if (column.IsFilterable)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static TextBox CreateFilter(DataGridColumn column)
+    {
+        var field = new TextBox { IsClearable = true }.Text(column.Bind.Filter);
+        return field.Name(() => UIStrings.Of(field).GetFilterName(column.ShownTitle));
+    }
+
+    /// <summary>Tab and a screen reader go through the titles in the order of the columns, and then through the filters.</summary>
+    private void SortParts(ColumnPlaces places)
+    {
+        // It runs in each frame in which the grid scrolls, and in most of them there is nothing to do.
+        var (isSorted, last) = (true, -1);
+        foreach (var part in _parts)
+        {
+            var index = places.IndexOf(part.Column);
+            (isSorted, last) = (isSorted && index >= last, index);
+        }
+
+        if (!isSorted || _hasNewParts)
+        {
+            _hasNewParts = false;
+            SortChildren(places);
+        }
+    }
+
+    // It is a method of its own because its lambda makes an object where the method begins.
+    private void SortChildren(ColumnPlaces places)
+    {
+        _parts.Sort((a, b) => places.IndexOf(a.Column).CompareTo(places.IndexOf(b.Column)));
+        var children = new List<Visual>(UntrackedChildren.Length);
+        foreach (var part in _parts)
+        {
+            children.Add(part.Title);
+            if (part.Seam is { } seam)
+            {
+                children.Add(seam);
+            }
+        }
+
+        foreach (var part in _parts)
+        {
+            if (part.Filter is { } filter)
+            {
+                children.Add(filter);
+            }
+        }
+
+        children.AddRange(_leaving.Parts);
+        ReorderChildren(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(children));
+    }
+
+    private Part? Find(DataGridColumn column)
+    {
+        foreach (var part in _parts)
+        {
+            if (ReferenceEquals(part.Column, column))
+            {
+                return part;
+            }
+        }
+
+        return null;
+    }
+
+    private T? Set<T>(T? old, T? visual)
+        where T : Visual
+    {
+        if (old is not null)
+        {
+            _leaving.Add(old);
+        }
+
+        if (visual is not null)
+        {
+            _hasNewParts = true;
+            AddChild(visual);
+        }
+
+        return visual;
+    }
+
+    private bool IsUsed(Part part) => Window!.IsUsing(part.Title) || (part.Seam is { } seam && Window.IsUsing(seam)) || (part.Filter is { } filter && Window.IsUsing(filter));
+
+    private void Remove(Part part)
+    {
+        _leaving.Add(part.Title);
+        _ = Set(part.Seam, null);
+        _ = Set(part.Filter, null);
+    }
+
+    private sealed class Part(DataGridColumn column, DataGridTitle title)
+    {
+        public DataGridColumn Column => column;
+
+        public DataGridTitle Title => title;
+
+        public DataGridSeam? Seam { get; set; }
+
+        public TextBox? Filter { get; set; }
+
+        public void Arrange(ArrangeContext context, RectF64 ofTitle, RectF64 ofSeam, RectF64 ofFilter)
+        {
+            context.Arrange(title, ofTitle, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            if (Seam is { } seam)
+            {
+                context.Arrange(seam, ofSeam, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            }
+
+            if (Filter is { } filter)
+            {
+                context.Arrange(filter, ofFilter, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            }
+        }
+    }
+}

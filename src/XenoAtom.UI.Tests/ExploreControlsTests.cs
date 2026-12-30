@@ -112,6 +112,20 @@ public sealed class ExploreControlsTests
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
                     new ListView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
+                new DataGrid<int, int>(rows, static row => row)
+                {
+                    Name = "Grid",
+                    Width = 300,
+                    Height = 140,
+                    Columns =
+                    {
+                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Check = static text => text.Length > 9 ? "Too long" : null },
+                        new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}"),
+                        new NumberColumn<int, int>("Number", row => row + count.Value) { Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
+                        new CheckColumn<int>("Check", row => row % 2 == 0 ? isOn.Value : isOpen.Value) { Write = (row, value) => (row % 2 == 0 ? isOn : isOpen).Value = value },
+                        new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
+                    },
+                }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,
