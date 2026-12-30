@@ -95,4 +95,88 @@ public class FrameHistoryTests
         Assert.AreEqual(90_999, history.IndexOf(101_000));
         Assert.AreEqual(10_001, history.Frames[0].Key);
     }
+
+    [TestMethod]
+    public void TheSceneOfAFrame_IsFoundBehindAPopup()
+    {
+        // A popup counts its scenes from one.
+        var history = new FrameHistory("1");
+        history.Add(Page(frames: [Frame(1, 5, 100_000), Frame(long.MaxValue - 1, 1, 101_000) with { IsOfPopup = true }]));
+        history.Add(Page(scenes: [Scene(5, 98_000)]));
+        Assert.IsNotNull(history.Frames[0].Work);
+        Assert.IsNull(history.Frames[1].Scene);
+        Assert.AreEqual(history.Frames[0].Start, history.Origin);
+    }
+
+    [TestMethod]
+    public void WhatComesLate_MovesTheFramesAfterIt()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page(frames: [Frame(1, 1, 100_000), Frame(2, 1, 160_000), Frame(3, 1, 176_000)]));
+        Assert.IsTrue(history.IsAfterRest(1));
+        history.Add(Page(gpu: [new(1, 40_000)]));
+        Assert.IsFalse(history.IsAfterRest(1), "The GPU has worked in between.");
+        Assert.AreEqual(176_000, history.GetPlace(2, 176_000));
+    }
+
+    [TestMethod]
+    public void TheFirstFrameThatEndsAfterAPlace_IsFound_WhenALaterOneEndsEarlier()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page(frames: [Frame(1, 1, 100_000), Frame(2, 1, 116_000), Frame(3, 1, 132_000), Frame(4, 1, 148_000)], gpu: [new(1, 60_000)]));
+        Assert.AreEqual(0, history.FindFirst(155_000));
+        Assert.AreEqual(4, history.FindFirst(161_000));
+    }
+
+    [TestMethod]
+    public void WhatHasNoFrame_IsForgotten()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page(scenes: Enumerable.Range(1, 50).Select(static i => Scene(i, i * 1_000)), frames: [Frame(1, 50, 100_000)]));
+        Assert.AreEqual(1, history.WaitingScenes);
+    }
+
+    [TestMethod]
+    public void WhenTheOldestLeave_TheTimesOfTheNextFramesStay()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page(frames: Enumerable.Range(1, 100_000).Select(static i => Frame(i, i, i * Interval))));
+        history.Add(Page(frames: [Frame(100_001, 100_001, 100_001 * Interval)], gpu: [new(100_002, 2_000)]));
+        history.Add(Page(frames: [Frame(100_002, 100_002, 100_002 * Interval)]));
+        Assert.AreEqual(2_000, history.Frames[^1].GpuTime);
+        history.Add(Page(frames: Enumerable.Range(100_003, 30_000).Select(static i => Frame(i, i, i * Interval))));
+        Assert.IsLessThanOrEqualTo(FrameHistory.MaxFrames, history.Frames.Count);
+    }
+
+    [TestMethod]
+    public void TwoFramesInFlight_AreWaitedFor()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page(frames: Enumerable.Range(1, 6).Select(static i => Frame(i, 1, i * Interval)), gpu: Enumerable.Range(1, 4).Select(static i => new FrameTime(i, 1_000))));
+        Assert.IsTrue(history.IsWaiting);
+        history.Add(Page(gpu: [new(5, 1_000), new(6, 1_000)]));
+        Assert.IsFalse(history.IsWaiting);
+    }
+
+    [TestMethod]
+    public void AnOlderAnswer_DoesNotGoBack()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page(frames: [Frame(1, 1, 100_000)]) with { NextFrames = 9 });
+        history.Add(Page() with { NextFrames = 4 });
+        Assert.AreEqual(9, history.Next.Frames);
+    }
+
+    [TestMethod]
+    public void WhatIsCutOff_DoesNotChangeTheRest()
+    {
+        var history = new FrameHistory("1");
+        history.Add(Page([Scene(1, 98_000), Scene(2, 130_000)], [Frame(1, 1, 100_000), Frame(2, 1, 116_000), Frame(3, 2, 132_000)]));
+        var saved = RecordingDraft.CreateFrames(history, 2);
+        var read = new FrameHistory("1");
+        read.Add(Page(saved.Scenes, saved.Frames));
+        Assert.HasCount(2, read.Frames);
+        Assert.IsNull(read.Frames[0].Work, "It has only moved something.");
+        Assert.IsNotNull(read.Frames[1].Work);
+    }
 }

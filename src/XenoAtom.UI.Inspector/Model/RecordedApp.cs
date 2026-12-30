@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Inspector.Model;
@@ -14,19 +15,22 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
 {
     private readonly Recording _recording;
     private readonly Dictionary<int, RecordedNode> _nodes;
-    private readonly HashSet<int> _parents;
+    private readonly ILookup<int, RecordedNode> _children;
     private readonly CancellationTokenSource _closed = new();
 
     public RecordedApp(Recording recording)
     {
         _recording = recording;
         _nodes = recording.Nodes.ToDictionary(static node => node.Number);
-        _parents = [.. recording.Nodes.Select(static node => node.Parent)];
+        _children = recording.Nodes.ToLookup(static node => node.Parent);
         App = new RunningApp(Guid.NewGuid().ToString("N"), recording.App, 0, default, "");
     }
 
     /// <summary>Gets what names it in the window.</summary>
     public RunningApp App { get; }
+
+    /// <summary>Gets the windows whose frames it has.</summary>
+    public IEnumerable<string> FrameWindows => _recording.Frames.Select(static frames => frames.Window);
 
     public AppLink Connect() => new(this, _closed.Token, this);
 
@@ -48,21 +52,36 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
             open?.Add(node.Parent);
         }
 
-        var root = query.Root is null ? null : Find(query.Root);
-        var shown = new HashSet<int>();
         var nodes = new List<NodeInfo>();
-        foreach (var node in _recording.Nodes)
+        if (query.Root is null)
         {
-            if (root is null ? node.Parent == 0 || IsOpen(node.Parent) : node == root || IsOpen(node.Parent))
-            {
-                shown.Add(node.Number);
-                nodes.Add(Create(node, isCut: open?.Contains(node.Number) == false && _parents.Contains(node.Number)));
-            }
+            AddChildren(0);
+        }
+        else
+        {
+            Add(Find(query.Root));
         }
 
         return Task.FromResult(new NodePage(0, "", nodes, nodes.Count, 0, _recording.Windows, revealed?.Number.ToString(CultureInfo.InvariantCulture)));
 
-        bool IsOpen(int number) => shown.Contains(number) && open?.Contains(number) != false;
+        void AddChildren(int parent)
+        {
+            foreach (var node in _children[parent])
+            {
+                Add(node);
+            }
+        }
+
+        // The file cannot be deeper than calls can go.
+        void Add(RecordedNode node)
+        {
+            var isOpen = open?.Contains(node.Number) != false;
+            nodes.Add(Create(node, isCut: !isOpen && _children.Contains(node.Number)));
+            if (isOpen)
+            {
+                AddChildren(node.Number);
+            }
+        }
     }
 
     public Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
@@ -113,7 +132,7 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
     private static NodeInfo Create(RecordedNode node, bool isCut) => new(node.Number.ToString(CultureInfo.InvariantCulture), node.Parent, node.Number, node.Type, node.Role, node.Bounds, "", "", node.Id, IsCut: isCut);
 
     private RecordedNode Find(string node)
-        => int.TryParse(node, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && _nodes.TryGetValue(number, out var found) ? found
+        => NodeRef.TryParse(node, out var parsed) && _nodes.TryGetValue(parsed.Number, out var found) ? found
             : _recording.Nodes.FirstOrDefault(other => other.Id is { } id && node.StartsWith('#') && node.AsSpan(1).SequenceEqual(id))
             ?? throw new JsonRpcException(InspectedAppErrors.NotFound, "The recording has no such node.");
 }

@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Inspector.Model;
@@ -22,7 +23,7 @@ internal static class RecordingFile
     public const int MaxEntries = 100_000;
 
     /// <summary>The longest text in UTF-16.</summary>
-    public const int MaxTextLength = 4096;
+    public const int MaxTextLength = 8192;
 
     /// <summary>How deep the tree can be. Whoever shows it goes into it by calls.</summary>
     public const int MaxTreeDepth = 500;
@@ -30,7 +31,7 @@ internal static class RecordingFile
     private const int MaxPackedBytes = 32 * 1024 * 1024;
     private const int MaxBytes = 256 * 1024 * 1024;
 
-    // All objects in the file: frames with their scenes and two times, changes, nodes with their boxes, and windows.
+    // All objects in the file and all that is in a list: frames with their scenes and two times, changes, messages, nodes with their boxes, and windows.
     private const int MaxObjects = 800_000;
     private const int MaxWindows = 1000;
 
@@ -43,13 +44,15 @@ internal static class RecordingFile
     public static byte[] Write(Recording recording)
     {
         Check(recording);
+        var json = JsonSerializer.SerializeToUtf8Bytes(recording, RecordingJson.Default.Recording);
         using var file = new MemoryStream();
-        using (var packed = new GZipStream(file, CompressionLevel.Optimal, leaveOpen: true))
+        if (json.Length <= MaxBytes)
         {
-            JsonSerializer.Serialize(packed, recording, RecordingJson.Default.Recording);
+            using var packed = new GZipStream(file, CompressionLevel.Optimal, leaveOpen: true);
+            packed.Write(json);
         }
 
-        return file.Length <= MaxPackedBytes ? file.ToArray() : throw new InvalidDataException("The recording is too large.");
+        return file.Length is > 0 and <= MaxPackedBytes ? file.ToArray() : throw new InvalidDataException("The recording is too large.");
     }
 
     /// <summary>Reads a recording. It takes a while, so call it outside of the UI thread.</summary>
@@ -65,8 +68,9 @@ internal static class RecordingFile
             Check(recording);
             return recording;
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
+            // A text with half a character is the second one.
             throw new InvalidDataException("The recording is damaged.", exception);
         }
     }
@@ -137,16 +141,14 @@ internal static class RecordingFile
             throw new InvalidDataException("A newer inspector has made this recording. Update this one to open it.");
         }
 
-        var (objects, values) = (0, 0);
+        var (objects, values, isMember) = (0, 0, false);
         while (reader.Read())
         {
+            // A list can have a million times nothing, and needs room for each.
+            objects += !isMember && reader.TokenType is not (JsonTokenType.PropertyName or JsonTokenType.EndObject or JsonTokenType.EndArray) ? 1 : 0;
+            isMember = reader.TokenType == JsonTokenType.PropertyName;
             switch (reader.TokenType)
             {
-                case JsonTokenType.StartObject or JsonTokenType.StartArray:
-                    objects++;
-                    break;
-                case JsonTokenType.PropertyName:
-                    break;
                 case JsonTokenType.String:
                     // No character has more bytes than the six of an escape such as \u0041.
                     if (reader.ValueSpan.Length > MaxTextLength * 6 || (reader.ValueSpan.Length > MaxTextLength && reader.GetString()!.Length > MaxTextLength))
@@ -181,6 +183,7 @@ internal static class RecordingFile
         }
 
         windows.Clear();
+        Limit(recording.Frames.Count, MaxWindows);
         var (scenes, frames, times) = (0L, 0L, 0L);
         foreach (var list in recording.Frames)
         {
@@ -235,6 +238,7 @@ internal static class RecordingFile
         }
 
         Limit(recording.Nodes.Count, MaxEntries);
+        Limit(recording.Nodes.Count(static node => node is { Parent: 0 }), MaxWindows);
         var depths = new Dictionary<int, int> { [0] = 0 };
         foreach (var node in recording.Nodes)
         {
@@ -283,7 +287,7 @@ internal static class RecordingFile
             Limit(text!.Length, MaxTextLength);
         }
 
-        static bool IsNumber(string? node) => int.TryParse(node, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0;
+        static bool IsNumber(string? node) => NodeRef.TryParse(node, out _);
         static bool IsSize(double size) => size is >= 0 and <= 1e6;
         static bool IsPlace(double place) => Math.Abs(place) <= 1e9;
     }

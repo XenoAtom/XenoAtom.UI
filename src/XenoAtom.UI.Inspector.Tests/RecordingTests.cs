@@ -9,6 +9,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Inspector.Model;
+using XenoAtom.UI.Inspector.Views;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Tests;
 
@@ -54,6 +55,8 @@ public class RecordingTests
     [DataRow("{" + Head + ",\"windows\":[],\"frames\":[],\"changes\":[{\"number\":2,\"kind\":\"Run\",\"subject\":\"\"},{\"number\":2,\"kind\":\"Run\",\"subject\":\"\"}],\"messages\":[],\"nodes\":[]}", "damaged")]
     [DataRow("{" + Head + ",\"windows\":[],\"frames\":[],\"changes\":[],\"messages\":[],\"nodes\":[{\"number\":1,\"parent\":1,\"type\":\"A\",\"role\":\"B\",\"bounds\":{}}]}", "damaged")]
     [DataRow("{" + Head + ",\"windows\":[],\"frames\":[],\"changes\":[],\"messages\":[],\"nodes\":[{\"number\":1,\"type\":\"A\",\"role\":\"B\"}]}", "damaged")]
+    [DataRow("{" + Head + ",\"messages\":[\"\\uD800\"]}", "damaged")]
+    [DataRow("{" + Head + ",\"windows\":[],\"frames\":[],\"changes\":[{\"number\":2,\"kind\":\"Run\",\"subject\":\"\",\"target\":\"12.\"}],\"messages\":[],\"nodes\":[]}", "damaged")]
     public void AWrongFile_IsRefusedWithASentence(string json, string expected) => Refuses(Pack(json), expected);
 
     [TestMethod]
@@ -123,7 +126,10 @@ public class RecordingTests
 
         Refuses(file.ToArray(), "larger");
         Refuses(Pack($"{{{Head},\"messages\":[{string.Join(',', Enumerable.Repeat("{}", 900_000))}]}}"), "larger");
-        Refuses(Pack($"{{{Head},\"messages\":[\"{new string('a', 5_000)}\"]}}"), "larger");
+        Refuses(Pack($"{{{Head},\"messages\":[{string.Join(',', Enumerable.Repeat("\"\"", 2_000_000))}]}}"), "larger");
+        Refuses(Pack($"{{{Head},\"messages\":[{string.Join(',', Enumerable.Repeat("null", 2_000_000))}]}}"), "larger");
+        Refuses(Pack($"{{{Head},\"messages\":[\"{new string('a', 9_000)}\"]}}"), "larger");
+        Refuses(Pack($"{{{Head},\"messages\":[\"{new string('a', 9_000)}\\uD800\"]}}"), "damaged");
         Refuses(Pack($"{{{Head},\"x\":{new string('[', 40)}{new string(']', 40)},{Empty}}}"), "damaged");
     }
 
@@ -133,6 +139,51 @@ public class RecordingTests
         var nodes = Enumerable.Range(1, 600).Select(static i => new RecordedNode(i, i - 1, "A", "B", new Box(0, 0, 1, 1)));
         var recording = Frames.CreateRecording() with { Nodes = [.. nodes] };
         Assert.ThrowsExactly<InvalidDataException>(() => RecordingFile.Write(recording));
+    }
+
+    [TestMethod]
+    public void ManyWindows_AreRefused()
+    {
+        var nodes = Enumerable.Range(1, 2_000).Select(static i => new RecordedNode(i, 0, "A", "B", new Box(0, 0, 1, 1)));
+        Assert.ThrowsExactly<InvalidDataException>(() => RecordingFile.Write(Frames.CreateRecording() with { Nodes = [.. nodes] }));
+    }
+
+    [TestMethod]
+    public void AVisualThatHasComeBack_IsStillFound()
+    {
+        // The app writes 12.1 for a visual that has left its window once.
+        var recording = Frames.CreateRecording();
+        var changes = recording.Changes.Select(static change => change with { Target = change.Target is "12" ? "12.1" : change.Target, WriterTarget = "9.2" }).ToArray();
+        var read = RecordingFile.Read(new MemoryStream(RecordingFile.Write(recording with { Changes = changes })));
+        CollectionAssert.AreEqual(changes, read.Changes.ToArray());
+        Assert.Contains("[12.1]", FrameCauses.Write(changes[2]));
+        Assert.AreEqual("node:12.1", NodeText.Split(FrameCauses.Write(changes[2])).Single(static run => run.Link is not null).Link!.ToString());
+    }
+
+    [TestMethod]
+    public void ALongMessage_IsSaved()
+    {
+        var recording = Frames.CreateRecording() with { Messages = [new string('a', 6_100)] };
+        Assert.HasCount(1, RecordingFile.Read(new MemoryStream(RecordingFile.Write(recording))).Messages);
+    }
+
+    [TestMethod]
+    public void TheNameOfAValue_IsShownBeforeItIsSaved()
+    {
+        // An app gives it while it runs, so it can be the name of a customer.
+        var write = new ChangeInfo(6, 0, nameof(ChangeKind.Write), "State<String> \"CustomerXYZ\"", Name: "Value");
+        var draft = new RecordingDraft(Frames.CreateRecording() with { Changes = [write] }, HasApp: true);
+        Assert.Contains("CustomerXYZ", string.Join('\n', draft.Names));
+        Assert.AreEqual("State<String>", draft.Create(RecordingTexts.Values | RecordingTexts.Messages, draft).Changes.Single().Subject);
+        Assert.AreEqual(write.Subject, draft.Create(RecordingTexts.Names, draft).Changes.Single().Subject);
+    }
+
+    [TestMethod]
+    public void TheValues_HaveNoRowsWithoutOne()
+    {
+        var draft = new RecordingDraft(Frames.CreateRecording(), HasApp: true);
+        var line = Assert.ContainsSingle(draft.Values);
+        Assert.Contains("4", line);
     }
 
     [TestMethod]
@@ -196,7 +247,7 @@ public class RecordingTests
         var draft = new RecordingDraft(Frames.CreateRecording(), HasApp: true);
         var write = draft.Recording.Changes.First(static change => change.NewValue is not null);
         var now = draft with { Recording = draft.Recording with { Changes = [.. draft.Recording.Changes.Select(change => change == write ? change with { OldValue = null, NewValue = null, IsSecret = true } : change)] } };
-        var all = RecordingTexts.Ids | RecordingTexts.Values | RecordingTexts.Messages;
+        var all = RecordingTexts.Names | RecordingTexts.Values | RecordingTexts.Messages;
         Assert.IsNull(draft.Create(all, now).Changes.Single(change => change.Number == write.Number).NewValue);
         Assert.AreEqual(write, draft.Create(all, draft).Changes.Single(change => change.Number == write.Number));
 

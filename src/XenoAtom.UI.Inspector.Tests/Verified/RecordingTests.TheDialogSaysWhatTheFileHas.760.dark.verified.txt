@@ -47,14 +47,25 @@
       Text "Save a recording"
       Text "The file has the name of the app, the times of 3 frames, 17 changes, and the type and the place of 10 visuals. It has no secret, no picture and no text of the tree."
       Text "It can also have these texts. Look whether somebody else may read them:"
-      CheckBox "Ids of visuals (5)" = on
-      ScrollArea "Ids of visuals"
-        Text "code\nempty\nprice\nsave\ntotal"
-        ScrollBar = 0 in 0..6
+      CheckBox "Ids of visuals and names of values (5)" = on
+      List "Ids of visuals and names of values", 5 items
+        ScrollArea
+          ListItem "code", 1 of 5
+          ListItem "empty", 2 of 5
+          ListItem "price", 3 of 5
+          ListItem "save", 4 of 5
+          ListItem "total", 5 of 5
+          ScrollBar = 0 in 0..36
       CheckBox "Values and pressed keys (7)" = on (Focused)
-      ScrollArea "Values and pressed keys"
-        Text "Button #save [8].IsHovered: False → True\nButton #save [8].IsFocused: False → True\nButton #save [8].IsPressed: False → True\nButton #save [8].IsPressed: True → False\nState<Int32>.Value: 12 → 13\nMeasure of TextBlock #price [5], same size 28 × 18\nTextBlock #price [5].Layout: \"36 €\" → \"39 €\", by the arrange of [5]"
-        ScrollBar = 0 in 0..42
+      List "Values and pressed keys", 7 items
+        ScrollArea
+          ListItem "Button #save [8].IsHovered: False → True", 1 of 7
+          ListItem "Button #save [8].IsFocused: False → True", 2 of 7
+          ListItem "Button #save [8].IsPressed: False → True", 3 of 7
+          ListItem "Button #save [8].IsPressed: True → False", 4 of 7
+          ListItem "State<Int32>.Value: 12 → 13", 5 of 7
+          ListItem "Measure of TextBlock #price [5], same size 28 × 18", 6 of 7
+          ScrollBar = 0 in 0..92
       CheckBox "Exceptions and warnings (0)" = off (Disabled)
     Button "Save"
     Button "Cancel"

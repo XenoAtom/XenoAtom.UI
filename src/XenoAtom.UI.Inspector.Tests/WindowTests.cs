@@ -197,4 +197,16 @@ public class WindowTests
         bench.App.PressKey(Key.Enter);
         bench.WaitUntil(() => bench.Session.Details?.Node.Id == "total");
     }
+
+    [TestMethod]
+    public void ThePictureOfAnApp_IsNotInARecording()
+    {
+        using var app = new WatchedApp("Shop", Shop.Create);
+        using var bench = new InspectorBench(app);
+        bench.App.Run(() => bench.Session.Tab = DetailTab.Picture);
+        bench.WaitUntil(() => bench.Session.Picture is not null);
+        bench.App.Run(() => _ = bench.Session.OpenAsync(Frames.CreateRecording()));
+        bench.WaitUntil(() => bench.Session is { IsRecorded: true, Tree.Roots.Count: > 0 });
+        bench.App.Run(() => Assert.IsNull(bench.Session.Picture));
+    }
 }

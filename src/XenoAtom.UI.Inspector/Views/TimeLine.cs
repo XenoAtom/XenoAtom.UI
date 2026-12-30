@@ -48,9 +48,12 @@ internal sealed partial class TimeLine : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     public partial long? SelectedFrame { get; set; }
 
-    /// <summary>Gets or sets the time at the right side, without rests, or <see langword="null"/> while the newest frame is there.</summary>
-    [Bindable(Kind = PropertyKind.Picture)]
-    public partial double? LastTime { get; set; }
+    /// <summary>Gets or sets the time at the right side, without rests, or <see langword="null"/> while the newest frame is there. Each window of an app has its own.</summary>
+    public double? LastTime
+    {
+        get => Frames?.LastTime;
+        set => Bind.Frames.Peek()?.LastTime = value;
+    }
 
     /// <summary>Gets or sets the units for a microsecond.</summary>
     [Bindable(Kind = PropertyKind.Picture)]
@@ -64,7 +67,7 @@ internal sealed partial class TimeLine : Visual
     protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Image;
 
     /// <summary>Gets the time at the right side as it is now.</summary>
-    public double? GetLastTime() => Bind.LastTime.Peek() ?? (Bind.Frames.Peek() is { Frames.Count: > 0 } frames ? GetNewest(frames, Bind.Scale.Peek()) : null);
+    public double? GetLastTime() => PeekLastTime() ?? (Bind.Frames.Peek() is { Frames.Count: > 0 } frames ? GetNewest(frames, Bind.Scale.Peek()) : null);
 
     /// <summary>Shows more or less time.</summary>
     /// <param name="factor">More than one for a closer look.</param>
@@ -79,9 +82,9 @@ internal sealed partial class TimeLine : Visual
         var before = Bind.Scale.Peek();
         var scale = Math.Clamp(before * factor, SmallestScale, LargestScale);
         var room = Size.Width - x;
-        if (Bind.LastTime.Peek() is { } right)
+        if (PeekLastTime() is { } right)
         {
-            LastTime = Limit(frames, right - (room / before) + (room / scale));
+            LastTime = Limit(frames, right - (room / before) + (room / scale), scale);
         }
 
         Scale = scale;
@@ -96,11 +99,11 @@ internal sealed partial class TimeLine : Visual
         }
 
         var (scale, width) = (Bind.Scale.Peek(), Size.Width);
-        var right = Bind.LastTime.Peek() ?? GetNewest(frames, scale);
+        var right = PeekLastTime() ?? GetNewest(frames, scale);
         var (start, end) = (frames.GetPlace(index, frames.Frames[index].Start), frames.GetPlace(index, frames.Frames[index].End));
         if (start < right - (width / scale) || end > right)
         {
-            LastTime = Limit(frames, ((start + end) / 2.0) + (width / scale / 2));
+            LastTime = Limit(frames, ((start + end) / 2.0) + (width / scale / 2), scale);
         }
         else
         {
@@ -114,7 +117,7 @@ internal sealed partial class TimeLine : Visual
     {
         if (Bind.Frames.Peek() is { } frames && frames.IndexOf(key) is >= 0 and var index)
         {
-            LastTime = Limit(frames, ((frames.GetPlace(index, frames.Frames[index].Start) + frames.GetPlace(index, frames.Frames[index].End)) / 2.0) + (Size.Width / Bind.Scale.Peek() / 2));
+            LastTime = Limit(frames, ((frames.GetPlace(index, frames.Frames[index].Start) + frames.GetPlace(index, frames.Frames[index].End)) / 2.0) + (Size.Width / Bind.Scale.Peek() / 2), Bind.Scale.Peek());
         }
     }
 
@@ -150,8 +153,9 @@ internal sealed partial class TimeLine : Visual
         {
             var frame = frames.Frames[i];
             var (start, end) = (GetX(frame.Start), GetX(frame.End));
-            if (start > bounds.Width)
+            if ((frames.GetFirstStart(i) - left) * scale > bounds.Width)
             {
+                // Neither this one nor one after it begins before the right side.
                 break;
             }
 
@@ -265,20 +269,20 @@ internal sealed partial class TimeLine : Visual
 
     protected internal override void OnPointerClicked(ref PointerEvent e)
     {
-        if (e.Button != PointerButton.Left || Bind.Frames.Peek() is not { } frames)
+        if (e.Button != PointerButton.Left || Bind.Frames.Peek() is not { Frames.Count: > 0 } frames)
         {
             return;
         }
 
         // The nearest one, because a frame can be a pixel wide.
         var scale = Bind.Scale.Peek();
-        var place = (Bind.LastTime.Peek() ?? GetNewest(frames, scale)) - ((Size.Width - e.GetPosition(this).X) / scale);
+        var place = (PeekLastTime() ?? GetNewest(frames, scale)) - ((Size.Width - e.GetPosition(this).X) / scale);
         var (nearest, distance) = (-1, 12 / scale);
         for (var i = frames.FindFirst(place - distance); i < frames.Frames.Count; i++)
         {
             var frame = frames.Frames[i];
             var (start, end) = (frames.GetPlace(i, frame.Start), frames.GetPlace(i, frame.End));
-            if (start > place + distance)
+            if (frames.GetFirstStart(i) > place + distance)
             {
                 break;
             }
@@ -306,18 +310,27 @@ internal sealed partial class TimeLine : Visual
         {
             var scale = Bind.Scale.Peek();
             var newest = GetNewest(frames, scale);
-            var next = (Bind.LastTime.Peek() ?? newest) + (units / scale);
+            var next = (PeekLastTime() ?? newest) + (units / scale);
 
             // At the end it follows the newest frame again.
-            LastTime = next >= newest ? null : Limit(frames, next);
+            LastTime = next >= newest ? null : Limit(frames, next, scale);
         }
     }
 
-    private static double GetNewest(FrameHistory frames, double scale) => frames.GetPlace(frames.Frames.Count - 1, frames.Frames[^1].End) + (End / scale);
+    private static double GetNewest(FrameHistory frames, double scale) => frames.LastEnd + (End / scale);
 
-    private double Limit(FrameHistory frames, double right)
+    /// <summary>Keeps the oldest frame or the newest one in view.</summary>
+    private double Limit(FrameHistory frames, double right, double scale)
     {
-        var scale = Bind.Scale.Peek();
-        return Math.Clamp(right, frames.GetPlace(0, frames.Frames[0].Start) + Math.Min(Size.Width / 2 / scale, frames.Frames[0].End - frames.Frames[0].Start), GetNewest(frames, scale));
+        // The first frame can be the last one on the display.
+        var newest = GetNewest(frames, scale);
+        var oldest = Math.Min(newest, frames.GetPlace(0, frames.Frames[0].Start) + Math.Min(Size.Width / 2 / scale, frames.Frames[0].End - frames.Frames[0].Start));
+        return Math.Clamp(right, oldest, newest);
+    }
+
+    private double? PeekLastTime()
+    {
+        using var untracked = Run.Untracked();
+        return LastTime;
     }
 }

@@ -29,7 +29,6 @@ internal sealed class InspectorSession : IDisposable
     private readonly TimeProvider _time;
     private readonly Dispatcher _dispatcher;
     private readonly CancellationTokenSource _end = new();
-    private readonly State<RunningApp?> _app = new(null);
     private readonly State<LinkState> _link = new(LinkState.None);
     private readonly State<string?> _problem = new(null);
     private readonly State<bool> _isReadOnly = new(false);
@@ -46,25 +45,23 @@ internal sealed class InspectorSession : IDisposable
     private readonly State<long?> _selectedFrame = new(null);
     private readonly State<FrameCauses?> _causes = new(null);
 
-    // The frames of each window that somebody has looked at.
-    private readonly Dictionary<string, FrameHistory> _histories = [];
-
     private readonly State<bool> _isRecording = new(false);
     private readonly State<bool> _isRecorded = new(false);
 
-    // The changes since the recording was turned on, without values: a value can become a secret later, and then nobody tells it to the inspector.
-    private readonly List<ChangeInfo> _kept = [];
-    private bool _isKeeping;
-    private bool _isReadingFrames;
-    private bool _hasNewFrames;
+    // The app that is shown, also after its end.
+    private readonly State<AppRun?> _run = new(null);
 
-    private IInspectedApp? _client;
-
-    // One for the connection, and one in it for the stream, which begins again with another request.
-    private CancellationTokenSource? _connected;
+    // Ends the stream, which begins again with another request.
     private CancellationTokenSource? _watching;
+
+    // Counts what somebody has chosen, so that a file that takes long does not replace it.
+    private int _chosen;
+    private bool _isOpening;
+    private int _found;
+
+    // The last look at the whole tree. One before it comes too late.
+    private int _shown;
     private bool _isReading;
-    private bool _isShowing;
     private bool _isTreeOld;
     private bool _isNodeOld;
 
@@ -87,7 +84,7 @@ internal sealed class InspectorSession : IDisposable
     public BindableList<RunningApp> Apps { get; } = [];
 
     /// <summary>Gets the app that the window shows, also after its end.</summary>
-    public RunningApp? App => _app.Value;
+    public RunningApp? App => _run.Value?.App;
 
     public LinkState Link => _link.Value;
 
@@ -123,7 +120,7 @@ internal sealed class InspectorSession : IDisposable
     public InspectorTree Tree { get; }
 
     /// <summary>Gets whether the tree is read as a whole, such as after connecting. Then its first nodes open.</summary>
-    public bool IsShowing => _isShowing;
+    public bool IsShowing { get; private set; }
 
     /// <summary>Gets the key of the selected node, or <see langword="null"/>.</summary>
     public string? Selected => _selected.Value;
@@ -196,19 +193,21 @@ internal sealed class InspectorSession : IDisposable
         get => _frames.Value?.Window;
         set
         {
-            if (value is not null && value != _frames.Peek()?.Window)
+            if (value is not null && value != _frames.Peek()?.Window && _run.Peek() is { } run)
             {
-                if (!_histories.TryGetValue(value, out var history))
-                {
-                    _histories.Add(value, history = new FrameHistory(value));
-                }
-
                 SelectFrame(null);
-                _frames.Value = history;
+                _frames.Value = run.GetHistory(value);
                 ReadFrames();
             }
         }
     }
+
+    /// <summary>Gets the windows whose frames can be shown: those that are open, and those that have closed since somebody looks.</summary>
+    public IReadOnlyList<string> FrameWindows
+        => [.. (State?.Windows ?? []).Select(static window => window.Window).Union(_run.Value?.Histories.Where(static history => history.Version > 0).Select(static history => history.Window) ?? [])];
+
+    /// <summary>Gets the number of changes that a recording has so far.</summary>
+    public int KeptChanges => _run.Peek()?.Kept.Count ?? 0;
 
     /// <summary>Gets the key of the selected frame, or <see langword="null"/>.</summary>
     public long? SelectedFrame => _selectedFrame.Value;
@@ -233,8 +232,9 @@ internal sealed class InspectorSession : IDisposable
     /// <summary>Reads the list of the apps that run.</summary>
     public async Task FindAppsAsync()
     {
+        var find = ++_found;
         var apps = await Task.Run(_source.Find);
-        if (!_end.IsCancellationRequested && !Apps.SequenceEqual(apps.Reverse()))
+        if (find == _found && !_end.IsCancellationRequested && !Apps.SequenceEqual(apps.Reverse()))
         {
             Apps.Clear();
             Apps.AddRange(apps.Reverse());
@@ -251,6 +251,8 @@ internal sealed class InspectorSession : IDisposable
     /// <returns>A task that ends when it is here. It does not fail: <see cref="Problem"/> says what is wrong, and what was shown before stays.</returns>
     public async Task OpenAsync(FileGrant file)
     {
+        var chosen = ++_chosen;
+        _isOpening = true;
         try
         {
             var recording = await Task.Run(async () =>
@@ -258,11 +260,18 @@ internal sealed class InspectorSession : IDisposable
                 await using var stream = await file.OpenReadAsync(_end.Token);
                 return RecordingFile.Read(stream);
             }, _end.Token);
-            await OpenAsync(recording);
+            if (chosen == _chosen)
+            {
+                await OpenAsync(recording);
+            }
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            _problem.Value = $"{file.Name} cannot be opened. {exception.Message}";
+            if (chosen == _chosen)
+            {
+                _isOpening = false;
+                _problem.Value = $"{file.Name} cannot be opened. {exception.Message}";
+            }
         }
         catch (OperationCanceledException)
         {
@@ -279,12 +288,20 @@ internal sealed class InspectorSession : IDisposable
 
     private async Task ConnectAsync(RunningApp app, RecordedApp? recorded)
     {
-        var isSame = _app.Peek() is { } before && IsSameProgram(before, app);
+        _chosen++;
+        _isOpening = false;
+        var isSame = recorded is null && _run.Peek()?.App is { } before && IsSameProgram(before, app);
         var selected = isSame ? _selectedId : null;
         Leave();
-        var connected = _connected = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
+        if (!isSame)
+        {
+            // The same program shows its last state until the new one is here.
+            ForgetApp();
+        }
+
         ForgetFrames();
-        (_app.Value, _link.Value, _problem.Value, _isRecorded.Value) = (app, LinkState.Connecting, null, recorded is not null);
+        var run = new AppRun(app, _end.Token);
+        (_run.Value, _link.Value, _problem.Value, _isRecorded.Value) = (run, LinkState.Connecting, null, recorded is not null);
         if (recorded is not null)
         {
             // It has no other tree.
@@ -293,17 +310,18 @@ internal sealed class InspectorSession : IDisposable
 
         try
         {
-            var link = recorded?.Connect() ?? await _source.ConnectAsync(app, connected.Token);
-            if (connected.IsCancellationRequested)
+            var link = recorded?.Connect() ?? await _source.ConnectAsync(app, run.Token);
+            if (run.Token.IsCancellationRequested)
             {
                 await link.Connection.DisposeAsync();
                 return;
             }
 
             // Whoever ends the connection, the app or the window, comes here.
-            connected.Token.Register(() => _ = link.Connection.DisposeAsync().AsTask());
-            link.Closed.Register(() => Post(() => Lose(connected)));
-            var info = await link.App.GetInfoAsync(connected.Token);
+            run.Token.Register(() => _ = link.Connection.DisposeAsync().AsTask());
+            link.Closed.Register(() => Post(() => Lose(run)));
+            run.Client = link.App;
+            var info = await run.AskAsync(static (client, token) => client.GetInfoAsync(token));
             if (info.Version < LeastVersion)
             {
                 Leave();
@@ -311,17 +329,22 @@ internal sealed class InspectorSession : IDisposable
                 return;
             }
 
-            (_client, _isReadOnly.Value, _link.Value) = (link.App, info.IsReadOnly, LinkState.Connected);
+            (_isReadOnly.Value, _link.Value) = (info.IsReadOnly, LinkState.Connected);
+            foreach (var window in recorded?.FrameWindows ?? [])
+            {
+                await run.ReadFramesAsync(run.GetHistory(window));
+            }
+
             Watch();
             await ShowTreeAsync(selected is null ? null : $"#{selected}");
         }
-        catch (OperationCanceledException) when (connected.IsCancellationRequested)
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
         {
             // Another app was chosen, or the window has closed.
         }
         catch (Exception exception) when (exception is IOException or JsonRpcException or ObjectDisposedException)
         {
-            if (ReferenceEquals(connected, _connected))
+            if (ReferenceEquals(run, _run.Peek()))
             {
                 Leave();
                 (_link.Value, _problem.Value) = (LinkState.Ended, exception.Message);
@@ -333,7 +356,7 @@ internal sealed class InspectorSession : IDisposable
     public async Task ConnectAgainAsync()
     {
         await FindAppsAsync();
-        if (_app.Peek() is not { } app)
+        if (_run.Peek()?.App is not { } app)
         {
             return;
         }
@@ -351,11 +374,11 @@ internal sealed class InspectorSession : IDisposable
     /// <summary>Goes back to the list of the apps.</summary>
     public void Disconnect()
     {
+        _chosen++;
+        _isOpening = false;
         Leave();
-        (_app.Value, _link.Value, _problem.Value, _state.Value, _isRecorded.Value) = (null, LinkState.None, null, null, false);
-        Tree.Clear();
-        (_selected.Value, _selectedId) = (null, null);
-        ForgetNode();
+        (_run.Value, _link.Value, _problem.Value, _isRecorded.Value) = (null, LinkState.None, null, false);
+        ForgetApp();
         ForgetFrames();
     }
 
@@ -394,31 +417,26 @@ internal sealed class InspectorSession : IDisposable
         }
 
         var scene = history.Frames[index].Frame.Scene;
-        // The app keeps only its last changes, so the answer can be that they are gone.
+        var run = _run.Peek()!;
         var changes = new List<ChangeInfo>();
         try
         {
-            if (_client is { } client && _connected is { } connected)
+            await run.ReadChangesAsync(new ChangeQuery(0, history.Window, scene), page =>
             {
-                for (var (page, after) = (default(ChangePage), 0L); page is null || page.HasMore; after = page.Changes[^1].Number)
-                {
-                    page = await client.GetChangesAsync(new ChangeQuery(after, history.Window, scene), connected.Token);
-                    changes.AddRange(page.Changes);
-                    if (page.Changes.Count == 0)
-                    {
-                        break;
-                    }
-                }
-            }
+                changes.AddRange(page);
+                return _selectedFrame.Peek() == key;
+            });
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            // Then nobody knows them.
+            // Then only the recording knows them.
         }
 
-        if (_selectedFrame.Peek() == key)
+        // The same number can be a frame of another window by now.
+        if (_selectedFrame.Peek() == key && ReferenceEquals(_frames.Peek(), history))
         {
-            _causes.Value = new FrameCauses(scene, changes.Count > 0 ? changes : FrameCauses.Select(_kept, history.Window, scene));
+            // The app keeps only its last changes, so it can have forgotten some of them.
+            _causes.Value = new FrameCauses(scene, AppRun.Join(FrameCauses.Select(run.Kept, history.Window, scene), changes));
         }
     }
 
@@ -429,12 +447,18 @@ internal sealed class InspectorSession : IDisposable
     {
         try
         {
-            if (_client is not { } client || _connected is not { } connected)
+            if (Current is not { } run)
             {
                 return null;
             }
 
-            var (first, nodes) = await client.ReadTreeAsync(new TreeQuery(IsVisual: _isVisual.Peek(), MaxNodes: MostNodes, Open: [], Reveal: node), connected.Token);
+            var isVisual = _isVisual.Peek();
+            var (first, nodes) = await run.AskAsync((client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: isVisual, MaxNodes: MostNodes, Open: [], Reveal: node), token));
+            if (isVisual != _isVisual.Peek())
+            {
+                return null;
+            }
+
             var way = new List<string>();
             for (var found = nodes.Find(other => other.Node == first.Revealed); found is not null; found = nodes.Find(other => other.Number == found.Parent))
             {
@@ -467,12 +491,12 @@ internal sealed class InspectorSession : IDisposable
     {
         try
         {
-            if (term.Length == 0 || _client is not { } client || _connected is not { } connected)
+            if (term.Length == 0 || Current is not { } run)
             {
                 return false;
             }
 
-            var (_, nodes) = await client.ReadTreeAsync(new TreeQuery(IsVisual: _isVisual.Peek(), MaxNodes: MostNodes), connected.Token);
+            var (_, nodes) = await run.AskAsync((client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: _isVisual.Peek(), MaxNodes: MostNodes), token));
             var start = nodes.FindIndex(node => node.Node == _selected.Peek()) + 1;
             for (var i = 0; i < nodes.Count; i++)
             {
@@ -499,8 +523,8 @@ internal sealed class InspectorSession : IDisposable
     {
         try
         {
-            if (_client is { } client && _connected is { } connected
-                && (await client.PickAsync(new PickRequest([new Place(place.X, place.Y)], picture.Window, _isVisual.Peek()), connected.Token)).Nodes is [{ } node])
+            if (Current is { } run
+                && (await run.AskAsync((client, token) => client.PickAsync(new PickRequest([new Place(place.X, place.Y)], picture.Window, _isVisual.Peek()), token))).Nodes is [{ } node])
             {
                 await RevealAsync(node.Node);
             }
@@ -519,15 +543,15 @@ internal sealed class InspectorSession : IDisposable
     /// <returns>What is wrong, or <see langword="null"/>.</returns>
     public async Task<string?> ChangeAsync(string node, string property, string? value, string change)
     {
-        if (_client is not { } client || _connected is not { } connected)
+        if (Current is not { } run)
         {
             return "There is no connection to the app.";
         }
 
         try
         {
-            var result = await client.SetPropertyAsync(new PropertyRequest(node, property, value, change), connected.Token);
-            await ReadDetailsAsync(client, connected.Token);
+            var result = await run.AskAsync((client, token) => client.SetPropertyAsync(new PropertyRequest(node, property, value, change), token));
+            await ReadDetailsAsync(run);
             return result.IsDone ? null : "The app has refused it.";
         }
         catch (JsonRpcException exception)
@@ -559,7 +583,7 @@ internal sealed class InspectorSession : IDisposable
     private void OnAppsChanged() => Post(async () =>
     {
         await FindAppsAsync();
-        if (_link.Peek() == LinkState.Ended && _app.Peek() is { } app && Apps.FirstOrDefault(other => other.Instance != app.Instance && IsSameProgram(app, other)) is { } next)
+        if (!_isOpening && _link.Peek() == LinkState.Ended && _run.Peek()?.App is { } app && Apps.FirstOrDefault(other => other.Instance != app.Instance && IsSameProgram(app, other)) is { } next)
         {
             await ConnectAsync(next);
         }
@@ -583,31 +607,41 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Gets the app when it can be asked.</summary>
+    private AppRun? Current => _run.Peek() is { CanAsk: true } run ? run : null;
+
     /// <summary>The app has closed the connection. What was read stays.</summary>
-    private void Lose(CancellationTokenSource connected)
+    private void Lose(AppRun run)
     {
-        if (ReferenceEquals(connected, _connected))
+        if (ReferenceEquals(run, _run.Peek()) && !run.Token.IsCancellationRequested)
         {
             Leave();
-            (_link.Value, _problem.Value) = (LinkState.Ended, $"{_app.Peek()?.Name} has ended. What you see is its last state.");
+            (_link.Value, _problem.Value) = (LinkState.Ended, $"{run.App.Name} has ended. What you see is its last state.");
             Post(async () => await FindAppsAsync());
         }
     }
 
     private void Leave()
     {
-        var connected = _connected;
-        (_client, _connected, _watching) = (null, null, null);
-        connected?.Cancel();
+        StopWatching();
+        if (_run.Peek() is { Token.IsCancellationRequested: false } run)
+        {
+            run.End();
+        }
     }
 
     /// <summary>Each run of an app has a clock and numbers of its own.</summary>
     private void ForgetFrames()
     {
-        _histories.Clear();
-        _kept.Clear();
         _isRecording.Value = false;
         (_frames.Value, _selectedFrame.Value, _causes.Value) = (null, null, null);
+    }
+
+    private void ForgetApp()
+    {
+        Tree.Clear();
+        (_state.Value, _picture.Value, _selected.Value, _selectedId) = (null, null, null, null);
+        ForgetNode();
     }
 
     private void ForgetNode()
@@ -619,16 +653,22 @@ internal sealed class InspectorSession : IDisposable
     /// <param name="node">The node to show, or <see langword="null"/>.</param>
     private async Task ShowTreeAsync(string? node)
     {
-        if (_client is not { } client || _connected is not { } connected)
+        if (Current is not { } run)
         {
             return;
         }
 
-        _isShowing = true;
+        var shown = ++_shown;
+        IsShowing = true;
         try
         {
             var query = new TreeQuery(IsVisual: _isVisual.Peek(), MaxNodes: MostNodes, Open: []);
-            var (_, nodes) = await client.ReadTreeAsync(query, connected.Token);
+            var (_, nodes) = await run.AskAsync((client, token) => client.ReadTreeAsync(query, token));
+            if (shown != _shown)
+            {
+                return;
+            }
+
             Tree.Clear();
             Tree.Update(nodes);
             foreach (var root in Tree.Roots.ToArray())
@@ -639,6 +679,11 @@ internal sealed class InspectorSession : IDisposable
                 {
                     Tree.Expanded.Add(next.Key);
                     await children.LoadAsync();
+                    if (shown != _shown || run.Token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
                     if (children.Items is not [var only])
                     {
                         break;
@@ -653,7 +698,7 @@ internal sealed class InspectorSession : IDisposable
                 await RevealAsync(node);
             }
         }
-        catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering)
+        catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering && shown == _shown && run.CanAsk)
         {
             TellHang(exception);
             Run();
@@ -664,41 +709,55 @@ internal sealed class InspectorSession : IDisposable
         }
         finally
         {
-            _isShowing = false;
+            if (shown == _shown)
+            {
+                IsShowing = false;
+            }
         }
     }
 
     /// <summary>Reads what is in a node that somebody opens.</summary>
     private async Task<IReadOnlyList<TreeNode>> LoadAsync(TreeNode node, CancellationToken cancellationToken)
     {
-        if (_client is not { } client)
+        if (Current is not { } run)
         {
             throw new IOException("There is no connection to the app.");
         }
 
-        var (_, nodes) = await client.ReadTreeAsync(new TreeQuery(node.Key, _isVisual.Peek(), MaxNodes: MostNodes, Open: [node.Number]), cancellationToken);
+        var (_, nodes) = await run.AskAsync(async (client, token) =>
+        {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(token, cancellationToken);
+            return await client.ReadTreeAsync(new TreeQuery(node.Key, _isVisual.Peek(), MaxNodes: MostNodes, Open: [node.Number]), either.Token);
+        });
         return Tree.Create(nodes, node.Number);
     }
 
     /// <summary>Follows the state of the app, with what the window needs now.</summary>
     private void Watch()
     {
-        _watching?.Cancel();
-        if (_client is { } client && _connected is { } connected)
+        StopWatching();
+        if (Current is { } run)
         {
             _isHurried = true;
             _hurry?.TrySetResult();
-            _watching = CancellationTokenSource.CreateLinkedTokenSource(connected.Token);
-            Follow(client, new WatchRequest(_isPicking.Peek(), _place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek()), _watching.Token);
+            _watching = CancellationTokenSource.CreateLinkedTokenSource(run.Token);
+            Follow(run, new WatchRequest(_isPicking.Peek(), _place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek()), _watching.Token);
         }
     }
 
+    private void StopWatching()
+    {
+        _watching?.Cancel();
+        _watching?.Dispose();
+        _watching = null;
+    }
+
     // Like a handler of an event: nobody waits for its end.
-    private async void Follow(IInspectedApp client, WatchRequest request, CancellationToken cancellationToken)
+    private async void Follow(AppRun run, WatchRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            await foreach (var state in client.WatchAsync(request, cancellationToken))
+            await foreach (var state in run.Client!.WatchAsync(request, cancellationToken))
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
@@ -708,7 +767,7 @@ internal sealed class InspectorSession : IDisposable
                 var before = _state.Peek();
                 _state.Value = state;
                 (_link.Value, _problem.Value) = state.Activity is { } activity
-                    ? (LinkState.Hanging, $"{_app.Peek()?.Name} does not answer. Its UI thread works on this: {activity}")
+                    ? (LinkState.Hanging, $"{run.App.Name} does not answer. Its UI thread works on this: {activity}")
                     : (LinkState.Connected, null);
                 if (request.HasPointer && state.PointerTarget is { } target && target != before?.PointerTarget)
                 {
@@ -717,7 +776,7 @@ internal sealed class InspectorSession : IDisposable
 
                 if (request.HasFrames)
                 {
-                    FramesWindow ??= state.Windows.FirstOrDefault()?.Window;
+                    FramesWindow ??= FrameWindows.FirstOrDefault();
                     ReadFrames();
                     KeepChanges();
                 }
@@ -731,7 +790,7 @@ internal sealed class InspectorSession : IDisposable
         catch (JsonRpcException exception) when (!cancellationToken.IsCancellationRequested && _link.Peek() != LinkState.Ended)
         {
             // Without a word the window would look as if nothing happened in the app. When the connection has ended, that is said right after this.
-            _problem.Value = $"{_app.Peek()?.Name} does not tell of its changes any more: {exception.Message}";
+            _problem.Value = $"{run.App.Name} does not tell of its changes any more: {exception.Message}";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -742,34 +801,33 @@ internal sealed class InspectorSession : IDisposable
     /// <summary>Reads the frames that are new. This does not touch the UI thread of the app, so it also works while that one hangs.</summary>
     private async void ReadFrames()
     {
-        _hasNewFrames = true;
-        if (_isReadingFrames)
+        if (Current is not { } run)
         {
             return;
         }
 
-        _isReadingFrames = true;
+        run.HasNewFrames = true;
+        if (run.IsReadingFrames)
+        {
+            return;
+        }
+
+        run.IsReadingFrames = true;
         try
         {
             var hasWaited = false;
-            while ((_place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek()) && _frames.Peek() is { } history && _client is { } client && _connected is { } connected && (_hasNewFrames || (history.IsWaiting && !hasWaited)))
+            while ((_place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek()) && run.CanAsk && _frames.Peek() is { } history && (run.HasNewFrames || (history.IsWaiting && !hasWaited)))
             {
-                if (!_hasNewFrames)
+                hasWaited = !run.HasNewFrames;
+                if (hasWaited)
                 {
                     // The GPU and the display tell of the last frame when it is over, and no other one says that the app has more.
-                    hasWaited = true;
-                    await Task.Delay(TimeSpan.FromMilliseconds(250), _end.Token);
+                    await Task.Delay(TimeSpan.FromMilliseconds(250), run.Token);
                 }
 
-                _hasNewFrames = false;
-                if (_isRecording.Peek())
-                {
-                    await ReadAllFramesAsync(client, connected.Token);
-                }
-                else
-                {
-                    await ReadFramesAsync(client, history, connected.Token);
-                }
+                // Somebody can have chosen another window meanwhile.
+                run.HasNewFrames = false;
+                await (_isRecording.Peek() ? ReadAllFramesAsync(run) : run.ReadFramesAsync(_frames.Peek() ?? history));
             }
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -778,33 +836,17 @@ internal sealed class InspectorSession : IDisposable
         }
         finally
         {
-            _isReadingFrames = false;
+            run.IsReadingFrames = false;
         }
     }
 
-    private static async Task ReadFramesAsync(IInspectedApp client, FrameHistory history, CancellationToken cancellationToken)
-    {
-        FramePage page;
-        do
-        {
-            page = await client.GetFramesAsync(history.Next, cancellationToken);
-            history.Add(page);
-        }
-        while (page.HasMore);
-    }
-
-    private async Task ReadAllFramesAsync(IInspectedApp client, CancellationToken cancellationToken)
+    private async Task ReadAllFramesAsync(AppRun run)
     {
         foreach (var window in _state.Peek()?.Windows ?? [])
         {
-            if (!_histories.TryGetValue(window.Window, out var history))
-            {
-                _histories.Add(window.Window, history = new FrameHistory(window.Window));
-            }
-
             try
             {
-                await ReadFramesAsync(client, history, cancellationToken);
+                await run.ReadFramesAsync(run.GetHistory(window.Window));
             }
             catch (JsonRpcException exception) when (exception.Code == InspectedAppErrors.NotFound)
             {
@@ -816,27 +858,33 @@ internal sealed class InspectorSession : IDisposable
     /// <summary>Reads the changes that are new, while the recording is on.</summary>
     private async void KeepChanges()
     {
-        if (!_isRecording.Peek() || _isKeeping || _client is not { } client || _connected is not { } connected)
+        if (!_isRecording.Peek() || Current is not { IsKeeping: false } run)
         {
             return;
         }
 
-        _isKeeping = true;
+        run.IsKeeping = true;
         try
         {
-            while (_isRecording.Peek() && _state.Peek()?.Change is { } newest && GetLast() is var last && newest > last)
+            var kept = run.Kept;
+            if (_state.Peek()?.Change is { } newest && (kept is [.., var last] ? last.Number : 0) is var after && newest > after)
             {
-                var changes = await ReadChangesAsync(client, last, connected.Token);
-                if (changes.Count == 0 || connected.IsCancellationRequested)
+                await run.ReadChangesAsync(new ChangeQuery(after), page =>
                 {
-                    break;
-                }
+                    if (!_isRecording.Peek())
+                    {
+                        return false;
+                    }
 
-                _kept.AddRange(changes.Select(RecordingDraft.WithoutValues));
-                if (_kept.Count > RecordingFile.MaxEntries)
-                {
-                    _kept.RemoveRange(0, _kept.Count - (RecordingFile.MaxEntries * 9 / 10));
-                }
+                    kept.AddRange(page.Select(RecordingDraft.WithoutValues));
+                    if (kept.Count > RecordingFile.MaxEntries)
+                    {
+                        kept.RemoveRange(0, kept.Count - (RecordingFile.MaxEntries * 9 / 10));
+                    }
+
+                    // What comes after this is told by another state.
+                    return page[^1].Number < newest;
+                });
             }
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -845,46 +893,37 @@ internal sealed class InspectorSession : IDisposable
         }
         finally
         {
-            _isKeeping = false;
+            run.IsKeeping = false;
         }
-
-        long GetLast() => _kept is [.., var last] ? last.Number : 0;
     }
 
-    private static async Task<List<ChangeInfo>> ReadChangesAsync(IInspectedApp client, long after, CancellationToken cancellationToken)
-    {
-        var changes = new List<ChangeInfo>();
-        ChangePage page;
-        do
-        {
-            page = await client.GetChangesAsync(new ChangeQuery(after), cancellationToken);
-            changes.AddRange(page.Changes);
-            after = page.Changes is [.., var last] ? last.Number : after;
-        }
-        while (page is { HasMore: true, Changes.Count: > 0 });
-        return changes;
-    }
-
-    /// <summary>Reads what a recording would have now, or <see langword="null"/> when there is no app. What an app that has ended had told before is still there.</summary>
+    /// <summary>
+    /// Reads what a recording would have now, or <see langword="null"/> when there is no app, or another one meanwhile. What an app that has ended had told before is
+    /// still there.
+    /// </summary>
     public async Task<RecordingDraft?> CreateDraftAsync()
     {
-        if (_app.Peek() is not { } app)
+        if (_run.Peek() is not { } run)
         {
             return null;
         }
 
-        IReadOnlyList<ChangeInfo> changes = [];
+        var changes = new List<ChangeInfo>();
         IReadOnlyList<string> messages = [];
         List<RecordedNode>? nodes = null;
         var hasApp = false;
         try
         {
-            if (_client is { } client && _connected is { } connected)
+            if (run.CanAsk)
             {
-                await ReadAllFramesAsync(client, connected.Token);
-                nodes = [.. (await client.ReadTreeAsync(new TreeQuery(IsVisual: true, MaxNodes: MostNodes), connected.Token)).Nodes.Select(RecordingDraft.CreateNode)];
-                changes = await ReadChangesAsync(client, 0, connected.Token);
-                messages = (await client.GetMessagesAsync(connected.Token)).Lines;
+                await ReadAllFramesAsync(run);
+                nodes = [.. (await run.AskAsync(static (client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: true, MaxNodes: MostNodes), token))).Nodes.Select(RecordingDraft.CreateNode)];
+                await run.ReadChangesAsync(new ChangeQuery(), page =>
+                {
+                    changes.AddRange(page);
+                    return changes.Count < RecordingFile.MaxEntries;
+                });
+                messages = (await run.AskAsync(static (client, token) => client.GetMessagesAsync(token))).Lines;
                 hasApp = true;
             }
         }
@@ -894,20 +933,25 @@ internal sealed class InspectorSession : IDisposable
             (changes, messages) = ([], []);
         }
 
-        var first = changes is [var oldest, ..] ? oldest.Number : long.MaxValue;
-        var windows = _state.Peek()?.Windows ?? [];
-        var histories = _histories.Values.Where(static history => history.Frames.Count > 0).ToArray();
+        if (!ReferenceEquals(run, _run.Peek()))
+        {
+            return null;
+        }
+
+        var all = AppRun.Join(run.Kept, changes);
+        var histories = run.Histories.Where(static history => history.Frames.Count > 0).ToArray();
         return new RecordingDraft(
             new Recording(
                 Recording.FormatName,
                 Recording.NewestVersion,
-                app.Name,
-                windows,
+                RecordingDraft.Cut(run.App.Name),
+                _state.Peek()?.Windows ?? [],
                 [.. histories.Select(history => RecordingDraft.CreateFrames(history, RecordingFile.MaxEntries / histories.Length))],
-                [.. _kept.TakeWhile(change => change.Number < first), .. changes],
-                messages,
+                [.. all.Skip(all.Count - RecordingFile.MaxEntries)],
+                [.. messages.Select(RecordingDraft.Cut)],
                 nodes ?? (_isVisual.Peek() ? Tree.GetAll().ConvertAll(RecordingDraft.CreateNode) : [])),
-            hasApp);
+            hasApp)
+        { Run = run };
     }
 
     /// <summary>Writes a recording into a file.</summary>
@@ -920,7 +964,8 @@ internal sealed class InspectorSession : IDisposable
         try
         {
             // The dialogs can have been open for a long time.
-            var recording = draft.Create(texts, await CreateDraftAsync() ?? draft with { HasApp = false });
+            var now = await CreateDraftAsync();
+            var recording = draft.Create(texts, now is not null && ReferenceEquals(now.Run, draft.Run) ? now : draft with { HasApp = false });
             await Task.Run(async () =>
             {
                 var bytes = RecordingFile.Write(recording);
@@ -940,7 +985,7 @@ internal sealed class InspectorSession : IDisposable
     {
         try
         {
-            return _client is { } client && _connected is { } connected ? (await client.GetMessagesAsync(connected.Token)).Lines : [];
+            return Current is { } run ? (await run.AskAsync(static (client, token) => client.GetMessagesAsync(token))).Lines : [];
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -991,7 +1036,7 @@ internal sealed class InspectorSession : IDisposable
         _isReading = true;
         try
         {
-            while (_place.Peek() == InspectorPlace.Tree && (_isTreeOld || _isNodeOld) && _client is { } client && _connected is { } connected)
+            while (_place.Peek() == InspectorPlace.Tree && (_isTreeOld || _isNodeOld) && Current is { } run)
             {
                 (var isTreeOld, _isTreeOld, _isNodeOld, _isHurried) = (_isTreeOld, false, false, false);
                 var start = Stopwatch.GetTimestamp();
@@ -999,16 +1044,16 @@ internal sealed class InspectorSession : IDisposable
                 {
                     if (isTreeOld)
                     {
-                        await ReadTreeAsync(client, connected.Token);
+                        await ReadTreeAsync(run);
                     }
 
-                    await ReadDetailsAsync(client, connected.Token);
+                    await ReadDetailsAsync(run);
                     if (isTreeOld && !_isTreeOld && _link.Peek() == LinkState.Hanging && _state.Peek()?.Activity is null)
                     {
                         (_link.Value, _problem.Value) = (LinkState.Connected, null);
                     }
                 }
-                catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering && ReferenceEquals(connected, _connected))
+                catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotAnswering && run.CanAsk)
                 {
                     TellHang(exception);
                 }
@@ -1046,16 +1091,16 @@ internal sealed class InspectorSession : IDisposable
         (_isTreeOld, _isNodeOld) = (true, true);
         if (_link.Peek() == LinkState.Connected)
         {
-            (_link.Value, _problem.Value) = (LinkState.Hanging, $"{_app.Peek()?.Name} does not answer. {exception.Message}");
+            (_link.Value, _problem.Value) = (LinkState.Hanging, $"{App?.Name} does not answer. {exception.Message}");
         }
     }
 
-    private async Task ReadTreeAsync(IInspectedApp client, CancellationToken cancellationToken)
+    private async Task ReadTreeAsync(AppRun run)
     {
         if (Tree.Roots.Count == 0)
         {
             // The app has hung when somebody connected, or had no window.
-            if (!_isShowing)
+            if (!IsShowing)
             {
                 await ShowTreeAsync(_selectedId is null ? null : $"#{_selectedId}");
             }
@@ -1064,8 +1109,8 @@ internal sealed class InspectorSession : IDisposable
         }
 
         var isVisual = _isVisual.Peek();
-        var (_, nodes) = await client.ReadTreeAsync(new TreeQuery(IsVisual: isVisual, MaxNodes: MostNodes, Open: Tree.GetOpen()), cancellationToken);
-        if (isVisual != _isVisual.Peek() || !ReferenceEquals(client, _client))
+        var (_, nodes) = await run.AskAsync((client, token) => client.ReadTreeAsync(new TreeQuery(IsVisual: isVisual, MaxNodes: MostNodes, Open: Tree.GetOpen()), token));
+        if (isVisual != _isVisual.Peek())
         {
             return;
         }
@@ -1078,7 +1123,7 @@ internal sealed class InspectorSession : IDisposable
     }
 
     /// <summary>Reads what the window shows of the selected node.</summary>
-    private async Task ReadDetailsAsync(IInspectedApp client, CancellationToken cancellationToken)
+    private async Task ReadDetailsAsync(AppRun run)
     {
         var (node, tab) = (_selected.Peek(), _tab.Peek());
         if (node is null && tab != DetailTab.Picture)
@@ -1088,10 +1133,10 @@ internal sealed class InspectorSession : IDisposable
 
         try
         {
-            var details = node is null ? null : await client.ReadDetailsAsync(node, cancellationToken);
-            var lines = tab == DetailTab.Why && node is not null ? (await client.ExplainAsync(new ExplainQuery(node), cancellationToken)).Lines : null;
-            var picture = tab == DetailTab.Picture ? await ReadPictureAsync(client, node, cancellationToken) : null;
-            if (node != _selected.Peek() || !ReferenceEquals(client, _client))
+            var details = node is null ? null : await run.AskAsync((client, token) => client.ReadDetailsAsync(node, token));
+            var lines = tab == DetailTab.Why && node is not null ? (await run.AskAsync((client, token) => client.ExplainAsync(new ExplainQuery(node), token))).Lines : null;
+            var picture = tab == DetailTab.Picture ? await ReadPictureAsync(run, node) : null;
+            if (node != _selected.Peek())
             {
                 return;
             }
@@ -1102,7 +1147,7 @@ internal sealed class InspectorSession : IDisposable
         }
         catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotFound && node is not null)
         {
-            if (node == _selected.Peek() && (await client.GetTreeAsync(new TreeQuery(IsVisual: true, Open: []), cancellationToken)).Nodes.Count > 0)
+            if (node == _selected.Peek() && (await run.AskAsync(static (client, token) => client.GetTreeAsync(new TreeQuery(IsVisual: true, Open: []), token))).Nodes.Count > 0)
             {
                 // It has left its window. The tree says so too.
                 ForgetNode();
@@ -1114,7 +1159,7 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
-    private async Task<AppPicture?> ReadPictureAsync(IInspectedApp client, string? node, CancellationToken cancellationToken)
+    private async Task<AppPicture?> ReadPictureAsync(AppRun run, string? node)
     {
         // The whole window, so that somebody can pick another node in it.
         var window = GetWindow(node) ?? _state.Peek()?.Windows.FirstOrDefault()?.Window;
@@ -1123,7 +1168,7 @@ internal sealed class InspectorSession : IDisposable
             return null;
         }
 
-        var (data, info) = await client.ReadPictureAsync(new CaptureRequest(window, Padding: 0), cancellationToken);
+        var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0), token));
         return new AppPicture(window, info, Bitmap.Decode(data));
     }
 

@@ -44,7 +44,7 @@ internal sealed class TreePage
         Search = new SearchBox { Name = "Find a node", Placeholder = "Find", MinWidth = 90 };
         Search.ResultCount(() => _missing.Value is { } missing && Search.Text == missing ? 0 : null);
         Search.OnCommitted(async _ => _missing.Value = Search.Text is { Length: > 0 } term && session.CanAsk && !await session.FindNextAsync(term) ? term : null);
-        var kind = new State<TreeKind>(session.IsVisual ? TreeKind.Visuals : TreeKind.Semantics);
+        var kind = new Computed<TreeKind>(() => session.IsVisual ? TreeKind.Visuals : TreeKind.Semantics);
         Content = new DockLayout()
             .Top(new WrapStack(
                 new SegmentedControl<TreeKind>(kind, TreeKind.Visuals, TreeKind.Semantics) { Name = "Tree of" }.IsEnabled(() => !session.IsRecorded).OnChosen(e => session.IsVisual = e.Value == TreeKind.Visuals),

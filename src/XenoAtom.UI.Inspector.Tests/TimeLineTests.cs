@@ -96,19 +96,73 @@ public class TimeLineTests
         var line = bench.Inspector.TimeLine.Line;
         var node = bench.App.Find(Role.Image, "Time line");
         node.Wheel(0, -3);
-        Assert.IsNotNull(line.Bind.LastTime.Peek());
+        Assert.IsNotNull(Read(bench, _ => line.LastTime));
         for (var i = 0; i < 20; i++)
         {
             node.Wheel(0, -50);
         }
 
-        Assert.IsGreaterThan(0, line.Bind.LastTime.Peek()!.Value, "It ends at the oldest frame.");
+        Assert.IsGreaterThan(0, Read(bench, _ => line.LastTime)!.Value, "It ends at the oldest frame.");
         for (var i = 0; i < 20; i++)
         {
             node.Wheel(0, 50);
         }
 
-        Assert.IsNull(line.Bind.LastTime.Peek());
+        Assert.IsNull(Read(bench, _ => line.LastTime));
+    }
+
+    [TestMethod]
+    public void AFrameThatEndsAfterTheNewest_CanBeShown()
+    {
+        using var bench = new InspectorBench(new SizeF64(1100, 600), Theme.Nocturne);
+        var recording = Frames.CreateRecording();
+        var late = new RecordedFrames("1", [], [Frames.Frame(1, 1, 100_000), Frames.Frame(2, 1, 116_667)], [new(1, 50_000)], []);
+        bench.App.Run(() => _ = bench.Session.OpenAsync(recording with { Frames = [late] }));
+        bench.WaitUntil(() => bench.Session.Tree.Roots.Count > 0);
+        Open(bench);
+        bench.WaitUntil(() => bench.Session.Frames is { Frames.Count: 2 });
+        bench.App.Run(() => bench.Inspector.TimeLine.Select(1));
+        var node = bench.App.Find(Role.Image, "Time line");
+        node.Wheel(0, -3);
+        bench.App.Run(() => bench.Inspector.TimeLine.Line.Zoom(2, 100));
+        bench.App.Run(() => bench.Inspector.TimeLine.Select(2));
+    }
+
+    [TestMethod]
+    public void AClickBeforeTheFirstFrame_DoesNothing()
+    {
+        using var bench = new InspectorBench(new SizeF64(1100, 600), Theme.Nocturne);
+        bench.App.Run(() => _ = bench.Session.OpenAsync(Frames.CreateRecording() with { Frames = [new RecordedFrames("1", [Frames.Scene(1, 98_000)], [], [], [])] }));
+        bench.WaitUntil(() => bench.Session.Tree.Roots.Count > 0);
+        Open(bench);
+        bench.WaitUntil(() => bench.Session.Frames is { Version: > 0 });
+        bench.App.Find(Role.Image, "Time line").Click();
+        Assert.IsNull(Read(bench, static session => session.SelectedFrame));
+    }
+
+    [TestMethod]
+    public void AnotherRecording_BeginsAtItsNewestFrame()
+    {
+        using var bench = CreateWithFrames(new SizeF64(1100, 600), Theme.Nocturne);
+        bench.App.Find(Role.Image, "Time line").Wheel(0, -3);
+        Assert.IsNotNull(Read(bench, _ => bench.Inspector.TimeLine.Line.LastTime));
+        bench.App.Run(() => _ = bench.Session.OpenAsync(Frames.CreateRecording(isLong: true)));
+        bench.WaitUntil(() => bench.Session.Frames is { Frames.Count: 240 });
+        Assert.IsNull(Read(bench, _ => bench.Inspector.TimeLine.Line.LastTime));
+    }
+
+    [TestMethod]
+    public void AZoom_KeepsThePlaceUnderThePointer_AtTheOldestFrame()
+    {
+        using var bench = CreateWithFrames(new SizeF64(1100, 600), Theme.Nocturne);
+        var line = bench.Inspector.TimeLine.Line;
+        bench.App.Run(() =>
+        {
+            line.Center(5);
+            var before = line.LastTime!.Value - ((line.Size.Width - 300) / line.Scale);
+            line.Zoom(2, 300);
+            Assert.AreEqual(before, line.LastTime!.Value - ((line.Size.Width - 300) / line.Scale), 1);
+        });
     }
 
     [TestMethod]

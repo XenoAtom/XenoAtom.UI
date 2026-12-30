@@ -49,14 +49,15 @@ internal sealed class TimeLinePage
 
     private WrapStack CreateBar()
     {
-        var windows = new Computed<IReadOnlyList<WindowInfo>>(() => _session.State?.Windows ?? []);
+        var open = new Computed<IReadOnlyList<WindowInfo>>(() => _session.State?.Windows ?? []);
+        var windows = new Computed<IReadOnlyList<string>>(() => _session.FrameWindows);
         return new WrapStack(
             new ToggleButton("Newest").Name("Follow the newest frame").IsOn(() => Line.LastTime is null).OnToggled(_ => Line.LastTime = Line.LastTime is null ? Line.GetLastTime() : null),
             new ToggleButton("Only late").IsOn(_onlyLate),
             new Button(new Icon(Icons.ZoomOut)) { IsTool = true, Name = "Show more time" }.Click(() => Line.Zoom(1 / 1.5, Line.Size.Width / 2)),
             new Button(new Icon(Icons.ZoomIn)) { IsTool = true, Name = "Show less time" }.Click(() => Line.Zoom(1.5, Line.Size.Width / 2)),
-            new If(() => windows.Value.Count > 1, () => new Select<string?>(new Computed<string?>(() => _session.FramesWindow), window => $"Window {window}") { Name = "Window" }
-                .Choices(() => [.. windows.Value.Select(static window => window.Window)]).OnChosen(e => _session.FramesWindow = e.Value))) { Spacing = 8, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            new If(() => windows.Value.Count > 1, () => new Select<string?>(new Computed<string?>(() => _session.FramesWindow), window => open.Value.Any(other => other.Window == window) ? $"Window {window}" : $"Window {window}, closed") { Name = "Window" }
+                .Choices(() => [.. windows.Value]).OnChosen(e => _session.FramesWindow = e.Value))) { Spacing = 8, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
     }
 
     /// <summary>What somebody wants to know first, in large numbers.</summary>

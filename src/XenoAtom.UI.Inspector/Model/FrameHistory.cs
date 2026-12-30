@@ -12,6 +12,9 @@ internal sealed class FrameHistory(string window)
     /// <summary>The largest number of frames, also in a recording. That is almost half an hour in which something always moves.</summary>
     public const int MaxFrames = 100_000;
 
+    // More are never between the window thread and the display.
+    private const int MostInFlight = 6;
+
     // Many leave at once, because the rest moves in memory.
     private const int Chunk = 10_000;
 
@@ -27,11 +30,16 @@ internal sealed class FrameHistory(string window)
     private readonly Dictionary<long, long> _gpuTimes = [];
     private readonly Dictionary<long, long> _shownTimes = [];
 
-    // How much rest was taken out before each frame.
-    private readonly List<long> _shifts = [];
+    // For each frame how much rest was taken out before it, the latest end of it and of all before it, and the earliest start of it and of all after it. A
+    // frame can end after the next one, and the UI thread can have begun with it before others.
+    private readonly List<(long Shift, long End, long Start)> _places = [];
+    private int _firstMoved = int.MaxValue;
     private readonly State<int> _version = new(0);
+    private readonly State<double?> _lastTime = new(null);
     private long _removed;
     private long _lastScene;
+    private bool _tellsGpuTimes;
+    private bool _tellsShownTimes;
 
     /// <summary>Gets the time of the first frame, from which the others are counted.</summary>
     public long Origin { get; private set; }
@@ -41,6 +49,16 @@ internal sealed class FrameHistory(string window)
 
     /// <summary>Gets the node of the window.</summary>
     public string Window => window;
+
+    /// <summary>Gets or sets the time at the right side of the time line, without rests, or <see langword="null"/> while the newest frame is there.</summary>
+    public double? LastTime
+    {
+        get => _lastTime.Value;
+        set => _lastTime.Value = value;
+    }
+
+    /// <summary>Gets the number of scenes that can still get a frame.</summary>
+    public int WaitingScenes => _scenes.Count;
 
     public BindableList<FrameRecord> Frames { get; } = [];
 
@@ -58,10 +76,17 @@ internal sealed class FrameHistory(string window)
     {
         get
         {
-            // When the one before has none either, this computer does not tell it.
-            var count = Frames.Count;
-            return count > 0 && Frames[count - 1] is { Frame.IsShown: true } last
-                && ((last.GpuTime is null && (count == 1 || Frames[count - 2].GpuTime is not null)) || (last.ShownTime is null && (count == 1 || Frames[count - 2].ShownTime is not null)));
+            // Some computers never tell a time. After a few frames without one nobody waits for it.
+            var isNew = Frames.Count + _removed <= 1;
+            for (var i = Frames.Count - 1; i >= Math.Max(0, Frames.Count - MostInFlight); i--)
+            {
+                if (Frames[i] is { Frame.IsShown: true } frame && ((frame.GpuTime is null && (isNew || _tellsGpuTimes)) || (frame.ShownTime is null && (isNew || _tellsShownTimes))))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -69,7 +94,9 @@ internal sealed class FrameHistory(string window)
     public void Add(FramePage page)
     {
         HasLost |= page.HasLost && Frames.Count > 0;
-        Next = new FrameQuery(window, page.NextScenes, page.NextFrames, page.NextGpuTimes, page.NextShownTimes);
+
+        // Of two answers that were on their way together, the later one can be the older one.
+        Next = new FrameQuery(window, Math.Max(Next.Scenes, page.NextScenes), Math.Max(Next.Frames, page.NextFrames), Math.Max(Next.GpuTimes, page.NextGpuTimes), Math.Max(Next.ShownTimes, page.NextShownTimes));
         foreach (var scene in page.Scenes)
         {
             _scenes[scene.Scene] = scene;
@@ -80,21 +107,13 @@ internal sealed class FrameHistory(string window)
             AddFrame(frame);
         }
 
-        // The scene of a frame can be in the page after it.
-        if (page.Scenes.Count > 0)
-        {
-            for (var i = Frames.Count - 1; i >= 0 && Frames[i].Frame.Scene >= page.Scenes[0].Scene; i--)
-            {
-                if (Frames[i] is { Scene: null } record && _scenes.TryGetValue(record.Frame.Scene, out var scene))
-                {
-                    Frames[i] = record with { Scene = scene };
-                }
-            }
-        }
-
+        AddScenes(page.Scenes);
+        _tellsGpuTimes |= page.GpuTimes.Count > 0;
+        _tellsShownTimes |= page.ShownTimes.Count > 0;
         SetTimes(page.GpuTimes, _gpuTimes, static (record, time) => record with { GpuTime = time });
         SetTimes(page.ShownTimes, _shownTimes, static (record, time) => record with { ShownTime = time });
-        if (Frames.Count > MaxFrames)
+        SetPlaces();
+        while (Frames.Count > MaxFrames)
         {
             RemoveOldest();
         }
@@ -111,7 +130,7 @@ internal sealed class FrameHistory(string window)
     /// <summary>Gets a time without the long rests before it.</summary>
     /// <param name="index">The frame to which the time belongs.</param>
     /// <param name="time">The time.</param>
-    public long GetPlace(int index, long time) => time - _shifts[index];
+    public long GetPlace(int index, long time) => time - _places[index].Shift;
 
     /// <summary>Finds the first frame that ends after a place.</summary>
     public int FindFirst(double place)
@@ -120,14 +139,20 @@ internal sealed class FrameHistory(string window)
         while (start < end)
         {
             var middle = (start + end) / 2;
-            (start, end) = GetPlace(middle, Frames[middle].End) < place ? (middle + 1, end) : (start, middle);
+            (start, end) = _places[middle].End < place ? (middle + 1, end) : (start, middle);
         }
 
         return start;
     }
 
+    /// <summary>Gets the earliest place at which a frame or one after it starts.</summary>
+    public long GetFirstStart(int index) => _places[index].Start;
+
+    /// <summary>Gets the place at which the last frame ends, which is not always the newest one.</summary>
+    public long LastEnd => _places[^1].End;
+
     /// <summary>Gets whether something rested for a long time before a frame.</summary>
-    public bool IsAfterRest(int index) => index > 0 && _shifts[index] != _shifts[index - 1];
+    public bool IsAfterRest(int index) => index > 0 && _places[index].Shift != _places[index - 1].Shift;
 
     private void AddFrame(FrameInfo frame)
     {
@@ -146,26 +171,92 @@ internal sealed class FrameHistory(string window)
 
         var record = new FrameRecord(
             frame,
-            _scenes.GetValueOrDefault(frame.Scene),
+            frame.IsOfPopup ? null : _scenes.GetValueOrDefault(frame.Scene),
             isFirst,
             _gpuTimes.Remove(frame.Frame, out var gpuTime) ? gpuTime : null,
             _shownTimes.Remove(frame.Frame, out var shownTime) ? shownTime : null);
-        var shift = 0L;
-        if (Frames.Count > 0)
-        {
-            var rest = record.Start - Frames[^1].End;
-            shift = _shifts[^1] + (rest > LongestRest ? rest - Gap : 0);
-        }
-
-        if (Frames.Count + _removed == 0)
-        {
-            Origin = record.Start;
-        }
-
         LateCount += record.IsLate ? 1 : 0;
         _numbers[frame.Frame] = _removed + Frames.Count;
-        _shifts.Add(shift);
+        _firstMoved = Math.Min(_firstMoved, Frames.Count);
         Frames.Add(record);
+    }
+
+    /// <summary>Gives the frames their scenes: a scene can come after its first frame.</summary>
+    private void AddScenes(IReadOnlyList<SceneInfo> scenes)
+    {
+        for (var i = Frames.Count - 1; scenes.Count > 0 && i >= 0 && (Frames[i].Frame.IsOfPopup || Frames[i].Frame.Scene >= scenes[0].Scene); i--)
+        {
+            if (Frames[i] is { Scene: null, Frame.IsOfPopup: false } record && _scenes.TryGetValue(record.Frame.Scene, out var scene))
+            {
+                Set(i, record with { Scene = scene });
+            }
+        }
+
+        // The ones before the last one with a frame will not get another. A hidden window has only scenes.
+        var oldest = _scenes.Count > MaxFrames ? _scenes.Keys.Max() : _lastScene;
+        foreach (var scene in _scenes.Keys)
+        {
+            if (scene < oldest)
+            {
+                _scenes.Remove(scene);
+            }
+        }
+    }
+
+    private void Set(int index, FrameRecord record)
+    {
+        LateCount += (record.IsLate ? 1 : 0) - (Frames[index].IsLate ? 1 : 0);
+        Frames[index] = record;
+        _firstMoved = Math.Min(_firstMoved, index);
+    }
+
+    /// <summary>Finds the places of the frames from the first one that is new or has another time.</summary>
+    private void SetPlaces()
+    {
+        for (var i = _firstMoved; i < Frames.Count; i++)
+        {
+            var record = Frames[i];
+            var (shift, end) = (0L, long.MinValue);
+            if (i > 0)
+            {
+                (shift, end, _) = _places[i - 1];
+                var rest = record.Start - shift - end;
+                shift += rest > LongestRest ? rest - Gap : 0;
+            }
+            else if (_removed == 0)
+            {
+                Origin = record.Start;
+            }
+            else
+            {
+                shift = _places[0].Shift;
+            }
+
+            var place = (shift, Math.Max(end, record.End - shift), record.Start - shift);
+            if (i < _places.Count)
+            {
+                _places[i] = place;
+            }
+            else
+            {
+                _places.Add(place);
+            }
+        }
+
+        var first = long.MaxValue;
+        for (var i = Frames.Count - 1; i >= 0; i--)
+        {
+            var (shift, end, start) = _places[i];
+            first = Math.Min(first, start);
+            if (i < _firstMoved && start == first)
+            {
+                break;
+            }
+
+            _places[i] = (shift, end, first);
+        }
+
+        _firstMoved = int.MaxValue;
     }
 
     private void SetTimes(IReadOnlyList<FrameTime> times, Dictionary<long, long> waiting, Func<FrameRecord, long, FrameRecord> set)
@@ -174,12 +265,16 @@ internal sealed class FrameHistory(string window)
         {
             if (IndexOf(time.Frame) is >= 0 and var index)
             {
-                var (before, after) = (Frames[index], set(Frames[index], time.Time));
-                LateCount += (after.IsLate ? 1 : 0) - (before.IsLate ? 1 : 0);
-                Frames[index] = after;
+                Set(index, set(Frames[index], time.Time));
             }
-            else if (waiting.Count < MaxFrames)
+            else
             {
+                if (waiting.Count >= MaxFrames)
+                {
+                    // Their frames were lost.
+                    waiting.Clear();
+                }
+
                 waiting[time.Frame] = time.Time;
             }
         }
@@ -192,16 +287,9 @@ internal sealed class FrameHistory(string window)
         {
             _numbers.Remove(record.Key);
             LateCount -= record.IsLate ? 1 : 0;
-            if (record.Frame.Scene < rest[0].Frame.Scene)
-            {
-                _scenes.Remove(record.Frame.Scene);
-            }
         }
 
-        // The times of frames that never came are as old.
-        _gpuTimes.Clear();
-        _shownTimes.Clear();
-        _shifts.RemoveRange(0, Chunk);
+        _places.RemoveRange(0, Chunk);
         _removed += Chunk;
         Frames.Clear();
         Frames.AddRange(rest);

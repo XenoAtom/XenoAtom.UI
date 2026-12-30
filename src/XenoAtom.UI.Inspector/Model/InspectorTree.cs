@@ -114,7 +114,11 @@ internal sealed class InspectorTree(Func<TreeNode, CancellationToken, Task<IRead
     /// <summary>Creates the nodes that are in one, from the answer of a call.</summary>
     /// <param name="nodes">The nodes of the answer.</param>
     /// <param name="parent">The number of the node around them, or 0 for the windows.</param>
-    public IReadOnlyList<TreeNode> Create(IReadOnlyList<NodeInfo> nodes, int parent) => [.. nodes.Where(node => node.Parent == parent).Select(node => Create(node, HasChildren(node, nodes)))];
+    public IReadOnlyList<TreeNode> Create(IReadOnlyList<NodeInfo> nodes, int parent)
+    {
+        var parents = nodes.Select(static node => node.Parent).ToHashSet();
+        return [.. nodes.Where(node => node.Parent == parent).Select(node => Create(node, node.IsCut || parents.Contains(node.Number)))];
+    }
 
     /// <summary>Brings the tree to what the app has told. What stays the same stays as it is, so the rows, the selection and the open nodes stay too.</summary>
     /// <param name="nodes">The windows, and what is in each open node.</param>
@@ -184,8 +188,6 @@ internal sealed class InspectorTree(Func<TreeNode, CancellationToken, Task<IRead
 
         return -1;
     }
-
-    private static bool HasChildren(NodeInfo node, IReadOnlyList<NodeInfo> nodes) => node.IsCut || nodes.Any(other => other.Parent == node.Number);
 
     private TreeNode Create(NodeInfo info, bool hasChildren) => new(info, hasChildren ? load : null);
 }

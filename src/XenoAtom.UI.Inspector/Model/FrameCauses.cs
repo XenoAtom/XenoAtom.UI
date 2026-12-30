@@ -71,5 +71,5 @@ internal sealed record FrameCauses(long Scene, IReadOnlyList<ChangeInfo> Changes
 
     private static T Parse<T>(string? name) where T : struct, Enum => Enum.TryParse<T>(name, out var value) && Enum.IsDefined(value) ? value : default;
 
-    private static NodeRef ParseNode(string? node) => int.TryParse(node, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? new NodeRef(number, 0) : default;
+    private static NodeRef ParseNode(string? node) => NodeRef.TryParse(node, out var result) ? result : default;
 }

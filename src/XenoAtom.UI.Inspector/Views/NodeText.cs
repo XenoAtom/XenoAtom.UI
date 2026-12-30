@@ -52,6 +52,6 @@ internal static partial class NodeText
         return runs;
     }
 
-    [GeneratedRegex(@"\[([0-9]{1,10})\]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\[([0-9]{1,10}(?:\.[0-9]{1,10})?)\]", RegexOptions.CultureInvariant)]
     private static partial Regex Node { get; }
 }
