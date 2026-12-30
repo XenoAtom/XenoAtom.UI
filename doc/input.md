@@ -21,7 +21,7 @@ var form = new VStack(new Button("Save"), new Button("Cancel"))
 | `PointerPressed`, `PointerMoved`, `PointerReleased`, `PointerScrolled` | The mouse, a finger or a pen. `PreviewPointerPressed` and `PreviewPointerMoved` come on the way down |
 | `PointerClicked` | The left button, a finger or a pen went down and up at the same visual, and nobody has used it |
 | `PointerHeld` | The left button, a finger or a pen has been down for half a second at the same place. Who uses it ends the press |
-| `ContextRequested` | The user asks what can be done here: the right button, a finger or a pen that stays down, Shift+F10, the key for a menu, or a screen reader |
+| `ContextRequested` | The user asks what can be done here: the right button, a finger or a pen that stays down, Shift+F10, the key for a menu, or a screen reader. `ContextMenu` answers with a [menu](popups.md#menus) |
 | `KeyDown`, `KeyUp`, `PreviewKeyDown` | A key, at the visual with the keyboard |
 
 - **Way:** it is fixed when the event begins. A visual that a handler removes does not hear of the event any more, and those around it still do.
