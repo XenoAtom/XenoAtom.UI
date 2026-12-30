@@ -1,0 +1,43 @@
+# Inspector
+
+The inspector is a window that shows a running app from outside: its tree, the properties of each visual, and where their values come from. It is a program of its own, so it does not draw in the app and does not change its frames.
+
+```sh
+dnx XenoAtom.UI.Mcp.Tool inspect            # the only app that runs, or a list of them
+dnx XenoAtom.UI.Mcp.Tool inspect Counter    # by its name, or by the number of its process
+```
+
+There is no release yet. In a build of this repository, build `src/XenoAtom.UI.Mcp.Tool` and `src/XenoAtom.UI.Inspector`, and start `dotnet src/XenoAtom.UI.Mcp.Tool/bin/Release/net11.0/XenoAtom.UI.Mcp.Tool.dll inspect`.
+
+The app needs the [endpoint for agents](agents.md#in-the-app), which belongs only into a Debug build. The inspector uses the same way as an agent, with the same rules, and both can use an app at the same time.
+
+## The tree
+
+- **Visuals** has each visual. **Semantics** has what a person perceives, as a screen reader tells it.
+- **Find** (Ctrl+F) goes to the next node whose type, role, name or `Id` has the text. Enter goes on.
+- **Pick** (Ctrl+P) selects the node on which the pointer rests in the app for 0.4 seconds. So nothing else is picked on the way back to the inspector.
+
+## A node
+
+| Tab | Shows |
+| :--- | :--- |
+| Properties | What follows a value, what is set, and the rest. The name of a property tells its type and its default when the pointer rests on it |
+| Layout | Its place, the part that can be seen, the size that it wants, and what turns it off or covers it |
+| Why | Where each value comes from, what the layout has read, and what has led to its last runs. A number such as `[12]` goes to this node |
+| Picture | The window with a frame around the node. A click selects what is there |
+
+- **To change a property,** write a value and press Enter. It is set as code does, and a `State` that it follows gets the value too. A property that follows a function gets another value for a while, and the dot at its name ends this.
+- **When the app refuses a value,** the row says why.
+- **An app with `IsReadOnly`** can only be looked at.
+- **A secret** is never shown, and a picture covers it.
+
+## When the app hangs or ends
+
+The last state stays, and a line above it says what is wrong. When the UI thread hangs in an input or an action, the line has its name. After the end of the app, the inspector connects by itself when the same program starts again, and selects the node with the same `Id`. **Connect again** (Ctrl+R) does it now.
+
+## What it costs the app
+
+- **An app at rest stays at rest.** The app tells when something has changed, at most four times a second, and nothing asks it again and again.
+- **A look at the tree** costs what is open in the inspector, and not the whole tree. After each look the inspector waits 19 times as long as the look took, so it takes at most a twentieth of the time. What you select is read at once.
+- **The picture** is only asked for while its tab is open.
+- **The [log of changes](diagnostics.md#why-did-this-happen)** is on while the inspector is connected, as with an agent. Measure memory without it.

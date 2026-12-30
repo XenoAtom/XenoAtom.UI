@@ -122,6 +122,31 @@ public class WindowTests
         Assert.IsNull(bench.Session.Problem);
     }
 
+    /// <summary>All that the window can show is open, and still the app draws nothing and is asked nothing.</summary>
+    [TestMethod]
+    [DataRow(nameof(DetailTab.Properties))]
+    [DataRow(nameof(DetailTab.Why))]
+    [DataRow(nameof(DetailTab.Picture))]
+    public void AnAppAtRestStaysAtRest(string name)
+    {
+        var tab = Enum.Parse<DetailTab>(name);
+        using var app = new WatchedApp("Shop", CreateShop);
+        using var bench = new InspectorBench(app);
+        bench.Select("Button #save");
+        bench.App.PressKey(Key.D1 + (int)tab, KeyModifiers.Control);
+        bench.WaitUntil(() => tab != DetailTab.Picture || bench.Session.Picture is not null);
+        bench.RunFor(TimeSpan.FromSeconds(.5));
+
+        var turns = 0;
+        app.Do(app => app.Inspector.TurnEnded += () => turns++);
+        var frames = app.Do(static app => app.FrameCount);
+        bench.RunFor(TimeSpan.FromSeconds(1));
+        Assert.AreEqual(frames, app.Do(static app => app.FrameCount));
+
+        // The turns are those of the test itself, which asks twice.
+        Assert.IsLessThanOrEqualTo(3, turns);
+    }
+
     [TestMethod]
     public void OneOfSeveralAppsIsChosen()
     {

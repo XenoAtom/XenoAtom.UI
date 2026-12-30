@@ -82,6 +82,17 @@ internal sealed class InspectorBench : IDisposable
         App.FinishMotion();
     }
 
+    /// <summary>Lets real time pass, in which nothing should happen.</summary>
+    public void RunFor(TimeSpan time)
+    {
+        var end = Environment.TickCount64 + (long)time.TotalMilliseconds;
+        while (Environment.TickCount64 < end)
+        {
+            App.Turn();
+            Thread.Sleep(5);
+        }
+    }
+
     public void Dispose() => App.Dispose();
 
     /// <summary>Looks in the context of the app, in which its values can be read.</summary>
