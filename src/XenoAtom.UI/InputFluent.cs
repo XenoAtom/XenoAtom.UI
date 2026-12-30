@@ -34,6 +34,15 @@ public static class InputFluent
             return self;
         }
 
+        /// <summary>Sets how the keyboard goes through the controls in the visual. See <see cref="Visual.FocusScope"/>.</summary>
+        /// <param name="scope">How it does.</param>
+        /// <returns>The visual.</returns>
+        public T FocusScope(FocusScope scope)
+        {
+            self.FocusScope = scope;
+            return self;
+        }
+
         /// <summary>Sets whether the pointer finds the visual and what is in it. See <see cref="Visual.IsHitTestVisible"/>.</summary>
         /// <param name="isHitTestVisible">Whether it does, or what to follow.</param>
         /// <returns>The visual.</returns>

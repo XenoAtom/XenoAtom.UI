@@ -4,6 +4,7 @@
 
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Scenes;
 
@@ -61,6 +62,9 @@ internal readonly record struct PointerArea(RectF64 Bounds, int Visual, WindowPa
 
     /// <summary>Gets the radius of the corners, in which the pointer finds what is behind.</summary>
     public double Radius { get; init; }
+
+    /// <summary>Gets the directions in which a finger moves the visual, or one around it, and does not scroll.</summary>
+    public DragDirections Drags { get; init; }
 
     /// <summary>Gets whether it can have the keyboard. A finger finds it also beside its bounds when it is small.</summary>
     public bool IsControl { get; init; }

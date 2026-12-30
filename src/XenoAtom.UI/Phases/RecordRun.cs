@@ -4,6 +4,7 @@
 
 using XenoAtom.Collections;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
 
@@ -161,7 +162,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         if (!_isPointerOff && visual.IsPointerTarget && _isCovered is null)
         {
             var bounds = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height);
-            GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), visual.WindowPart, TakesScroll(visual)) { Radius = visual.PointerRadius, IsControl = visual.IsFocusable });
+            GetOpenSegment().Areas.Add(new PointerArea(bounds, window.GetNumber(visual), visual.WindowPart, TakesScroll(visual, out var drags))
+            {
+                Radius = visual.PointerRadius,
+                Drags = drags,
+                IsControl = visual.IsFocusable,
+            });
         }
 
         var context = new DrawContext(this, visual, offset, ink);
@@ -190,18 +196,18 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
     }
 
-    /// <summary>Gets whether a visual, or one around it up to the next scroll viewer, wants the wheel itself.</summary>
-    private static bool TakesScroll(Visual visual)
+    /// <summary>Gets whether a visual, or one around it up to the next scroll viewer, wants the wheel itself, and where a finger moves it.</summary>
+    private static bool TakesScroll(Visual visual, out DragDirections drags)
     {
+        var takesScroll = false;
+        drags = DragDirections.None;
         for (var around = visual; around is { Scroller: null }; around = around.PlaceParent)
         {
-            if (around.IsScrollTarget)
-            {
-                return true;
-            }
+            takesScroll |= around.IsScrollTarget;
+            drags |= around.TouchDrag;
         }
 
-        return false;
+        return takesScroll;
     }
 
     /// <summary>

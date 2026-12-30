@@ -46,7 +46,32 @@ Who sets `IsHandled` when a button goes down gets all events until it goes up, a
 - `visual.Cursor(CursorShape.Hand)` sets the picture of the pointer. It counts for what is in the visual too. While a visual holds the pointer, its picture stays.
 - `visual.IsHitTestVisible(false)` lets the pointer through to what is behind.
 - A control overrides `PointerRadius` when its corners are round.
+- A control that a finger moves overrides `TouchDrag` with its directions, such as `DragDirections.Horizontal` for a level slider. In the other direction the finger scrolls what is around it.
 - A finger finds a small control up to 22 units from its center, when no other control is there.
+
+## The keyboard goes through a window
+
+One visual has the keyboard: `window.FocusedVisual`, which a binding can read. `visual.Focus()` gives it the keyboard.
+
+| Key | Does |
+| :--- | :--- |
+| Tab, Shift+Tab | The next control in the order of the tree. A group is one stop |
+| Arrows, Home, End | The next control of a group, where the arrow points. After the last one comes the first one |
+| F6, Shift+F6 | The next pane of the window |
+| Escape | Closes the popup on top, else leaves a field |
+
+These keys do this only when no visual has used them.
+
+```csharp
+var tools = new HStack(open, save, print).FocusScope(FocusScope.Group);
+var side = new VStack(search, files).FocusScope(FocusScope.Pane);
+```
+
+- **Memory:** a group and a pane remember the control that had the keyboard last, and the keyboard comes back to it. A dialog keeps Tab and F6 inside, and gives the keyboard back when it closes.
+- **A control that goes** or is hidden gives the keyboard to its neighbor, before the next frame: to the one after it, else to the one before it, in the same group or pane. When nobody is left there, keys go to the group or pane, and Tab goes on from there.
+- **A disabled control** keeps the keyboard, but gets no keys. So a button that is off while it works has it again afterwards.
+- **The ring** around the control is there after a key such as Tab, not after a click, and not after a shortcut such as Ctrl+S.
+- **A field** overrides `IsTextTarget`. Then the arrows are for its text, and Escape leaves it.
 
 ## Events of your own
 

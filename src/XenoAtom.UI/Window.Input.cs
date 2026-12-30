@@ -120,6 +120,7 @@ public partial class Window
                 break;
             case InputEventKind.KeyDown:
             case InputEventKind.KeyUp:
+                FocusNeighbor();
                 DispatchKey(input);
                 break;
         }
@@ -151,6 +152,7 @@ public partial class Window
     {
         // It can have been hidden since the last frame.
         ReleaseHidden();
+        FocusNeighbor();
         if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
         {
             focused.OnTextInput(input);
@@ -160,26 +162,19 @@ public partial class Window
     private void DispatchKey(in InputEvent input)
     {
         var e = new KeyEvent(input);
-        if (input.Kind == InputEventKind.KeyDown)
+        if (input.Kind == InputEventKind.KeyDown && (input.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.System)) == 0 && !IsModifier(input.PhysicalKey))
         {
+            // Ctrl and S is no way through the window.
             IsFocusVisible = true;
         }
 
-        var source = _focused ?? GetFocusRoot();
-        SendKey(source, input.Kind, ref e);
-        if (e.IsHandled || input.Kind != InputEventKind.KeyDown)
+        SendKey(KeySource, input.Kind, ref e);
+        if (!e.IsHandled && input.Kind == InputEventKind.KeyDown && Application is not null)
         {
-            return;
+            NavigateWith(input);
         }
 
-        if (input is { Key: Key.Menu, Modifiers: KeyModifiers.None } or { Key: Key.F10, Modifiers: KeyModifiers.Shift })
-        {
-            source.RequestContext(position: null);
-        }
-        else if (input is { Key: Key.Tab, Modifiers: KeyModifiers.None or KeyModifiers.Shift })
-        {
-            MoveFocus(isBackwards: input.Modifiers == KeyModifiers.Shift);
-        }
+        static bool IsModifier(PhysicalKey key) => key is >= PhysicalKey.ShiftLeft and <= PhysicalKey.SystemRight;
     }
 
     private static void SendKey(Visual source, InputEventKind kind, ref KeyEvent e)
@@ -230,7 +225,7 @@ public partial class Window
 
         if (_focused is { Window: null } lost)
         {
-            _focused = null;
+            (_focused, FocusedVisual) = (null, null);
             lost.IsFocused = false;
         }
     }
@@ -246,8 +241,17 @@ public partial class Window
             isReleased = true;
         }
 
-        if (_focused is { IsEffectivelyVisible: false })
+        if (_focused is { IsEffectivelyVisible: false } hidden)
         {
+            // The outer one that is hidden goes as a whole.
+            for (var visual = hidden; visual.PlaceParent is { } parent; visual = parent)
+            {
+                if (!visual.Bind.IsVisible.Peek())
+                {
+                    KeepFocusPlace(parent, parent.UntrackedChildren.IndexOf(visual), visual);
+                }
+            }
+
             SetFocus(null);
             isReleased = true;
         }
@@ -278,6 +282,17 @@ public partial class Window
         if (ReferenceEquals(visual, _focused))
         {
             SetFocus(null);
+        }
+
+        if (visual.IsFocusable)
+        {
+            for (var around = visual; around is not null; around = around.PlaceParent)
+            {
+                if (around.Input is { } input && ReferenceEquals(input.LastFocused, visual))
+                {
+                    input.LastFocused = null;
+                }
+            }
         }
 
         // What is around it stays hovered until the next event says otherwise.

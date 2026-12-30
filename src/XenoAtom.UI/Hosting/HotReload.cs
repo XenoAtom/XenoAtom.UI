@@ -121,6 +121,22 @@ internal static class HotReload
         {
             next.SetFocus(same);
         }
+
+        MoveLastFocused(old, next);
+    }
+
+    /// <summary>Lets each group and each pane know its last control.</summary>
+    private static void MoveLastFocused(Visual old, Window next)
+    {
+        if (old.Input?.LastFocused is { } last && FindSame(old, next)?.Input is { LastFocused: null } input)
+        {
+            input.LastFocused = FindSame(last, next);
+        }
+
+        foreach (var child in old.UntrackedChildren)
+        {
+            MoveLastFocused(child, next);
+        }
     }
 
     /// <summary>Gives each visual that is still there what the user has done with the one before.</summary>

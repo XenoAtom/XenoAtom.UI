@@ -510,6 +510,33 @@ public sealed partial class EventTests
     }
 
     [TestMethod]
+    [DataRow(DragDirections.Horizontal, 40, 0, true)]
+    [DataRow(DragDirections.Horizontal, 0, -40, false)]
+    [DataRow(DragDirections.Vertical, 0, -40, true)]
+    [DataRow(DragDirections.Both, 0, -40, true)]
+    [DataRow(DragDirections.None, 0, -40, false)]
+    public void Finger_MovesAControlOrScrolls(DragDirections drags, int x, int y, bool isMoved)
+    {
+        var handle = new Pad { Width = 60, Height = 60, Drags = drags };
+        var viewer = new ScrollViewer(new VStack(handle, new Pad { Height = 500 })) { Height = 100 };
+        using var app = Show(viewer);
+        var (moves, isUp) = (0, false);
+        handle.OnPointerPressed((_, ref e) => e.IsHandled = true).OnPointerMoved((_, ref _) => moves++).OnPointerReleased((_, ref _) => isUp = true);
+        var start = new PointF64(30, 50);
+        Send(app, InputEventKind.PointerPressed, start, pointer: PointerKind.Touch);
+        for (var i = 1; i <= 4; i++)
+        {
+            Send(app, InputEventKind.PointerMoved, new PointF64(start.X + (x * i / 4.0), start.Y + (y * i / 4.0)), PointerButton.None, PointerKind.Touch);
+        }
+
+        Send(app, InputEventKind.PointerReleased, new PointF64(start.X + x, start.Y + y), pointer: PointerKind.Touch);
+        app.FinishMotion();
+        Assert.AreEqual(isMoved, isUp);
+        Assert.AreEqual(isMoved, moves == 4, $"{moves}");
+        Assert.AreEqual(isMoved, viewer.Offset.Y == 0, $"{viewer.Offset}");
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Its memory comes from a pool that all tests share.
     public void MovesAndKeysWithoutAListener_AllocateNothing()
     {
@@ -586,7 +613,11 @@ public sealed partial class EventTests
         /// <summary>Gets or sets whether it takes the pointer from what is in it with the next move.</summary>
         public bool Steals { get; set; }
 
+        public DragDirections Drags { get; init; }
+
         protected internal override bool IsPointerTarget => true;
+
+        protected internal override DragDirections TouchDrag => Drags;
 
         protected internal override double PointerRadius => Radius;
 

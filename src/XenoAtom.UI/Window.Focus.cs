@@ -2,14 +2,23 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Input;
+
 namespace XenoAtom.UI;
 
 public partial class Window
 {
     private Visual? _focused;
 
+    // Where the keyboard was when its visual went away: before the child with this index. A Tab goes on from here.
+    private (Visual Parent, int Index)? _focusPlace;
+
+    // The visual that has just lost the keyboard because it went away. Until the next frame it can come back, and another one can take its place.
+    private Visual? _lostFocus;
+
     /// <summary>Gets the visual that has the keyboard, or <see langword="null"/>.</summary>
-    public Visual? FocusedVisual => _focused;
+    [Bindable]
+    public partial Visual? FocusedVisual { get; private set; }
 
     /// <summary>
     /// Gets whether a visual shows that it has the keyboard. It does after a key, and not after the pointer was used: then the user knows where it is.
@@ -17,12 +26,20 @@ public partial class Window
     [Bindable]
     public partial bool IsFocusVisible { get; private set; }
 
+    /// <summary>Gets where a key begins its way: at the visual with the keyboard, or where it was.</summary>
+    private Visual KeySource => _focused ?? GetFocusPlace()?.Parent ?? (Visual?)ModalLayer ?? this;
+
     internal bool SetFocus(Visual? visual)
     {
         VerifyAccess();
-        if (visual is not null && (!visual.IsFocusable || !visual.IsEffectivelyEnabled || !visual.IsEffectivelyVisible || !ReferenceEquals(visual.Window, this) || visual.IsLeaving || IsBehindModalLayer(visual)))
+        if (visual is not null)
         {
-            return false;
+            if (!CanFocus(visual))
+            {
+                return false;
+            }
+
+            (_focusPlace, _lostFocus) = (null, null);
         }
 
         if (ReferenceEquals(visual, _focused))
@@ -34,6 +51,7 @@ public partial class Window
         _focused = visual;
         try
         {
+            FocusedVisual = visual;
             if (old is not null)
             {
                 old.IsFocused = false;
@@ -46,13 +64,102 @@ public partial class Window
             if (visual is not null && ReferenceEquals(_focused, visual))
             {
                 visual.IsFocused = true;
+                for (var around = visual; around is not null; around = around.PlaceParent)
+                {
+                    if (around.Input is { } input)
+                    {
+                        input.LastFocused = visual;
+                    }
+                }
             }
         }
 
         return ReferenceEquals(_focused, visual);
     }
 
-    /// <summary>Gives the keyboard to the nearest visual that can have it. When there is none, it stays where it is.</summary>
+    /// <summary>A visual goes out of its parent, and it or one in it can have the keyboard.</summary>
+    /// <param name="parent">The parent.</param>
+    /// <param name="index">Where the next visual will be.</param>
+    /// <param name="child">The visual that goes.</param>
+    internal void KeepFocusPlace(Visual parent, int index, Visual child)
+    {
+        if (HasFocusPlaceIn(child))
+        {
+            (_focusPlace, _lostFocus) = ((parent, index), _focused ?? _lostFocus);
+            Application?.Loop.RequestFrame();
+        }
+    }
+
+    /// <summary>Gets whether the keyboard is in a visual, or was there when its own visual went away.</summary>
+    internal bool HasFocusPlaceIn(Visual visual) => (_focused ?? _focusPlace?.Parent) is { } place && IsInPlace(visual, place);
+
+    /// <summary>The keyboard should go to a visual, or to one near it.</summary>
+    internal void FocusNear(Visual visual)
+    {
+        if (ReferenceEquals(visual.Window, this) && visual.PlaceParent is { } parent)
+        {
+            (_focusPlace, _lostFocus) = ((parent, parent.UntrackedChildren.IndexOf(visual)), visual);
+            Application?.Loop.RequestFrame();
+        }
+    }
+
+    private bool CanFocus(Visual visual) => visual.IsFocusable && visual.IsEffectivelyEnabled && visual.IsEffectivelyVisible
+        && ReferenceEquals(visual.Window, this) && !visual.IsLeaving && !IsBehindModalLayer(visual);
+
+    private (Visual Parent, int Index)? GetFocusPlace()
+        => _focusPlace is var (parent, index) && ReferenceEquals(parent.Window, this) && !IsBehindModalLayer(parent) ? (parent, Math.Min(index, parent.UntrackedChildren.Length)) : null;
+
+    /// <summary>
+    /// Gives the keyboard to the neighbor of a visual that has gone, in the same scope: first to one after it, then to one before it. Without one nobody has it, and keys go to
+    /// where it was.
+    /// </summary>
+    /// <returns>Whether somebody has got it.</returns>
+    private bool FocusNeighbor()
+    {
+        if (_lostFocus is not { } lost)
+        {
+            return false;
+        }
+
+        _lostFocus = null;
+        if (_focused is not null || GetFocusPlace() is not var (parent, index))
+        {
+            return false;
+        }
+
+        // It has only moved to another place.
+        if (SetFocus(lost))
+        {
+            return true;
+        }
+
+        var scope = parent;
+        while (scope is { Input: null or { FocusScope: FocusScope.None }, PlaceParent: { } around })
+        {
+            scope = around;
+        }
+
+        var children = parent.UntrackedChildren;
+        for (var next = index < children.Length ? children[index] : GetNext(parent, scope, skipsChildren: true); next is not null; next = GetNext(next, scope))
+        {
+            if (CanFocus(next))
+            {
+                return SetFocus(next);
+            }
+        }
+
+        for (var previous = index > 0 ? GetLast(children[index - 1]) : parent; previous is not null; previous = GetPrevious(previous, scope))
+        {
+            if (CanFocus(previous))
+            {
+                return SetFocus(previous);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Gives the keyboard to the nearest visual around another one that can have it. When there is none, it stays where it is.</summary>
     private void FocusFrom(Visual? visual)
     {
         // The keyboard stays where it is while the user presses on a popup that cannot have it.
@@ -65,32 +172,257 @@ public partial class Window
         }
     }
 
-    /// <summary>Gives the keyboard to the next visual in the order of the tree.</summary>
+    /// <summary>Does what a key does that nobody has used.</summary>
+    private void NavigateWith(in InputEvent input)
+    {
+        switch (input.Key)
+        {
+            case Key.Tab when input.Modifiers is KeyModifiers.None or KeyModifiers.Shift:
+                MoveFocus(isBackwards: input.Modifiers == KeyModifiers.Shift);
+                break;
+            case Key.F6 when input.Modifiers is KeyModifiers.None or KeyModifiers.Shift:
+                MovePane(isBackwards: input.Modifiers == KeyModifiers.Shift);
+                break;
+            case Key.Menu when input.Modifiers == KeyModifiers.None:
+            case Key.F10 when input.Modifiers == KeyModifiers.Shift:
+                KeySource.RequestContext(position: null);
+                break;
+            case Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End when input.Modifiers == KeyModifiers.None:
+                MoveInGroup(input.Key);
+                break;
+            case Key.Escape when input.Modifiers == KeyModifiers.None:
+                if (FindDismissed() is { } layer)
+                {
+                    layer.Close();
+                }
+                else if (_focused is { IsTextTarget: true, PlaceParent: { } parent } field)
+                {
+                    // Tab goes on after the field, and Shift+Tab goes back into it.
+                    _focusPlace = (parent, parent.UntrackedChildren.IndexOf(field) + 1);
+                    SetFocus(null);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>Gives the keyboard to the next stop in the order of the tree. After the last one comes the first one.</summary>
     private void MoveFocus(bool isBackwards)
     {
         var root = GetFocusRoot();
-        var start = _focused ?? root;
-        var visual = start;
-        do
+        var (visual, isStart) = (root, true);
+        if (_focused is not null)
         {
-            visual = isBackwards ? GetPrevious(visual) : GetNext(visual, root);
-            if (SetFocus(visual))
+            visual = FindGroup(_focused, root) ?? _focused;
+        }
+        else if (GetFocusPlace() is var (parent, index))
+        {
+            var children = parent.UntrackedChildren;
+            visual = isBackwards ? index > 0 ? GetLast(children[index - 1]) : parent : index < children.Length ? children[index] : GetLast(parent);
+            isStart = false;
+        }
+
+        // The second time everything was seen once.
+        for (var ends = 0; ends < 2;)
+        {
+            var group = FindGroup(visual, root);
+            visual = group ?? visual;
+            if (!isStart && (group is not null ? FindIn(group) : CanFocus(visual) ? visual : null) is { } stop)
             {
-                visual.ScrollIntoView();
+                SetFocus(stop);
+                stop.ScrollIntoView();
                 return;
             }
+
+            isStart = false;
+            var next = isBackwards ? GetPrevious(visual, root) : GetNext(visual, root, skipsChildren: group is not null);
+            if (next is null)
+            {
+                ends++;
+                next = isBackwards ? GetLast(root) : root;
+            }
+
+            visual = next;
         }
-        while (!ReferenceEquals(visual, start));
     }
 
-    private static Visual GetNext(Visual visual, Visual root)
+    /// <summary>Finds the control in a scope to which the keyboard comes back, or the first one.</summary>
+    private Visual? FindIn(Visual scope)
     {
-        if (visual.UntrackedChildren is [var first, ..])
+        if (scope.Input?.LastFocused is { } last && IsInPlace(scope, last) && CanFocus(last))
+        {
+            return last;
+        }
+
+        for (var visual = scope; visual is not null; visual = GetNext(visual, scope))
+        {
+            if (CanFocus(visual))
+            {
+                return visual;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Finds the outer group around a visual. What is in it is one stop.</summary>
+    private static Visual? FindGroup(Visual visual, Visual root)
+    {
+        Visual? group = null;
+        for (var around = visual; around is not null; around = ReferenceEquals(around, root) ? null : around.PlaceParent)
+        {
+            if (HasScope(around, FocusScope.Group))
+            {
+                group = around;
+            }
+        }
+
+        return group;
+    }
+
+    /// <summary>Goes to the next control of a group in the direction of an arrow, as the user sees it. After the last one of a line comes the first one.</summary>
+    private void MoveInGroup(Key key)
+    {
+        if (_focused is not { IsTextTarget: false } focused)
+        {
+            return;
+        }
+
+        var group = focused;
+        while (group is not null && !HasScope(group, FocusScope.Group))
+        {
+            group = group.PlaceParent;
+        }
+
+        if (group is null)
+        {
+            return;
+        }
+
+        var from = GetBounds(focused);
+        var (best, bestScore) = ((Visual?)null, double.PositiveInfinity);
+        for (var visual = group; visual is not null; visual = GetNext(visual, group))
+        {
+            if (!ReferenceEquals(visual, focused) && CanFocus(visual))
+            {
+                var score = key switch
+                {
+                    Key.Home => best is null ? 0 : double.PositiveInfinity,
+                    Key.End => 0,
+                    Key.Left or Key.Right => GetScore(from.Left, from.Right, from.Top, from.Bottom, GetBounds(visual) is var to ? (to.Left, to.Right, to.Top, to.Bottom) : default, key == Key.Right),
+                    _ => GetScore(from.Top, from.Bottom, from.Left, from.Right, GetBounds(visual) is var to ? (to.Top, to.Bottom, to.Left, to.Right) : default, key == Key.Down),
+                };
+                if (score < bestScore || (key == Key.End && score == 0))
+                {
+                    (best, bestScore) = (visual, score);
+                }
+            }
+        }
+
+        // It can be the first or the last one itself.
+        if (best is not null && !(key == Key.Home && IsBefore(focused, best, group)) && !(key == Key.End && IsBefore(best, focused, group)))
+        {
+            SetFocus(best);
+            best.ScrollIntoView();
+        }
+
+        static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Bind.Size.Peek());
+
+        // A small one is near. What is not in the line comes after all that is, and what is on the other side comes last.
+        static double GetScore(double start, double end, double top, double bottom, (double Start, double End, double Top, double Bottom) to, bool isForwards)
+        {
+            const double room = .5;
+            const double beside = 1e6;
+            var way = isForwards ? to.Start - end : start - to.End;
+            var gap = Math.Max(0, Math.Max(to.Top - bottom, top - to.Bottom) + room);
+            return way >= -room ? way + (gap > 0 ? beside + gap * 2 : 0)
+                : gap > 0 ? double.PositiveInfinity
+                : beside * beside + (isForwards ? to.Start : -to.End);
+        }
+    }
+
+    /// <summary>Gets whether a visual comes before another one in the order of the tree.</summary>
+    private static bool IsBefore(Visual visual, Visual other, Visual scope)
+    {
+        for (var next = scope; next is not null; next = GetNext(next, scope))
+        {
+            if (ReferenceEquals(next, visual))
+            {
+                return true;
+            }
+
+            if (ReferenceEquals(next, other))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Goes to the next pane of the window, and of what lies above it, such as a message.</summary>
+    private void MovePane(bool isBackwards)
+    {
+        Visual? current = null;
+        for (var visual = KeySource; visual is not null && current is null; visual = visual.PlaceParent)
+        {
+            current = HasScope(visual, FocusScope.Pane) ? visual : null;
+        }
+
+        var (first, last, before, after, hasPassed) = ((Visual?)null, (Visual?)null, (Visual?)null, (Visual?)null, false);
+        var modal = ModalLayer;
+        if (modal is null)
+        {
+            Search(this);
+        }
+
+        for (var i = modal is null ? 0 : _layers.IndexOf(modal); i < _layers.Count; i++)
+        {
+            Search(_layers[i]);
+        }
+
+        var pane = isBackwards ? before ?? last : after ?? first;
+        if (pane is not null && FindIn(pane) is { } target)
+        {
+            SetFocus(target);
+            target.ScrollIntoView();
+        }
+
+        void Search(Visual root)
+        {
+            for (var visual = root; visual is not null; visual = GetNext(visual, root))
+            {
+                if (!HasScope(visual, FocusScope.Pane))
+                {
+                    continue;
+                }
+
+                if (ReferenceEquals(visual, current))
+                {
+                    hasPassed = true;
+                }
+                else if (FindIn(visual) is not null)
+                {
+                    first ??= visual;
+                    last = visual;
+                    before = hasPassed ? before : visual;
+                    after ??= hasPassed ? visual : null;
+                }
+            }
+        }
+    }
+
+    private static bool HasScope(Visual visual, FocusScope scope) => visual.Input is { } input && (input.FocusScope & scope) != 0;
+
+    /// <summary>Gets the next visual in the order of the tree, or <see langword="null"/> after the last one. What cannot be used has none in it.</summary>
+    private static Visual? GetNext(Visual visual, Visual root, bool skipsChildren = false)
+    {
+        if (!skipsChildren && visual.Bind.IsVisible.Peek() && visual.Bind.IsEnabled.Peek() && visual.UntrackedChildren is [var first, ..])
         {
             return first;
         }
 
-        for (; visual.PlaceParent is { } parent; visual = parent)
+        for (; !ReferenceEquals(visual, root) && visual.PlaceParent is { } parent; visual = parent)
         {
             var siblings = parent.UntrackedChildren;
             var index = siblings.IndexOf(visual) + 1;
@@ -100,23 +432,24 @@ public partial class Window
             }
         }
 
-        return root;
+        return null;
     }
 
-    private static Visual GetPrevious(Visual visual)
+    /// <summary>Gets the visual before another one in the order of the tree, or <see langword="null"/> before the first one.</summary>
+    private static Visual? GetPrevious(Visual visual, Visual root)
     {
-        if (visual.PlaceParent is { } parent)
+        if (ReferenceEquals(visual, root) || visual.PlaceParent is not { } parent)
         {
-            var siblings = parent.UntrackedChildren;
-            var index = siblings.IndexOf(visual) - 1;
-            if (index < 0)
-            {
-                return parent;
-            }
-
-            visual = siblings[index];
+            return null;
         }
 
+        var siblings = parent.UntrackedChildren;
+        var index = siblings.IndexOf(visual) - 1;
+        return index < 0 ? parent : GetLast(siblings[index]);
+    }
+
+    private static Visual GetLast(Visual visual)
+    {
         while (visual.UntrackedChildren is [.., var last])
         {
             visual = last;
