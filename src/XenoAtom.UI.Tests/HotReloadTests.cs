@@ -208,6 +208,19 @@ public sealed class HotReloadTests
     }
 
     [TestMethod]
+    public void ThePointer_CanLeaveTheNewWindowAtOnce()
+    {
+        using var app = new Reloaded(static () => new Window("Test") { Content = new Button("Go") });
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(10, 10) });
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        Assert.AreEqual(new PointF64(10, 10), app.Window.PointerPosition);
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerLeft });
+        app.Turn();
+        Assert.IsNull(app.Window.PointerPosition);
+    }
+
+    [TestMethod]
     public void APopupWithAWindow_ClosesWithTheOldVisuals()
     {
         using var app = new Reloaded(static () => new Window("Test") { Width = 100, Height = 100, Content = new Button("Menu") }, features: PlatformFeatures.Popups);

@@ -154,6 +154,26 @@ public sealed partial class ChangeLogTests
     }
 
     [TestMethod]
+    public void AFailedHandler_IsNotTheCauseOfWhatComesLater()
+    {
+        var count = new State<int>(1) { Name = "count" };
+        using var app = Create(new VStack(new TextBlock(() => $"{count.Value}"), new Button("Go").Id("go").Click(static () => throw new InvalidOperationException("Failed"))));
+        using var listening = app.Inspector.Changes.Listen();
+        var place = app.Find("go").Bounds.Center;
+        app.Send(new InputEvent { Kind = InputEventKind.PointerPressed, Position = place, Button = PointerButton.Left });
+        Assert.ThrowsExactly<InvalidOperationException>(() => app.Window.HandleInput(app.Window.View!, new InputEvent
+        {
+            Kind = InputEventKind.PointerReleased, Position = place, Button = PointerButton.Left, Target = Number(app, app.Find<Button>(static _ => true).Visual),
+        }));
+
+        // The next message of the same turn.
+        count.Value = 5;
+        app.Turn();
+        var log = app.Inspector.Changes.ToString().ReplaceLineEndings("\n");
+        Assert.Contains("\n  State<Int32> \"count\".Value: 1 → 5", log, log);
+    }
+
+    [TestMethod]
     public void Functions_HaveTheirPlace()
     {
         var count = new State<int>(1);

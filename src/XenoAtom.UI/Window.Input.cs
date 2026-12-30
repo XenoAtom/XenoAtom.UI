@@ -40,9 +40,16 @@ public partial class Window
         var application = Application!;
         application.Changes?.BeginInput(this, input);
         Frames?.BeginInput(input.Kind, input.Time);
-        Dispatch(view, input);
-        Frames?.EndInput();
-        application.Changes?.EndInput();
+        try
+        {
+            Dispatch(view, input);
+        }
+        finally
+        {
+            // Also after a handler that has failed: what comes later is not because of this input.
+            Frames?.EndInput();
+            application.Changes?.EndInput();
+        }
     }
 
     /// <summary>Handles an event of the window system.</summary>

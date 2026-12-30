@@ -22,7 +22,8 @@ public partial class Window
         _request = old._request;
         (_wantedState, _isHidden) = (old._wantedState, old._isHidden);
         ShownState = old.Bind.ShownState.Peek();
-        PointerPosition = old.PointerPosition;
+        // The popups of the old window close with it.
+        (PointerPosition, _pointerView) = ReferenceEquals(old._pointerView, view) ? (old.PointerPosition, view) : (null, null);
         IsFocusVisible = old.IsFocusVisible;
         Open(old.Application!, view);
         try
