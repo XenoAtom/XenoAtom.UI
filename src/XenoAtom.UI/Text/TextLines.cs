@@ -21,9 +21,6 @@ internal sealed class TextLines
     private readonly ReusableTextLayout? _reusable;
     private TextLayout? _layout;
 
-    // Only for texts that change: options cost memory, and most of these texts keep their width.
-    private TextLayoutOptions? _options;
-    private TextLayoutOptions? _optionsAtRight;
     private ThemeText _style;
     private double _maxWidth;
     private bool _isAtRight;
@@ -52,9 +49,6 @@ internal sealed class TextLines
     /// <summary>Gets whether the lines have a text.</summary>
     public bool Has(ReadOnlySpan<char> text) => TextService.IsSame(text, Text, _style);
 
-    /// <summary>Gets whether the lines were made for a width, so that the next text needs no other options.</summary>
-    public bool IsFor(in ThemeText style, double maxWidth) => maxWidth == _maxWidth && style == _style;
-
     /// <summary>Gets whether a text would get the same lines at the same places.</summary>
     public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight)
     {
@@ -74,20 +68,10 @@ internal sealed class TextLines
     /// <param name="version">The next number.</param>
     public void Fill(TextService texts, ReadOnlySpan<char> text, in ThemeText style, double maxWidth, bool isAtRight, int version)
     {
-        if (!IsFor(style, maxWidth))
-        {
-            (_options, _optionsAtRight) = (null, null);
-        }
-
-        Build(texts, text, style, _options ??= texts.GetOptions(style, maxWidth, isAtRight: false));
+        Build(texts, text, style, texts.GetOptions(style, maxWidth, isAtRight: false));
         if (isAtRight && Lines.Length > 1)
         {
-            Build(texts, text, style, _optionsAtRight ??= texts.GetOptions(style, maxWidth, isAtRight: true));
-        }
-
-        if (!IsReusable)
-        {
-            (_options, _optionsAtRight) = (null, null);
+            Build(texts, text, style, texts.GetOptions(style, maxWidth, isAtRight: true));
         }
 
         (_style, _maxWidth, _isAtRight, Version) = (style, maxWidth, isAtRight, version);
