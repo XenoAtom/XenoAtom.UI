@@ -28,8 +28,11 @@ public sealed class ItemSelection<TKey>
     private bool _hasAll;
 
     /// <summary>Initializes a new instance of the <see cref="ItemSelection{TKey}"/> class without a key.</summary>
-    /// <param name="comparer">Says which keys are the same, or <see langword="null"/> for the usual one.</param>
+    /// <param name="comparer">Says which keys are the same, also for a list that has this selection, or <see langword="null"/> for the usual one.</param>
     public ItemSelection(IEqualityComparer<TKey>? comparer = null) => _keys = new HashSet<TKey>(comparer);
+
+    /// <summary>Gets what says which keys are the same.</summary>
+    public IEqualityComparer<TKey> Comparer => _keys.Comparer;
 
     /// <summary>Gets a number that is another one after each change. Nobody hears of a change by it.</summary>
     internal int Version => _version.Peek();

@@ -67,14 +67,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         return false;
     }
 
-    /// <summary>Finds an item by its key. It looks at one after the other.</summary>
+    /// <summary>Finds an item by its key, with the comparer of the <see cref="Selection"/>. It looks at one after the other.</summary>
     /// <param name="key">The key.</param>
     /// <returns>The index, or -1.</returns>
     public int IndexOf(TKey key)
     {
         for (var i = 0; i < _items.Count; i++)
         {
-            if (EqualityComparer<TKey>.Default.Equals(GetKey(i), key))
+            if (IsSameKey(GetKey(i), key))
             {
                 return i;
             }
@@ -82,6 +82,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
         return -1;
     }
+
+    /// <summary>The selection says which keys are the same, so that the current row and the selected rows agree.</summary>
+    private bool IsSameKey(TKey a, TKey? b) => Bind.Selection.Peek().Comparer.Equals(a, b);
 
     internal T GetItem(int index) => _items[index];
 
@@ -106,7 +109,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         if (list.Bind.CurrentIndex.Peek() is >= 0 and var current)
         {
             SyncItems();
-            var hasMoved = current >= _items.Count || !EqualityComparer<TKey>.Default.Equals(GetKey(current), list._currentKey);
+            var hasMoved = current >= _items.Count || !IsSameKey(GetKey(current), list._currentKey);
             SetCurrentIndex(hasMoved ? IndexOf(list._currentKey!) : current);
         }
     }
@@ -132,7 +135,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 isReplaced |= change.Kind == ListChangeKind.Replace;
             }
 
-            if (isReplaced && Bind.CurrentIndex.Peek() is >= 0 and var current && !EqualityComparer<TKey>.Default.Equals(GetKey(current), _currentKey))
+            if (isReplaced && Bind.CurrentIndex.Peek() is >= 0 and var current && !IsSameKey(GetKey(current), _currentKey))
             {
                 // Somebody has sorted the list by writing each item to its new place.
                 FindAgain();
@@ -150,7 +153,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             var row = Rows.Rows[i];
             var slot = (Slot)row.Slot!;
             var item = _items[row.Index];
-            if (EqualityComparer<TKey>.Default.Equals(GetKey(item), slot.Key))
+            if (IsSameKey(GetKey(item), slot.Key))
             {
                 slot.Item.Value = item;
             }
@@ -257,7 +260,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private void FindAgain()
     {
         var (current, start) = (Bind.CurrentIndex.Peek(), RangeStart);
-        var wanted = new Dictionary<TKey, int>();
+        var wanted = new Dictionary<TKey, int>(Bind.Selection.Peek().Comparer);
         if (current >= 0)
         {
             wanted[_currentKey!] = -1;

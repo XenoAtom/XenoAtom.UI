@@ -442,6 +442,23 @@ public sealed class ListViewTests
     }
 
     [TestMethod]
+    public void AScreenReader_GoesFromRowToRow_PastTheLastOneThatIsThere()
+    {
+        var list = Create(100_000);
+        using var app = Show(list);
+        for (var i = 0; i < 200; i++)
+        {
+            // It asks for the row to be seen, and finds the next one behind it in the order of the tree.
+            app.Find(Role.ListItem, $"Item {i}").ScrollIntoView();
+            AssertIsSeen(list, i);
+            var rows = app.Window.GetSemanticTree().Nodes.Where(static node => node.Role == Role.ListItem).Select(static node => node.Name).ToList();
+            Assert.AreEqual($"Item {i + 1}", rows[rows.IndexOf($"Item {i}") + 1]);
+        }
+
+        Assert.IsTrue(list.Selection.IsEmpty);
+    }
+
+    [TestMethod]
     public void AWidthOfItsOwn_WrapsTheTexts_AndTheFirstRowStays()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 2000));
