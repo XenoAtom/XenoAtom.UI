@@ -45,6 +45,8 @@ public sealed class ExploreControlsTests
         var isOpen = new State<bool>(false);
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
+        var load = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+        load.Fill([3, 1, 4, 1, 5]);
         var log = new TextBlock();
         var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
         var isOn = new State<bool>(false);
@@ -73,6 +75,12 @@ public sealed class ExploreControlsTests
                 new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
+
+                new WrapStack(
+                    new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
+                    new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
+                    new Sparkline { Name = "Small load", History = load }.IsLive(() => count.Value % 2 == 0),
+                    new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value)) { Spacing = 6 },
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
