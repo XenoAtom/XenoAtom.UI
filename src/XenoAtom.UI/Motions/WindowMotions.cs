@@ -253,32 +253,20 @@ internal sealed class WindowMotions(Window window)
         return (now, now.Speed == 0 ? _start : Clock.IsNew(value.Batch) ? value.Curve.Start : Clock.Time);
     }
 
-    /// <summary>Gets whether nobody may see something in a visual. Then its picture does not stay for a moment when the visual has gone.</summary>
+    /// <summary>
+    /// Gets whether nobody may see something of a visual. Then its picture does not stay for a moment when the visual has gone: nobody could say later
+    /// that it was a secret.
+    /// </summary>
     private static bool HasSecret(Visual visual)
     {
         try
         {
-            var semantics = new Semantics();
-            visual.Describe(ref semantics);
-            if (semantics.IsSecret)
-            {
-                return true;
-            }
+            return Secrets.Touches(visual);
         }
         catch (Exception)
         {
             // Code of the app. Nobody knows what it would have said.
             return true;
         }
-
-        foreach (var child in visual.UntrackedChildren)
-        {
-            if (HasSecret(child))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
