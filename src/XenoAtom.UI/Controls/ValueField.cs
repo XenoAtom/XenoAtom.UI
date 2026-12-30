@@ -22,9 +22,15 @@ public abstract partial class ValueField<T> : TextField
     private T? _known;
     private bool _isKnown;
 
+    // The values whose texts say less, such as 0.125 as "0.1", with how many steps Undo has there. So Undo brings back the value and not what its text says.
+    private List<(int Steps, T Value)>? _exact;
+
     private protected ValueField() : base(new TextDocument(), isSecret: false)
     {
     }
+
+    /// <summary>Gets the text with the steps of Undo.</summary>
+    private protected TextDocument Document => (TextDocument)Editor.Text;
 
     /// <inheritdoc/>
     public override string? Error => IsValid ? GetError(ValueProperty.GetValue()) : GetInvalidText();
@@ -81,6 +87,7 @@ public abstract partial class ValueField<T> : TextField
     /// <inheritdoc/>
     private protected override void TellText()
     {
+        ForgetExact();
         if (!TryRead(Editor.Text.ToString()!, out var value))
         {
             IsValid = false;
@@ -91,12 +98,39 @@ public abstract partial class ValueField<T> : TextField
     }
 
     /// <inheritdoc/>
+    private protected override void TellUndone()
+    {
+        if (_exact?.FindIndex(IsHere) is >= 0 and var index)
+        {
+            Take(_exact[index].Value);
+            return;
+        }
+
+        TellText();
+    }
+
+    /// <inheritdoc/>
     private protected override void FinishText()
     {
         using var untracked = Run.Untracked();
+        if (!IsValid)
+        {
+            // The app can have changed what is valid.
+            TellText();
+        }
+
         if (IsValid)
         {
-            Show(ValueProperty.GetValue());
+            var value = ValueProperty.GetValue();
+            var text = Write(value) ?? "";
+            if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
+            {
+                // Undo still brings back what was written before.
+                WriteFinished(text);
+            }
+
+            (_known, _isKnown) = (value, true);
+            KeepExact(value, text);
             ShowText();
         }
     }
@@ -108,6 +142,14 @@ public abstract partial class ValueField<T> : TextField
         if (old is not ValueField<T> box)
         {
             base.TakeText(old);
+            return;
+        }
+
+        if (box.IsValid && box.Editor.Text.ToString() == box.Write(box.ValueProperty.GetValue()))
+        {
+            // Nobody is writing it now, so the new code says how it looks.
+            Take(box.ValueProperty.GetValue());
+            Show(ValueProperty.GetValue());
             return;
         }
 
@@ -135,6 +177,29 @@ public abstract partial class ValueField<T> : TextField
         if (!text.AsSpan().SequenceEqual(Editor.Text.ToString()))
         {
             Editor.Load(text);
+            _exact?.Clear();
+        }
+
+        KeepExact(value, text);
+    }
+
+    /// <summary>Keeps a value that has just been written as a text, when the text says less.</summary>
+    private protected void KeepExact(T value, string text)
+    {
+        ForgetExact();
+        if (!TryRead(text, out var read) || !EqualityComparer<T>.Default.Equals(read, value))
+        {
+            (_exact ??= []).Add((Document.UndoCount, value));
         }
     }
+
+    private void ForgetExact()
+    {
+        if (_exact?.FindIndex(IsHere) is >= 0 and var index)
+        {
+            _exact.RemoveAt(index);
+        }
+    }
+
+    private bool IsHere((int Steps, T Value) exact) => exact.Steps == Document.UndoCount;
 }

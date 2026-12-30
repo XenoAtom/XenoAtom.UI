@@ -137,13 +137,13 @@ public abstract partial class TextField
     private void Undo()
     {
         PrepareCommand();
-        Edit(CanEdit && Editor.Undo());
+        Edit(CanEdit && Editor.Undo(), GetTime(), isUndone: true);
     }
 
     private void Redo()
     {
         PrepareCommand();
-        Edit(CanEdit && Editor.Redo());
+        Edit(CanEdit && Editor.Redo(), GetTime(), isUndone: true);
     }
 
     private void Cut()

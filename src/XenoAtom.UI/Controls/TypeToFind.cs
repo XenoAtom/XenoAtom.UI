@@ -29,16 +29,20 @@ internal sealed class TypeToFind
     public void Start(Window window) => (_text, _takesText) = ("", !window.IsTouched);
 
     /// <summary>Gets whether a letter belongs to the ones before it. Then a space does too.</summary>
-    public bool IsTyping(TimeSpan time) => _text.Length > 0 && time - _time < s_pause;
+    public bool IsTyping(TimeSpan time) => _text.Length > 0 && time >= _time && time - _time < s_pause;
 
     /// <summary>Asks for text, for the visual that has the keyboard.</summary>
     public TextInputRequest? GetRequest(Visual visual) => _takesText ? new TextInputRequest { Area = new RectF64(visual.GetPositionInWindow(), visual.Size) } : null;
 
+    /// <summary>Gets whether a key can write something with these modifiers: AltGr does, and Option on a Mac.</summary>
+    public static bool CanWrite(KeyModifiers modifiers, Window window)
+        => (modifiers & (KeyModifiers.Control | KeyModifiers.System)) == 0 && ((modifiers & KeyModifiers.Alt) == 0 || window.Application?.KeyboardStyle == KeyboardStyle.Mac);
+
     /// <summary>Handles a key that does nothing else in the list.</summary>
     /// <returns>The item to go to, or -1.</returns>
-    public int OnKey(ref KeyEvent e, IItemList list, int current)
+    public int OnKey(ref KeyEvent e, Window window, IItemList list, int current)
     {
-        if (e.Key is Key.Tab or Key.Escape or Key.Menu or (>= Key.F1 and <= Key.F24) || (e.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.System)) != 0)
+        if (e.Key is Key.Tab or Key.Escape or Key.Menu or (>= Key.F1 and <= Key.F24) || !CanWrite(e.Modifiers, window))
         {
             // What is behind the list gets no key.
             e.IsHandled = true;
@@ -76,7 +80,13 @@ internal sealed class TypeToFind
         _time = time;
         if (!isNew && _text.Length + text.Length > MaxLength)
         {
-            return -1;
+            // Nobody writes so much of a name. But somebody can go on and on with one letter.
+            if (!IsRepeated(text))
+            {
+                return -1;
+            }
+
+            _text = text;
         }
 
         _text = isNew ? text : _text + text;
@@ -106,9 +116,10 @@ internal sealed class TypeToFind
     /// <summary>Gets whether it was the same letter again and again. It goes from one item to the next.</summary>
     private bool IsRepeated(string text)
     {
+        var compare = CultureInfo.CurrentCulture.CompareInfo;
         for (var i = 0; i < _text.Length; i += text.Length)
         {
-            if (string.CompareOrdinal(_text, i, text, 0, text.Length) != 0)
+            if (compare.Compare(_text, i, Math.Min(text.Length, _text.Length - i), text, 0, text.Length, Options) != 0)
             {
                 return false;
             }

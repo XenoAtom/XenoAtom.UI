@@ -259,6 +259,8 @@ public sealed partial class Menu : Visual, IItemList
         e.IsHandled = true;
         if (e.Modifiers is not (KeyModifiers.None or KeyModifiers.Shift))
         {
+            // With AltGr a key writes a letter, and this comes as text.
+            e.IsHandled = !TypeToFind.CanWrite(e.Modifiers, Window!);
             return;
         }
 
@@ -300,7 +302,7 @@ public sealed partial class Menu : Visual, IItemList
                 break;
             default:
                 e.IsHandled = false;
-                GoTo(_typed.OnKey(ref e, this, GetIndex(focused)));
+                GoTo(_typed.OnKey(ref e, Window!, this, GetIndex(focused)));
                 break;
         }
     }

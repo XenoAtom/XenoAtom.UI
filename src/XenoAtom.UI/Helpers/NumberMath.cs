@@ -34,14 +34,21 @@ internal static class NumberMath
                 return Clamp(T.CreateSaturating(exact + (exactStep * steps)), minimum, maximum);
             }
 
-            var way = step * T.CreateSaturating(Math.Abs((long)steps));
-            var next = steps > 0 ? value + way : value - way;
-
-            // An integer begins again at its other end.
-            if (steps > 0 ? next >= value : next <= value)
+            // One after the other: all steps together can be larger than the type, also when the result is not.
+            for (var i = Math.Abs((long)steps); i > 0; i--)
             {
-                return Clamp(next, minimum, maximum);
+                var next = steps > 0 ? value + step : value - step;
+
+                // An integer begins again at its other end, and a large number does not change any more.
+                if (steps > 0 ? !(next > value && next < maximum) : !(next < value && next > minimum))
+                {
+                    return next == value ? value : steps > 0 ? Clamp(maximum, minimum, maximum) : minimum;
+                }
+
+                value = next;
             }
+
+            return value;
         }
         catch (OverflowException)
         {

@@ -50,7 +50,6 @@ public sealed partial class RadioButton<T> : RadioButton
         if (RadioGroup is RadioGroup<T> group && !IsChosen())
         {
             group.Choose(Value);
-            group.OnChosen();
         }
     }
 }

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Input;
+
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One choice out of a few, when each needs a word of explanation.</summary>
@@ -27,12 +29,26 @@ public sealed partial class RadioGroup<T> : RadioGroup
     /// <param name="children">The buttons, below each other, and what else is among them.</param>
     public RadioGroup(Source<T> value, params ReadOnlySpan<Visual> children) : base(children) => this.Value(value);
 
+    /// <summary>Called when somebody has chosen another value with the pointer, with a key or with a screen reader, and not when the app sets it.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<ChosenEventArgs<T>>? Chosen;
+
     /// <summary>Gets or sets the value of the chosen button. When no button has it, none is chosen.</summary>
     [Bindable]
     public partial T Value { get; set; } = default!;
 
-    /// <summary>Sets the value as a person does, unless only the app can.</summary>
+    /// <summary>Does what somebody does who chooses a button.</summary>
     internal void Choose(T value)
+    {
+        OnUsed();
+        Write(value);
+        if (HasListener(ChosenEvent))
+        {
+            Raise(ChosenEvent, new ChosenEventArgs<T>(value));
+        }
+    }
+
+    private void Write(T value)
     {
         if (((Binding)Bind.Value).CanBeWritten())
         {
@@ -44,7 +60,7 @@ public sealed partial class RadioGroup<T> : RadioGroup
     {
         if (old is RadioGroup<T> group)
         {
-            Choose(group.Value);
+            Write(group.Value);
         }
     }
 }

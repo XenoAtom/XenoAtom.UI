@@ -46,8 +46,12 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     // The rest of a step, of the hand or of a wheel that goes finer than its steps.
     private double _rest;
 
-    // Whether a key that is held changes the value.
-    private bool _isKeyDown;
+    // The key that changes the value while it is down, or None.
+    private Key _key;
+
+    // Steps without an end between them are one for Undo: how many it had before them, and the text after the last one.
+    private int? _stepsBefore;
+    private int _stepsVersion;
 
     /// <summary>Initializes a new instance of the <see cref="NumberBox{T}"/> class.</summary>
     public NumberBox()
@@ -197,16 +201,16 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
             return;
         }
 
-        e.IsHandled = _isKeyDown = true;
+        (e.IsHandled, _key) = (true, e.Key);
         StepBy(way);
     }
 
     /// <inheritdoc/>
     protected internal override void OnKeyUp(ref KeyEvent e)
     {
-        if (_isKeyDown)
+        if (_key != Key.None && e.Key == _key)
         {
-            // A key that is held changes the value again and again, and this is one change.
+            // A key that is held changes the value again and again, and this is one change. Another key does not end it.
             e.IsHandled = true;
             EndSteps();
         }
@@ -215,7 +219,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnKeyCanceled()
     {
-        if (_isKeyDown)
+        if (_key != Key.None)
         {
             EndSteps();
         }
@@ -312,21 +316,21 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override void OnFocusLost()
     {
-        (_isNew, _isKeyDown, _rest) = (false, false, 0);
+        (_isNew, _key, _rest, _stepsBefore) = (false, Key.None, 0, null);
         base.OnFocusLost();
     }
 
     /// <inheritdoc/>
     protected override void OnDetached()
     {
-        (_isNew, _isHeld, _isKeyDown, _rest) = (false, false, false, 0);
+        (_isNew, _isHeld, _key, _rest, _stepsBefore) = (false, false, Key.None, 0, null);
         base.OnDetached();
     }
 
     internal override void OnFocusGot()
     {
         base.OnFocusGot();
-        _isNew = true;
+        _isNew = Window?.IsPressing == true;
     }
 
     internal override void OnReachedByTab()
@@ -387,7 +391,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
 
     private void EndSteps()
     {
-        (_isKeyDown, _rest) = (false, 0);
+        (_key, _rest, _stepsBefore) = (Key.None, 0, null);
         Commit(isEnter: false);
     }
 
@@ -407,7 +411,7 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     {
         BeginEdit();
         var value = NumberMath.StepBy(Value, steps, Minimum, Maximum, Step);
-        if (value != Value || !IsValid)
+        if (!value.Equals(Value) || !IsValid)
         {
             Change(value);
         }
@@ -418,7 +422,24 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     {
         CancelComposition();
         Take(value);
-        ReplaceText(Write(Value));
+        if (_stepsBefore is null || Document.Version != _stepsVersion)
+        {
+            _stepsBefore = Document.UndoCount;
+        }
+
+        TakeStepsBack();
+        var text = Write(Value);
+        ReplaceText(text);
+        KeepExact(Value, text);
+        _stepsVersion = Document.Version;
+    }
+
+    /// <summary>Takes the texts of the steps back that have not ended.</summary>
+    private void TakeStepsBack()
+    {
+        while (Document.UndoCount > _stepsBefore && Editor.Undo())
+        {
+        }
     }
 
     /// <summary>Ends a drag, and the value is the one before it.</summary>
@@ -428,8 +449,11 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
         if (Value != _before && CanEdit)
         {
             Change(_before);
+            TakeStepsBack();
+            Document.ForgetUndone();
         }
 
+        _stepsBefore = null;
         ForgetEdit();
     }
 

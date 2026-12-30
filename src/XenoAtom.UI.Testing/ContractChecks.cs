@@ -109,7 +109,8 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Role.ToggleButton or Role.CheckBox or Role.Switch => (SemanticActions.Toggle, true, false),
             Role.RadioButton or Role.Tab => (SemanticActions.Select, false, false),
             Role.TextBox or Role.PasswordBox or Role.SearchBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.SetValue : SemanticActions.None, false, false),
-            Role.Slider or Role.NumberBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.Increase | SemanticActions.Decrease : SemanticActions.None, false, true),
+            // Without a step somebody can only write the number.
+            Role.Slider or Role.NumberBox => ((node.States & SemanticStates.ReadOnly) == 0 && node.Range is not { Step: 0 } ? SemanticActions.Increase | SemanticActions.Decrease : SemanticActions.None, false, true),
             Role.Meter => (SemanticActions.None, false, true),
             _ => (SemanticActions.None, false, false),
         };

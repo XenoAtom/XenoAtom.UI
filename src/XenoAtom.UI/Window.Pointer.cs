@@ -28,6 +28,9 @@ public partial class Window
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
     internal PointF64? PointerPosition { get; private set; }
 
+    /// <summary>Gets whether the keyboard goes to a visual because of a press, which the visual hears next.</summary>
+    internal bool IsPressing { get; private set; }
+
     /// <summary>Gives all events of the pointer to a visual until its button goes up. Who had them before gets no click.</summary>
     internal void Capture(Visual visual)
     {
@@ -106,7 +109,15 @@ public partial class Window
                 return;
             }
 
-            FocusFrom(target);
+            IsPressing = true;
+            try
+            {
+                FocusFrom(target);
+            }
+            finally
+            {
+                IsPressing = false;
+            }
 
             // The focus can have changed what is there.
             target = CanHavePointer(target) ? target : null;
