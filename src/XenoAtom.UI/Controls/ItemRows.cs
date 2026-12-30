@@ -133,10 +133,29 @@ internal sealed partial class ItemRows : Visual
         return place < _rows.Count && _rows[place].Index == index ? _rows[place] : null;
     }
 
+    /// <summary>Finds the row of the current item, and makes it when the item is the current one only since the last frame, such as one that the app has just added.</summary>
+    /// <returns>The row, or <see langword="null"/> without a window.</returns>
+    public ItemRow? FindCurrent(int index)
+    {
+        if (Find(index) is { } known || _run is null || (uint)index >= (uint)Count)
+        {
+            return Find(index);
+        }
+
+        using var untracked = Run.Untracked();
+        var row = Make(index);
+        _rows.Insert(FindPlace(index), row);
+
+        // The next update puts the children in their order, and keeps the row of the current item wherever it is.
+        _isOrderOld = true;
+        OnRowsChanged();
+        Invalidate();
+        return row;
+    }
+
     /// <summary>Gets how far an item is from the top of the content, and how high it is.</summary>
     public (double Top, double Height) GetPlace(int index)
         => (Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
-
 
     /// <summary>Gets whether the height of an item is not only expected.</summary>
     public bool IsKnown(int index) => _heights.Items.IsKnown(index);

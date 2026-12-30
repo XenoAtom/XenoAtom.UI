@@ -449,7 +449,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         _ = EndEdit(keeps: false);
         Sync();
         var current = Bind.CurrentIndex.Peek();
-        if (current < 0 || !IsEffectivelyEnabled || Rows.Find(current) is not DataGridRow row || row.GetPart(column) is not DataGridCells<T> cells)
+        if (current < 0 || !IsEffectivelyEnabled || Rows.FindCurrent(current) is not DataGridRow row || row.GetPart(column) is not DataGridCells<T> cells)
         {
             return false;
         }
