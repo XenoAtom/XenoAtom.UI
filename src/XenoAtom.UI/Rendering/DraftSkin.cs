@@ -22,6 +22,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Lamp> GetLamp(Lamp lamp) => DraftLamp.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>
@@ -37,10 +40,16 @@ public class DraftSkin : Skin
     public override ControlRenderer<Rule> GetRule(Rule rule) => DraftRule.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar) => DraftScrollBar.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TextField> GetTextField(TextField field) => DraftTextField.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => DraftToggleButton.Default;

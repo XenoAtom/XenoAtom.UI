@@ -6,6 +6,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -405,7 +406,8 @@ public sealed class MenuTests
     [DataRow("Nocturne")]
     [DataRow("Aubade")]
     [DataRow("Marcato")]
-    public void Menu_LooksLikeTimbre(string name)
+    [DataRow("Draft")]
+    public void Menu_LooksRight(string name)
     {
         _menu = new Menu(
             new MenuItem(new Command("Show the grid", static () => { }) { CheckedWhen = static () => true, Gesture = KeyGesture.Primary(Key.G) }),
@@ -414,7 +416,15 @@ public sealed class MenuTests
             new MenuItem("Permissions", new MenuItem("Read", static () => { }), new MenuItem(new Command("Write", static () => { }) { Gesture = new KeyGesture(Key.F2) })) { Icon = Icons.Key },
             new MenuItem("Remove\u2026", static () => { }) { Icon = Icons.Close, IsDanger = true });
         using var app = Show(hasWindows: false);
-        app.Window.Use(new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name));
+        if (name == "Draft")
+        {
+            app.Window.Use(new DraftSkin());
+        }
+        else
+        {
+            app.Window.Use(new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name));
+        }
+
         _button.Focus();
         app.PressKey(Key.Enter);
         app.PressKey(Key.P);
