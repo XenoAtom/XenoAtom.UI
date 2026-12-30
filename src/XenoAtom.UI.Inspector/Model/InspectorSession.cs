@@ -17,10 +17,18 @@ internal sealed class InspectorSession : IDisposable
 {
     // The version of the contract with a stream of states.
     private const int LeastVersion = 2;
+
+    // The version that knows who is connected.
+    private const int AgentsVersion = 3;
     private const int PartOfTime = 19;
+
+    // An agent that has done something so long ago is not followed any more.
+    private const int TimeToFollow = 1000;
     private const int MostOnlyChildren = 6;
 
     private static readonly TimeSpan s_longestWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_timeBetweenPictures = TimeSpan.FromMilliseconds(40);
+    private static readonly TimeSpan s_timeBetweenAgents = TimeSpan.FromMilliseconds(250);
 
     /// <summary>How long the pointer rests on a node before it is picked. Who goes on to the inspector does not rest on the way.</summary>
     internal static readonly TimeSpan PickTime = TimeSpan.FromMilliseconds(400);
@@ -39,6 +47,9 @@ internal sealed class InspectorSession : IDisposable
     private readonly State<string?> _selected = new(null);
     private readonly State<IReadOnlyList<string>> _explanation = new([]);
     private readonly State<AppPicture?> _picture = new(null);
+    private readonly State<bool> _hasAgents = new(false);
+    private readonly State<bool> _showsAgents = new(false);
+    private readonly State<AgentLog> _agents = new(new AgentLog());
     private readonly State<DetailTab> _tab = new(DetailTab.Properties);
     private readonly State<InspectorPlace> _place = new(InspectorPlace.Tree);
     private readonly State<FrameHistory?> _frames = new(null);
@@ -69,6 +80,16 @@ internal sealed class InspectorSession : IDisposable
     private TaskCompletionSource? _hurry;
     private bool _isHurried;
     private int _pick;
+    private bool _isReadingAgents;
+    private bool _areAgentsOld;
+    private bool _isReadingLive;
+    private bool _isLiveOld;
+    private bool _isLive;
+
+    // The connection whose agents were read. A new one of the same program can count its changes to the same number.
+    private AppRun? _agentsOf;
+    private int _lastPicture;
+    private long _agentActed = long.MinValue / 2;
 
     // The id of the selected node, by which it is found when the app runs again.
     private string? _selectedId;
@@ -224,6 +245,7 @@ internal sealed class InspectorSession : IDisposable
             if (_tab.Peek() != value)
             {
                 _tab.Value = value;
+                WatchPicture();
                 ReadNow();
             }
         }
@@ -241,8 +263,28 @@ internal sealed class InspectorSession : IDisposable
                 // It is set while the window is built.
                 Post(ReadNow);
             }
+
+            Post(WatchPicture);
         }
     }
+
+    /// <summary>Gets whether the app can show the pointers of its agents in a picture.</summary>
+    public bool CanShowAgents => _hasAgents.Value && CanAsk && !IsRecorded;
+
+    /// <summary>Gets or sets whether the picture has the pointers of the agents. They are over the app, so the picture is without them at first.</summary>
+    public bool ShowsAgents
+    {
+        get => _showsAgents.Value;
+        set
+        {
+            _showsAgents.Value = value;
+            WatchPicture();
+            ReadNow();
+        }
+    }
+
+    /// <summary>Gets who is connected, and what the agents have done.</summary>
+    public AgentLog Agents => _agents.Value;
 
     /// <summary>Reads the list of the apps that run.</summary>
     public async Task FindAppsAsync()
@@ -342,6 +384,13 @@ internal sealed class InspectorSession : IDisposable
                 Leave();
                 (_link.Value, _problem.Value) = (LinkState.Ended, $"{app.Name} uses an older version of XenoAtom.UI.Mcp than the inspector. Update the package in the app.");
                 return;
+            }
+
+            _hasAgents.Value = info.Version >= AgentsVersion;
+            if (_hasAgents.Peek())
+            {
+                // Agents on the same app hear that a person looks at it too.
+                await run.AskAsync(static (client, token) => client.IntroduceAsync(new AgentRequest("Inspector", IsPerson: true), token));
             }
 
             (_isReadOnly.Value, _link.Value) = (info.IsReadOnly, LinkState.Connected);
@@ -638,13 +687,14 @@ internal sealed class InspectorSession : IDisposable
         if (_run.Peek() is { Token.IsCancellationRequested: false } run)
         {
             run.End();
+            _agents.Peek().End();
         }
     }
 
     /// <summary>Each run of an app has a clock and numbers of its own.</summary>
     private void ForgetFrames()
     {
-        _isRecording.Value = false;
+        (_isRecording.Value, _agents.Value) = (false, new AgentLog());
         (_frames.Value, _selectedFrame.Value, _causes.Value) = (null, null, null);
     }
 
@@ -743,16 +793,34 @@ internal sealed class InspectorSession : IDisposable
         return Tree.Create(nodes, node.Number);
     }
 
+    /// <summary>
+    /// Gets whether the picture follows the pointers of the agents. Then it is read as often as something moves, which costs the app more than a look now and then, and somebody
+    /// has asked for that.
+    /// </summary>
+    private bool HasLivePicture => _hasAgents.Peek() && _showsAgents.Peek() && _place.Peek() == InspectorPlace.Tree && (ShowsPicture || _tab.Peek() == DetailTab.Picture);
+
+    private bool IsFollowing => _isLive && Environment.TickCount64 - _agentActed < TimeToFollow;
+
+    /// <summary>Follows the app faster or slower when the picture needs it.</summary>
+    private void WatchPicture()
+    {
+        if (_isLive != HasLivePicture && _watching is not null)
+        {
+            Watch();
+        }
+    }
+
     /// <summary>Follows the state of the app, with what the window needs now.</summary>
     private void Watch()
     {
         StopWatching();
+        _isLive = HasLivePicture;
         if (Current is { } run)
         {
             _isHurried = true;
             _hurry?.TrySetResult();
             _watching = CancellationTokenSource.CreateLinkedTokenSource(run.Token);
-            Follow(run, new WatchRequest(_isPicking.Peek(), _place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek()), _watching.Token);
+            Follow(run, new WatchRequest(_isPicking.Peek(), _place.Peek() == InspectorPlace.TimeLine || _isRecording.Peek(), _isLive), _watching.Token);
         }
     }
 
@@ -792,9 +860,25 @@ internal sealed class InspectorSession : IDisposable
                     KeepChanges();
                 }
 
+                var isAgent = state.Agents != before?.Agents || !ReferenceEquals(_agentsOf, run);
+                if (isAgent)
+                {
+                    _agentsOf = run;
+                    _agentActed = Environment.TickCount64;
+                    ReadAgents();
+                }
+
                 if (state.Activity is null)
                 {
-                    Read();
+                    if (IsFollowing)
+                    {
+                        ReadLivePicture();
+                    }
+
+                    if (!isAgent || before is null || !before.Windows.SequenceEqual(state.Windows) || before with { Windows = state.Windows, Agents = state.Agents, Frames = state.Frames } != state)
+                    {
+                        Read();
+                    }
                 }
             }
         }
@@ -806,6 +890,82 @@ internal sealed class InspectorSession : IDisposable
         catch (Exception exception) when (IsExpected(exception))
         {
             // The connection has ended, which is heard of in another way.
+        }
+    }
+
+    /// <summary>Reads who is connected and what they do. This does not touch the UI thread of the app either.</summary>
+    private async void ReadAgents()
+    {
+        _areAgentsOld = true;
+        if (_isReadingAgents || !_hasAgents.Peek())
+        {
+            return;
+        }
+
+        _isReadingAgents = true;
+        try
+        {
+            while (_areAgentsOld && _hasAgents.Peek() && Current is { } run)
+            {
+                _areAgentsOld = false;
+                try
+                {
+                    _agents.Peek().Add(await run.AskAsync(static (client, token) => client.GetAgentsAsync(token)));
+                }
+                catch (Exception exception) when (IsExpected(exception))
+                {
+                    // The connection has ended, or there is another one, which is asked in the next round.
+                }
+
+                await Task.Delay(s_timeBetweenAgents, _end.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The window has closed.
+        }
+        finally
+        {
+            _isReadingAgents = false;
+        }
+    }
+
+    /// <summary>Reads the picture as often as an agent moves in it.</summary>
+    private async void ReadLivePicture()
+    {
+        _isLiveOld = true;
+        if (_isReadingLive)
+        {
+            return;
+        }
+
+        _isReadingLive = true;
+        try
+        {
+            while (_isLiveOld && _isLive && Current is { } run)
+            {
+                _isLiveOld = false;
+                var start = Stopwatch.GetTimestamp();
+                try
+                {
+                    Show(await ReadPictureAsync(run, _selected.Peek()));
+                }
+                catch (Exception exception) when (IsExpected(exception))
+                {
+                    // The window is hidden or the app has ended. The next state brings the picture.
+                }
+
+                var rest = s_timeBetweenPictures - Stopwatch.GetElapsedTime(start);
+                await Task.Delay(rest > TimeSpan.Zero ? rest : TimeSpan.Zero, _end.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The window has closed.
+        }
+        finally
+        {
+            _isReadingLive = false;
         }
     }
 
@@ -1071,7 +1231,7 @@ internal sealed class InspectorSession : IDisposable
         {
             var details = node is null ? null : await run.AskAsync((client, token) => client.ReadDetailsAsync(node, token));
             var lines = tab == DetailTab.Why && node is not null ? (await run.AskAsync((client, token) => client.ExplainAsync(new ExplainQuery(node), token))).Lines : null;
-            var picture = hasPicture ? await ReadPictureAsync(run, node) : null;
+            var picture = hasPicture && !IsFollowing ? await ReadPictureAsync(run, node) : null;
             if (node != _selected.Peek())
             {
                 return;
@@ -1079,7 +1239,7 @@ internal sealed class InspectorSession : IDisposable
 
             _details.Value = details;
             _explanation.Value = lines ?? _explanation.Peek();
-            _picture.Value = picture ?? _picture.Peek();
+            Show(picture);
         }
         catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.NotFound && node is not null)
         {
@@ -1095,17 +1255,37 @@ internal sealed class InspectorSession : IDisposable
         }
     }
 
+    /// <summary>Shows a picture, but not in the place of one that was asked for later.</summary>
+    private void Show(AppPicture? picture)
+    {
+        if (picture is not null && picture.Number > (_picture.Peek()?.Number ?? 0))
+        {
+            _picture.Value = picture;
+        }
+    }
+
     private async Task<AppPicture?> ReadPictureAsync(AppRun run, string? node)
     {
+        var number = ++_lastPicture;
+
         // The whole window, so that somebody can pick another node in it.
-        var window = GetWindow(node) ?? _state.Peek()?.Windows.FirstOrDefault()?.Window;
+        var own = GetWindow(node);
+        var windows = _state.Peek()?.Windows ?? [];
+
+        // Who follows the agents sees the window in which one of them works.
+        var window = _isLive && _agents.Peek() is { Connected.Count: > 0 } agents && agents.Work is [.., var last] && windows.Any(other => other.Window == last.Step.Window)
+            ? last.Step.Window : own ?? windows.FirstOrDefault()?.Window;
         if (window is null)
         {
             return null;
         }
 
-        var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0), token));
-        return new AppPicture(window, info, Bitmap.Decode(data));
+        // An older app does not know the word.
+        bool? hasPointers = _hasAgents.Peek() && _showsAgents.Peek() ? true : null;
+        var (data, info) = await run.AskAsync((client, token) => client.ReadPictureAsync(new CaptureRequest(window, Padding: 0, HasPointers: hasPointers), token));
+        var bitmap = _isLive ? await Task.Run(() => Bitmap.Decode(data)) : Bitmap.Decode(data);
+        run.Token.ThrowIfCancellationRequested();
+        return new AppPicture(window, info, bitmap, window == own, number);
     }
 
     /// <summary>Gets the window of a node of the tree.</summary>
@@ -1165,4 +1345,9 @@ internal enum DetailTab
 }
 
 /// <summary>A picture of a window of the app.</summary>
-internal sealed record AppPicture(string Window, CaptureInfo Info, Bitmap Bitmap);
+/// <param name="Window">The window.</param>
+/// <param name="Info">Which part of it.</param>
+/// <param name="Bitmap">The picture.</param>
+/// <param name="HasNode">Whether the selected node is in this window.</param>
+/// <param name="Number">Which one it is, in the order in which they were asked for.</param>
+internal sealed record AppPicture(string Window, CaptureInfo Info, Bitmap Bitmap, bool HasNode = true, int Number = 0);

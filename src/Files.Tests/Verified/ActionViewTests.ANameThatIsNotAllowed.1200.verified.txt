@@ -1,0 +1,61 @@
+﻿Window "Files"
+  TitleBar
+    Text ""
+    Text "Files"
+    Group "Open folders"
+      TabList
+        Tab "Letters", 1 of 1 (Selected)
+      Button "New tab"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  RadioGroup "Side bar"
+    RadioButton "Places", 1 of 2 (Selected)
+    RadioButton "Folders", 2 of 2
+  List "Places", 1 items
+    ScrollArea
+      Heading "DISKS"
+      ListItem "Practice disk", 1 of 1
+  TabPanel "Letters"
+    Button "Back"
+    Button "Forward" (Disabled)
+    Button "Up"
+    Navigation "Way"
+      Link "Practice disk"
+      Link "Letters" (Selected)
+    Text "Letters"
+    ToggleButton "Pin this folder" = off
+    Text "3 documents   184 KB   newest: March 14"
+    Button "New folder" help "New folder"
+    Button "Sort: By name"
+    SearchBox "Search" = ""
+    Button "View options"
+    Group "Filters"
+      ToggleButton "All" = on = "3 items"
+      ToggleButton "Documents" = off = "3 items"
+    Grid "Files", 3 items
+      ScrollArea
+        Row "Contract.pdf, Document, PDF, 184 KB, March 14", 1 of 3
+        Row "Garden.txt, Document, TXT, 91 B, March 08" = "Name: Garden.txt, Document, TXT", 2 of 3 (Selected)
+          TextBox "Name" = "a/b" (Focused, Invalid) error "A name has no / in it."
+        Row "To the school.txt, Document, TXT, 70 B, March 11", 3 of 3
+      Row
+        ColumnHeader "Picture", 1 of 4
+        ColumnHeader "Name" = "Sorted ascending", 2 of 4
+        ColumnHeader "Size", 3 of 4
+        ColumnHeader "Changed", 4 of 4
+  ScrollArea "Preview"
+    Text "Text"
+    Text "Garden.txt"
+    Text "Size"
+    Text "91 B"
+    Text "Kind"
+    Text "Document, TXT"
+    Text "Changed"
+    Text "March 08"
+    Text "Place"
+    Text "Letters"
+    Button "Open"
+    Button "Copy" help "Copy"
+    Button "Copy path" help "Copy path"
+    Button "Move to trash" help "Move to trash"

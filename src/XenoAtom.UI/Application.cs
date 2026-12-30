@@ -128,6 +128,12 @@ public sealed class Application
     /// <summary>Gets the application of the calling thread, or <see langword="null"/>.</summary>
     internal static Application? CurrentOrNull => t_current;
 
+    /// <summary>
+    /// Gets or sets what gives another window system to each application that runs from now on, and changes what it says about itself. Only the start hook of <c>XenoAtom.UI.Mcp</c>
+    /// sets it, for an application without a window.
+    /// </summary>
+    internal static Func<ApplicationInfo, (IWindowPlatform Platform, ApplicationInfo Info)>? Replacement { get; set; }
+
     /// <summary>Gets the way to the UI thread from another one.</summary>
     public Dispatcher Dispatcher => Loop.Dispatcher ?? throw new InvalidOperationException("The application has ended.");
 
@@ -344,6 +350,12 @@ public sealed class Application
         ArgumentNullException.ThrowIfNull(platform);
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(create);
+        if (Replacement is { } replace)
+        {
+            platform.Dispose();
+            (platform, info) = replace(info);
+        }
+
         using (platform)
         {
             var windows = new WindowLoop(platform, info);

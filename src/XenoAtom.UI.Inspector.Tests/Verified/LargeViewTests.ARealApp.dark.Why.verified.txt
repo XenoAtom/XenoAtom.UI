@@ -82,5 +82,6 @@
         Text "Not measured or drawn since the inspector connected."
   Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.8365384615384616
   Text "Window 1, 1200 × 752"
+  Switch "Agents" = off help "Shows the pointers of the agents in the picture"
   Image "Picture of the window"
-  Splitter "Resize" = 0.5600268276324615 in 0.3145539906103286..0.9839034205231388
+  Splitter "Resize" = 0.5600268276324615 in 0.3145539906103286..0.9450033534540577

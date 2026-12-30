@@ -96,10 +96,10 @@ public sealed class ReplayTests
     public void WhatATestCannotDoIsSaid()
     {
         using var scope = new ToolScope(CreateWindow) { RunsClock = true };
-        scope.Call("ui_input", """{ "kind": "hover", "x": 5, "y": 5, "modifiers": "Shift" }""");
+        scope.Call("ui_input", """{ "kind": "steps", "steps": [{ "kind": "wheel", "x": 5, "y": 5, "delta_y": 1 }] }""");
         scope.Call("ui_input", $$"""{ "kind": "key", "key": "F5", "node": "{{scope.App.Inspector.GetNode(scope.App.Find<Plate>().Visual)}}" }""");
         var code = scope.Call("ui_test", $$"""{ "window": "{{Window}}" }""");
-        Assert.Contains("Hover with Shift held", code);
+        Assert.Contains("Here the wheel was turned", code);
         Assert.Contains("keyboard", code);
     }
 

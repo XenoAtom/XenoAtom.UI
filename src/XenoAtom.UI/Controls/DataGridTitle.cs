@@ -75,7 +75,7 @@ public sealed partial class DataGridTitle : Pressable
     {
         base.Describe(ref semantics);
         semantics.Role = Role.ColumnHeader;
-        semantics.Name = Column.ShownTitle;
+        semantics.Name = Column.ShownTitle is { Length: > 0 } title ? title : Column.Name;
         semantics.Value = IsDescending is { } isDescending ? isDescending ? UIStrings.Of(this).SortedDescending : UIStrings.Of(this).SortedAscending : null;
         if (_header.Columns.Places is { } places && places.IndexOf(Column) is >= 0 and var index)
         {

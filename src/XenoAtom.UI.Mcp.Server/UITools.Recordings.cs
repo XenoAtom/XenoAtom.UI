@@ -28,11 +28,12 @@ partial class UITools
         return arguments.GetRequiredText("action") switch
         {
             "start" => await StartRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
+            "film" => await StartFilmAsync(arguments, cancellationToken).ConfigureAwait(false),
             "texts" => await WriteTextsAsync(arguments, cancellationToken).ConfigureAwait(false),
             "save" => await SaveRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
             "open" => await OpenRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
             "close" => await CloseRecordingAsync(arguments, cancellationToken).ConfigureAwait(false),
-            var other => throw new UIToolException($"There is no action \"{other}\". The actions are start, texts, save, open and close."),
+            var other => throw new UIToolException($"There is no action \"{other}\". The actions are start, film, texts, save, open and close."),
         };
     }
 
@@ -121,24 +122,17 @@ partial class UITools
             throw new UIToolException($"{path} is no file in a folder that is there. Nothing was written.");
         }
 
-        ThrowIfThere();
+        if (Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            return await SaveFilmAsync(arguments, path, cancellationToken).ConfigureAwait(false);
+        }
+
+        const string GoesOn = "and a recording goes on";
+        VerifyIsNew(path, overwrite, GoesOn);
         var (draft, recorder) = await CreateDraftAsync(arguments, cancellationToken).ConfigureAwait(false);
         var recording = draft.Create(parts, draft);
         var bytes = await Task.Run(() => RecordingFile.Write(recording), cancellationToken).ConfigureAwait(false);
-        try
-        {
-            // The system itself looks again whether there is a file, so none that has just come is lost.
-            var file = new FileStream(path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write);
-            await using (file.ConfigureAwait(false))
-            {
-                await file.WriteAsync(bytes, CancellationToken.None).ConfigureAwait(false);
-            }
-        }
-        catch (IOException) when (!overwrite && File.Exists(path))
-        {
-            ThrowIfThere();
-        }
-
+        await WriteFileAsync(path, bytes, overwrite, GoesOn).ConfigureAwait(false);
         var texts = new List<string>();
         var left = new List<string>();
         Add(RecordingTexts.Names, "names", draft.Names.Count);
@@ -156,14 +150,6 @@ partial class UITools
         }
 
         return text.ToString();
-
-        void ThrowIfThere()
-        {
-            if (!overwrite && File.Exists(path))
-            {
-                throw new UIToolException($"{path} is there already. Nothing was written, and a recording goes on. Choose another name, or give overwrite to replace the file.");
-            }
-        }
 
         void Add(RecordingTexts part, string name, int count)
         {
@@ -202,6 +188,17 @@ partial class UITools
 
     private async Task<string> CloseRecordingAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
+        if (FindFilm(arguments.GetText("app")) is { } film)
+        {
+            lock (_lock)
+            {
+                _films.Remove(film);
+            }
+
+            await film.StopAsync().ConfigureAwait(false);
+            return $"The film of {film.Entry.Name} has ended. Nothing was written.";
+        }
+
         if (FindRecorder(arguments.GetText("app")) is { } recorder)
         {
             Remove(recorder);
@@ -280,7 +277,7 @@ partial class UITools
             }
         }
 
-        return apps.ConnectAsync(entry.Key, cancellationToken);
+        return IntroduceAsync(apps.ConnectAsync(entry.Key, cancellationToken), cancellationToken);
     }
 
     /// <summary>Adds the open recordings to the list of the apps, and says what is recorded.</summary>
@@ -291,6 +288,11 @@ partial class UITools
             foreach (var (entry, _) in _recordings)
             {
                 text.Append(CultureInfo.InvariantCulture, $"\n{entry.Name}, app: \"{entry.Key}\", {entry.Description}");
+            }
+
+            foreach (var film in _films)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"\n{film.Entry.Name} (\"{film.Entry.Key}\") is filmed.{(film.End is { } end ? $" {end} ui_record can still save it." : "")}");
             }
 
             foreach (var recorder in _recorders)
@@ -431,21 +433,25 @@ partial class UITools
         try
         {
             var start = Stopwatch.GetTimestamp();
-            string? target = null;
+            var (target, since) = (default(string), start);
             while (true)
             {
                 next ??= states.MoveNextAsync().AsTask();
-                if (target is not null && await Task.WhenAny(next, Task.Delay(s_timeToPoint, end.Token)).ConfigureAwait(false) != next)
+                if (time > TimeSpan.Zero)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return target;
-                }
+                    // The app also tells of other changes, so it counts how long the node is the same, and not how long nothing is heard.
+                    var left = time - Stopwatch.GetElapsedTime(start);
+                    var rest = target is null ? left : s_timeToPoint - Stopwatch.GetElapsedTime(since);
+                    if (rest <= TimeSpan.Zero || left <= TimeSpan.Zero)
+                    {
+                        return rest <= TimeSpan.Zero ? target : null;
+                    }
 
-                var left = time - Stopwatch.GetElapsedTime(start);
-                if (time > TimeSpan.Zero && await Task.WhenAny(next, Task.Delay(left > TimeSpan.Zero ? left : TimeSpan.Zero, end.Token)).ConfigureAwait(false) != next)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return null;
+                    if (await Task.WhenAny(next, Task.Delay(rest < left ? rest : left, end.Token)).ConfigureAwait(false) != next)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        continue;
+                    }
                 }
 
                 if (!await next.ConfigureAwait(false))
@@ -453,7 +459,12 @@ partial class UITools
                     return null;
                 }
 
-                (target, next) = (states.Current.PointerTarget, null);
+                next = null;
+                if (states.Current.PointerTarget != target)
+                {
+                    (target, since) = (states.Current.PointerTarget, Stopwatch.GetTimestamp());
+                }
+
                 if (time == TimeSpan.Zero)
                 {
                     return target;

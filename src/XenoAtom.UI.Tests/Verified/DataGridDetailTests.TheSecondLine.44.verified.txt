@@ -1,0 +1,10 @@
+﻿Window "Test"
+  Grid "Songs", 3 items
+    ScrollArea
+      Row "Boiling, Sound, 2:14, 9:41, Today", 1 of 3
+      Row "Steam, 9:41", 2 of 3
+      Row "A name that is much too long for its place, And a second line that is too long as well, 9:41, Today", 3 of 3
+    Row
+      ColumnHeader "Picture", 1 of 3
+      ColumnHeader "Name", 2 of 3
+      ColumnHeader "End", 3 of 3

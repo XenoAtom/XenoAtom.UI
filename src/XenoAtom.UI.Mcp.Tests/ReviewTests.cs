@@ -6,6 +6,7 @@ using XenoAtom.JsonRpc;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Mcp.Agents;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Mcp.Tests;
@@ -168,7 +169,7 @@ public class ReviewTests
         using (application)
         {
             // Without a connection, which would already refuse it.
-            var app = new InspectedApp(application.Application, new McpEndpointOptions(), "1");
+            var app = new InspectedApp(application.Application, new McpEndpointOptions(), "1", new Agent(1));
             var call = app.ActAsync(new ActRequest("#go", "Press"), new CancellationToken(canceled: true));
             for (var i = 0; i < 50 && !call.IsCompleted; i++)
             {
@@ -186,7 +187,7 @@ public class ReviewTests
     public void AScaleIsAFiniteNumber()
     {
         using var scope = new ToolScope(ToolTests.CreateCounter);
-        var app = new InspectedApp(scope.App.Application, new McpEndpointOptions(), "1");
+        var app = new InspectedApp(scope.App.Application, new McpEndpointOptions(), "1", new Agent(1));
         var exception = Assert.ThrowsExactly<JsonRpcException>(() => scope.Wait(ReadAsync()));
         Assert.AreEqual(InspectedAppErrors.Refused, exception.Code);
 
@@ -241,7 +242,7 @@ public class ReviewTests
         var keys = new Keys { WhenDown = cancel.Cancel };
         using var application = new TestApplication(() => new Window("Test") { Content = keys.Id("keys") });
         application.Run(() => keys.Focus());
-        var app = new InspectedApp(application.Application, new McpEndpointOptions(), "1");
+        var app = new InspectedApp(application.Application, new McpEndpointOptions(), "1", new Agent(1));
         var call = app.InputAsync(new InputRequest(InputKind.Key, Key: "Space"), cancel.Token);
         application.WaitUntil(() => call.IsCompleted && keys.Log.Count == 2);
         Assert.IsTrue(call.IsCanceled);

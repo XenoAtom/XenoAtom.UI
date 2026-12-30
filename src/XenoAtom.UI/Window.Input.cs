@@ -276,7 +276,20 @@ public partial class Window
         {
             _isKeyUsed = false;
             EndResults(isDown: false);
+            if (input.IsCanceled)
+            {
+                for (var visual = KeySource; visual is not null; visual = visual.Parent)
+                {
+                    visual.OnKeyCanceled();
+                }
+            }
+
             SendKey(KeySource, isDown: false, ref e);
+            return;
+        }
+
+        if (input.Target != 0 && input.Target != _focused?.Number)
+        {
             return;
         }
 

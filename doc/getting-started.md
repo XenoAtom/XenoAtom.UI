@@ -282,3 +282,12 @@ dotnet run --project samples/Settings/Settings.Desktop
 dotnet run --project samples/System/SystemApp.Desktop
 dotnet run --project samples/System/SystemApp.Desktop -- --practice   # a machine that is only played
 ```
+
+## An app with files
+
+[`samples/Files`](../samples/Files) shows a disk: a tree of its folders, a list with details, a preview of texts and pictures, and a search. All that waits for the disk runs on other threads, so a folder with 100,000 files or a disk that does not answer never stops the window.
+
+```sh
+dotnet run --project samples/Files/Files.Desktop
+dotnet run --project samples/Files/Files.Desktop -- --practice   # a disk that is only played, in memory
+```

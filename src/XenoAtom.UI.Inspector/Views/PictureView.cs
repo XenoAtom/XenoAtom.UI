@@ -26,7 +26,7 @@ internal sealed partial class PictureView : Visual
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         Name = "Picture of the window";
-        this.Picture(() => session.Picture).Frame(() => session.Details is { } details && details.Node.Node == session.Selected ? details.Node.Bounds : null);
+        this.Picture(() => session.Picture).Frame(() => session is { Details: { } details, Picture.HasNode: true } && details.Node.Node == session.Selected ? details.Node.Bounds : null);
     }
 
     [Bindable(Kind = PropertyKind.Picture)]
