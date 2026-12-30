@@ -15,14 +15,14 @@ internal sealed class RemoteHost : IDisposable
     private volatile bool _isEnding;
     private Exception? _failure;
 
-    public RemoteHost(Func<Window> create)
+    public RemoteHost(Func<Window> create, TestOptions? options = null)
     {
         var (one, two) = JsonRpcMemoryTransport.CreatePair();
         _thread = new Thread(() =>
         {
             try
             {
-                using var app = new TestApplication(create);
+                using var app = new TestApplication(create, options ?? new TestOptions());
                 var endpoint = McpEndpoint.Serve(app.Application, one, new McpEndpointOptions());
                 var start = Stopwatch.GetTimestamp();
                 var time = TimeSpan.Zero;
