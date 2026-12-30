@@ -71,7 +71,7 @@ internal sealed partial class TextView : Visual
     protected override SizeHints OnMeasure(MeasureContext context)
     {
         // The text never changes the size: a field that grows with each letter would push away what is beside it.
-        SetLook(context.Sizes);
+        SetLook(this, context.Sizes);
         var line = Editor.Layout.Lines[0];
         return new SizeHints
         {
@@ -87,7 +87,7 @@ internal sealed partial class TextView : Visual
         // The field reads the text of the app here, so this runs again when the app changes it. The frame after it tells the platform whether somebody can write.
         _ = (IsRightToLeft, context.Bounds, _field.CanEdit);
         _field.ReadText();
-        SetLook(context.Sizes);
+        SetLook(this, context.Sizes);
         var shown = Bind.Shown.Peek();
         Shown = shown with { Version = Editor.Version, Left = FindLeft(shown.Left), HasText = Editor.Text.Length > 0, Placeholder = MakePlaceholder(shown.Placeholder) };
     }
@@ -132,11 +132,14 @@ internal sealed partial class TextView : Visual
         }
     }
 
-    private void SetLook(ThemeSizes sizes)
-        => Editor.Look = new EditorLook(Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity);
+    /// <summary>Gives the editor what it needs to place its text.</summary>
+    /// <param name="shown">A visual in the window: this one, or the field when nothing shows the text.</param>
+    /// <param name="sizes">The sizes of the theme.</param>
+    internal void SetLook(Visual shown, ThemeSizes sizes)
+        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
-    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window!.Scale);
+    private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window?.Scale ?? 1);
 
     private TextLines? MakePlaceholder(TextLines? last)
     {

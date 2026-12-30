@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Finds the items of a menu or a group. Other visuals can be around them, such as a panel, or an <see cref="If"/> that makes some.</summary>
+/// <summary>Finds the items of a menu or a group. Other visuals can be around them, such as a panel, or an <see cref="If"/> that makes some. What a renderer has made is only a picture.</summary>
 internal static class ItemTree
 {
     /// <summary>Counts the items in the order of the tree.</summary>
@@ -23,7 +23,7 @@ internal static class ItemTree
         {
             foreach (var child in visual.UntrackedChildren)
             {
-                if (child is not T own)
+                if (child is not T own || own.IsMadeByRenderer)
                 {
                     Visit(child);
                 }
@@ -48,7 +48,7 @@ internal static class ItemTree
         {
             foreach (var child in visual.UntrackedChildren)
             {
-                if (child is not T item)
+                if (child is not T item || item.IsMadeByRenderer)
                 {
                     if (Find(child, ref index) is { } found)
                     {

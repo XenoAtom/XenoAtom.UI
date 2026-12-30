@@ -586,7 +586,15 @@ public abstract partial class Visual : DispatcherObject
         }
 
         Group = null;
-        EndBuild();
+        try
+        {
+            EndBuild();
+        }
+        catch (Exception exception)
+        {
+            error ??= ExceptionDispatchInfo.Capture(exception);
+        }
+
         foreach (var measure in _measures)
         {
             measure.Dispose();
@@ -620,16 +628,26 @@ public abstract partial class Visual : DispatcherObject
     private protected void SetComposition(ControlComposition? next)
     {
         VerifyAccess();
-        ChildrenVersion = ++_version;
         ExceptionDispatchInfo? error = null;
-        if (Window is { } before)
+        try
         {
-            foreach (var child in _children.ToArray())
-            {
-                before.KeepFocusPlace(this, 0, child);
-                child.Detach(ref error);
-            }
+            // Before anything has gone, so that the app still hears that somebody has finished an edit.
+            Window?.TakeFocusOutOf(this);
         }
+        catch (Exception exception)
+        {
+            error = ExceptionDispatchInfo.Capture(exception);
+        }
+
+        // Their code can give this control others meanwhile, which leave too.
+        var version = _version;
+        for (var i = 0; i < _children.Count;)
+        {
+            _children[i].Detach(ref error);
+            (i, version) = version == _version ? (i + 1, version) : (0, _version);
+        }
+
+        ChildrenVersion = ++_version;
 
         var last = Composition;
         var own = OwnChildren.ToArray();

@@ -22,11 +22,21 @@ internal sealed class LookChange
     // The end of the last change, whether it was seen or not.
     private TimeSpan _end = TimeSpan.MinValue;
 
+    // Whether the user has seen the last frame, and a frame of the fade. A window can refuse one.
+    private bool _isShown;
+    private bool _isFadeShown;
+
+    // Whether the last frame has an older look in it. It would come along into the next fade, and the one before it too.
+    private bool _isMixed;
+
     /// <summary>Gets whether the old look is still seen at a time.</summary>
     public bool IsSeen(TimeSpan time) => _old is not null && time < _opacity.End;
 
     /// <summary>The user does not see the last frame any more.</summary>
     public void Forget() => (_old, _size) = (null, default);
+
+    /// <summary>The user sees the frame that was drawn last.</summary>
+    public void MarkShown() => (_isShown, _isFadeShown) = (true, true);
 
     /// <summary>Called before a scene is drawn.</summary>
     /// <param name="scene">The scene.</param>
@@ -46,24 +56,31 @@ internal sealed class LookChange
         if (_version != scene.Look.Version)
         {
             // Somebody who moves a slider for the color gets each one at once. With a fade for each, the frames would hold all colors from before.
-            if (isSame && start >= _end)
+            if (isSame && start >= _end && _isShown && !_isMixed)
             {
                 (_old, frame) = (frame, new PictureRecorder());
-                _oldBackground = background;
-                _opacity = MotionCurve.Linear(1, 0, start, scene.Look.Duration);
+                (_oldBackground, _isFadeShown) = (background, false);
             }
 
             _end = start + scene.Look.Duration;
         }
 
-        (_version, _size, _scale) = (scene.Look.Version, size, scale);
+        if (_old is not null && !_isFadeShown)
+        {
+            // It begins with the first frame that the user sees.
+            _opacity = MotionCurve.Linear(1, 0, start, scene.Look.Duration);
+            _end = start + scene.Look.Duration;
+        }
+
+        (_version, _size, _scale, _isShown) = (scene.Look.Version, size, scale, false);
     }
 
     /// <summary>Draws what is left of the old look on top of a frame.</summary>
     /// <returns>Whether there is less of it in the next frame.</returns>
     public bool DrawTo(PictureRecorder frame, TimeSpan time)
     {
-        if (!IsSeen(time))
+        _isMixed = IsSeen(time);
+        if (!_isMixed)
         {
             _old = null;
             return false;

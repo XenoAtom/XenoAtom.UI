@@ -93,6 +93,17 @@ public partial class Window
         }
     }
 
+    /// <summary>What is in a control goes to another place in it. The keyboard comes back to the visual that has it now, when this one is still in the window then.</summary>
+    /// <param name="control">The control, which stays.</param>
+    internal void TakeFocusOutOf(Visual control)
+    {
+        if (!ReferenceEquals(control, _focused) && HasFocusPlaceIn(control))
+        {
+            KeepFocusPlace(control, 0, control);
+            SetFocus(null);
+        }
+    }
+
     /// <summary>Gets whether the keyboard is in a visual or in a menu of it, or was there when its own visual went away.</summary>
     internal bool HasFocusPlaceIn(Visual visual) => (_focused ?? _focusPlace?.Parent) is { } place && visual.IsSelfOrAround(place);
 
