@@ -26,6 +26,27 @@ public readonly record struct FrameStatistics
     /// </summary>
     public int? LateFrames { get; init; }
 
+    /// <summary>
+    /// Gets the number of pictures of the display that showed an old frame while something moved, or <see langword="null"/> when nobody knows how often the
+    /// display shows one. A person sees each of them as a jerk.
+    /// </summary>
+    public int? MissedFrames { get; init; }
+
+    /// <summary>Gets the time from an input to the picture that it has changed. It counts the inputs that have changed something.</summary>
+    public TimeDistribution InputTime { get; init; }
+
+    /// <summary>Gets the way of the newest input to its picture, or <see langword="null"/> when there was none.</summary>
+    public InputTiming? LastInput { get; init; }
+
+    /// <summary>Gets the group that took the longest time to record, or <see langword="null"/> when none was recorded.</summary>
+    public RecordedGroup? SlowestGroup { get; init; }
+
+    /// <summary>Gets the number of garbage collections in the process since the first scene of this time.</summary>
+    public int Collections { get; init; }
+
+    /// <summary>Gets how long they have stopped all threads together.</summary>
+    public TimeSpan PauseTime { get; init; }
+
     /// <summary>Gets the time of the frames on the window thread: <see cref="DrawTime"/> and <see cref="PresentTime"/> together.</summary>
     public TimeDistribution FrameTime { get; init; }
 

@@ -55,6 +55,41 @@ public sealed class AppInspector
     /// <summary>Gets what the scenes and frames of each window cost. It writes down nothing until somebody calls <see cref="FrameLog.Listen"/>.</summary>
     public FrameLog Frames { get; }
 
+    /// <summary>Counts what there is in all windows. It looks at each visual, so it is for a tool and not for each frame.</summary>
+    /// <returns>The counts.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public TreeStatistics CountTree()
+    {
+        _application.Dispatcher.VerifyAccess();
+        var (visuals, groups, runs) = (0, 0, 0);
+        foreach (var window in _application.Windows)
+        {
+            Count(window);
+            foreach (var layer in window.Layers)
+            {
+                Count(layer);
+            }
+        }
+
+        return new TreeStatistics(_application.Windows.Count, visuals, groups, runs);
+
+        void Count(Visual visual)
+        {
+            visuals++;
+            runs += visual.GetRuns().Count();
+            if (visual.StartsGroup)
+            {
+                groups++;
+                runs++;
+            }
+
+            foreach (var child in visual.UntrackedChildren)
+            {
+                Count(child);
+            }
+        }
+    }
+
     /// <summary>Gets why something was measured or drawn. It writes down nothing until somebody calls <see cref="ChangeLog.Listen"/>.</summary>
     public ChangeLog Changes => field ??= new ChangeLog(_application);
 
@@ -203,8 +238,7 @@ public sealed class AppInspector
             return null;
         }
 
-        _secrets.Find(_application);
-        return DetailsReader.Read(visual, _secrets);
+        return DetailsReader.Read(visual, FindSecrets());
     }
 
     /// <summary>
@@ -347,19 +381,19 @@ public sealed class AppInspector
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void ShowOverlay(Window window) => ShowOverlay(window, OverlayContent.Statistics);
 
-    /// <summary>Shows the statistics of a window above everything in it, or the visual under the pointer too.</summary>
+    /// <summary>Shows something about a window above everything in it: its statistics, the visual under the pointer, what was recorded again.</summary>
     /// <param name="window">The window.</param>
     /// <param name="content">What it shows. It can change while the overlay is there.</param>
     /// <remarks>See <see cref="ShowOverlay(Window)"/>.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The window is not open in this application, or the content is not one of the enum.</exception>
+    /// <exception cref="ArgumentException">The window is not open in this application, or the content is none of the enum.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void ShowOverlay(Window window, OverlayContent content)
     {
         Verify(window);
-        if (content is not (OverlayContent.Statistics or OverlayContent.StatisticsAndVisual))
+        if (content == 0 || (content & ~(OverlayContent.Statistics | OverlayContent.Visual | OverlayContent.Redraws)) != 0)
         {
-            throw new ArgumentException($"There is no content {content}.", nameof(content));
+            throw new ArgumentException($"There is no content {(int)content}.", nameof(content));
         }
 
         if (window.Overlay is StatisticsOverlay overlay)
@@ -368,7 +402,7 @@ public sealed class AppInspector
         }
         else
         {
-            window.Overlay = new StatisticsOverlay(window, Frames, content);
+            window.Overlay = new StatisticsOverlay(window, this, content);
         }
     }
 
@@ -400,6 +434,13 @@ public sealed class AppInspector
         return window.Overlay is not null;
     }
 
+    /// <summary>Gets what must not be told, also of what the app has shown since the last time.</summary>
+    internal SecretValues FindSecrets()
+    {
+        _secrets.Find(_application);
+        return _secrets;
+    }
+
     private void Verify(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -425,23 +466,28 @@ public sealed class AppInspector
             return _pressedKey != Key.None && input.Key == _pressedKey;
         }
 
-        if (OverlayKey is null || input.Key != OverlayKey || input.Modifiers != KeyModifiers.None)
+        if (OverlayKey is null || input.Key != OverlayKey || input.Modifiers is not (KeyModifiers.None or KeyModifiers.Shift))
         {
             return false;
         }
 
         _pressedKey = input.Key;
-        switch (window.Overlay)
+        var content = window.Overlay is StatisticsOverlay overlay ? overlay.Content : default;
+        content = input.Modifiers == KeyModifiers.Shift
+            ? content ^ OverlayContent.Redraws
+            : (content & (OverlayContent.Statistics | OverlayContent.Visual)) switch
+            {
+                0 => content | OverlayContent.Statistics,
+                OverlayContent.Statistics => content | OverlayContent.Visual,
+                _ => content & OverlayContent.Redraws,
+            };
+        if (content == 0)
         {
-            case null:
-                ShowOverlay(window);
-                break;
-            case StatisticsOverlay { Content: OverlayContent.Statistics }:
-                ShowOverlay(window, OverlayContent.StatisticsAndVisual);
-                break;
-            default:
-                HideOverlay(window);
-                break;
+            HideOverlay(window);
+        }
+        else
+        {
+            ShowOverlay(window, content);
         }
 
         return true;
