@@ -19,7 +19,7 @@ namespace XenoAtom.UI.Controls;
 public abstract partial class PickerField<T> : ValueField<T?> where T : struct, IComparable<T>
 {
     private readonly bool _isNeverEmpty;
-    private readonly PickerButton _button;
+    private readonly FieldButton _button;
     private Popup? _popup;
 
     // The last text of an error with what it was made from. A field asks for it with each layout and each picture.
@@ -31,8 +31,7 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
     private protected PickerField(IconData icon, bool isNeverEmpty)
     {
         _isNeverEmpty = isNeverEmpty;
-        InsertChild(1, _button = new PickerButton(icon, Toggle));
-        _button.IsVisible(() => CanEdit);
+        InsertChild(1, _button = new FieldButton(this, icon, Toggle));
     }
 
     /// <summary>Gets whether what somebody can choose from is open.</summary>
