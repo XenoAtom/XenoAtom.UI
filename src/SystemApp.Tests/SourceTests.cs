@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Globalization;
 using SystemApp.Model;
 using SystemApp.Sources;
 
@@ -70,6 +71,31 @@ public class SourceTests
             {
                 child.Kill();
             }
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public async Task OneThatHasEnded_IsNoProcess_AlsoWhenItsParentDoesNotAsk()
+    {
+        // The second "sleep" takes the place of the shell, and does not know of the first one.
+        using var parent = Process.Start(new ProcessStartInfo("sh", ["-c", "sleep 0.05 & echo $!; exec sleep 60"]) { RedirectStandardOutput = true, UseShellExecute = false })!;
+        try
+        {
+            var id = int.Parse((await parent.StandardOutput.ReadLineAsync())!, CultureInfo.InvariantCulture);
+            for (var watch = Stopwatch.StartNew(); !(await File.ReadAllTextAsync($"/proc/{id}/stat")).Contains(") Z", StringComparison.Ordinal);)
+            {
+                Assert.IsLessThan(20_000, watch.ElapsedMilliseconds);
+                await Task.Delay(20);
+            }
+
+            var entries = (await new ComputerSource().ReadAsync()).Entries;
+            Assert.Contains(entry => entry.Key.Run.Id == parent.Id, entries);
+            Assert.DoesNotContain(entry => entry.Key.Run.Id == id, entries);
+        }
+        finally
+        {
+            parent.Kill();
         }
     }
 

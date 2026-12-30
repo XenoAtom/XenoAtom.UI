@@ -17,6 +17,7 @@ internal sealed class EntriesPage
 
     private readonly NumberColumn<Entry, double> _load = new("Load", static entry => entry.Sample.Load) { Format = "0.0", Unit = "%", HasValue = static entry => !double.IsNaN(entry.Sample.Load), Width = Track.Auto };
     private bool _isSorted;
+    private bool _hasLoads;
 
     public EntriesPage(SystemSession session, State<Entry?> selected, EntryActor actor, Action<Entry> activated, Func<bool> isNarrow)
     {
@@ -82,7 +83,10 @@ internal sealed class EntriesPage
         : entry => entry.Sample.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase)
             && (shown == EntryFilter.All || (shown == EntryFilter.Running) == entry.Sample.State is EntryState.Running or EntryState.Changing);
 
-    /// <summary>Brings the rows into their order again. While the pointer is on them they rest, so nobody presses a row that has just come below it.</summary>
+    /// <summary>
+    /// Brings the rows into their order again. While the pointer is on them they rest, so nobody presses a row that has just come below it. The first loads
+    /// give them their first order, wherever the pointer is.
+    /// </summary>
     private void Sort()
     {
         if (!_isSorted)
@@ -95,10 +99,12 @@ internal sealed class EntriesPage
             }
         }
 
-        if (!Grid.IsHovered && Grid.Sorts.Any(sort => sort.Column != _name))
+        if ((!Grid.IsHovered || !_hasLoads) && Grid.Sorts.Any(sort => sort.Column != _name))
         {
             Grid.Refresh();
         }
+
+        _hasLoads = _hasLoads || _session.Entries.Any(static entry => !double.IsNaN(entry.Peek().Load));
     }
 }
 

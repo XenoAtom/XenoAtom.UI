@@ -5,6 +5,7 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using SystemApp.Model;
@@ -118,7 +119,7 @@ public sealed partial class ComputerSource : ISystemSource
         try
         {
             var (id, name) = (process.Id, process.ProcessName);
-            if (id == 0 || name.Length == 0)
+            if (id == 0 || name.Length == 0 || (OperatingSystem.IsLinux() && process.WorkingSet64 == 0 && HasEnded(id)))
             {
                 return null;
             }
@@ -156,6 +157,21 @@ public sealed partial class ComputerSource : ISystemSource
         {
             // It has ended meanwhile.
             return null;
+        }
+    }
+
+    /// <summary>Linux keeps a process that has ended until its parent has asked for its result. It has no memory any more, as the threads of the kernel.</summary>
+    private static bool HasEnded(int id)
+    {
+        try
+        {
+            // The name is in parentheses, and can have some itself. The state comes after them.
+            var stat = File.ReadAllText(string.Create(CultureInfo.InvariantCulture, $"/proc/{id}/stat"));
+            return stat.AsSpan(stat.LastIndexOf(')') + 1).TrimStart() is ['Z' or 'X', ..];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 
