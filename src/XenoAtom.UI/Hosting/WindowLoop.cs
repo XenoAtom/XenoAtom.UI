@@ -9,6 +9,9 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 {
     private readonly Lock _lock = new();
     private readonly List<WindowView> _views = [];
+
+    // Who waits until a window shows its newest scene. Only the window thread uses it.
+    private readonly List<(WindowView View, Action Tell)> _awaited = [];
     private List<Action> _posted = [];
     private List<Action> _running = [];
     private bool _isResponding = true;
@@ -99,7 +102,22 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         {
             _views[i].Draw();
         }
+
+        for (var i = _awaited.Count - 1; i >= 0; i--)
+        {
+            if (_awaited[i] is var (view, tell) && !view.HasUnseen)
+            {
+                _awaited.RemoveAt(i);
+                tell();
+            }
+        }
     }
+
+    /// <summary>
+    /// Runs something as soon as a window shows all that the UI thread has given to it until now, or nobody can see the window. The pointer is over what is shown, so what it does
+    /// after this goes to the newest scene. Only the window thread calls it, in what was posted: the frame comes after that.
+    /// </summary>
+    public void TellWhenShown(WindowView view, Action tell) => _awaited.Add((view, tell));
 
     /// <summary>Gets whether a window has to be drawn although nothing happens.</summary>
     public bool HasWork()
