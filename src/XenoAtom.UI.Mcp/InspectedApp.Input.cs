@@ -197,6 +197,11 @@ partial class InspectedApp
     public async Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
     {
         VerifyIsNotReadOnly();
+        if (request.Kind == InputKind.Files)
+        {
+            return await GiveFilesAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         var steps = CreateSteps(request);
         var what = request.Kind == InputKind.Wheel ? "scroll" : request.Kind == InputKind.Steps ? "gesture" : request.Kind.ToLowerInvariant();
         var interruption = agent.TakeInterruption();

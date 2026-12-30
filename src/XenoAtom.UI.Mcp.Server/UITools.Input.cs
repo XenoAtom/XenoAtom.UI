@@ -15,7 +15,7 @@ partial class UITools
 {
     private const int MaxOthers = 8;
 
-    private static readonly string[] s_inputKinds = [InputKind.Hover, InputKind.Click, InputKind.Drag, InputKind.Wheel, InputKind.Key, InputKind.Text, InputKind.Steps];
+    private static readonly string[] s_inputKinds = [InputKind.Hover, InputKind.Click, InputKind.Drag, InputKind.Wheel, InputKind.Key, InputKind.Text, InputKind.Steps, InputKind.Files];
     private static readonly string[] s_stepKinds =
     [
         InputStepKind.Move, InputStepKind.Press, InputStepKind.Release, InputStepKind.Click, InputStepKind.KeyDown, InputStepKind.KeyUp, InputStepKind.Key, InputStepKind.Text,
@@ -144,6 +144,16 @@ partial class UITools
             arguments.GetText("text"),
             Pace: GetName(arguments, "pace", s_paces),
             Pointer: GetName(arguments, "pointer", s_pointers));
+        if (request.Kind == InputKind.Files)
+        {
+            // The app can have another folder than the agent, so it gets full paths.
+            request = request with { Text = string.Join('\n', arguments.GetTexts("files").Select(Path.GetFullPath)) };
+        }
+        else if (arguments.Has("files"))
+        {
+            throw new UIToolException("Files belong to the kind files.");
+        }
+
         if (request.Kind == InputKind.Steps)
         {
             var steps = arguments.GetObjects("steps").Select(CreateStep).ToArray();

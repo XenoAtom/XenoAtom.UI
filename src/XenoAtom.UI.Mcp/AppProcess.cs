@@ -58,6 +58,7 @@ internal sealed class AppProcess
     /// <param name="path">The path of a program, a .dll or a .csproj.</param>
     /// <param name="arguments">The arguments of the program.</param>
     /// <param name="configuration">The configuration of a project, or <see langword="null"/>.</param>
+    /// <param name="offline">How it runs without a window, or <see langword="null"/> for one with its windows.</param>
     /// <param name="timeout">How long it may take.</param>
     /// <param name="connect">Connects to the application. It is called again when this fails with a <see cref="JsonRpcException"/> or an <see cref="IOException"/>.</param>
     /// <param name="cancellationToken">Ends the start, and what was started.</param>
@@ -67,6 +68,7 @@ internal sealed class AppProcess
         string path,
         IReadOnlyList<string> arguments,
         string? configuration,
+        OfflineOptions? offline,
         TimeSpan timeout,
         Func<RunningApp, CancellationToken, Task<IInspectedApp>> connect,
         CancellationToken cancellationToken)
@@ -79,7 +81,7 @@ internal sealed class AppProcess
         }
 
         var id = Guid.NewGuid().ToString("N");
-        var start = CreateStartInfo(path, arguments, configuration);
+        var start = CreateStartInfo(path, arguments, configuration, offline);
         start.Environment[RunningApp.StartVariable] = id;
         start.Environment[RunningApp.FolderVariable] = folder;
         AppProcess started;
@@ -104,6 +106,11 @@ internal sealed class AppProcess
                     // The program ends first when it is only a starter, so the file counts before the end.
                     if (RunningApp.Find(folder).FirstOrDefault(app => app.StartedAs == id) is { } app)
                     {
+                        if (offline is not null && app.Offline is null)
+                        {
+                            throw new AppStartException("The app has opened a window, and was stopped: it cannot run offline. A native program cannot, and one whose build turns start hooks off (StartupHookSupport). Start its project or its .dll in Debug.");
+                        }
+
                         if (await HasPictureAsync(app, connect, end.Token).ConfigureAwait(false))
                         {
                             started.SetApp(app);
@@ -116,6 +123,11 @@ internal sealed class AppProcess
                         // The last lines come after the end.
                         await started._wholeEnd.WaitAsync(end.Token).ConfigureAwait(false);
                         var code = await started._code.Task.ConfigureAwait(false);
+                        if (offline is not null && started.GetLines().Contains($"'{StartupHook.Name}'", StringComparison.Ordinal))
+                        {
+                            throw new AppStartException($"The app cannot run offline, because this build of it has no package {StartupHook.Name}. Reference it and call McpEndpoint.Start, or start the Debug configuration. Its last lines:\n{started.GetOutput()}");
+                        }
+
                         throw new AppStartException(string.Create(CultureInfo.InvariantCulture, $"The program has ended with the code {code} before it has shown anything. Its last lines:\n{started.GetOutput()}"));
                     }
 
@@ -267,7 +279,7 @@ internal sealed class AppProcess
         _process.Dispose();
     }
 
-    private static ProcessStartInfo CreateStartInfo(string path, IReadOnlyList<string> arguments, string? configuration)
+    private static ProcessStartInfo CreateStartInfo(string path, IReadOnlyList<string> arguments, string? configuration, OfflineOptions? offline)
     {
         var start = new ProcessStartInfo
         {
@@ -290,12 +302,32 @@ internal sealed class AppProcess
                 start.ArgumentList.Add(configuration);
             }
 
+            if (offline is not null)
+            {
+                // For the app, and not for the program that builds it.
+                start.ArgumentList.Add("-e");
+                start.ArgumentList.Add($"{StartupHook.HooksVariable}={StartupHook.Hooks}");
+            }
+
             start.ArgumentList.Add("--");
         }
-        else if (extension.Equals(".dll", StringComparison.OrdinalIgnoreCase))
+        else
         {
-            start.FileName = "dotnet";
-            start.ArgumentList.Add(path);
+            if (extension.Equals(".dll", StringComparison.OrdinalIgnoreCase))
+            {
+                start.FileName = "dotnet";
+                start.ArgumentList.Add(path);
+            }
+
+            if (offline is not null)
+            {
+                start.Environment[StartupHook.HooksVariable] = StartupHook.Hooks;
+            }
+        }
+
+        if (offline is not null)
+        {
+            start.Environment[StartupHook.OptionsVariable] = offline.Write();
         }
 
         foreach (var argument in arguments)

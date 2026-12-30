@@ -50,13 +50,13 @@ There is no release yet, so use a build of this repository:
 | Tool | Does |
 | :--- | :--- |
 | `app_list` | The running apps with their windows, and the projects below the current folder that can be started |
-| `app_start`, `app_stop` | Starts a project or a program and waits for its first picture. Stops only what it has started |
+| `app_start`, `app_stop` | Starts a project or a program and waits for its first picture, with its window or [without one](#without-a-window). Stops only what it has started |
 | `ui_tree` | What is there, as text |
 | `ui_find` | Nodes by role, name, id, type or text, the node at a place, and the one at which the user points |
 | `ui_get` | All about one node: its properties and where each value comes from, what its layout reads, what turns it off or lies over it. For a window also its commands |
 | `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
 | `ui_act` | Press, toggle, select and fill with the pointer and the keyboard, and focus, expand and more as a screen reader does |
-| `ui_input` | The pointer, the wheel, keys and text, as a person does: a click, a drag, a shortcut, or any gesture as a list of steps |
+| `ui_input` | The pointer, the wheel, keys and text, as a person does: a click, a drag, a shortcut, or any gesture as a list of steps. Files are dropped on a node, or answer a dialog of an app without a window |
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
 | `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion, and the size of a window. Without a change it tells the look now |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
@@ -126,6 +126,22 @@ ui_input { kind: "steps", steps: [
 - **The steps** are `move`, `press`, `release`, `click`, `wheel`, `key`, `key_down`, `key_up`, `text` and `wait`. A place is a node, a node with `x` and `y` or with `index`, or a place in the window. A node of another window works too, so a drag goes from one window to the other.
 - **A button can stay down** after the call, so that the agent looks before it lets go. The answer says `Still down`. After 10 seconds without a call the gesture is canceled.
 - **One at a time.** Another agent waits until the button is up, and hears who holds it when this takes too long. A press of the user always wins: the gesture is canceled, and the agent hears of it.
+
+## Without a window
+
+`app_start` with `offline` runs an app where there is no display, no GPU and no window system, for example on a server. The app changes nothing for this: it only has to start its endpoint.
+
+```text
+app_start { "path": "samples/Gallery/Gallery.csproj", "offline": true, "size": "1300x800", "scale": 2, "theme": "dark" }
+→ Gallery runs without a window, app: "60089". It has drawn its first picture.
+```
+
+- **All tools work as with a window:** the tree, pictures, gestures, menus and popups, several windows, the clipboard, a drag from one window to another, recordings and the [inspector](inspector.md).
+- **Time goes on as always,** so the network, files and timers work. A gesture moves the clock of the app besides that: a way of 300 ms takes the app 300 ms, with all that happens on it, and the agent some milliseconds.
+- **What only a system has** is not done, and a message says so: a link opens no browser, and the trash takes no file. When the app asks for a file, answer with `ui_input`, the kind `files`.
+- **It is a build with .NET** that has the package `XenoAtom.UI.Mcp`, such as the Debug configuration. A native program cannot run in this way, and what you ship without the package cannot either.
+
+A test does the same with [`RemoteApplication.Start`](testing.md#an-app-that-runs-elsewhere).
 
 ## Record an app
 

@@ -32,6 +32,28 @@ Starts an app and waits for its first picture. A project is built first. When it
       "type": "string",
       "description": "Of a project: Debug or Release."
     },
+    "offline": {
+      "type": "boolean",
+      "description": "Runs it without a window, also where there is no display. All tools work as with a window, and a gesture takes no time."
+    },
+    "size": {
+      "type": "string",
+      "description": "Offline: the size of the first window, such as 1280x800."
+    },
+    "scale": {
+      "type": "number",
+      "description": "Offline: the pixels in one unit. The default is 1."
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "high-contrast",
+        "high-contrast-dark"
+      ],
+      "description": "Offline: what the user has chosen for the system. An app with a theme of its own keeps it."
+    },
     "timeout": {
       "type": "integer",
       "description": "The seconds to wait at most, with the build. The default is 120."
@@ -311,7 +333,8 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
         "wheel",
         "key",
         "text",
-        "steps"
+        "steps",
+        "files"
       ]
     },
     "node": {
@@ -428,6 +451,13 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
         ],
         "additionalProperties": false
       }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "For the kind files: with a node they are dropped on it. Without one they answer the dialog for files of an app that runs offline, and an empty list cancels it."
     },
     "pointer": {
       "type": "string",

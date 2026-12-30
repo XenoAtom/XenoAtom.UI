@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Mcp.Offline;
 
 namespace XenoAtom.UI.Testing;
 
@@ -10,21 +11,12 @@ namespace XenoAtom.UI.Testing;
 public sealed class TestDialogs : IPlatformDialogs
 {
     private readonly TestApplication _app;
-    private readonly List<(FileDialogRequest Request, TaskCompletionSource<FileList> Answer)> _open = [];
+    private readonly PlayedDialogs _dialogs = new();
 
     internal TestDialogs(TestApplication app) => _app = app;
 
     /// <summary>Gets the dialogs that wait for an answer, the first one first. Each window can have one.</summary>
-    public IReadOnlyList<FileDialogRequest> Open
-    {
-        get
-        {
-            lock (_open)
-            {
-                return [.. _open.Select(static open => open.Request)];
-            }
-        }
-    }
+    public IReadOnlyList<FileDialogRequest> Open => _dialogs.Open;
 
     /// <summary>Chooses files or a folder in the first dialog that is open. Nothing has to be there on the disk.</summary>
     /// <param name="paths">The paths. Without one, the user cancels.</param>
@@ -59,38 +51,7 @@ public sealed class TestDialogs : IPlatformDialogs
         _app.Turn();
     }
 
-    ValueTask<FileList> IPlatformDialogs.ShowAsync(FileDialogRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        var answer = new TaskCompletionSource<FileList>();
-        lock (_open)
-        {
-            _open.Add((request, answer));
-        }
+    ValueTask<FileList> IPlatformDialogs.ShowAsync(FileDialogRequest request, CancellationToken cancellationToken) => _dialogs.ShowAsync(request, cancellationToken);
 
-        cancellationToken.Register(() =>
-        {
-            lock (_open)
-            {
-                _open.RemoveAll(open => ReferenceEquals(open.Answer, answer));
-            }
-
-            answer.TrySetCanceled(cancellationToken);
-        });
-        return new ValueTask<FileList>(answer.Task);
-    }
-
-    private TaskCompletionSource<FileList> Take()
-    {
-        lock (_open)
-        {
-            if (_open is not [var (_, answer), ..])
-            {
-                throw new InvalidOperationException("No dialog of the system is open.");
-            }
-
-            _open.RemoveAt(0);
-            return answer;
-        }
-    }
+    private TaskCompletionSource<FileList> Take() => _dialogs.Take()?.Answer ?? throw new InvalidOperationException("No dialog of the system is open.");
 }

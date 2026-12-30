@@ -22,6 +22,9 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
 
     private static readonly TimeSpan s_rest = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan s_step = TimeSpan.FromSeconds(1) / 60;
+
+    // For one step of a played clock.
+    private static readonly TimeSpan s_patienceWithUI = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_letter = TimeSpan.FromMilliseconds(35);
     private static readonly TimeSpan s_maxText = TimeSpan.FromSeconds(1.5);
 
@@ -506,8 +509,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         {
             for (var rest = time; rest > TimeSpan.Zero; rest -= s_step)
             {
-                clock.Skip(rest < s_step ? rest : s_step);
-                await RunAsync(static _ => { }, cancellationToken).ConfigureAwait(false);
+                await StepAsync(clock, rest < s_step ? rest : s_step, cancellationToken).ConfigureAwait(false);
             }
 
             return;
@@ -517,6 +519,21 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
         await Task.Delay(time, desk.Application.TimeProvider, linked.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         cancellationToken.ThrowIfCancellationRequested();
         ThrowIfBroken();
+    }
+
+    /// <summary>Moves a played clock forward, and lets both threads do what is due then. An app that hangs falls behind, as it would with a real clock.</summary>
+    private async Task StepAsync(IPlayedClock clock, TimeSpan time, CancellationToken cancellationToken)
+    {
+        clock.Skip(time);
+        await RunAsync(static _ => { }, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await desk.Application.Dispatcher.InvokeAsync(static () => { }).WaitAsync(s_patienceWithUI, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
+        {
+            // It hangs, or it has ended. The next step tells the latter.
+        }
     }
 
     /// <summary>Waits until the frames have brought the pointer to the end of its way. When the system shows no frames, it goes there at once.</summary>
@@ -529,8 +546,7 @@ internal sealed class AgentTurn(AgentDesk desk, Agent agent)
             {
                 for (var i = 0; i < 100 && !way.Done.Task.IsCompleted; i++)
                 {
-                    clock.Skip(s_step);
-                    await RunAsync(static _ => { }, cancellationToken).ConfigureAwait(false);
+                    await StepAsync(clock, s_step, cancellationToken).ConfigureAwait(false);
                 }
             }
 

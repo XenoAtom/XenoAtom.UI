@@ -140,7 +140,7 @@ public class WrittenTestTests
         {
             await using var apps = new LocalApps(folder);
             var tools = new UITools(apps, folder);
-            await apps.StartAsync(s_app, [], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, [], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             await CallAsync("ui_input", """{ "kind": "click", "node": "#click" }""");
             var before = await CallAsync("ui_test", """{ "name": "Counts", "expect": ["#click"] }""");
             await CallAsync("ui_act", $$"""{ "node": "{{ToolTests.GetNumber(await CallAsync("ui_find", """{ "name": "Crash" }"""))}}", "action": "press" }""");
@@ -177,7 +177,7 @@ public class WrittenTestTests
         {
             await using var apps = new LocalApps(folder);
             var tools = new UITools(apps, folder);
-            await apps.StartAsync(s_app, ["two"], configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            await apps.StartAsync(s_app, ["two"], configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             using var click = JsonDocument.Parse("""{ "node": "#click", "action": "press" }""");
             using var find = JsonDocument.Parse("""{ "role": "Window", "name": "Second" }""");
             await tools.CallAsync("ui_act", Read(click), TestContext.CancellationToken);

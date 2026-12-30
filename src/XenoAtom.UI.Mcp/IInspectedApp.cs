@@ -596,6 +596,12 @@ public static class InputKind
 
     /// <summary>Does the steps of <see cref="InputRequest.Steps"/>, one after the other.</summary>
     public const string Steps = "Steps";
+
+    /// <summary>
+    /// Gives files to the application. <see cref="InputRequest.Text"/> has their full paths, one in each line. With a node they are dropped on it, as from another application. Without
+    /// one they answer the dialog for files of an application that runs without a window, and no path cancels it.
+    /// </summary>
+    public const string Files = "Files";
 }
 
 /// <summary>What one step of a gesture does.</summary>
@@ -681,7 +687,7 @@ public sealed record InputStep(
 /// <param name="Key">A name of <see cref="Input.Key"/>.</param>
 /// <param name="Modifiers">Names of <see cref="Input.KeyModifiers"/>, with a comma between them.</param>
 /// <param name="Button">A name of <see cref="Input.PointerButton"/>, or <see langword="null"/> for the left one.</param>
-/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys.</param>
+/// <param name="Text">The text to write, with at most <see cref="MaxTextLength"/> characters. Lines and tabs are keys. For <see cref="InputKind.Files"/> the paths.</param>
 /// <param name="Steps">
 /// The steps of <see cref="InputKind.Steps"/>, at most <see cref="MaxSteps"/>. <paramref name="Node"/> is then the window of places without a node. When a button or a key is still down
 /// at the end, the next call of the reader goes on with it. After 10 seconds without one the gesture is canceled.

@@ -1595,7 +1595,7 @@
             "default": null
           },
           "text": {
-            "description": "The text to write, with at most MaxTextLength characters. Lines and tabs are keys.",
+            "description": "The text to write, with at most MaxTextLength characters. Lines and tabs are keys. For Files the paths.",
             "type": ["string", "null"],
             "default": null
           },

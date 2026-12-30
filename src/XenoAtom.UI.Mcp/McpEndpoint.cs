@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp.Agents;
+using XenoAtom.UI.Mcp.Offline;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -44,7 +45,8 @@ public sealed class McpEndpoint : IDisposable
             process.StartTime.ToUniversalTime(),
             "xaui-" + Guid.NewGuid().ToString("N"),
             GetProgram(),
-            Environment.GetEnvironmentVariable(RunningApp.StartVariable));
+            Environment.GetEnvironmentVariable(RunningApp.StartVariable),
+            (application.WindowLoop.Platform as OfflinePlatform)?.Offline);
 
         var pipes = new List<NamedPipeServerStream>();
         try

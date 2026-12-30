@@ -8,6 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+    <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />
+    <Compile Include="..\XenoAtom.UI.Mcp.Tests\AgentRound.cs" LinkBase="Shared" />
   </ItemGroup>
 </Project>

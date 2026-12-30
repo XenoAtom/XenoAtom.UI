@@ -28,13 +28,13 @@ internal static class TestWriter
         nameof(Role), nameof(Key), nameof(KeyModifiers), nameof(SemanticToggle), nameof(StringComparison), nameof(PointF64), nameof(SizeF64), "RemoteApplication", "TestApplication",
     ];
 
-    public static string Write(string name, string? window, string? program, IReadOnlyList<string>? arguments, IEnumerable<TestStep> steps, IEnumerable<string> expectations)
+    public static string Write(string name, string? window, InspectedAppEntry entry, IEnumerable<TestStep> steps, IEnumerable<string> expectations)
     {
         var text = new StringBuilder();
-        text.Append("using System;\nusing XenoAtom.Drawing;\nusing XenoAtom.UI;\nusing XenoAtom.UI.Accessibility;\nusing XenoAtom.UI.Input;\nusing XenoAtom.UI.Testing;\n\n");
+        text.Append("using System;\nusing XenoAtom.Drawing;\nusing XenoAtom.UI;\nusing XenoAtom.UI.Accessibility;\nusing XenoAtom.UI.Input;\n").Append(window is null && entry.Offline is not null ? "using XenoAtom.UI.Mcp;\n" : "").Append("using XenoAtom.UI.Testing;\n\n");
         text.Append("public class ").Append(name).Append("Tests\n{\n    // Put the attribute of your test framework here, such as [TestMethod] or [Fact].\n");
         text.Append("    public void ").Append(name).Append("()\n    {\n        using var app = ");
-        text.Append(window is null ? $"RemoteApplication.Start({Quote(program!)}{(arguments is { Count: > 0 } ? $", [{string.Join(", ", arguments.Select(Quote))}]" : "")});" : $"new TestApplication(() => {window});").Append('\n');
+        text.Append(window is null ? $"RemoteApplication.Start({Quote(entry.Program!)}{WriteArguments(entry)});" : $"new TestApplication(() => {window});").Append('\n');
         foreach (var step in steps)
         {
             Append((window is null ? null : step.LocalCode) ?? step.Code);
@@ -62,6 +62,15 @@ internal static class TestWriter
                 text.Append("        ").Append(line).Append('\n');
             }
         }
+    }
+
+    /// <summary>Writes the arguments of the program, and how it runs without a window.</summary>
+    private static string WriteArguments(InspectedAppEntry entry)
+    {
+        var arguments = entry.Arguments is { Count: > 0 } given ? $", [{string.Join(", ", given.Select(Quote))}]" : entry.Offline is null ? "" : ", []";
+        return entry.Offline is not { } offline ? arguments : string.Create(
+            CultureInfo.InvariantCulture,
+            $"{arguments}, new OfflineOptions {{ {(offline.Width is { } width ? $"Width = {width}, " : "")}{(offline.Height is { } height ? $"Height = {height}, " : "")}Scale = {offline.Scale}{(offline.IsDark is { } isDark ? $", IsDark = {(isDark ? "true" : "false")}" : "")}{(offline.IsHighContrast ? ", IsHighContrast = true" : "")} }}");
     }
 
     /// <summary>Writes how to find a node, or <see langword="null"/> when a test cannot find it: it has no role, and no id of its own.</summary>
@@ -114,6 +123,11 @@ internal static class TestWriter
         var locator = probe?.Locator;
         var hasSeveralWindows = probe is { WindowCount: > 1 };
         _ = EnumNames.TryParseFlags<KeyModifiers>(request.Modifiers, out var modifiers);
+        if (request.Kind == InputKind.Files)
+        {
+            return WriteFiles(request, locator);
+        }
+
         if (request.Kind is InputKind.Key or InputKind.Text)
         {
             var step = WriteKeys(request, locator, modifiers, isSecret);
@@ -163,6 +177,15 @@ internal static class TestWriter
             _ when button is PointerButton.Left or PointerButton.Right => new TestStep(Repeat($"{find}.{(button == PointerButton.Left ? "Click" : "RightClick")}();{note}", request.Count)),
             _ => new TestStep($"{find}.Hover();{note}\n{Repeat($"app.PointerDown(PointerButton.{button});\napp.PointerUp(PointerButton.{button});", request.Count)}"),
         };
+    }
+
+    /// <summary>Only a test in the same process can answer a dialog or drop files.</summary>
+    private static TestStep WriteFiles(InputRequest request, NodeLocator? locator)
+    {
+        var files = string.Join(", ", (request.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Quote));
+        var note = CreateNote($"Here the app got files: {(files.Length == 0 ? "none, the dialog was canceled" : files)}. Only a test with a TestApplication can do this.").Code;
+        return request.Node is null ? new TestStep(note, $"app.System.Dialogs.Answer({files});")
+            : WriteFind(locator) is { } find ? new TestStep(note, $"app.System.Drag.MoveTo({find});\napp.System.Drag.Drop({files});") : new TestStep(note);
     }
 
     /// <summary>Writes a gesture.</summary>

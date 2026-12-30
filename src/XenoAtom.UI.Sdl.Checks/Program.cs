@@ -14,6 +14,12 @@ if (args.Contains(RemoteChecks.AppArgument))
     return 0;
 }
 
+if (args.Contains(AgentChecks.AppArgument))
+{
+    AgentChecks.RunApp(isSoftware);
+    return 0;
+}
+
 if (args.Contains(OpenedChecks.AppArgument))
 {
     OpenedChecks.RunApp(isSoftware);

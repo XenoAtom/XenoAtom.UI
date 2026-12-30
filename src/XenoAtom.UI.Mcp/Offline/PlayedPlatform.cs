@@ -166,7 +166,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         }
     }
 
-    public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
+    public virtual IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlatformWindow(this, request, sink);
         lock (_lock)
@@ -419,6 +419,11 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
     {
     }
 
+    /// <summary>Called on the window thread when a window that is no popup has closed. It is in no list any more.</summary>
+    private protected virtual void OnClosed(PlatformWindow window)
+    {
+    }
+
     internal sealed class PlatformWindow(PlayedPlatform platform, in WindowRequest request, IWindowSink sink) : IPlatformWindow
     {
         private readonly PictureRecorder _frame = new();
@@ -435,6 +440,9 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         private readonly IScreenReaderWindow? _screenReader = request.Kind != WindowKind.Popup && sink.Semantics is { } semantics ? platform.ScreenReaders?.Connect(default, semantics) : null;
 
         public IWindowSink Sink => sink;
+
+        /// <summary>Gets the window over which this one was opened, or <see langword="null"/>.</summary>
+        public PlatformWindow? Owner => _owner;
 
         public WindowMetrics? Metrics => _metrics;
 
@@ -680,6 +688,11 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
             if (platform._pointerWindow == this)
             {
                 (platform._pointerWindow, platform._isHeld) = (null, false);
+            }
+
+            if (!_isPopup)
+            {
+                platform.OnClosed(this);
             }
         }
 

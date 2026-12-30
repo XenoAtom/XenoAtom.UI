@@ -139,6 +139,7 @@ public sealed class ProcessEndTests
             s_app,
             [],
             configuration: null,
+            offline: null,
             TimeSpan.FromSeconds(30),
             static (_, _) => throw new OperationCanceledException(),
             TestContext.CancellationToken));
@@ -156,7 +157,7 @@ public sealed class ProcessEndTests
     private async Task<string> StartAsync(LocalApps apps, params string[] arguments)
     {
         var before = await apps.ListAsync(TestContext.CancellationToken);
-        await apps.StartAsync(s_app, arguments, configuration: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        await apps.StartAsync(s_app, arguments, configuration: null, offline: null, TimeSpan.FromSeconds(30), TestContext.CancellationToken);
         return (await apps.ListAsync(TestContext.CancellationToken)).Single(app => before.All(other => other.Key != app.Key)).Key;
     }
 

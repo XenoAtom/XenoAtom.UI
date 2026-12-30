@@ -85,8 +85,28 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     /// <exception cref="TestFailedException">It has not started, or has no endpoint. The message has its last lines.</exception>
     public static RemoteApplication Start(string path, IReadOnlyList<string> arguments)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(arguments);
+        return StartProcess(path, arguments, offline: null);
+    }
+
+    /// <summary>Starts a program without a window, so that the test needs no display, and waits at most a minute for its first picture.</summary>
+    /// <param name="path">The path of a .dll or of a .csproj. A native program cannot run without a window.</param>
+    /// <param name="arguments">The arguments of the program.</param>
+    /// <param name="offline">The size, the scale and the colors.</param>
+    /// <returns>The application. <see cref="Dispose"/> ends its process.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="arguments"/> or <paramref name="offline"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="TestFailedException">It has not started, has no endpoint, or cannot run without a window. The message has its last lines.</exception>
+    public static RemoteApplication Start(string path, IReadOnlyList<string> arguments, OfflineOptions offline)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(offline);
+        return StartProcess(path, arguments, offline);
+    }
+
+    private static RemoteApplication StartProcess(string path, IReadOnlyList<string> arguments, OfflineOptions? offline)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
         return Wait(StartAsync);
 
         async Task<RemoteApplication> StartAsync()
@@ -94,7 +114,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             JsonRpcConnection? connection = null;
             try
             {
-                var process = await AppProcess.StartAsync(RunningApp.DefaultFolder, path, arguments, configuration: null, s_startTime, ConnectAsync, CancellationToken.None).ConfigureAwait(false);
+                var process = await AppProcess.StartAsync(RunningApp.DefaultFolder, path, arguments, configuration: null, offline, s_startTime, ConnectAsync, CancellationToken.None).ConfigureAwait(false);
                 return new RemoteApplication(connection!, process);
             }
             catch (AppStartException exception)

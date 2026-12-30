@@ -212,6 +212,12 @@ app.WaitUntil(() => app.Exists(Role.Status, "Saved"));
 
 The program has to start the [endpoint for agents](agents.md#in-the-app), through which the test talks to it. `RemoteApplication.Connect` takes a connection that somebody else has opened.
 
+A build with .NET also runs without its window, so such a test needs no display:
+
+```csharp
+using var app = RemoteApplication.Start("bin/Debug/net11.0/Settings.dll", [], new OfflineOptions { Width = 1100, IsDark = true });
+```
+
 - **What is the same:** `Find` and all that a `TestNode` does, `ExpectTree`, `FindWindow`, `PressKey`, `Type`, `MovePointer`, `Capture`, `WaitUntil` and `FinishMotion`. A failure has the same message.
 - **Time is real.** Each action waits until the app is at rest, at most for a second. There is no `Advance`.
 - **Nobody gets the visuals**, so `Find<Button>()` is not possible, and neither are the counts of allocations and work.

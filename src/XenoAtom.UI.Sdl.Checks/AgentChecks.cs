@@ -14,9 +14,66 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>An agent uses an app with its pointer. In a real window it does the same as without one.</summary>
 internal static class AgentChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("agent", DoesTheSameAsWithoutAWindow), ("agent-pointer", IsSeenAndGoes)];
+    /// <summary>The argument with which this program is the app, with its window on the screen.</summary>
+    public const string AppArgument = "agent-app";
+
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("agent", DoesTheSameAsWithoutAWindow), ("agent-offline", NeedsNoDisplay), ("agent-pointer", IsSeenAndGoes)];
+
+    public static void RunApp(bool isSoftware) => Application.Run(isSoftware ? Desktop.Software : Desktop.Vulkan, static () =>
+    {
+        McpEndpoint.Start(Application.Current);
+        return AgentRound.CreateWindow();
+    });
 
     private static void DoesTheSameAsWithoutAWindow(CheckOptions options) => Run(options, async (run, window, app) =>
+    {
+        await PlayAsync(app);
+        await run.ShowsItsScene(window);
+        var picture = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap!;
+        if (window.Scale == 1)
+        {
+            run.AreSame(Bitmap.Load(Path.Combine(AppContext.BaseDirectory, "Round.png")), picture, "round");
+        }
+    });
+
+    /// <summary>The same app with the same platform for a screen, where there is none.</summary>
+    private static void NeedsNoDisplay(CheckOptions options)
+    {
+        string[] displays = ["DISPLAY", "WAYLAND_DISPLAY"];
+        var values = Array.ConvertAll(displays, Environment.GetEnvironmentVariable);
+        var folder = Directory.CreateTempSubdirectory("xaui-offline-").FullName;
+        try
+        {
+            Array.ForEach(displays, static name => Environment.SetEnvironmentVariable(name, null));
+            Task.Run(async () =>
+            {
+                JsonRpcConnection? connection = null;
+                var app = await AppProcess.StartAsync(
+                    folder, typeof(AgentChecks).Assembly.Location, options.IsSoftware ? [AppArgument, "software"] : [AppArgument], configuration: null, new OfflineOptions(), TimeSpan.FromMinutes(1),
+                    async (running, token) => (connection ??= await running.ConnectAsync(token)).GetClient<IInspectedApp>(), CancellationToken.None);
+                try
+                {
+                    await PlayAsync(connection!.GetClient<IInspectedApp>());
+                }
+                finally
+                {
+                    await connection!.DisposeAsync();
+                    await app.StopAsync();
+                }
+            }).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            for (var i = 0; i < displays.Length; i++)
+            {
+                Environment.SetEnvironmentVariable(displays[i], values[i]);
+            }
+
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static async Task PlayAsync(IInspectedApp app)
     {
         var actual = (await AgentRound.PlayAsync(app, InputPace.Person)).ReplaceLineEndings("\n").Split('\n');
         var expected = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Round.txt"))).ReplaceLineEndings("\n").Split('\n');
@@ -26,14 +83,7 @@ internal static class AgentChecks
             var gesture = actual.Take(same + 1).Last(static line => !line.StartsWith(' '));
             throw new CheckFailedException($"After \"{gesture}\", line {same + 1} is {actual.ElementAtOrDefault(same)}, and without a window {expected.ElementAtOrDefault(same)}.");
         }
-
-        await run.ShowsItsScene(window);
-        var picture = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap!;
-        if (window.Scale == 1)
-        {
-            run.AreSame(Bitmap.Load(Path.Combine(AppContext.BaseDirectory, "Round.png")), picture, "round");
-        }
-    });
+    }
 
     private static void IsSeenAndGoes(CheckOptions options) => Run(options, async (run, window, app) =>
     {
