@@ -107,7 +107,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
             return;
         }
 
-        var picture = new LeavingPicture(_motions, visual.Number, _group, _place, _transition, _leaving, _tempo);
+        var picture = new LeavingPicture(_motions, visual.Number, _scene, _group, _place, _transition, _leaving, _tempo);
         if (_around is null)
         {
             _view.Leaving.Add(picture);
