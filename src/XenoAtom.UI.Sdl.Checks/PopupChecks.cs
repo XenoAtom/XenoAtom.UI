@@ -17,6 +17,7 @@ internal static class PopupChecks
     [
         ("popup", OpensAPopup),
         ("popup-corner", StaysOnTheDisplay),
+        ("popup-scale", KeepsItsPlaceWithAnotherScale),
     ];
 
     private static readonly Shadow s_shadow = new() { Color = Color.Parse("#00000080"), Blur = 12, Offset = new SizeF64(0, 4) };
@@ -140,6 +141,32 @@ internal static class PopupChecks
             await run.Platform.Do(() => SDL.SetWindowPosition(handle, room.X + 300, room.Y + 400));
             await run.Settle();
             await ShowsOnTheScreen(run, window, layer);
+        });
+    }
+
+    private static void KeepsItsPlaceWithAnotherScale(CheckOptions options)
+    {
+        var button = new Button("Menu");
+        CheckRun.Start(options, () => new Window("Popup scale") { Width = 240, Height = 100, Content = new VStack(button).Padding(16) }, async (run, window) =>
+        {
+            RequirePopups(window);
+
+            // It does not fit into its owner, and has room below it with each scale.
+            var layer = new Layer { Content = new Plate(new Button("Item")) { Height = 150, Width = 160 }, Anchor = button, Shadow = s_shadow };
+            layer.Open(button);
+            await run.Until(() => run.Platform.Get(layer) is { Frames: > 0 });
+            await run.Settle();
+            var place = layer.Content.GetPositionInWindow();
+            foreach (var scale in new[] { 2.0, 1 })
+            {
+                run.User.SetScale(scale);
+                await run.Until(() => window.Scale == scale && window.Size == new SizeF64(240, 100), $"{scale}: {window.Size}");
+                await run.Until(() => run.Platform.Get(layer)!.Inner.Metrics!.Value.Scale == scale, $"{scale}: {run.Platform.Get(layer)!.Inner.Metrics}");
+                await run.Settle();
+                CheckRun.AreEqual(new SizeF64(160, 150), layer.Content.Size);
+                CheckRun.IsTrue(Math.Abs(layer.Content.GetPositionInWindow().Y - place.Y) < 1, $"{layer.Content.GetPositionInWindow()} and not {place}");
+                await ShowsOnTheScreen(run, window, layer);
+            }
         });
     }
 

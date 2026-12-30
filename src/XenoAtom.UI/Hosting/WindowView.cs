@@ -74,10 +74,13 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private bool _isScrolled;
 
     // The scene from which on the UI thread wants to know that one was seen, or 0. The UI thread writes it.
-    private long _awaitedScene;
+    private long _watchedScene;
+
+    // The same number after the UI thread was told, while the window still shows it.
+    private long _toldScene;
 
     // The first frame that shows it, and the number of the scene in it.
-    private (long Awaited, long FrameId, long Scene) _awaitedFrame;
+    private (long Watched, long FrameId, long Scene) _watchedFrame;
 
     // When the frame that is due will be seen.
     private TimeSpan? _due;
@@ -145,20 +148,19 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Creates the window. Its first scene makes it visible.</summary>
     public void Create()
     {
-        if (owner is { _platformWindow: null })
+        if (owner is { _platformWindow: null } && popup is null)
         {
-            // The system could not create the owner. The UI thread hears of it, and closes this window too. A popup stays in the window of all, as the
-            // one around it does.
-            if (popup is not null)
-            {
-                ui.Post(() => popup.OnWindowFailed(this, new InvalidOperationException("The popup around it has no window.")));
-            }
-
+            // The system could not create the owner. The UI thread hears of it, and closes this window too.
             return;
         }
 
         try
         {
+            if (owner is { _platformWindow: null })
+            {
+                throw new InvalidOperationException("The popup in which it is has no window either.");
+            }
+
             _platformWindow = windows.Platform.Create(GetRequest(), this);
         }
         catch (Exception exception)
@@ -183,6 +185,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             Resized(metrics);
         }
     }
+
+    /// <summary>Called on the UI thread, which closes the window.</summary>
+    public void Close() => windows.Post(Destroy);
 
     public void Destroy()
     {
@@ -211,9 +216,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     });
 
     /// <summary>
-    /// Called on the UI thread, which wants to know when somebody has seen a scene with this number or a later one. Call it before <see cref="Publish"/>.
+    /// Called on the UI thread, which wants to know when somebody has seen a scene with this number or a later one and nothing in it moves, and when the
+    /// window cannot show it any more. Call it before <see cref="Publish"/>.
     /// </summary>
-    public void AwaitScene(long number) => Volatile.Write(ref _awaitedScene, number);
+    /// <param name="number">The number, or 0 when it does not want to know it any more.</param>
+    public void WatchScene(long number) => Volatile.Write(ref _watchedScene, number);
 
     /// <summary>Called on the UI thread, with a scene in the buffers.</summary>
     public void Publish()
@@ -314,9 +321,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void FrameShown(long frameId, in FrameTiming timing)
     {
-        if (_awaitedFrame is { Awaited: not 0 } awaited && frameId >= awaited.FrameId)
+        if (_watchedFrame is { Watched: not 0 } watched && frameId >= watched.FrameId)
         {
-            TellSeen(awaited.Awaited, awaited.Scene, timing.Time);
+            TellSeen(watched.Watched, watched.Scene, timing.Time);
         }
 
         GetFrames()?.Shown(frameId, timing.Time);
@@ -447,12 +454,12 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
 
             frames?.BeginPresent(_frameId + 1, time, IsMoving);
-            var awaited = Volatile.Read(ref _awaitedScene);
-            var isAwaited = awaited != 0 && scene.Number >= awaited;
+            var watched = Volatile.Read(ref _watchedScene);
+            var isAwaited = watched != 0 && watched != _toldScene && scene.Number >= watched && !isMoving;
             var canTellShown = (windows.Features & PlatformFeatures.FrameShown) != 0;
-            if (isAwaited && _awaitedFrame.Awaited != awaited)
+            if (isAwaited && _watchedFrame.Watched != watched)
             {
-                _awaitedFrame = (awaited, _frameId + 1, scene.Number);
+                _watchedFrame = (watched, _frameId + 1, scene.Number);
             }
 
             var result = Present(platformWindow, new WindowFrame
@@ -477,7 +484,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 _clock.Scrolls.MarkShown();
                 if (isAwaited && !canTellShown)
                 {
-                    TellSeen(awaited, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
+                    TellSeen(watched, scene.Number, ApplicationInfo.GetTime(windows.TimeProvider));
                 }
 
                 motions.Share(_clock);
@@ -498,13 +505,21 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
-    private void TellSeen(long awaited, long scene, TimeSpan time)
+    private void TellSeen(long watched, long scene, TimeSpan time)
     {
-        _awaitedFrame = default;
-
-        // The UI thread can wait for a newer one meanwhile.
-        Interlocked.CompareExchange(ref _awaitedScene, 0, awaited);
+        (_watchedFrame, _toldScene) = (default, watched);
         ui.Post(new UIMessage(this, UIMessageKind.SceneSeen) { SceneNumber = scene, Time = time });
+    }
+
+    /// <summary>The system has no use for a frame, so nobody sees the window. The next frame that is shown begins anew.</summary>
+    private void TellUnseen()
+    {
+        var wasTold = _toldScene != 0;
+        (_watchedFrame, _toldScene) = (default, 0);
+        if (wasTold && Volatile.Read(ref _watchedScene) != 0)
+        {
+            ui.Post(new UIMessage(this, UIMessageKind.SceneSeen));
+        }
     }
 
     /// <summary>Gets when the frame that is drawn now will be seen. A change that is drawn at once does not wait for the time of a frame.</summary>
@@ -612,6 +627,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 _isStale = true;
                 _isRefused = !_hasNews;
                 _isFrameRequested = _isSecondTry = false;
+                TellUnseen();
                 break;
         }
     }

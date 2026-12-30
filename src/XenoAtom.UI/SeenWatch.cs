@@ -2,10 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Collections.Immutable;
-using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
-using XenoAtom.UI.Inspection;
 
 namespace XenoAtom.UI;
 
@@ -18,23 +15,28 @@ namespace XenoAtom.UI;
 /// var seen = window.WatchSeen();
 /// allow.Click(() => answer = seen.IsAnsweredByPerson(TimeSpan.FromSeconds(0.5)));
 /// </code>
-/// The time starts when the display has shown the content, and only counts while the window is active and not covered. It starts again with another
-/// content: a text, a control, its place or its value. A picture without a name is not noticed, and neither is a focus or a button that goes down.
+/// <para>
+/// The time starts when the display has shown the content and nothing in it moves any more, and only counts while the window is active and not covered. It
+/// starts again with another content: a text, a control, its place or its value. While a part that says something has no place in the window, is cut off
+/// completely or has no opacity, nobody can see the question. What is scrolled away does not count for this, because the user can scroll.
+/// </para>
+/// <para>
+/// It does not notice a picture that has no name, what the application draws over the question, a color that nobody can read, and a part of a text
+/// that is cut off.
+/// </para>
 /// </remarks>
 public sealed class SeenWatch : IDisposable
 {
     // What each window system would have to tell.
     private const PlatformFeatures Needed = PlatformFeatures.FrameShown | PlatformFeatures.Covered;
 
-    // The user changes these while they answer.
-    private const SemanticStates Ignored = SemanticStates.Focused | SemanticStates.Pressed;
-
     private readonly Window _window;
-    private ImmutableArray<UINode> _content = [];
+    private List<SeenPart> _content = [];
+    private bool _canBeSeen;
 
-    // The first scene with this content, and when it was seen.
+    // The first scene with this content, and when each window has shown it: this one and those of its popups.
     private long _scene;
-    private TimeSpan? _shownAt;
+    private readonly List<(WindowView View, TimeSpan? Time)> _shown = [];
 
     // Since when the user works with the window and nothing covers it.
     private TimeSpan? _attentiveSince;
@@ -60,7 +62,7 @@ public sealed class SeenWatch : IDisposable
         get
         {
             _window.VerifyAccess();
-            if (_window.Application is not { } application || _shownAt is not { } shown || _attentiveSince is not { } attentive)
+            if (_window.Application is not { } application || GetShownTime() is not { } shown || _attentiveSince is not { } attentive)
             {
                 return TimeSpan.Zero;
             }
@@ -73,7 +75,8 @@ public sealed class SeenWatch : IDisposable
 
     /// <summary>
     /// Gets whether a person answers at this moment, and could see the question before. Call it in the handler of the answer, before an <c>await</c> and before
-    /// the window closes. It is <see langword="false"/> for a test, an agent and code that presses the button.
+    /// the window closes. It is <see langword="false"/> for an agent and for code that presses the button, also when the code does so because of something else
+    /// that the person has done. Keys and clicks of a test count as those of a person.
     /// </summary>
     /// <param name="minimumTime">How long the person must have seen it, such as half a second. This is also against a click that was meant for something else.</param>
     /// <returns>Whether the answer counts.</returns>
@@ -95,47 +98,79 @@ public sealed class SeenWatch : IDisposable
     }
 
     /// <summary>The window has closed, or can no longer say what it shows.</summary>
-    internal void Reset() => (_content, _scene, _shownAt, _attentiveSince) = ([], 0, null, null);
+    internal void Reset()
+    {
+        LeaveContent();
+        _attentiveSince = null;
+    }
+
+    /// <summary>What the window shows is no longer what it says.</summary>
+    internal void LeaveContent()
+    {
+        (_content, _scene) = ([], 0);
+        _shown.Clear();
+    }
 
     /// <summary>The window thread gets a new scene.</summary>
+    /// <param name="scene">Its number.</param>
+    /// <param name="content">What it says.</param>
+    /// <param name="canBeSeen">Whether something of each part is in a window.</param>
+    /// <param name="view">The window. Those of the popups are in the content.</param>
     /// <returns>Whether it has another content, so that somebody has to say when it is seen.</returns>
-    internal bool OnScene(long scene, ImmutableArray<UINode> content)
+    internal bool OnScene(long scene, List<SeenPart> content, bool canBeSeen, WindowView view)
     {
-        if (_scene != 0 && AreSame(_content, content))
+        if (_scene != 0 && _canBeSeen == canBeSeen && _content.SequenceEqual(content))
         {
             return false;
         }
 
-        (_content, _scene, _shownAt) = (content, scene, null);
+        (_content, _scene, _canBeSeen) = (content, scene, canBeSeen);
+        _shown.Clear();
+        _shown.Add((view, null));
+        foreach (var part in content)
+        {
+            if (part.View is { } popup)
+            {
+                _shown.Add((popup, null));
+            }
+        }
+
         return true;
     }
 
-    /// <summary>A scene was seen for the first time.</summary>
-    internal void OnSeen(long scene, TimeSpan time)
+    /// <summary>A window has shown a scene for the first time, or nobody can see it any more. Then the scene is 0.</summary>
+    internal void OnSeen(WindowView view, long scene, TimeSpan time)
     {
-        if (_scene != 0 && scene >= _scene)
+        for (var i = 0; i < _shown.Count; i++)
         {
-            _shownAt ??= time;
+            if (ReferenceEquals(_shown[i].View, view) && (scene == 0 || scene >= _scene))
+            {
+                _shown[i] = (view, scene == 0 ? null : _shown[i].Time ?? time);
+            }
         }
     }
 
     internal void OnAttention(bool isAttentive, TimeSpan now) => _attentiveSince = isAttentive ? _attentiveSince ?? now : null;
 
-    private static bool AreSame(ImmutableArray<UINode> first, ImmutableArray<UINode> second)
+    /// <summary>Gets when the last one of the windows has shown the content, or <see langword="null"/> while one has not.</summary>
+    private TimeSpan? GetShownTime()
     {
-        if (first.Length != second.Length)
+        if (!_canBeSeen || _shown.Count == 0)
         {
-            return false;
+            return null;
         }
 
-        for (var i = 0; i < first.Length; i++)
+        var last = TimeSpan.MinValue;
+        foreach (var (_, time) in _shown)
         {
-            if (first[i] with { States = first[i].States & ~Ignored } != second[i] with { States = second[i].States & ~Ignored })
+            if (time is not { } shown)
             {
-                return false;
+                return null;
             }
+
+            last = shown > last ? shown : last;
         }
 
-        return true;
+        return last;
     }
 }

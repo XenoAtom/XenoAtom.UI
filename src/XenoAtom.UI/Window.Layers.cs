@@ -232,6 +232,13 @@ public partial class Window
             case UIMessageKind.Resized:
                 layer.OnWindowResized(message.Metrics, message.MetricsVersion);
                 break;
+            case UIMessageKind.StateChanged:
+                layer.IsWindowCovered = (message.State & (WindowState.Hidden | WindowState.Covered)) != 0;
+                WatchState();
+                break;
+            case UIMessageKind.SceneSeen:
+                OnSceneSeen(message.View, message.SceneNumber, message.Time);
+                break;
             case UIMessageKind.CloseRequested:
                 layer.Close(CloseReason.Dismissed);
                 break;
@@ -321,7 +328,20 @@ public partial class Window
     /// <returns>Whether the press is used up.</returns>
     private bool DismissLayers(Visual? target, PointF64 position)
     {
-        if (target is not Layer { IsDismissedOutside: true })
+        if (target is null)
+        {
+            return false;
+        }
+
+        // In a popup with a window of its own the user presses past what is above it.
+        var root = target;
+        while (root.PlaceParent is { } parent)
+        {
+            root = parent;
+        }
+
+        var index = root is Layer layer ? IndexOf(layer) : -1;
+        if (target is not Layer { IsDismissedOutside: true } && (FindDismissed() is not { } above || IndexOf(above) <= index))
         {
             return false;
         }

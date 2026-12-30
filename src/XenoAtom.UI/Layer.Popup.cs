@@ -25,8 +25,24 @@ internal sealed partial class Layer
     public partial bool HasWindow { get; private set; }
 
     /// <summary>Gets where the platform has put the content with its shadow, in units of the window of the owner. Until it says so there is no place.</summary>
-    [Bindable]
-    public partial RectF64? WindowPlace { get; private set; }
+    public RectF64? WindowPlace
+    {
+        get
+        {
+            // The platform tells the place in the window in which the owner is. When that one moves, this one goes along.
+            var metrics = WindowMetrics;
+            if (metrics.Size == default)
+            {
+                return null;
+            }
+
+            var origin = FindOuter()?.WindowPlace is { } outer ? new PointF64(outer.Left, outer.Top) : default;
+            return RectF64.FromSize(origin.X + metrics.PlaceInOwner.X, origin.Y + metrics.PlaceInOwner.Y, metrics.Size.Width, metrics.Size.Height);
+        }
+    }
+
+    /// <summary>Gets or sets whether the system has said that nobody can see the window of the content.</summary>
+    internal bool IsWindowCovered { get; set; }
 
     [Bindable]
     private partial WindowMetrics WindowMetrics { get; set; }
@@ -84,34 +100,18 @@ internal sealed partial class Layer
     {
         (View!.Metrics, View.MetricsVersion) = (metrics, version);
         WindowMetrics = metrics;
-        FindWindowPlace();
         Window!.InvalidateScene();
-    }
-
-    /// <summary>Finds where the window is, and those that belong to it. The platform says it in the window of the owner, which it can move.</summary>
-    private void FindWindowPlace()
-    {
-        var metrics = Bind.WindowMetrics.Peek();
-        var origin = FindOuter()?.WindowPlace is { } outer ? new PointF64(outer.Left, outer.Top) : default;
-        WindowPlace = RectF64.FromSize(origin.X + metrics.PlaceInOwner.X, origin.Y + metrics.PlaceInOwner.Y, metrics.Size.Width, metrics.Size.Height);
-        foreach (var layer in Window!.Layers)
-        {
-            if (layer is { HasWindow: true, WindowPlace: not null } && ReferenceEquals(layer.FindOuter(), this))
-            {
-                layer.FindWindowPlace();
-            }
-        }
     }
 
     /// <summary>The platform cannot open the window. The content stays in the one of the owner, and gets smaller when it has to.</summary>
     internal void OnWindowFailed(WindowView view, Exception exception)
     {
-        Trace.TraceWarning($"XenoAtom.UI: the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         if (!ReferenceEquals(View, view))
         {
             return;
         }
 
+        Trace.TraceWarning($"XenoAtom.UI: the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         _hasFailed = true;
         CloseWindow();
         Window!.InvalidateGroups();
@@ -150,18 +150,15 @@ internal sealed partial class Layer
         }
     }
 
-    internal void CloseWindow()
-    {
-        if (View is { } view)
-        {
-            View = null;
-            HasWindow = false;
-            WindowPlace = null;
-            WindowMetrics = default;
-            Window?.Application?.WindowLoop.Post(view.Destroy);
-        }
+    internal void CloseWindow() => TakeWindow()?.Close();
 
-        (_wantsWindow, _hasScene) = (false, false);
+    /// <summary>Takes the window away from the layer. The caller closes it.</summary>
+    private WindowView? TakeWindow()
+    {
+        var view = View;
+        (View, HasWindow, WindowMetrics) = (null, false, default);
+        (_wantsWindow, _hasScene, IsWindowCovered) = (false, false, false);
+        return view;
     }
 
     /// <summary>Finds the layer with a window in which this one was opened.</summary>
@@ -178,6 +175,25 @@ internal sealed partial class Layer
         return null;
     }
 
+    /// <summary>Finds out whether a layer below this one has a window there. That one lies over the window of the owner, with all that is in it.</summary>
+    private bool IsCoveredByWindow(RectF64 place)
+    {
+        foreach (var layer in Window!.Layers)
+        {
+            if (ReferenceEquals(layer, this))
+            {
+                break;
+            }
+
+            if (layer.HasWindow && RectF64.Intersect(place, layer.WindowPlace ?? new RectF64(layer.Content.GetPositionInWindow(), layer.Content.Size)) is { Width: > 0, Height: > 0 })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Finds out whether the content needs a window, and what this window should be.</summary>
     /// <param name="placement">Where it wants to be in the window of the owner.</param>
     /// <param name="size">The size that it wants, without the shadow.</param>
@@ -192,7 +208,7 @@ internal sealed partial class Layer
         if (!_wantsWindow)
         {
             var place = (placement with { Changes = placement.Changes & ~PopupChanges.Shrink }).Find(size, room);
-            if (room.Contains(place))
+            if (room.Contains(place) && !IsCoveredByWindow(place))
             {
                 return false;
             }

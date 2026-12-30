@@ -92,6 +92,18 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public void Remove(SdlWindow window) => _windows.Remove(window);
 
+    /// <summary>Places all popups over a window again. A popup in another one comes after it.</summary>
+    public void PlacePopups(SdlWindow owner)
+    {
+        foreach (var window in _windows)
+        {
+            if (window.IsPopup && ReferenceEquals(window.Root, owner))
+            {
+                window.PlaceAgain();
+            }
+        }
+    }
+
     public void Wait(bool mayBlock)
     {
         var isWoken = TakeWake();
