@@ -173,7 +173,7 @@ internal static class WindowChecks
         });
     }
 
-    /// <summary>A window that is on the screen gets many sizes, and each one before the last one is there.</summary>
+    /// <summary>A window that is on the screen gets many sizes, and nobody waits until it has one before the next one comes.</summary>
     private static void FollowsManySizes(CheckOptions options)
     {
         const int count = 20;
