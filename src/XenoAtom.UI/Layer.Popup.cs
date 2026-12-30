@@ -81,25 +81,42 @@ internal sealed partial class Layer
             CloseWindow();
             _wantsWindow = true;
         }
-        else if (View is not null)
+
+        var request = GetRequest();
+        if (View is not null)
         {
-            if (_request != _sentRequest)
+            if (request != _sentRequest)
             {
-                _sentRequest = _request;
-                View.Update(_request);
+                _sentRequest = request;
+                View.Update(request);
             }
 
             return false;
         }
 
-        _sentRequest = _request;
-        View = new WindowView(window, application.Loop, application.WindowLoop, _request, owner, this);
+        _sentRequest = request;
+        View = new WindowView(window, application.Loop, application.WindowLoop, request, owner, this);
         HasWindow = true;
         application.WindowLoop.Post(View.Create);
         window.InvalidateGroups();
         InvalidateArrange();
         Group?.Invalidate();
         return true;
+    }
+
+    /// <summary>
+    /// Gets what the platform should know. The layout has the anchor in the window of the application, and the platform wants it in the window of the owner.
+    /// This one can have come after the layout.
+    /// </summary>
+    private WindowRequest GetRequest()
+    {
+        if (FindOuter() is not { } outer)
+        {
+            return _request;
+        }
+
+        var origin = outer.Frame.GetPositionInWindow();
+        return _request with { Placement = _request.Placement with { Anchor = _request.Placement.Anchor.Offset(new SizeF64(-origin.X, -origin.Y)) } };
     }
 
     /// <summary>The platform has said where the window is, or has changed it.</summary>
@@ -221,15 +238,12 @@ internal sealed partial class Layer
             }
         }
 
-        // The places of the platform are those of the window in which the owner is.
-        var outer = FindOuter()?.WindowPlace;
-        var anchor = outer is { } origin ? placement.Anchor.Offset(new SizeF64(-origin.Left, -origin.Top)) : placement.Anchor;
         var insets = GetShadowInsets();
         _wantsWindow = true;
         _request = new WindowRequest(Window.Title, new SizeF64(size.Width + insets.Size.Width, size.Height + insets.Size.Height))
         {
             Kind = WindowKind.Popup,
-            Placement = placement with { Anchor = anchor },
+            Placement = placement,
             Insets = insets,
             Frame = WindowFrameKind.None,
         };

@@ -178,6 +178,42 @@ public sealed class NestedPopupTests
         Assert.AreEqual((outer.WindowPlace!.Value.Right, outer.WindowPlace.Value.Top), (inner.WindowPlace!.Value.Left, inner.WindowPlace.Value.Top));
     }
 
+    [TestMethod]
+    public void PopupsThatOpenTogether_AreAtTheirPlacesAtOnce()
+    {
+        var before = new Probe(50, 40);
+        var button = new Button("Menu") { Width = 60, Height = 20 };
+        var window = new Window("Test") { Width = 200, Height = 100, Content = new VStack(before, button) };
+        var createdAnchors = new List<RectF64>();
+        var platform = new ScriptedPlatform
+        {
+            Features = PlatformFeatures.Popups,
+            GetMetrics = request =>
+            {
+                if (request.Kind == WindowKind.Popup)
+                {
+                    createdAnchors.Add(request.Placement.Anchor);
+                }
+
+                return ScriptedPlatform.CreateMetrics(request.Size);
+            },
+        };
+        using var test = HostingTests.Start(platform, window);
+        test.Turn();
+
+        var outer = new Layer { Anchor = button, Content = new Probe(80, 300) };
+        outer.Open(button);
+        var inner = new Layer { Anchor = outer.Content, Side = PopupSide.Right, Content = new Probe(60, 200) };
+        inner.Open(outer.Content);
+        test.Turn();
+
+        Assert.HasCount(3, platform.Windows);
+        Assert.AreSame(platform.Windows[1], platform.Windows[2].Request.Owner);
+        Assert.HasCount(2, createdAnchors);
+        // Outer is at (0, 60); inner's initial Create request was sent with Owner = outer, so its anchor should be at Y=0 relative to outer, NOT Y=60!
+        Assert.AreEqual(0, createdAnchors[1].Top, 1, $"Inner Create anchor was {createdAnchors[1]} (double-offset by outer's Top=60!).");
+    }
+
     private Window CreateWindow() => new("Test") { Width = 200, Height = 100, Content = new VStack(_before, _button) };
 
     private (Layer Outer, Layer Inner) Open(Action turn)
