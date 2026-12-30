@@ -204,7 +204,8 @@ public sealed class ExploreControlsTests
                     new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value),
                     new Button("Add points").Click(() => points.Add(count.Value * 5, count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new LineChart { Name = "Lines", ValueAxis = { Unit = "W" }, Limits = { new ChartLimit("Limit", 8) }, Series = { new LineSeries("one", points) { IsFilled = true }, new LineSeries("other", otherPoints) } }
-                        .Width(() => 40 + (count.Value * 67 % 600)).Height(() => 60 + (count.Value * 31 % 200)),
+                        // Never wider than the window: nobody could scroll to the names at its right side.
+                        .MaxWidth(() => 40 + (count.Value * 67 % 600)).Height(() => 60 + (count.Value * 31 % 200)),
                     new BarChart<int>(rows, static row => $"Row {row}")
                     {
                         Name = "Bars",
