@@ -156,7 +156,7 @@ internal sealed class PictureDrawing
         Find(window, isInSecret: false);
         foreach (var layer in window.Layers)
         {
-            Find(layer, isInSecret: false);
+            Find(layer, isInSecret: SnapshotBuilder.IsSecret(layer));
         }
 
         void Find(Visual visual, bool isInSecret)
@@ -168,9 +168,9 @@ internal sealed class PictureDrawing
             }
 
             isInSecret = isInSecret || SnapshotBuilder.Describe(visual).IsSecret;
-            if (isInSecret)
+            if (isInSecret && visual is not Layer)
             {
-                // What is in it can be larger than the visual itself.
+                // What is in it can be larger than the visual itself. A layer is as large as the window, and only its content is seen.
                 secrets.Add(SnapshotBuilder.GetClippedBounds(visual));
             }
 

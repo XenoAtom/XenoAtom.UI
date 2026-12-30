@@ -184,15 +184,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         }
 
         found ??= Find(_window);
-        for (var around = found; around is not null; around = around.Parent)
-        {
-            if (SnapshotBuilder.Describe(around).IsSecret)
-            {
-                found = around;
-            }
-        }
-
-        return found;
+        return found is null ? null : SnapshotBuilder.FindSecret(found) ?? found;
 
         Visual? Find(Visual visual)
         {
