@@ -226,6 +226,60 @@ internal sealed class Scene
         Draw(recorder, 0, _nodes.Count, GetWindowPlace(), ref group);
     }
 
+    /// <summary>
+    /// Finds the parts of a title bar as they were shown last, the upper ones later. What takes the pointer above such a part is a part too: a button in the
+    /// title does not move the window.
+    /// </summary>
+    public void GetParts(ref UnsafeList<WindowPartArea> parts)
+    {
+        parts.Clear();
+        var places = _shownPlaces.AsSpan();
+        foreach (ref readonly var node in _nodes.AsSpan())
+        {
+            foreach (ref readonly var area in node.Segment.Areas.AsSpan())
+            {
+                if (area.Part is not { } part || (part == WindowPart.Content && parts.Count == 0))
+                {
+                    continue;
+                }
+
+                var bounds = area.Bounds.Offset(new SizeF64(node.Offset.X, node.Offset.Y));
+                bounds = node.Clip is { } clip ? RectF64.Intersect(bounds, clip) : bounds;
+                if (node.Group >= 0)
+                {
+                    ref readonly var place = ref places[node.Group];
+                    if (!place.TakesPointer)
+                    {
+                        continue;
+                    }
+
+                    bounds = new RectF64(
+                        (bounds.Left * place.Scale) + place.Offset.X, (bounds.Top * place.Scale) + place.Offset.Y,
+                        (bounds.Right * place.Scale) + place.Offset.X, (bounds.Bottom * place.Scale) + place.Offset.Y);
+                    bounds = place.IsClipped ? RectF64.Intersect(bounds, place.Clip) : bounds;
+                }
+
+                if (bounds.Width > 0 && bounds.Height > 0 && (part != WindowPart.Content || IsOver(parts.AsSpan(), bounds)))
+                {
+                    parts.Add(new WindowPartArea(bounds, part));
+                }
+            }
+        }
+
+        static bool IsOver(ReadOnlySpan<WindowPartArea> parts, RectF64 bounds)
+        {
+            foreach (ref readonly var part in parts)
+            {
+                if (part.Bounds.Left < bounds.Right && part.Bounds.Right > bounds.Left && part.Bounds.Top < bounds.Bottom && part.Bounds.Bottom > bounds.Top)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>Finds the visual at a place of the window, in the last frame that the user has seen.</summary>
     /// <returns>The number of the visual on top, or 0.</returns>
     public int HitTest(PointF64 position)

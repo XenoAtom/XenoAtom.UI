@@ -18,6 +18,8 @@ public sealed class VulkanPresenter : IDisposable
     internal const PixelFormat ColorFormat = PixelFormat.B8_G8_R8_A8_UNorm_SRgb;
     internal const PixelFormat DepthFormat = PixelFormat.R32_Float;
 
+    private const int MaxWrongSizes = 20;
+
     // An image is free after one or two refreshes. When none is, something is wrong, and the other windows must not wait for it.
     private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(100);
 
@@ -34,22 +36,42 @@ public sealed class VulkanPresenter : IDisposable
 
     // The device was lost, and this window has shown nothing on the new one yet.
     private bool _isRetry;
+
+    // How often the images had another size than the window. A swapchain from outside knows its size itself.
+    private readonly bool _ownsSize;
+    private int _wrongSizes;
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class.</summary>
     /// <param name="graphics">The GPU.</param>
     /// <param name="source">The window. It must live longer than this object.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public VulkanPresenter(VulkanGraphics graphics, SwapchainSource source)
+    public VulkanPresenter(VulkanGraphics graphics, SwapchainSource source) : this(graphics, source, isTransparent: false)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="VulkanPresenter"/> class, for a window through which what is behind it can be seen.</summary>
+    /// <param name="graphics">The GPU.</param>
+    /// <param name="source">The window. It must live longer than this object.</param>
+    /// <param name="isTransparent">Whether a transparent part of a frame should show what is behind the window. See <see cref="IsTransparent"/>.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public VulkanPresenter(VulkanGraphics graphics, SwapchainSource source, bool isTransparent)
     {
         ArgumentNullException.ThrowIfNull(graphics);
         ArgumentNullException.ThrowIfNull(source);
         _graphics = graphics;
         _patience = s_patience;
+        _ownsSize = true;
 
         // With a depth, the GPU skips what an opaque shape hides. With sRGB, transparent colors are mixed in linear light.
         _createSwapchain = (device, size) => device.CreateSwapchain(
-            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, DepthFormat, syncToVerticalBlank: true) { ColorSrgb = true, PreferBgraOrder = true });
+            new SwapchainDescription(source, (uint)size.Width, (uint)size.Height, DepthFormat, syncToVerticalBlank: true)
+            {
+                // Window systems mix the stored numbers, so a color is multiplied by its alpha after the encoding. The GPU does it before with sRGB.
+                ColorSrgb = !isTransparent,
+                Alpha = isTransparent ? SwapchainAlpha.Premultiplied : SwapchainAlpha.Opaque,
+                PreferBgraOrder = true,
+            });
         graphics.Add(this);
     }
 
@@ -73,6 +95,12 @@ public sealed class VulkanPresenter : IDisposable
         _patience = TimeSpan.Zero;
         graphics.Add(this);
     }
+
+    /// <summary>
+    /// Gets whether what is behind the window is seen through a transparent part of a frame, or <see langword="null"/> before the first frame. A driver can
+    /// say no to a window that asks for it.
+    /// </summary>
+    public bool? IsTransparent => _swapchain is SurfaceSwapchain { ActiveAlpha: { } alpha } ? alpha != SwapchainAlpha.Opaque : null;
 
     /// <summary>Shows a frame.</summary>
     /// <param name="frame">The frame.</param>
@@ -166,7 +194,14 @@ public sealed class VulkanPresenter : IDisposable
         _isSuboptimal = isShown && (acquired == SwapchainStatus.Suboptimal || status == SwapchainStatus.Suboptimal);
         if (isShown && (!_isSuboptimal || wasSuboptimal))
         {
-            return PresentResult.Shown;
+            if (!_ownsSize || size == metrics.Pixels || _wrongSizes == MaxWrongSizes)
+            {
+                _wrongSizes = size == metrics.Pixels ? 0 : _wrongSizes;
+                return PresentResult.Shown;
+            }
+
+            // The system has not changed the size of the window yet, as with X11. A driver whose images never have it must not be asked for ever.
+            _wrongSizes++;
         }
 
         _size = default;

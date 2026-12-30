@@ -1,0 +1,156 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using SDL3;
+using XenoAtom.UI.Hosting;
+
+namespace XenoAtom.UI.Sdl;
+
+/// <summary>
+/// The part for a title bar that the application draws. SDL asks at each place whether the system should move or resize the window there, and the window
+/// thread answers with the parts of the last frame. So this works also while the application is busy.
+/// </summary>
+internal sealed partial class SdlWindow
+{
+    // How far from an edge the user can pull it, in units.
+    private const double EdgeWidth = 5;
+    private const double CornerWidth = 12;
+
+    // SDL keeps only a pointer to it.
+    private SDL.HitTest? _hitTest;
+    private WindowPartArea[] _parts = [];
+    private int _partCount;
+    private bool _isResizable;
+    private WindowsFrame? _windowsFrame;
+
+    /// <summary>Gets the flags for a new window. On macOS the system keeps the frame, with its round corners and its three buttons.</summary>
+    private static SDL.WindowFlags GetFrameFlags(WindowFrameKind frame) => frame switch
+    {
+        WindowFrameKind.None => SDL.WindowFlags.Borderless,
+        WindowFrameKind.Content when !OperatingSystem.IsMacOS() => SDL.WindowFlags.Borderless,
+        _ => 0,
+    };
+
+    /// <summary>Lets the content go up to the edges of the window.</summary>
+    private void StartFrame(in WindowRequest request)
+    {
+        if (request.Frame != WindowFrameKind.Content)
+        {
+            return;
+        }
+
+        _isResizable = !request.SizeToContent;
+        _hitTest = HitTest;
+        if (!SDL.SetWindowHitTest(_handle, _hitTest, 0))
+        {
+            // Nobody could move the window. The system draws its frame then.
+            _hitTest = null;
+            SDL.SetWindowBordered(_handle, true);
+            return;
+        }
+
+        switch (SDL.GetCurrentVideoDriver())
+        {
+            case "cocoa":
+                ApplyMacFrame();
+                break;
+            case "windows":
+                _windowsFrame = new WindowsFrame(this);
+                break;
+        }
+    }
+
+    private void ApplyMacFrame()
+    {
+        SDL.GetWindowSize(_handle, out var width, out var height);
+        MacFrame.Apply(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
+
+        // The title of the system was above the content, and is in it now.
+        SDL.SetWindowSize(_handle, width, height);
+    }
+
+    /// <summary>Gets where the system draws its buttons over the content.</summary>
+    private RectF64 GetSystemButtons() => _hitTest is null || SDL.GetCurrentVideoDriver() != "cocoa"
+        ? default
+        : MacFrame.GetButtons(SDL.GetPointerProperty(SDL.GetWindowProperties(_handle), SDL.Props.WindowCocoaWindowPointer, 0));
+
+    /// <summary>Keeps the parts of a frame, which lives only during its call.</summary>
+    private void KeepParts(ReadOnlySpan<WindowPartArea> parts)
+    {
+        if (_parts.Length < parts.Length)
+        {
+            _parts = new WindowPartArea[Math.Max(parts.Length, 8)];
+        }
+
+        parts.CopyTo(_parts);
+        _partCount = parts.Length;
+    }
+
+    /// <summary>Finds what is at a place of the last frame, in units.</summary>
+    internal WindowPart FindPart(PointF64 position)
+    {
+        for (var i = _partCount - 1; i >= 0; i--)
+        {
+            if (_parts[i].Bounds.Contains(position))
+            {
+                return _parts[i].Part;
+            }
+        }
+
+        return WindowPart.Content;
+    }
+
+    private SDL.HitTestResult HitTest(nint window, in SDL.Point point, nint data)
+    {
+        var units = UnitsPerPoint;
+        var position = new PointF64((point.X + .5) * units, (point.Y + .5) * units);
+
+        // The system resizes a window with its own frame, and nobody resizes one that fills the display.
+        if (_isResizable && !OperatingSystem.IsMacOS() && (_state & (WindowState.Maximized | WindowState.FullScreen)) == 0
+            && FindEdge(position, _metrics.Size) is var edge && edge != WindowPart.Content)
+        {
+            return GetResult(edge);
+        }
+
+        return GetResult(FindPart(position));
+    }
+
+    /// <summary>Finds the edge or the corner at a place.</summary>
+    internal static WindowPart FindEdge(PointF64 position, SizeF64 size)
+    {
+        var (left, top, right, bottom) = (position.X, position.Y, size.Width - position.X, size.Height - position.Y);
+        if (Math.Min(Math.Min(left, right), Math.Min(top, bottom)) >= EdgeWidth)
+        {
+            return WindowPart.Content;
+        }
+
+        // A corner is longer than the edge is wide, or nobody would hit it.
+        var (isLeft, isRight, isTop, isBottom) = (left < CornerWidth, right < CornerWidth, top < CornerWidth, bottom < CornerWidth);
+        return (isTop, isBottom, isLeft, isRight) switch
+        {
+            (true, _, true, _) => WindowPart.TopLeft,
+            (true, _, _, true) => WindowPart.TopRight,
+            (_, true, true, _) => WindowPart.BottomLeft,
+            (_, true, _, true) => WindowPart.BottomRight,
+            (true, _, _, _) => WindowPart.Top,
+            (_, true, _, _) => WindowPart.Bottom,
+            (_, _, true, _) => WindowPart.Left,
+            _ => WindowPart.Right,
+        };
+    }
+
+    private static SDL.HitTestResult GetResult(WindowPart part) => part switch
+    {
+        WindowPart.Title => SDL.HitTestResult.Draggable,
+        WindowPart.Top => SDL.HitTestResult.ResizeTop,
+        WindowPart.TopRight => SDL.HitTestResult.ResizeTopRight,
+        WindowPart.Right => SDL.HitTestResult.ResizeRight,
+        WindowPart.BottomRight => SDL.HitTestResult.ResizeBottomRight,
+        WindowPart.Bottom => SDL.HitTestResult.ResizeBottom,
+        WindowPart.BottomLeft => SDL.HitTestResult.ResizeBottomLeft,
+        WindowPart.Left => SDL.HitTestResult.ResizeLeft,
+        WindowPart.TopLeft => SDL.HitTestResult.ResizeTopLeft,
+        _ => SDL.HitTestResult.Normal,
+    };
+}

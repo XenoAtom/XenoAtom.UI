@@ -23,7 +23,7 @@ public partial class Window
     /// <summary>Gets whether a visual cannot be used, because a dialog has to be answered first.</summary>
     internal bool IsBehindModalLayer(Visual visual) => ModalLayer?.IsSelfOrAround(visual) == false;
 
-    /// <summary>Adds all pictures of the window to a scene: its content, and the layers above it.</summary>
+    /// <summary>Adds the pictures of the window to a scene: its content, and the layers above it that have no window of their own.</summary>
     internal void AddTo(Scene scene)
     {
         Group!.AddTo(scene, default, around: null);
@@ -49,6 +49,57 @@ public partial class Window
         }
 
         LeavingPicture.AddTo(scene, Motions.Leaving);
+    }
+
+    /// <summary>Adds what has a window of its own, at the place where the user sees it. This is for a picture of all.</summary>
+    internal void AddPopupsTo(Scene scene)
+    {
+        foreach (var layer in _layers)
+        {
+            if (layer.WindowPlace is not null)
+            {
+                layer.Frame.Group?.AddTo(scene, layer.Frame.GetPositionInWindow(), around: null);
+            }
+        }
+    }
+
+    /// <summary>Handles what the window of a layer tells.</summary>
+    internal void HandlePopup(Layer layer, in UIMessage message)
+    {
+        switch (message.Kind)
+        {
+            case UIMessageKind.Input:
+                // For the visuals there is one window, and the popup is at a place in it.
+                var place = layer.WindowPlace ?? default;
+                var position = message.Input.Position;
+
+                // Where nothing in the popup takes the pointer, the layer does, as in the window.
+                var target = message.Input.Target == 0 ? GetNumber(layer) : message.Input.Target;
+                HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
+                break;
+            case UIMessageKind.TextInput:
+                Dispatch(message.Text);
+                break;
+            case UIMessageKind.Resized:
+                layer.OnWindowResized(message.Metrics, message.MetricsVersion);
+                break;
+            case UIMessageKind.CloseRequested:
+                layer.Close(CloseReason.Dismissed);
+                break;
+        }
+    }
+
+    /// <summary>Opens and changes the windows of the layers, after the layout.</summary>
+    /// <returns>Whether pictures have to be made anew.</returns>
+    private bool UpdatePopups()
+    {
+        var isChanged = false;
+        for (var i = 0; i < _layers.Count; i++)
+        {
+            isChanged |= _layers[i].UpdateWindow();
+        }
+
+        return isChanged;
     }
 
     internal void OnLayerOpened(Layer layer)

@@ -1,0 +1,173 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Diagnostics;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Inspection;
+
+namespace XenoAtom.UI.Sdl.Checks;
+
+internal sealed record CheckOptions(string Name, bool IsSoftware, string? Pictures);
+
+/// <summary>This window system cannot do what the check needs.</summary>
+internal sealed class CheckSkippedException(string message) : Exception(message);
+
+internal sealed class CheckFailedException(string message) : Exception(message);
+
+/// <summary>An application on real windows, and a script on its UI thread that plays the user.</summary>
+internal sealed class CheckRun
+{
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(10);
+
+    private readonly CheckOptions _options;
+    private int _pictures;
+    private bool _hasNoPicture;
+
+    private CheckRun(CheckOptions options)
+    {
+        _options = options;
+        Platform = new WatchedPlatform((SdlPlatform)(options.IsSoftware ? Desktop.Software : Desktop.Vulkan));
+    }
+
+    public WatchedPlatform Platform { get; }
+
+    public RealUser User { get; private set; } = null!;
+
+    /// <summary>Runs an application until the script ends.</summary>
+    public static void Start(CheckOptions options, Func<Window> create, Func<CheckRun, Window, Task> script)
+    {
+        var run = new CheckRun(options);
+        Exception? failure = null;
+        Application.Run(run.Platform, () =>
+        {
+            var window = create();
+            var application = Application.Current;
+            application.Dispatcher.Post(() => _ = Play());
+            return window;
+
+            async Task Play()
+            {
+                try
+                {
+                    run.User = RealUser.Create(run);
+                    await run.Until(() => run.Platform.GetFrames(window) > 0);
+                    await run.Settle();
+                    await script(run, window);
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                    if (exception is not CheckSkippedException)
+                    {
+                        run.Platform.WriteEvents();
+                    }
+                }
+
+                if (application.Windows.Count > 0)
+                {
+                    application.Shutdown();
+                }
+            }
+        });
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+
+        if (run._hasNoPicture)
+        {
+            Console.WriteLine($"         {options.Name}: no picture of the screen was compared.");
+        }
+    }
+
+    /// <summary>Waits until something is true, and fails when this takes too long.</summary>
+    public async Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "")
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (!condition())
+        {
+            if (Stopwatch.GetElapsedTime(start) > s_patience)
+            {
+                throw new CheckFailedException($"This does not become true: {text}");
+            }
+
+            await Task.Delay(5);
+        }
+    }
+
+    /// <summary>Waits until no frame and no event of a window has come for a while. An animation of the window system can take some tenths of a second.</summary>
+    public async Task Settle()
+    {
+        for (var (quiet, last) = (0, -1L); quiet < 15;)
+        {
+            await Task.Delay(20);
+            var next = Platform.Activity;
+            quiet = next == last && !Platform.IsPresenting ? quiet + 1 : 0;
+            last = next;
+        }
+    }
+
+    public static void IsTrue(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string text = "")
+    {
+        if (!condition)
+        {
+            throw new CheckFailedException($"This is not true: {text}");
+        }
+    }
+
+    public static void AreEqual<T>(T expected, T actual, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(actual))] string text = "")
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+        {
+            throw new CheckFailedException($"{text} is {actual}, and not {expected}.");
+        }
+    }
+
+    /// <summary>Compares what the window shows on the screen with what the application has drawn, which the renderer for the CPU draws again.</summary>
+    public async Task ShowsItsScene(Window window)
+    {
+        await Settle();
+        var expected = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap ?? throw new CheckFailedException("There is no picture of the window.");
+        Keep(expected, "expected");
+        if (User.TakePicture(window) is not { } actual)
+        {
+            _hasNoPicture = true;
+            return;
+        }
+
+        Keep(actual, "actual");
+
+        // The GPU rounds in another way, and the window system draws round corners.
+        var comparison = BitmapComparison.Compare(expected, actual, tolerance: 4);
+        if (!comparison.HasSameSize || comparison.DifferentPixels > expected.Size.Width * expected.Size.Height / 200)
+        {
+            throw new CheckFailedException($"The window does not show its scene: {comparison}");
+        }
+
+        _pictures++;
+    }
+
+    /// <summary>Compares two pictures, of which one was taken from the screen.</summary>
+    public void AreSame(Bitmap expected, Bitmap actual, string what)
+    {
+        Keep(expected, $"{what}-expected");
+        Keep(actual, $"{what}-actual");
+        var comparison = BitmapComparison.Compare(expected, actual, tolerance: 4);
+        if (!comparison.HasSameSize || comparison.DifferentPixels > expected.Size.Width * expected.Size.Height / 200)
+        {
+            throw new CheckFailedException($"The {what} is another one on the screen: {comparison}");
+        }
+
+        _pictures++;
+    }
+
+    public void Keep(Bitmap picture, string what)
+    {
+        if (_options.Pictures is { } folder)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, $"{_options.Name}-{_pictures}-{what}.png"), picture.Encode(new PngEncodeOptions()));
+        }
+    }
+}
