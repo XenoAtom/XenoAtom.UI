@@ -321,6 +321,7 @@ public partial class Window
         _layers.Remove(layer);
         InvalidateGroups();
         InvalidateScene();
+        WatchState();
     }
 
     /// <summary>Closes the layers that belong to a visual which leaves the window, or stand at it.</summary>
@@ -400,6 +401,20 @@ public partial class Window
     private void DismissLayers()
     {
         while (_layers.FindLast(static layer => layer.IsDismissedOutside) is { } layer)
+        {
+            layer.Close(CloseReason.Dismissed);
+        }
+    }
+
+    /// <summary>Gets whether something is open that closes with a press outside of it, above the dialog if there is one.</summary>
+    internal bool HasDismissed => FindDismissed() is not null;
+
+    /// <summary>
+    /// Closes all menus and popups, because a dialog opens. It has no window of its own, so one of them that has could lie over it.
+    /// </summary>
+    internal void CloseFloats()
+    {
+        while (_layers.FindLast(static layer => layer is { IsModal: false, Anchor: not null }) is { } layer)
         {
             layer.Close(CloseReason.Dismissed);
         }

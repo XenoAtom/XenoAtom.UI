@@ -96,7 +96,7 @@ internal sealed partial class SdlWindow
     {
         if (IsPopup)
         {
-            var units = _owner!.UnitsPerPoint;
+            var units = Root.UnitsPerPoint;
             SDL.SetWindowPosition(_handle, (int)Math.Round(_placeInOwner.X / units), (int)Math.Round(_placeInOwner.Y / units));
         }
     }
@@ -118,19 +118,22 @@ internal sealed partial class SdlWindow
         // Only the compositor of Wayland moves a popup by itself.
         if (_platform.IsWayland && SDL.GetWindowPosition(_handle, out var x, out var y))
         {
-            var units = _owner!.UnitsPerPoint;
+            var units = Root.UnitsPerPoint;
             _placeInOwner = new PointF64(x * units, y * units);
             UpdateMetrics();
         }
     }
 
-    /// <summary>Finds the place in the coordinates of SDL, from the upper left corner of the owner.</summary>
+    /// <summary>
+    /// Finds the place in the coordinates of SDL, from the upper left corner of the owner. The units are those of the window of the application: the popup around
+    /// this one can still have the scale of another display.
+    /// </summary>
     private SDL.Rect FindPlace()
     {
-        var units = _owner!.UnitsPerPoint;
+        var units = Root.UnitsPerPoint;
         var insets = _isTransparent ? _request.Insets : default;
         var size = new SizeF64(_request.Size.Width - _request.Insets.Size.Width, _request.Size.Height - _request.Insets.Size.Height);
-        var place = _request.Placement.Find(size, _owner.GetRoom(_request.Placement.Anchor)).Inflate(insets);
+        var place = _request.Placement.Find(size, _owner!.GetRoom(_request.Placement.Anchor)).Inflate(insets);
         var (left, top) = ((int)Math.Round(place.Left / units), (int)Math.Round(place.Top / units));
         _placeInOwner = new PointF64(left * units, top * units);
 

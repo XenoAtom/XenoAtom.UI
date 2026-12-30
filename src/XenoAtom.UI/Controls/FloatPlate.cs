@@ -12,6 +12,13 @@ public sealed partial class FloatPlate : Control
 {
     internal FloatPlate(Visual content) => SetOnlyChild(content);
 
+    /// <summary>Gets what is on it.</summary>
+    public Visual? Content
+    {
+        get => GetOnlyChild();
+        internal set => SetOnlyChild(value);
+    }
+
     /// <summary>Gets or sets the space between the edge and the content.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial InsetsF64 Padding { get; set; }
