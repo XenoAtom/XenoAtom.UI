@@ -108,6 +108,10 @@ public sealed class GalleryTests
         string[] code = ["null", "NaN", "true", "false", "True", "False", "-1"];
         using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = name }));
         Visit(FindBody(app));
+        foreach (var field in app.FindAll(Role.TextBox))
+        {
+            CollectionAssert.DoesNotContain(code, field.Value, field.Name);
+        }
 
         void Visit(Visual visual)
         {

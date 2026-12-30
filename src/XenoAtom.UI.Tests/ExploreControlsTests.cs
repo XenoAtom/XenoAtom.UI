@@ -205,7 +205,7 @@ public sealed class ExploreControlsTests
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
-                new HStack(
+                new WrapStack(
                     tree,
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),

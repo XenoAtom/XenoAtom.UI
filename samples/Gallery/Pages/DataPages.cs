@@ -88,7 +88,7 @@ internal static class DataPages
                 return new Stage(
                     tree,
                     Knob.Choice("SelectionMode", tree.Bind.SelectionMode),
-                    Knob.Number("RowHeight", tree.Bind.RowHeight, 20, 80),
+                    Knob.Choice("RowHeight", tree.Bind.RowHeight, (Knob.NotSet, double.NaN), ("28", 28), ("48", 48)),
                     Knob.Index("CurrentIndex", () => tree.CurrentIndex),
                     Knob.Switch("IsEnabled", tree.Bind.IsEnabled)) { FillsWidth = true };
             },
