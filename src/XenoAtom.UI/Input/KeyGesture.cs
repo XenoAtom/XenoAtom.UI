@@ -98,12 +98,25 @@ public readonly record struct KeyGesture
     public string ToString(KeyboardStyle style, UIStrings strings)
     {
         ArgumentNullException.ThrowIfNull(strings);
-        if (Key == Key.None)
+        var text = new StringBuilder();
+        foreach (var name in GetNames(style))
         {
-            return "";
+            // A sign or a letter has no name.
+            _ = text.Append(text.Length > 0 && style != KeyboardStyle.Mac ? "+" : "").Append(name.Length > 1 ? strings.GetKeyName(name) : name);
         }
 
-        var text = new StringBuilder();
+        return text.ToString();
+    }
+
+    /// <summary>Gets the English names or the signs of all keys, in the order in which the system writes them.</summary>
+    internal List<string> GetNames(KeyboardStyle style)
+    {
+        var names = new List<string>();
+        if (Key == Key.None)
+        {
+            return names;
+        }
+
         var modifiers = GetModifiers(style);
         if (style == KeyboardStyle.Mac)
         {
@@ -123,15 +136,14 @@ public readonly record struct KeyGesture
             Add(KeyModifiers.Shift, "Shift");
         }
 
-        // A sign or a letter has no name.
-        var name = GetName(Key, style == KeyboardStyle.Mac);
-        return text.Append(name.Length > 1 ? strings.GetKeyName(name) : name).ToString();
+        names.Add(GetName(Key, style == KeyboardStyle.Mac));
+        return names;
 
         void Add(KeyModifiers modifier, string name)
         {
             if ((modifiers & modifier) != 0)
             {
-                _ = name.Length > 1 ? text.Append(strings.GetKeyName(name)).Append('+') : text.Append(name);
+                names.Add(name);
             }
         }
     }

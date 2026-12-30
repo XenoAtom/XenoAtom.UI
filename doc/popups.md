@@ -54,6 +54,32 @@ A `MenuItem` has a [command](input.md#commands) or a menu of its own. It shows w
 
 The letters come as text, so they work with each keyboard and input method. When a finger has opened the menu, no keyboard comes up on the screen.
 
+## A bar with menus
+
+```csharp
+var bar = new MenuBar(
+    new MenuBarItem("File", new MenuItem(openCommand), new MenuSeparator(), new MenuItem("Quit", app.Shutdown)),
+    new MenuBarItem("View", new MenuItem(detailsCommand)));
+
+window.Content = new VStack(bar, content);                 // on a plate of its own
+window.TitleBar = new TitleBar { Content = bar };          // or on the title
+```
+
+| Key | What it does |
+| :--- | :--- |
+| F10, or Alt pressed and let go alone | Gives the keyboard to the bar, and back to where it was |
+| Alt with a letter | Opens a menu. The letters have a line below them while Alt is down or the bar has the keyboard |
+| Left, Right | Go to the menu beside it, also while one is open |
+| Down, Enter, Space, a letter | Open the menu |
+| Escape | Closes the menu, and then gives the keyboard back |
+
+- **The pointer** opens a menu with a press. While one is open, the pointer goes to the next one without a press. A button that is held chooses the item where it is let go.
+- **Tab** never goes to the bar, and a press on it takes the keyboard from nobody. A command gets what had the keyboard before as its `Source`.
+- **The letters** are found by themselves: the first one of each name that no other name has. `MenuBarItem.Letter` chooses another one. They are only in the bar, because in a menu each letter goes to the next item that begins with it. A letter that is not Latin works after Alt or F10, not together with Alt. A shortcut of the app with Alt comes before a letter.
+- **In less room** the last menus are in one at the end of the bar.
+
+**On macOS** the menus are in the menu bar of the system while the user works with the window, between the menu of the app and "Window". The bar itself is not there and takes no room. The menus follow their values as always. The keys still go to the window first, so a control can use them. A window without a bar leaves the menus of the last one. Set `UsesSystemMenu` to `false` for menus that belong to a part of a window.
+
 ## Dialogs
 
 A dialog asks something, and the code goes on with the answer. The UI thread does not wait: the window still draws and animates.
@@ -122,4 +148,4 @@ It stands in the lower corner of the window for eight beats of the theme, which 
 
 ## How they look
 
-`Skin.GetFloatPlate`, `GetMenuItem` and `GetMenuSeparator` give the renderers, see [Looks](looks.md). A renderer of an item places and draws `Label` and `Keys`, and shows `IsFocused` and `IsSubmenuOpen`. The large shadow is `Theme.FloatShadow`.
+`Skin.GetFloatPlate`, `GetMenuItem`, `GetMenuSeparator`, `GetMenuBar` and `GetMenuBarItem` give the renderers, see [Looks](looks.md). A renderer of an item places and draws `Label` and `Keys`, and shows `IsFocused` and `IsSubmenuOpen`. The one of a `MenuBarItem` draws a line below its `LetterArea`, which is `null` while no letter is shown. The large shadow is `Theme.FloatShadow`.

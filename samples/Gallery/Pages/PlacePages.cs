@@ -7,6 +7,7 @@ using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 
 namespace Gallery.Pages;
 
@@ -103,6 +104,51 @@ internal static class PlacePages
             },
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),
             Doc = "doc/window-systems.md",
+        },
+        new("Menu bar", Group, Icons.Menu, "The menus of an app beside each other. On macOS they are in the menu bar of the system.")
+        {
+            Stage = static () =>
+            {
+                var bar = new MenuBar(
+                    new MenuBarItem("File", new MenuItem("New", static () => { }), new MenuItem("Open…", static () => { }), new MenuSeparator(), new MenuItem("Quit", static () => { })),
+                    new MenuBarItem("Edit", new MenuItem("Undo", static () => { }), new MenuItem("Redo", static () => { })),
+                    new MenuBarItem("View", new MenuItem("Zoom", new MenuItem("Larger", static () => { }), new MenuItem("Smaller", static () => { }))),
+                    new MenuBarItem("Help", new MenuItem("About", static () => { }))) { UsesSystemMenu = false };
+                var place = new HStack(bar) { Width = 280 };
+                return new Stage(place, Knob.Number("Width", place.Bind.Width, 60, 360), Knob.Switch("IsEnabled", bar.Bind.IsEnabled));
+            },
+            Sample = ("MenuBarSample.cs", MenuBarSample.Create),
+            Keys = [("F10, Alt", "Goes to the bar and back"), ("Alt + letter", "Opens a menu"), ("Left, Right", "Goes to the menu beside it"), ("Down, Enter", "Opens the menu"), ("Esc", "Closes the menu, then goes back")],
+            Doc = "doc/popups.md",
+        },
+        new("Tool bar", Group, Icons.Tool, "The commands of a view beside each other. What has no room goes into a menu at the end, the least important first.")
+        {
+            Stage = static () =>
+            {
+                var tools = new ToolBar(
+                    [new Command("Undo", static () => { }) { Icon = Icons.Undo }, new Command("Redo", static () => { }) { Icon = Icons.Redo, Importance = CommandImportance.Low }],
+                    [new Command("Cut", static () => { }) { Icon = Icons.Cut }, new Command("Copy", static () => { }) { Icon = Icons.Copy }, new Command("Paste", static () => { }) { Icon = Icons.Paste, Importance = CommandImportance.High }]);
+                tools.BeginGroup();
+                tools.Add(new Command("Find", static () => { }) { Icon = Icons.Search }, showsText: true);
+                var place = new Plate(tools) { Padding = new InsetsF64(5), Width = 280 };
+                return new Stage(place, Knob.Number("Width", place.Bind.Width, 60, 360), Knob.Switch("IsEnabled", tools.Bind.IsEnabled), Knob.Value("HasMore", () => tools.HasMore ? "true" : "false"));
+            },
+            Sample = ("ToolBarSample.cs", ToolBarSample.Create),
+            Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
+            Doc = "doc/around.md",
+        },
+        new("Status bar", Group, Icons.Info, "The lowest line of a window: what goes on, what was measured, and what the keys do now.")
+        {
+            Stage = static () =>
+            {
+                var state = new StatusItem("45 running") { Lamp = LampState.Ok };
+                var value = new StatusItem("MEM") { Value = "412", Unit = "MiB" };
+                var bar = new StatusBar(state, new StatusItem(new Command("1 failed", static () => { })) { Lamp = LampState.Fault }) { Width = 280 }.End(value);
+                return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 40, 420), Knob.Choice("Lamp", state.Bind.Lamp, ("null", null), ("Ok", LampState.Ok), ("Busy", LampState.Busy), ("Fault", LampState.Fault)));
+            },
+            Sample = ("StatusBarSample.cs", StatusBarSample.Create),
+            Keys = [("Tab", "Goes to the first item with a command"), ("Left, Right", "Goes to the one beside it"), ("Enter, Space", "Runs the command")],
+            Doc = "doc/around.md",
         },
         new("Scroll area", Group, Icons.Swap, "Shows a part of something larger. It follows the wheel, the finger and the keys, and the bar says where you are.")
         {

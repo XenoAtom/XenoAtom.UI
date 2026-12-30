@@ -80,10 +80,106 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         }
     }
 
+    /// <summary>Reads the menus between the one of the app and the one for its windows, with the keys that they show. An item that is off has a <c>!</c>, and one that is on a <c>*</c>.</summary>
+    public string ReadMenuBar() => Ask(() =>
+    {
+        var bar = SendPointer(GetApplication(), "mainMenu", 0);
+        return string.Join(", ", Enumerable.Range(0, (int)SendPointer(bar, "numberOfItems", 0)).Select(index => Describe(SendPointer(bar, "itemAtIndex:", index))));
+
+        static string Describe(nint item)
+        {
+            if ((byte)SendPointer(item, "isSeparatorItem", 0) != 0)
+            {
+                return "-";
+            }
+
+            var text = ReadText(SendPointer(item, "title", 0)) + ((byte)SendPointer(item, "isEnabled", 0) != 0 ? "" : "!") + (SendPointer(item, "state", 0) != 0 ? "*" : "");
+            if (ReadText(SendPointer(item, "keyEquivalent", 0)) is { Length: > 0 } key)
+            {
+                text += $" {SendPointer(item, "keyEquivalentModifierMask", 0) >> 17 & 15}{key}";
+            }
+
+            var menu = SendPointer(item, "submenu", 0);
+            return menu == 0 ? text : $"{text}({string.Join(", ", Enumerable.Range(0, (int)SendPointer(menu, "numberOfItems", 0)).Select(index => Describe(SendPointer(menu, "itemAtIndex:", index))))})";
+        }
+    });
+
+    /// <summary>Chooses an item in the menu bar, as AppKit does when the user lets the button go over it.</summary>
+    public void Choose(params string[] path) => Do(() =>
+    {
+        var menu = SendPointer(GetApplication(), "mainMenu", 0);
+        for (var i = 0; i < path.Length; i++)
+        {
+            var index = SendPointer(menu, "indexOfItemWithTitle:", GetText(path[i]));
+            CheckRun.IsTrue(index >= 0, $"There is a menu item {path[i]}");
+            if (i == path.Length - 1)
+            {
+                Send(menu, "performActionForItemAtIndex:", index);
+                return;
+            }
+
+            menu = SendPointer(SendPointer(menu, "itemAtIndex:", index), "submenu", 0);
+        }
+    });
+
+    /// <summary>Presses Command with a key. The menu bar hears of it also while no window is active.</summary>
+    public void TypeShortcut(Window window, string key, ushort code) => Do(() =>
+    {
+        const nuint Command = 1 << 20;
+        var characters = GetText(key);
+        var e = SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
+            10, default, Command, GetUptime(), GetNumber(window), 0, characters, characters, 0, code);
+        Post(e);
+    });
+
+    private static nint GetApplication() => SendPointer(objc_getClass("NSApplication"), "sharedApplication", 0);
+
+    private static string ReadText(nint text) => text == 0 ? "" : Marshal.PtrToStringUTF8(SendPointer(text, "UTF8String", 0)) ?? "";
+
     public override void Resize(Window window, SizeF64 size)
     {
         var handle = GetHandle(window);
         Do(() => SDL_SetWindowSize(handle, (int)size.Width, (int)size.Height));
+    }
+
+    // Nobody can take a picture of a locked screen. So this reads what the system does with the layer that has the pictures.
+    public override Bitmap? TakeLarger(Window window, SizeF64? size, ColorRgba8 background)
+    {
+        Verify();
+        var handle = GetHandle(window);
+        Do(() =>
+        {
+            if (size is { } wanted)
+            {
+                SDL_SetWindowSize(handle, (int)wanted.Width, (int)wanted.Height);
+            }
+            else
+            {
+                SDL_MaximizeWindow(handle);
+            }
+        });
+        Verify();
+        return null;
+
+        unsafe void Verify()
+        {
+            var (gravity, color) = Ask(() =>
+            {
+                var layer = ((MacBackground)Run.Platform.Get(window).Inner.Background!).Layer;
+                var parts = CGColorGetComponents(SendPointer(layer, "backgroundColor", 0));
+                return (Marshal.PtrToStringUTF8(SendPointer(SendPointer(layer, "contentsGravity", 0), "UTF8String", 0)), new ColorRgba8(GetByte(parts[0]), GetByte(parts[1]), GetByte(parts[2])));
+            });
+            CheckRun.AreEqual("topLeft", gravity);
+            CheckRun.AreEqual(background.WithAlpha(255), color);
+        }
+
+        static byte GetByte(double value) => (byte)Math.Round(value * 255);
+    }
+
+    public override void Restore(Window window)
+    {
+        var handle = GetHandle(window);
+        Do(() => SDL_RestoreWindow(handle));
     }
 
     public override void Close(Window window) => Do(() => Send(GetWindow(window), "performClose:", 0));
@@ -183,7 +279,7 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         return true;
     });
 
-    private static void Post(nint e) => SendPost(SendPointer(objc_getClass("NSApplication"), "sharedApplication", 0), sel_registerName("postEvent:atStart:"), e, 0);
+    private static void Post(nint e) => SendPost(GetApplication(), sel_registerName("postEvent:atStart:"), e, 0);
 
     private nint GetWindow(Window window) => SdlWindow.FindPointer(GetHandle(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER);
 
@@ -237,6 +333,9 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     [LibraryImport(CoreGraphics)]
     private static partial nint CGWindowListCreateImage(CGRect bounds, uint list, uint window, uint options);
+
+    [LibraryImport(CoreGraphics)]
+    private static unsafe partial double* CGColorGetComponents(nint color);
 
     [LibraryImport(CoreGraphics)]
     private static partial nuint CGImageGetWidth(nint image);

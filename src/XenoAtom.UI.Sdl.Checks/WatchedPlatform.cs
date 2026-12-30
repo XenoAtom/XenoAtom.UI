@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Hosting;
@@ -180,6 +181,10 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
             Count(details: request is { } text ? $"{text.Kind} {text.Area} {text.Caret}" : "none");
             Volatile.Write(ref _textRequest, request is { } next ? new StrongBox<TextInputRequest>(next) : null);
         }
+
+        public void SetMenu(ImmutableArray<SystemMenuItem> menus) => ((IPlatformWindow)Inner).SetMenu(menus);
+
+        public void MenuChosen(SystemMenuItem item) => sink.MenuChosen(item);
 
         public void SetResponding(bool isResponding) => ((IPlatformWindow)Inner).SetResponding(isResponding);
 

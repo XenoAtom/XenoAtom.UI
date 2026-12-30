@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Collections.Immutable;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Hosting;
@@ -66,6 +67,15 @@ public interface IPlatformWindow : IDisposable
     /// <summary>Starts or changes the input of text, or ends it.</summary>
     /// <param name="request">Where the text goes, or <see langword="null"/> when nothing takes text.</param>
     void SetTextInput(in TextInputRequest? request);
+
+    /// <summary>
+    /// Shows menus in the menu bar of the system while the user works with this window, in the place of those from before. It is called only with
+    /// <see cref="PlatformFeatures.SystemMenu"/>. When the user has chosen an item, the platform calls <see cref="IWindowSink.MenuChosen"/>.
+    /// </summary>
+    /// <param name="menus">The menus with their <see cref="SystemMenuItem.Items"/>, or nothing when the window has none any more.</param>
+    void SetMenu(ImmutableArray<SystemMenuItem> menus)
+    {
+    }
 
     /// <summary>
     /// Tells whether the application takes its messages. The window thread answers the system also while the application hangs, so the system does not

@@ -117,6 +117,7 @@ internal sealed partial class SdlWindow
         if (_isTransparent && _surface.IsTransparent == false)
         {
             _isTransparent = false;
+            _background = WindowBackground.Create(_handle);
             Place(_request);
         }
 

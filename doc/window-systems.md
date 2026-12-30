@@ -183,6 +183,10 @@ A popup is a `WindowRequest` with `Kind = Popup`. Its `Placement` has the anchor
 
 `Metrics` of a window is `null` while there is no screen. Then nothing is laid out until `Resized` tells the first size.
 
+### A menu bar of the system
+
+With `PlatformFeatures.SystemMenu`, a window gives the menus of its [`MenuBar`](popups.md#a-bar-with-menus) to `IPlatformWindow.SetMenu`, again after each change, and shows no bar. The platform shows those of the window that the user works with, and calls `IWindowSink.MenuChosen` with the item that was chosen. It gives each key to the window too. When the system chooses an item because of its shortcut, the platform says nothing, or the command would run twice.
+
 ### Screen readers
 
 `UseScreenReaders` gives a platform an `IScreenReaderBridge`, before `Start`. A platform without it throws a `NotSupportedException`. The platform does four things with it:
@@ -245,6 +249,19 @@ This is how old the place of the pointer on the screen is while something is dra
 On a display with 60 Hz of which the system says 144, with 1,000 moves a second and a motion beside it, the clock alone gives a median of 14.6 ms with 3 images and 22.6 ms with 4. With a driver that tells when a frame was shown, it is 12.3 and 18.0 ms.
 
 A real display and the compositor of the system add their own time. [`Delay` in the overlay](diagnostics.md) has the number of your app.
+
+#### When a window becomes larger
+
+The user pulls an edge, and the system makes the window larger at once. Its next picture comes a moment later. Until then the last picture stays as it is in the upper left corner, and the new part beside it has `Window.Background` of the window, not black. The same color is there before the first frame, when the window fills the display, and after a change of the theme. The windows of SDL give it to the system, which paints it:
+
+| | |
+| :--- | :--- |
+| Windows | The answer to `WM_ERASEBKGND`, which comes before the window hears of its size. Nobody has looked at it on Windows yet |
+| macOS | The background of the layer with the pictures. Without it, macOS would stretch the last picture |
+| X11 | The background of the window, and its gravity: the server would drop the last picture |
+| Wayland | Nothing: a window is as large as its picture |
+
+A popup that is transparent has no such color. For a window system of your own, `WindowFrame.Background` has it with each frame.
 
 #### What a platform tells
 

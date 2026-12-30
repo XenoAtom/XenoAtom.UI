@@ -40,6 +40,12 @@ public interface IWindowSink
     /// <param name="input">The text.</param>
     void TextInput(in TextInputEvent input);
 
+    /// <summary>The user has chosen an item in a menu of the system.</summary>
+    /// <param name="item">The item, as <see cref="IPlatformWindow.SetMenu"/> has got it.</param>
+    void MenuChosen(SystemMenuItem item)
+    {
+    }
+
     /// <summary>Somebody wants to close the window. The application decides.</summary>
     /// <param name="reason">Who wants it.</param>
     void CloseRequested(CloseReason reason);

@@ -42,6 +42,16 @@ public sealed class SdlInputTests
         Assert.AreEqual(withoutLock, SdlKeys.GetKey(key, hasDigits: false));
     }
 
+    [TestMethod]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_LALT, false, 0, false, true)]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_RALT, false, 0, false, true)]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_LALT, false, 64, false, false)]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_LALT, true, 0, false, false)]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_W, false, 0, false, false)]
+    [DataRow(SDL_Scancode.SDL_SCANCODE_LALT, false, 0, true, false)]
+    public void Alt_ThatSdlLetsGo_IsNotFromTheUser(SDL_Scancode code, bool isDown, int raw, bool isMacOS, bool expected)
+        => Assert.AreEqual(expected, SdlKeys.IsAltLetGoBySdl(new SDL_KeyboardEvent { scancode = code, down = isDown, raw = (ushort)raw }, isMacOS));
+
     // What SDL sends for a place on each keyboard, with its default for SDL_KEYCODE_OPTIONS.
     [TestMethod]
     [DataRow("French", SDL_Scancode.SDL_SCANCODE_Q, 'a', PhysicalKey.Q, Key.A)]
