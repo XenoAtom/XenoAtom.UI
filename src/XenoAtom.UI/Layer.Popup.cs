@@ -25,8 +25,21 @@ internal sealed partial class Layer
     public partial bool HasWindow { get; private set; }
 
     /// <summary>Gets where the platform has put the content with its shadow, in units of the window of the owner. Until it says so there is no place.</summary>
-    [Bindable]
-    public partial RectF64? WindowPlace { get; private set; }
+    public RectF64? WindowPlace
+    {
+        get
+        {
+            // The platform tells the place in the window in which the owner is. When that one moves, this one goes along.
+            var metrics = WindowMetrics;
+            if (metrics.Size == default)
+            {
+                return null;
+            }
+
+            var origin = FindOuter()?.WindowPlace is { } outer ? new PointF64(outer.Left, outer.Top) : default;
+            return RectF64.FromSize(origin.X + metrics.PlaceInOwner.X, origin.Y + metrics.PlaceInOwner.Y, metrics.Size.Width, metrics.Size.Height);
+        }
+    }
 
     [Bindable]
     private partial WindowMetrics WindowMetrics { get; set; }
@@ -83,21 +96,19 @@ internal sealed partial class Layer
     internal void OnWindowResized(in WindowMetrics metrics, long version)
     {
         (View!.Metrics, View.MetricsVersion) = (metrics, version);
-        var origin = FindOuter()?.WindowPlace is { } outer ? new PointF64(outer.Left, outer.Top) : default;
         WindowMetrics = metrics;
-        WindowPlace = RectF64.FromSize(origin.X + metrics.PlaceInOwner.X, origin.Y + metrics.PlaceInOwner.Y, metrics.Size.Width, metrics.Size.Height);
         Window!.InvalidateScene();
     }
 
     /// <summary>The platform cannot open the window. The content stays in the one of the owner, and gets smaller when it has to.</summary>
     internal void OnWindowFailed(WindowView view, Exception exception)
     {
-        Trace.TraceWarning($"XenoAtom.UI: the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         if (!ReferenceEquals(View, view))
         {
             return;
         }
 
+        Trace.TraceWarning($"XenoAtom.UI: the popup of {Parent} gets no window of its own, and stays in the one of its owner. {exception}");
         _hasFailed = true;
         CloseWindow();
         Window!.InvalidateGroups();
@@ -136,18 +147,15 @@ internal sealed partial class Layer
         }
     }
 
-    internal void CloseWindow()
-    {
-        if (View is { } view)
-        {
-            View = null;
-            HasWindow = false;
-            WindowPlace = null;
-            WindowMetrics = default;
-            Window?.Application?.WindowLoop.Post(view.Destroy);
-        }
+    internal void CloseWindow() => TakeWindow()?.Close();
 
+    /// <summary>Takes the window away from the layer. The caller closes it.</summary>
+    private WindowView? TakeWindow()
+    {
+        var view = View;
+        (View, HasWindow, WindowMetrics) = (null, false, default);
         (_wantsWindow, _hasScene) = (false, false);
+        return view;
     }
 
     /// <summary>Finds the layer with a window in which this one was opened.</summary>

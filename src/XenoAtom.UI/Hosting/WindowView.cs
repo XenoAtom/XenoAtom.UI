@@ -134,7 +134,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Creates the window. Its first scene makes it visible.</summary>
     public void Create()
     {
-        if (owner is { _platformWindow: null })
+        if (owner is { _platformWindow: null } && popup is null)
         {
             // The system could not create the owner. The UI thread hears of it, and closes this window too.
             return;
@@ -142,6 +142,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         try
         {
+            if (owner is { _platformWindow: null })
+            {
+                throw new InvalidOperationException("The popup in which it is has no window either.");
+            }
+
             _platformWindow = windows.Platform.Create(GetRequest(), this);
         }
         catch (Exception exception)
@@ -166,6 +171,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             Resized(metrics);
         }
     }
+
+    /// <summary>Called on the UI thread, which closes the window.</summary>
+    public void Close() => windows.Post(Destroy);
 
     public void Destroy()
     {

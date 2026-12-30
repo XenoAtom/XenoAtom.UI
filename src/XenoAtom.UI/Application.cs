@@ -262,7 +262,7 @@ public sealed class Application
             RemoveOwned(window);
             _windows.Remove(window);
             _changes++;
-            _windowLoop.Post(view.Destroy);
+            view.Close();
             throw;
         }
 
@@ -320,7 +320,7 @@ public sealed class Application
         }
 
         window.IsClosing = false;
-        _windowLoop.Post(view.Destroy);
+        view.Close();
         if (_windows.Count == 0)
         {
             Loop.End();
@@ -491,7 +491,7 @@ public sealed class Application
                 layer.CloseWindow();
             }
 
-            _windowLoop.Post(_windows[i].View!.Destroy);
+            _windows[i].View!.Close();
             _windows[i].Abandon();
         }
 
