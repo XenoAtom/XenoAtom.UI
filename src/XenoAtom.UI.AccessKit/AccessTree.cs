@@ -287,7 +287,7 @@ internal sealed class AccessTree(bool isForLinux)
             IsBusy = (states & SemanticStates.Busy) != 0,
             IsModal = (states & SemanticStates.Modal) != 0,
             ClipsChildren = node.Role == Role.ScrollArea,
-            Range = node.Range,
+            Range = node.Range is { } range ? Round(range) : null,
             PositionInSet = isRow || isCell ? null : node.Position?.Index,
             SizeOfSet = node.Role == Role.Grid ? null : node.ItemCount ?? setSize,
             Level = node.Role == Role.TreeItem ? GetLevel(node) : null,
@@ -350,6 +350,26 @@ internal sealed class AccessTree(bool isForLinux)
         }
 
         return level;
+    }
+
+    /// <summary>A reader says all digits of a number. A person needs about a thousandth of the range, or as many digits as a step has.</summary>
+    private static SemanticRange Round(in SemanticRange range)
+    {
+        var width = range.Maximum - range.Minimum;
+        if (!double.IsFinite(width) || width <= 0)
+        {
+            return range;
+        }
+
+        // A step such as a hundredth of an odd range has no end of digits.
+        var digits = Math.Clamp(3 - (int)Math.Floor(Math.Log10(width)), 0, 12);
+        var most = digits + 3;
+        while (range.Step > 0 && digits < most && Math.Abs(Math.Round(range.Step, digits) - range.Step) > range.Step * 1e-6)
+        {
+            digits++;
+        }
+
+        return range with { Value = Math.Clamp(Math.Round(range.Value, digits), range.Minimum, range.Maximum) };
     }
 
     /// <summary>Only a message that comes by itself is said by itself. What is in it is then a part of that.</summary>

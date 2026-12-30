@@ -116,6 +116,21 @@ public class ReaderTests
     }
 
     [TestMethod]
+    [DataRow(0.4956140350877193, 0, 1, 0, 0.496)]
+    [DataRow(0.00012345, 0, 1, 0.00005, 0.00012)]
+    [DataRow(1234.5678, 0, 20000, 0, 1235)]
+    [DataRow(-6.04999, -60, 6, 0.1, -6.05)]
+    [DataRow(1.0 / 3, 1.0 / 3, 1, 0, 1.0 / 3)]
+    [DataRow(0.777777777777, 1.0 / 3, 1, 0, 0.7777778)]
+    public void ANumber_HasOnlyTheDigitsThatAPersonNeeds(double value, double minimum, double maximum, double step, double expected)
+    {
+        var bridge = new ModelBridge();
+        using var app = Create(bridge, () => new Slider { Name = "Mix", Minimum = minimum, Maximum = maximum, Step = step, Value = value });
+        app.Turn();
+        Assert.AreEqual(expected, bridge.Window.Model.Find("Mix").Range!.Value.Value);
+    }
+
+    [TestMethod]
     public void AText_IsSentOnlyWhereItChanges()
     {
         var bridge = new ModelBridge();
