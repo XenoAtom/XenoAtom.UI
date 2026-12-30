@@ -193,6 +193,19 @@ public sealed class TooltipTests
     }
 
     [TestMethod]
+    public void QuestionThatComesLater_ClosesTheHint()
+    {
+        using var app = Show(hasWindows: false);
+        Hover(app, "Cut");
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.IsNotNull(GetHint(app));
+        SeenWatch? seen = null;
+        app.Run(() => seen = app.Window.WatchSeen());
+        Assert.IsNull(GetHint(app));
+        app.Run(() => seen!.Dispose());
+    }
+
+    [TestMethod]
     public void Hint_CoversNothingForATool()
     {
         using var app = Show(hasWindows: false);
