@@ -17,8 +17,9 @@ namespace XenoAtom.UI.Controls;
 /// more lines makes its row higher.
 /// </para>
 /// <para>
-/// A visual stands at the start and at the top of its cell, and its alignment says otherwise. <see cref="Visual.Grow"/> and <see cref="Visual.Shrink"/>
-/// count in both directions. Several visuals can have the same cell, and then the last one is in front.
+/// The first lines of all texts that begin in a row stand on one line, as in an <see cref="HStack"/>. Otherwise a visual stands at the start and at the
+/// top of its cell, unless its alignment asks for another place. <see cref="Visual.Grow"/> and <see cref="Visual.Shrink"/> count in both
+/// directions. Several visuals can have the same cell, and then the last one is in front.
 /// </para>
 /// <para>
 /// A visual that is not visible takes no part in the size of its tracks. An <see cref="Track.Auto"/> track without anything visible is not there, and
