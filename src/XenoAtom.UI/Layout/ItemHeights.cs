@@ -73,13 +73,25 @@ internal sealed class ItemHeights : ItemLayout
     /// Makes the estimate better when much more is known than the last time. The places of all items that nobody has measured change, so whoever shows some keeps the place of one
     /// of them.
     /// </summary>
+    /// <remarks>Items that were hidden with <see cref="Insert(int, int, int)"/> say nothing about the others.</remarks>
     public override void Improve()
     {
-        if (_knownCount >= 2 * _estimateCount && _knownCount > 0)
+        if (_knownCount < 2 * _estimateCount || _knownCount == 0)
         {
-            _estimateCount = _knownCount;
+            return;
+        }
+
+        _estimateCount = _knownCount;
+        var count = _knownCount;
+        foreach (ref readonly var part in CollectionsMarshal.AsSpan(_parts))
+        {
+            count -= part is { IsKnown: true, Heights: null, Height: 0 } ? part.Count : 0;
+        }
+
+        if (count > 0)
+        {
             _hasEstimate = true;
-            _estimate = (int)Math.Max(1, (_knownTotal + (_knownCount / 2)) / _knownCount);
+            _estimate = (int)Math.Max(1, (_knownTotal + (count / 2)) / count);
         }
     }
 
@@ -233,6 +245,30 @@ internal sealed class ItemHeights : ItemLayout
         {
             _parts.Insert(at, new Part { Count = count });
         }
+    }
+
+    /// <summary>Makes room for items that all have the same height, such as 0 for those that are hidden.</summary>
+    public void Insert(int index, int count, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)index, (uint)Count, nameof(index));
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        if (count == 0)
+        {
+            return;
+        }
+
+        checked
+        {
+            _count += count;
+        }
+
+        _knownCount += count;
+        _knownTotal += (long)count * height;
+        var at = SplitAt(index);
+        _parts.Insert(at, new Part { Count = count, IsKnown = true, Height = height });
+        Join(at + 1);
+        Join(at);
     }
 
     /// <summary>Forgets items.</summary>

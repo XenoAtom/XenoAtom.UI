@@ -267,6 +267,8 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 
 The message has all rules that it breaks. When a rule makes no sense for a control, say why: `new ContractOptions().Skip(ContractCheck.FreeKeys, "It is a terminal, and each key is for the program in it.")`.
 
+In an editor for code Tab writes. Say so with `new ContractOptions { WritesTab = true }`. Then the contract checks that Esc and Tab come out of it, and that its help says so.
+
 `StateSheet.Capture(() => new Knob())` draws a control in all its states, themes and densities into one picture. Look at it, and then keep it in a file. `Skins` adds other skins, and a theme with a `TextScale` larger texts. A state of your own is a name and a function that brings the control there:
 
 ```csharp

@@ -84,8 +84,12 @@ public sealed partial class TextDocument
     }
 
     /// <summary>Initializes a new instance of the <see cref="TextDocument"/> class.</summary>
-    /// <param name="text">The text.</param>
-    public TextDocument(ReadOnlySpan<char> text) => _root = _savedRoot = new TextSnapshot(text).Root;
+    /// <param name="text">The text. A new line gets the line break that is most at its start, as when a file is read.</param>
+    public TextDocument(ReadOnlySpan<char> text)
+    {
+        _root = _savedRoot = new TextSnapshot(text).Root;
+        _format = _format with { LineBreak = TextChunk.FindUsualLineBreak(text[..Math.Min(text.Length, TextChunk.MaxLength)]) };
+    }
 
     /// <summary>Initializes a new instance of the <see cref="TextDocument"/> class with what a file has.</summary>
     /// <param name="content">The text and how it was written.</param>
@@ -428,6 +432,18 @@ public sealed partial class TextDocument
 
     internal bool TryUndo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: true, out carets);
 
+    /// <summary>Undoes the last step as if it had never been: there is nothing to redo.</summary>
+    internal bool TryTakeBack(out ReadOnlyMemory<EditorSelection> carets)
+    {
+        if (!TryUndo(out carets))
+        {
+            return false;
+        }
+
+        ForgetUndone();
+        return true;
+    }
+
     internal bool TryRedo(out ReadOnlyMemory<EditorSelection> carets) => Take(isUndo: false, out carets);
 
     // ---- The parts
@@ -570,6 +586,23 @@ public sealed partial class TextDocument
 
     /// <summary>The steps that were taken back cannot come again after another change.</summary>
     private void ForgetUndone() => _steps.RemoveRange(_done, _steps.Count - _done);
+
+    /// <summary>After hot reload the app has made this document again, and somebody has written into the one from before. So this one goes on with its text and its steps.</summary>
+    internal void TakeOver(TextDocument old)
+    {
+        BeginAgain(old._root, old._format);
+
+        // Both have the nodes now, so nobody changes them in place.
+        old._owner++;
+        _owner = Math.Max(_owner, old._owner) + 1;
+        _savedRoot = old._savedRoot;
+        _steps.AddRange(old._steps);
+        _done = old._done;
+
+        // A step changes when it is taken back, so only one document can have it.
+        old._steps.Clear();
+        (old._done, old._isStepOpen) = (0, false);
+    }
 
     private void BeginAgain(TextNode? root, TextFormat format)
     {

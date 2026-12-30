@@ -23,6 +23,7 @@ public ref struct DocumentLineReader
     private int _place;
     private int _next;
     private bool _isAtEnd;
+    private bool _isPassed;
 
     internal DocumentLineReader(TextNode? root, int first)
     {
@@ -35,7 +36,10 @@ public ref struct DocumentLineReader
     public DocumentLine Line { get; private set; }
 
     /// <summary>Gets the characters of the line, without its line break. They are gone with the next call of <see cref="MoveNext"/>.</summary>
-    public readonly ReadOnlySpan<char> Text => _buffer.Span.Slice(Line.Start - _start, Line.Length);
+    public readonly ReadOnlySpan<char> Text => _isPassed ? default : _buffer.Span.Slice(Line.Start - _start, Line.Length);
+
+    /// <summary>Gets from which length on a line has no <see cref="Text"/>, so that nobody reads megabytes in vain. A line that is longer can still have one.</summary>
+    internal int LongestText { get; init; } = int.MaxValue;
 
     /// <summary>Goes to the next line, the first time to the first one.</summary>
     /// <returns>Whether there is one.</returns>
@@ -47,8 +51,17 @@ public ref struct DocumentLineReader
         }
 
         // What was looked at already has no line break.
+        _isPassed = false;
         for (var looked = 0;;)
         {
+            if (looked > LongestText)
+            {
+                Line = TextNode.GetLine(_root, _next++);
+                (_isPassed, _isAtEnd) = (true, Line.BreakLength == 0);
+                (_start, _place, _length) = (Line.EndWithBreak, 0, 0);
+                return true;
+            }
+
             var text = _buffer.Span[_place.._length];
             var index = text[looked..].IndexOfAny('\r', '\n');
             var hasMore = _start + _length < _textLength;

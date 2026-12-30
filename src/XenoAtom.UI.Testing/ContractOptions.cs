@@ -17,6 +17,11 @@ public sealed record ContractOptions
     /// </summary>
     public Action<Visual>? Change { get; init; }
 
+    /// <summary>
+    /// Gets whether the Tab key writes in the control, as in an editor for code. Then Esc and Tab have to come out of it, and its <see cref="Accessibility.Semantics.Help"/> has to say so.
+    /// </summary>
+    public bool WritesTab { get; init; }
+
     /// <summary>Gets how the application of each check runs.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     public TestOptions Application
