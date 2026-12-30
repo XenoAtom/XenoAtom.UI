@@ -20,6 +20,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private HashSet<RecordRun>? _again;
     private List<RecordRun>? _covered;
 
+    /// <summary>The number of visuals after which another picture begins. So a large group does not need large recorders, which would keep their memory.</summary>
+    private const int VisualsInPicture = 32;
+
     /// <summary>The group of a pulse among the parts of a visual. Nothing remembers it.</summary>
     private const int PulsePart = -2;
 
@@ -30,6 +33,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     private UnsafeList<Item> _items = new();
     private Segment? _open;
     private int _count;
+
+    // Whether what is recorded now is in a control that needs a picture of its own.
+    private bool _isInLook;
     private ThemeColor _ink = ThemeColor.Ink;
 
     // The looks of the controls that have a state now or that fade, and those from the last time.
@@ -68,7 +74,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             // It is recorded at its own corner, so it can move without another recording.
             var mover = window.Motions.Get(visual, owner);
             var scroller = visual.ScrolledBy;
-            _open = null;
+            Close();
             if (scroller is not null)
             {
                 var (place, position) = (scroller.Viewport, visual.Position);
@@ -77,7 +83,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
             _items.Add(new Item(ItemKind.Mover) { Mover = mover, Offset = offset });
             RecordAt(visual, default, ink);
-            _open = null;
+            Close();
             _items.Add(new Item(ItemKind.EndGroup));
             if (scroller is not null)
             {
@@ -117,28 +123,34 @@ internal sealed class RecordRun(Window window, Visual root) : Run
                 group.Invalidate();
             }
 
-            _open = null;
+            Close();
             _items.Add(new Item(ItemKind.Group) { Group = group, Offset = offset });
             return;
         }
 
-        _count++;
+        if (_count++ % VisualsInPicture == 0 && !_isInLook)
+        {
+            Close();
+        }
+
         var size = visual.Size;
         var isClipped = visual.ClipToBounds;
         if (isClipped)
         {
             // A group in it draws into pictures of its own, so the clip is around whole pictures.
-            _open = null;
+            Close();
             _items.Add(new Item(ItemKind.Clip) { Clip = RectF64.FromSize(offset.X, offset.Y, size.Width, size.Height) });
         }
 
         // The picture of a control with a state stays alone, so that it can fade when the state ends.
         var control = _isCovered is null && visual.IsPointerTarget ? visual as Control : null;
         var states = control?.GetFadingStates() ?? 0;
-        var hasLook = states != 0 || (control is not null && _oldLooks.Count > 0);
+        var hasLook = states != 0 || (control is not null && HasOldLook(control));
+        var isInLook = _isInLook;
         if (hasLook)
         {
-            _open = null;
+            Close();
+            _isInLook = true;
         }
 
         var first = _items.Count;
@@ -157,10 +169,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         }
         finally
         {
+            _isInLook = isInLook;
+
             // Also after an exception: an open clip would cut off all that comes later.
             if (isClipped)
             {
-                _open = null;
+                Close();
                 _items.Add(new Item(ItemKind.EndClip));
             }
         }
@@ -169,6 +183,20 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         {
             KeepLook(control!, states, offset, first);
         }
+    }
+
+    /// <summary>Gets whether a control had a state the last time, or still fades. All others share their pictures.</summary>
+    private bool HasOldLook(Control control)
+    {
+        foreach (ref readonly var look in _oldLooks.AsSpan())
+        {
+            if (look.Number == control.Number)
+            {
+                return look.States != 0 || look.Fade is { HasEnded: false };
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Gets whether a visual, or one around it up to the next scroll viewer, wants the wheel itself.</summary>
@@ -194,8 +222,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     /// <param name="first">The first item of its look.</param>
     private void KeepLook(Control control, int states, PointF64 offset, int first)
     {
-        // A control with a clip or with a group in it has more than one picture.
-        var picture = states != 0 && _items.Count == first + 1 && _items.Peek().Kind == ItemKind.Picture ? _items.Peek().Segment : null;
+        Close();
+        var picture = states != 0 ? GetPicture(first) : null;
         LookFade? fade = null;
         foreach (ref var old in _oldLooks.AsSpan())
         {
@@ -219,7 +247,6 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             break;
         }
 
-        _open = null;
         if (fade is not null)
         {
             _items.Add(new Item(ItemKind.Fade) { Fade = fade, Offset = new PointF64(offset.X - fade.Offset.X, offset.Y - fade.Offset.Y), Number = control.Number });
@@ -227,9 +254,41 @@ internal sealed class RecordRun(Window window, Visual root) : Run
 
         if (picture is not null || fade is not null)
         {
-            picture?.AddUse();
             _looks.Add(new Look { Number = control.Number, States = states, Picture = picture, Offset = offset, Size = control.Size, Fade = fade });
         }
+    }
+
+    /// <summary>Gets one picture of what was just recorded, or <see langword="null"/> when something in it is clipped or has a group.</summary>
+    /// <param name="first">The first item of it.</param>
+    private Segment? GetPicture(int first)
+    {
+        var items = _items.AsSpan()[first..];
+        foreach (ref readonly var item in items)
+        {
+            // What fades in it has ended when the look is needed, or nearly.
+            if (item.Kind is not (ItemKind.Picture or ItemKind.Fade))
+            {
+                return null;
+            }
+        }
+
+        if (items is [{ Segment: { } only }])
+        {
+            only.AddUse();
+            return only;
+        }
+
+        // Another control in it has a picture of its own.
+        var picture = window.Segments.Rent();
+        foreach (ref readonly var item in items)
+        {
+            if (item.Segment is { } segment)
+            {
+                picture.Recorder.Draw(segment.Recorder, Matrix3x2F64.Identity);
+            }
+        }
+
+        return window.Segments.Fit(picture);
     }
 
     /// <summary>Makes one picture of what is seen of a control.</summary>
@@ -244,6 +303,8 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             {
                 picture.Recorder.Draw(last.Picture!.Recorder, Matrix3x2F64.CreateTranslation(old.Offset.X - last.Offset.X, old.Offset.Y - last.Offset.Y));
             }
+
+            picture = window.Segments.Fit(picture);
         }
         else
         {
@@ -260,28 +321,28 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     {
         var moving = window.Motions.GetPart(visual.Number, part);
         moving.SetTarget(offset, motion, visual.Scope!.Theme.Tempo);
-        _open = null;
+        Close();
         _items.Add(new Item(ItemKind.Part) { Part = moving });
     }
 
     /// <summary>Begins a part of a visual whose opacity repeats.</summary>
     public void BeginPulse(Visual visual, Pulse pulse)
     {
-        _open = null;
+        Close();
         _items.Add(new Item(ItemKind.Pulse) { Pulse = pulse, Tempo = visual.Scope!.Theme.Tempo, Number = visual.Number });
     }
 
     /// <summary>Begins the thumb of a scroll bar.</summary>
     public void BeginThumb(ScrollBar bar)
     {
-        _open = null;
+        Close();
         _items.Add(new Item(ItemKind.Thumb) { Number = bar.Number, Viewer = bar.Viewer.Number, IsVertical = bar.IsVertical });
     }
 
     /// <summary>Ends the part that has begun last.</summary>
     public void EndPart()
     {
-        _open = null;
+        Close();
         _items.Add(new Item(ItemKind.EndGroup));
     }
 
@@ -331,7 +392,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
             throw;
         }
 
-        covered._open = null;
+        covered.Close();
         return covered;
     }
 
@@ -456,6 +517,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run
         try
         {
             Record(root, default, _ink);
+            Close();
         }
         finally
         {
@@ -508,11 +570,25 @@ internal sealed class RecordRun(Window window, Visual root) : Run
     {
         if (_open is null)
         {
-            _open = window.Segments.Rent();
+            _open = _isInLook ? window.Segments.RentSmall() : window.Segments.Rent();
             _items.Add(new Item(ItemKind.Picture) { Segment = _open });
         }
 
         return _open;
+    }
+
+    /// <summary>Ends the picture that is open. What comes next gets another one.</summary>
+    private void Close()
+    {
+        if (_open is null)
+        {
+            return;
+        }
+
+        // It is the last item: every other one closes it before.
+        ref var item = ref _items.UnsafeGetRefAt(_items.Count - 1);
+        item = item with { Segment = window.Segments.Fit(_open) };
+        _open = null;
     }
 
     private void ReleaseSegments()
