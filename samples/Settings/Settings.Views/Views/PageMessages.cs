@@ -11,7 +11,7 @@ using XenoAtom.UI.Controls;
 namespace Settings.Views;
 
 /// <summary>What somebody has to know about a page: what is wrong and what can be done, and the question whether new values work.</summary>
-internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Action<Button> asked) : Component
+internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Action<Button> asked, Action answered) : Component
 {
     private SettingsWords Words => group.Words;
 
@@ -65,7 +65,14 @@ internal sealed class PageMessages(GroupEditor group, Action<Setting> focus, Act
 
     private Plate CreateQuestion()
     {
-        var keep = CreateKey(() => Words.KeepSettings, () => _ = group.ConfirmAsync()).Kind(ButtonKind.Primary);
+        var keep = CreateKey(() => Words.KeepSettings, () =>
+        {
+            _ = group.ConfirmAsync();
+            if (!group.IsAnswerRejected)
+            {
+                answered();
+            }
+        }).Kind(ButtonKind.Primary);
         asked(keep);
         return CreateMessage(MessagePlate.Signal, Icons.Timer, ThemeColor.SignalInk,
             new VStack(new TextBlock(() => Words.TrialQuestion), new TextBlock(() => group.IsAnswerRejected ? $"{Words.LookFirst} {Words.GetTimeLeft(group.SecondsLeft)}" : Words.GetTimeLeft(group.SecondsLeft)) { Kind = TextKind.BodySmall }.Color(ThemeColor.InkSoft)),

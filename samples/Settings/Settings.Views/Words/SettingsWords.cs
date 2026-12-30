@@ -23,6 +23,9 @@ public class SettingsWords : UIStrings
 
     public virtual string GetNothingFound(string text) => $"No setting has “{text}” in its name or its help";
 
+    /// <summary>Says what a search has found, to somebody who does not see the list. Enter opens the first one.</summary>
+    public virtual string GetFound(int count, string first) => count == 1 ? $"One setting found: {first}" : $"{count} settings found, the first one: {first}";
+
     public virtual string AllPages => "All pages";
 
     public virtual string NotSaved => "Not saved yet";

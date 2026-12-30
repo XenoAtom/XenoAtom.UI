@@ -29,6 +29,7 @@ public class SettingsPage : Component
     private Structure? _messages;
     private Button? _answer;
     private bool _givesKeyboard;
+    private Visual? _before;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsPage"/> class.</summary>
     /// <param name="group">The group.</param>
@@ -66,7 +67,15 @@ public class SettingsPage : Component
     });
 
     /// <summary>Gives the keyboard to the answer of the question. When the question comes with the next frame, the answer gets it then.</summary>
-    internal void FocusQuestion() => _givesKeyboard = _answer?.Focus() != true;
+    internal void FocusQuestion()
+    {
+        if (Window?.FocusedVisual is { } focused && focused != _answer)
+        {
+            _before = focused;
+        }
+
+        _givesKeyboard = _answer?.Focus() != true;
+    }
 
     private void OnAsked(Button answer)
     {
@@ -75,6 +84,13 @@ public class SettingsPage : Component
         {
             Application.Current.Dispatcher.Post(FocusQuestion);
         }
+    }
+
+    private void OnAnswered()
+    {
+        // The button goes away, and the keyboard would go to the first field of the page.
+        _before?.Focus();
+        _before = null;
     }
 
     private bool HasRoomForMessages => Window!.Size.Height >= RoomForMessages * SettingsView.TextScale;
@@ -108,8 +124,8 @@ public class SettingsPage : Component
         var content = new If(() => Group.IsReady, BuildContent, () => new TextBlock(() => Group.Notice is null ? Words.Loading : "").Color(ThemeColor.InkFaint)) { KeepsContent = true };
         return new DockLayout()
             .Bottom(new VStack(
-                new If(() => HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus, OnAsked)),
+                new If(() => HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus, OnAsked, OnAnswered)),
                 new If(() => Group.IsReady && !Group.SavesAtOnce, () => new PageBar(Group))) { Spacing = 8, Padding = new InsetsF64(12, 0, 12, 12), HorizontalAlignment = HorizontalAlignment.Stretch })
-            .Center(new ScrollViewer(new VStack(head, _messages = new If(() => !HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus, OnAsked)), content) { Spacing = 20, Padding = new InsetsF64(20, 16), HorizontalAlignment = HorizontalAlignment.Stretch }.MaxWidth(static () => 640 * SettingsView.TextScale)) { VerticalAlignment = VerticalAlignment.Stretch });
+            .Center(new ScrollViewer(new VStack(head, _messages = new If(() => !HasRoomForMessages && PageMessages.HasAny(Group), () => new PageMessages(Group, Focus, OnAsked, OnAnswered)), content) { Spacing = 20, Padding = new InsetsF64(20, 16), HorizontalAlignment = HorizontalAlignment.Stretch }.MaxWidth(static () => 640 * SettingsView.TextScale)) { VerticalAlignment = VerticalAlignment.Stretch });
     }
 }

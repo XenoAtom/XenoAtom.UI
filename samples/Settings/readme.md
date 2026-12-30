@@ -21,7 +21,7 @@ dotnet run --project samples/Settings/Settings.Desktop -- --page practice.networ
 
 - **`ISettingsSource`** says which groups there are, describes each one with a JSON Schema, tells its values and each change of them, and saves edits. `FileSettings` keeps them in files, `PracticeSettings` in memory, and `SeveralSettings` puts sources together.
 - **A page** comes from the schema by itself. One by hand derives from `SettingsPage`, calls `Edit("path")` where a field belongs, and adds what it wants, as `Shell/GalleryPage.cs` does.
-- **A change counts at once** when the schema says that nothing can go wrong with it (`x-risk` is `None`) and the group has no password. Otherwise there is "Save". Both can be undone, but a password cannot come back.
+- **A change counts at once** when the schema says that nothing can go wrong with it (`x-risk` is `None`) and the group has no password. Otherwise there is "Save". Both can be undone, but a password cannot come back. In a field, Ctrl+Z takes back what was written there, and elsewhere the last change.
 - **Nothing that somebody has written gets lost:** not when a save fails, somebody else was faster, or the answer does not come.
 - **`NeedsPerson`** is for the settings of a system: a program cannot answer the question whether new values work, and a password that is not saved goes away with the keyboard.
 

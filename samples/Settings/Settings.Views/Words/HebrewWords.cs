@@ -171,6 +171,8 @@ public sealed class HebrewWords : SettingsWords
 
     public override string FindSetting => "חיפוש הגדרה";
 
+    public override string GetFound(int count, string first) => count == 1 ? $"נמצאה הגדרה אחת: {first}" : $"נמצאו {count} הגדרות, הראשונה: {first}";
+
     public override string GetNothingFound(string text) => $"אין הגדרה עם “{text}” בשם או בהסבר";
 
     public override string AllPages => "כל הדפים";

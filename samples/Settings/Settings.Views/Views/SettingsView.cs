@@ -183,7 +183,20 @@ public sealed partial class SettingsView : Component
         base.OnDetached();
     }
 
-    private static TextBox CreateSearch(State<string> filter) => new TextBox { Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
+    private TextBox CreateSearch(State<string> filter)
+        => new TextBox { Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(new Binding<string>(new SearchText(filter, TellFound), SearchAccessor.Default));
+
+    /// <summary>Somebody who does not see the list hears what the search has found.</summary>
+    private void TellFound(string text)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var found = Session.Search(text);
+            Window?.Announce(found is [var first, ..]
+                ? Words.GetFound(found.Count, $"{first.Title}, {first.Place}")
+                : Words.GetNothingFound(text));
+        }
+    }
 
     private Command CreateCommand(IconData icon, Func<SettingsWords, string> text, Func<Task> execute, Func<bool> canExecute, KeyGesture gesture)
     {
@@ -383,5 +396,22 @@ public sealed partial class SettingsView : Component
     {
         await Session.LoadAsync();
         Open(Session.Groups);
+    }
+
+    private sealed record SearchText(State<string> Filter, Action<string> Written);
+
+    /// <summary>The text of a search, which tells when somebody has changed it.</summary>
+    private sealed class SearchAccessor() : BindingAccessor<string>("Search", isReadOnly: false, isCorrected: false)
+    {
+        public static readonly SearchAccessor Default = new();
+
+        public override string GetValue(object owner) => ((SearchText)owner).Filter.Value;
+
+        public override void SetValue(object owner, string value)
+        {
+            var search = (SearchText)owner;
+            search.Filter.Value = value;
+            search.Written(value);
+        }
     }
 }

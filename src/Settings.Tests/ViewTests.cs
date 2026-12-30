@@ -219,6 +219,11 @@ public sealed class ViewTests
         Assert.IsTrue(bench.Find(Role.TextBox, "Gateway").IsFocused);
         app.PressKey(Key.S, KeyModifiers.Control);
         Assert.IsTrue(bench.Find(Role.Button, "Keep them").IsFocused);
+
+        // It comes back to where it was.
+        app.PressKey(Key.Space);
+        bench.Settle(Network);
+        Assert.IsTrue(bench.Find(Role.TextBox, "Gateway").IsFocused);
     }
 
     [TestMethod]
@@ -304,6 +309,10 @@ public sealed class ViewTests
         Assert.IsFalse(app.Exists(Role.Dialog));
         Assert.HasCount(3, app.FindAll(Role.TextBox, "Address"));
         Assert.IsTrue(app.FindAll(Role.TextBox, "Address")[2].IsFocused);
+
+        // The search leads to a value, and not to the button that removes a card.
+        Find(bench, "network cards");
+        Assert.IsTrue(app.FindAll(Role.TextBox, "Address")[1].IsFocused);
     }
 
     [TestMethod]

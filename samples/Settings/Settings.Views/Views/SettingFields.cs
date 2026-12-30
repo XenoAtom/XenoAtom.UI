@@ -44,6 +44,12 @@ internal sealed class SettingFields
     /// <param name="setting">The setting.</param>
     public void Focus(Setting setting)
     {
+        if (setting is DictionarySetting { Entries: [var first, ..] })
+        {
+            // The first button of all would be the one that removes this entry.
+            setting = first;
+        }
+
         if (_fields.TryGetValue(setting, out var visual) && visual.Window is not null)
         {
             visual.FocusFirst();
