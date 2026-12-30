@@ -20,6 +20,7 @@ internal sealed partial class OverflowRow : Panel
     // Which of the visuals before the last one are there. The layout decides it.
     private bool[] _isShown = [];
     private bool _hasLeftOut;
+    private bool _showsMore;
 
     // Whether also one that stays the longest has no room.
     private bool _isTooNarrow;
@@ -42,6 +43,9 @@ internal sealed partial class OverflowRow : Panel
     /// first, and only goes when it has less room than its smallest size. Without this the last one goes first.
     /// </summary>
     public Func<Visual, int>? GetImportance { get; init; }
+
+    /// <summary>Gets what tells whether the last visual can stand for one that is left out. Without this it can for each one. When it can for none of them, it is not there.</summary>
+    public Func<Visual, bool>? CanStandFor { get; init; }
 
     /// <summary>Gets all visuals, also those that are left out.</summary>
     public ReadOnlySpan<Visual> Items => _more is null ? Children : Children[..^1];
@@ -73,8 +77,8 @@ internal sealed partial class OverflowRow : Panel
         }
     }
 
-    /// <summary>Gets whether some visuals are left out. A function that asks runs again when this changes.</summary>
-    public bool HasLeftOut => ShownVersion >= 0 && _hasLeftOut;
+    /// <summary>Gets whether the visual is there that stands for those that are left out. A function that asks runs again when this changes.</summary>
+    public bool ShowsMore => ShownVersion >= 0 && _showsMore;
 
     [Bindable(Kind = PropertyKind.Picture)]
     private partial int ShownVersion { get; set; }
@@ -92,7 +96,7 @@ internal sealed partial class OverflowRow : Panel
         _ = ShownVersion;
         if (ReferenceEquals(child, _more))
         {
-            return _hasLeftOut;
+            return _showsMore;
         }
 
         // One that was added since the last layout, or that has to stay from now on, gets its place with the next one.
@@ -247,7 +251,8 @@ internal sealed partial class OverflowRow : Panel
 
         // The least important ones go until the others fit beside what stands for them.
         var hasLeftOut = width > bounds.Width + RoundingTolerance;
-        var room = hasLeftOut && _more is not null ? bounds.Width - context.Measure(_more, LayoutConstraints.Unbounded).Natural.Width - spacing : bounds.Width;
+        var showsMore = hasLeftOut && CanStandForSome(items);
+        var room = showsMore ? bounds.Width - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : bounds.Width;
         while (width > room + RoundingTolerance && FindLeast(items, next) is >= 0 and var least)
         {
             next[least] = false;
@@ -255,23 +260,23 @@ internal sealed partial class OverflowRow : Panel
             width = GetWidth(context, items, next, spacing);
         }
 
-        var isTooNarrow = hasLeftOut && _more is not null && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
+        var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
         if (isTooNarrow)
         {
             next.Clear();
         }
 
-        if (hasLeftOut != _hasLeftOut || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
+        if (hasLeftOut != _hasLeftOut || showsMore != _showsMore || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
         {
             _isShown = _isShown.Length == items.Length ? _isShown : new bool[items.Length];
             next.CopyTo(_isShown);
-            (_hasLeftOut, _isTooNarrow) = (hasLeftOut, isTooNarrow);
+            (_hasLeftOut, _showsMore, _isTooNarrow) = (hasLeftOut, showsMore, isTooNarrow);
             ShownVersion = Bind.ShownVersion.Peek() + 1;
         }
 
         // One that stays the longest gets narrower, and what stands for the others keeps its room.
         double left = 0;
-        var (held, end) = (Held, hasLeftOut ? room : bounds.Width);
+        var (held, end) = (Held, room);
         for (var i = 0; i < items.Length; i++)
         {
             if (!next[i] || items[i].IsCollapsed)
@@ -294,7 +299,7 @@ internal sealed partial class OverflowRow : Panel
             return;
         }
 
-        if (hasLeftOut)
+        if (showsMore)
         {
             Place(context, _more, ref left, bounds.Width, spacing);
         }
@@ -323,9 +328,9 @@ internal sealed partial class OverflowRow : Panel
             context.Draw(held);
         }
 
-        if (_hasLeftOut && _more is not null)
+        if (_showsMore)
         {
-            context.Draw(_more);
+            context.Draw(_more!);
         }
     }
 
@@ -378,6 +383,25 @@ internal sealed partial class OverflowRow : Panel
         }
 
         return width;
+    }
+
+    /// <summary>Gets whether one of the visuals can be left out for the last one. Those that cannot go after all others, so one that can is among those that are left out.</summary>
+    private bool CanStandForSome(ReadOnlySpan<Visual> items)
+    {
+        if (_more is null || CanStandFor is not { } canStandFor)
+        {
+            return _more is not null;
+        }
+
+        foreach (var item in items)
+        {
+            if (!item.IsCollapsed && canStandFor(item))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int FindLeast(ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown)

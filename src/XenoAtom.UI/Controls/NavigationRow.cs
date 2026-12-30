@@ -18,7 +18,7 @@ public sealed class NavigationRow : ItemRow
     {
         _place = place;
         SetContent(new TextBlock(() => ShowsName ? Text : Icon is null ? StringInfo.GetNextTextElement(Text) : "") { MaxLines = 1, Trimming = TextTrimming.End });
-        AddChild(_number = new TextBlock(() => NumberText ?? "") { MaxLines = 1 });
+        AddChild(_number = new TextBlock(() => NumberText ?? "") { MaxLines = 1 }.IsVisible(() => ShowsName));
         this.Tooltip(() => ShowsName ? null : Text);
     }
 
@@ -46,7 +46,7 @@ public sealed class NavigationRow : ItemRow
     /// <summary>Gets the visual with the name. Where there is no room for it, it has the first letter of a place without an icon. A renderer gives it its place and draws it.</summary>
     public Visual Label => Content!;
 
-    /// <summary>Gets the visual with the <see cref="NumberText"/>, which is empty without one. A renderer gives it its place and draws it.</summary>
+    /// <summary>Gets the visual with the <see cref="NumberText"/>, which is empty without one, and not visible without <see cref="ShowsName"/>. A renderer gives it its place and draws it.</summary>
     public Visual NumberPart => _number;
 
     /// <inheritdoc/>

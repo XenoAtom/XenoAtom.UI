@@ -71,7 +71,7 @@ new StatusBar(
 
 At its start stands what goes on, and at its end what was measured. An item with a command runs it when somebody presses it.
 
-- **`ShowsKeys`** adds what the keys do now: the commands with `CommandImportance.High` and a gesture that can run at the place with the keyboard. They change when somebody goes to another part of the window.
+- **`ShowsKeys`** adds what the keys do now: the commands with `CommandImportance.High` and a gesture that can run at the place with the keyboard. A command whose keys mean something else there is not shown. They change when somebody goes to another part of the window.
 - **What has no room** goes: first the keys, then the items at the end, then those at the start. Of each part the last one goes first.
 - **The color of a light is never alone.** The text of the item has to say the state too.
 - Values change without an announcement, because a reader would never be silent. Use `Window.Announce` for what a person must hear.
