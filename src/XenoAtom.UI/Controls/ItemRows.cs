@@ -174,6 +174,9 @@ internal sealed partial class ItemRows : Visual
         Invalidate();
     }
 
+    /// <summary>Forgets where the list wants to go.</summary>
+    public void Stay() => _way = null;
+
     /// <summary>Finds the rows again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
 
