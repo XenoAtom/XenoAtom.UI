@@ -38,8 +38,11 @@ internal static class Secrets
         }
     }
 
-    private static bool IsSecret(Visual visual)
+    /// <summary>Gets whether a visual is one itself.</summary>
+    public static bool IsSecret(Visual visual)
     {
+        // The change log asks while the layout runs, and the layout does not depend on the answer.
+        using var untracked = Run.Untracked();
         var semantics = default(Semantics);
         try
         {
