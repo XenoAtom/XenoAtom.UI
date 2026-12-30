@@ -101,6 +101,26 @@ public class SettingsPage : Component
     /// <exception cref="ArgumentException">The group has no such setting.</exception>
     protected Visual Edit(string path) => _fields.Create(Group.Find(path) ?? throw new ArgumentException($"The group {Group.Name} has no setting {path}.", nameof(path)));
 
+    /// <summary>Reads a text or a choice. In a function of a control it follows each change.</summary>
+    /// <param name="path">The path of the setting.</param>
+    /// <returns>The value that counts now: what somebody has written when it is right, and otherwise what is saved. Something else than a text is <see langword="null"/>.</returns>
+    /// <exception cref="ArgumentException">The group has no such setting, or it has several values.</exception>
+    protected string? ReadText(string path) => SettingJson.ReadText(ReadJson(path));
+
+    /// <summary>Reads a number. In a function of a control it follows each change.</summary>
+    /// <param name="path">The path of the setting.</param>
+    /// <returns>The value that counts now, as for <see cref="ReadText"/>. Something else than a number is <see langword="null"/>.</returns>
+    /// <exception cref="ArgumentException">The group has no such setting, or it has several values.</exception>
+    protected decimal? ReadNumber(string path) => SettingJson.ReadNumber(ReadJson(path));
+
+    /// <summary>Reads on or off. In a function of a control it follows each change.</summary>
+    /// <param name="path">The path of the setting.</param>
+    /// <returns>The value that counts now, as for <see cref="ReadText"/>. Something else is <see langword="null"/>.</returns>
+    /// <exception cref="ArgumentException">The group has no such setting, or it has several values.</exception>
+    protected bool? ReadBoolean(string path) => SettingJson.ReadBoolean(ReadJson(path));
+
+    private string ReadJson(string path) => Group.Find(path) is ValueSetting setting ? setting.Current : throw new ArgumentException($"The group {Group.Name} has no setting {path} with one value.", nameof(path));
+
     /// <summary>Creates what stands below the title. It is called once, when the values are there.</summary>
     /// <returns>The content.</returns>
     protected virtual Visual BuildContent()

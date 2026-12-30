@@ -9,6 +9,9 @@ public sealed partial class ValueSetting : Setting
 {
     private readonly Computed<(string? Error, string? Value)> _check;
 
+    // A control reads its value for each picture, and JSON is not read again for that.
+    private readonly Computed<string?> _text;
+
     // What the source has refused, and what is on its way to it.
     private string? _refused;
     private string? _sent;
@@ -18,6 +21,7 @@ public sealed partial class ValueSetting : Setting
     {
         Saved = saved;
         _check = new Computed<(string?, string?)>(() => (SettingRules.Check(Node, Value, Words, out var value), value));
+        _text = new Computed<string?>(() => SettingJson.ReadText(Value));
     }
 
     /// <summary>Gets the value of the source, in JSON.</summary>
@@ -29,6 +33,12 @@ public sealed partial class ValueSetting : Setting
 
     /// <summary>Gets the value in its usual spelling, or <see langword="null"/> when it is wrong.</summary>
     public string? Normalized => Draft is null ? Saved : _check.Value.Value;
+
+    /// <summary>Gets the value that counts now, in JSON: the one that is shown when it is right, and otherwise the one of the source.</summary>
+    public string Current => Normalized ?? Saved;
+
+    /// <summary>Gets the text that is shown, or <see langword="null"/> when the value is no text.</summary>
+    public string? Text => _text.Value;
 
     /// <summary>Gets or sets what a control says about a text that stands for no value, such as letters in a field for a number.</summary>
     internal Func<string?>? ControlError { get; set; }

@@ -34,12 +34,12 @@ public sealed class GalleryPage(GroupEditor group) : SettingsPage(group)
     /// <summary>A small part of an app in the look that is chosen. It is no control: nobody can use it, and a screen reader has the fields below.</summary>
     private Plate CreatePreview()
     {
-        var name = GetText("theme");
+        var name = ReadText("theme");
         var look = new SettingsLook
         {
-            Density = Enum.TryParse<Density>(GetText("density"), out var density) ? density : Density.Regular,
-            TextScale = (double)(SettingJson.ReadNumber(((ValueSetting)Group.Find("textSize")!).Normalized) ?? 100) / 100,
-            Accent = GetAccent(GetText("accent")),
+            Density = Enum.TryParse<Density>(ReadText("density"), out var density) ? density : Density.Regular,
+            TextScale = (double)(ReadNumber("textSize") ?? 100) / 100,
+            Accent = GetAccent(ReadText("accent")),
         };
         var theme = look.Adjust(name == "System" ? Application.Current.Theme : SettingsLook.GetTheme(name));
         return new Plate(new WrapStack(
@@ -51,9 +51,7 @@ public sealed class GalleryPage(GroupEditor group) : SettingsPage(group)
             IsQuiet = true,
             IsHitTestVisible = false,
             VerticalAlignment = VerticalAlignment.Top,
-        }.IsEnabled(true).FlowDirection(SettingJson.ReadBoolean(((ValueSetting)Group.Find("isRightToLeft")!).Value) == true ? FlowDirection.RightToLeft : FlowDirection.LeftToRight)
-            .Use(theme).Use(GetText("skin") == "Draft" ? s_draft : Skin.Default);
+        }.IsEnabled(true).FlowDirection(ReadBoolean("isRightToLeft") == true ? FlowDirection.RightToLeft : FlowDirection.LeftToRight)
+            .Use(theme).Use(ReadText("skin") == "Draft" ? s_draft : Skin.Default);
     }
-
-    private string? GetText(string path) => SettingJson.ReadText(((ValueSetting)Group.Find(path)!).Value);
 }

@@ -158,10 +158,22 @@ internal sealed class SettingFields
         string GetText(string? name)
         {
             var words = GetWords(setting);
-            return name is null ? words.NotSet : node.Shape == SettingShape.Boolean ? name == bool.TrueString ? words.On : words.Off : words.GetChoice(setting, node.Choices.First(choice => choice.Name == name));
+            return name is null ? words.NotSet : node.Shape == SettingShape.Boolean ? name == bool.TrueString ? words.On : words.Off : words.GetChoice(setting, GetChoice(name));
         }
 
-        string? GetChoiceHelp(string? name) => GetWords(setting).GetChoiceHelp(setting, node.Choices.First(choice => choice.Name == name));
+        string? GetChoiceHelp(string? name) => GetWords(setting).GetChoiceHelp(setting, GetChoice(name));
+
+        // A Select asks for its text with each picture, so this makes no function.
+        SettingChoice GetChoice(string? name)
+        {
+            for (var i = 0; ; i++)
+            {
+                if (node.Choices[i].Name == name)
+                {
+                    return node.Choices[i];
+                }
+            }
+        }
     }
 
     private static Visual CreateNumber(ValueSetting setting)
