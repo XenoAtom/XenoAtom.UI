@@ -334,6 +334,9 @@ internal sealed partial class ItemRows : Visual
         }
     }
 
+    /// <summary>Gets whether several items stand in a line. Then another width gives other lines, and tiles of another size.</summary>
+    internal override bool IsMeasuredForRoom => HasSides;
+
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
