@@ -51,9 +51,6 @@ internal sealed partial class ItemRows : Visual
     // The heights for the width of the last layout, and for another one that was asked for: a scroll viewer asks for the size with and without a bar.
     private WidthHeights _heights = new();
     private WidthHeights _others = new();
-
-    // Those of the last measure, which can be for a width that the list does not get.
-    private (WidthHeights Heights, double Width) _measured;
     private double _scale = 1;
     private ThemeSizes? _sizes;
     private int _fixedHeight;
@@ -140,8 +137,6 @@ internal sealed partial class ItemRows : Visual
     public (double Top, double Height) GetPlace(int index)
         => (Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
 
-    /// <summary>Gets where an item begins when the rows get the width for which they were measured last.</summary>
-    public double GetMeasuredTop(int index) => Top + ((_measured.Heights is { } heights && heights.Width == _measured.Width ? heights : _heights).Items.GetTop(index) / _scale);
 
     /// <summary>Gets whether the height of an item is not only expected.</summary>
     public bool IsKnown(int index) => _heights.Items.IsKnown(index);
@@ -267,12 +262,11 @@ internal sealed partial class ItemRows : Visual
             heights.Items.Improve();
         }
 
-        _measured = (heights, width);
-
         // The answer is right for this width only, because the rows that nobody has measured are as high as those of this width in the middle. So it says that it needs all of it.
         Viewer.NeededWidth = Math.Max(Viewer.Bind.NeededWidth.Peek(), heights.Widest + padding.Size.Width);
         var natural = new SizeF64(double.IsPositiveInfinity(width) ? heights.Widest : width, heights.Items.Total / _scale);
-        var hints = new SizeHints { Natural = natural, ShrinkX = 1 }.Inflate(padding);
+        var first = heights.Items.GetTop(Math.Min(Count, ItemsView.NaturalRows)) / _scale;
+        var hints = new SizeHints { Natural = natural, Min = new SizeF64(0, first), ShrinkX = 1 }.Inflate(padding);
         Viewer.KnownHeight = hints.Natural.Height;
         return hints;
     }
@@ -297,6 +291,12 @@ internal sealed partial class ItemRows : Visual
             foreach (var row in _rows)
             {
                 SetHeight(_heights, row, context.Measure(row, GetConstraints(width)));
+            }
+
+            if (_fixedHeight == 0)
+            {
+                // The heights for a width that the list had forgotten begin with the estimate of the other one.
+                _heights.Items.Improve();
             }
 
             if (Math.Abs((_heights.Items.Total / _scale) + padding.Size.Height - context.Bounds.Height) * _scale >= .5)
