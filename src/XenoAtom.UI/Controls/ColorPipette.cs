@@ -12,6 +12,9 @@ internal sealed class ColorPipette(ColorPanel panel)
     // The color that is on its way. Of several only the last one counts.
     private Request? _request;
 
+    // The question whether there is one. The system can answer late, or never, and a control that is gone does not wait for it.
+    private Question? _question;
+
     /// <summary>Asks the system for the first time, so that the answer is there when a panel opens. Then no button comes later than the rest.</summary>
     public static async void Prepare(Application? application)
     {
@@ -22,7 +25,18 @@ internal sealed class ColorPipette(ColorPanel panel)
     }
 
     /// <summary>Shows the button where the system has a pipette.</summary>
-    public async void Look() => panel.HasPipette = panel.Window?.Application?.ColorSampler is { } sampler && await sampler.CanPickAsync();
+    public void Look()
+    {
+        if (panel.Window?.Application?.ColorSampler is { } sampler)
+        {
+            _question = new Question { Pipette = this };
+            Ask(sampler, _question);
+        }
+        else
+        {
+            Show(canPick: false);
+        }
+    }
 
     /// <summary>Shows the pipette.</summary>
     public void Pick()
@@ -35,14 +49,29 @@ internal sealed class ColorPipette(ColorPanel panel)
         }
     }
 
-    /// <summary>Forgets a color that has not come yet, because its control goes.</summary>
-    public void Drop()
+    /// <summary>Forgets what has not come yet, because the control goes.</summary>
+    public void Leave()
+    {
+        _question?.Pipette = null;
+        _question = null;
+        Drop();
+    }
+
+    private void Drop()
     {
         if (_request is { } request)
         {
             _request = null;
             request.Drop();
         }
+    }
+
+    private void Show(bool canPick) => panel.HasPipette = canPick;
+
+    private static async void Ask(IPlatformColorSampler sampler, Question question)
+    {
+        var canPick = await sampler.CanPickAsync();
+        question.Pipette?.Show(canPick);
     }
 
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application. It knows only the request, so a control that is gone does not stay in
@@ -69,6 +98,12 @@ internal sealed class ColorPipette(ColorPanel panel)
         {
             panel.Take(value);
         }
+    }
+
+    private sealed class Question
+    {
+        /// <summary>Gets or sets who asks, or <see langword="null"/> when nobody wants the answer any more.</summary>
+        public ColorPipette? Pipette { get; set; }
     }
 
     private sealed class Request(ColorPipette pipette, Application application)

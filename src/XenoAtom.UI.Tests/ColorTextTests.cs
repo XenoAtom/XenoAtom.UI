@@ -117,7 +117,7 @@ public sealed class ColorTextTests
         {
             var point = ColorPoint.Of(Color.FromSrgb((byte)light, (byte)light, (byte)light), model, new ColorHues(204, 242));
             Assert.AreEqual((0d, hue), (point.Second, point.Hue), $"{light}");
-            Assert.AreEqual(new ColorHues(204, 242), ColorPoint.Of(point.Color, ColorModel.Rgb, default).GetHues(new ColorHues(204, 242)), $"{light}");
+            Assert.AreEqual(new ColorHues(204, 242), ColorPoint.Of(point.Color, ColorModel.Rgb, default).GetHues(new ColorHues(204, 242), wasGray: false), $"{light}");
         }
     }
 

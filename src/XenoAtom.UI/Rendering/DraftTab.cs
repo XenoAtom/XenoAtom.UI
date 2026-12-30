@@ -19,7 +19,7 @@ public class DraftTab : TimbreTab
         var bounds = context.Bounds;
         if (control.IsSelected)
         {
-            context.Fill(bounds, ThemeColor.Chassis);
+            context.Fill(bounds, control.Tint is null ? ThemeColor.Chassis : GetGround(control, context));
             using (context.Clipping(bounds))
             {
                 context.Outline(new RectF64(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom + 2), 0, 1, ThemeColor.Line);

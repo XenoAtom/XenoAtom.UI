@@ -56,11 +56,11 @@ new ListView<Task, int>(tasks, …)
     .DropOnItems((e, task, files) => e.Effect = task.IsOpen ? e.Effect : DropEffect.None, (DropEvent e, Task task, FileList files) => task.Attach(files));
 ```
 
-A [`DataGrid`](grids.md) has the same methods.
+A [`DataGrid`](grids.md) and a [`TileView`](lists.md#tiles) have the same methods.
 
 - **What is dragged** is the row that was pressed, or all selected rows when it is one of them. So a press on one of several selected rows selects it alone only when the button goes up. The function gets the items in the order of the list.
-- **`CanMoveItems`** moves them in the `BindableList` of the app, and `Ended` hears `None`, because nobody else has taken them. With the keyboard it is Alt and an arrow: it moves the current row, or all selected ones when it is one of them. Rows that are apart come together.
-- **On a row or between two:** with both, the upper and the lower quarter of a row are for the place between two. What no row takes goes to the `Drop` of the list.
+- **`CanMoveItems`** moves them in the `BindableList` of the app, and `Ended` hears `None`, because nobody else has taken them. With the keyboard it is Alt and an arrow, for tiles the one to the left or the right: it moves the current row, or all selected ones when it is one of them. Rows that are apart come together.
+- **On a row or between two:** with both, the upper and the lower quarter of a row are for the place between two. Of a tile it is the first and the last quarter of its width, and the room between two tiles. What no row takes goes to the `Drop` of the list.
 - **A list that filters, sorts or groups** has no place between two rows that says something, so there nothing moves and nothing drops between them. The same goes for items that are loaded later. While a selected item is not loaded, no drag begins.
 
 ## Keys
@@ -78,7 +78,7 @@ The other mouse button cancels too.
 
 A drag needs a pointer, so the same sources and targets take Cut, Copy and Paste: Ctrl+X, Ctrl+C and Ctrl+V (Command on macOS), and also Shift+Delete, Ctrl+Insert and Shift+Insert on Windows and Linux. A key goes to the focused visual and to those around it, after all keys of their own and all commands of the app: a field in a list keeps its own paste.
 
-- **Cut and Copy** take what `Drag` gives, and for the rows of a list the current row, or all selected ones when it is one of them. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
+- **Cut and Copy** take what `Drag` gives, and for a list its selected rows, or the current row when none is selected. While a filter hides all that is selected, they do nothing. The clipboard of the system gets its text and its files for other apps. Rows without a text give the text of each row, one on each line. Cut needs `DropEffect.Move` in `Allowed`.
 - **Paste** asks the targets as a drop does, with `Move` for what was cut and `Copy` for a copy, and with nothing else: a copy never moves anything, and a copy of what may only move goes only to other apps. Between rows it goes after the current row, or at the end. From another app it is files, or a text, and files that were cut there move.
 - **`Ended`** hears of the paste of what was cut, once. A copy can be pasted again and again, and `Ended` hears nothing of it. What was cut and is not pasted ends with `None` when something else comes into the clipboard.
 - **The app keeps its data:** what was cut or copied stays in the app, and the clipboard has a mark of it. A paste after another app has put something there takes what that app has put.

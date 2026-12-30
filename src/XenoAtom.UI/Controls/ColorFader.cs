@@ -50,6 +50,10 @@ public sealed class ColorFader : Slider
     /// <inheritdoc/>
     private protected override bool CanChange => _panel.CanChange;
 
+    /// <inheritdoc/>
+    /// <remarks>An app that corrects the color can leave the fader where it was.</remarks>
+    private protected override bool HasChanged => _panel.HasMoved;
+
     private int Part => IsStrip ? _panel.AreaModel == ColorModel.Oklch ? 2 : 0 : _part;
 
     /// <summary>For a renderer: gets the color to which a value leads, with the other parts as they are now.</summary>
@@ -135,6 +139,10 @@ public sealed class ColorFader : Slider
         var strings = UIStrings.Of(this);
         semantics.Name = IsStrip ? strings.HueStrip : GetName(Kind, strings);
     }
+
+    /// <inheritdoc/>
+    /// <remarks>The value of a fader says less than the color.</remarks>
+    private protected override void TakeBack() => _panel.TakeBack();
 
     private string GetText(double value) => Kind switch
     {

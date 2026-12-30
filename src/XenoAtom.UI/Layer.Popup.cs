@@ -252,7 +252,7 @@ internal sealed partial class Layer
             var place = placement.Find(size, room, owner, margin, smallest: default);
             var isWhole = placement.Side == PopupSide.Over
                 ? place == (placement with { Changes = PopupChanges.None }).Find(size, room)
-                : place.Width >= size.Width - .01 && place.Height >= size.Height - .01;
+                : place.Width >= size.Width - .01 && place.Height >= size.Height - .01 && PopupPlacement.HasSpaces(place, room, owner, margin);
             if (isWhole && room.Contains(place) && !IsCoveredByWindow(place))
             {
                 return false;

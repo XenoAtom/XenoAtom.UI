@@ -14,6 +14,10 @@ public class TimbreTab : ControlRenderer<Tab>
     private const double CloseSide = 6;
     private const double Gap = 5;
 
+    // Of the line of an open tab with a color, and from the sides of the tab to it.
+    private const double TintLine = 2;
+    private const double TintSide = 12;
+
     // A longer name ends with "…".
     private const double Longest = 240;
 
@@ -83,7 +87,11 @@ public class TimbreTab : ControlRenderer<Tab>
             // Its lower edge is cut off, so it goes over into the plate. Its shades and lights beside and above it are seen.
             using (context.Clipping(new RectF64(bounds.Left - radius, bounds.Top - radius, bounds.Right + radius, bounds.Bottom)))
             {
-                context.Surface(new RectF64(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom + (2 * radius)), radius, ThemeColor.Plate, Relief.Plate);
+                context.Surface(new RectF64(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom + (2 * radius)), radius, GetGround(control, context), Relief.Plate);
+                if (control.Tint is { } tint && bounds.Width > 2 * TintSide)
+                {
+                    context.Fill(new RectF64(bounds.Left + TintSide, bounds.Top, bounds.Right - TintSide, bounds.Top + TintLine), TintLine / 2, tint);
+                }
             }
         }
         else if (control is { IsHovered: true, IsEffectivelyEnabled: true })
@@ -143,6 +151,16 @@ public class TimbreTab : ControlRenderer<Tab>
     {
         ArgumentNullException.ThrowIfNull(control);
         context.Outline(context.Bounds.Deflate(3), context.Theme.Sizes.ControlRadius, 2, ThemeColor.Accent);
+    }
+
+    /// <summary>Gets the color of the body of the open tab.</summary>
+    /// <param name="control">The tab.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <returns>The color, on which each ink of the theme can be read.</returns>
+    protected static ThemeColor GetGround(Tab control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control.Tint is { } tint ? context.Theme.GetTint(tint) : ThemeColor.Plate;
     }
 
     private static double GetTextWidth(Tab control, MeasureContext context, TextKind kind)

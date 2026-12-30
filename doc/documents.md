@@ -1,0 +1,68 @@
+# Large texts
+
+`TextDocument` is a text of any size, with undo, for an editor. An edit takes some microseconds in a file of 100 MB, and undo takes as long for one letter as for the whole text. For the text of one field, a `TextBox` needs none of this: see [Text](text.md).
+
+```csharp
+var document = new TextDocument("one\ntwo\n");
+document.Replace(4, 3, "three");
+document.Undo();
+
+// All of it is one step of undo.
+using (document.BeginStep())
+{
+    document.Insert(0, "// ");
+    document.Insert(document.Length, "\n");
+}
+```
+
+The document belongs to the UI thread as soon as something there has read it. A function that reads it runs again after a change, as with a `State<T>`: `new TextBlock(() => $"{document.LineCount} lines")`.
+
+## Files
+
+```csharp
+var document = TextDocument.Open(file);   // a FileGrant, from a dialog for example
+await document.Loading;                   // not needed to show it
+
+if (!await document.SaveAsync(file))
+{
+    // Somebody else has changed the file. Nothing was written. Ask, and then:
+    await document.SaveAsync(file, replacesChanges: true);
+}
+```
+
+- **`Open` returns at once.** The text comes in parts from another thread. It can be read and shown meanwhile, and be changed when `IsLoading` is `false`. When the file cannot be read to its end, `LoadError` says why, and the document stays as it is: to save it would destroy the rest.
+- **A file that nobody has changed stays the same, byte for byte.** `Format` has the encoding (UTF-8, UTF-16 or Latin-1), the byte order mark, and the line break for new lines. Mixed line breaks stay, and so do bytes that are no UTF-8.
+- **A binary file is refused** with an `InvalidDataException`.
+- **`SaveAsync` never leaves half a file.** It writes a new file beside the old one, which then takes its place. The file keeps its rights, and a link stays a link. What is changed while it writes makes `IsModified` true again.
+- **Changes by others:** ask `HasFileChangedAsync` when a window becomes active, and call `ReloadAsync` or not.
+- `IsModified` compares with the text that was saved, so undo can make it `false` again.
+
+`TextContent.ReadAsync` and `WriteAsync` do the same with a stream, on any thread and without an app.
+
+## Work on another thread
+
+`CurrentSnapshot` is the text as it is now, for ever. It is made at once, and any thread can read it.
+
+```csharp
+var snapshot = document.CurrentSnapshot;
+var count = await Task.Run(() =>
+{
+    var count = 0;
+    using var lines = snapshot.ReadLines(0);
+    while (lines.MoveNext())
+    {
+        count += lines.Text.Contains("TODO", StringComparison.Ordinal) ? 1 : 0;
+    }
+
+    return count;
+});
+
+// What has changed meanwhile, to move a result to its new place.
+if (document.TryGetChanges(snapshot.Version, out var changes)) { … }
+```
+
+A `TextChange` has the characters and the lines that were replaced, and `Move` gives the new place of an old one. The document remembers some thousand changes. When it does not know them any more, `TryGetChanges` returns `false`, and the work begins again.
+
+## Limits
+
+A text has up to 2,147,483,647 characters. All of it is in memory: one byte for a character in the parts that are Latin-1, otherwise two.

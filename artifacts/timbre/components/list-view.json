@@ -3,7 +3,7 @@
   "id": "list-view",
   "name": "ListView",
   "category": "Data",
-  "description": "Rows of one kind, with one or two lines. It is the list below all others: Select, TreeView, DataGrid and the palette use the same rows, the same keys and the same way to type for a name. The header of a group stays at the top until the next one pushes it away. A row whose item is on its way has a quiet bar in the place of its text, and one that could not be loaded the sign of a warning. Rows glide to a new place only when the app asks for it.",
+  "description": "Rows of one kind, with one or two lines. It is the list below all others: Select, TreeView, DataGrid and the palette use the same rows, the same keys and the same way to type for a name. The header of a group stays at the top until the next one pushes it away. A row whose item is on its way has a quiet bar in the place of its text, and one that could not be loaded the sign of a warning. Rows glide to a new place only when the app asks for it. TileView shows the same items beside each other: a chosen tile has the soft accent and a line of 2 units around it, and on a wall of pictures a line of 3 with one of 2 in the color of the ground inside, so that it is seen on each picture.",
   "states": [
     "rest",
     "hover",

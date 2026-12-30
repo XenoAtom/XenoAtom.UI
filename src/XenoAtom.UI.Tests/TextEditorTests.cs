@@ -286,7 +286,7 @@ public sealed class TextEditorTests
     {
         private readonly TestApplication _app = new(() => new Window("Test"));
 
-        public TextEditor Create(string text, bool isMultiline = false) => Create(new TextDocument(text), isMultiline);
+        public TextEditor Create(string text, bool isMultiline = false) => Create(new FieldDocument(text), isMultiline);
 
         public TextEditor Create(EditorText text, bool isMultiline = false) => new(text)
         {

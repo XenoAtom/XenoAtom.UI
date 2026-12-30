@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -114,6 +115,15 @@ internal sealed class TabBody(TabView view) : Structure
         if (takesFocus && tab is not null && !tab.Page.TakeFocus())
         {
             view.FocusTab(tab);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        if (view.HasContentApart)
+        {
+            view.OnKeyDown(ref e);
         }
     }
 

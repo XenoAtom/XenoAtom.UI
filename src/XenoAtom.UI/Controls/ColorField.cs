@@ -97,6 +97,6 @@ internal sealed class ColorField : ValueField<ColorPoint>
         public override ColorPoint GetValue(object owner) => ((ColorPanel)owner).Point;
 
         /// <inheritdoc/>
-        public override void SetValue(object owner, ColorPoint value) => ((ColorPanel)owner).Set(value, isWritten: true);
+        public override void SetValue(object owner, ColorPoint value) => ((ColorPanel)owner).Set(value);
     }
 }

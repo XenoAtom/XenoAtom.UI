@@ -61,6 +61,13 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     [RoutedEvent]
     public partial event EventHandler<ChosenEventArgs<T>>? Activated;
 
+    /// <summary>
+    /// Called when somebody wants to open an item beside what is open, such as in a new tab: with the middle button, or with Ctrl (Command on macOS) and Enter. Where not several items can be selected,
+    /// also with Ctrl and a click. The selection stays as it is.
+    /// </summary>
+    [RoutedEvent]
+    public partial event EventHandler<ChosenEventArgs<T>>? ActivatedApart;
+
     /// <summary>Gets or sets which items are selected. The app can read and change it, and share it.</summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     [Bindable]
@@ -118,6 +125,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
+
+    /// <inheritdoc/>
+    private protected sealed override bool HasActivationApart => HasListener(ActivatedApartEvent);
 
     /// <summary>Gets the current item as the list has seen it last. The items can have changed since.</summary>
     [Bindable]
@@ -236,6 +246,37 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         return hasMissing && (selection.HasAll || rows.Count < selection.Keys.Count) ? null : rows;
     }
 
+    /// <summary>Gets an item that is here.</summary>
+    private protected bool TryGetItem(int index, [MaybeNullWhen(false)] out T item)
+    {
+        var isHere = (uint)index < (uint)_items.Count && GetKind(index) == RowKind.Item;
+        item = isHere ? _items[index] : default;
+        return isHere;
+    }
+
+    /// <summary>Gets the rows that a key such as Copy is about: all that are selected, and without one the current row.</summary>
+    /// <returns>The rows in their order, or <see langword="null"/> when there is none, when a filter hides all that are selected, or when the item of one of them is not here.</returns>
+    internal List<int>? GetRowsForKeys()
+    {
+        using var untracked = Run.Untracked();
+        var current = CurrentIndex;
+        if (SelectionMode != SelectionMode.None && !Selection.IsEmpty && !(GetKeyAt(current).IsHere && IsItemSelected(current)))
+        {
+            // The user can take the current row out of the selection. Then nobody means it, also when a filter hides all that is selected.
+            for (var i = 0; i < _items.Count; i++)
+            {
+                if (GetKind(i) == RowKind.Item && IsItemSelected(i))
+                {
+                    return GetDraggedRows(i);
+                }
+            }
+
+            return null;
+        }
+
+        return GetKeyAt(current).IsHere ? GetDraggedRows(current) : null;
+    }
+
     internal T GetItem(int index) => _items[index];
 
     internal TKey GetKey(int index) => GetKey(_items[index]);
@@ -250,6 +291,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             return;
         }
 
+        // The list has got the focus before, and wanted to show its first row then.
+        Rows.Stay();
         if (list._isUsed && !Bind.Selection.IsBound && !ReferenceEquals(Bind.Selection.Peek(), list.Bind.Selection.Peek()))
         {
             _isUsed = true;
@@ -738,6 +781,15 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <inheritdoc/>
     private protected sealed override void Activate(RoutedEventArgs activation) => Raise(ActivatedEvent, (ChosenEventArgs<T>)activation);
+
+    /// <inheritdoc/>
+    private protected sealed override void ActivateApart(int index)
+    {
+        if (_items.IsLoaded(index))
+        {
+            Raise(ActivatedApartEvent, new ChosenEventArgs<T>(_items[index]));
+        }
+    }
 
     /// <inheritdoc/>
     private protected sealed override void OnCurrentChanged()

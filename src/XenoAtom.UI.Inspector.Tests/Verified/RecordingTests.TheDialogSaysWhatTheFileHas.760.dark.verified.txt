@@ -27,7 +27,7 @@
       TreeItem "VStack", 1 of 1, level 2 (Expanded)
       TreeItem "TextBlock Your basket", 1 of 6, level 3
       TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
-      TreeItem "TextBlock #price 36 €", 3 of 6, level 3
+      TreeItem "TextBlock #price 39 €", 3 of 6, level 3
       TreeItem "PasswordBox #code Code", 4 of 6, level 3
       TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
       TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)

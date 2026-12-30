@@ -23,15 +23,16 @@ internal static class PipetteChecks
         }
 
         // Nobody has this name yet, as on a desktop whose portal cannot look at the screen.
-        CheckRun.IsTrue(!await new PortalColorSampler(Name).CanPickAsync());
-        await Fails(new PortalColorSampler(Name));
+        using var closing = new CancellationTokenSource();
+        CheckRun.IsTrue(!await new PortalColorSampler(closing.Token, Name).CanPickAsync());
+        await Fails(new PortalColorSampler(closing.Token, Name).PickAsync().AsTask());
 
         var script = DragChecks.FindScript("portal.py");
         using var portal = Process.Start(new ProcessStartInfo("python3", [script, Name]) { RedirectStandardOutput = true })!;
         try
         {
             CheckRun.AreEqual("ready", await portal.StandardOutput.ReadLineAsync().WaitAsync(s_patience));
-            var pipette = new PortalColorSampler(Name);
+            var pipette = new PortalColorSampler(closing.Token, Name);
             CheckRun.IsTrue(await pipette.CanPickAsync().AsTask().WaitAsync(s_patience));
             CheckRun.AreEqual<Color?>(Color.FromSrgb(75, 182, 255), await pipette.PickAsync().AsTask().WaitAsync(s_patience));
             CheckRun.AreEqual(null, await pipette.PickAsync().AsTask().WaitAsync(s_patience));
@@ -42,7 +43,36 @@ internal static class PipetteChecks
             CheckRun.IsTrue(!picked.IsCompleted);
             end.Cancel();
             CheckRun.AreEqual("closed", await portal.StandardOutput.ReadLineAsync().WaitAsync(s_patience));
-            CheckRun.IsTrue(picked.IsCanceled);
+            await IsCanceled(picked);
+
+            // The portal ends before the person has chosen, as when the desktop is updated.
+            picked = pipette.PickAsync().AsTask();
+            await Task.Delay(500);
+            CheckRun.IsTrue(!picked.IsCompleted);
+            using (var next = Process.Start(new ProcessStartInfo("python3", [script, Name + "2"]) { RedirectStandardOutput = true })!)
+            {
+                try
+                {
+                    // Another one that waits does not hear of it, and ends together with the application.
+                    CheckRun.AreEqual("ready", await next.StandardOutput.ReadLineAsync().WaitAsync(s_patience));
+                    var other = new PortalColorSampler(closing.Token, Name + "2");
+                    CheckRun.AreEqual<Color?>(Color.FromSrgb(75, 182, 255), await other.PickAsync().AsTask().WaitAsync(s_patience));
+                    CheckRun.AreEqual(null, await other.PickAsync().AsTask().WaitAsync(s_patience));
+                    var waiting = other.PickAsync().AsTask();
+                    await Task.Delay(500);
+                    portal.Kill();
+                    await Fails(picked);
+                    CheckRun.IsTrue(!waiting.IsCompleted);
+                    closing.Cancel();
+                    CheckRun.AreEqual("closed", await next.StandardOutput.ReadLineAsync().WaitAsync(s_patience));
+                    await IsCanceled(waiting);
+                }
+                finally
+                {
+                    next.Kill();
+                    await next.WaitForExitAsync();
+                }
+            }
         }
         finally
         {
@@ -50,18 +80,32 @@ internal static class PipetteChecks
             await portal.WaitForExitAsync();
         }
 
-        static async Task Fails(PortalColorSampler pipette)
+        static async Task IsCanceled(Task<Color?> picked)
         {
             try
             {
-                await pipette.PickAsync().AsTask().WaitAsync(s_patience);
+                await picked.WaitAsync(s_patience);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            throw new InvalidOperationException("Nobody waits any more, and still there is an answer.");
+        }
+
+        static async Task Fails(Task<Color?> picked)
+        {
+            try
+            {
+                await picked.WaitAsync(s_patience);
             }
             catch (IOException)
             {
                 return;
             }
 
-            throw new InvalidOperationException("There is no portal, and still a pipette.");
+            throw new InvalidOperationException("There is no portal, and still an answer.");
         }
     }
 }

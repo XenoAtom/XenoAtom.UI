@@ -78,8 +78,18 @@ public abstract partial class ValueField<T>
 
         TakeStepsBack();
         value = ValueProperty.Peek();
-        ReplaceText(Write(value) ?? "");
-        KeepExact(value);
+        Span<char> memory = stackalloc char[ShortLength];
+        if (WriteShort(value, memory) is >= 0 and var length)
+        {
+            ReplaceText(memory[..length]);
+            AddExact(value);
+        }
+        else
+        {
+            ReplaceText(Write(value) ?? "");
+            KeepExact(value);
+        }
+
         _stepsVersion = Document.Version;
     }
 
