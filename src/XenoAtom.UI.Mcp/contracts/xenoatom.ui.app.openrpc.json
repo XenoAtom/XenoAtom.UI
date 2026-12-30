@@ -1423,6 +1423,13 @@
               }
             ],
             "default": null
+          },
+          "windowCount": {
+            "description": "The number of windows that are open.",
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "default": 0
           }
         },
         "required": [
@@ -1433,7 +1440,8 @@
           "pointerTarget",
           "window",
           "windowState",
-          "locator"
+          "locator",
+          "windowCount"
         ]
       },
       "PropertyInfo": {

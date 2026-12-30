@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Mcp.Server;
@@ -21,13 +22,19 @@ internal static class TestWriter
         Key.Enter, Key.Tab, Key.Escape, Key.Backspace, Key.Delete, Key.Left, Key.Right, Key.Up, Key.Down, Key.Home, Key.End, Key.PageUp, Key.PageDown,
     ];
 
-    public static string Write(string name, string? window, string? program, IEnumerable<TestStep> steps, IEnumerable<string> expectations)
+    // A method with such a name would hide the type.
+    private static readonly string[] s_typesInTests =
+    [
+        nameof(Role), nameof(Key), nameof(KeyModifiers), nameof(SemanticToggle), nameof(StringComparison), nameof(PointF64), nameof(SizeF64), "RemoteApplication", "TestApplication",
+    ];
+
+    public static string Write(string name, string? window, string? program, IReadOnlyList<string>? arguments, IEnumerable<TestStep> steps, IEnumerable<string> expectations)
     {
         var text = new StringBuilder();
         text.Append("using System;\nusing XenoAtom.Drawing;\nusing XenoAtom.UI;\nusing XenoAtom.UI.Accessibility;\nusing XenoAtom.UI.Input;\nusing XenoAtom.UI.Testing;\n\n");
         text.Append("public class ").Append(name).Append("Tests\n{\n    // Put the attribute of your test framework here, such as [TestMethod] or [Fact].\n");
         text.Append("    public void ").Append(name).Append("()\n    {\n        using var app = ");
-        text.Append(window is null ? $"RemoteApplication.Start({Quote(program!)});" : $"new TestApplication(() => {window});").Append('\n');
+        text.Append(window is null ? $"RemoteApplication.Start({Quote(program!)}{(arguments is { Count: > 0 } ? $", [{string.Join(", ", arguments.Select(Quote))}]" : "")});" : $"new TestApplication(() => {window});").Append('\n');
         foreach (var step in steps)
         {
             Append((window is null ? null : step.LocalCode) ?? step.Code);
@@ -65,7 +72,7 @@ internal static class TestWriter
             return null;
         }
 
-        var hasRole = Enum.TryParse<Role>(locator.Role, out var role) && role != Role.None;
+        var hasRole = EnumNames.TryParse<Role>(locator.Role, out var role) && role != Role.None;
         var arguments = $"Role.{role}{(locator.Name is null ? "" : $", {Quote(locator.Name)}")}";
         return hasRole && locator.Count == 1 ? $"app.Find({arguments})"
             : locator.Id is not null ? $"app.Find({Quote(locator.Id)})"
@@ -73,8 +80,16 @@ internal static class TestWriter
             : null;
     }
 
-    public static TestStep WriteAction(NodeLocator? locator, SemanticActions action, string? value, bool isSecret)
+    /// <summary>Writes how to find a window among several, or <see langword="null"/> when it has no title of its own.</summary>
+    private static string? WriteFindWindow(NodeLocator? window) => window is { Name: { } title, Count: 1 } ? $"app.FindWindow({Quote(title)})" : null;
+
+    public static TestStep WriteAction(NodeLocator? locator, string actionName, string? value, bool isSecret)
     {
+        if (!EnumNames.TryParse<SemanticActions>(actionName, out var action))
+        {
+            return CreateNote($"The action {actionName}, which this tool does not know. The app is newer.");
+        }
+
         if (WriteFind(locator) is not { } find)
         {
             return CreateNote($"{action} on a node without a role and an id. Give it an id, so that a test finds it.");
@@ -87,39 +102,43 @@ internal static class TestWriter
 
     /// <summary>Writes input.</summary>
     /// <param name="request">The input.</param>
-    /// <param name="locator">The node under the pointer, or the one that has the keyboard.</param>
+    /// <param name="probe">What is under the pointer, or what has the keyboard, before the input.</param>
+    /// <param name="window">The window of it when several are open.</param>
     /// <param name="isSecret">Whether a text can go into a secret.</param>
-    public static TestStep WriteInput(InputRequest request, NodeLocator? locator, bool isSecret)
+    public static TestStep WriteInput(InputRequest request, ProbeResult? probe, NodeLocator? window, bool isSecret)
     {
-        var modifiers = Enum.TryParse<KeyModifiers>(request.Modifiers, ignoreCase: true, out var parsed) ? parsed : KeyModifiers.None;
+        var locator = probe?.Locator;
+        var hasSeveralWindows = probe is { WindowCount: > 1 };
+        _ = EnumNames.TryParseFlags<KeyModifiers>(request.Modifiers, out var modifiers);
         if (request.Kind is InputKind.Key or InputKind.Text)
         {
-            // Only a node that was named gets the keyboard from the step. A window only says which one is meant.
-            var focus = request.Node is not null && locator?.Role != nameof(Role.Window) && WriteFind(locator) is { } field ? $"{field}.Focus();\n" : "";
-            if (request.Kind == InputKind.Text)
+            var step = WriteKeys(request, locator, modifiers, isSecret);
+            if (!hasSeveralWindows)
             {
-                return new TestStep(focus + (isSecret ? $"app.Type({Secret});{SecretNote}" : $"app.Type({Quote(request.Text ?? "")});"));
+                return new TestStep(step);
             }
 
-            if (!Enum.TryParse<Key>(request.Key, ignoreCase: true, out var key))
-            {
-                return CreateNote("A key that is not known.");
-            }
-
-            return isSecret && (modifiers & ~KeyModifiers.Shift) == 0 && !s_keysWithoutText.Contains(key)
-                ? new TestStep($"{focus}// A key for a secret is not told.")
-                : new TestStep(focus + Repeat($"app.PressKey(Key.{key}{(modifiers == KeyModifiers.None ? "" : $", {WriteFlags(modifiers)}")});", request.Count));
+            // Keys go to the active window. The app of an agent gets them in any window, and only a test platform can make another one active.
+            _ = EnumNames.TryParseFlags<WindowState>(probe!.WindowState, out var state);
+            var local = WriteFindWindow(window) is { } active
+                ? $"{active}.Activate();\n{step}"
+                : $"{CreateNote("Activate the window here. It has no title of its own, with which a test finds it.").Code}\n{step}";
+            return (state & WindowState.Active) != 0
+                ? new TestStep(step, local)
+                : new TestStep(CreateNote($"{request.Kind} for a window that was not active{(window?.Name is { } title ? $": {title}" : "")}. In a program that runs elsewhere only the active one gets keys.").Code, local);
         }
 
         var place = request.X is { } x && request.Y is { } y ? $"new PointF64({Write(x)}, {Write(y)})" : null;
-        if (request.Kind == InputKind.Hover && place is not null)
-        {
-            return new TestStep($"app.MovePointer({place});");
-        }
-
         if (modifiers != KeyModifiers.None)
         {
             return CreateNote($"{request.Kind} with {modifiers} held. A test sends the events itself, with app.Send.");
+        }
+
+        if (request.Kind == InputKind.Hover && place is not null)
+        {
+            return !hasSeveralWindows ? new TestStep($"app.MovePointer({place});")
+                : WriteFindWindow(window) is { } around ? new TestStep($"{around}.MovePointer({place});")
+                : CreateNote("Hover at a place in a window without a title of its own. Give it one, so that a test finds it.");
         }
 
         if (WriteFind(locator) is not { } find)
@@ -129,7 +148,7 @@ internal static class TestWriter
 
         // A test points at the center.
         var note = place is null ? "" : string.Create(CultureInfo.InvariantCulture, $" // It was at ({request.X:0.##}, {request.Y:0.##}) in the window.");
-        var button = Enum.TryParse<PointerButton>(request.Button, ignoreCase: true, out var given) ? given : PointerButton.Left;
+        var button = EnumNames.TryParse<PointerButton>(request.Button, out var given) ? given : PointerButton.Left;
         return request.Kind switch
         {
             InputKind.Hover => new TestStep($"{find}.Hover();"),
@@ -139,6 +158,27 @@ internal static class TestWriter
             _ when button is PointerButton.Left or PointerButton.Right => new TestStep(Repeat($"{find}.{(button == PointerButton.Left ? "Click" : "RightClick")}();{note}", request.Count)),
             _ => CreateNote($"A click with the button {button}. A test sends the events itself, with app.Send."),
         };
+    }
+
+    private static string WriteKeys(InputRequest request, NodeLocator? locator, KeyModifiers modifiers, bool isSecret)
+    {
+        // Only a node that was named gets the keyboard from the step. A window only says which one is meant.
+        var focus = request.Node is null || locator?.Role == nameof(Role.Window) ? ""
+            : WriteFind(locator) is { } field ? $"{field}.Focus();\n"
+            : $"{CreateNote("Give the keyboard to the right control here. It has no role and no id, so a test does not find it.").Code}\n";
+        if (request.Kind == InputKind.Text)
+        {
+            return focus + (isSecret ? $"app.Type({Secret});{SecretNote}" : $"app.Type({Quote(request.Text ?? "")});");
+        }
+
+        if (!EnumNames.TryParse<Key>(request.Key, out var key))
+        {
+            return CreateNote("A key that is not known.").Code;
+        }
+
+        return focus + (isSecret && (modifiers & ~KeyModifiers.Shift) == 0 && !s_keysWithoutText.Contains(key)
+            ? "// A key for a secret is not told."
+            : Repeat($"app.PressKey(Key.{key}{(modifiers == KeyModifiers.None ? "" : $", {WriteFlags(modifiers)}")});", request.Count));
     }
 
     public static TestStep WriteProperty(NodeLocator? locator, PropertyRequest request, bool isSecret)
@@ -160,8 +200,8 @@ internal static class TestWriter
     }
 
     /// <summary>Writes the size that a window has now.</summary>
-    public static TestStep WriteSize(NodeLocator? window, double width, double height) => window is { Name: { } title, Count: 1 }
-        ? new TestStep($"app.FindWindow({Quote(title)}).Resize(new SizeF64({Write(width)}, {Write(height)}));")
+    public static TestStep WriteSize(NodeLocator? window, double width, double height) => WriteFindWindow(window) is { } find
+        ? new TestStep($"{find}.Resize(new SizeF64({Write(width)}, {Write(height)}));")
         : CreateNote(string.Create(CultureInfo.InvariantCulture, $"Here the window has got the size {width:0.##} × {height:0.##}. Give it a title of its own, so that a test finds it."));
 
     /// <summary>Writes a wait that has come to its end.</summary>
@@ -172,34 +212,48 @@ internal static class TestWriter
             return new TestStep("app.FinishMotion();");
         }
 
-        if (found is not null && Enum.TryParse<Role>(found.Role, out var foundRole) && foundRole != Role.None && found.Name is { Length: < 400 } name)
-        {
-            return new TestStep($"app.WaitUntil(() => app.Exists(Role.{foundRole}, {Quote(name)}));");
-        }
-
         var not = isGone ? "!" : "";
-        if (filter is { Id: { } id, Role: null, Name: null, Text: null, Type: null })
+        if (filter is { Id: { } only, Role: null, Name: null, Text: null, Type: null })
         {
-            return new TestStep($"app.WaitUntil(() => {not}app.Exists({Quote(id)}));");
+            return new TestStep($"app.WaitUntil(() => {not}app.Exists({Quote(only)}));");
         }
 
-        if (filter is { Id: null, Type: null } && Enum.TryParse<Role>(filter.Role, ignoreCase: true, out var role) && role != Role.None)
+        // What is there has a role, also when nobody has asked for it.
+        if ((!EnumNames.TryParse<Role>(filter.Role, out var role) && !EnumNames.TryParse(found?.Role, out role)) || role == Role.None)
         {
-            var conditions = new List<string>();
-            if (filter.Name is { } part)
-            {
-                conditions.Add($"node.Name?.Contains({Quote(part)}, StringComparison.OrdinalIgnoreCase) == true");
-            }
-
-            if (filter.Text is { } text)
-            {
-                conditions.Add($"(node.Name?.Contains({Quote(text)}, StringComparison.OrdinalIgnoreCase) == true || node.Value?.Contains({Quote(text)}, StringComparison.OrdinalIgnoreCase) == true)");
-            }
-
-            return new TestStep($"app.WaitUntil(() => {not}app.Exists(Role.{role}{(conditions.Count == 0 ? "" : $", node => {string.Join(" && ", conditions)}")}));");
+            return CreateNote("Here was a wait. Say what for, with app.WaitUntil.");
         }
 
-        return CreateNote("Here was a wait. Say what for, with app.WaitUntil.");
+        // The whole name says more than a part of it.
+        if (filter is { Id: null, Type: null } && found is { Name: { Length: < 400 } name } && (filter.Text is null || name.Contains(filter.Text, StringComparison.OrdinalIgnoreCase)))
+        {
+            return new TestStep($"app.WaitUntil(() => app.Exists(Role.{role}, {Quote(name)}));");
+        }
+
+        var conditions = new List<string>();
+        if (filter.Id is { } id)
+        {
+            conditions.Add($"node.Id == {Quote(id)}");
+        }
+
+        if (filter.Type is { } type)
+        {
+            conditions.Add($"node.Type.Equals({Quote(type)}, StringComparison.OrdinalIgnoreCase)");
+        }
+
+        if (filter.Name is { } part)
+        {
+            conditions.Add(WriteContains("Name", part));
+        }
+
+        if (filter.Text is { } text)
+        {
+            conditions.Add($"({WriteContains("Name", text)} || {WriteContains("Value", text)})");
+        }
+
+        return new TestStep($"app.WaitUntil(() => {not}app.Exists(Role.{role}{(conditions.Count == 0 ? "" : $", node => {string.Join(" && ", conditions)}")}));");
+
+        static string WriteContains(string property, string text) => $"node.{property}?.Contains({Quote(text)}, StringComparison.OrdinalIgnoreCase) == true";
     }
 
     /// <summary>Writes that a node is there as it is now.</summary>
@@ -211,14 +265,20 @@ internal static class TestWriter
         }
 
         var parts = new List<string>();
-        if (!locator!.IsSecret)
+        var isLong = locator!.Name is null && node.Name is not null;
+        if (isLong && !locator.IsSecret)
+        {
+            parts.Add($"Name: {Quote(node.Name!)}");
+        }
+
+        if (!locator.IsSecret)
         {
             if (node.Value is { } value)
             {
                 parts.Add($"Value: {Quote(value)}");
             }
 
-            if (Enum.TryParse<SemanticToggle>(node.Semantics?.Toggle, out var toggle) && toggle != SemanticToggle.None)
+            if (EnumNames.TryParse<SemanticToggle>(node.Semantics?.Toggle, out var toggle) && toggle != SemanticToggle.None)
             {
                 parts.Add($"Toggle: SemanticToggle.{toggle}");
             }
@@ -229,10 +289,21 @@ internal static class TestWriter
             }
         }
 
-        if (parts.Count == 0 || !Enum.TryParse<Role>(locator.Role, out var role) || role == Role.None)
+        if (parts.Count == 0 || !EnumNames.TryParse<Role>(locator.Role, out var role) || role == Role.None)
         {
             // It is a question until somebody asks for something of it.
-            return find.StartsWith("app.Find(", StringComparison.Ordinal) ? $"{find};" : $"_ = {find};";
+            return find.StartsWith("app.Find(", StringComparison.Ordinal) ? $"{find};" : $"_ = {find}.Node;";
+        }
+
+        // One of several has to be this one, and not another one that has the same.
+        if (locator.Count > 1 && locator.Id is null)
+        {
+            return $"app.WaitUntil(() => {find}.Node is {{ {string.Join(", ", parts)} }});";
+        }
+
+        if (locator is { Count: > 1, Id: { } id })
+        {
+            parts.Insert(0, $"Id: {Quote(id)}");
         }
 
         if (locator.Name is { } name)
@@ -251,6 +322,30 @@ internal static class TestWriter
     {
         note = $"\n// {Flatten(note)}";
         return new TestStep(step.Code + note, step.LocalCode is null ? null : step.LocalCode + note);
+    }
+
+    /// <summary>Gets whether a method with a name would hide a type that the test uses.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="window">The code that creates the window, or <see langword="null"/>.</param>
+    public static bool IsTaken(string name, string? window)
+    {
+        if (s_typesInTests.Contains(name))
+        {
+            return true;
+        }
+
+        var start = 0;
+        while (window is not null && (start = window.IndexOf(name + ".", start, StringComparison.Ordinal)) >= 0)
+        {
+            if (start == 0 || !(char.IsLetterOrDigit(window[start - 1]) || window[start - 1] is '_' or '.'))
+            {
+                return true;
+            }
+
+            start++;
+        }
+
+        return false;
     }
 
     /// <summary>Gets whether a text can be the name of a class and a method.</summary>

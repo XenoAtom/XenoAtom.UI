@@ -24,7 +24,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         try
         {
             var running = await FindRunningAsync(cancellationToken).ConfigureAwait(false);
-            return running.Select(static app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program)).ToArray();
+            return running.Select(app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program, Arguments: FindStarted(app)?.Arguments)).ToArray();
         }
         finally
         {
@@ -203,6 +203,9 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
 
         return hasWaited ? RunningApp.Find(folder) : running;
     }
+
+    // The number of a process can come again.
+    private AppProcess? FindStarted(RunningApp app) => _started.GetValueOrDefault(GetKey(app)) is { } started && started.App.Instance == app.Instance ? started : null;
 
     private static string GetKey(RunningApp app) => app.ProcessId.ToString(CultureInfo.InvariantCulture);
 

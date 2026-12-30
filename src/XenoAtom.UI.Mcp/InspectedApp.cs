@@ -105,7 +105,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 : window.FocusedVisual;
             if (visual is null)
             {
-                return new ProbeResult(Window: windowNode, WindowState: window.State.ToString());
+                return new ProbeResult(Window: windowNode, WindowState: window.State.ToString(), WindowCount: application.Windows.Count);
             }
 
             // The visuals under the pointer are around each other, and the inner one comes later in the tree.
@@ -126,7 +126,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 GetText(over),
                 windowNode,
                 window.State.ToString(),
-                request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null);
+                request.HasLocator ? CreateLocator(inspector, visual, isAround: request.Place is not null) : null,
+                application.Windows.Count);
         },
         cancellationToken);
 
@@ -143,7 +144,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
 
         var id = found is { } semantic ? semantic.Id : visual.Id;
-        id = id is null || id.Length > MaxTextLength || inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = AllNodes, MaxTextLength = 1 }).DuplicateIds.Contains(id) ? null : id;
+
+        // A test looks in all windows.
+        id = id is null || id.Length > MaxTextLength || inspector.Capture(new SnapshotOptions { Tree = SnapshotTree.Visual, MaxNodes = AllNodes, MaxTextLength = 1 }).Nodes.Count(node => node.Id == id) > 1 ? null : id;
         if (found is not { } known)
         {
             return new NodeLocator(nameof(Role.None), Name: null, id, Index: 0, Count: 0, isSecret);
@@ -326,7 +329,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
     public Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default)
     {
-        if (!Enum.TryParse<SemanticActions>(request.Action, ignoreCase: true, out var action))
+        if (!EnumNames.TryParse<SemanticActions>(request.Action, out var action))
         {
             throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no action \"{request.Action}\". The actions are {string.Join(", ", Enum.GetNames<SemanticActions>().Skip(1))}.");
         }
@@ -380,6 +383,11 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 if (i > 0 && kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled)
                 {
                     await Task.Delay(s_frameTime, cancellationToken).ConfigureAwait(false);
+                }
+                else if (i > 0 && kind == InputEventKind.PointerPressed && events[i - 1].Input?.Kind == InputEventKind.PointerReleased)
+                {
+                    // A person is slower than the app, so the second click goes to what the first one has opened.
+                    await FinishTurnAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 release = kind switch
@@ -771,7 +779,13 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
 
         var start = GetPlace(inspector, window, request);
         var move = new InputEvent { Kind = InputEventKind.PointerMoved, Position = start, Modifiers = modifiers };
-        events.Add(move);
+
+        // A pointer that is there already does not move before a click.
+        if (request.Kind == InputKind.Hover || window.PointerPosition != start)
+        {
+            events.Add(move);
+        }
+
         switch (request.Kind)
         {
             case InputKind.Click:
@@ -812,10 +826,9 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 events.Add(move with { Kind = InputEventKind.PointerPressed, Button = PointerButton.Left, HeldButtons = PointerButtons.Left });
 
                 // A person does not jump, and what starts a drag waits for a small way.
-                const int Steps = 10;
-                for (var i = 1; i <= Steps; i++)
+                for (var i = 1; i <= InputRequest.DragSteps; i++)
                 {
-                    var place = new PointF64(start.X + ((toX - start.X) * i / Steps), start.Y + ((toY - start.Y) * i / Steps));
+                    var place = new PointF64(start.X + ((toX - start.X) * i / InputRequest.DragSteps), start.Y + ((toY - start.Y) * i / InputRequest.DragSteps));
                     events.Add(move with { Position = place, HeldButtons = PointerButtons.Left });
                 }
 
@@ -888,8 +901,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             return missing;
         }
 
-        // A number is no name.
-        return !char.IsAsciiDigit(text[0]) && text[0] is not ('-' or '+') && Enum.TryParse<T>(text, ignoreCase: true, out var value)
+        return EnumNames.TryParse<T>(text, out var value) || (typeof(T) == typeof(KeyModifiers) && EnumNames.TryParseFlags(text, out value))
             ? value
             : throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no {typeof(T).Name} \"{Cut(text, 100)}\". There are {string.Join(", ", Enum.GetNames<T>())}.");
     }
@@ -1089,6 +1101,28 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         }
         while (Environment.TickCount64 < end);
         return false;
+    }
+
+    /// <summary>Waits for the end of a turn, when the scenes have all that was sent before.</summary>
+    private async Task FinishTurnAsync(CancellationToken cancellationToken)
+    {
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await CallAsync(
+            _ =>
+            {
+                application.SceneIsReady += End;
+                application.Ended += End;
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+        await ending.Task.WaitAsync(options.Patience, cancellationToken).ConfigureAwait(false);
+
+        void End()
+        {
+            application.SceneIsReady -= End;
+            application.Ended -= End;
+            ending.TrySetResult();
+        }
     }
 
     /// <summary>Gets whether something moves by itself. A window thread that does not answer moves nothing.</summary>

@@ -20,9 +20,9 @@ internal sealed class AppProcess
     private readonly Process _process;
     private readonly Queue<string> _lines = new();
 
-    private AppProcess(string folder, Process process)
+    private AppProcess(string folder, Process process, IReadOnlyList<string> arguments)
     {
-        (_folder, _process) = (folder, process);
+        (_folder, _process, Arguments) = (folder, process, arguments);
 
         // It must not read what the agent sends to this tool.
         process.StandardInput.Close();
@@ -34,6 +34,9 @@ internal sealed class AppProcess
 
     /// <summary>Gets the application. It can be in another process than the one that was started, when this is only a starter such as "dotnet run".</summary>
     public RunningApp App { get; private set; } = null!;
+
+    /// <summary>Gets the arguments with which it was started.</summary>
+    public IReadOnlyList<string> Arguments { get; }
 
     /// <summary>Gets whether the application is there. Its file has the start of its process, so another process with the same number does not count.</summary>
     public bool IsAppRunning => App is not null && RunningApp.Find(_folder).Any(app => app.Instance == App.Instance);
@@ -70,7 +73,7 @@ internal sealed class AppProcess
         AppProcess started;
         try
         {
-            started = new AppProcess(folder, Process.Start(start)!);
+            started = new AppProcess(folder, Process.Start(start)!, arguments);
         }
         catch (Win32Exception exception)
         {

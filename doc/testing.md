@@ -60,7 +60,7 @@ var isOpen = app.Exists(Role.Dialog);
 - **It is strict.** No match and two matches both fail. The message has the tree, and what has almost the same name.
 - **What `Find` returns is a question.** A `TestNode` looks again each time it is used, so it always says how things are now, also when another control has taken the place. The nodes of `FindAll` stay the same visuals.
 - **By role and name** a test sees what a screen reader sees. By id and by type it also finds panels.
-- **Several windows:** `app.FindWindow("Details")` has the same methods for one window, and `Resize`, `SetScale`, `ChangeState`, `Activate`, `RequestClose` and `Capture`. On `app` these work while one window is open.
+- **Several windows:** `app.FindWindow("Details")` has the same methods for one window, and `MovePointer`, `Resize`, `SetScale`, `ChangeState`, `Activate`, `RequestClose` and `Capture`. On `app` these work while one window is open.
 
 ## Act
 
@@ -204,7 +204,8 @@ The program has to start the [endpoint for agents](agents.md#in-the-app), throug
 - **What is the same:** `Find` and all that a `TestNode` does, `ExpectTree`, `FindWindow`, `PressKey`, `Type`, `MovePointer`, `Capture`, `WaitUntil` and `FinishMotion`. A failure has the same message.
 - **Time is real.** Each action waits until the app is at rest, at most for a second. There is no `Advance`.
 - **Nobody gets the visuals**, so `Find<Button>()` is not possible, and neither are the counts of allocations and work.
-- **The window belongs to the system**, so a test does not change its scale or state. `Resize` asks for another size, and fails when the system refuses it.
+- **The window belongs to the system**, so a test does not change its scale or state. `Resize` asks for another size, and fails when the system refuses it or the window has a smaller limit. The pointer stays in the window.
+- **An action comes from an agent**, and not from a test: a control sees `ActionSource.Agent`.
 - **A picture always covers secrets.** A text of more than about 45,000 bytes is cut.
 - **A crash fails the test**, with the exit code and the last lines that the program has written. `Dispose` ends the program.
 

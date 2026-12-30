@@ -259,6 +259,7 @@ public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool
 /// <param name="Window">Its window.</param>
 /// <param name="WindowState">The state of its window, names of <see cref="Hosting.WindowState"/>.</param>
 /// <param name="Locator">How a test finds it.</param>
+/// <param name="WindowCount">The number of windows that are open.</param>
 public sealed record ProbeResult(
     string? Node = null,
     bool IsShown = false,
@@ -267,7 +268,8 @@ public sealed record ProbeResult(
     string? PointerTarget = null,
     string? Window = null,
     string? WindowState = null,
-    NodeLocator? Locator = null);
+    NodeLocator? Locator = null,
+    int WindowCount = 0);
 
 /// <summary>How a test finds a node: by its role and name, by its id, or as one of several.</summary>
 /// <param name="Role">Its role, or <c>None</c> when a person does not perceive it.</param>
@@ -487,6 +489,9 @@ public sealed record InputRequest(
 
     /// <summary>The largest length of <see cref="Text"/>. Each character is a key, so a long text comes at once with <see cref="Accessibility.SemanticActions.SetValue"/>.</summary>
     public const int MaxTextLength = 1000;
+
+    /// <summary>The number of movements from the start of a drag to its end.</summary>
+    internal const int DragSteps = 4;
 }
 
 /// <summary>Which nodes to find. All that is given must match, and case does not count but for the id.</summary>

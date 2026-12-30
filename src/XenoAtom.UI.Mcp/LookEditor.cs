@@ -366,8 +366,8 @@ internal sealed class LookEditor
         {
             theme = theme with
             {
-                Density = Enum.GetNames<Density>().Contains(density, StringComparer.OrdinalIgnoreCase)
-                    ? Enum.Parse<Density>(density, ignoreCase: true)
+                Density = EnumNames.TryParse<Density>(density, out var known)
+                    ? known
                     : throw Refuse($"There is no density \"{InspectedApp.Cut(density, 100)}\". There are {string.Join(", ", Enum.GetNames<Density>())}."),
             };
         }

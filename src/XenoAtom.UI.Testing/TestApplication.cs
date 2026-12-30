@@ -10,6 +10,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Testing;
 
@@ -410,13 +411,19 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     public TextInputRequest? TextInput => GetKeyWindow()?.TextInput;
 
     /// <summary>Writes a text with the keyboard, one character after the other.</summary>
-    /// <param name="text">The text. A letter without a key of its own comes alone, as from an input method.</param>
+    /// <param name="text">The text, without new lines and tabs: these are keys. A letter without a key of its own comes alone, as from an input method.</param>
     /// <remarks>When a key itself moves the keyboard to a control that takes no text, its character goes nowhere.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-    /// <exception cref="TestFailedException">No control takes text now.</exception>
+    /// <exception cref="TestFailedException">No control takes text now, or the text has a character that is a key.</exception>
     public void Type(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        if (text.Any(char.IsControl))
+        {
+            // The text can be for a secret, so it is not told.
+            throw new TestFailedException("The text has a character such as a new line or a tab. Press Enter or Tab as a key, or use Fill.");
+        }
+
         var characters = StringInfo.GetTextElementEnumerator(text);
         while (characters.MoveNext())
         {
@@ -750,10 +757,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         SendPointer(window, InputEventKind.PointerPressed, start, PointerButton.Left, PointerButtons.Left);
 
         // A person does not jump, and what starts a drag waits for a small way.
-        const int steps = 4;
-        for (var i = 1; i <= steps; i++)
+        for (var i = 1; i <= InputRequest.DragSteps; i++)
         {
-            var place = new PointF64(start.X + (end.X - start.X) * i / steps, start.Y + (end.Y - start.Y) * i / steps);
+            var place = new PointF64(start.X + (end.X - start.X) * i / InputRequest.DragSteps, start.Y + (end.Y - start.Y) * i / InputRequest.DragSteps);
             SendPointer(window, InputEventKind.PointerMoved, place, PointerButton.None, PointerButtons.Left);
         }
 

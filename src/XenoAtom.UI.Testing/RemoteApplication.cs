@@ -28,6 +28,7 @@ namespace XenoAtom.UI.Testing;
 /// <para>
 /// Nobody gets the visuals themselves, so <c>Find&lt;T&gt;</c> throws a <see cref="NotSupportedException"/>, and so does what only a test platform can do: the
 /// scale and the state of a window. The system can refuse another size, and then <see cref="TestWindow.Resize"/> fails. A picture always covers secrets.
+/// A control gets each action from an agent, <see cref="ActionSource.Agent"/>, because it comes through the endpoint for them.
 /// </para>
 /// </remarks>
 /// <example>
@@ -104,7 +105,16 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             }
 
             async Task<IInspectedApp> ConnectAsync(RunningApp app, CancellationToken cancellationToken)
-                => (connection ??= await app.ConnectAsync(cancellationToken).ConfigureAwait(false)).GetClient<IInspectedApp>();
+            {
+                if (connection is { Closed.IsCancellationRequested: true } closed)
+                {
+                    connection = null;
+                    await closed.DisposeAsync().ConfigureAwait(false);
+                }
+
+                connection ??= await app.ConnectAsync(cancellationToken).ConfigureAwait(false);
+                return connection.GetClient<IInspectedApp>();
+            }
         }
     }
 
@@ -196,7 +206,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     /// <summary>Moves the pointer. It works while one window is open.</summary>
     /// <param name="position">The place in the window.</param>
     /// <exception cref="TestFailedException">The place is outside of the window, or there is not exactly one window.</exception>
-    public void MovePointer(PointF64 position) => Input(new InputRequest(InputKind.Hover, OnlyWindow.GetTarget().ToString(), position.X, position.Y));
+    public void MovePointer(PointF64 position) => OnlyWindow.MovePointer(position);
 
     /// <summary>Presses a key and lets it go. The active window gets it.</summary>
     /// <param name="key">The key.</param>
@@ -340,11 +350,18 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             throw new NotSupportedException("An application that runs elsewhere never shows its secrets in a picture.");
         }
 
+        PictureDrawing.Verify(request);
         var region = request.Region is { } part ? new Box(part.Left, part.Top, part.Width, part.Height) : null;
         var query = new CaptureRequest(request.Target.IsNone ? null : request.Target.ToString(), region, request.Scale, request.ShowNumbers, PictureRequest.MaxPixels, request.Padding);
         try
         {
             var (data, info) = Call(client => client.ReadPictureAsync(query, CancellationToken.None));
+            if (request.Scale > 0 && info.Scale < request.Scale * .999)
+            {
+                // An agent gets a smaller picture, and a test one that it has not asked for.
+                throw new ArgumentException($"A picture with the scale {request.Scale.ToString(CultureInfo.InvariantCulture)} is too large. The limit is {PictureRequest.MaxPixels} pixels.", nameof(request));
+            }
+
             return new PictureResult(PictureStatus.Ready)
             {
                 Bitmap = Bitmap.Decode(data),
@@ -413,8 +430,12 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             : new NodeRef(int.Parse(node.AsSpan(0, dot), CultureInfo.InvariantCulture), int.Parse(node.AsSpan(dot + 1), CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Reads names of an enum. An application with a newer version can have one that is not known here.</summary>
-    private static T ParseNames<T>(string? names) where T : struct, Enum => Enum.TryParse<T>(names, out var value) ? value : default;
+    /// <summary>Reads names of an enum. An application with a newer version can have one that is not known here, and the others still count.</summary>
+    private static T ParseNames<T>(string? names) where T : struct, Enum
+    {
+        _ = EnumNames.TryParseFlags<T>(names, out var value);
+        return value;
+    }
 
     private static bool IsGone(TestFailedException exception) => GetCode(exception) == InspectedAppErrors.NotFound;
 

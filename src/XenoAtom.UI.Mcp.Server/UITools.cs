@@ -512,7 +512,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var result = await RecordAsync(
             entry,
             () => app.ActAsync(new ActRequest(probe?.Node ?? node, action, value), cancellationToken),
-            isSecret => TestWriter.WriteAction(probe?.Locator, Enum.Parse<SemanticActions>(action, ignoreCase: true), value, isSecret ?? false)).ConfigureAwait(false);
+            isSecret => TestWriter.WriteAction(probe?.Locator, action, value, isSecret ?? false)).ConfigureAwait(false);
         return Write(result, "Done.", result.IsDone ? "" : $"It was not done: {await FindReasonAsync().ConfigureAwait(false)}");
 
         async Task<string> FindReasonAsync()
@@ -568,7 +568,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var isForKeyboard = request.Kind is InputKind.Key or InputKind.Text;
         var place = !isForKeyboard && request is { X: { } x, Y: { } y } ? new Place(x, y) : null;
         var probe = await ProbeAsync(app, new ProbeRequest(request.Node, place, HasLocator: true), cancellationToken).ConfigureAwait(false);
-        var result = await RecordAsync(entry, () => app.InputAsync(request, cancellationToken), isSecret => TestWriter.WriteInput(request, probe?.Locator, isSecret ?? true)).ConfigureAwait(false);
+        var window = probe is { WindowCount: > 1, Window: { } target } ? await ProbeAsync(app, new ProbeRequest(target, HasLocator: true), cancellationToken).ConfigureAwait(false) : null;
+        var result = await RecordAsync(entry, () => app.InputAsync(request, cancellationToken), isSecret => TestWriter.WriteInput(request, probe, window?.Locator, isSecret ?? true)).ConfigureAwait(false);
         return Write(result, "Sent.", "It was not sent: the window has closed.");
     }
 
@@ -648,6 +649,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         var window = arguments.GetText("window");
+        if (TestWriter.IsTaken(name, window))
+        {
+            throw new UIToolException($"The test uses a type with the name {name}, and a method with this name would hide it. Use another one.");
+        }
+
         if (window is null && entry.Program is null)
         {
             throw new UIToolException("Nobody knows the program of this app. Give the C# expression that creates its window, as \"window\".");
@@ -675,7 +681,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         text.Append(CultureInfo.InvariantCulture, $"{steps.Length} steps in {entry.Name} (\"{entry.Key}\"). Run it once, and see that it fails while the fault is there.\n```csharp\n");
-        return text.Append(TestWriter.Write(name, window, entry.Program, steps, expectations)).Append("```").ToString();
+        return text.Append(TestWriter.Write(name, window, entry.Program, entry.Arguments, steps, expectations)).Append("```").ToString();
     }
 
     private async Task<string> WaitAsync(UIToolArguments arguments, CancellationToken cancellationToken)
