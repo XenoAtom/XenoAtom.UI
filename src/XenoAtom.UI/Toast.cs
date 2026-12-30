@@ -54,7 +54,8 @@ public sealed class Toast
             throw new InvalidOperationException($"{owner} is not in a window.");
         }
 
-        var panel = new ToastPanel(text, action, isSecret: Secrets.Find(owner) is not null);
+        var isSecret = Secrets.Find(owner) is not null;
+        var panel = new ToastPanel(text, action, isSecret);
         if (FindLayer(window) is { } layer)
         {
             // The newest one is next to the edge.
@@ -65,6 +66,11 @@ public sealed class Toast
             var stack = new VStack(panel) { Spacing = 8, Margin = new InsetsF64(16, 16, 16, 40) }.FocusScope(Input.FocusScope.Pane);
             layer = Layer.CreateToasts(stack);
             layer.Open(window);
+        }
+
+        if (!isSecret && !string.IsNullOrWhiteSpace(text))
+        {
+            window.Announce(text);
         }
 
         var toast = new Toast(panel, layer);

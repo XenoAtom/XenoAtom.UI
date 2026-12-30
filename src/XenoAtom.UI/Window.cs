@@ -123,8 +123,8 @@ public sealed partial class Window : Visual
     /// </summary>
     /// <param name="text">A short text in the language of the user.</param>
     /// <remarks>
-    /// Without a screen reader, and while the window is not open, nothing happens. A toast, an error of a field and a <see cref="Role.Alert"/> or
-    /// <see cref="Role.Status"/> that changes are said without this.
+    /// Without a screen reader, and while the window is not open, nothing happens. A toast, an error of a field and a <see cref="Role.Alert"/> are
+    /// said without this.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="text"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
