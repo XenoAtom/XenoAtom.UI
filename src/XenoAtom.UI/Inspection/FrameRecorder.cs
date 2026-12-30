@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Hosting;
+
 namespace XenoAtom.UI.Inspection;
 
 /// <summary>
@@ -15,8 +17,14 @@ internal abstract class FrameRecorder
 }
 
 /// <summary>Hears what happens for the frames of one window.</summary>
-internal abstract class WindowFrameRecorder
+internal abstract class WindowFrameRecorder(WindowView view)
 {
+    /// <summary>Gets the other side of the window. When the window is opened again it has another one.</summary>
+    public WindowView View => view;
+
+    /// <summary>Gets or sets what is called once with the next frame of the app that is shown. The window thread calls it.</summary>
+    public abstract Action? FrameCame { set; }
+
     /// <summary>Called on the UI thread before the runs of a window.</summary>
     public abstract void BeginUpdate();
 

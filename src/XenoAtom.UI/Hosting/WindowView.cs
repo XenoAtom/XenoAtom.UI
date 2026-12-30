@@ -22,9 +22,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private long _sentMetrics;
     private long _frameId;
 
-    // What the window shows: the scene, and the picture of the overlay.
+    // The scene that the window shows, and whether the next frame is one of the app. It is not when only the overlay of a tool has another picture.
     private long _shownScene;
-    private long _shownOverlay;
+    private bool _isFrameOfApp = true;
 
     private bool _hasScene;
     private bool _isDrawing;
@@ -155,6 +155,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         ui.Post(new UIMessage(this, UIMessageKind.Resized) { Metrics = metrics, MetricsVersion = ++_sentMetrics });
         (_isStale, _isRefused, _hasNews) = (true, false, true);
+        _isFrameOfApp = true;
     }
 
     public void StateChanged(WindowState state)
@@ -181,6 +182,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
         Timing = timing;
         _isStale |= IsMoving;
+        _isFrameOfApp |= IsMoving;
     }
 
     public void FrameShown(long frameId, in FrameTiming timing) => FrameWasShown?.Invoke(frameId, timing);
@@ -209,6 +211,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     public void Exposed()
     {
         (_isStale, _isRefused, _hasNews) = (true, false, true);
+        _isFrameOfApp = true;
     }
 
     public void DrawNow()
@@ -259,8 +262,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         try
         {
             var scene = Scenes.Front;
-            var frames = window.Frames;
-            frames?.BeginFrame(scene.Number, isOfOverlay: scene.Number == _shownScene && scene.OverlayVersion != _shownOverlay, Timing.Interval);
+
+            // A window that was opened again has another view, and this one writes nothing into its log.
+            var frames = window.Frames is { } recorder && ReferenceEquals(recorder.View, this) ? recorder : null;
+            frames?.BeginFrame(scene.Number, isOfOverlay: !_isFrameOfApp, Timing.Interval);
             _frame.Clear();
             scene.DrawTo(_frame);
             (_isStale, _hasNews) = (false, false);
@@ -277,7 +282,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             frames?.EndFrame(isShown: result == PresentResult.Shown);
             if (result == PresentResult.Shown)
             {
-                (_shownScene, _shownOverlay) = (scene.Number, scene.OverlayVersion);
+                (_shownScene, _isFrameOfApp) = (scene.Number, false);
             }
 
             Handle(result);
@@ -367,6 +372,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         _hasScene = true;
         _isStale = true;
+        _isFrameOfApp |= Scenes.Front.Number != _shownScene;
     }
 
     /// <summary>The user sees another scene. While the pointer rests, another visual can be under it now.</summary>

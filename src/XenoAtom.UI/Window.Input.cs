@@ -29,14 +29,12 @@ public partial class Window
     [Bindable]
     public partial bool IsFocusVisible { get; private set; }
 
+    /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
+    internal PointF64? PointerPosition { get; private set; }
+
     /// <summary>Handles an event of the window system.</summary>
     internal void Dispatch(in InputEvent input)
     {
-        if (Application?.PreviewInput?.Invoke(this, input) == true)
-        {
-            return;
-        }
-
         // It can have been hidden since the last frame.
         ReleaseHidden();
         if (GetModalWindow() is { } modal && input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled))
@@ -53,6 +51,16 @@ public partial class Window
         if (_captured is not null && input.IsPointer && (input.PointerKind, input.PointerId) != _capturedPointer)
         {
             // Another finger does nothing while a visual has the first one.
+            return;
+        }
+
+        if (input is { IsPointer: true, PointerKind: PointerKind.Mouse })
+        {
+            PointerPosition = input.Kind is InputEventKind.PointerLeft or InputEventKind.PointerCanceled ? null : input.Position;
+            Overlay?.OnPointerMoved();
+        }
+        else if (input.Kind is InputEventKind.KeyDown or InputEventKind.KeyUp && Application?.PreviewKey?.Invoke(this, input) == true)
+        {
             return;
         }
 

@@ -52,7 +52,7 @@ internal sealed class SnapshotBuilder
                 window.IsActive,
                 window.FocusedVisual?.GetNodeRef() ?? default));
             builder._ids.Clear();
-            builder._isInSecret = root.Parent is { } around && IsSecret(around);
+            builder._isInSecret = FindSecret(root) is { } secret && !ReferenceEquals(secret, root);
             builder.Add(root, parent: 0, builder._maxNodes);
         }
 
@@ -143,18 +143,38 @@ internal sealed class SnapshotBuilder
     /// <summary>Gets the place of a visual in its window.</summary>
     public static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
 
-    /// <summary>Gets whether a visual, or one around it, says that nobody may read it.</summary>
-    public static bool IsSecret(Visual visual)
-    {
-        for (var current = visual; current is not null; current = current.Parent)
-        {
-            if (Describe(current).IsSecret)
-            {
-                return true;
-            }
-        }
+    /// <summary>Gets whether nobody may read a visual.</summary>
+    public static bool IsSecret(Visual visual) => FindSecret(visual) is not null;
 
-        return false;
+    /// <summary>
+    /// Finds the secret to which a visual belongs: itself, one around it, or the one at which its layer stands, such as a list of suggestions for a
+    /// password.
+    /// </summary>
+    /// <returns>The outermost secret, or <see langword="null"/>.</returns>
+    public static Visual? FindSecret(Visual visual)
+    {
+        // A layer can stand at what is in another one, and this one at what is in the first.
+        HashSet<Layer>? seen = null;
+        return Find(visual);
+
+        Visual? Find(Visual start)
+        {
+            Visual? found = null;
+            for (var current = start; current is not null; current = current.Parent)
+            {
+                if (Describe(current).IsSecret)
+                {
+                    found = current;
+                }
+
+                if (current is Layer { Anchor: { } anchor } layer && (seen ??= []).Add(layer) && Find(Layer.GetContent(anchor)) is { } secret)
+                {
+                    found = secret;
+                }
+            }
+
+            return found;
+        }
     }
 
     /// <summary>Gets whether the text in a visual is its name, and nothing that is there a second time.</summary>
@@ -247,7 +267,8 @@ internal sealed class SnapshotBuilder
         // A menu belongs to its button.
         foreach (var layer in visual.Window!.Layers)
         {
-            if (!ReferenceEquals(layer.Parent, visual))
+            // One that stands at a secret is left out as what is in the secret.
+            if (!ReferenceEquals(layer.Parent, visual) || IsSecret(layer))
             {
                 continue;
             }

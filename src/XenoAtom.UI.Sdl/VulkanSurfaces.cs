@@ -12,13 +12,52 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>Draws the frames with the GPU.</summary>
 internal sealed class VulkanSurfaces : WindowSurfaces
 {
+    private Task<VulkanGraphics>? _starting;
     private VulkanGraphics? _graphics;
 
     public override SDL.WindowFlags WindowFlags => OperatingSystem.IsMacOS() ? SDL.WindowFlags.Metal : 0;
 
+    /// <summary>
+    /// Finds the GPU and compiles the first pipelines while SDL opens the window and the application makes its visuals. Together they take some tenths of a
+    /// second.
+    /// </summary>
+    public override void Start(string? cacheFolder)
+    {
+        var path = cacheFolder is null ? null : Path.Combine(cacheFolder, "pipelines.vulkan");
+        _starting = Task.Run(() =>
+        {
+            var graphics = new VulkanGraphics(path);
+            try
+            {
+                graphics.Prepare();
+            }
+            catch (GraphicsException)
+            {
+                // The first frame of a window tries it again, and tells the application when it fails too.
+            }
+
+            return graphics;
+        });
+    }
+
     public override WindowSurface Create(nint window) => new Surface(GetGraphics(), window);
 
-    public override void Dispose() => _graphics?.Dispose();
+    public override void Dispose()
+    {
+        if (_graphics is null && _starting is not null)
+        {
+            try
+            {
+                _graphics = _starting.GetAwaiter().GetResult();
+            }
+            catch (GraphicsException)
+            {
+                // There is nothing to dispose.
+            }
+        }
+
+        _graphics?.Dispose();
+    }
 
     private VulkanGraphics GetGraphics()
     {
@@ -29,7 +68,8 @@ internal sealed class VulkanSurfaces : WindowSurfaces
 
         try
         {
-            _graphics = new VulkanGraphics();
+            // From here on only the window thread uses it.
+            _graphics = _starting!.GetAwaiter().GetResult();
             _graphics.Restarted += OnLost;
             return _graphics;
         }
