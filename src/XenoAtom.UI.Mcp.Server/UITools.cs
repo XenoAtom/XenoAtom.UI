@@ -173,6 +173,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
             };
         }
+        catch (JsonRpcException exception) when (exception.Code is JsonRpcErrorCodes.MethodNotFound or JsonRpcErrorCodes.InvalidParams)
+        {
+            // A newer reader can ask for more than an older app knows.
+            return CreateError($"The app does not know this call: {exception.Message}. Its package XenoAtom.UI.Mcp is probably older than this tool. Use the same version for both.");
+        }
         catch (Exception exception) when (exception is UIToolException or JsonRpcException or InvalidDataException)
         {
             return CreateError(exception.Message);

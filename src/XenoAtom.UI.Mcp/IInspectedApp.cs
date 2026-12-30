@@ -13,6 +13,11 @@ namespace XenoAtom.UI.Mcp;
 /// A node is written as <c>12</c>, <c>12.1</c>, or <c>#save</c> for the visual with this <see cref="Visual.Id"/>. A message has at most 64 KiB, so a
 /// tree and details come in pages, and a picture in parts. An error is a <see cref="JsonRpcException"/> with a code of
 /// <see cref="InspectedAppErrors"/>, and its message says what to do next.
+/// <para>
+/// The contract only grows, and the build compares it with the file in <c>contracts</c>. An application refuses a member that it does not know. So a member that a
+/// request gets later can be <see langword="null"/> and has <c>[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]</c>: a newer reader
+/// sends it only when it needs it.
+/// </para>
 /// </remarks>
 [JsonRpcContract("xenoatom.ui.app", 1, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
@@ -138,7 +143,8 @@ public static class InspectedAppErrors
 /// <param name="Name">Its name.</param>
 /// <param name="ProcessId">Its process.</param>
 /// <param name="IsReadOnly">Whether others can only look.</param>
-public sealed record AppInfo(string Instance, string Name, int ProcessId, bool IsReadOnly);
+/// <param name="Version">What it can do: the minor version of the contract that it serves.</param>
+public sealed record AppInfo(string Instance, string Name, int ProcessId, bool IsReadOnly, int Version = 0);
 
 /// <summary>Asks for a page of a tree.</summary>
 /// <param name="Root">The node at which it starts, or <see langword="null"/> for all windows.</param>

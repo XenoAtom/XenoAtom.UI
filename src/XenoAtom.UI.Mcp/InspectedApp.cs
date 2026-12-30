@@ -51,7 +51,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     private long _lastSnapshot;
 
     public Task<AppInfo> GetInfoAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(new AppInfo(instance, McpEndpoint.GetName(application), Environment.ProcessId, options.IsReadOnly));
+        => Task.FromResult(new AppInfo(instance, McpEndpoint.GetName(application), Environment.ProcessId, options.IsReadOnly, JsonRpcContract<IInspectedApp>.Info.Minor));
 
     public async Task<NodePage> GetTreeAsync(TreeQuery query, CancellationToken cancellationToken = default)
     {
