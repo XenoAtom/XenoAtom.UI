@@ -87,6 +87,23 @@ var icons = new SegmentedControl<View>(view, static view => new Icon(view switch
 - **Room:** each segment is as wide as its text. When the control is stretched, they share the rest.
 - **One that is disabled:** `views.Segments[2].IsEnabled(() => hasDetails.Value)`.
 
+For more choices, or long ones, a `Select` shows the one that is chosen, and opens a list over it:
+
+```csharp
+var rate = new State<int>(48000);
+
+var rates = new Select<int>(rate, static rate => $"{rate / 1000.0} kHz", 44100, 48000, 96000, 192000) { Name = "Sample rate" };
+var files = new Select<string>(file) { Choices = names, Placeholder = "No file" };
+```
+
+- **Text:** a choice has the text of its value, or the one that a function makes. Without a choice, the control shows its `Placeholder`.
+- **Choices:** `Choices` can be a `BindableList<T>`. The control follows it, also while its list is open. `Filter` says which values can be chosen now.
+- **Place:** the row of the present choice lies where the control shows the same text. The edge of the screen cuts the list, and it scrolls. It moves only when fewer than five rows would be left.
+- **Pointer:** the list opens when the button goes down. Who holds it, goes to a row and lets it go has chosen this row. A finger opens it when it goes up.
+- **Keys:** Enter, Space, Up and Down open the list. In it, the keys go as in a [menu](popups.md#menus), but do not begin again at the other end. Letters go to a row, a space among them too. Enter or Space choose, and Escape closes the list.
+- **Event:** `Chosen` comes after the list has closed, when somebody has chosen another value.
+- **Room:** it is as wide as its widest text, so it keeps its width. In less room, the text is cut.
+
 ## A number in a range
 
 ```csharp

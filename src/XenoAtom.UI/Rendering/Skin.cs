@@ -122,6 +122,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => TimbreSegmentedControl.Default;
 
+    /// <summary>Gets what draws a closed select.</summary>
+    /// <param name="select">The select.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Select> GetSelect(Select select) => TimbreSelect.Default;
+
+    /// <summary>Gets what draws a row in the list of a <see cref="Select"/>.</summary>
+    /// <param name="item">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SelectItem> GetSelectItem(SelectItem item) => TimbreSelectItem.Default;
+
     /// <summary>Gets what draws a slider.</summary>
     /// <param name="slider">The slider.</param>
     /// <returns>The renderer.</returns>

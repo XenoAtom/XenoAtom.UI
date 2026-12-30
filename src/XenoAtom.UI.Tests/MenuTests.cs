@@ -45,7 +45,7 @@ public sealed class MenuTests
         app.PressKey(Key.Home);
         app.PressKey(Key.Right);
         Assert.AreEqual("New", GetChosen(app), "It has no menu.");
-        app.PressKey(Key.R);
+        app.Type("r");
         Assert.AreEqual("Recent", GetChosen(app));
         app.PressKey(Key.Right);
         app.Turn();
@@ -325,7 +325,7 @@ public sealed class MenuTests
         Assert.IsTrue(item.IsChecked);
         files.Add("b.txt");
         app.Turn();
-        app.PressKey(Key.B);
+        app.Type("b");
         Assert.AreEqual("b.txt", GetChosen(app));
         canRun.Value = false;
         app.Turn();
@@ -351,7 +351,7 @@ public sealed class MenuTests
         _menu.Closed += (_, _) => closed++;
         _button.Focus();
         app.PressKey(Key.Enter);
-        app.PressKey(Key.R);
+        app.Type("r");
         app.PressKey(Key.Right);
         Assert.HasCount(2, app.Window.Layers);
         switch (how)
@@ -423,6 +423,26 @@ public sealed class MenuTests
     }
 
     [TestMethod]
+    public void Letters_OfAnotherScript_FindAnItem()
+    {
+        _menu = new Menu(new MenuItem("Open", static () => { }), new MenuItem("Закрыть", static () => { }), new MenuItem("Записать", static () => { }), new MenuItem("New window", static () => { }));
+        using var app = Show(hasWindows: false);
+        _button.Focus();
+        app.PressKey(Key.Enter);
+
+        // The key has the name of a Latin letter.
+        app.Send(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.P });
+        app.Type("з");
+        Assert.AreEqual("Закрыть", GetChosen(app));
+        app.Type("ап");
+        Assert.AreEqual("Записать", GetChosen(app));
+        app.Advance(TimeSpan.FromSeconds(2));
+        app.Type("new w");
+        Assert.AreEqual("New window", GetChosen(app));
+        Assert.HasCount(1, app.Window.Layers, "The space was a part of the name.");
+    }
+
+    [TestMethod]
     [DataRow("Nocturne")]
     [DataRow("Aubade")]
     [DataRow("Marcato")]
@@ -438,7 +458,7 @@ public sealed class MenuTests
         app.Window.Use(new[] { Theme.Nocturne, Theme.Aubade, Theme.Marcato }.Single(theme => theme.Name == name));
         _button.Focus();
         app.PressKey(Key.Enter);
-        app.PressKey(Key.P);
+        app.Type("p");
         app.PressKey(Key.Right);
         app.FinishMotion();
         app.Verify(name);

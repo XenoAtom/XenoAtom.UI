@@ -231,7 +231,9 @@ internal sealed partial class Layer
 
         if (!_wantsWindow)
         {
-            var place = (placement with { Changes = placement.Changes & ~PopupChanges.Shrink }).Find(size, room);
+            // What lies over its anchor should stay there, and a window of its own can.
+            var kept = placement.Side == PopupSide.Over ? PopupChanges.Shrink | PopupChanges.Slide : PopupChanges.Shrink;
+            var place = (placement with { Changes = placement.Changes & ~kept }).Find(size, room);
             if (room.Contains(place) && !IsCoveredByWindow(place))
             {
                 return false;

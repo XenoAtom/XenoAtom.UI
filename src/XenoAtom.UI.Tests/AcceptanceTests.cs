@@ -36,7 +36,8 @@ public sealed class AcceptanceTests
         app.PressKey(Key.F10, KeyModifiers.Shift);
         app.Turn();
         Assert.AreEqual("Copy", DocumentForm.GetFocused(app.Window), "The menu of the right button.");
-        Type(Key.P, "Paste");
+        app.Type("p");
+        Assert.AreEqual("Paste", DocumentForm.GetFocused(app.Window));
         Type(Key.Enter, "Name", "pasted");
         app.PressKey(Key.Tab, KeyModifiers.Shift);
         Assert.AreEqual("New", DocumentForm.GetFocused(app.Window));
@@ -77,7 +78,8 @@ public sealed class AcceptanceTests
         Assert.AreEqual("東 Fugue", _form.Name.Text);
 
         Type(Key.Enter, "Rename…");
-        Type(Key.R, "Remove…");
+        app.Type("r");
+        Assert.AreEqual("Remove…", DocumentForm.GetFocused(app.Window));
         Type(Key.Enter, "Keep");
         app.PressKey(Key.Tab, KeyModifiers.Shift);
         Type(Key.Enter, "More", "Remove");

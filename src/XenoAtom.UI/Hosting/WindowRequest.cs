@@ -90,6 +90,17 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
     /// </summary>
     public bool IsRightToLeft { get; init; }
 
+    /// <summary>
+    /// Gets how far below its upper edge the popup has what belongs over the anchor, for <see cref="PopupSide.Over"/>: the upper edge of the anchor is there.
+    /// </summary>
+    public double Line { get; init; }
+
+    /// <summary>
+    /// Gets how high the popup stays with <see cref="PopupSide.Over"/> when both <see cref="PopupChanges.Shrink"/> and <see cref="PopupChanges.Slide"/> are
+    /// allowed. Until then an edge of the room cuts it, and what is over the anchor stays there. Only then it moves away from the anchor.
+    /// </summary>
+    public double SmallestHeight { get; init; }
+
     /// <summary>Finds the place, for a platform or a layer that has to do it itself.</summary>
     /// <param name="size">The size that the popup wants.</param>
     /// <param name="room">Where a popup can be, in the same coordinates as <see cref="Anchor"/>: the window, or the display without its bars.</param>
@@ -101,6 +112,11 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
             // The same calculation in a mirror.
             var place = (this with { IsRightToLeft = false, Anchor = Mirror(Anchor) }).Find(size, Mirror(room));
             return Mirror(place);
+        }
+
+        if (Side == PopupSide.Over)
+        {
+            return FindOver(size, room);
         }
 
         var isVertical = Side is PopupSide.Bottom or PopupSide.Top;
@@ -134,6 +150,32 @@ public readonly record struct PopupPlacement(RectF64 Anchor, PopupSide Side, Pop
         return isVertical ? RectF64.FromSize(start, position, across, along) : RectF64.FromSize(position, start, along, across);
     }
 
+    private RectF64 FindOver(SizeF64 size, RectF64 room)
+    {
+        var (canSlide, canShrink) = ((Changes & PopupChanges.Slide) != 0, (Changes & PopupChanges.Shrink) != 0);
+        var (left, width) = (Anchor.Left, size.Width);
+        if (canShrink)
+        {
+            width = Math.Min(width, Math.Max(0, canSlide ? room.Width : room.Right - left));
+        }
+
+        var (top, bottom) = (Anchor.Top - Line, Anchor.Top - Line + size.Height);
+        if (canShrink)
+        {
+            (top, bottom) = (Math.Max(top, room.Top), Math.Min(bottom, room.Bottom));
+        }
+
+        if (canSlide)
+        {
+            left = Math.Max(room.Left, Math.Min(left, room.Right - width));
+            var height = canShrink ? Math.Max(bottom - top, Math.Min(Math.Min(SmallestHeight, size.Height), room.Height)) : size.Height;
+            top = Math.Max(room.Top, Math.Min(top, room.Bottom - height));
+            bottom = top + height;
+        }
+
+        return RectF64.FromSize(left, top, width, Math.Max(0, bottom - top));
+    }
+
     private static RectF64 Mirror(RectF64 rect) => new(-rect.Right, rect.Top, -rect.Left, rect.Bottom);
 }
 
@@ -151,6 +193,9 @@ public enum PopupSide
 
     /// <summary>At the left, and both start at the top.</summary>
     Left,
+
+    /// <summary>Over the anchor, and both start at the left. <see cref="PopupPlacement.Line"/> says which part of the popup lies on it.</summary>
+    Over,
 }
 
 /// <summary>What a platform can do with a popup that has no room. It tries them in this order.</summary>
