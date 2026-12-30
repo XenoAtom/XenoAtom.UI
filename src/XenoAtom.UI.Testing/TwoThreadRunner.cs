@@ -98,8 +98,7 @@ internal sealed class TwoThreadRunner : ITestRunner
 
     public void WaitForWork(TimeSpan timeout)
     {
-        var longest = TimeSpan.FromMilliseconds(int.MaxValue);
-        if (_ui.WaitForSignal(timeout < longest ? timeout : longest))
+        if (_ui.WaitForSignal(timeout))
         {
             _ui.SignalWork();
         }
