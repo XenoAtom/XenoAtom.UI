@@ -354,6 +354,33 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
     }
 
+    /// <summary>Called on the UI thread, for a dialog of the system.</summary>
+    /// <returns>The files. The platform can answer on any thread, and what waits runs there at once.</returns>
+    public Task<FileList> ShowAsync(IPlatformDialogs dialogs, FileDialogRequest dialog, CancellationToken cancellationToken)
+    {
+        var answer = new TaskCompletionSource<FileList>();
+        windows.Post(() => _ = ShowAsync(dialogs, dialog, answer, cancellationToken));
+        return answer.Task;
+    }
+
+    private async Task ShowAsync(IPlatformDialogs dialogs, FileDialogRequest dialog, TaskCompletionSource<FileList> answer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var files = _platformWindow is { } owner && !cancellationToken.IsCancellationRequested
+                ? await dialogs.ShowAsync(dialog with { Owner = owner }, cancellationToken).ConfigureAwait(false) : FileList.Empty;
+            answer.TrySetResult(files);
+        }
+        catch (OperationCanceledException)
+        {
+            answer.TrySetCanceled(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            answer.TrySetException(exception);
+        }
+    }
+
     /// <summary>Called on the UI thread.</summary>
     public void Activate() => windows.Post(() => _platformWindow?.Activate());
 

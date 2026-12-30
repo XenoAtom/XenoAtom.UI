@@ -201,6 +201,10 @@ public partial class Window
     // The state that the application has chosen before the window opens, or later.
     private WindowState _wantedState;
 
+    /// <summary>Gets or sets what ends the wait for a dialog of the system over this window, or <see langword="null"/> while there is none.</summary>
+    [Bindable]
+    internal partial CancellationTokenSource? SystemDialog { get; set; }
+
     /// <summary>Gets or sets whether the visuals come into the window at this moment. A close waits for the end of this.</summary>
     internal bool IsOpening { get; set; }
 
@@ -530,6 +534,8 @@ public partial class Window
         _isAsking = _isHidden = HasToClose = false;
         (_contentSize, _askedAt, _refusedSize, _sizeRounds, _hasAskedAgain) = (default, default, default, 0, false);
         _sizeTimer?.Stop();
+        SystemDialog?.Cancel();
+        SystemDialog = null;
         (_awaitsSize, _hasPublished) = (false, false);
         Motions.Leave();
         LeaveWatches();

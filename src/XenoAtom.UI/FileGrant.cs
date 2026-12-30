@@ -1,0 +1,73 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI;
+
+/// <summary>A file or a folder that the user has given to the application: in a dialog, by dropping it, or from the clipboard.</summary>
+/// <remarks>
+/// Some systems give only access to it, and no path. So read <see cref="Path"/> only when nothing else helps, and expect that there is none. A window system with grants of its own derives from
+/// this class.
+/// </remarks>
+public class FileGrant
+{
+    /// <summary>Initializes a new instance of the <see cref="FileGrant"/> class.</summary>
+    /// <param name="path">The path. It becomes a full one, and nothing has to be there.</param>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty, or no path.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    public FileGrant(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        Path = System.IO.Path.GetFullPath(path);
+        var name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Path));
+        Name = name.Length > 0 ? name : Path;
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="FileGrant"/> class, for a system that gives a name and no path.</summary>
+    /// <param name="name">The name that the user reads.</param>
+    /// <param name="path">The path, or <see langword="null"/>.</param>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    protected FileGrant(string name, string? path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        (Name, Path) = (name, path);
+    }
+
+    /// <summary>Gets the name that the user reads, with its ending.</summary>
+    public string Name { get; }
+
+    /// <summary>Gets the full path, or <see langword="null"/> where the system does not tell it.</summary>
+    public string? Path { get; }
+
+    /// <summary>Opens the file for reading. It does not keep the calling thread waiting for the disk.</summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>The content. The caller disposes it.</returns>
+    /// <exception cref="IOException">The file cannot be opened.</exception>
+    /// <exception cref="UnauthorizedAccessException">The application is not allowed to read it, or it is a folder.</exception>
+    public virtual ValueTask<Stream> OpenReadAsync(CancellationToken cancellationToken = default)
+        => OpenAsync(static path => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous), cancellationToken);
+
+    /// <summary>Opens the file for writing, and creates it when it is not there. What was in it is gone as soon as it is open.</summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>The empty file. The caller disposes it.</returns>
+    /// <exception cref="IOException">The file cannot be opened.</exception>
+    /// <exception cref="UnauthorizedAccessException">The application is not allowed to write it, or it is a folder.</exception>
+    public virtual ValueTask<Stream> OpenWriteAsync(CancellationToken cancellationToken = default)
+        => OpenAsync(static path => new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous), cancellationToken);
+
+    /// <summary>Returns <see cref="Name"/>.</summary>
+    /// <returns>The name.</returns>
+    public override string ToString() => Name;
+
+    private async ValueTask<Stream> OpenAsync(Func<string, FileStream> open, CancellationToken cancellationToken)
+    {
+        if (Path is not { } path)
+        {
+            throw new NotSupportedException($"{GetType().Name} gives no path, so it has to open {Name} itself.");
+        }
+
+        // A disk of the network can need seconds only to open a file. No WaitAsync: a file that opens after it would stay open.
+        return await Task.Run(() => open(path), cancellationToken).ConfigureAwait(false);
+    }
+}

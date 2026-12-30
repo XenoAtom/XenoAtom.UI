@@ -116,6 +116,8 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public IPlatformClipboard Clipboard => field ??= new SdlClipboard(Requests);
 
+    public IPlatformDialogs Dialogs => field ??= new SdlDialogs(Requests, Wake);
+
     /// <summary>Gets what waits for the window thread. It is made for the first one who asks.</summary>
     private WindowThreadRequests Requests
     {

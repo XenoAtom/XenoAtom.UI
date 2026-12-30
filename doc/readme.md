@@ -14,6 +14,7 @@
 | [Display](display.md) | What only shows something: plates, groups, lamps, progress, images, links |
 | [Live values](live-values.md) | What changes all the time: levels and curves of memory, disks and processors |
 | [Text](text.md) | Text to read and to select, fields, the keys in them, input methods and passwords |
+| [Files](files.md) | Files from the user: the dialogs of the system |
 | [Languages](languages.md) | The words of the framework in another language, numbers and dates, the direction |
 | [Popups, menus, dialogs and hints](popups.md) | What floats above a window: popups, menus, a bar with menus, the menu of the right button, dialogs, tooltips and toasts |
 | [Around the work](around.md) | Tool bars, documents in tabs, the lowest line of a window, and keys as caps |

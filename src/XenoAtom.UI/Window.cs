@@ -171,6 +171,11 @@ public sealed partial class Window : Visual
     {
         semantics.Role = Role.Window;
         semantics.Name = Title;
+        if (SystemDialog is not null)
+        {
+            // Nothing in the window tells it otherwise, and a tool would wonder why nobody answers.
+            semantics.Help = UIStrings.Of(this).SystemDialogIsOpen;
+        }
     }
 
     /// <inheritdoc/>

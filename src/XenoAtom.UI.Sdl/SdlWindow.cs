@@ -148,6 +148,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public IWindowSink Sink { get; }
 
+    /// <summary>Gets whether the window has gone.</summary>
+    public bool IsDisposed => _isDisposed;
+
+    /// <summary>Gets or sets what closes the dialog of the system over this window, and says whether it has ended. A window that never had one has none.</summary>
+    public Func<bool>? SystemDialog { get; set; }
+
     /// <summary>Gets the pointer, the keys and the text of this window.</summary>
     public SdlInput Input { get; }
 
@@ -510,6 +516,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         if (!_isDisposed)
         {
+            var hasDialog = SystemDialog?.Invoke() == false;
             _isDisposed = true;
             _platform.Remove(this);
             _platform.Menus?.OnOwnerChanged(Sink, false);
@@ -518,7 +525,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _windowsFrame?.Dispose();
             _background?.Dispose();
             _surface.Dispose();
-            DestroyNativeWindow();
+            if (hasDialog)
+            {
+                // SDL writes into the window when the dialog ends. The window that nobody sees is lost, and this is better than a crash.
+                SDL_HideWindow(_handle);
+            }
+            else
+            {
+                DestroyNativeWindow();
+            }
         }
     }
 

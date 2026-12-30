@@ -111,6 +111,12 @@ public sealed class Application
     /// <remarks>It opens everything that the system knows, also a program. Give it no address that comes from outside of the application.</remarks>
     public IPlatformLauncher? Launcher => _windowLoop.Platform.Launcher;
 
+    /// <summary>Gets whether a <see cref="FileDialog"/> can ask the user for a file. Not each window system has one.</summary>
+    public bool HasFileDialogs => Dialogs is not null;
+
+    /// <summary>Gets the dialogs of the system for files, or <see langword="null"/>.</summary>
+    internal IPlatformDialogs? Dialogs => _windowLoop.Platform.Dialogs;
+
     /// <summary>Gets the only clock of the application.</summary>
     public TimeProvider TimeProvider => _windowLoop.TimeProvider;
 

@@ -41,6 +41,8 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
     public IPlatformClipboard Clipboard => inner.Clipboard;
 
+    public IPlatformDialogs Dialogs => field ??= new WatchedDialogs(inner);
+
     public void Start(IPlatformSink sink)
     {
         inner.Start(sink);
@@ -104,6 +106,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     public void UseScreenReaders(IScreenReaderBridge bridge) => inner.UseScreenReaders(bridge);
 
     public void Dispose() => inner.Dispose();
+
+    private sealed class WatchedDialogs(SdlPlatform inner) : IPlatformDialogs
+    {
+        public ValueTask<FileList> ShowAsync(FileDialogRequest request, CancellationToken cancellationToken)
+            => inner.Dialogs.ShowAsync(request with { Owner = (request.Owner as WatchedWindow)?.Inner }, cancellationToken);
+    }
 
     internal sealed class WatchedWindow(WatchedPlatform platform, IWindowSink sink) : IPlatformWindow, IWindowSink
     {

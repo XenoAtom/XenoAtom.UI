@@ -147,6 +147,7 @@ The test stays as it is. A turn ends when both threads rest, the clock is the sa
 app.System.IsDark = true;
 app.System.TextScale = 1.5;
 app.System.Clipboard.Text = "192.168.1.20";
+app.System.Dialogs.Answer("/pictures/sea.png");         // the user chooses a file in the dialog of the system
 app.System.Launcher.Answer = _ => new(false);             // no app opens a link. Launcher.Links has all that were opened
 app.Resize(new SizeF64(400, 300));
 app.SetScale(2);                                          // the window moves to another display

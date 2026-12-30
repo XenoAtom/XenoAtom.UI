@@ -18,6 +18,7 @@ public sealed class TestSystem
         (_app, _platform) = (app, platform);
         platform.Clipboard = Clipboard = new TestClipboard(app);
         platform.Launcher = Launcher = new TestLauncher();
+        platform.Dialogs = Dialogs = new TestDialogs(app);
     }
 
     /// <summary>Gets the clipboard. It is only for this application, and not the one of the computer.</summary>
@@ -25,6 +26,9 @@ public sealed class TestSystem
 
     /// <summary>Gets what opens links. It only writes them down.</summary>
     public TestLauncher Launcher { get; }
+
+    /// <summary>Gets the dialogs for files. The test answers them.</summary>
+    public TestDialogs Dialogs { get; }
 
     /// <summary>Gets or sets whether the user wants dark colors.</summary>
     public bool? IsDark

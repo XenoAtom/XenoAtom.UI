@@ -1,0 +1,50 @@
+# Files
+
+How an app gets files from its user, and what it does with them. All of it uses `FileGrant`: a file or a folder that the user has given to the app.
+
+## A file is a grant
+
+```csharp
+file.Name                                             // "letter.txt"
+await using var stream = await file.OpenReadAsync();  // or OpenWriteAsync, which begins with an empty file
+file.Path                                             // null where the system gives only access
+```
+
+Read `Path` only when nothing else helps. Some systems give an app access to a file and no path. `FileList` has several files.
+
+## Ask for a file
+
+```csharp
+if (await FileDialog.OpenAsync(this, new FileDialogFilter("Pictures", ["png", "jpg"])) is { } picture) { … }
+var files = await FileDialog.OpenSeveralAsync(this);
+if (await FileDialog.SaveAsync(this, "letter.txt") is { } file) { … }
+var folder = await FileDialog.OpenFolderAsync(this);
+```
+
+The first argument is the window, or a visual in it. For a title, a first folder or a `CancellationToken`, create the dialog:
+
+```csharp
+await new FileDialog(FileDialogKind.Open) { Title = "Choose a font", StartFolder = fonts }.ShowAsync(this, token);
+```
+
+- **A user who cancels gives no file:** `null`, or an empty list. This is no error.
+- **A system that cannot show the dialog** gives an `IOException` with the reason. On Linux this happens without a portal of the desktop and without the program `zenity`. `Application.HasFileDialogs` is `false` for a window system that has no dialogs at all.
+- **A window has one dialog at a time.** A second one gives no file at once, so two clicks on a button do not open two.
+- **When the window closes,** the answer is no file.
+- `SaveAsync` writes nothing. The system asks the user whether to replace a file that is there.
+
+| | What shows the dialog |
+| :--- | :--- |
+| macOS | A sheet of the system |
+| Windows | The dialogs of the shell. Nobody has tried them yet |
+| Linux | The portal of the desktop, or `zenity` |
+
+In a test nothing appears, and the test is the user:
+
+```csharp
+app.Find(Role.Button, "Open").Click();
+app.System.Dialogs.Open.Single().Filters                // what the app has asked for
+app.System.Dialogs.Answer("/pictures/sea.png");         // or Cancel(), or Fail("There is no portal.")
+```
+
+An agent sees that a dialog is open in the `help` of the window.
