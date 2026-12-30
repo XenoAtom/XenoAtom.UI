@@ -94,7 +94,9 @@ internal static class WindowChecks
             await run.Until(() => window.IsActive);
             run.User.Type(Key.Tab);
             await run.Until(() => button.IsFocused);
-            await run.Until(() => seen.SeenTime >= TimeSpan.FromSeconds(0.2));
+
+            // Longer than the answer needs: the system tells the time of a key in whole milliseconds, so it can be a little before the time of this clock.
+            await run.Until(() => seen.SeenTime >= TimeSpan.FromSeconds(0.25));
             CheckRun.IsTrue(!isAnswered);
             run.User.Type(Key.Enter);
             await run.Until(() => clicks == 1);

@@ -155,6 +155,14 @@ public sealed class Application
     /// <summary>Gets the trash of the system, or <see langword="null"/> when it has none.</summary>
     public IPlatformTrash? Trash => _windowLoop.Platform.Trash;
 
+    /// <summary>Gets the pipette of the system, which takes a color from the screen, or <see langword="null"/> when it has none, as Windows. A <see cref="Controls.ColorPanel"/> has a button for it.</summary>
+    public IPlatformColorSampler? ColorSampler => _windowLoop.Platform.ColorSampler;
+
+    /// <summary>
+    /// Gets or sets who waits for a color of the screen, or <see langword="null"/>. The pipette takes the keyboard from the window, and the popup that has asked must stay open meanwhile.
+    /// </summary>
+    internal object? ColorRequest { get; set; }
+
     /// <summary>Gets whether a <see cref="FileDialog"/> can ask the user for a file. Not each window system has one.</summary>
     public bool HasFileDialogs => Dialogs is not null;
 

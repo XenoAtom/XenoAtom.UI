@@ -137,7 +137,6 @@ internal sealed partial class ItemRows : Visual
     public (double Top, double Height) GetPlace(int index)
         => (Top + (_heights.Items.GetTop(index) / _scale), index < Count ? _heights.Items.GetHeight(index) / _scale : 0);
 
-
     /// <summary>Gets whether the height of an item is not only expected.</summary>
     public bool IsKnown(int index) => _heights.Items.IsKnown(index);
 

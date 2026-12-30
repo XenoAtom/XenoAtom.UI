@@ -148,6 +148,7 @@ app.System.IsDark = true;
 app.System.TextScale = 1.5;
 app.System.Clipboard.Text = "192.168.1.20";
 app.System.Dialogs.Answer("/pictures/sea.png");         // the user chooses a file in the dialog of the system
+app.System.ColorSampler.Answer(Color.FromSrgb(75, 182, 255)); // the user takes a color from the screen
 app.System.Drag.MoveTo(app.Find(Role.List, "Files"));     // the user comes with something from another app
 app.System.Drag.Drop("/tmp/a.txt");
 app.System.Drag.EndOut(DropEffect.Move);                  // another app takes what the user has dragged out of the windows, Drag.Out
