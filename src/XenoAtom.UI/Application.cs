@@ -187,6 +187,9 @@ public sealed class Application
     /// </summary>
     internal event Action<string?, Exception?>? Noticed;
 
+    /// <summary>Called with each visual that leaves its window, while it is still in it. Who listens must not throw.</summary>
+    internal event Action<Visual>? Leaving;
+
     /// <summary>Gets or sets who gets each key before the visuals of a window. It returns whether the key is used up.</summary>
     internal Func<Window, InputEvent, bool>? PreviewKey { get; set; }
 
@@ -674,6 +677,8 @@ public sealed class Application
     }
 
     internal void OnSceneMade(Window window, Scene scene) => SceneIsMade?.Invoke(window, scene);
+
+    internal void OnLeaving(Visual visual) => Leaving?.Invoke(visual);
 
     internal void EndTurn()
     {

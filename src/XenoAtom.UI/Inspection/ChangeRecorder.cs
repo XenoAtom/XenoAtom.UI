@@ -51,6 +51,9 @@ internal abstract class ChangeRecorder
     /// <summary>Gets how long ago the last input or action of a tool began, or <see langword="null"/> when there was none.</summary>
     public abstract TimeSpan? TimeSinceCause { get; }
 
+    /// <summary>Gets how many keys and texts have gone to a secret until now. Any thread can ask.</summary>
+    public abstract long SecretInputs { get; }
+
     /// <summary>
     /// Gets what the UI thread works on, such as <c>PointerReleased on Button #save [4]</c>, and for how long. Any thread can ask, also while the UI thread hangs.
     /// It is <see langword="null"/> for work that has no input, such as what follows an <see langword="await"/>.

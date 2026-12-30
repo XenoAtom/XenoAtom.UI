@@ -271,7 +271,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         {
             try
             {
-                var locator = await LocateAsync(app, new ProbeRequest(window, HasLocator: true), cancellationToken).ConfigureAwait(false);
+                var locator = (await ProbeAsync(app, new ProbeRequest(window, HasLocator: true), cancellationToken).ConfigureAwait(false))?.Locator;
                 if ((await app.GetTreeAsync(new TreeQuery(window, MaxNodes: 1, HasSemantics: true), cancellationToken).ConfigureAwait(false)).Windows is [var now, ..])
                 {
                     Record(entry, TestWriter.WriteSize(locator, now.Width, now.Height));
@@ -506,11 +506,13 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
         var value = arguments.GetText("value");
-        var locator = await LocateAsync(app, new ProbeRequest(node, HasLocator: true), cancellationToken).ConfigureAwait(false);
+        var probe = await ProbeAsync(app, new ProbeRequest(node, HasLocator: true), cancellationToken).ConfigureAwait(false);
+
+        // The number is always the same node. An id can go over to another one, such as a field for a password.
         var result = await RecordAsync(
             entry,
-            () => app.ActAsync(new ActRequest(node, action, value), cancellationToken),
-            () => TestWriter.WriteAction(locator, Enum.Parse<SemanticActions>(action, ignoreCase: true), value)).ConfigureAwait(false);
+            () => app.ActAsync(new ActRequest(probe?.Node ?? node, action, value), cancellationToken),
+            isSecret => TestWriter.WriteAction(probe?.Locator, Enum.Parse<SemanticActions>(action, ignoreCase: true), value, isSecret ?? false)).ConfigureAwait(false);
         return Write(result, "Done.", result.IsDone ? "" : $"It was not done: {await FindReasonAsync().ConfigureAwait(false)}");
 
         async Task<string> FindReasonAsync()
@@ -534,8 +536,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var locator = await LocateAsync(app, new ProbeRequest(request.Node, HasLocator: true), cancellationToken).ConfigureAwait(false);
-        var result = await RecordAsync(entry, () => app.SetPropertyAsync(request, cancellationToken), () => TestWriter.WriteProperty(locator, request)).ConfigureAwait(false);
+        var probe = await ProbeAsync(app, new ProbeRequest(request.Node, HasLocator: true), cancellationToken).ConfigureAwait(false);
+        var result = await RecordAsync(entry, () => app.SetPropertyAsync(request, cancellationToken), isSecret => TestWriter.WriteProperty(probe?.Locator, request, isSecret ?? true)).ConfigureAwait(false);
         return change switch
         {
             PropertyChange.Set => Write(result, "Set.", "It was not set: the node is gone."),
@@ -565,27 +567,17 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
         var isForKeyboard = request.Kind is InputKind.Key or InputKind.Text;
         var place = !isForKeyboard && request is { X: { } x, Y: { } y } ? new Place(x, y) : null;
-        var locator = await LocateAsync(app, new ProbeRequest(request.Node, place, HasLocator: true), cancellationToken).ConfigureAwait(false);
-        var isSecret = false;
-        if (isForKeyboard)
-        {
-            // The keyboard is in a named node, or wherever it is in a window. When nobody knows where, it can be a secret.
-            var field = locator?.Role == nameof(Accessibility.Role.Window)
-                ? await LocateAsync(app, new ProbeRequest(request.Node, IsFocused: true, HasLocator: true), cancellationToken).ConfigureAwait(false)
-                : locator;
-            isSecret = field is not { IsSecret: false };
-        }
-
-        var result = await RecordAsync(entry, () => app.InputAsync(request, cancellationToken), () => TestWriter.WriteInput(request, locator, isSecret)).ConfigureAwait(false);
+        var probe = await ProbeAsync(app, new ProbeRequest(request.Node, place, HasLocator: true), cancellationToken).ConfigureAwait(false);
+        var result = await RecordAsync(entry, () => app.InputAsync(request, cancellationToken), isSecret => TestWriter.WriteInput(request, probe?.Locator, isSecret ?? true)).ConfigureAwait(false);
         return Write(result, "Sent.", "It was not sent: the window has closed.");
     }
 
     /// <summary>Finds out how a test finds what a step is about, before the step changes it. A step does not fail because of this.</summary>
-    private static async Task<NodeLocator?> LocateAsync(IInspectedApp app, ProbeRequest request, CancellationToken cancellationToken)
+    private static async Task<ProbeResult?> ProbeAsync(IInspectedApp app, ProbeRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            return (await app.ProbeAsync(request, cancellationToken).ConfigureAwait(false)).Locator;
+            return await app.ProbeAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonRpcException)
         {
@@ -594,21 +586,25 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     }
 
     /// <summary>Does a step and writes it down for ui_test, also when the code of the app fails in it. One that was refused is no step.</summary>
-    private async Task<ActResult> RecordAsync(InspectedAppEntry entry, Func<Task<ActResult>> act, Func<TestStep> write)
+    /// <param name="entry">The application.</param>
+    /// <param name="act">Does the step.</param>
+    /// <param name="write">Writes the step. It gets whether it was about a secret, or <see langword="null"/> when the application has not said it.</param>
+    private async Task<ActResult> RecordAsync(InspectedAppEntry entry, Func<Task<ActResult>> act, Func<bool?, TestStep> write)
     {
         try
         {
             var result = await act().ConfigureAwait(false);
             if (result.IsDone)
             {
-                Record(entry, result.HasEnded ? TestWriter.AddNote(write(), AfterTheEnd) : write());
+                var step = write(result.IsSecret);
+                Record(entry, result.HasEnded ? TestWriter.AddNote(step, AfterTheEnd) : step);
             }
 
             return result;
         }
         catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.Failed or InspectedAppErrors.Unknown or JsonRpcErrorCodes.Unavailable)
         {
-            Record(entry, TestWriter.AddNote(write(), exception.Code == JsonRpcErrorCodes.Unavailable ? AfterTheEnd : exception.Message));
+            Record(entry, TestWriter.AddNote(write(null), exception.Code == JsonRpcErrorCodes.Unavailable ? AfterTheEnd : exception.Message));
             throw;
         }
     }

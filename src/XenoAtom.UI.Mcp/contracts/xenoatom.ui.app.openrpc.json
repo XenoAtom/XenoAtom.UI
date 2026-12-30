@@ -340,6 +340,10 @@
             "minimum": -2147483648,
             "maximum": 2147483647
           },
+          "isSecret": {
+            "description": "Whether a text, a key or a value has gone to a secret, or nobody knows where. Then it is written down nowhere.",
+            "type": "boolean"
+          },
           "hasEnded": {
             "description": "Whether the application has ended because of it, for example with its last window.",
             "type": "boolean",
@@ -358,6 +362,7 @@
           "firstScene",
           "changes",
           "omittedChanges",
+          "isSecret",
           "hasEnded",
           "hasMessages"
         ]

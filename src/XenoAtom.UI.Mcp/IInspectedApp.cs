@@ -601,9 +601,10 @@ public sealed record LookRequest(
 /// <param name="FirstScene">The scene from before. What came of the action are those after it.</param>
 /// <param name="Changes">What has changed in the semantic tree: <c>+</c> is new, <c>-</c> is gone, <c>~</c> is different.</param>
 /// <param name="OmittedChanges">The number of changes that are left out.</param>
+/// <param name="IsSecret">Whether a text, a key or a value has gone to a secret, or nobody knows where. Then it is written down nowhere.</param>
 /// <param name="HasEnded">Whether the application has ended because of it, for example with its last window.</param>
 /// <param name="HasMessages">Whether the application has reported an exception or a warning meanwhile, see <see cref="IInspectedApp.GetMessagesAsync"/>.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool HasEnded = false, bool HasMessages = false);
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool IsSecret, bool HasEnded = false, bool HasMessages = false);
 
 /// <summary>The JSON of <see cref="IInspectedApp"/>, without reflection.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]

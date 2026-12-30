@@ -73,7 +73,7 @@ internal static class TestWriter
             : null;
     }
 
-    public static TestStep WriteAction(NodeLocator? locator, SemanticActions action, string? value)
+    public static TestStep WriteAction(NodeLocator? locator, SemanticActions action, string? value, bool isSecret)
     {
         if (WriteFind(locator) is not { } find)
         {
@@ -81,7 +81,7 @@ internal static class TestWriter
         }
 
         return action == SemanticActions.SetValue
-            ? new TestStep(locator!.IsSecret ? $"{find}.Fill({Secret});{SecretNote}" : $"{find}.Fill({Quote(value ?? "")});")
+            ? new TestStep(isSecret || locator!.IsSecret ? $"{find}.Fill({Secret});{SecretNote}" : $"{find}.Fill({Quote(value ?? "")});")
             : new TestStep($"{find}.{action}();");
     }
 
@@ -141,7 +141,7 @@ internal static class TestWriter
         };
     }
 
-    public static TestStep WriteProperty(NodeLocator? locator, PropertyRequest request)
+    public static TestStep WriteProperty(NodeLocator? locator, PropertyRequest request, bool isSecret)
     {
         var note = CreateNote($"The property {request.Property} was changed by a tool ({request.Change}). Change it in the code of the app.").Code;
         if (WriteFind(locator) is not { } find)
@@ -149,7 +149,7 @@ internal static class TestWriter
             return new TestStep(note);
         }
 
-        var value = request.Value is null ? "null" : Quote(request.Value);
+        var value = request.Value is null ? "null" : isSecret ? Secret : Quote(request.Value);
         var target = $"{find}.Target, {Quote(request.Property)}";
         return new TestStep(note, request.Change switch
         {

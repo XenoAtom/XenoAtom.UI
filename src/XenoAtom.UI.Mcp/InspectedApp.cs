@@ -331,7 +331,15 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
             throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no action \"{request.Action}\". The actions are {string.Join(", ", Enum.GetNames<SemanticActions>().Skip(1))}.");
         }
 
-        return ChangeAsync(inspector => Perform(inspector, Resolve(inspector, request.Node), action, request.Value), afterChange: null, cancellationToken);
+        return ChangeAsync(
+            inspector =>
+            {
+                var target = Resolve(inspector, request.Node);
+                var isSecret = SnapshotBuilder.IsSecret(inspector.GetVisual(target)!);
+                return (Perform(inspector, target, action, request.Value), isSecret);
+            },
+            afterChange: null,
+            cancellationToken);
     }
 
     public async Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default)
@@ -347,7 +355,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 inspector =>
                 {
                     (window, events) = CreateInput(inspector, request);
-                    return true;
+                    return (true, window.FocusedVisual is { } focused && SnapshotBuilder.IsSecret(focused));
                 },
                 () => SendAsync(window!, events, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
@@ -604,7 +612,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                         application.Changes?.EndInput();
                     }
 
-                    return true;
+                    return (true, false);
                 },
                 WaitForSizesAsync,
                 cancellationToken).ConfigureAwait(false);
@@ -651,16 +659,20 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     {
         return ChangeAsync(Change, afterChange: null, cancellationToken);
 
-        bool Change(AppInspector inspector)
+        (bool IsDone, bool IsSecret) Change(AppInspector inspector)
         {
             var target = Resolve(inspector, request.Node);
-            return request.Change switch
+
+            // A label can follow the same state as a field for a password.
+            var isSecret = request.Value is not null && inspector.GetDetails(target)?.Properties.Any(property => property.Name == request.Property && property.IsSecret) == true;
+            var isDone = request.Change switch
             {
                 PropertyChange.Set => inspector.SetProperty(target, request.Property, request.Value),
                 PropertyChange.Override => inspector.OverrideProperty(target, request.Property, request.Value),
                 PropertyChange.Reset => inspector.ResetProperty(target, request.Property),
                 _ => throw new JsonRpcException(InspectedAppErrors.Refused, $"There is no change {request.Change}."),
             };
+            return (isDone, isSecret);
         }
     }
 
@@ -908,13 +920,18 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             throw new JsonRpcException(InspectedAppErrors.NotAnswering, $"There was no picture after {GetSeconds(s_maxTimeToDraw)} seconds. The app always changes something, or its UI thread hangs.{WriteActivity()}");
         }
-        catch (ArgumentException exception)
-        {
-            throw new JsonRpcException(InspectedAppErrors.Refused, exception.Message);
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is InvalidOperationException or OperationCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw CreateEnded();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The picture is too large, or the code of the application that draws has failed. When the application has ended, this call says so.
+            throw await CallAsync(
+                inspector => exception is ArgumentException && !inspector.QuotesSecret(exception.Message)
+                    ? new JsonRpcException(InspectedAppErrors.Refused, exception.Message)
+                    : CreateFailed(inspector, exception),
+                cancellationToken).ConfigureAwait(false);
         }
 
         return result.Status switch
@@ -973,10 +990,10 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
     }
 
     /// <summary>Changes something, waits until the application is at rest, and compares the trees.</summary>
-    /// <param name="change">Runs on the UI thread, and returns whether it was done.</param>
+    /// <param name="change">Runs on the UI thread, and returns whether it was done, and whether it was about a secret.</param>
     /// <param name="afterChange">What follows outside of the UI thread and returns whether it was done, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Ends the call.</param>
-    private async Task<ActResult> ChangeAsync(Func<AppInspector, bool> change, Func<Task<bool>>? afterChange, CancellationToken cancellationToken)
+    private async Task<ActResult> ChangeAsync(Func<AppInspector, (bool IsDone, bool IsSecret)> change, Func<Task<bool>>? afterChange, CancellationToken cancellationToken)
     {
         if (options.IsReadOnly)
         {
@@ -986,15 +1003,22 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         var turns = new TurnCounter();
         var isDone = false;
         var scene = "";
+        var isSecret = false;
         var messages = 0L;
+
+        // The focus can go on to a secret while keys are on their way.
+        ChangeRecorder? recorder = null;
+        var secretInputs = 0L;
         try
         {
-            (isDone, var before) = await CallAsync(
+            ((isDone, isSecret), var before) = await CallAsync(
                 inspector =>
                 {
                     var before = CaptureAll(inspector);
                     inspector.TurnEnded += turns.OnTurnEnded;
                     messages = MessageLog.Get(application).Total;
+                    recorder = application.Changes;
+                    secretInputs = recorder?.SecretInputs ?? 0;
                     return (change(inspector), before);
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -1017,17 +1041,17 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
                 }
             }
 
-            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, HasMessages: hasMessages);
+            return new ActResult(isDone, isQuiet, GetScene(after), scene, changes.Take(count).ToArray(), changes.Count - count, IsAboutSecret(), HasMessages: hasMessages);
         }
         catch (JsonRpcException exception) when (isDone)
         {
             // Nothing may say now that it was not done.
             return exception.Code switch
             {
-                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0, HasEnded: true),
+                JsonRpcErrorCodes.Unavailable => new ActResult(isDone, IsQuiet: true, scene, scene, ["The app has ended."], 0, IsAboutSecret(), HasEnded: true),
                 InspectedAppErrors.NotAnswering or InspectedAppErrors.Unknown
                     => throw new JsonRpcException(InspectedAppErrors.Unknown, $"It was done, but then the UI thread of the app did not answer any more: a handler works or hangs.{WriteActivity()}"),
-                _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0),
+                _ => new ActResult(isDone, IsQuiet: true, scene, scene, [$"What has changed cannot be told. {exception.Message}"], 0, IsAboutSecret()),
             };
         }
         catch (TimeoutException)
@@ -1038,6 +1062,8 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             StopListening(turns.OnTurnEnded);
         }
+
+        bool IsAboutSecret() => isSecret || recorder is null || recorder.SecretInputs != secretInputs;
     }
 
     // A call that was cancelled can still be about to add it on the UI thread, so it is taken out there, after the call.

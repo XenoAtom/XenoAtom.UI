@@ -239,6 +239,7 @@ public sealed class ChangeLog
 
         // The keys that went down in a secret. Another visual can get the focus before they go up.
         private readonly HashSet<Key> _secretKeys = [];
+        private long _secretInputs;
 
         // What the UI thread works on, for another thread. It has no values and no keys, so it needs no search for secrets.
         private readonly Lock _activityLock = new();
@@ -301,6 +302,7 @@ public sealed class ChangeLog
                 var isInSecret = _inputTarget is { } target && SnapshotBuilder.IsSecret(target);
                 var isHeld = _secretKeys.Contains(input.Key) && (input.Kind == InputEventKind.KeyUp || input.IsRepeat);
                 _isInputSecret = isInSecret || isHeld;
+                CountSecretInput();
                 _ = _isInputSecret && input.Kind == InputEventKind.KeyDown ? _secretKeys.Add(input.Key) : _secretKeys.Remove(input.Key);
             }
 
@@ -312,8 +314,14 @@ public sealed class ChangeLog
             EndInput();
             (_inputWindow, _inputTarget, _input) = (window, window.FocusedVisual, default);
             _isText = true;
+            _isInputSecret = _inputTarget is { } target && SnapshotBuilder.IsSecret(target);
+            CountSecretInput();
             TellCause();
         }
+
+        public override long SecretInputs => Volatile.Read(ref _secretInputs);
+
+        private void CountSecretInput() => Volatile.Write(ref _secretInputs, _secretInputs + (_isInputSecret ? 1 : 0));
 
         public override void EndInput()
         {

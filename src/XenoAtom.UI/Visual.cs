@@ -549,6 +549,7 @@ public abstract partial class Visual : DispatcherObject
         }
 
         _isLeaving = true;
+        Window.Application?.OnLeaving(this);
         try
         {
             Window.Forget(this);

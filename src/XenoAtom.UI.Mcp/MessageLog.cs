@@ -32,6 +32,7 @@ internal sealed class MessageLog
     {
         _application = application;
         application.Noticed += Add;
+        AppInspector.Get(application).RememberSecrets();
     }
 
     /// <summary>Gets the log of an application, which begins with the first call.</summary>
