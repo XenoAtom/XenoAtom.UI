@@ -95,7 +95,7 @@ new Plate(waves).Tooltip(() => $"{length.Value} bars");   // follows the value, 
 new Button(saveCommand);                                  // the description of the command, and its keys
 ```
 
-The hint comes when the mouse stays for 250 ms. The next one comes at once, so a user can read along a toolbar. A press, a key, a dialog and another window close it, and so does scrolling its visual. It never takes the keyboard, and the pointer goes through it.
+The hint comes when the mouse stays for 250 ms. The next one comes at once, so a user can read along a toolbar. A press, a key, a dialog and another window close it, and so does scrolling its visual. It comes again only when the mouse has left the visual and comes back, not when a popup over it closes. It never takes the keyboard, and the pointer goes through it.
 
 - A finger and the keyboard never see it. So a hint says nothing that is nowhere else.
 - A screen reader and a tool get its text as the help of the visual.

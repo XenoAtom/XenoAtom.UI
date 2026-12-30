@@ -104,6 +104,34 @@ public sealed class TooltipTests
     }
 
     [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    public void PopupThatCloses_DoesNotBringItBack(bool isOpen, bool hasWindows)
+    {
+        using var app = Show(hasWindows);
+        app.Activate();
+        var popup = new Popup(new Button("Undo"));
+        _cut.Click(() => popup.Open(_cut));
+        Hover(app, "Cut");
+        app.Advance(TimeSpan.FromMilliseconds(isOpen ? 300 : 100));
+        app.Find(Role.Button, "Cut").Click();
+        Assert.IsTrue(popup.IsOpen);
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        app.PressKey(Key.Escape);
+        Assert.IsFalse(popup.IsOpen);
+        Assert.IsNull(GetHint(app), "The mouse has not moved.");
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsNull(GetHint(app));
+
+        Hover(app, "Paste");
+        Hover(app, "Cut");
+        app.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.AreEqual("Cut the selection", GetHint(app), "The mouse has come back.");
+    }
+
+    [TestMethod]
     public void FingerAndKeyboard_OpenNone()
     {
         using var app = Show(hasWindows: false);
