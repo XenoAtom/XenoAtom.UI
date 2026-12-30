@@ -146,7 +146,16 @@ internal sealed class TextLines
             _whole = new char[_reusable is null ? text.Length : (int)BitOperations.RoundUpToPowerOf2((uint)text.Length)];
         }
 
-        text.CopyTo(_whole);
+        if (parts.Style.IsCapitals)
+        {
+            // As in other lines, it is the text that is seen. The casing of .NET keeps the number of characters.
+            text.ToUpper(_whole, CultureInfo.CurrentCulture);
+        }
+        else
+        {
+            text.CopyTo(_whole);
+        }
+
         _wholeLength = text.Length;
 
         // The start gets one more when the number is odd.
@@ -166,6 +175,24 @@ internal sealed class TextLines
 
     /// <summary>Gets the place in <see cref="Text"/> of one in <see cref="LaidOutText"/>.</summary>
     public int GetWholeIndex(int index) => _wholeLength < 0 || index <= _hidden.Start ? index : index - TextService.Ellipsis.Length + _hidden.Length;
+
+    /// <summary>Gets the place in <see cref="Text"/> at a point. Beyond the last character before an ellipsis it is behind all that is hidden.</summary>
+    /// <param name="hit">What <see cref="HitTest"/> has found.</param>
+    /// <param name="point">The point.</param>
+    public int GetWholeIndex(in TextHit hit, PointF64 point)
+    {
+        if (_wholeLength < 0)
+        {
+            ref readonly var line = ref Lines[_reusable?.GetLineIndex(hit.Position) ?? _layout!.GetLineIndex(hit.Position)];
+            if (line.HasEllipsis && hit.Position.Index >= line.ShownEnd)
+            {
+                var end = (_reusable?.GetCaret(hit.Position) ?? _layout!.GetCaret(hit.Position)).Left;
+                return (line.IsRightToLeft ? point.X < end : point.X > end) ? line.Range.End : line.ShownEnd;
+            }
+        }
+
+        return GetWholeIndex(hit.Position.Index);
+    }
 
     /// <summary>Fills what is behind a part of the text.</summary>
     /// <param name="context">What draws it.</param>
@@ -206,7 +233,7 @@ internal sealed class TextLines
         }
     }
 
-    private int GetAreas(TextRange range, Span<RectF64> areas) => _reusable?.GetSelection(range, areas) ?? _layout!.GetSelection(range, areas);
+    internal int GetAreas(TextRange range, Span<RectF64> areas) => _reusable?.GetSelection(range, areas) ?? _layout!.GetSelection(range, areas);
 
     private void Build(TextService texts, in TextParts parts, TextLayoutOptions options)
     {
