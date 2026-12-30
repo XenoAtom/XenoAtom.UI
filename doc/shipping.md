@@ -10,10 +10,12 @@ From a project to what users start: one native program for each system, with its
   <PublishAot>true</PublishAot>
   <ApplicationIcon>app.ico</ApplicationIcon>
   <ApplicationManifest>app.manifest</ApplicationManifest>
+  <AssemblyName>letters</AssemblyName>
 </PropertyGroup>
 ```
 
 - **`PublishAot`** makes one native program that needs no .NET on the computer. Build it on the system that it is for: .NET does not make a native program for another one.
+- **`AssemblyName`** is the file name of the program. On Linux it is also a command, so the script takes only small letters, digits and hyphens. The user sees the name of the app instead.
 - **`WinExe`** shows no console window on Windows. Nobody sees an error there either, so `Exe` is better during development. The other systems ignore it.
 - **[`Desktop.Default`](window-systems.md#sdl)** also runs where no driver for Vulkan is. `Application.Graphics` tells what draws, for the page about your app.
 - **An [`AppId`](window-systems.md#about-the-app)** such as `com.example.letters` names the folders of the app and groups its windows. Use the same one in the commands below. It also keeps what the driver has compiled for the next start.
@@ -93,7 +95,7 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 | `Desktop.Vulkan` | 10,102,216 |
 | `Desktop.Default`, with both | 10,615,976 |
 
-Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.5 MB, and the archive of the gallery for Linux on Arm 9.0 MB.
+Beside the program are SDL with 2.9 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 24.5 MB, and the archive of the gallery for Linux on Arm 9.0 MB.
 
 This is in the program with `Desktop.Vulkan`:
 

@@ -100,8 +100,8 @@ done
 iconset=$work/icon.iconset
 mkdir "$iconset"
 for size in 16 32 128 256 512; do
-  sips -z $size $size "$icon" --out "$iconset/icon_${size}x$size.png" > /dev/null
-  if [ $((size * 2)) -le "$width" ]; then sips -z $((size * 2)) $((size * 2)) "$icon" --out "$iconset/icon_${size}x$size@2x.png" > /dev/null; fi
+  sips -s format png -z $size $size "$icon" --out "$iconset/icon_${size}x$size.png" > /dev/null
+  if [ $((size * 2)) -le "$width" ]; then sips -s format png -z $((size * 2)) $((size * 2)) "$icon" --out "$iconset/icon_${size}x$size@2x.png" > /dev/null; fi
 done
 iconutil -c icns "$iconset" -o "$resources/icon.icns"
 for license in ${licenses[@]+"${licenses[@]}"}; do
@@ -139,7 +139,7 @@ if [ -n "$sign" ]; then
   else
     options+=(--timestamp)
   fi
-  find "$bin" -type f ! -path "$bin/$program" -print0 | xargs -0 codesign "${options[@]}" --sign "$sign"
+  find "$bin" -type f ! -samefile "$bin/$program" -print0 | xargs -0 codesign "${options[@]}" --sign "$sign"
   codesign "${options[@]}" --sign "$sign" "$app"
   codesign --verify --strict --deep "$app"
 fi
@@ -147,7 +147,7 @@ fi
 # The app of the last run stays until the new one is complete, beside it.
 rm -rf "$next"
 mv "$app" "$next"
-if [ -e "$target" ]; then
+if [ -e "$target" ] || [ -L "$target" ]; then
   [ "$(plutil -extract CFBundleIdentifier raw "$target/Contents/Info.plist" 2> /dev/null)" = "$id" ] || fail "$target is another app. Move it away."
   rm -rf "$target"
 fi
