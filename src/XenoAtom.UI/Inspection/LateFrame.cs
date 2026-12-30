@@ -15,6 +15,6 @@ public readonly record struct LateFrame(long Scene, TimeSpan Age, TimeSpan DrawT
     /// <summary>Gets the time for <see cref="FrameStep.Gpu"/>, or <see langword="null"/> when nobody knows it.</summary>
     public TimeSpan? GpuTime { get; init; }
 
-    /// <summary>Gets the step that took the most of the time.</summary>
-    public FrameStep Step => GpuTime > DrawTime && GpuTime > PresentTime ? FrameStep.Gpu : DrawTime > PresentTime ? FrameStep.Draw : FrameStep.Present;
+    /// <summary>Gets the step that took the most of the time. The GPU works beside the others, so it counts only when it needed more than the <see cref="Interval"/> itself.</summary>
+    public FrameStep Step => GpuTime > Interval && GpuTime > DrawTime && GpuTime > PresentTime ? FrameStep.Gpu : DrawTime > PresentTime ? FrameStep.Draw : FrameStep.Present;
 }

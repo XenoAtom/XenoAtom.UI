@@ -485,7 +485,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             text.Append("  ").Append(property.Name);
             text.Append(property.IsSecret ? " is a secret" : property.Error is { } error ? $" has failed with {error}" : $" = {property.Value ?? "null"}");
             text.Append(" (").Append(property.Type).Append(property.CanSet ? "" : property.CanOverride ? ", can only be overridden" : ", read only");
-            text.Append(property.IsOverridden ? ", overridden by a tool" : "").Append(property.Default is null ? "" : $", default {property.Default}").Append(")\n");
+            text.Append(property.IsOverridden ? ", overridden by a tool" : "").Append(property.Default is not { } start ? "" : start.Length == 0 ? ", default \"\"" : $", default {start}").Append(")\n");
             foreach (var line in property.Origin?.Split('\n') ?? [])
             {
                 text.Append("    ← ").Append(line).Append('\n');

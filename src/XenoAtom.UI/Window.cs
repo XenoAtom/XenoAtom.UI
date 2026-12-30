@@ -29,6 +29,10 @@ public sealed partial class Window : Visual
     private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
+    private long _overlayVersion;
+
+    // The one of the last scene, for the same scene with another picture of the overlay.
+    private bool _hasSecretInScene;
     private volatile WindowFrameRecorder? _frames;
 
     /// <summary>Initializes a new instance of the <see cref="Window"/> class.</summary>
@@ -39,7 +43,6 @@ public sealed partial class Window : Visual
         ArgumentNullException.ThrowIfNull(title);
         Motions = new WindowMotions(this);
         Title = title;
-        Background = ThemeColor.Plate;
         Scale = 1;
     }
 
@@ -49,7 +52,7 @@ public sealed partial class Window : Visual
 
     /// <summary>Gets or sets the color behind everything. By default <see cref="ThemeColor.Plate"/>.</summary>
     [Bindable]
-    public partial ThemeColor Background { get; set; }
+    public partial ThemeColor Background { get; set; } = ThemeColor.Plate;
 
     /// <summary>Gets or sets what is in the window.</summary>
     /// <exception cref="InvalidOperationException">The visual is in another one already.</exception>
@@ -370,6 +373,12 @@ public sealed partial class Window : Visual
             // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
             Frames?.Finished(SceneNumber);
             Application!.OnSceneMade(this, scene);
+            _hasSecretInScene = scene.HasSecret;
+        }
+        else
+        {
+            // It is the same picture again, and nobody looks into it a second time.
+            scene.HasSecret = _hasSecretInScene;
         }
 
         Overlay?.AddTo(scene);
@@ -399,6 +408,9 @@ public sealed partial class Window : Visual
             Overlay?.OnSceneMade();
         }
     }
+
+    /// <summary>Gives the next <see cref="SceneOverlay.Version"/>.</summary>
+    internal long TakeOverlayVersion() => ++_overlayVersion;
 
     /// <summary>Makes this frame show another picture of the overlay, or none.</summary>
     internal void InvalidateOverlay()

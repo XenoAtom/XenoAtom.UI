@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -38,6 +39,14 @@ public sealed partial class PropertyDefaultTests
     }
 
     [TestMethod]
+    public void WindowsAndScrollViewers_BeginWithTheirDefaults()
+    {
+        using var app = new TestApplication(static () => new Window("Mixer") { Content = new ScrollViewer(new Made()) { Id = "scroll" } });
+        Assert.AreEqual((nameof(ScrollDirections.Vertical), true), Tell(Get(app, "scroll"), nameof(ScrollViewer.Directions)));
+        Assert.AreEqual((ThemeColor.Plate.ToString(), true), Tell(app.Inspector.GetDetails(app.Inspector.GetNode(app.Window))!, nameof(Window.Background)));
+    }
+
+    [TestMethod]
     public void Default_FollowsAChange()
     {
         using var app = new TestApplication(static () => new Window("Mixer") { Content = new Button("Save") { Id = "save" } });
@@ -53,6 +62,29 @@ public sealed partial class PropertyDefaultTests
     {
         using var app = new TestApplication(static () => new Window("Mixer") { Content = new Made { Id = "made" } });
         Assert.AreEqual((null, null), Tell(Get(app, "made"), nameof(Made.Root)));
+    }
+
+    [TestMethod]
+    public void Default_NeverTellsASecret()
+    {
+        using var app = new TestApplication(static () => new Window("Mixer") { Content = new Made { Id = "made" } });
+        var target = Get(app, "made").Node.Target;
+        foreach (var name in new[] { nameof(Made.Caption), nameof(Made.Hint), nameof(Made.Code) })
+        {
+            // Code of the app answers, and nobody knows from where. Its value can have come from a secret.
+            Assert.AreEqual((null, null), Tell(Get(app, "made"), name), name);
+        }
+
+        Assert.AreEqual(("", true), Tell(Get(app, "made"), nameof(Made.Title)));
+        Assert.AreEqual((ThemeColor.Accent.ToString(), true), Tell(Get(app, "made"), nameof(Made.Color)));
+    }
+
+    [TestMethod]
+    public void Default_ThatIsTheTextOfASecret_IsNotTold()
+    {
+        var password = new State<string?>("hunter2");
+        using var app = new TestApplication(() => new Window("Mixer") { Content = new VStack(new Locked(password), new Made { Id = "made", Password = "" }) });
+        Assert.AreEqual((null, null), Tell(Get(app, "made"), nameof(Made.Password)));
     }
 
     [TestMethod]
@@ -90,5 +122,37 @@ public sealed partial class PropertyDefaultTests
     {
         [Bindable]
         public partial double Root { get; set; } = Math.Sqrt(2);
+
+        [Bindable]
+        public partial string? Caption { get; set; } = Settings.Caption;
+
+        [Bindable]
+        public partial string? Hint { get; set; } = Settings.Hint;
+
+        [Bindable]
+        public partial int Code { get; set; } = Settings.Code;
+
+        [Bindable]
+        public partial string? Title { get; set; } = string.Empty;
+
+        [Bindable]
+        public partial ThemeColor Color { get; set; } = ThemeColor.Accent;
+
+        [Bindable]
+        public partial string? Password { get; set; } = "hunter2";
+    }
+
+    private static class Settings
+    {
+        public static readonly string Hint = "hunter2";
+
+        public static string Caption => Hint;
+
+        public static int Code => 739281;
+    }
+
+    private sealed class Locked(State<string?> password) : Visual
+    {
+        protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret, semantics.Value) = (Role.TextBox, true, password.Value);
     }
 }

@@ -18,7 +18,7 @@ public interface IFrameMeter
 
     /// <summary>
     /// Gets what the renderer did in the last <see cref="IPlatformWindow.Present"/>, or <see langword="null"/> when it drew nothing: the window has shown the same picture already, or
-    /// there was no image for it. A platform that calls a renderer several times for one frame adds them up. Nobody asks after <see cref="PresentResult.Hidden"/>.
+    /// there was no image for it. A platform that calls a renderer several times for one frame adds up their counts, and gives the area of them all: a pixel counts once. Nobody asks after <see cref="PresentResult.Hidden"/>.
     /// </summary>
     RenderStatistics? LastFrame { get; }
 

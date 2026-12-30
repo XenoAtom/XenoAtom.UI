@@ -181,7 +181,7 @@ public sealed class VulkanPresenter : IDisposable
             _commands.Begin();
             var renderer = _graphics.Renderer;
             _meter?.Begin(renderer);
-            var changes = _meter is null ? default : _history.GetArea(size, age: 1);
+            var changes = _meter is not { IsOn: true } ? default : _history.GetArea(size, age: 1);
             var result = renderer.Render(_commands, swapchain.Framebuffer, frame.Picture, options with { Area = _history.GetArea(size, swapchain.ImageAge) });
             _commands.End();
             _graphics.Device.Submit(_commands, swapchain);

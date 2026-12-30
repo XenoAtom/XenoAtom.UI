@@ -190,6 +190,27 @@ public sealed partial class FrameNumbersTests
     }
 
     [TestMethod]
+    public void APopupThatHasToWait_CountsTheTimeUntilItIsShown()
+    {
+        using var app = new Played(PlatformFeatures.Popups);
+        var content = new Probe(80, 900);
+        var layer = new Layer { Content = content, Anchor = app.Probe };
+        layer.Open(app.Probe);
+        app.Turn();
+        app.Turn();
+        app.Handling = () => content.Fill = ThemeColor.Signal;
+        app.Popup.Answers.Enqueue(PresentResult.Later);
+        var start = app.Now;
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Enter, Time = start });
+        app.Turn();
+        app.Wait(100);
+        app.Popup.TellFrame(app.Now.TotalMilliseconds);
+        app.Turn();
+        var timing = app.Statistics.LastInput!.Value;
+        Assert.AreEqual((Ms(100), Ms(100)), (timing.Wait, timing.Total));
+    }
+
+    [TestMethod]
     public void AScroll_IsAWakeByInput()
     {
         // The window thread has scrolled already, and only tells it.

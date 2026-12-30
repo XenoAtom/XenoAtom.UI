@@ -198,15 +198,19 @@ public sealed class ImageTests
     public void AnImageThatLeaves_GetsNothingAnyMore()
     {
         var path = Save("alps.png", 900, 900);
-        var image = new Image(path);
+        var image = new Image(path) { Width = 90, Height = 90 };
         var stack = new VStack(image);
-        using var app = TestApplication.Show(stack);
+        var held = new HeldAnswer(path);
+        using var app = held.Show(stack);
+        app.WaitUntil(() => held.HasCome);
         stack.Remove(image);
+        app.Turn();
+        held.LetGo();
         app.Turn();
         Assert.IsNull(image.Shown);
 
-        // The one that comes later is loaded after it, or takes what it has found.
-        var next = new Image(path);
+        // The one that comes later takes what it has found.
+        var next = new Image(path) { Width = 90, Height = 90 };
         stack.Add(next);
         app.WaitUntil(() => next.Shown is not null);
         Assert.IsNull(image.Shown);
@@ -321,16 +325,38 @@ public sealed class ImageTests
     [TestMethod]
     public void AnImageThatIsHiddenWhileItLoads_GetsNothing_UntilItIsSeen()
     {
-        var image = new Image(Save("large.png", 1500, 1500)) { Width = 1500, Height = 1500 };
-        var other = new Image(Save("other.png", 1500, 1500)) { Width = 1500, Height = 1500 };
-        using var app = TestApplication.Show(new ZStack(image, other));
+        var path = Save("alps.png", 60, 60);
+        var image = new Image(path) { Width = 60, Height = 60 };
+        var held = new HeldAnswer(path);
+        using var app = held.Show(new ZStack(image));
+        app.WaitUntil(() => held.HasCome);
         image.IsVisible = false;
         app.Turn();
-        Assert.IsNull(image.Shown);
-        app.WaitUntil(() => other.Shown is not null);
+        held.LetGo();
+        app.Turn();
         Assert.IsNull(image.Shown);
         image.IsVisible = true;
         app.WaitUntil(() => image.Shown is not null);
+    }
+
+    /// <summary>The answer is among the work of the application when the image is hidden. Its work is done, so the image keeps it, and loads nothing when it is seen again.</summary>
+    [TestMethod]
+    public void AnAnswerThatIsThereBeforeTheImageIsHidden_IsKept()
+    {
+        var path = Save("alps.png", 60, 60);
+        var image = new Image(path) { Width = 60, Height = 60 };
+        var held = new HeldAnswer(path);
+        using var app = held.Show(new ZStack(image));
+        app.WaitUntil(() => held.HasCome);
+        image.IsVisible = false;
+        held.LetGo();
+        app.Turn();
+        var shown = image.Shown;
+        Assert.IsNotNull(shown);
+        image.IsVisible = true;
+        app.Turn();
+        Assert.AreSame(shown, image.Shown);
+        Assert.IsFalse(image.IsLoading);
     }
 
     [TestMethod]
@@ -354,6 +380,35 @@ public sealed class ImageTests
         Assert.IsTrue(image.IsLoading);
         image.IsVisible = true;
         app.WaitUntil(() => image.Error is not null);
+    }
+
+    /// <summary>Holds the first answer for a file, so that it cannot come before the test wants it. The image needs a size: without one, the first answer has only the size of the file.</summary>
+    private sealed class HeldAnswer(string path)
+    {
+        private readonly TaskCompletionSource _answer = new();
+
+        /// <summary>Gets whether the file was loaded, and its answer waits.</summary>
+        public bool HasCome { get; private set; }
+
+        public TestApplication Show(Visual content) => new(() =>
+        {
+            Application.Current.Images.Answering = Hold;
+            return new Window("Test") { Content = content };
+        });
+
+        /// <summary>Lets it go. When this returns, it is among the work of the application, and the next turn does it.</summary>
+        public void LetGo() => Task.Run(_answer.SetResult).Wait();
+
+        private Task Hold(string loaded)
+        {
+            if (HasCome || loaded != path)
+            {
+                return Task.CompletedTask;
+            }
+
+            HasCome = true;
+            return _answer.Task;
+        }
     }
 
     private static IEnumerable<Image> Images(Visual visual)

@@ -16,7 +16,7 @@ if (args.Contains(RemoteChecks.AppArgument))
 
 if (args.Contains(SignalChecks.AppArgument))
 {
-    SignalChecks.RunApp(isSoftware);
+    SignalChecks.RunApp(isSoftware, args.Contains(SignalChecks.HangArgument));
     return 0;
 }
 
