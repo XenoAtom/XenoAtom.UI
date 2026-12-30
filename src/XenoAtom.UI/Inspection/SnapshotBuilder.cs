@@ -114,7 +114,8 @@ internal sealed class SnapshotBuilder
             semantics.Actions |= SemanticActions.Focus;
         }
 
-        if (semantics.Role != Role.None && visual.Input?.Tooltip?.Text is { } hint && hint != semantics.Name)
+        // Nobody knows whether the hint of a secret repeats it.
+        if (semantics is { Role: not Role.None, IsSecret: false } && visual.Input?.Tooltip?.Text is { } hint && hint != semantics.Name)
         {
             semantics.Help ??= hint;
         }

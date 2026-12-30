@@ -10,6 +10,7 @@ namespace XenoAtom.UI.Input;
 internal sealed partial class VisualInput
 {
     private UnsafeList<(RoutedEvent Event, Delegate Handler)> _handlers = new();
+    private WeakReference<Visual>? _lastFocused;
 
     [Bindable]
     public partial CursorShape? Cursor { get; set; }
@@ -36,8 +37,30 @@ internal sealed partial class VisualInput
     [Bindable]
     public partial bool IsListening { get; private set; }
 
-    /// <summary>Gets or sets the visual in this one that has the keyboard or had it last. It forgets this when it leaves the window.</summary>
-    public Visual? LastFocused { get; set; }
+    /// <summary>Gets whether a handler waits for the pointer, and not only a hint. In the title of a window, the user presses this instead of moving the window.</summary>
+    [Bindable]
+    public partial bool HasPointerHandler { get; private set; }
+
+    /// <summary>Gets or sets the visual in this one that has the keyboard or had it last. It can have left meanwhile, and this does not keep it.</summary>
+    public Visual? LastFocused
+    {
+        get => _lastFocused?.TryGetTarget(out var visual) == true ? visual : null;
+        set
+        {
+            if (value is null)
+            {
+                _lastFocused = null;
+            }
+            else if (_lastFocused is null)
+            {
+                _lastFocused = new WeakReference<Visual>(value);
+            }
+            else
+            {
+                _lastFocused.SetTarget(value);
+            }
+        }
+    }
 
     public void Add(RoutedEvent routed, Delegate handler)
     {
@@ -91,12 +114,12 @@ internal sealed partial class VisualInput
 
     private void UpdateListening()
     {
-        var isListening = Tooltip is not null;
+        var hasHandler = false;
         foreach (ref readonly var entry in _handlers.AsSpan())
         {
-            isListening |= entry.Event is RoutedEvent<PointerEventHandler> { Strategy: not RoutingStrategy.Tunnel } || ReferenceEquals(entry.Event, Visual.ContextRequestedEvent);
+            hasHandler |= entry.Event is RoutedEvent<PointerEventHandler> { Strategy: not RoutingStrategy.Tunnel } || ReferenceEquals(entry.Event, Visual.ContextRequestedEvent);
         }
 
-        IsListening = isListening;
+        (HasPointerHandler, IsListening) = (hasHandler, hasHandler || Tooltip is not null);
     }
 }

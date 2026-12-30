@@ -53,14 +53,16 @@ internal sealed partial class Layer
     /// <param name="title">The name for a screen reader.</param>
     /// <param name="content">The content.</param>
     /// <param name="owner">The visual to which it belongs. It has the theme.</param>
+    /// <param name="isOfSecret">Whether it says something about a secret. Then nobody may read it.</param>
     /// <param name="opening">Gets the layer before it opens.</param>
     /// <exception cref="InvalidOperationException">The owner is not in a window, or this is not the UI thread.</exception>
-    public static void OpenDialog(string title, Visual content, Visual owner, Action<Layer> opening)
+    public static void OpenDialog(string title, Visual content, Visual owner, bool isOfSecret, Action<Layer> opening)
     {
         var theme = GetTheme(owner);
         var layer = new Layer
         {
-            Name = title,
+            Name = isOfSecret ? null : title,
+            IsOfSecret = isOfSecret,
             Content = content,
             IsModal = true,
             Scrim = theme.Scrim,

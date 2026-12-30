@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI;
@@ -28,6 +29,7 @@ public sealed class Dialog
 
     private TaskCompletionSource<DialogButton>? _answer;
     private DialogButton? _chosen;
+    private bool _isChosenByPerson;
     private Action? _close;
 
     // Takes the content out of what has shown it the last time.
@@ -108,6 +110,9 @@ public sealed class Dialog
         owner.VerifyAccess();
         VerifyIsClosed();
 
+        // After a menu has closed, nobody knows any more that it was the one of a secret.
+        var isOfSecret = Secrets.Find(owner) is not null;
+
         // What was opened in a menu goes away with it, so the dialog belongs to the owner of the menu.
         for (var visual = owner; visual is not null; visual = visual.Parent)
         {
@@ -119,10 +124,13 @@ public sealed class Dialog
 
         // One with a window of its own would lie over the dialog.
         owner.Window?.CloseFloats();
+
+        // Who hears that a menu has closed can open this dialog too.
+        VerifyIsClosed();
         var answer = Begin();
         var plate = new FloatPlate(_panel);
         _release = () => plate.Content = null;
-        return Show(answer, () => Layer.OpenDialog(Title, plate, owner, layer => _close = layer.Close));
+        return Show(answer, () => Layer.OpenDialog(Title, plate, owner, isOfSecret, layer => _close = layer.Close));
     }
 
     /// <summary>Opens the dialog as a window of its own, as large as its content. The other windows can still be used.</summary>
@@ -161,9 +169,10 @@ public sealed class Dialog
 
     private void Choose(DialogButton button, bool isPerson)
     {
+        _panel.VerifyAccess();
         if (_close is { } close && _chosen is null)
         {
-            (_chosen, IsAnsweredByPerson) = (button, isPerson);
+            (_chosen, _isChosenByPerson) = (button, isPerson);
             close();
         }
     }
@@ -179,7 +188,7 @@ public sealed class Dialog
     private TaskCompletionSource<DialogButton> Begin()
     {
         _release?.Invoke();
-        (_release, _chosen, IsAnsweredByPerson) = (null, null, false);
+        (_release, _chosen, _isChosenByPerson, IsAnsweredByPerson) = (null, null, false, false);
 
         return _answer = new TaskCompletionSource<DialogButton>();
     }
@@ -213,14 +222,34 @@ public sealed class Dialog
         }
 
         (_answer, _close) = (null, null);
-        var chosen = _chosen ?? _safe;
+        var release = _release;
+        var (chosen, isPerson) = (_chosen ?? _safe, _isChosenByPerson);
         if (SynchronizationContext.Current is { } loop)
         {
             // Who waits goes on when the dialog has gone and the keyboard is back. This also works while the application ends: see UILoop.RunLast.
-            loop.Post(_ => answer.TrySetResult(chosen), null);
+            loop.Post(_ => Tell(), null);
             return;
         }
 
-        answer.TrySetResult(chosen);
+        Tell();
+
+        void Tell()
+        {
+            // The dialog can be open again, with another answer. Who waits for this one goes on at once, and reads who has given it.
+            IsAnsweredByPerson = isPerson;
+            try
+            {
+                if (ReferenceEquals(release, _release))
+                {
+                    // A dialog that is kept for later does not keep its last window.
+                    _release = null;
+                    release?.Invoke();
+                }
+            }
+            finally
+            {
+                answer.TrySetResult(chosen);
+            }
+        }
     }
 }
