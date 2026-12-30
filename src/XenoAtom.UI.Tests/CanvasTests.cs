@@ -73,6 +73,14 @@ public sealed class CanvasTests
         app.Turn();
         Assert.AreEqual(Math.Pow(1.25, 3), canvas.Zoom, 1e-9);
         AssertNear(point, canvas.ToPlane(place), 1);
+
+        // It does not go away with many steps, although the plane always stands on a whole pixel.
+        for (var i = 0; i < 40; i++)
+        {
+            app.Find<Canvas>().Wheel(0, i % 8 < 4 ? 1 : -1);
+        }
+
+        AssertNear(place, canvas.ToView(point), 1);
         for (var i = 0; i < 40; i++)
         {
             app.Find<Canvas>().Wheel(0, -1);

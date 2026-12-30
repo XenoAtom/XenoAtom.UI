@@ -113,24 +113,30 @@ public sealed partial class Canvas : Visual
     /// <summary>Gets the part of the plane that is seen.</summary>
     public RectF64 Seen => View.ToPlane(Bounds);
 
-    /// <summary>Gets where the plane is.</summary>
+    /// <summary>Gets where the plane is, on whole pixels.</summary>
     internal CanvasView View
     {
         get
         {
-            var pixels = Window?.Scale ?? 1;
+            var (view, pixels) = (ExactView, Window?.Scale ?? 1);
+            return new CanvasView(view.Zoom, Round(view.Left, pixels), Round(view.Top, pixels));
+        }
+    }
+
+    /// <summary>Gets where the plane is between the pixels. The next step of the user begins here: from whole pixels, many steps would move it away from the pointer.</summary>
+    private CanvasView ExactView
+    {
+        get
+        {
             if (ShowsAll && FindExtent() is { } extent && Size is { Width: > 0, Height: > 0 } size)
             {
                 var fit = Math.Min((size.Width - (2 * Room)) / Math.Max(1, extent.Width), (size.Height - (2 * Room)) / Math.Max(1, extent.Height));
                 var small = Math.Clamp(fit, Math.Min(1, GetPositive(MinZoom, .1)), 1);
-                return new CanvasView(
-                    small,
-                    Round(((size.Width - (extent.Width * small)) / 2) - (extent.Left * small), pixels),
-                    Round(((size.Height - (extent.Height * small)) / 2) - (extent.Top * small), pixels));
+                return new CanvasView(small, ((size.Width - (extent.Width * small)) / 2) - (extent.Left * small), ((size.Height - (extent.Height * small)) / 2) - (extent.Top * small));
             }
 
             var (zoom, origin) = (GetPositive(Zoom, 1), Origin);
-            return new CanvasView(zoom, Round(GetFinite(-origin.X * zoom), pixels), Round(GetFinite(-origin.Y * zoom), pixels));
+            return new CanvasView(zoom, GetFinite(-origin.X * zoom), GetFinite(-origin.Y * zoom));
         }
     }
 
@@ -186,7 +192,7 @@ public sealed partial class Canvas : Visual
         ArgumentOutOfRangeException.ThrowIfNotEqual(factor > 0 && double.IsFinite(factor), true, nameof(factor));
         ArgumentOutOfRangeException.ThrowIfNotEqual(double.IsFinite(center.X) && double.IsFinite(center.Y), true, nameof(center));
         VerifyAccess();
-        var (view, least) = (View, GetPositive(MinZoom, .1));
+        var (view, least) = (ExactView, GetPositive(MinZoom, .1));
         var zoom = Math.Clamp(view.Zoom * factor, Math.Min(least, view.Zoom), Math.Max(Math.Max(least, GetPositive(MaxZoom, 8)), view.Zoom));
         var place = view.ToView(center);
         Show(new PointF64(center.X - (place.X / zoom), center.Y - (place.Y / zoom)), zoom);
@@ -263,7 +269,7 @@ public sealed partial class Canvas : Visual
             return;
         }
 
-        _hold = ToPlane(e.GetPosition(this));
+        _hold = ExactView.ToPlane(e.GetPosition(this));
         if (e.Button == PointerButton.Middle)
         {
             (_isPanning, e.IsHandled) = (true, true);
@@ -326,16 +332,16 @@ public sealed partial class Canvas : Visual
             return;
         }
 
-        var (view, hasZoomKey) = (View, (e.Modifiers & (KeyModifiers.Control | KeyModifiers.System)) != 0);
+        var (view, hasZoomKey) = (ExactView, (e.Modifiers & (KeyModifiers.Control | KeyModifiers.System)) != 0);
         if (hasZoomKey || (e.Scroll.HasSteps && Math.Abs(e.Scroll.Y) >= Math.Abs(e.Scroll.X) && (e.Modifiers & KeyModifiers.Shift) == 0))
         {
             var before = (view.Zoom, Origin, ShowsAll);
-            ZoomBy(Math.Pow(WheelZoom, -e.Scroll.Y), ToPlane(e.GetPosition(this)));
+            ZoomBy(Math.Pow(WheelZoom, -e.Scroll.Y), view.ToPlane(e.GetPosition(this)));
             e.IsHandled = before != (ActualZoom, Origin, ShowsAll);
         }
         else
         {
-            var seen = Seen;
+            var seen = view.ToPlane(Bounds);
             e.IsHandled = Show(new PointF64(seen.Left + (e.Scroll.X * FingerStep / view.Zoom), seen.Top + (e.Scroll.Y * FingerStep / view.Zoom)), view.Zoom);
         }
     }
@@ -348,7 +354,7 @@ public sealed partial class Canvas : Visual
             return;
         }
 
-        var (seen, zoom) = (Seen, ActualZoom);
+        var (seen, zoom) = (ExactView.ToPlane(Bounds), ActualZoom);
         var (x, y) = (seen.Width / 10, seen.Height / 10);
         var center = Window?.FocusedVisual is CanvasNode node && ReferenceEquals(node.Parent, this) ? node.Area.Center : seen.Center;
         e.IsHandled = true;
