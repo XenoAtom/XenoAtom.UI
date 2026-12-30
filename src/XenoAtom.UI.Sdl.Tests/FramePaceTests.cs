@@ -93,6 +93,22 @@ public sealed class FramePaceTests
 
     private bool _isSecond;
 
+    [TestMethod]
+    public void AnUnevenDisplay_IsNotSlow()
+    {
+        // Something slow takes every second refresh, and the display shows each frame 22 to 40 ms later.
+        var random = new Random(1);
+        var pace = new FramePace { Interval = s_interval };
+        for (var time = 0; time < 60_000; time += 20)
+        {
+            pace.Begin(Ms(time), Ms(time));
+            pace.OnPresented(Ms(time + 1), TimeSpan.Zero);
+            pace.OnShown(Ms(time + 1), pace.Refreshes, Ms(time + 22 + (random.NextDouble() * 18)), Ms(time + 5));
+            Assert.AreEqual(Ms(time + 10), pace.GetNext(Ms(time + 5)));
+            pace.Begin(Ms(time + 10), Ms(time + 10));
+        }
+    }
+
     private static TimeSpan Ms(double time) => TimeSpan.FromMilliseconds(time);
 
     private static int Run(TimeSpan length, Func<int, double> getWait)

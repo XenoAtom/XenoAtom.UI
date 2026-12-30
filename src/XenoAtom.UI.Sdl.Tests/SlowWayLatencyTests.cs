@@ -62,12 +62,13 @@ public sealed class SlowWayLatencyTests
     public void ADragAfterALongTime_IsAsFastAsAlone(int rate, double realRate)
     {
         // The frames of something slow are far apart, and still too many for a display that is slower than the system says. They must not hide that from the drag.
+        // At its beginning, one image more can wait.
         foreach (var (waits, tells) in new[] { (false, false), (true, false), (false, true), (true, true) })
         {
-            foreach (var (skipped, end) in new[] { (50, 150), (200, 1200) })
+            foreach (var (skipped, end, limit) in new[] { (50, 150, 1), (200, 1200, .5) })
             {
                 var (alone, after) = (GetMiddle(false), GetMiddle(true));
-                Assert.IsLessThanOrEqualTo(alone + (500 / realRate), after);
+                Assert.IsLessThanOrEqualTo(alone + (limit * 1000 / realRate), after);
 
                 // The drag begins at different times between two refreshes.
                 double GetMiddle(bool hasSlowWay) => new[] { .1, .5, .9 }.Average(phase => Run(new LatencyModel

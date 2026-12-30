@@ -16,7 +16,7 @@ internal static class SceneWay
     private static readonly TimeSpan s_shortestWait = TimeSpan.FromMilliseconds(30);
 
     // What goes with the refreshes can leave some of them out: it goes this far at most, in pixels, and has 60 pictures in a second at least. So a display with 60 Hz shows all.
-    private const double MostStep = .5;
+    private const double MostStep = .6;
     private static readonly TimeSpan s_longestPicture = TimeSpan.FromSeconds(1d / 60);
 
     /// <summary>Gets the place at a moment.</summary>

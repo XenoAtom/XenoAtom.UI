@@ -24,13 +24,14 @@ public sealed class SlowWayTests
     [DataRow(24, 110, 1, DisplayName = "0.22 pixels in a refresh of 110 Hz")]
     [DataRow(24, 119.88, 2, DisplayName = "0.2 pixels in a refresh of 119.88 Hz")]
     [DataRow(24, 120, 2, DisplayName = "0.2 pixels in a refresh of 120 Hz")]
-    [DataRow(33, 120, 1, DisplayName = "0.28 pixels in a refresh of 120 Hz")]
+    [DataRow(35, 120, 2, DisplayName = "0.29 pixels in a refresh of 120 Hz")]
+    [DataRow(37, 120, 1, DisplayName = "0.31 pixels in a refresh of 120 Hz")]
     [DataRow(48, 120, 1, DisplayName = "0.4 pixels in a refresh of 120 Hz")]
     [DataRow(240, 120, 1, DisplayName = "2 pixels in a refresh of 120 Hz")]
     [DataRow(24, 144, 2, DisplayName = "0.17 pixels in a refresh of 144 Hz")]
     [DataRow(24, 165, 2, DisplayName = "0.15 pixels in a refresh of 165 Hz")]
     [DataRow(24, 240, 4, DisplayName = "0.1 pixels in a refresh of 240 Hz")]
-    [DataRow(48, 240, 2, DisplayName = "0.2 pixels in a refresh of 240 Hz")]
+    [DataRow(48, 240, 3, DisplayName = "0.2 pixels in a refresh of 240 Hz")]
     public void ASlowWay_TakesTheRefreshesThatItNeeds(double speed, double rate, int refreshes)
     {
         using var display = new Display(rate, new Track(speed));

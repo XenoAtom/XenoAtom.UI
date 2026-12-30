@@ -57,9 +57,6 @@ internal sealed class FramePace
     // How many refreshes have come since the last frame. With something slow this can be more than one, because the window leaves out what nobody needs.
     private int _refreshes;
 
-    // Frames that are further apart than one refresh say that the display is slower when it needs a little more time than there is between them.
-    private const double MinSlownessOfFew = 1.05;
-
     // What a frame needs that waits for no other one. With a compositor this can be more than one refresh.
     private TimeSpan _usual;
 
@@ -136,7 +133,7 @@ internal sealed class FramePace
 
             if (_lastWaited is { } waited && now - waited is var time && time > Interval * (2 - MinSlowness) && time < Interval * MaxSlowness && now >= _nextCatchUp)
             {
-                if (time > GetSlowTime(Refreshes))
+                if (time > Interval * (Refreshes * MinSlowness))
                 {
                     (_slowInterval, _slowUntil) = (time, now + s_slowTime);
                 }
@@ -210,10 +207,7 @@ internal sealed class FramePace
 
         _usual = delay < _usual ? delay : _usual;
         var time = shown - before;
-
-        // Frames that are further apart are always that far apart on the display too. They wait when it needs longer for them than at first.
-        var isSlow = refreshes == 1 ? time >= Interval * MinSlowness : delay - _usual > Interval;
-        if (presented >= before || !isSlow || time > Interval * MaxSlowness)
+        if (presented >= before || time < Interval * (refreshes * MinSlowness) || time > Interval * MaxSlowness)
         {
             _slowFrames = 0;
             return;
@@ -230,15 +224,10 @@ internal sealed class FramePace
         {
             // It was not known. Some refreshes without a new frame, and nothing waits any more.
             _next = Max(_next, (_last ?? now) + (_slowest * (1 + Math.Clamp((int)Math.Round((delay - _usual) / _slowest), 0, 3))));
-
-            // When only the way to the display has become longer, it stays so.
-            _usual = refreshes == 1 ? _usual : delay;
         }
 
         (_slowInterval, _slowUntil, _slowFrames) = (_slowest, now + s_slowTime, 0);
     }
-
-    private TimeSpan GetSlowTime(int refreshes) => Interval * (refreshes == 1 ? MinSlowness : refreshes * MinSlownessOfFew);
 
     private TimeSpan GetInterval(TimeSpan now) => now < _slowUntil ? _slowInterval : Interval;
 
