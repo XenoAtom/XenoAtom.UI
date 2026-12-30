@@ -190,6 +190,37 @@ public sealed partial class FrameNumbersTests
     }
 
     [TestMethod]
+    public void AScroll_IsAWakeByInput()
+    {
+        // The window thread has scrolled already, and only tells it.
+        using var app = new Played(PlatformFeatures.None);
+        app.Panel.Add(new ScrollViewer(new Probe(50, 900)) { Height = 100 });
+        app.Turn();
+        app.Turn();
+        app.Wait(5000);
+        app.Screen.Sink.Input(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(10, 60), Scroll = new ScrollDelta(0, 1) });
+        app.Turn();
+        Assert.IsGreaterThan(0, ((ScrollViewer)app.Panel.Children[1]).Offset.Y);
+        var wakes = app.Log.GetWakes(Ms(1000));
+        Assert.AreEqual((1, 0), (wakes.ByInput, wakes.ByWindow));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AText_IsTypedByThePerson(bool isFromProgram)
+    {
+        using var app = new Played(PlatformFeatures.None);
+        TimeSpan? acted = TimeSpan.MinValue;
+        app.Probe.Typed = () => acted = app.Window.PersonActedAt;
+        var time = app.Now;
+        app.Screen.Sink.TextInput(new TextInputEvent { Text = "a", Time = time, IsFromProgram = isFromProgram });
+        app.Turn();
+        Assert.AreEqual(isFromProgram ? null : time, acted);
+        Assert.IsNull(app.Window.PersonActedAt);
+    }
+
+    [TestMethod]
     public void CodeOfTheAppInATurnOfTheOverlay_Counts()
     {
         var probe = new Probe(50, 20);

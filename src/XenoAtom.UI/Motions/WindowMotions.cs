@@ -103,7 +103,7 @@ internal sealed class WindowMotions(Window window)
     }
 
     /// <summary>Called on the UI thread when everything of the app is in the scene.</summary>
-    public void EndScene(Scene scene) => (IsComposing, _view.LastScene) = (false, scene);
+    public void EndScene(Scene scene) => (IsComposing, _view.LastScene, scene.Motions) = (false, scene, _view);
 
     /// <summary>The window closes. It can open again, and then nobody has seen it.</summary>
     public void Leave()

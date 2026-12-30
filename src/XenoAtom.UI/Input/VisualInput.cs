@@ -17,6 +17,13 @@ internal sealed partial class VisualInput
     [Bindable]
     public partial bool IsHitTestVisible { get; set; } = true;
 
+    public FocusScope FocusScope { get; set; }
+
+    public IKeyTable? Commands { get; set; }
+
+    /// <summary>Gets or sets the visual in this one that has the keyboard or had it last. It forgets this when it leaves the window.</summary>
+    public Visual? LastFocused { get; set; }
+
     public void Add(RoutedEvent routed, Delegate handler)
     {
         foreach (ref var entry in _handlers.AsSpan())

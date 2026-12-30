@@ -36,7 +36,7 @@ public partial class Window
             _ = GetNewRequest();
             Resize(view.MetricsVersion != 0 ? view.Metrics : new WindowMetrics(_request.Size, default, 1));
             Frames?.BeginUpdate();
-            _begun = Frames;
+            _begun = CanFrame ? Frames : null;
             Queue.Flush();
         }
         catch
@@ -46,6 +46,22 @@ public partial class Window
         }
 
         InvalidateScene();
+    }
+
+    /// <summary>The other window is no longer the one of the application. From here on nothing can fail.</summary>
+    internal void TakePlaceOf(Window old)
+    {
+        (View!.Window, View.Motions) = (this, Motions.Main);
+        if (_wantedState != old._wantedState)
+        {
+            View.SetState(_wantedState);
+        }
+
+        if (!ReferenceEquals(Frames, old.Frames))
+        {
+            // Code in this window has ended the log, or begun another one.
+            (Frames, _begun) = (old.Frames, null);
+        }
     }
 
     /// <summary>Gives this window to another owner, which has the place of the one before.</summary>

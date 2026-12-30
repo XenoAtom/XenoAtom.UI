@@ -267,6 +267,11 @@ public sealed partial class Window : Visual
                 Queue.Flush();
             }
 
+            if (FocusNeighbor())
+            {
+                Queue.Flush();
+            }
+
             if (UpdatePopups())
             {
                 Queue.Flush();

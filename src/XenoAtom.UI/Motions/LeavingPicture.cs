@@ -14,18 +14,23 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
 {
     private readonly int _number = number;
     private MovingPlace _place = place;
+
+    // The last scene that has its pictures, and its group there.
+    private long _scene = scene;
     private int _group = group;
     private bool _hasStarted;
 
-    // The last scene that had it, in which it has the group.
-    private long _scene = scene;
+    /// <summary>
+    /// Gets whether the last scene has its pictures. When what is around it was hidden for a scene, they are gone, and nobody has to see the rest of the way.
+    /// </summary>
+    private bool IsThere => _scene == (motions.IsComposing ? motions.Scenes.Before : motions.Scenes.Last);
 
     /// <summary>Takes the pictures out of a list whose visuals have come back, and tells those where they are seen.</summary>
     public static void HandBack(WindowMotions motions, List<LeavingPicture>? pictures)
     {
         for (var i = (motions.IsComposing ? pictures?.Count ?? 0 : 0) - 1; i >= 0; i--)
         {
-            if (motions.Find(pictures![i]._number) is { } mover)
+            if (pictures![i].IsThere && motions.Find(pictures[i]._number) is { } mover)
             {
                 mover.ComeBackFrom(pictures[i]._place);
                 pictures.RemoveAt(i);
@@ -51,12 +56,12 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
 
     private bool TryAddTo(Scene scene)
     {
-        // What is around it can have been hidden meanwhile. Then the last scene does not have it. Another scene is only a copy of the last one for a picture.
-        if (_scene != (motions.IsComposing ? motions.Scenes.Before : motions.Scenes.Last))
+        if (!IsThere)
         {
             return false;
         }
 
+        // Another scene is only a copy of the last one for a picture.
         if (motions.IsComposing)
         {
             if (motions.HasNoWays || (_hasStarted && _place.HasEnded(motions.Clock)))
@@ -84,7 +89,7 @@ internal sealed class LeavingPicture(WindowMotions motions, int number, long sce
         ref readonly var old = ref last.Groups[index];
         if (motions.IsComposing)
         {
-            (_group, _scene) = (scene.Groups.Length, motions.Scenes.Last);
+            (_scene, _group) = (motions.Scenes.Last, scene.Groups.Length);
         }
 
         if (old.Clip is { } clip)

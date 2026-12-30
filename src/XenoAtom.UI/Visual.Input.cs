@@ -63,6 +63,12 @@ public partial class Visual
     protected internal virtual bool IsFocusable => false;
 
     /// <summary>
+    /// Gets whether this visual takes the text that the user types, such as a field. Then a letter is no shortcut, and Escape takes the keyboard away from it. By default
+    /// <see langword="false"/>.
+    /// </summary>
+    protected internal virtual bool IsTextTarget => false;
+
+    /// <summary>
     /// Gets the number by which a scene and the outside know this visual, or 0 before it was in a window. It is unique in the application, and the visual
     /// keeps it.
     /// </summary>
@@ -73,6 +79,12 @@ public partial class Visual
     /// <see cref="Controls.ScrollViewer"/> around it scrolls, and <see cref="OnPointerScrolled"/> is not called.
     /// </summary>
     protected internal virtual bool IsScrollTarget => false;
+
+    /// <summary>
+    /// Gets the directions in which a finger moves this visual, or something in it, such as the thumb of a slider. By default none: then a
+    /// <see cref="Controls.ScrollViewer"/> around it scrolls, and <see cref="OnPointerCanceled"/> ends the press.
+    /// </summary>
+    protected internal virtual DragDirections TouchDrag => DragDirections.None;
 
     /// <summary>Gives the keyboard to this visual.</summary>
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>

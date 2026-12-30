@@ -43,12 +43,15 @@ public partial class Window
         var application = Application!;
         application.Changes?.BeginText(this);
         Frames?.BeginInput(kind: null, input.Time);
+        var actedAt = PersonActedAt;
+        PersonActedAt = input.IsFromProgram ? null : input.Time;
         try
         {
             Dispatch(input);
         }
         finally
         {
+            PersonActedAt = actedAt;
             Frames?.EndInput();
             application.Changes?.EndInput();
         }
@@ -120,6 +123,7 @@ public partial class Window
                 break;
             case InputEventKind.KeyDown:
             case InputEventKind.KeyUp:
+                FocusNeighbor();
                 DispatchKey(input);
                 break;
         }
@@ -142,6 +146,7 @@ public partial class Window
     private void Deactivate()
     {
         CancelPointer();
+        (_firstKey, _isKeyUsed) = (null, false);
         _focused?.OnFocusLost();
         DismissLayers();
     }
@@ -151,6 +156,13 @@ public partial class Window
     {
         // It can have been hidden since the last frame.
         ReleaseHidden();
+        FocusNeighbor();
+        if (_isKeyUsed && input.Kind == TextInputEventKind.Commit)
+        {
+            // The key with this character has done something else.
+            return;
+        }
+
         if (_focused is { IsEffectivelyEnabled: true } focused && GetModalWindow() is null)
         {
             focused.OnTextInput(input);
@@ -160,33 +172,63 @@ public partial class Window
     private void DispatchKey(in InputEvent input)
     {
         var e = new KeyEvent(input);
-        if (input.Kind == InputEventKind.KeyDown)
+        if (input.Kind != InputEventKind.KeyDown)
         {
-            IsFocusVisible = true;
-        }
-
-        var source = _focused ?? GetFocusRoot();
-        SendKey(source, input.Kind, ref e);
-        if (e.IsHandled || input.Kind != InputEventKind.KeyDown)
-        {
+            _isKeyUsed = false;
+            SendKey(KeySource, isDown: false, ref e);
             return;
         }
 
-        if (input is { Key: Key.Menu, Modifiers: KeyModifiers.None } or { Key: Key.F10, Modifiers: KeyModifiers.Shift })
+        if (IsModifier(input.PhysicalKey))
         {
-            source.RequestContext(position: null);
+            SendKey(KeySource, isDown: true, ref e);
+            return;
         }
-        else if (input is { Key: Key.Tab, Modifiers: KeyModifiers.None or KeyModifiers.Shift })
+
+        _isKeyUsed = true;
+        if (_firstKey is { } first)
         {
-            MoveFocus(isBackwards: input.Modifiers == KeyModifiers.Shift);
+            EndSequence(first, e);
+            return;
         }
+
+        if ((input.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.System)) == 0)
+        {
+            // Ctrl and S is no way through the window.
+            IsFocusVisible = true;
+        }
+
+        SendKey(KeySource, isDown: true, ref e);
+        if (!e.IsHandled && Application is not null)
+        {
+            _isKeyUsed = false;
+            NavigateWith(input);
+        }
+
+        static bool IsModifier(PhysicalKey key) => key is >= PhysicalKey.ShiftLeft and <= PhysicalKey.SystemRight;
     }
 
-    private static void SendKey(Visual source, InputEventKind kind, ref KeyEvent e)
+    private void SendKey(Visual source, bool isDown, ref KeyEvent e)
     {
         using var route = new EventRoute(source, isKey: true);
-        var isDown = kind == InputEventKind.KeyDown;
-        for (var i = route.Count - 1; isDown && i >= 0 && !e.IsHandled; i--)
+        if (!isDown)
+        {
+            for (var i = 0; i < route.Count && !e.IsHandled; i++)
+            {
+                if (route[i] is { IsEffectivelyEnabled: true } visual)
+                {
+                    visual.OnKeyUp(ref e);
+                    if (!e.IsHandled)
+                    {
+                        (visual.Input?.Find(Visual.KeyUpEvent) as KeyEventHandler)?.Invoke(visual, ref e);
+                    }
+                }
+            }
+
+            return;
+        }
+
+        for (var i = route.Count - 1; i >= 0 && !e.IsHandled; i--)
         {
             if (route[i] is { Input: { } input, IsEffectivelyEnabled: true } visual)
             {
@@ -194,6 +236,9 @@ public partial class Window
             }
         }
 
+        // A command that is off keeps its key from those around it. Else the key does what it does without a command.
+        var pressed = KeyGesture.Find(e);
+        var press = new KeyPress(source, Application!.KeyboardStyle, source.IsTextTarget, e.IsRepeat, e.IsFromProgram);
         for (var i = 0; i < route.Count && !e.IsHandled; i++)
         {
             if (route[i] is not { IsEffectivelyEnabled: true } visual)
@@ -201,18 +246,41 @@ public partial class Window
                 continue;
             }
 
-            if (isDown)
+            visual.OnKeyDown(ref e);
+            if (!e.IsHandled)
             {
-                visual.OnKeyDown(ref e);
-            }
-            else
-            {
-                visual.OnKeyUp(ref e);
+                Press(visual.Input?.Commands, ref e);
             }
 
             if (!e.IsHandled)
             {
-                (visual.Input?.Find(isDown ? Visual.KeyDownEvent : Visual.KeyUpEvent) as KeyEventHandler)?.Invoke(visual, ref e);
+                (visual.Input?.Find(Visual.KeyDownEvent) as KeyEventHandler)?.Invoke(visual, ref e);
+            }
+        }
+
+        if (!e.IsHandled && Application is { OwnCommands: { } commands } && HasCommandsOfApplication(route))
+        {
+            Press(commands, ref e);
+        }
+
+        void Press(IKeyTable? commands, ref KeyEvent e)
+        {
+            if (commands is null || pressed is not { } key)
+            {
+                return;
+            }
+
+            switch (commands.Press(first: null, key, press))
+            {
+                case KeyUse.Run:
+                    e.IsHandled = true;
+                    break;
+                case KeyUse.Begin:
+                    (e.IsHandled, _firstKey) = (true, key);
+                    break;
+                case KeyUse.Off:
+                    pressed = null;
+                    break;
             }
         }
     }
@@ -230,7 +298,7 @@ public partial class Window
 
         if (_focused is { Window: null } lost)
         {
-            _focused = null;
+            (_focused, FocusedVisual) = (null, null);
             lost.IsFocused = false;
         }
     }
@@ -246,8 +314,17 @@ public partial class Window
             isReleased = true;
         }
 
-        if (_focused is { IsEffectivelyVisible: false })
+        if (_focused is { IsEffectivelyVisible: false } hidden)
         {
+            // The outer one that is hidden goes as a whole.
+            for (var visual = hidden; visual.PlaceParent is { } parent; visual = parent)
+            {
+                if (!visual.Bind.IsVisible.Peek())
+                {
+                    KeepFocusPlace(parent, parent.UntrackedChildren.IndexOf(visual), visual);
+                }
+            }
+
             SetFocus(null);
             isReleased = true;
         }
@@ -278,6 +355,17 @@ public partial class Window
         if (ReferenceEquals(visual, _focused))
         {
             SetFocus(null);
+        }
+
+        if (visual.IsFocusable)
+        {
+            for (var around = visual; around is not null; around = around.PlaceParent)
+            {
+                if (around.Input is { } input && ReferenceEquals(input.LastFocused, visual))
+                {
+                    input.LastFocused = null;
+                }
+            }
         }
 
         // What is around it stays hovered until the next event says otherwise.

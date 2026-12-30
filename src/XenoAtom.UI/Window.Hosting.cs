@@ -61,7 +61,12 @@ public partial class Window
             ShownState = _wantedState | (Bind.ShownState.Peek() & ~Choices);
             if (View is { } view)
             {
-                view.SetState(_wantedState);
+                // While this one comes into the place of another one, the system does not hear of it.
+                if (ReferenceEquals(view.Window, this))
+                {
+                    view.SetState(_wantedState);
+                }
+
                 WatchState();
             }
         }

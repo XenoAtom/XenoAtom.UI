@@ -50,6 +50,7 @@ public partial class Window
         switch (input.Kind)
         {
             case InputEventKind.PointerPressed:
+                _firstKey = null;
                 Press(target, input);
                 break;
             case InputEventKind.PointerReleased when _press.IsOf(input) && _press.Button == input.Button:

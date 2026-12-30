@@ -3,7 +3,9 @@
 // See license.txt file in the project root for full license information.
 
 using System.Reflection.Metadata;
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 
 [assembly: MetadataUpdateHandler(typeof(HotReload))]
@@ -19,6 +21,9 @@ internal static class HotReload
     private static readonly Lock s_lock = new();
     private static readonly List<Application> s_applications = [];
 
+    // The commands that the function for the first window has added to each application. It adds them again.
+    private static readonly ConditionalWeakTable<Application, HashSet<Command>> s_commands = [];
+
     /// <summary>Looks after an application until it ends.</summary>
     public static void Watch(Application application)
     {
@@ -27,6 +32,9 @@ internal static class HotReload
             s_applications.Add(application);
         }
 
+        // Nobody else can have added one yet.
+        s_commands.AddOrUpdate(application, [.. GetCommands(application)]);
+
         application.Ended += () =>
         {
             lock (s_lock)
@@ -34,6 +42,45 @@ internal static class HotReload
                 s_applications.Remove(application);
             }
         };
+    }
+
+    /// <summary>Runs the function that creates the first window. What it has added to the commands of the application the time before goes first.</summary>
+    private static Window Create(Application application, HashSet<Command> added)
+    {
+        var before = GetCommands(application);
+        foreach (var command in added)
+        {
+            application.Commands.Remove(command);
+        }
+
+        var kept = GetCommands(application);
+        try
+        {
+            var window = application.Loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
+            added.Clear();
+            added.UnionWith(GetCommands(application).Except(kept));
+            return window;
+        }
+        catch
+        {
+            Restore(application, before);
+            throw;
+        }
+    }
+
+    private static Command[] GetCommands(Application application) => application.OwnCommands is CommandCollection commands ? [.. commands] : [];
+
+    private static void Restore(Application application, Command[] before)
+    {
+        foreach (var command in GetCommands(application))
+        {
+            application.Commands.Remove(command);
+        }
+
+        foreach (var command in before)
+        {
+            application.Commands.Add(command);
+        }
     }
 
     /// <summary>The runtime calls it by its name after new code has come, on one of its threads.</summary>
@@ -61,7 +108,7 @@ internal static class HotReload
 
         try
         {
-            var window = loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
+            var window = Create(application, s_commands.GetOrCreateValue(application));
             if (ReferenceEquals(window, old))
             {
                 return false;
@@ -77,16 +124,16 @@ internal static class HotReload
         }
 
         var next = loop.FirstWindow;
-
-        // The user can have scrolled something of which the old window has not heard yet.
-        Go(static (_, old, _) => old.Motions.Main.Hear(old));
         Go(static (application, old, next) => MoveOverlay(application, old, next));
         Go(static (_, old, next) => MoveFocus(old, next));
+
+        // The user can have scrolled a moment ago.
+        Go(static (_, old, _) => old.Motions.Main.Hear(old));
         Go(static (_, old, _) => old.Leave());
         Go(static (_, old, next) => HandOver(old, next));
         if (next.HasToClose)
         {
-            application.Remove(next);
+            Go(static (application, _, next) => application.Remove(next));
         }
 
         return true;
@@ -123,6 +170,22 @@ internal static class HotReload
         if (old.FocusedVisual is { } focused && FindSame(focused, next) is { } same)
         {
             next.SetFocus(same);
+        }
+
+        MoveLastFocused(old, next);
+    }
+
+    /// <summary>Lets each group and each pane know its last control.</summary>
+    private static void MoveLastFocused(Visual old, Window next)
+    {
+        if (old.Input?.LastFocused is { } last && FindSame(old, next)?.Input is { LastFocused: null } input)
+        {
+            input.LastFocused = FindSame(last, next);
+        }
+
+        foreach (var child in old.UntrackedChildren)
+        {
+            MoveLastFocused(child, next);
         }
     }
 
@@ -170,7 +233,8 @@ internal static class HotReload
         {
             if (child.GetType() == old.GetType() && index-- == 0)
             {
-                return child;
+                // One with a name of its own is another one.
+                return child.Id is null || child.Id == old.Id ? child : null;
             }
         }
 
