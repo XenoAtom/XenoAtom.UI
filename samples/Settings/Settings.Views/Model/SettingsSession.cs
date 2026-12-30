@@ -10,7 +10,11 @@ namespace Settings.Model;
 /// <param name="Group">The group.</param>
 /// <param name="Edits">What has changed.</param>
 /// <param name="Inverse">What brings the old values back.</param>
-public sealed record UndoStep(GroupEditor Group, IReadOnlyList<SettingEdit> Edits, IReadOnlyList<SettingEdit> Inverse);
+public sealed record UndoStep(GroupEditor Group, IReadOnlyList<SettingEdit> Edits, IReadOnlyList<SettingEdit> Inverse)
+{
+    /// <summary>Gets the paths of the passwords that were saved with it. They cannot be brought back, but they go away with their entry.</summary>
+    internal IReadOnlyList<string> Passwords { get; init; } = [];
+}
 
 /// <summary>A setting that a search has found.</summary>
 /// <param name="Group">The group.</param>
@@ -96,7 +100,9 @@ public sealed partial class SettingsSession : IDisposable
         Failure = null;
         try
         {
-            foreach (var group in await Source.ListAsync(_end.Token))
+            var groups = await Source.ListAsync(_end.Token);
+            _end.Token.ThrowIfCancellationRequested();
+            foreach (var group in groups)
             {
                 Groups.Add(new GroupEditor(this, group));
             }
@@ -207,24 +213,20 @@ public sealed partial class SettingsSession : IDisposable
         }
 
         _isUndoing = true;
+        var step = from[^1];
         try
         {
-            var step = from[^1];
-            if (!step.Group.HasValues(isUndo ? step.Edits : step.Inverse))
-            {
-                // Somebody else has changed it since. To write the old value over theirs is no undo.
-                from.RemoveAt(from.Count - 1);
-                step.Group.TellOutdated();
-            }
-            else if (await step.Group.SendEditsAsync(isUndo ? step.Inverse : step.Edits))
+            await step.Group.StepAsync(step, isUndo, () =>
             {
                 from.Remove(step);
                 to.Add(step);
-            }
+            }, () => from.Remove(step));
         }
         finally
         {
             _isUndoing = false;
         }
+
+        await step.Group.SaveWaitingAsync();
     }
 }

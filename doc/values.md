@@ -66,7 +66,12 @@ var updates = new RadioGroup<Update>(update,
 - **Value and event:** the group has the `Value` of the button that is chosen, and raises `Chosen`. When no button has the value, none is chosen.
 - **Keys:** the buttons are one stop for Tab, which goes to the chosen one. A field in the group is a stop of its own. The arrows go to the next button and choose it. After the last one comes the first one. Space chooses the button with the keyboard, when none is chosen yet.
 - **Layout:** the buttons are below each other. They can also be in other visuals in the group, such as a `Grid`, or beside a field that belongs to one of them.
-- **A value that follows a function** is left to the app, as for `IsOn`. `Chosen` comes with the value that somebody wants, `e.Value`, also from the two controls below.
+- **A value that follows a function** is left to the app, as for `IsOn`. `Chosen` comes with the value that somebody wants, `e.Value`, also from the two controls below:
+
+```csharp
+var output = new Select<string>(new Computed<string>(() => device.Value.Output), "Speakers", "Headphones");
+output.Chosen += (_, e) => device.Value = device.Value with { Output = e.Value };
+```
 
 When a word is enough for each choice, a `SegmentedControl` is shorter:
 
@@ -141,7 +146,7 @@ var box = new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 
 - **Type:** each number of .NET, such as `int`, `double` and `decimal`. Without a `Minimum` and a `Maximum`, the type is the limit.
 - **Text:** a number in the [culture](languages.md#numbers-and-dates) of the app, with or without its groups and its `Unit`. In an English text, `1,5` is no number, and not 15.
 - **Formula:** `1024/3` and `(2+3)*4`. It counts with 28 digits, so `0.1+0.2` is 0.3. For a type without decimals, the result is rounded.
-- **A wrong text** does not change the `Value`: one that is no number, is outside of the range, or divides by zero. `Error` says which numbers work. `Validate` adds a rule of your own, such as only even numbers.
+- **A wrong text** does not change the `Value`: one that is no number, is outside of the range, or divides by zero. `Error` says which numbers work. `Validate` adds a rule of your own, such as only even numbers. `ShowValue()` puts the `Value` in the place of a wrong text, for a form that discards what somebody has written.
 - **Keys:** the arrows go one `Step`, Page Up and Page Down ten. With a `Step` of 0 somebody can only write.
 - **Pointer:** a click selects the number. Who drags it to the side while it does not have the keyboard changes it, with Shift ten times as fast, and Escape goes back. With the keyboard, the wheel and the two arrows at its end change it.
 - **Event:** `Committed` comes when a change has ended: with Enter, when the keyboard goes, or when the key or the button of a step goes up.

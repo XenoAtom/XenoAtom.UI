@@ -21,15 +21,21 @@ public sealed record SettingsFile(string Schema, string Path, string? Section = 
 /// <summary>Settings in files of this computer, one for each group: a JSON object with the paths of the settings that were set. What is not there has its default.</summary>
 /// <remarks>
 /// An editor or another program can change a file at any time. A save is refused as a conflict when the file is not the one that was read, and replaces it as a whole, so
-/// nobody ever reads half of it. A value that is wrong does not count, and what the schema does not know stays in the file.
+/// nobody ever reads half of it. Programs that use this class save one after the other, for which an empty file <c>.lock</c> stays beside each. An editor does not
+/// know it, and can lose what it writes in the same moment. A value that is wrong does not count, and what the schema does not know stays in the file.
 /// Comments in the file are read over, and the next save writes it without them.
 /// </remarks>
 public sealed class FileSettings : ISettingsSource
 {
     private static readonly JsonWriterOptions s_options = new() { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private readonly Lock _lock = new();
+    // How often something is tried while another program has the file, and how long it waits in between.
+    private const int MaxAttempts = 100;
+
+    private static readonly TimeSpan s_pause = TimeSpan.FromMilliseconds(20);
+
     private readonly List<(SettingsFile File, SettingsSchema Schema)> _files = [];
+    private readonly List<(string Path, ChannelWriter<bool> Changes)> _watchers = [];
 
     /// <summary>Initializes a new instance of the <see cref="FileSettings"/> class.</summary>
     /// <param name="files">The groups.</param>
@@ -48,7 +54,7 @@ public sealed class FileSettings : ISettingsSource
     public SettingsState Read(string group)
     {
         var (file, schema) = Find(group);
-        var text = ReadText(file.Path);
+        var text = Run(() => ReadText(file.Path));
         var values = Parse(text, out var isBroken);
         var problems = new List<SettingProblem>();
         foreach (var (path, value) in values.ToArray())
@@ -94,20 +100,35 @@ public sealed class FileSettings : ISettingsSource
     {
         var path = Find(group).File.Path;
         var changes = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-        using var watcher = CreateWatcher(path, changes.Writer);
-        string? view = null;
-        do
+        using var watcher = Run(() => CreateWatcher(path, changes.Writer));
+        lock (_watchers)
         {
-            // Everything that has come until now is in what is read next.
-            changes.Reader.TryRead(out _);
-            var state = await Task.Run(() => Read(group), cancellationToken).ConfigureAwait(false);
-            if (state.View != view)
+            _watchers.Add((path, changes.Writer));
+        }
+
+        try
+        {
+            string? view = null;
+            do
             {
-                view = state.View;
-                yield return state;
+                // Everything that has come until now is in what is read next.
+                changes.Reader.TryRead(out _);
+                var state = await TryPatientlyAsync(() => Read(group), cancellationToken).ConfigureAwait(false);
+                if (state.View != view)
+                {
+                    view = state.View;
+                    yield return state;
+                }
+            }
+            while (await changes.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false));
+        }
+        finally
+        {
+            lock (_watchers)
+            {
+                _watchers.Remove((path, changes.Writer));
             }
         }
-        while (await changes.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false));
     }
 
     /// <inheritdoc/>
@@ -119,7 +140,31 @@ public sealed class FileSettings : ISettingsSource
             throw new SettingsException(SettingsFailure.Failed, "A file keeps no password.");
         }
 
-        await Task.Run(() => Save(request), cancellationToken).ConfigureAwait(false);
+        var path = Find(request.Group).File.Path;
+        using (await LockAsync(path, cancellationToken).ConfigureAwait(false))
+        {
+            var next = await TryPatientlyAsync(() => Write(request), cancellationToken).ConfigureAwait(false);
+
+            // Another program sees the old file or the new one, and never a part.
+            await TryPatientlyAsync(() =>
+            {
+                File.Move(next, path, overwrite: true);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        // The system can tell of the new file late, or never.
+        lock (_watchers)
+        {
+            foreach (var watcher in _watchers)
+            {
+                if (watcher.Path == path)
+                {
+                    watcher.Changes.TryWrite(true);
+                }
+            }
+        }
+
         yield return new SaveStep(SaveStage.Saved);
     }
 
@@ -132,15 +177,13 @@ public sealed class FileSettings : ISettingsSource
     {
         try
         {
-            return File.ReadAllText(path);
+            // Another program can put a new file in its place meanwhile.
+            using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return reader.ReadToEnd();
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new SettingsException(SettingsFailure.Failed, exception.Message, exception);
         }
     }
 
@@ -170,70 +213,86 @@ public sealed class FileSettings : ISettingsSource
 
     private static FileSystemWatcher CreateWatcher(string path, ChannelWriter<bool> changes)
     {
-        try
-        {
-            var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
-            Directory.CreateDirectory(folder);
-            var watcher = new FileSystemWatcher(folder, Path.GetFileName(path));
-            watcher.Changed += Tell;
-            watcher.Created += Tell;
-            watcher.Deleted += Tell;
-            watcher.Renamed += Tell;
-            watcher.Error += (_, _) => changes.TryWrite(true);
-            watcher.EnableRaisingEvents = true;
-            return watcher;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new SettingsException(SettingsFailure.Failed, exception.Message, exception);
-        }
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(folder);
+        var watcher = new FileSystemWatcher(folder, Path.GetFileName(path));
+        watcher.Changed += Tell;
+        watcher.Created += Tell;
+        watcher.Deleted += Tell;
+        watcher.Renamed += Tell;
+        watcher.Error += (_, _) => changes.TryWrite(true);
+        watcher.EnableRaisingEvents = true;
+        return watcher;
 
         void Tell(object sender, FileSystemEventArgs e) => changes.TryWrite(true);
     }
 
-    private void Save(SaveRequest request)
+    /// <summary>Writes the new values beside the file.</summary>
+    /// <returns>The path of the new file.</returns>
+    private string Write(SaveRequest request)
     {
         var (file, schema) = Find(request.Group);
-        lock (_lock)
+        var text = ReadText(file.Path);
+        if (GetView(text) != request.View)
         {
-            var text = ReadText(file.Path);
-            if (GetView(text) != request.View)
-            {
-                throw new SettingsException(SettingsFailure.Conflict, $"{file.Path} was changed.");
-            }
+            throw new SettingsException(SettingsFailure.Conflict, $"{file.Path} was changed.");
+        }
 
-            var values = SettingEdits.Apply(schema, Parse(text, out var isBroken), [.. request.Edits], []);
+        var values = SettingEdits.Apply(schema, Parse(text, out var isBroken), [.. request.Edits], []);
+        if (isBroken)
+        {
+            File.Copy(file.Path, $"{file.Path}.broken", overwrite: true);
+        }
+
+        var next = $"{file.Path}.new";
+        using var stream = File.Create(next);
+        using var writer = new Utf8JsonWriter(stream, s_options);
+        writer.WriteStartObject();
+        foreach (var (path, value) in values.OrderBy(static value => value.Key, StringComparer.Ordinal))
+        {
+            writer.WritePropertyName(path);
+            writer.WriteRawValue(value);
+        }
+
+        writer.WriteEndObject();
+        writer.Flush();
+        stream.Flush(flushToDisk: true);
+        return next;
+    }
+
+    /// <summary>Waits until no other program saves the file. The system ends the lock also when a program crashes.</summary>
+    private static async Task<IDisposable> LockAsync(string path, CancellationToken cancellationToken)
+    {
+        // A folder that cannot be made does not get better with time.
+        Run(() => Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!));
+        return await TryPatientlyAsync(() => new FileStream($"{path}.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 0), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Works with a file that another program can have open now. On Windows nobody can read or replace it then, and the system says that it is in use or that it is denied.</summary>
+    private static async Task<T> TryPatientlyAsync<T>(Func<T> work, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file.Path))!);
-                if (isBroken)
-                {
-                    File.Copy(file.Path, $"{file.Path}.broken", overwrite: true);
-                }
-
-                // Another program sees the old file or the new one, and never a part.
-                var next = $"{file.Path}.new";
-                using (var stream = File.Create(next))
-                {
-                    using var writer = new Utf8JsonWriter(stream, s_options);
-                    writer.WriteStartObject();
-                    foreach (var (path, value) in values.OrderBy(static value => value.Key, StringComparer.Ordinal))
-                    {
-                        writer.WritePropertyName(path);
-                        writer.WriteRawValue(value);
-                    }
-
-                    writer.WriteEndObject();
-                    writer.Flush();
-                    stream.Flush(flushToDisk: true);
-                }
-
-                File.Move(next, file.Path, overwrite: true);
+                return await Task.Run(() => Run(work), cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (SettingsException exception) when (attempt < MaxAttempts && (exception.InnerException is IOException || (OperatingSystem.IsWindows() && exception.InnerException is UnauthorizedAccessException)))
             {
-                throw new SettingsException(SettingsFailure.Failed, exception.Message, exception);
+                await Task.Delay(s_pause, cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
+
+    private static T Run<T>(Func<T> work)
+    {
+        try
+        {
+            return work();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new SettingsException(SettingsFailure.Failed, exception.Message, exception);
         }
     }
 

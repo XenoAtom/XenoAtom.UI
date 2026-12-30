@@ -59,7 +59,7 @@ Shows what is in an app as a tree of text: roles, names, values and states, with
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -85,7 +85,7 @@ Finds nodes. All arguments that you give must match. Use it when the tree is lar
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "role": {
       "type": "string",
@@ -119,7 +119,7 @@ Tells all about one node: its place, the size that it wants, what draws it, what
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -139,7 +139,7 @@ Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a sm
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -190,7 +190,7 @@ Does something with a node, as a screen reader does, and tells what has changed 
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -219,7 +219,7 @@ Changes a property of a node while the app runs, to try something out before you
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -255,7 +255,7 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "kind": {
       "type": "string",
@@ -304,7 +304,7 @@ Uses the pointer, the wheel or the keyboard as a person does, and tells what has
     },
     "modifiers": {
       "type": "string",
-      "description": "Such as Control, Shift."
+      "description": "Such as Control, Shift. The Command key of macOS is System."
     },
     "text": {
       "type": "string",
@@ -328,7 +328,7 @@ Shows an app in another look, to see whether it holds: dark, light or high contr
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -397,7 +397,7 @@ Waits until a node is there, or gone, for example after work that takes time. Wi
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "role": {
       "type": "string",
@@ -439,7 +439,7 @@ Tells what an app did and why. Without a node, or with a window: what the last f
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "node": {
       "type": "string",
@@ -465,7 +465,7 @@ Tells what went wrong in an app: its last exceptions with the place in the code,
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     }
   },
   "required": [],
@@ -479,7 +479,7 @@ Writes what you have done with ui_act, ui_input, ui_set and ui_wait as a test in
   "properties": {
     "app": {
       "type": "string",
-      "description": "The app, by its name or its key from app_list. Leave it out when only one runs."
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
     },
     "name": {
       "type": "string",

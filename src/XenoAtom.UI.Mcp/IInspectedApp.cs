@@ -549,7 +549,8 @@ public sealed record WaitQuery(NodeFilter? Filter = null, bool IsGone = false, d
 /// <param name="IsMet">Whether it has happened. Otherwise the time was over.</param>
 /// <param name="Scene">The newest scene, as in <see cref="NodePage"/>.</param>
 /// <param name="Node">The first node that matches.</param>
-public sealed record WaitResult(bool IsMet, string Scene, NodeInfo? Node = null);
+/// <param name="HasWaited">Whether it has happened during the wait. Otherwise it was so when the wait began.</param>
+public sealed record WaitResult(bool IsMet, string Scene, NodeInfo? Node = null, bool HasWaited = false);
 
 /// <summary>Asks what an application did, and why.</summary>
 /// <param name="Node">The node, a window, or <see langword="null"/> for the only window.</param>

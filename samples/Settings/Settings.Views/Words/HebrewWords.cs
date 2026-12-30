@@ -47,6 +47,7 @@ public sealed class HebrewWords : SettingsWords
         ["gallery/density=Touch"] = "מגע",
         ["gallery/textSize"] = "גודל הטקסט",
         ["gallery/tempo"] = "קצב",
+        ["gallery/animatesControls"] = "פקדים מונפשים",
         ["gallery/motion"] = "תנועה",
         ["gallery/motion=System"] = "כמו המערכת",
         ["gallery/motion=Full"] = "מלאה",
@@ -81,9 +82,10 @@ public sealed class HebrewWords : SettingsWords
     {
         ["look"] = "איך האפליקציה הזאת נראית.",
         ["look/textSize"] = "ביחס לגודל שבחרת במערכת",
-        ["look/lessMotion"] = "תנועות הופכות למעבר עדין",
+        ["look/lessMotion"] = "שום דבר לא מחליק, ומה שחוזר על עצמו עומד במקום",
         ["gallery"] = "איך הגלריה נראית בפעם הבאה שהיא נפתחת.",
         ["gallery/tempo"] = "פעימות בדקה, לכל התנועות",
+        ["gallery/animatesControls"] = "פקד מחליק או מתחלף בהדרגה למצבו החדש. אחרת הוא שם מיד",
         ["practice.machine"] = "מחשב לתרגול. שום דבר אמיתי לא משתנה.",
         ["practice.machine/name"] = "מחשבים אחרים רואים את השם הזה",
         ["practice.machine/timeZone"] = "ריק: הזמן האוניברסלי",
@@ -266,6 +268,8 @@ public sealed class HebrewWords : SettingsWords
     public override string SourceChangesTooOften => "ההגדרות משתנות כרגע לעתים קרובות מדי.";
 
     public override string CannotUndo => "אי אפשר לבטל, כי ההגדרה שונתה שוב במקום אחר.";
+
+    public override string PasswordIsForgotten => "הסיסמה כבר נשכחה. צריך לכתוב אותה שוב.";
 
     public override string TrialQuestion => "ההגדרות החדשות עובדות?";
 
