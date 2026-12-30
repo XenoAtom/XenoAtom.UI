@@ -13,6 +13,13 @@ internal sealed class ThemeColors
     private const double DarkSignalHue = 67;
     private const double LightSignalHue = 46;
 
+    // In degrees. The user and the machine must stay apart.
+    private const double SmallestDistance = 40;
+
+    // A little above what WCAG asks for, because a display rounds each color.
+    private const double Text = 4.55;
+    private const double Shape = 3.03;
+
     // OKLCH for the dark theme and for the light one. The palette of the design system Timbre, see artifacts/timbre.
     private static readonly Tone[] s_tones =
     [
@@ -74,7 +81,10 @@ internal sealed class ThemeColors
 
     private readonly Color[] _colors;
 
-    private ThemeColors(Color[] colors) => _colors = colors;
+    // What the app wants for the machine, also while another color stands in for it.
+    private readonly Color? _signal;
+
+    private ThemeColors(Color[] colors, Color? signal = null) => (_colors, _signal) = (colors, signal);
 
     /// <summary>Gets the colors of high contrast: black, white, two colors and lines.</summary>
     public static ThemeColors HighContrast { get; } = new(
@@ -138,43 +148,123 @@ internal sealed class ThemeColors
     public Color this[ColorRole role] => _colors[(int)role - FirstRole];
 
     /// <summary>
-    /// Creates the colors of a dark or light theme. Another hue keeps the lightness of each role, and with it the contrast.
+    /// Creates the colors of a dark or light theme. Another hue keeps the lightness of each role, and with it nearly the contrast. Where this is not enough, the role
+    /// becomes darker on a light ground, or lighter on a dark one.
     /// </summary>
     /// <param name="isDark">Whether the theme is dark.</param>
     /// <param name="accent">The color of what the user does, or <see langword="null"/> for azure.</param>
     /// <param name="signal">The color of what the machine does, or <see langword="null"/> for ember.</param>
     public static ThemeColors Create(bool isDark, Color? accent, Color? signal)
+        => Create(isDark, GetSeed(accent, isDark ? DarkAccentHue : LightAccentHue), GetSeed(signal, isDark ? DarkSignalHue : LightSignalHue), signal);
+
+    /// <summary>Creates the same colors with another accent. What the machine does stays apart from it.</summary>
+    public ThemeColors WithAccent(bool isDark, Color accent)
     {
-        var accentShift = GetShift(accent, isDark ? DarkAccentHue : LightAccentHue);
-        var signalShift = GetShift(signal, isDark ? DarkSignalHue : LightSignalHue);
+        var (azure, ember) = isDark ? (DarkAccentHue, DarkSignalHue) : (LightAccentHue, LightSignalHue);
+        var seed = GetSeed(accent, azure);
+        var signal = GetSeed(_signal, ember);
+        if (IsClose(signal))
+        {
+            signal = new Seed(azure, 1);
+            if (IsClose(signal))
+            {
+                // The app has given a signal that is azure too.
+                signal = new Seed(ember, 1);
+            }
+        }
+
+        return Create(isDark, seed, signal, _signal);
+
+        // A gray has no hue that could be close to another one.
+        bool IsClose(Seed other) => seed.Strength > 0 && other.Strength > 0 && Math.Abs(Math.IEEERemainder(seed.Hue - other.Hue, 360)) < SmallestDistance;
+    }
+
+    private static ThemeColors Create(bool isDark, Seed accent, Seed signal, Color? signalOfApp)
+    {
         var colors = new Color[s_tones.Length];
         foreach (var tone in s_tones)
         {
-            var (lightness, chroma, hue, alpha) = isDark ? tone.Dark : tone.Light;
-            var (shift, strength) = tone.Role switch
-            {
-                ColorRole.Accent or ColorRole.AccentHover or ColorRole.AccentDown or ColorRole.AccentSoft or ColorRole.AccentInk or ColorRole.AccentEdge or ColorRole.OnAccent
-                    or ColorRole.GlowAccent or ColorRole.CapValue => accentShift,
-                ColorRole.Signal or ColorRole.SignalSoft or ColorRole.SignalInk or ColorRole.OnSignal or ColorRole.GlowSignal => signalShift,
-                _ => (0, 1),
-            };
-            colors[(int)tone.Role - FirstRole] = Color.FromOklch(lightness, chroma * strength, hue + shift, alpha).FitTo(ColorSpace.EncodedSrgb);
+            colors[(int)tone.Role - FirstRole] = tone.GetColor(isDark, GetSeedOf(tone.Role), 0);
         }
 
-        return new ThemeColors(colors);
+        // All blues move together, so that a key still looks different below the pointer.
+        Move([ColorRole.Accent, ColorRole.AccentHover, ColorRole.AccentDown, ColorRole.CapValue], [(ColorRole.OnAccent, Text), (ColorRole.Plate, Shape), (ColorRole.Well, Shape), (ColorRole.Chassis, Shape)]);
+        Move([ColorRole.AccentInk], [(ColorRole.Plate, Text), (ColorRole.PlateLow, Text), (ColorRole.Float, Text), (ColorRole.AccentSoft, Text)]);
+        Move([ColorRole.Signal], [(ColorRole.Plate, Shape), (ColorRole.Well, Shape)]);
+        Move([ColorRole.SignalInk], [(ColorRole.Plate, Text), (ColorRole.SignalSoft, Text), (ColorRole.OnSignal, Text)]);
+        return new ThemeColors(colors, signalOfApp);
+
+        // The first role is the one that has to be seen on all these, or below them.
+        void Move(ReadOnlySpan<ColorRole> roles, ReadOnlySpan<(ColorRole Role, double Contrast)> others)
+        {
+            const double Step = .004;
+            for (var move = 0.0; !IsSeen(roles[0], others) && move < .5; )
+            {
+                move += Step;
+                foreach (var tone in s_tones)
+                {
+                    if (roles.Contains(tone.Role))
+                    {
+                        colors[(int)tone.Role - FirstRole] = tone.GetColor(isDark, GetSeedOf(tone.Role), isDark ? move : -move);
+                    }
+                }
+            }
+        }
+
+        bool IsSeen(ColorRole role, ReadOnlySpan<(ColorRole Role, double Contrast)> others)
+        {
+            var hover = colors[(int)ColorRole.Hover - FirstRole];
+            foreach (var (other, contrast) in others)
+            {
+                var (color, ground) = (colors[(int)role - FirstRole], colors[(int)other - FirstRole]);
+                if (GetContrast(color, ground) < contrast || (role == ColorRole.AccentInk && GetContrast(color, Over(hover, ground)) < contrast))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        Seed GetSeedOf(ColorRole role) => role switch
+        {
+            ColorRole.Accent or ColorRole.AccentHover or ColorRole.AccentDown or ColorRole.AccentSoft or ColorRole.AccentInk or ColorRole.AccentEdge or ColorRole.OnAccent
+                or ColorRole.GlowAccent or ColorRole.CapValue => new Seed(accent.Hue - (isDark ? DarkAccentHue : LightAccentHue), accent.Strength),
+            ColorRole.Signal or ColorRole.SignalSoft or ColorRole.SignalInk or ColorRole.OnSignal or ColorRole.GlowSignal => new Seed(signal.Hue - (isDark ? DarkSignalHue : LightSignalHue), signal.Strength),
+            _ => new Seed(0, 1),
+        };
     }
 
+    /// <summary>Gets the contrast of two opaque colors, as WCAG defines it.</summary>
+    private static double GetContrast(Color first, Color second)
+    {
+        var (a, b) = (GetLuminance(first), GetLuminance(second));
+        return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
+
+        static double GetLuminance(Color color)
+        {
+            var linear = color.ToLinear();
+            return (.2126 * linear.X) + (.7152 * linear.Y) + (.0722 * linear.Z);
+        }
+    }
+
+    /// <summary>Gets what is seen when a translucent color lies on an opaque one.</summary>
+    private static Color Over(Color color, Color ground) => Color.Lerp(ground, color.WithAlpha(1), color.A);
+
     // A gray accent has no hue, so all its roles are gray.
-    private static (double Hue, double Strength) GetShift(Color? color, double hue)
+    private static Seed GetSeed(Color? color, double hue)
     {
         if (color is not { } value)
         {
-            return (0, 1);
+            return new Seed(hue, 1);
         }
 
         var (_, chroma, newHue) = value.ToOklch();
-        return (newHue - hue, Math.Min(1, chroma / 0.1));
+        return double.IsFinite(chroma) && double.IsFinite(newHue) ? new Seed(newHue, chroma < .005 ? 0 : Math.Min(1, chroma / 0.1)) : throw new ArgumentException("A color of a theme has only finite numbers.", nameof(color));
     }
+
+    /// <summary>What counts of a color that an app gives.</summary>
+    private readonly record struct Seed(double Hue, double Strength);
 
     private readonly struct Tone(ColorRole role, double darkLightness, double darkChroma, double darkHue, double lightLightness, double lightChroma, double lightHue, double darkAlpha = 1, double lightAlpha = 1)
     {
@@ -183,5 +273,11 @@ internal sealed class ThemeColors
         public (double Lightness, double Chroma, double Hue, double Alpha) Dark { get; } = (darkLightness, darkChroma, darkHue, darkAlpha);
 
         public (double Lightness, double Chroma, double Hue, double Alpha) Light { get; } = (lightLightness, lightChroma, lightHue, lightAlpha);
+
+        public Color GetColor(bool isDark, Seed seed, double move)
+        {
+            var (lightness, chroma, hue, alpha) = isDark ? Dark : Light;
+            return Color.FromOklch(Math.Clamp(lightness + move, 0, 1), chroma * seed.Strength, hue + seed.Hue, alpha).FitTo(ColorSpace.EncodedSrgb);
+        }
     }
 }

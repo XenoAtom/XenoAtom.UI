@@ -48,7 +48,7 @@ Take the first row that does what you want. None needs what a later one knows, a
 | `Theme.Aubade` | Light |
 | `Theme.Marcato` | High contrast |
 
-`Theme.Nocturne.WithAccent(color)` changes the accent, and `Theme.FromSeed(accent, signal, isDark)` makes a theme from two colors. Both choose the lightness of each color, so that text can be read. The themes belong to [Timbre](../artifacts/timbre/DESIGN.md), the design system of the project.
+`Theme.Nocturne.WithAccent(color)` changes the accent, and `Theme.FromSeed(accent, signal, isDark)` makes a theme from two colors. Only the hue and the strength of a color count. The theme chooses the lightness, so that each text can be read: 4.5 : 1 on every ground. *You* and *the machine* stay apart: when the accent is close to ember, the color of what the machine does becomes azure. `Theme.Marcato` keeps its colors. The themes belong to [Timbre](../artifacts/timbre/DESIGN.md), the design system of the project.
 
 Code names a color by its role, such as `ThemeColor.Accent`, and the theme gives the color. So nothing has to be written twice for a dark and a light theme.
 
