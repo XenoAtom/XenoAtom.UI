@@ -285,6 +285,18 @@ unused_by_counter=(
   TextFile
   FileReplacement
   FieldDocument
+  DocumentEditor
+  CodeEditor
+  EditorSurface
+  EditorLines
+  EditorCarets
+  EditorPart
+  EditorMargin
+  CaretShape
+  EditorColors
+  ColorStates
+  CaretEdits
+  TextSearch
   ChartData
   ChartAxis
   NumberAxis

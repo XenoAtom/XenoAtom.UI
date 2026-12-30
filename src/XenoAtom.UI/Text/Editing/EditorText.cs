@@ -39,7 +39,7 @@ internal enum EditKind
 }
 
 /// <summary>The text that a <see cref="TextEditor"/> changes.</summary>
-internal abstract class EditorText
+internal abstract class EditorText : ICharacterSource
 {
     /// <summary>Gets the number of characters of .NET.</summary>
     public abstract int Length { get; }

@@ -5,7 +5,6 @@
 using System.Buffers;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
@@ -495,7 +494,7 @@ internal sealed class TextEditor(EditorText text)
         using var buffer = new PooledBuffer<char>(added.Length);
         try
         {
-            var clean = buffer.Span[..Clean(added, buffer.Span)];
+            var clean = buffer.Span[..TextCharacters.Clean(added, buffer.Span, IsMultiline ? "\n" : " ")];
             if (clean.Length > room)
             {
                 clean = clean[..FindEnd(clean, room)];
@@ -715,199 +714,33 @@ internal sealed class TextEditor(EditorText text)
         Version++;
     }
 
-    /// <summary>Leaves out what no keyboard writes. In one line, a line break becomes a space.</summary>
-    private int Clean(ReadOnlySpan<char> added, Span<char> destination)
-    {
-        var length = 0;
-        for (var i = 0; i < added.Length; i++)
-        {
-            var c = added[i];
-            switch (c)
-            {
-                case '\r' or '\n' or '\u2028' or '\u2029':
-                    i += c == '\r' && i + 1 < added.Length && added[i + 1] == '\n' ? 1 : 0;
-                    destination[length++] = IsMultiline ? '\n' : ' ';
-                    break;
-                case '\t':
-                    destination[length++] = IsMultiline ? '\t' : ' ';
-                    break;
-                default:
-                    if (!char.IsControl(c))
-                    {
-                        destination[length++] = c;
-                    }
-
-                    break;
-            }
-        }
-
-        return length;
-    }
-
-    /// <summary>Gets the length of the first character of a text, as a person sees it.</summary>
+    /// <summary>Gets the length of the first character of a text, as a person sees it. The analysis for a secret leaves nothing about it in memory.</summary>
     private int GetCharacterLength(ReadOnlySpan<char> characters)
-    {
-        // Two letters of Latin are two characters.
-        if (characters.Length < 2 || (characters[0] is >= ' ' and < '\u0300' && characters[1] < '\u0300'))
-        {
-            return Math.Min(characters.Length, 1);
-        }
+        => !IsSecret || TextCharacters.IsSingle(characters) ? TextCharacters.GetLength(characters) : StringInfo.GetNextTextElementLength(characters);
 
-        if (IsSecret)
-        {
-            // This leaves nothing about the text in memory. The analysis below does, and is of a newer Unicode, as the caret in the layout is.
-            return StringInfo.GetNextTextElementLength(characters);
-        }
-
-        for (var look = 32;; look *= 4)
-        {
-            var part = GetStart(characters, look);
-            using var buffer = new PooledBuffer<TextBoundaries>(part.Length + 1);
-            var boundaries = buffer.Span[..(part.Length + 1)];
-            TextAnalysis.GetBoundaries(part, TextBoundaries.Character, boundaries);
-            var end = 1;
-            while ((boundaries[end] & TextBoundaries.Character) == 0)
-            {
-                end++;
-            }
-
-            if (end < part.Length || part.Length == characters.Length)
-            {
-                return end;
-            }
-        }
-    }
-
-    /// <summary>Gets the first characters of a text, without a half of a pair at the end: its half would look like a character of its own.</summary>
-    private static ReadOnlySpan<char> GetStart(ReadOnlySpan<char> characters, int most)
-        => characters.Length <= most ? characters : characters[..(char.IsHighSurrogate(characters[most - 1]) ? most - 1 : most)];
-
-    /// <summary>
-    /// Gets the start of the character in which a place is, or the place itself between two characters. A place beyond the end is the end, so this also finds the
-    /// place in a text that has changed.
-    /// </summary>
+    /// <inheritdoc cref="TextCharacters.FindStart"/>
     public int FindCharacterStart(int index)
     {
-        if (index <= 0 || index >= text.Length)
+        if (!IsSecret || index <= 0 || index >= text.Length)
         {
-            return Math.Clamp(index, 0, text.Length);
+            return TextCharacters.FindStart(text, index);
         }
 
-        if (IsSecret)
+        var characters = ((SecretText)text).Characters;
+        var start = 0;
+        while (GetCharacterLength(characters[start..]) is var next && start + next <= index)
         {
-            var characters = ((SecretText)text).Characters;
-            var start = 0;
-            while (GetCharacterLength(characters[start..]) is var next && start + next <= index)
-            {
-                start += next;
-            }
-
-            return start;
+            start += next;
         }
 
-        // The whole text would be long. The analysis has to begin where a character begins for sure: from the middle of a row of flags, it finds wrong pairs.
-        for (var look = 64;; look *= 4)
-        {
-            // The place itself can be in the middle of a pair, so what is behind it belongs to the question.
-            var first = Math.Max(0, index - look);
-            var length = Math.Min(text.Length, index + 2) - first;
-            using var buffer = new PooledBuffer<char>(length);
-            var around = buffer.Span[..length];
-            text.CopyTo(first, around);
-            var sure = index - first;
-            while (sure > 0 && !IsSureStart(around[sure - 1], around[sure]))
-            {
-                sure--;
-            }
-
-            if (sure == 0 && first > 0)
-            {
-                continue;
-            }
-
-            var found = index - first - sure;
-            if (found > 0)
-            {
-                using var results = new PooledBuffer<TextBoundaries>(length - sure + 1);
-                var boundaries = results.Span[..(length - sure + 1)];
-                TextAnalysis.GetBoundaries(around[sure..], TextBoundaries.Character, boundaries);
-                while (found > 0 && (boundaries[found] & TextBoundaries.Character) == 0)
-                {
-                    found--;
-                }
-            }
-
-            return first + sure + found;
-        }
-
-        // Letters and signs of Latin, and the characters of Chinese and Japanese, begin after nearly everything. The rest needs the analysis.
-        static bool IsSureStart(char before, char c)
-            => c is (>= ' ' and < '\u0300') or (>= '\u3041' and <= '\u3096') or (>= '\u30A1' and <= '\u30FA') or (>= '\u4E00' and <= '\u9FFF')
-                && before is < '\u0600' or (>= '\u3000' and <= '\u9FFF');
+        return start;
     }
 
     private int FindCharacterEnd(int index)
-    {
-        var length = text.Length - index;
-        if (length <= 0)
-        {
-            return text.Length;
-        }
+        => IsSecret && index < text.Length ? index + GetCharacterLength(((SecretText)text).Characters[index..]) : TextCharacters.FindEnd(text, index);
 
-        if (IsSecret)
-        {
-            return index + GetCharacterLength(((SecretText)text).Characters[index..]);
-        }
-
-        for (var look = 256;; look *= 4)
-        {
-            using var buffer = new PooledBuffer<char>(Math.Min(length, look));
-            text.CopyTo(index, buffer.Span[..Math.Min(length, look)]);
-            var after = length <= look ? buffer.Span[..length] : GetStart(buffer.Span, look - 1);
-            if (GetCharacterLength(after) is var end && (end < after.Length || after.Length == length))
-            {
-                return index + end;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Finds what Backspace deletes: a whole character, but only its last sign in a script in which somebody types one after the other, such as a vowel in Hindi,
-    /// Thai or Arabic. Letters of Latin, Greek and Cyrillic, and an emoji go with all that belongs to them.
-    /// </summary>
-    private int FindBackspace(int caret)
-    {
-        if (caret == 0)
-        {
-            return 0;
-        }
-
-        var start = FindCharacterStart(caret - 1);
-        Span<char> character = stackalloc char[32];
-        if (caret - start is < 2 or > 32)
-        {
-            return start;
-        }
-
-        character = character[..(caret - start)];
-        text.CopyTo(start, character);
-        var isValid = Rune.DecodeFromUtf16(character, out var first, out _) == OperationStatus.Done & Rune.DecodeLastFromUtf16(character, out var last, out var length) == OperationStatus.Done;
-        var isSign = isValid && length < character.Length && first.Value is >= 0x0590 and not (>= 0x1E00 and < 0x2C00) and < 0xA000 && Rune.IsLetter(first)
-            && last.Value is not (>= 0xFE00 and <= 0xFE0F)
-
-            // The vowel "am" of Thai and Lao is a letter for Unicode.
-            && (Rune.GetUnicodeCategory(last) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark || last.Value is 0x0E33 or 0x0EB3);
-        Forget(character);
-        return isSign ? caret - length : start;
-    }
-
-    private void Forget(Span<char> characters)
-    {
-        if (IsSecret)
-        {
-            SecretText.Wipe(characters);
-        }
-    }
+    /// <inheritdoc cref="TextCharacters.FindBackspace"/>
+    private int FindBackspace(int caret) => caret == 0 ? 0 : TextCharacters.FindBackspace(text, FindCharacterStart(caret - 1), caret);
 }
 
 /// <summary>The words of a layout.</summary>

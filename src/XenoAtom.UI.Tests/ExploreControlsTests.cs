@@ -8,6 +8,7 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Tests;
 
@@ -54,6 +55,7 @@ public sealed class ExploreControlsTests
         var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
         var lines = new LogDocument();
         LogViewTests.AddLines(lines, 30);
+        var code = new TextDocument("first line\n\tsecond, which is longer\r\n\nif (a) { b(); }\n日本 👩‍💻 end");
         var isOn = new State<bool>(false);
         var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
@@ -299,6 +301,10 @@ public sealed class ExploreControlsTests
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
+                new WrapStack(
+                    new Button("Another line").Click(() => code.Insert(code.GetLine(count.Value % code.LineCount).Start, $"line {count.Value}\n")),
+                    new CodeEditor(code) { Name = "Code", Width = 200, Height = 100 }.WrapsLines(() => count.Value % 2 == 1).TabSize(() => (count.Value % 8) + 1),
+                    new CodeEditor(code) { Name = "The same code", Width = 120, Height = 60 }.ShowsLineNumbers(() => count.Value % 3 == 0).IsReadOnly(() => count.Value % 4 == 3)) { Spacing = 6 },
                 new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
                     new Button("Clear the log").Click(lines.Clear),
