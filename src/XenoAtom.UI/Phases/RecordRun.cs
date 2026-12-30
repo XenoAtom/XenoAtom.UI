@@ -36,6 +36,9 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     /// <summary>The group of the thumb among the parts of a scroll bar.</summary>
     private const int ThumbPart = -3;
 
+    // Something in a scrolled content that stays at the top for a while.
+    private const int StuckPart = -5;
+
     // Pictures, and the groups and clips between them, in the order in which they are drawn.
     private UnsafeList<Item> _items = new();
     private Segment? _open;
@@ -416,6 +419,18 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         _items.Add(new Item(ItemKind.Thumb) { Number = bar.Number, Viewer = bar.Viewer.Number, IsVertical = bar.IsVertical });
     }
 
+    /// <summary>Begins something in a scrolled content that stays at the top for a while, see <see cref="SceneGroup.StuckFrom"/>.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="viewer">What scrolls it.</param>
+    /// <param name="from">From which offset on it stays.</param>
+    /// <param name="length">For how long.</param>
+    /// <param name="shift">How far below its place in the content it is already in the layout.</param>
+    public void BeginStuck(Visual visual, Visual viewer, double from, double length, double shift)
+    {
+        Close();
+        _items.Add(new Item(ItemKind.Stuck) { Number = window.GetNumber(visual), Viewer = window.GetNumber(viewer), Clip = new RectF64(0, from, 0, from + length), Offset = new PointF64(0, -shift) });
+    }
+
     /// <summary>Ends the part that has begun last.</summary>
     public void EndPart()
     {
@@ -532,6 +547,12 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
                     break;
                 case ItemKind.Thumb:
                     scene.BeginGroup(GetThumb(scene, item));
+                    AddTo(scene, offset, around, ref next);
+                    scene.EndGroup();
+                    break;
+                case ItemKind.Stuck:
+                    var viewer = scene.FindScroll(item.Viewer);
+                    scene.BeginGroup(new SceneGroup { Number = item.Number, Part = StuckPart, Opacity = 1, Scroll = viewer, Offset = viewer == 0 ? default : item.Offset, StuckFrom = item.Clip.Top, StuckLength = item.Clip.Height });
                     AddTo(scene, offset, around, ref next);
                     scene.EndGroup();
                     break;
@@ -729,6 +750,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
         Loop,
         Opening,
         Thumb,
+        Stuck,
         Fade,
 
         /// <summary>The end of a group.</summary>

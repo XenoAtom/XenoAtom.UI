@@ -113,6 +113,16 @@ internal sealed partial class Layer : Visual
         (effects.Transition, effects.Coming, effects.Leaving) = (transition, coming, leaving);
     }
 
+    /// <summary>Says how a layer of a control comes and goes when the theme lets controls move. Otherwise it does both at once. The theme of that moment counts.</summary>
+    public void SetControlTransition(Transition transition, Motion coming, Motion leaving)
+    {
+        IsOfControl = true;
+        SetTransition(transition, coming, leaving);
+    }
+
+    /// <summary>Gets whether the transition is for <see cref="Theme.AnimatesControls"/> only.</summary>
+    internal bool IsOfControl { get; private set; }
+
     /// <summary>Gets the content with its shadow.</summary>
     internal LayerFrame Frame { get; }
 

@@ -37,7 +37,7 @@ public sealed record SettingsLook
     /// <summary>Gets the accent, or <see langword="null"/> for the one of the theme.</summary>
     public Color? Accent { get; init; }
 
-    /// <summary>Gets whether what moves becomes a fade, or <see langword="null"/> when the system decides.</summary>
+    /// <summary>Gets whether nothing glides and what repeats stands still, or <see langword="null"/> when the system decides.</summary>
     public bool? ReducesMotion { get; init; }
 
     /// <summary>Gets the fonts that the app brings, or <see langword="null"/> for the usual ones.</summary>

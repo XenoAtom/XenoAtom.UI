@@ -576,15 +576,36 @@ public sealed class ListReviewTests
     {
         var items = new BindableList<int>(Enumerable.Range(0, 100));
         var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28 };
-        using var app = Show(list);
-        var lowest = 0.0;
-        using var run = app.Application.CreateQueue().Add(() => lowest = Math.Min(lowest, list.ScrollPart.Offset.Y));
+        var offsets = new List<double>();
+        using var app = Show(new VStack(list.Height(200), new TextBlock(() =>
+        {
+            offsets.Add(list.ScrollPart.Offset.Y);
+            return "";
+        })));
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, 56));
         app.Run(() => list.GoTo(6));
         app.Run(() => (items[0], items[6]) = (items[6], items[0]));
         app.FinishMotion();
-        Assert.AreEqual(0, lowest);
+        Assert.AreEqual(0, offsets.Min());
+        Assert.AreEqual(0, offsets[^1]);
+        Assert.IsGreaterThan(2, offsets.Count);
         Assert.AreEqual(0, list.CurrentIndex);
+    }
+
+    [TestMethod]
+    [DataRow(TestThreads.One)]
+    [DataRow(TestThreads.Two)]
+    public void NewItems_CanBeScrolledTo_InTheSameTurn(TestThreads threads)
+    {
+        var items = new BindableList<int>(Enumerable.Range(0, 30));
+        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28 };
+        using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = list }, new TestOptions { Threads = threads });
+        app.Run(() =>
+        {
+            items.AddRange(Enumerable.Range(30, 100));
+            list.ScrollPart.Offset = new PointF64(0, 80 * 28);
+        });
+        Assert.IsTrue(app.Find(Role.ListItem, "82").IsVisible);
     }
 
     [TestMethod]

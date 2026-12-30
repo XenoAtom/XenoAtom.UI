@@ -192,7 +192,10 @@ public sealed class EditTests
         bench.Settle();
         Assert.IsNull(bench.Editor.Notice);
         Assert.AreEqual("false", bench.Value("isOn").Value);
-        Assert.AreEqual("4", bench.Saved("count"));
+
+        // It reads again. What is written is still there, and nobody has said that it is saved.
+        Assert.AreEqual("4", bench.Value("count").Value);
+        Assert.AreEqual(0, bench.Machine.RequestCount);
     }
 
     [TestMethod]
@@ -395,30 +398,5 @@ public sealed class EditTests
         bench.App.Run(bench.Session.Dispose);
         bench.App.WaitUntil(() => bench.Machine.WatcherCount == 0);
         bench.Dispose();
-    }
-
-    /// <summary>A field for a password without a view.</summary>
-    private sealed class TestSecret : ISecretInput
-    {
-        private readonly State<string> _text = new("");
-
-        public string Text
-        {
-            get => _text.Value;
-            set => _text.Value = value;
-        }
-
-        public List<Secret> Copies { get; } = [];
-
-        public int Length => Text.Length;
-
-        public Secret Copy()
-        {
-            var copy = new Secret(Text);
-            Copies.Add(copy);
-            return copy;
-        }
-
-        public void Clear() => Text = "";
     }
 }

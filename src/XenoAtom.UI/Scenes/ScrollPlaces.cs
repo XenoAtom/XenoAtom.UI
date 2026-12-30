@@ -153,7 +153,7 @@ internal sealed class ScrollPlaces
         if (isHeld && !isWritten && !isMoving && target == rest)
         {
             // The hand holds it where it is, with the new ends.
-            Move(ref place, scroll, default, isElastic: true);
+            Move(ref place, scroll, default, isElastic: true, last);
         }
         else if (isWritten || target != place.Target || (isMoving && scroll.ReturnDuration == TimeSpan.Zero))
         {
@@ -221,13 +221,17 @@ internal sealed class ScrollPlaces
         }
     }
 
-    /// <summary>Moves the content with the hand. What was on its way keeps the rest of it.</summary>
+    /// <summary>
+    /// Moves the content with the hand. What was on its way keeps the rest of it, unless the hand goes against it: then the content stays where the hand brings it from
+    /// where it is seen. What still comes back from beyond an end does not have to do so first.
+    /// </summary>
     /// <param name="place">The place.</param>
     /// <param name="scroll">The scroll viewer.</param>
     /// <param name="delta">How far.</param>
     /// <param name="isElastic">Whether it gives a little behind the end.</param>
+    /// <param name="last">The time of the last frame.</param>
     /// <returns>Whether it is another target than before.</returns>
-    public static bool Move(ref ScrollPlace place, in SceneScroll scroll, PointF64 delta, bool isElastic)
+    public static bool Move(ref ScrollPlace place, in SceneScroll scroll, PointF64 delta, bool isElastic, TimeSpan last)
     {
         var old = place.Target;
         var wasHeld = place.IsHeld;
@@ -244,6 +248,14 @@ internal sealed class ScrollPlaces
             var raw = gives ? Math.Clamp(axis.Raw + by, -MaxPull, max + MaxPull) : Math.Clamp(axis.Raw + by, 0, max);
             axis.Raw = raw;
             var to = raw < 0 ? -Give(-raw, viewport) : raw > max ? max + Give(raw - max, viewport) : Round(raw, scroll, max);
+            var seen = axis.Curve.GetPoint(last).Position;
+            if (!wasHeld && !gives && to != axis.Curve.Target && (seen < 0 || seen > max || (axis.Curve.Target - seen) * by < 0))
+            {
+                axis.Raw = Math.Clamp(Math.Clamp(seen, 0, max) + by, 0, max);
+                axis.Curve = MotionCurve.Rest(Round(axis.Raw, scroll, max));
+                return;
+            }
+
             axis.Curve = wasHeld || gives || axis.Curve.Start == axis.Curve.End ? MotionCurve.Rest(to) : axis.Curve.MoveTo(to);
         }
     }

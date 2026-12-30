@@ -43,11 +43,12 @@ internal static class SettingEdits
         }
 
         // A password belongs to the values that it was written for.
-        foreach (var node in schema.Root.Members.Where(static node => node.Shape == SettingShape.Secret))
+        RemoveLost(schema.Root.Members, "");
+        foreach (var node in schema.Root.Members.Where(static node => node.Shape == SettingShape.Dictionary))
         {
-            if (node.BelongsTo.Any(name => values.GetValueOrDefault(name) != result.GetValueOrDefault(name)))
+            foreach (var entry in result.Keys.Where(path => path.StartsWith($"{node.Name}/", StringComparison.Ordinal)).Select(SettingPath.GetParent).Distinct().ToArray())
             {
-                result.Remove(node.Name);
+                RemoveLost(node.Members, entry);
             }
         }
 
@@ -57,6 +58,19 @@ internal static class SettingEdits
         }
 
         return result;
+
+        void RemoveLost(IReadOnlyList<SettingNode> members, string parent)
+        {
+            foreach (var node in members.Where(static node => node.Shape == SettingShape.Secret))
+            {
+                if (node.BelongsTo.Any(name => values.GetValueOrDefault(GetPath(name)) != result.GetValueOrDefault(GetPath(name))))
+                {
+                    result.Remove(GetPath(node.Name));
+                }
+            }
+
+            string GetPath(string name) => parent.Length == 0 ? name : SettingPath.Append(parent, name);
+        }
     }
 
     /// <summary>Gets each value that counts, also the defaults.</summary>

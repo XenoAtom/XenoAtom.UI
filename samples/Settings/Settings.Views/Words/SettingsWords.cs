@@ -126,6 +126,8 @@ public class SettingsWords : UIStrings
 
     public virtual string CannotUndo => "It cannot be undone, because the setting was changed again elsewhere.";
 
+    public virtual string PasswordIsForgotten => "The password is forgotten by now. Write it again.";
+
     /// <summary>Joins what has happened and the reason that the source gives.</summary>
     public virtual string GetReason(string text, string reason) => $"{text}: {reason}";
 

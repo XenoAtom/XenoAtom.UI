@@ -167,7 +167,7 @@ public sealed class ProcessEndTests
         private int _asked;
 
         public Task<IReadOnlyList<InspectedAppEntry>> ListAsync(CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<InspectedAppEntry>>([_asked++ == 0 ? new InspectedAppEntry("1", "One") : new InspectedAppEntry("2", "Two")]);
+            => Task.FromResult<IReadOnlyList<InspectedAppEntry>>([_asked++ == 0 ? new InspectedAppEntry("1", "One", IsStartedHere: true) : new InspectedAppEntry("2", "Two")]);
 
         public Task<IInspectedApp> ConnectAsync(string key, CancellationToken cancellationToken) => throw new UIToolException($"connected to {key}");
 

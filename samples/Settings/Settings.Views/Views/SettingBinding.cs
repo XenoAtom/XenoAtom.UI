@@ -26,8 +26,8 @@ internal static class SettingBinding
         public override string GetValue(object owner)
         {
             // A number without a field of its own, such as one that can be empty, is written in the culture of the user.
-            var json = ((ValueSetting)owner).Value;
-            return SettingJson.ReadText(json) ?? (SettingJson.ReadNumber(json) is { } number ? $"{number}" : "");
+            var setting = (ValueSetting)owner;
+            return setting.Text ?? (SettingJson.ReadNumber(setting.Value) is { } number ? $"{number}" : "");
         }
 
         public override void SetValue(object owner, string value)
@@ -53,7 +53,7 @@ internal static class SettingBinding
         public override string? GetValue(object owner)
         {
             var setting = (ValueSetting)owner;
-            return setting.Node.Shape == SettingShape.Boolean ? setting.Value switch { "true" => bool.TrueString, "false" => bool.FalseString, _ => null } : SettingJson.ReadText(setting.Value);
+            return setting.Node.Shape == SettingShape.Boolean ? setting.Value switch { "true" => bool.TrueString, "false" => bool.FalseString, _ => null } : setting.Text;
         }
 
         public override void SetValue(object owner, string? value)

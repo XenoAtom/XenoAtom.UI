@@ -835,6 +835,8 @@ public abstract partial class Visual : DispatcherObject
 
         _arrange!.Invalidate();
         Group?.Invalidate();
+        Scroller?.Invalidate();
+        Window!.Motions.Find(Number)?.Invalidate();
         foreach (var child in UntrackedChildren)
         {
             Pass(child);

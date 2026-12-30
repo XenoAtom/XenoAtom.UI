@@ -55,6 +55,14 @@ internal struct SceneGroup
     /// <summary>Whether it is the content of the scroll viewer. It can go beyond the end, and a thumb cannot.</summary>
     public bool IsScrolled;
 
+    /// <summary>
+    /// With a <see cref="StuckLength"/> it goes down with the scrolled content from this offset on, for this length. So it stays where it is seen, until something pushes it away.
+    /// </summary>
+    public double StuckFrom;
+
+    /// <summary>How far it goes down from <see cref="StuckFrom"/> on, or 0.</summary>
+    public double StuckLength;
+
     /// <summary>The number of its pulse in the scene, from 1 on, or 0. It is a factor for <see cref="Opacity"/>.</summary>
     public int Pulse;
 

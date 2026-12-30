@@ -43,6 +43,12 @@ public sealed record SettingChoice(string Name, string? Description);
 /// <summary>What the schema says about one setting, or about the values of a list.</summary>
 public sealed record SettingNode
 {
+    /// <summary>The <see cref="Editor"/> that shows a number between its limits as a slider.</summary>
+    public const string SliderEditor = "slider";
+
+    /// <summary>The <see cref="Editor"/> that shows a choice as a list that opens.</summary>
+    public const string SelectEditor = "select";
+
     /// <summary>Gets the name, such as <c>nameServers</c>.</summary>
     public string Name { get; init; } = "";
 
@@ -82,7 +88,7 @@ public sealed record SettingNode
     /// <summary>Gets the unit of a number, such as <c>%</c>.</summary>
     public string? Unit { get; init; }
 
-    /// <summary>Gets which control the schema asks for, such as <c>slider</c>.</summary>
+    /// <summary>Gets which control the schema asks for: <see cref="SliderEditor"/> or <see cref="SelectEditor"/>. Another one counts as none.</summary>
     public string? Editor { get; init; }
 
     /// <summary>Gets the least number of characters.</summary>

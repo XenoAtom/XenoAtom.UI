@@ -31,10 +31,10 @@ public static class SettingJson
     /// <returns>Its text.</returns>
     public static string Normalize(JsonElement value)
     {
-        // 1.0 and 1 are the same number.
+        // 1.0 and 1 are the same number. One that is too large for each type stays as it is written.
         if (value.ValueKind == JsonValueKind.Number)
         {
-            return value.TryGetDecimal(out var number) ? Write(number) : Write(value.GetDouble());
+            return value.TryGetDecimal(out var number) ? Write(number) : value.TryGetDouble(out var large) && double.IsFinite(large) ? Write(large) : value.GetRawText();
         }
 
         if (value.ValueKind == JsonValueKind.Array)

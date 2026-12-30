@@ -53,6 +53,21 @@ public class UIStrings
     /// <summary>Gets the name of the button that empties a field. A screen reader says it.</summary>
     public virtual string Clear => "Clear";
 
+    /// <summary>Gets what a screen reader says for a row of a list whose item is on its way.</summary>
+    public virtual string ItemIsLoading => "Loading";
+
+    /// <summary>Gets what a screen reader says for a row of a list whose item could not be loaded.</summary>
+    public virtual string ItemHasFailed => "Not loaded";
+
+    /// <summary>Gets what an empty <see cref="Controls.SearchBox"/> shows.</summary>
+    public virtual string Search => "Search";
+
+    /// <summary>Gets what a <see cref="Controls.SearchBox"/> says about its results.</summary>
+    /// <param name="count">How many there are, as it is written.</param>
+    /// <param name="total">Among how many items, or <see langword="null"/> when nobody knows.</param>
+    /// <returns>The text. It has to be short.</returns>
+    public virtual string GetResultCount(string count, string? total) => total is null ? count : $"{count} of {total}";
+
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
 

@@ -23,7 +23,13 @@ internal readonly ref struct EventRoute
         for (var visual = source; visual is not null; visual = GetNext(visual, isKey))
         {
             Count++;
+            if (OwnCount == 0 && visual is Layer)
+            {
+                OwnCount = Count;
+            }
         }
+
+        OwnCount = OwnCount == 0 ? Count : OwnCount;
 
         _visuals = ArrayPool<Visual>.Shared.Rent(Count);
         var index = 0;
@@ -34,6 +40,9 @@ internal readonly ref struct EventRoute
     }
 
     public int Count { get; }
+
+    /// <summary>Gets how many of them are in the popup of the source, or all when it is in none. The rest is what the popup belongs to.</summary>
+    public int OwnCount { get; }
 
     /// <summary>Gets a visual, or <see langword="null"/> when it has left the window meanwhile. The source is the first one.</summary>
     public Visual? this[int index] => _visuals[index] is var visual && ReferenceEquals(visual.Window, _window) && !visual.IsLeaving ? visual : null;

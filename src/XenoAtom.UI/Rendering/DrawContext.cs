@@ -371,6 +371,13 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>Lets what is drawn until the end of the scope stay at the top of a scroll viewer for a while.</summary>
+    internal PartScope Sticking(Visual visual, Visual viewer, double from, double length, double shift)
+    {
+        _run.BeginStuck(visual, viewer, from, length, shift);
+        return new PartScope(_run);
+    }
+
     /// <summary>Lets the opacity of what is drawn until the end of the <c>using</c> repeat, also while the application is busy.</summary>
     /// <param name="pulse">The formula.</param>
     /// <returns>The scope of the part.</returns>

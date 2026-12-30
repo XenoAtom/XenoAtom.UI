@@ -49,7 +49,13 @@ public static class SettingRules
                 return null;
             case SettingShape.Integer or SettingShape.Number:
                 // What somebody writes in a field is a text in the culture of the user. A number of JSON is one from a source.
-                if ((SettingJson.ReadText(json) is { } written ? ParseNumber(written, node) : SettingJson.ReadNumber(json)) is not { } number || (node.Shape == SettingShape.Integer && number != decimal.Truncate(number)))
+                var written = SettingJson.ReadText(json);
+                if (written is not null && string.IsNullOrWhiteSpace(written))
+                {
+                    return words.ValueIsMissing;
+                }
+
+                if ((written is not null ? ParseNumber(written, node) : SettingJson.ReadNumber(json)) is not { } number || (node.Shape == SettingShape.Integer && number != decimal.Truncate(number)))
                 {
                     return words.InvalidNumber;
                 }

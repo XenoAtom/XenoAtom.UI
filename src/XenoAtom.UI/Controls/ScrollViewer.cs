@@ -139,6 +139,9 @@ public sealed partial class ScrollViewer : Control
     [Bindable(Kind = PropertyKind.Content)]
     internal partial double NeededWidth { get; set; }
 
+    /// <summary>Gets or sets how much of the viewport is covered at the top by something that stays there. What is scrolled into view comes below it.</summary>
+    internal double CoveredTop { get; set; }
+
     /// <summary>Gets or sets from which offset to which one the content has something to show, for the same list. It is empty for all others.</summary>
     [Bindable]
     internal partial (double Start, double End) MadeRows { get; set; }
@@ -305,7 +308,9 @@ public sealed partial class ScrollViewer : Control
         if ((e.Modifiers & ~KeyModifiers.Shift) == KeyModifiers.None)
         {
             var (x, y) = e.Modifiers == KeyModifiers.Shift && e.Scroll.X == 0 ? (e.Scroll.Y, 0) : (e.Scroll.X, e.Scroll.Y);
-            e.IsHandled = TryScrollBy((IsRightToLeft ? -x : x) * Step, y * Step);
+            
+            // The small parts that fingers give are there at once, as in the window thread.
+            e.IsHandled = TryScrollBy((IsRightToLeft ? -x : x) * Step, y * Step, e.Scroll.HasSteps ? GetControlMotion(Motion.Eighth) : Motion.None);
         }
     }
 
@@ -364,7 +369,9 @@ public sealed partial class ScrollViewer : Control
     }
 
     /// <summary>Scrolls when there is something left in this direction. Otherwise a scroll viewer around this one can do it.</summary>
-    internal bool TryScrollBy(double x, double y)
+    internal bool TryScrollBy(double x, double y) => TryScrollBy(x, y, GetControlMotion(Motion.Eighth));
+
+    private bool TryScrollBy(double x, double y, Motion motion)
     {
         if (!CanWriteOffset)
         {
@@ -372,7 +379,7 @@ public sealed partial class ScrollViewer : Control
         }
 
         var old = Bind.Offset.Peek();
-        ScrollBy(x, y, GetControlMotion(Motion.Eighth));
+        ScrollBy(x, y, motion);
         return Bind.Offset.Peek() != old;
     }
 
