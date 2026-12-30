@@ -242,6 +242,8 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
   - It is a part of the overlay and no property `ShowRedraws`, so it follows the same rules: four times a second, not counted, nothing at rest.
   - It counts from the last rest of the app, and stays at rest. A color that goes after a moment would be over before somebody has looked.
 - [ ] It colors the pixels that the last frame drew. Needs G9.
+- [x] F12 twice, Shift+F12 and a click in `samples/Counter` with Vulkan on macOS, driven through the MCP tool: no key reaches the app, the numbers do not count the overlay, and the app comes to rest.
+- [ ] A person looks at the second and the third part, the visual under the pointer and the redraws, in a real window. The user has seen the first one there. macOS gives no picture of a window while the screen is locked, so until now only pictures drawn by the CPU were looked at.
 - [ ] In a popup with a window of its own (plan 3) there are no marks and no outlines, because the overlay is in the window of its owner. Its frames are not in the log either.
 
 ## 6. Hot reload
