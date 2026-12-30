@@ -21,6 +21,9 @@ internal sealed class ScriptedPlatform : IWindowPlatform
 
     public Action<IPlatformSink>? Started { get; init; }
 
+    /// <summary>Gets what happens to a new window before its first frame.</summary>
+    public Action<ScriptedWindow>? Created { get; init; }
+
     public IPlatformSink Sink { get; private set; } = null!;
 
     public List<ScriptedWindow> Windows { get; } = [];
@@ -44,6 +47,7 @@ internal sealed class ScriptedPlatform : IWindowPlatform
         var window = new ScriptedWindow(this, request, sink, GetMetrics(request));
         Windows.Add(window);
         Log.Add($"Create {request.Title}");
+        Created?.Invoke(window);
         return window;
     }
 

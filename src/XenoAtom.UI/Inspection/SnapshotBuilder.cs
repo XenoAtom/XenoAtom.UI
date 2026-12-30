@@ -140,8 +140,8 @@ internal sealed class SnapshotBuilder
         return bounds;
     }
 
-    /// <summary>Gets the place of a visual in its window.</summary>
-    public static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Size);
+    /// <summary>Gets the place of a visual in its window, where the user sees it.</summary>
+    public static RectF64 GetBounds(Visual visual) => visual.GetSeenBounds();
 
     /// <summary>Gets whether a visual, or one around it, says that nobody may read it.</summary>
     public static bool IsSecret(Visual visual)

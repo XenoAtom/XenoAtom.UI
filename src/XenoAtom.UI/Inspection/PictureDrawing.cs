@@ -128,13 +128,15 @@ internal sealed class PictureDrawing
     private static Picture Record(Window window, Scene scene, double scale, bool showNumbers, bool showSecrets)
     {
         var recorder = new PictureRecorder();
+        window.Motions.Refresh();
+        scene.Resolve(window.Motions.Clock);
         scene.DrawTo(recorder);
         if (!showSecrets)
         {
             var cover = window.Scope!.Theme[ThemeColor.InkOff];
             foreach (var secret in scene.Secrets ?? [])
             {
-                recorder.FillRect(secret, cover);
+                recorder.FillRect(scene.GetBounds(secret), cover);
             }
         }
 
@@ -171,13 +173,39 @@ internal sealed class PictureDrawing
             if (isInSecret)
             {
                 // What is in it can be larger than the visual itself.
-                secrets.Add(SnapshotBuilder.GetClippedBounds(visual));
+                secrets.Add(GetArea(scene, visual));
             }
 
             foreach (var child in visual.UntrackedChildren)
             {
                 Find(child, isInSecret);
             }
+        }
+    }
+
+    /// <summary>Gets the place of a visual in a scene, without what is cut off. In something that moves it is the place in there.</summary>
+    private static SceneArea GetArea(Scene scene, Visual visual)
+    {
+        var bounds = visual.Bounds;
+        while (true)
+        {
+            if (visual.ClipToBounds || visual.PlaceParent is null)
+            {
+                bounds = RectF64.Intersect(bounds, visual.Bounds);
+            }
+
+            if (visual.Effects is not null && scene.FindGroup(visual.Number) is >= 0 and var group)
+            {
+                return new SceneArea(group, bounds);
+            }
+
+            bounds = bounds.Offset(new SizeF64(visual.Position.X, visual.Position.Y));
+            if (visual.PlaceParent is not { } around)
+            {
+                return new SceneArea(-1, bounds);
+            }
+
+            visual = around;
         }
     }
 
