@@ -50,7 +50,13 @@ internal sealed class TwoThreadRunner : ITestRunner
     public bool IsRunning => !_ui.IsDone;
 
     // The window thread posts before it rests. So when it rests, all that it has posted is seen after it.
-    public bool HasWork => !_platform.IsResting || _ui.HasWork() || IsSignaled();
+    public bool HasWork => (!IsRestless && !_platform.IsResting) || _ui.HasWork() || IsSignaled();
+
+    /// <summary>
+    /// Gets or sets whether a turn ends as soon as the test has nothing to do, while the window thread still works. Then both work at the same time, as in a
+    /// real application, and what a test sees depends on the moment.
+    /// </summary>
+    public bool IsRestless { get; set; }
 
     public long AllocatedByWindowThread => _platform.AllocatedByItsThread;
 
@@ -63,7 +69,7 @@ internal sealed class TwoThreadRunner : ITestRunner
         _ui.Turn();
 
         // While the window thread works, this thread sleeps, but it goes on as soon as there is something for it: the two work at the same time.
-        if (!_platform.IsResting && !_ui.HasWork())
+        if (!IsRestless && !_platform.IsResting && !_ui.HasWork())
         {
             if (!_ui.WaitForSignal(s_patience))
             {

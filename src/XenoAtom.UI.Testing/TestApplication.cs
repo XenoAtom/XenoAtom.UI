@@ -130,6 +130,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     internal TestPlatform Platform => _platform;
 
+    /// <summary>Gets or sets whether the test goes on while the window thread still works, to find races. What looks at a window waits for its thread.</summary>
+    internal bool IsRestless
+    {
+        get => _runner.IsRestless;
+        set => _runner.IsRestless = value;
+    }
+
     private TestWindow OnlyWindow => new(this, title: null);
 
     /// <summary>Starts an application whose window has only one control in it.</summary>
@@ -711,7 +718,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     private void SyncWindows()
     {
         // Equal numbers do not tell that both have the same ones.
-        Turn();
+        var isRestless = _runner.IsRestless;
+        _runner.IsRestless = false;
+        try
+        {
+            Turn();
+        }
+        finally
+        {
+            _runner.IsRestless = isRestless;
+        }
     }
 
     private TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)

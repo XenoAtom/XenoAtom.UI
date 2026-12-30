@@ -16,6 +16,9 @@ internal interface ITestRunner : IDisposable
     /// <summary>Gets the bytes that the window thread has allocated until now, or 0 when it is the thread of the test.</summary>
     long AllocatedByWindowThread { get; }
 
+    /// <summary>Gets or sets whether a turn does not wait for the window thread. With one thread this has no effect.</summary>
+    bool IsRestless { get; set; }
+
     /// <summary>Does what is there to do. When it returns, no other thread of the application does anything.</summary>
     void Turn();
 
