@@ -192,16 +192,16 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
     private async Task<string> ListAsync(CancellationToken cancellationToken)
     {
-        var entries = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
-        var text = new StringBuilder(entries.Count == 0
-            ? "No app runs that can be seen. Start one, and see that it calls McpEndpoint.Start."
+        // One can end between the two questions. What is told last counts.
+        var running = await apps.ListAsync(cancellationToken).ConfigureAwait(false);
+        var ended = (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).Where(static output => output.ExitCode is not null).ToArray();
+        var entries = running.Where(entry => !ended.Any(output => output.Key == entry.Key)).ToArray();
+        var text = new StringBuilder(entries.Length == 0
+            ? "No app runs that can be seen. app_start starts one, by the path of a project or of a program. It has to call McpEndpoint.Start."
             : string.Join('\n', await Task.WhenAll(entries.Select(entry => DescribeAsync(entry, cancellationToken))).ConfigureAwait(false)));
-        foreach (var output in apps.GetOutputs())
+        foreach (var output in ended)
         {
-            if (output.ExitCode is { } code)
-            {
-                text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", has ended with the code {code}. ui_messages tells its last lines.");
-            }
+            text.Append(CultureInfo.InvariantCulture, $"\n{output.Name}, app: \"{output.Key}\", has ended with the code {output.ExitCode}. ui_messages tells its last lines.");
         }
 
         var projects = apps.FindProjects(cancellationToken);
@@ -273,29 +273,41 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private async Task<string> GetMessagesAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var name = arguments.GetText("app");
-        var ended = apps.GetOutputs().Where(output => output.ExitCode is not null && (name is null || output.Key == name || output.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).ToArray();
+
+        // The search for those that run waits for one that is about to end, so the others are asked after it.
         var running = await FindAsync(name, cancellationToken).ConfigureAwait(false);
-        if (running.Count == 0 && ended is [.., var last])
+        var outputs = await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false);
+        if (running.Count == 0
+            && outputs.LastOrDefault(output => output.ExitCode is not null && (name is null || output.Key == name || output.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) is { } last)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"{last.Name} (\"{last.Key}\") has ended with the code {last.ExitCode}. {WriteOutput(last)}");
+            return WriteEnd(last);
         }
 
-        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var output = apps.GetOutputs().FirstOrDefault(output => output.Key == running[0].Key);
+        var output = running is [var only] ? outputs.FirstOrDefault(output => output.Key == only.Key) : null;
         string messages;
         try
         {
+            var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
             var lines = (await app.GetMessagesAsync(cancellationToken).ConfigureAwait(false)).Lines;
             messages = lines.Count == 0 ? "No exception and no warning since the app has started its endpoint." : string.Join('\n', lines);
         }
-        catch (JsonRpcException exception) when (output is not null)
+        catch (Exception exception) when (exception is JsonRpcException or UIToolException && output is not null)
         {
-            // What it has written can say why it does not answer.
+            // What it has written can say why it does not answer. It can also have ended just now.
+            output = (await apps.GetOutputsAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(now => now.Key == output.Key) ?? output;
+            if (output.ExitCode is not null)
+            {
+                return WriteEnd(output);
+            }
+
             messages = exception.Message;
         }
 
         return output is null ? messages : $"{messages}\n{WriteOutput(output)}";
     }
+
+    private static string WriteEnd(InspectedAppOutput output)
+        => string.Create(CultureInfo.InvariantCulture, $"{output.Name} (\"{output.Key}\") has ended with the code {output.ExitCode}. {WriteOutput(output)}");
 
     private static string WriteOutput(InspectedAppOutput output) => output.Text.Length == 0 ? "It has written nothing." : $"The last lines that it has written:\n{output.Text}";
 
