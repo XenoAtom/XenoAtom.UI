@@ -279,7 +279,8 @@ public abstract partial class TextField : Control
     /// <inheritdoc/>
     protected internal override TextInputRequest? GetTextInput()
     {
-        if (!CanEdit || Editor.Look.Texts is null)
+        // Without a renderer that shows the text there is no place for a list of candidates.
+        if (!CanEdit || Editor.Look.Texts is null || _view.Window is null)
         {
             return null;
         }
@@ -494,6 +495,12 @@ public abstract partial class TextField : Control
     {
         using (Run.Untracked())
         {
+            if (Editor.Look.Texts is null && Scope is { } scope)
+            {
+                // Its renderer does not show the text.
+                _view.SetLook(this, scope.Sizes);
+            }
+
             ReadText();
             Editor.MaxLength = MaxLength;
         }

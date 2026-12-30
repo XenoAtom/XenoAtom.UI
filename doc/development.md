@@ -97,6 +97,12 @@ The check `input-method` types Chinese with a real input method, IBus with Pinyi
 eng/windows/check-x11.sh eng/windows/with-ibus.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll input-method
 ```
 
+The check `settings` changes the settings of a desktop while an app runs, with a real portal. The script gives it settings of its own, and does not touch those of the user:
+
+```sh
+eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll settings
+```
+
 On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.
 
 ## The contract with the tools

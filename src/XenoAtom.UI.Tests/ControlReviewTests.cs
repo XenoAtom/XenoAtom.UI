@@ -714,6 +714,8 @@ public sealed class ControlReviewTests
 
     private sealed class Items(params string[] names) : IItemList
     {
+        public CultureInfo Language => CultureInfo.InvariantCulture;
+
         public int ItemCount => names.Length;
 
         public bool CanUse(int index) => true;

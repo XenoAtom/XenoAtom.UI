@@ -633,6 +633,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             {
                 (_shownScene, _isFrameOfApp) = (scene.Number, false);
                 scene.MarkShown();
+                _look.MarkShown();
 
                 // An image that has to wait for the display comes up to one frame later.
                 var late = ApplicationInfo.GetTime(windows.TimeProvider) - time - FrameInterval;

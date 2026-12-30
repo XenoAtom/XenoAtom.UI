@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -80,6 +81,9 @@ public sealed partial class Menu : Visual, IItemList
 
     /// <summary>Gets whether one of the items has an icon, or shows whether it is on. Then all of them leave room for it, and the texts begin at the same place.</summary>
     public bool HasMarks => _hasMarks.Value;
+
+    /// <summary>Gets or sets the visual whose language the menu has, when it does not stand at it.</summary>
+    internal Visual? WordsOf { get; set; }
 
     /// <inheritdoc/>
     /// <remarks>It has the keyboard while no item is chosen.</remarks>
@@ -323,6 +327,8 @@ public sealed partial class Menu : Visual, IItemList
     /// <summary>Asks for the letters by which an item is found.</summary>
     /// <param name="visual">The visual with the keyboard: an item, or the menu.</param>
     internal TextInputRequest? GetTextInput(Visual visual) => IsOpen ? _typed.GetRequest(visual) : null;
+
+    CultureInfo IItemList.Language => UIStrings.Of(WordsOf ?? this).Language;
 
     int IItemList.ItemCount => ItemTree.Count<MenuItem>(_items, null).Count;
 

@@ -121,12 +121,13 @@ public sealed partial class MenuItem : Control
     /// <inheritdoc/>
     protected override void OnAttached()
     {
-        _keys?.Text = Command!.Gesture.ToString(Window!.Application!.KeyboardStyle, UIStrings.Of(this));
         for (var visual = PlaceParent; visual is not null && Menu is null; visual = visual.PlaceParent)
         {
             Menu = visual as Menu;
         }
 
+        var (style, speaker) = (Window!.Application!.KeyboardStyle, Menu?.WordsOf ?? this);
+        _keys?.Text(() => Command!.Gesture.ToString(style, UIStrings.Of(speaker)));
         Menu?.OnItemAdded(this);
     }
 

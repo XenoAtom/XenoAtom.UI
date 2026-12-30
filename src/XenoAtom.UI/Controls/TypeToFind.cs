@@ -59,7 +59,8 @@ internal sealed class TypeToFind
         (_takesText, e.IsHandled) = (true, true);
         return e.Key switch
         {
-            >= Key.A and <= Key.Z => Find(list, current, ((char)('A' + (e.Key - Key.A))).ToString(), e.Time),
+            // The small one, because the capital of a key depends on the language.
+            >= Key.A and <= Key.Z => Find(list, current, ((char)('a' + (e.Key - Key.A))).ToString(), e.Time),
             >= Key.D0 and <= Key.D9 => Find(list, current, ((char)('0' + (e.Key - Key.D0))).ToString(), e.Time),
             _ => -1,
         };
@@ -81,7 +82,7 @@ internal sealed class TypeToFind
         if (!isNew && _text.Length + text.Length > MaxLength)
         {
             // Nobody writes so much of a name. But somebody can go on and on with one letter.
-            if (!IsRepeated(text))
+            if (!IsRepeated(list, text))
             {
                 return -1;
             }
@@ -93,13 +94,13 @@ internal sealed class TypeToFind
 
         // With more letters, the item that was found stays when it fits.
         var found = Find(list, isNew ? current + 1 : current, _text);
-        return found < 0 && IsRepeated(text) ? Find(list, current + 1, text) : found;
+        return found < 0 && IsRepeated(list, text) ? Find(list, current + 1, text) : found;
     }
 
     /// <summary>Finds the next item with a text at its start. After the last one comes the first one.</summary>
     private static int Find(IItemList list, int from, string text)
     {
-        var (count, compare) = (list.ItemCount, CultureInfo.CurrentCulture.CompareInfo);
+        var (count, compare) = (list.ItemCount, list.Language.CompareInfo);
         from = Math.Max(from, 0);
         for (var i = 0; i < count; i++)
         {
@@ -114,9 +115,9 @@ internal sealed class TypeToFind
     }
 
     /// <summary>Gets whether it was the same letter again and again. It goes from one item to the next.</summary>
-    private bool IsRepeated(string text)
+    private bool IsRepeated(IItemList list, string text)
     {
-        var compare = CultureInfo.CurrentCulture.CompareInfo;
+        var compare = list.Language.CompareInfo;
         for (var i = 0; i < _text.Length; i += text.Length)
         {
             if (compare.Compare(_text, i, Math.Min(text.Length, _text.Length - i), text, 0, text.Length, Options) != 0)

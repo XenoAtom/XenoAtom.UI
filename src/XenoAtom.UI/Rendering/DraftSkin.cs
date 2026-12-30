@@ -31,6 +31,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Link> GetLink(Link link) => DraftLink.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<MenuItem> GetMenuItem(MenuItem item) => DraftMenuItem.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Plate> GetPlate(Plate plate) => DraftPlate.Default;
 
     /// <inheritdoc/>
@@ -44,6 +47,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<Rule> GetRule(Rule rule) => DraftRule.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar) => DraftScrollBar.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment) => DraftSegmentButton.Default;
@@ -65,6 +71,9 @@ public class DraftSkin : Skin
 
     /// <inheritdoc/>
     public override ControlRenderer<Switch> GetSwitch(Switch control) => DraftSwitch.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TextField> GetTextField(TextField field) => DraftTextField.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button) => DraftToggleButton.Default;
