@@ -56,6 +56,9 @@ internal abstract class RealUser(CheckRun run)
     {
         Move(window, position);
         Press(PointerButton.Left);
+
+        // As long as a person holds it. On X11 with a window manager that looks at each click first, SDL gets a click twice when it ends within 2 ms.
+        Thread.Sleep(50);
         Release(PointerButton.Left);
     }
 
