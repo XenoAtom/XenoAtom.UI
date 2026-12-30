@@ -12,16 +12,23 @@ internal sealed class ToastPanel : Visual
 {
     private readonly bool _isSecret;
 
-    public ToastPanel(string text, Command? action, bool isSecret)
+    /// <param name="content">What it says.</param>
+    /// <param name="action">The command of its button, or <see langword="null"/>.</param>
+    /// <param name="keys">The keys that do the same as the command, or <see langword="null"/>.</param>
+    /// <param name="isSecret">Whether it belongs to a visual that is a secret.</param>
+    public ToastPanel(Visual content, Command? action, string? keys, bool isSecret)
     {
         _isSecret = isSecret;
-        HorizontalAlignment = HorizontalAlignment.Center;
-        var row = new HStack(new TextBlock(text) { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 }) { Spacing = 12, MinHeight = 28 };
+        HorizontalAlignment = HorizontalAlignment.End;
+        if (content.VerticalAlignment == VerticalAlignment.Auto)
+        {
+            content.VerticalAlignment = VerticalAlignment.Center;
+        }
+
+        var row = new HStack(content) { Spacing = 12, MinHeight = 28 };
         if (action is not null)
         {
-            var button = new Button(action) { Kind = ButtonKind.Quiet };
-            button.Clicked += (_, _) => Ended?.Invoke();
-            row.Add(button);
+            row.Add(CreateButton(action, keys));
         }
 
         SetOnlyChild(new FloatPlate(row) { Padding = new InsetsF64(14, 4, action is null ? 14 : 6, 4), HasOwnShadow = true });
@@ -45,4 +52,24 @@ internal sealed class ToastPanel : Visual
     }
 
     protected internal override void Describe(ref Semantics semantics) => (semantics.Role, semantics.IsSecret) = (Role.Status, _isSecret);
+
+    private Button CreateButton(Command action, string? keys)
+    {
+        var button = new Button(action) { Kind = ButtonKind.Quiet };
+        if (keys is not null)
+        {
+            ((HStack)button.Content!).Add(new TextBlock(keys) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center });
+
+            // The keys are no part of its name.
+            button.Name(() => action.Text);
+            if (action.Description is null)
+            {
+                // Its hint would say the same again.
+                button.Tooltip((string?)null);
+            }
+        }
+
+        button.Clicked += (_, _) => Ended?.Invoke();
+        return button;
+    }
 }

@@ -61,8 +61,8 @@ internal sealed partial class Layer : Visual
     /// <summary>Gets whether it only says something, such as a hint. It changes nothing of what the user does, and the keyboard comes back only when it was in it.</summary>
     public bool IsPassive { get; init; }
 
-    /// <summary>Gets whether it stands in the middle of the lower edge when it has no <see cref="Anchor"/>.</summary>
-    public bool IsAtBottom { get; init; }
+    /// <summary>Gets whether it stands in the lower corner at the end of the lines when it has no <see cref="Anchor"/>.</summary>
+    public bool IsInCorner { get; init; }
 
     /// <summary>Gets whether no key goes on to the owner.</summary>
     public bool KeepsKeys { get; init; }
@@ -103,7 +103,7 @@ internal sealed partial class Layer : Visual
 
     public bool IsOpen => Window is not null;
 
-    /// <summary>Says how the layer comes and goes, before it opens. One with a <see cref="Scrim"/> should only fade.</summary>
+    /// <summary>Says how the layer comes and goes, before it opens. Its <see cref="Scrim"/> moves with it, and has room for a tenth of the window.</summary>
     public void SetTransition(Transition transition, Motion coming, Motion leaving)
     {
         var effects = GetEffects();
@@ -294,7 +294,8 @@ internal sealed partial class Layer : Visual
         {
             var size = Measure(context, room.Size);
             var (width, height) = (Math.Min(size.Width, room.Width), Math.Min(size.Height, room.Height));
-            place = RectF64.FromSize((room.Width - width) / 2, IsAtBottom ? room.Height - height : (room.Height - height) / 2, width, height);
+            var (left, top) = (room.Width - width, room.Height - height);
+            place = IsInCorner ? RectF64.FromSize(IsRightToLeft ? 0 : left, top, width, height) : RectF64.FromSize(left / 2, top / 2, width, height);
         }
 
         // This is the place in the window, and the layout mirrors what it gets.
@@ -335,7 +336,8 @@ internal sealed partial class Layer : Visual
     {
         if (!Scrim.IsInherited)
         {
-            context.Fill(context.Bounds, Scrim);
+            // The window cuts it off. So its edge is never seen, also while the layer grows.
+            context.Fill(context.Bounds.Inflate(Math.Max(context.Bounds.Width, context.Bounds.Height) / 10), Scrim);
         }
 
         if (!HasWindow)
