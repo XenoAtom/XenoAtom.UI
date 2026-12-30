@@ -236,7 +236,9 @@ internal sealed partial class Layer
     /// <param name="placement">Where it wants to be in the window of the owner.</param>
     /// <param name="size">The size that it wants, without the shadow.</param>
     /// <param name="room">The window of the owner.</param>
-    private bool WantsWindow(in PopupPlacement placement, SizeF64 size, RectF64 room)
+    /// <param name="owner">What it stands at.</param>
+    /// <param name="margin">The space that it keeps to the edges of the window.</param>
+    private bool WantsWindow(in PopupPlacement placement, SizeF64 size, RectF64 room, RectF64 owner, double margin)
     {
         if (_hasFailed || Window!.Application is not { } application || (application.Features & PlatformFeatures.Popups) == 0 || Window.IsBehindModalLayer(this))
         {
@@ -246,10 +248,12 @@ internal sealed partial class Layer
 
         if (!_wantsWindow)
         {
-            // What lies over its anchor should stay there, and a window of its own can.
-            var kept = placement.Side == PopupSide.Over ? PopupChanges.Shrink | PopupChanges.Slide : PopupChanges.Shrink;
-            var place = (placement with { Changes = placement.Changes & ~kept }).Find(size, room);
-            if (room.Contains(place) && !IsCoveredByWindow(place))
+            // In a window of its own it needs no margin and stays whole. What lies over its anchor should stay there, and a window of its own can.
+            var place = placement.Find(size, room, owner, margin, smallest: default);
+            var isWhole = placement.Side == PopupSide.Over
+                ? place == (placement with { Changes = PopupChanges.None }).Find(size, room)
+                : place.Width >= size.Width - .01 && place.Height >= size.Height - .01;
+            if (isWhole && room.Contains(place) && !IsCoveredByWindow(place))
             {
                 return false;
             }

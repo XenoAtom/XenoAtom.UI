@@ -3,7 +3,7 @@
   "id": "context-menu",
   "name": "ContextMenu",
   "category": "Window",
-  "description": "It comes at the pointer, with the most likely command first. It opens in a sixteenth and closes in a grace note. It stays inside the window when it fits. When the edge moves it, it keeps space.sm to the edge, as all that floats. When it does not fit, it gets a borderless window of its own, and no control has to know.",
+  "description": "It comes at the pointer, with the most likely command first. It opens in a sixteenth and closes in a grace note. It stays inside the window when it fits. There it keeps space.sm to each edge, or less when the pointer is nearer. When it does not fit, it gets a borderless window of its own, and no control has to know.",
   "states": [
     "rest",
     "hover",

@@ -36,8 +36,8 @@ internal sealed partial class Layer : Visual
     private SizeF64 _following = new(1, 1);
 
     /// <summary>
-    /// The space between the edge of the window and what the edge moves or makes smaller: <c>space.sm</c> of Timbre. What fits where its owner puts it stays there, also when
-    /// that is nearer to the edge. A window of its own needs none.
+    /// The space that what stands at an owner keeps to each edge of the window: <c>space.sm</c> of Timbre. When the owner is nearer to the edge, its distance counts. A window of
+    /// its own needs none.
     /// </summary>
     internal const double EdgeMargin = 8;
 
@@ -349,7 +349,8 @@ internal sealed partial class Layer : Visual
             var size = Measure(context, new SizeF64(double.PositiveInfinity, double.PositiveInfinity), out _);
             var over = Side == PopupSide.Over ? Content as ILiesOver : null;
             placement = SetLine(placement, over, size);
-            if (WantsWindow(placement, size, room))
+            var margin = context.Round(EdgeMargin);
+            if (WantsWindow(placement, size, room, owner, margin))
             {
                 place = WindowPlace?.Deflate(GetInsets()) ?? placement.Find(size, room);
                 SetFollowing(new SizeF64(1, 1));
@@ -357,7 +358,6 @@ internal sealed partial class Layer : Visual
             else
             {
                 // A text that has to wrap does so before the margin.
-                var margin = context.Round(EdgeMargin);
                 var isWide = size.Width > room.Width;
                 size = Measure(context, room.Size, out var smallest);
                 if (isWide && (Changes & PopupChanges.Shrink) != 0)

@@ -111,17 +111,18 @@ public sealed class FollowTests
     [TestMethod]
     public void PopupOnTheOtherSideOfItsAnchor_GoesWithIt()
     {
+        _menu.Wanted = new SizeF64(30, 50);
         var viewer = new ScrollViewer(new VStack(new Probe(50, 80), _anchor, new Probe(50, 500)) { Spacing = 0 }) { Height = 100, Offset = new PointF64(0, 20) };
         using var app = Show(viewer);
         app.Run(() => new Layer { Content = _menu, Anchor = _anchor, Side = PopupSide.Bottom }.Open(_anchor));
         app.Turn();
-        Assert.AreEqual((60, 0), (_anchor.GetSeenBounds().Top, GetDrawnTop(app)));
+        Assert.AreEqual((60, 10), (_anchor.GetSeenBounds().Top, GetDrawnTop(app)));
 
         // The window thread draws a frame, and the app has not heard of the scroll.
         var view = app.Window.View!;
         view.Input(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(10, 10), Scroll = new ScrollDelta(0, -10 / 54.0) { Source = ScrollSource.Fingers, Phase = ScrollPhase.Touching } });
         view.Draw();
-        Assert.AreEqual((20, 10), (viewer.Offset.Y, GetDrawnTop(app)));
+        Assert.AreEqual((20, 20), (viewer.Offset.Y, GetDrawnTop(app)));
     }
 
     [TestMethod]

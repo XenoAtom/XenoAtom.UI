@@ -9,7 +9,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The space between a popup and the edge of the window that moves it or makes it smaller.</summary>
+/// <summary>The space between a popup and the edges of the window.</summary>
 [TestClass]
 public sealed class PopupMarginTests
 {
@@ -21,29 +21,26 @@ public sealed class PopupMarginTests
     [DataRow(100, 100, 100, DisplayName = "There is room")]
     [DataRow(0, 100, 0, DisplayName = "The owner is at the edge")]
     [DataRow(3, 100, 3, DisplayName = "The owner is nearer to the edge than the margin")]
-    [DataRow(298, 100, 298, DisplayName = "It ends nearer to the edge than the margin")]
-    [DataRow(300, 100, 300, DisplayName = "It ends at the edge")]
-    [DataRow(301, 100, 292, DisplayName = "The right edge moves it")]
-    [DataRow(390, 100, 292, DisplayName = "The owner is at the right edge")]
+    [DataRow(292, 100, 292, DisplayName = "It ends at the margin")]
+    [DataRow(300, 100, 292, DisplayName = "The margin moves it")]
+    [DataRow(387, 100, 297, DisplayName = "The owner is nearer to the right edge than the margin")]
+    [DataRow(390, 100, 300, DisplayName = "The owner is at the right edge")]
     [DataRow(-30, 100, 8, DisplayName = "The left edge moves it")]
     [DataRow(50, 390, 5, DisplayName = "The room is too small for the margin, and it stays whole")]
     [DataRow(50, 400, 0, DisplayName = "There is no room for a margin")]
-    public void Below_KeepsTheMarginOnlyWhenItMoves(double anchor, double width, double x)
+    public void Below_KeepsTheMargin(double anchor, double width, double x)
     {
         var place = Find(RectF64.FromSize(anchor, 20, 10, 20), PopupSide.Bottom, new SizeF64(width, 50));
         Assert.AreEqual(RectF64.FromSize(x, 40, width, 50), place);
     }
 
     [TestMethod]
-    [DataRow(200, 80, 300, 80, DisplayName = "It ends at the edge")]
-    [DataRow(200, 81, 119, 81, DisplayName = "It fits on the other side")]
+    [DataRow(200, 72, 220, 72, DisplayName = "It ends at the margin")]
+    [DataRow(200, 73, 127, 73, DisplayName = "It fits on the other side")]
     [DataRow(200, 250, 8, 192, DisplayName = "It fits on no side")]
     [DataRow(100, 250, 120, 172, DisplayName = "The side below is larger")]
     public void Below_LeavesTheMarginWhenItGetsSmaller(double anchor, double height, double y, double found)
-    {
-        var place = Find(RectF64.FromSize(100, anchor, 10, 20), PopupSide.Bottom, new SizeF64(50, height));
-        Assert.AreEqual(RectF64.FromSize(100, height == 80 ? 220 : y, 50, found), place);
-    }
+        => Assert.AreEqual(RectF64.FromSize(100, y, 50, found), Find(RectF64.FromSize(100, anchor, 10, 20), PopupSide.Bottom, new SizeF64(50, height)));
 
     [TestMethod]
     [DataRow(100, 172, DisplayName = "It can be smaller")]
@@ -64,8 +61,8 @@ public sealed class PopupMarginTests
     [TestMethod]
     [DataRow(0, 0, DisplayName = "At the edge")]
     [DataRow(2, 2, DisplayName = "Near the edge")]
-    [DataRow(6, 2, DisplayName = "Its space fits")]
-    [DataRow(-20, 8, DisplayName = "Beyond the edge")]
+    [DataRow(9, 8, DisplayName = "Its space goes into the margin")]
+    [DataRow(20, 16, DisplayName = "There is room")]
     public void SpaceAroundTheOwner_MovesNothingBeyondTheOwner(double left, double x)
     {
         // A popup begins a little before its owner. When the edge takes that, it begins with the owner.
@@ -82,12 +79,64 @@ public sealed class PopupMarginTests
     [DataRow(290, 0, 242, 50, DisplayName = "Too little is left at the lower edge, so it moves")]
     [DataRow(-50, 40, 8, 50, DisplayName = "The anchor is above the room")]
     [DataRow(100, 40, 60, 100, DisplayName = "There is room")]
-    [DataRow(42, 40, 2, 100, DisplayName = "There is just enough room")]
+    [DataRow(48, 40, 8, 100, DisplayName = "There is just enough room")]
     public void Over_KeepsItsLine(double anchor, double line, double y, double height)
     {
         var area = RectF64.FromSize(20, anchor, 100, 20);
         var place = (new PopupPlacement(area, PopupSide.Over, All) { Line = line, SmallestHeight = 50 }).Find(new SizeF64(80, 100), s_room, area, Margin, default);
         Assert.AreEqual(RectF64.FromSize(20, y, 80, height), place);
+    }
+
+    [TestMethod]
+    [DataRow(9, 0)]
+    [DataRow(12, 3)]
+    [DataRow(30, 21)]
+    public void Over_KeepsItsTextOverTheOneOfTheOwner(double left, double x)
+    {
+        var owner = RectF64.FromSize(left, 100, 100, 20);
+        var place = new PopupPlacement(owner.Inflate(new InsetsF64(9, 0)), PopupSide.Over, All).Find(new SizeF64(118, 60), s_room, owner, Margin, default);
+        Assert.AreEqual(RectF64.FromSize(x, 100, 118, 60), place);
+    }
+
+    [TestMethod]
+    public void Popup_NeverMovesByMoreThanItsOwner()
+    {
+        // Pixel by pixel through the whole room and beyond its edges, in both directions, for each side and for popups that fit, just fit and do not fit.
+        const PopupChanges changes = PopupChanges.Slide | PopupChanges.Shrink;
+        SizeF64[] sizes = [new(60, 40), new(300, 250), new(388, 288), new(395, 295), new(600, 500)];
+        SizeF64[] smallestSizes = [default, new(120, 90), new(396, 296)];
+        for (var side = PopupSide.Bottom; side <= PopupSide.Over; side++)
+        {
+            foreach (var isRightToLeft in (bool[])[false, true])
+            {
+                foreach (var size in sizes)
+                {
+                    foreach (var smallest in smallestSizes)
+                    {
+                        Move(new SizeF64(1, 0), new PointF64(-60, 130));
+                        Move(new SizeF64(0, 1), new PointF64(170, -60));
+
+                        void Move(SizeF64 way, PointF64 from)
+                        {
+                            RectF64? last = null;
+                            for (var i = 0; i < 520; i++)
+                            {
+                                var owner = RectF64.FromSize(from.X + (way.Width * i), from.Y + (way.Height * i), 40, 20);
+                                var placement = new PopupPlacement(owner.Inflate(new InsetsF64(4)), side, changes) { IsRightToLeft = isRightToLeft, Line = 30, SmallestHeight = 40 };
+                                var place = placement.Find(size, s_room, owner, Margin, smallest);
+                                if (last is { } before)
+                                {
+                                    var most = new[] { place.Left - before.Left, place.Top - before.Top, place.Right - before.Right, place.Bottom - before.Bottom }.Max(Math.Abs);
+                                    Assert.IsLessThanOrEqualTo(1 + 1e-9, most, $"{side}, {size}, at least {smallest}, right to left {isRightToLeft}: the owner is at {owner}, the popup goes from {before} to {place}");
+                                }
+
+                                last = place;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [TestMethod]
@@ -104,25 +153,17 @@ public sealed class PopupMarginTests
             Assert.AreEqual(Mirror(place), mirrored, $"{placement} {size}");
 
             // Without a margin it is what a window system gets.
-            var old = placement.Find(size, s_room);
-            Assert.AreEqual(old, placement.Find(size, s_room, owner, 0, smallest));
-
-            // The margin changes nothing of a popup that fits.
-            var free = (placement with { Changes = PopupChanges.Flip }).Find(size, s_room);
-            if (s_room.Contains(free))
-            {
-                Assert.AreEqual(free, place, $"{placement} {size}");
-            }
+            Assert.AreEqual(placement.Find(size, s_room), placement.Find(size, s_room, owner, 0, smallest));
         }
 
         static RectF64 Mirror(RectF64 rect) => new(400 - rect.Right, rect.Top, 400 - rect.Left, rect.Bottom);
     }
 
     [TestMethod]
-    public void Popup_AtTheRightEdge_KeepsTheMargin()
+    public void Popup_NearTheRightEdge_KeepsTheMargin()
     {
         var content = new Probe(100, 40);
-        var anchor = new Probe(30, 20) { HorizontalAlignment = HorizontalAlignment.End };
+        var anchor = new Probe(30, 20) { HorizontalAlignment = HorizontalAlignment.End, Margin = new InsetsF64(0, 0, 20, 0) };
         using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = new VStack(anchor) { HorizontalAlignment = HorizontalAlignment.Stretch } });
         new Layer { Content = content, Anchor = anchor }.Open(anchor);
         app.Turn();

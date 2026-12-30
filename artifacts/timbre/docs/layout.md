@@ -54,4 +54,4 @@ A plate at the edge of a full screen has no radius there.
 
 Plates, the light of the seam, menus and tooltips, dialogs, toasts. Only the last three throw a shadow, because only they float. A dialog dims its window, and never blurs it.
 
-What floats stands exactly at its owner while it fits, so a menu stays aligned with its title at the edge of the window. When the edge moves it or makes it smaller, it keeps `space.sm` to the edge. The content comes first: the space gets smaller before the content does. A window of its own needs no such space.
+What stands at an owner keeps `space.sm` to each edge of the window. When the owner is nearer to an edge, its distance counts, so a menu stays aligned with its title, and nothing jumps while the owner scrolls. The content comes first: the space gets smaller before the content is cut. A window of its own needs no such space.
