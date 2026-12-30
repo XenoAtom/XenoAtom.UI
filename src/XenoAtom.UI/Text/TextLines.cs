@@ -170,8 +170,36 @@ internal sealed class TextLines
     /// <summary>Finds the place in <see cref="LaidOutText"/> at a point.</summary>
     public TextHit HitTest(PointF64 point) => _reusable?.HitTest(point) ?? _layout!.HitTest(point);
 
-    /// <summary>Gets the word at a place in <see cref="LaidOutText"/>.</summary>
-    public TextRange GetWord(int index) => _reusable?.GetWord(index) ?? _layout!.GetWord(index);
+    /// <summary>Gets the word in <see cref="Text"/> at a place in <see cref="LaidOutText"/>. An ellipsis in the middle can hide a part of it.</summary>
+    public TextRange GetWholeWord(int index)
+    {
+        if (_wholeLength < 0)
+        {
+            return _reusable?.GetWord(index) ?? _layout!.GetWord(index);
+        }
+
+        var place = GetWholeIndex(index);
+        if (place == _wholeLength)
+        {
+            return new TextRange(place, place);
+        }
+
+        using var buffer = new PooledBuffer<TextBoundaries>(_wholeLength + 1);
+        var boundaries = buffer.Span[..(_wholeLength + 1)];
+        TextAnalysis.GetBoundaries(Text, TextBoundaries.Word, boundaries);
+        var (start, end) = (place, place + 1);
+        while ((boundaries[start] & TextBoundaries.Word) == 0)
+        {
+            start--;
+        }
+
+        while ((boundaries[end] & TextBoundaries.Word) == 0)
+        {
+            end++;
+        }
+
+        return new TextRange(start, end);
+    }
 
     /// <summary>Gets the place in <see cref="Text"/> of one in <see cref="LaidOutText"/>.</summary>
     public int GetWholeIndex(int index) => _wholeLength < 0 || index <= _hidden.Start ? index : index - TextService.Ellipsis.Length + _hidden.Length;

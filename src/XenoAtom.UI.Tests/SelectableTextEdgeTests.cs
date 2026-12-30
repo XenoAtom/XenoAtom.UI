@@ -75,4 +75,22 @@ public sealed class SelectableTextEdgeTests
         app.PressKey(Key.C, KeyModifiers.Control);
         Assert.AreEqual(text.Text![..end], app.System.Clipboard.Text);
     }
+
+    [TestMethod]
+    public void DoubleClickBesideTheEllipsis_SelectsTheWholeWord()
+    {
+        var text = new TextBlock("abcdefghijklmnopqrstuvwxyz engineering") { IsSelectable = true, MaxLines = 1, Trimming = TextTrimming.Middle };
+        using var app = TextFieldTests.Start(new VStack(text) { Width = 100 });
+        Assert.IsTrue(text.IsTrimmed);
+        var place = text.GetPositionInWindow();
+        var point = new PointF64(place.X + 8, place.Y + 9);
+        for (var i = 0; i < 2; i++)
+        {
+            TextFieldKeyTests.Press(app, point);
+            TextFieldKeyTests.Release(app, point);
+        }
+
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("abcdefghijklmnopqrstuvwxyz", app.System.Clipboard.Text);
+    }
 }

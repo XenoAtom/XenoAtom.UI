@@ -194,8 +194,7 @@ internal sealed class TextSelection
                 var index = lines.GetWholeIndex(hit, place);
                 return new TextRange(index, index);
             case 2:
-                var word = lines.GetWord(hit.Character.Start);
-                return new TextRange(lines.GetWholeIndex(word.Start), lines.GetWholeIndex(word.End));
+                return lines.GetWholeWord(hit.Character.Start);
             default:
                 var text = lines.Text;
                 var start = lines.GetWholeIndex(hit.Character.Start);
