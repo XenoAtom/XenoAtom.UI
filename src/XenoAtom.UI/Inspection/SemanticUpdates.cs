@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 
@@ -66,23 +67,32 @@ public sealed class SemanticUpdates
             _application.Leaving += Forget;
             _application.Announced += Announce;
             _application.Ended += Stop;
-            using (Run.Untracked())
-            {
-                Update();
-            }
-
-            _updates.Clear();
         }
         else
         {
             // The others hear of what is new until now, and then all know the same.
-            Tell();
+            try
+            {
+                Tell();
+            }
+            catch (Exception exception) when (_application.Report(exception))
+            {
+                // One that fails does not keep another one out.
+            }
         }
 
         var added = new Reader(this, view, reader);
         _readers = [.. _readers, added];
         try
         {
+            using (Run.Untracked())
+            {
+                foreach (var window in AddWindows())
+                {
+                    window.Update();
+                }
+            }
+
             TellAll(added);
         }
         catch
@@ -180,7 +190,6 @@ public sealed class SemanticUpdates
 
     private void Update()
     {
-        var windows = _application.Windows;
         for (var i = _windows.Count - 1; i >= 0; i--)
         {
             if (!ReferenceEquals(_windows[i].Window.Application, _application))
@@ -191,14 +200,7 @@ public sealed class SemanticUpdates
             }
         }
 
-        for (var i = 0; i < windows.Count; i++)
-        {
-            if (Find(windows[i]) is null)
-            {
-                _windows.Add(new SemanticWindow(this, windows[i]));
-            }
-        }
-
+        AddWindows();
         foreach (var window in _windows)
         {
             if (window.Update() is { } update)
@@ -206,6 +208,36 @@ public sealed class SemanticUpdates
                 _updates.Add(update);
             }
         }
+    }
+
+    /// <summary>Adds the windows that somebody reads now.</summary>
+    /// <returns>The new ones.</returns>
+    private ReadOnlySpan<SemanticWindow> AddWindows()
+    {
+        var count = _windows.Count;
+        var windows = _application.Windows;
+        for (var i = 0; i < windows.Count; i++)
+        {
+            if (IsRead(windows[i]) && Find(windows[i]) is null)
+            {
+                _windows.Add(new SemanticWindow(this, windows[i]));
+            }
+        }
+
+        return CollectionsMarshal.AsSpan(_windows)[count..];
+    }
+
+    private bool IsRead(Window window)
+    {
+        foreach (var reader in _readers)
+        {
+            if (reader.Reads(window))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void TellAll(Reader reader)
@@ -243,6 +275,11 @@ public sealed class SemanticUpdates
 
     private void Announce(Window window, SemanticAnnouncement announcement)
     {
+        if (!IsRead(window))
+        {
+            return;
+        }
+
         if (Find(window) is not { } known)
         {
             // It has just opened.
@@ -261,6 +298,17 @@ public sealed class SemanticUpdates
         if (_readers.Length == 0)
         {
             Stop();
+            return;
+        }
+
+        for (var i = _windows.Count - 1; i >= 0; i--)
+        {
+            // One that has closed is still to be told to the others.
+            if (ReferenceEquals(_windows[i].Window.Application, _application) && !IsRead(_windows[i].Window))
+            {
+                _windows[i].Dispose();
+                _windows.RemoveAt(i);
+            }
         }
     }
 

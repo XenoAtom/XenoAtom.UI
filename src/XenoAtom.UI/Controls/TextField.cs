@@ -161,8 +161,12 @@ public abstract partial class TextField : Control
     {
         CancelComposition();
         BeginEdit();
-        var start = Editor.FindCharacterStart(Math.Clamp(selection.Start, 0, Editor.Text.Length));
-        var end = Editor.FindCharacterStart((int)Math.Clamp((long)selection.Start + selection.Length, start, Editor.Text.Length));
+
+        // The places are those of the value that Describe tells. Of a secret they count the bullets.
+        var length = Editor.SeenLength;
+        var first = Math.Clamp(selection.Start, 0, length);
+        var last = (int)Math.Clamp((long)selection.Start + selection.Length, first, length);
+        var (start, end) = (Editor.FindCharacterStart(Editor.GetIndex(first)), Editor.FindCharacterStart(Editor.GetIndex(last)));
         Editor.Select(selection.IsBackward ? end : start, new TextPosition(selection.IsBackward ? start : end));
         _view.Update();
     }

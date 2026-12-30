@@ -18,10 +18,14 @@ public class ExploreTests
     [DynamicData(nameof(Pages))]
     public void EachPage_IsRightForAScreenReader(string name)
     {
-        var bridge = new ModelBridge();
+        Explore(new ModelBridge(), name, seed: name.Length + 100, static features => features);
+        Explore(new ModelBridge { IsForLinux = true }, name, seed: name.Length + 200, static features => features & ~PlatformFeatures.Popups);
+    }
+
+    private static void Explore(ModelBridge bridge, string name, int seed, Func<PlatformFeatures, PlatformFeatures> choose)
+    {
         var options = new TestOptions { ScreenReaders = bridge };
-        TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length + 100, actions: 60, options);
-        TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed: name.Length + 200, actions: 60, options with { Features = options.Features & ~PlatformFeatures.Popups });
+        TestApplication.Explore(() => MainWindow.Create(new GalleryOptions { Page = name }), seed, actions: 60, options with { Features = choose(options.Features) });
         Assert.IsNull(bridge.Failure, $"{bridge.Failure}");
         Assert.IsTrue(bridge.Windows.TrueForAll(static window => window.Updates.Count > 0));
     }

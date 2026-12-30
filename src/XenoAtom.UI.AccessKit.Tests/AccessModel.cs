@@ -134,7 +134,7 @@ internal sealed class AccessModel
     private static string Write(AccessNode node)
     {
         var place = node.Bounds is { } bounds ? FormattableString.Invariant($"{bounds.Left:0.###} {bounds.Top:0.###} {bounds.Width:0.###} {bounds.Height:0.###}") : "";
-        var run = node.Run is { } text ? $"{text.Text} at {text.Start} [{string.Join(' ', text.WordStarts)}] {text.ContinuesLine}" : "";
+        var run = node.Run is { } text ? $"{text.Text} [{string.Join(' ', text.WordStarts)}] {text.ContinuesLine}" : "";
         return $"{node with { Children = [], Bounds = null, Run = null }} [{string.Join(' ', node.Children.Select(static id => id.ToString("x")))}] ({place}) {run}";
     }
 

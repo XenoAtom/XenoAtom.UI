@@ -77,6 +77,9 @@ internal sealed class SecretText : EditorText
     /// <summary>Tells nothing.</summary>
     public override string ToString() => nameof(SecretText);
 
+    /// <summary>What is told in the place of a message that quotes a secret.</summary>
+    internal const string Hidden = "•••";
+
     /// <summary>
     /// Hides a message that quotes a secret, such as an error of the app. All of it goes: with only the quote hidden, the words around it would tell the secret,
     /// which is a single letter while somebody begins to type.
@@ -84,7 +87,25 @@ internal sealed class SecretText : EditorText
     /// <param name="message">The message.</param>
     /// <param name="secret">The secret.</param>
     internal static string? HideQuote(string? message, ReadOnlySpan<char> secret)
-        => !secret.IsEmpty && message.AsSpan().Contains(secret, StringComparison.OrdinalIgnoreCase) ? "•••" : message;
+        => message is not null && IsQuotedIn(message, secret) ? Hidden : message;
+
+    /// <summary>Gets whether a message has a secret in it.</summary>
+    internal static bool IsQuotedIn(string message, ReadOnlySpan<char> secret) => !secret.IsEmpty && message.AsSpan().Contains(secret, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Gets whether a secret is in a message with no letter or digit beside it.</summary>
+    internal static bool IsWordOf(ReadOnlySpan<char> message, ReadOnlySpan<char> secret)
+    {
+        for (var start = 0; message[start..].IndexOf(secret, StringComparison.OrdinalIgnoreCase) is >= 0 and var index; start += index + 1)
+        {
+            var (first, end) = (start + index, start + index + secret.Length);
+            if ((first == 0 || !char.IsLetterOrDigit(message[first - 1])) && (end == message.Length || !char.IsLetterOrDigit(message[end])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Clears memory in a way that the compiler does not leave out.</summary>
     internal static void Wipe(Span<char> characters) => CryptographicOperations.ZeroMemory(System.Runtime.InteropServices.MemoryMarshal.AsBytes(characters));
