@@ -15,7 +15,7 @@ internal static class OverviewPage
     public static Visual Create(Shelf shelf)
     {
         var content = new VStack(CreateRecorder()) { Spacing = 28, HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var group in PageList.All.Where(static page => page.Name != "Overview").GroupBy(static page => page.Group))
+        foreach (var group in shelf.Pages.Where(static page => page.Name != "Overview").GroupBy(static page => page.Group))
         {
             var cards = new WrapStack { Spacing = 8, LineSpacing = 8 };
             foreach (var page in group)

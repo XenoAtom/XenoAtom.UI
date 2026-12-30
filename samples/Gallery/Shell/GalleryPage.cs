@@ -33,9 +33,10 @@ internal sealed record GalleryPage(string Name, string Group, IconData Icon, str
 }
 
 /// <summary>What a page can ask of the window around it.</summary>
+/// <param name="Pages">All pages.</param>
 /// <param name="Look">What the person has chosen for the whole app.</param>
 /// <param name="Open">Opens another page.</param>
-internal sealed record Shelf(GalleryLook Look, Action<GalleryPage> Open);
+internal sealed record Shelf(GalleryPage[] Pages, GalleryLook Look, Action<GalleryPage> Open);
 
 /// <summary>Some visuals under a heading.</summary>
 /// <param name="Title">The heading.</param>

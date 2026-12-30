@@ -16,11 +16,14 @@ internal static class MainWindow
     private const double RoomForLook = 940;
     private const double RoomForList = 620;
 
-    public static Window Create(GalleryOptions options)
+    public static Window Create(GalleryOptions options) => Create(options, PageList.All);
+
+    /// <summary>Creates the window with some of the pages.</summary>
+    public static Window Create(GalleryOptions options, GalleryPage[] pages)
     {
         var window = new Window("Gallery") { Width = 1180, Height = 780, MinSize = new SizeF64(420, 360), PlacementKey = "main", Background = ThemeColor.Chassis };
         var look = new GalleryLook(Application.Current, window, options);
-        var page = new State<GalleryPage>(options.Page is { } name ? PageList.Find(name)! : PageList.All[0]);
+        var page = new State<GalleryPage>(options.Page is { } name ? PageList.Find(name)! : pages[0]);
         var filter = new State<string>("");
 
         // What the person has asked for counts more than the room.
@@ -29,18 +32,18 @@ internal static class MainWindow
         var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * GetScale());
 
         ScrollViewer? body = null;
-        var search = CreateSearch(filter, page);
-        var shelf = new Shelf(look, Open);
+        var search = CreateSearch(pages, filter, page);
+        var shelf = new Shelf(pages, look, Open);
         var toggleLook = new Command("Look", () => wantsLook.Value = !showsLook.Value) { Icon = Icons.Palette, Gesture = KeyGesture.Primary(Key.L), CheckedWhen = () => showsLook.Value };
-        var find = new Command("Find a page", () => search.Focus()) { Gesture = KeyGesture.Primary(Key.F) };
+        var find = new Command("Find a page", () => search.Focus()) { Gesture = KeyGesture.Primary(Key.F), CanExecute = () => showsList.Value };
         window.Commands.Add(toggleLook);
         window.Commands.Add(find);
 
         body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf)).Transition(Transition.Fade, Motion.Eighth)) { HorizontalAlignment = HorizontalAlignment.Stretch };
         window.Content = new DockLayout()
-            .Left(new If(() => showsList.Value, () => new Plate(CreateList(page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 208, Margin = new InsetsF64(0, 0, 3, 0) }))
+            .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 208, Margin = new InsetsF64(0, 0, 3, 0) }) { KeepsContent = true })
             .Right(new If(() => showsLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 276, Margin = new InsetsF64(3, 0, 0, 0) }))
-            .Center(new Plate(new DockLayout().Top(CreateBar(page, showsList, toggleLook, Open)).Center(body)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Center(new Plate(new DockLayout().Top(CreateBar(pages, page, showsList, toggleLook, Open)).Center(body)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
 
@@ -53,14 +56,14 @@ internal static class MainWindow
         double GetScale() => look.TextSize.Value / 100d;
     }
 
-    private static TextBox CreateSearch(State<string> filter, State<GalleryPage> page)
+    private static TextBox CreateSearch(GalleryPage[] pages, State<string> filter, State<GalleryPage> page)
     {
         var search = new TextBox { Name = "Find a page", Placeholder = "Find a page", Prefix = new Icon(Icons.Search), IsClearable = true, HorizontalAlignment = HorizontalAlignment.Stretch }.Text(filter);
 
         // Enter opens the first page that is left.
         search.Committed += (_, _) =>
         {
-            if (filter.Value.Length > 0 && Array.Find(PageList.All, other => Matches(other, filter.Value)) is { } first)
+            if (filter.Value.Length > 0 && Array.Find(pages, other => Matches(other, filter.Value)) is { } first)
             {
                 page.Value = first;
             }
@@ -68,19 +71,19 @@ internal static class MainWindow
         return search;
     }
 
-    private static Visual CreateList(State<GalleryPage> page, State<string> filter, TextBox search, Action<GalleryPage> open)
+    private static Visual CreateList(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, TextBox search, Action<GalleryPage> open)
     {
-        var rows = CreateRows(page, filter, open);
-        rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(PageList.All, other => Matches(other, filter.Value))));
+        var rows = CreateRows(pages, page, filter, open);
+        rows.Add(new TextBlock("No page has this name").Color(ThemeColor.InkFaint).Margin(8).IsVisible(() => !Array.Exists(pages, other => Matches(other, filter.Value))));
         return new DockLayout()
             .Top(new VStack(search) { Padding = new InsetsF64(8, 8, 8, 4), HorizontalAlignment = HorizontalAlignment.Stretch })
             .Center(new ScrollViewer(rows));
     }
 
-    private static VStack CreateRows(State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
+    private static VStack CreateRows(GalleryPage[] pages, State<GalleryPage> page, State<string> filter, Action<GalleryPage> open)
     {
         var rows = new VStack { Padding = new InsetsF64(8, 0, 8, 8), HorizontalAlignment = HorizontalAlignment.Stretch }.FocusScope(FocusScope.Group);
-        foreach (var group in PageList.All.GroupBy(static item => item.Group))
+        foreach (var group in pages.GroupBy(static item => item.Group))
         {
             rows.Add(new TextBlock(group.Key).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).Margin(new InsetsF64(8, 14, 8, 6)).IsVisible(() => group.Any(item => Matches(item, filter.Value))));
             foreach (var item in group)
@@ -98,14 +101,14 @@ internal static class MainWindow
     }
 
     /// <summary>Creates the bar above the page. In a narrow window it has the list too, as a popup.</summary>
-    private static Visual CreateBar(State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
+    private static Visual CreateBar(GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
     {
         return new HStack(
             new If(() => !showsList.Value, () =>
             {
                 var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name)).Spacing(8)).Kind(ButtonKind.Quiet);
                 Popup? popup = null;
-                popup = new Popup(new ScrollViewer(CreateRows(page, new State<string>(""), next =>
+                popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
                 {
                     popup!.Close();
                     open(next);

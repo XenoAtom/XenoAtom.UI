@@ -21,6 +21,11 @@ public sealed class GalleryTests
     // The colors fade from one look to the other, and a picture is made at the end.
     private static readonly TestOptions s_light = new() { SystemSettings = new() { IsDark = false } };
 
+    // The pictures of the list and of the overview have these pages, so a new control does not change them.
+    private static readonly GalleryPage[] s_pages = Array.ConvertAll(
+        ["Overview", "Looks", "Colors", "Text", "Icons", "Motion", "Button", "Command", "Menu", "Check box", "Text box", "Number box", "Password box", "Tooltip", "Popup", "Dialog", "Toast"],
+        static (string name) => PageList.Find(name)!);
+
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
 
     /// <summary>A number box writes as the person does, and the pictures are the same everywhere.</summary>
@@ -44,7 +49,7 @@ public sealed class GalleryTests
         using var app = new TestApplication(() =>
         {
             var window = new Window("Sheet") { SizeToContent = true, Background = ThemeColor.Chassis };
-            var shelf = new Shelf(new GalleryLook(Application.Current, window, new GalleryOptions { Theme = ThemeChoice.Nocturne }), static _ => { });
+            var shelf = new Shelf(s_pages, new GalleryLook(Application.Current, window, new GalleryOptions { Theme = ThemeChoice.Nocturne }), static _ => { });
             var tiles = new Grid { ColumnSpacing = 3, RowSpacing = 3, Padding = new InsetsF64(3) }
                 .Cell(0, 0, Tile(Theme.Nocturne))
                 .Cell(0, 1, Tile(Theme.Aubade))
@@ -81,7 +86,7 @@ public sealed class GalleryTests
     public void Window_LooksRight(string name, string args)
     {
         Assert.IsTrue(GalleryOptions.TryParse(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), out var options, out var error), error);
-        using var app = new TestApplication(() => MainWindow.Create(options));
+        using var app = new TestApplication(() => MainWindow.Create(options, s_pages));
         app.FinishMotion();
         app.Capture().Verify(name);
     }
@@ -195,6 +200,10 @@ public sealed class GalleryTests
         app.Find(Role.ToggleButton, "Toast").Click();
         app.FinishMotion();
         Assert.AreEqual("Toast", app.Find<TextBlock>(static text => text.Kind == TextKind.Headline).Name);
+
+        app.Resize(new SizeF64(1180, 780));
+        app.PressKey(Key.F, KeyModifiers.Control);
+        Assert.IsTrue(app.Find<TextBox>(static box => box.Name == "Find a page").IsFocused);
     }
 
     [TestMethod]

@@ -84,7 +84,7 @@ internal static class PageView
             var table = new Grid { ColumnSpacing = 24, RowSpacing = 6, Padding = new InsetsF64(16, 12), HorizontalAlignment = HorizontalAlignment.Stretch }.Columns(Track.Auto, Track.Share(1));
             for (var i = 0; i < stage.Knobs.Length; i++)
             {
-                table.Cell(i, 0, new TextBlock(stage.Knobs[i].Name).Kind(TextKind.Code).Color(ThemeColor.InkSoft)).Cell(i, 1, stage.Knobs[i].Editor);
+                table.Cell(i, 0, new TextBlock(stage.Knobs[i].Name).Kind(TextKind.Code).Color(ThemeColor.InkSoft).VerticalAlignment(VerticalAlignment.Center)).Cell(i, 1, stage.Knobs[i].Editor);
             }
 
             parts.Add(new Rule());

@@ -15,7 +15,7 @@ namespace Gallery.Shell;
 internal sealed record Knob(string Name, Visual Editor)
 {
     public static Knob Switch(string name, Binding<bool> property)
-        => new(name, Segments.Create(() => property.GetValue(), value => property.SetValue(value), ("false", false), ("true", true)));
+        => new(name, new Switch { Name = name }.IsOn(property));
 
     public static Knob Choice<T>(string name, Binding<T> property)
         where T : struct, Enum
