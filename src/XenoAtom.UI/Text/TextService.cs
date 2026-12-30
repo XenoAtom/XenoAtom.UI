@@ -24,6 +24,9 @@ internal sealed class TextService : IDisposable
     private readonly Dictionary<ThemeFonts, Builders> _buildersOfFonts = [];
     private readonly Dictionary<ThemeText, (TextStyle Style, TextLayoutOptions Options)> _styles = [];
 
+    // The numbers of the colors come from the text, so all texts share these.
+    private readonly Dictionary<(ThemeText Style, TextDecorations Decorations, int Color), TextStyle> _spanStyles = [];
+
     /// <summary>What stands for a part that is not shown.</summary>
     public const string Ellipsis = "\u2026";
 
@@ -70,17 +73,17 @@ internal sealed class TextService : IDisposable
     }
 
     /// <summary>Makes the glyphs of a text in one line that stays.</summary>
-    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style) => Build(text, style, GetStyle(style).Options);
+    public TextLayout Create(ReadOnlySpan<char> text, in ThemeText style) => Build(new TextParts(text, style), GetStyle(style).Options);
 
     /// <summary>Gets how wide a text is in one line.</summary>
-    public double Measure(ReadOnlySpan<char> text, in ThemeText style) => Append(GetBuilders(style.Fonts).OfChanges, text, style).Measure(GetStyle(style).Options).Width;
+    public double Measure(in TextParts parts) => Append(GetBuilders(parts.Style.Fonts).OfChanges, parts).Measure(GetStyle(parts.Style).Options).Width;
 
     /// <summary>Makes the glyphs of a text that stays, with options that are there already.</summary>
-    public TextLayout Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options) => Append(GetBuilders(style.Fonts).OfTexts, text, style).Build(options);
+    public TextLayout Build(in TextParts parts, TextLayoutOptions options) => Append(GetBuilders(parts.Style.Fonts).OfTexts, parts).Build(options);
 
     /// <summary>Makes the glyphs of a text that changes often, in the memory of the last ones.</summary>
-    public void Build(ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options, ReusableTextLayout layout)
-        => Append(GetBuilders(style.Fonts).OfChanges, text, style).Build(options, layout);
+    public void Build(in TextParts parts, TextLayoutOptions options, ReusableTextLayout layout)
+        => Append(GetBuilders(parts.Style.Fonts).OfChanges, parts).Build(options, layout);
 
     /// <summary>
     /// Makes the glyphs of a text that somebody writes, in the memory of the last ones. It is never in capitals, because the caret would stand in another text.
@@ -120,18 +123,83 @@ internal sealed class TextService : IDisposable
     private static FontCollection GetCollection(ThemeFonts fonts)
         => fonts.Collection is { } own ? FontCollection.Combine(own, FontCollection.System) : FontCollection.System;
 
-    private TextLayoutBuilder Append(TextLayoutBuilder builder, ReadOnlySpan<char> text, in ThemeText style)
+    private TextLayoutBuilder Append(TextLayoutBuilder builder, in TextParts parts)
     {
         builder.Clear();
-        if (!style.IsCapitals)
+        var (style, place, length) = (GetStyle(parts.Style).Style, 0, parts.Text.Length);
+        if (parts.Spans is { } spans)
         {
-            return builder.Append(text, GetStyle(style).Style);
+            for (var i = 0; i < spans.Count; i++)
+            {
+                // The text can be another one than the app had in mind, for example one that a user writes.
+                var span = spans[i];
+                var start = Math.Clamp(span.Start, place, length);
+                var end = (int)Math.Clamp((long)span.Start + span.Length, start, length);
+                if (start < end)
+                {
+                    AppendPart(builder, parts, place, start, style);
+                    AppendPart(builder, parts, start, end, GetSpanStyle(parts, span));
+                    place = end;
+                }
+            }
         }
 
-        // The casing of .NET keeps the number of characters.
-        using var capitals = new PooledBuffer<char>(text.Length);
-        var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
-        return builder.Append(capitals.Span[..length], GetStyle(style).Style);
+        AppendPart(builder, parts, place, length, style);
+        return builder;
+    }
+
+    private static void AppendPart(TextLayoutBuilder builder, in TextParts parts, int start, int end, TextStyle style)
+    {
+        if (parts.Hidden is { } hidden)
+        {
+            if (start <= hidden.Start && hidden.Start < end)
+            {
+                Write(builder, parts, start, hidden.Start, style);
+                builder.Append(Ellipsis, style);
+            }
+
+            if (start < hidden.End)
+            {
+                (start, end) = end <= hidden.Start ? (start, end) : (hidden.End, Math.Max(hidden.End, end));
+            }
+        }
+
+        Write(builder, parts, start, end, style);
+
+        static void Write(TextLayoutBuilder builder, in TextParts parts, int start, int end, TextStyle style)
+        {
+            // A style without a character costs memory. Only an empty text needs one, for its height.
+            var text = parts.Text[start..end];
+            if (text.IsEmpty && !parts.Text.IsEmpty)
+            {
+                return;
+            }
+
+            if (!parts.Style.IsCapitals)
+            {
+                builder.Append(text, style);
+                return;
+            }
+
+            // The casing of .NET keeps the number of characters.
+            using var capitals = new PooledBuffer<char>(text.Length);
+            var length = text.ToUpper(capitals.Span, CultureInfo.CurrentCulture);
+            builder.Append(capitals.Span[..length], style);
+        }
+    }
+
+    private TextStyle GetSpanStyle(in TextParts parts, in TextSpan span)
+    {
+        var style = parts.Style;
+        style = style with { Weight = span.Weight > 0 ? span.Weight : style.Weight, IsMono = style.IsMono || span.IsMono };
+        var number = parts.Colors!.GetNumber(span.Color);
+        if (!_spanStyles.TryGetValue((style, span.Decorations, number), out var found))
+        {
+            found = GetStyle(style).Style with { Color = SpanColors.FromNumber(number), Decorations = span.Decorations };
+            _spanStyles.Add((style, span.Decorations, number), found);
+        }
+
+        return found;
     }
 
     private (TextStyle Style, TextLayoutOptions Options) GetStyle(in ThemeText style)

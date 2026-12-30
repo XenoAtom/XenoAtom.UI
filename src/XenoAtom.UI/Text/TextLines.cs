@@ -12,7 +12,8 @@ namespace XenoAtom.UI.Text;
 /// <summary>Lines as they were at one time. The same object can get another text later, and then its number is another one.</summary>
 /// <param name="Lines">The lines, or <see langword="null"/> when there are none yet.</param>
 /// <param name="Version">Their <see cref="TextLines.Version"/>.</param>
-internal readonly record struct ShownText(TextLines? Lines, int Version);
+/// <param name="Side">Where they stand.</param>
+internal readonly record struct ShownText(TextLines? Lines, int Version, TextSide Side);
 
 /// <summary>A text in lines, and what they were made from.</summary>
 /// <remarks>
@@ -24,9 +25,9 @@ internal sealed class TextLines
     private readonly ReusableTextLayout? _reusable;
     private TextLayout? _layout;
 
-    private ThemeText _style;
+    private TextLook _look;
     private double _maxWidth;
-    private TextRules _rules;
+    private SpanColors? _colors;
 
     // Only for a text with an ellipsis in the middle, whose lines are made from another text: all of it, and the part that is not shown.
     private char[]? _whole;
@@ -44,7 +45,7 @@ internal sealed class TextLines
 
     public bool IsReusable => _reusable is not null;
 
-    public ref readonly ThemeText Style => ref _style;
+    public ThemeText Style => _look.Style;
 
     /// <summary>Gets the whole text, also what is not shown.</summary>
     public ReadOnlySpan<char> Text => _wholeLength >= 0 ? _whole.AsSpan(0, _wholeLength) : LaidOutText;
@@ -62,46 +63,57 @@ internal sealed class TextLines
     public ReadOnlySpan<TextLine> Lines => _reusable is not null ? _reusable.Lines : _layout!.Lines;
 
     /// <summary>Gets whether the lines have a text.</summary>
-    public bool Has(ReadOnlySpan<char> text) => TextService.IsSame(text, Text, _style);
+    public bool Has(ReadOnlySpan<char> text) => TextService.IsSame(text, Text, _look.Style);
 
     /// <summary>Gets whether a text would get the same lines at the same places.</summary>
-    public bool AreFor(ReadOnlySpan<char> text, in ThemeText style, double maxWidth, in TextRules rules)
+    public bool AreFor(ReadOnlySpan<char> text, in TextLook look, double maxWidth)
     {
         var isOneLine = Lines.Length <= 1;
-        var hasRoom = isOneLine ? maxWidth < _maxWidth || !IsTrimmed : maxWidth < _maxWidth && rules.Side == TextSide.Left;
+        var hasRoom = isOneLine ? maxWidth < _maxWidth || !IsTrimmed : maxWidth < _maxWidth && look.Rules.Side == TextSide.Left;
         return (maxWidth == _maxWidth || (Width <= maxWidth && hasRoom))
-            && (rules == _rules || (isOneLine && rules == _rules with { Side = rules.Side }))
-            && style == _style
+            && (look == _look || (isOneLine && look == _look with { Rules = _look.Rules with { Side = look.Rules.Side } }))
             && Has(text);
     }
 
     /// <summary>Makes the lines of a text.</summary>
     /// <param name="texts">What makes them.</param>
     /// <param name="text">The text. It must not be the one of these lines.</param>
-    /// <param name="style">How it looks.</param>
+    /// <param name="look">How it looks.</param>
     /// <param name="maxWidth">The width of a line. It can be infinite.</param>
-    /// <param name="rules">The rules for the lines.</param>
     /// <param name="version">The next number.</param>
-    public void Fill(TextService texts, ReadOnlySpan<char> text, in ThemeText style, double maxWidth, in TextRules rules, int version)
+    public void Fill(TextService texts, ReadOnlySpan<char> text, in TextLook look, double maxWidth, int version)
     {
         _wholeLength = -1;
-        Build(texts, text, style, texts.GetOptions(style, maxWidth, rules with { Side = TextSide.Left }));
+        _colors?.Clear();
+        if (look.Spans is { Count: > 0 })
+        {
+            _colors ??= new SpanColors();
+        }
+        else
+        {
+            _colors = null;
+        }
+
+        var (style, rules) = (look.Style, look.Rules);
+        var parts = new TextParts(text, style) { Spans = _colors is null ? null : look.Spans, Colors = _colors };
+        Build(texts, parts, texts.GetOptions(style, maxWidth, rules with { Side = TextSide.Left }));
         if (rules.CanTrimMiddle && IsTrimmed && text.IndexOfAny("\n\r\f\v\u0085\u2028\u2029") < 0)
         {
-            TrimMiddle(texts, text, style, maxWidth);
+            TrimMiddle(texts, parts, maxWidth);
         }
         else if (rules.Side != TextSide.Left && Lines.Length > 1)
         {
-            Build(texts, text, style, texts.GetOptions(style, maxWidth, rules));
+            Build(texts, parts, texts.GetOptions(style, maxWidth, rules));
         }
 
-        (_style, _maxWidth, _rules, Version) = (style, maxWidth, rules, version);
+        (_look, _maxWidth, Version) = (look, maxWidth, version);
     }
 
     /// <summary>Shows as much of the start and of the end as there is room for.</summary>
-    private void TrimMiddle(TextService texts, ReadOnlySpan<char> text, in ThemeText style, double maxWidth)
+    private void TrimMiddle(TextService texts, in TextParts parts, double maxWidth)
     {
         // Where each character starts, as a person counts them.
+        var text = parts.Text;
         using var starts = new PooledBuffer<int>(text.Length + 1);
         var count = 0;
         for (var start = 0; start < text.Length; start += StringInfo.GetNextTextElementLength(text[start..]))
@@ -112,12 +124,11 @@ internal sealed class TextLines
         starts.Span[count] = text.Length;
 
         // More characters are nearly always wider, so half of the numbers go away with each question.
-        using var buffer = new PooledBuffer<char>(text.Length + 1);
         var (least, most) = (0, count - 1);
         while (least < most)
         {
             var middle = (least + most + 1) / 2;
-            if (texts.Measure(Join(middle, text, starts.Span, buffer.Span), style) <= maxWidth)
+            if (texts.Measure(Hide(middle, parts, starts.Span)) <= maxWidth)
             {
                 least = middle;
             }
@@ -127,8 +138,9 @@ internal sealed class TextLines
             }
         }
 
-        var shown = Join(least, text, starts.Span, buffer.Span);
-        Build(texts, shown, style, texts.GetOptions(style, double.PositiveInfinity, default));
+        var shown = Hide(least, parts, starts.Span);
+        _hidden = shown.Hidden.GetValueOrDefault();
+        Build(texts, shown, texts.GetOptions(parts.Style, double.PositiveInfinity, default));
         if (_whole is null || _whole.Length < text.Length)
         {
             _whole = new char[_reusable is null ? text.Length : (int)BitOperations.RoundUpToPowerOf2((uint)text.Length)];
@@ -138,36 +150,48 @@ internal sealed class TextLines
         _wholeLength = text.Length;
 
         // The start gets one more when the number is odd.
-        ReadOnlySpan<char> Join(int kept, ReadOnlySpan<char> text, ReadOnlySpan<int> starts, Span<char> buffer)
+        TextParts Hide(int kept, in TextParts parts, ReadOnlySpan<int> starts) => new(parts.Text, parts.Style)
         {
-            var (start, end) = (starts[(kept + 1) / 2], starts[count - (kept / 2)]);
-            text[..start].CopyTo(buffer);
-            TextService.Ellipsis.CopyTo(buffer[start..]);
-            text[end..].CopyTo(buffer[(start + TextService.Ellipsis.Length)..]);
-            _hidden = new TextRange(start, end);
-            return buffer[..(start + TextService.Ellipsis.Length + text.Length - end)];
-        }
+            Spans = parts.Spans,
+            Colors = parts.Colors,
+            Hidden = new TextRange(starts[(kept + 1) / 2], starts[count - (kept / 2)]),
+        };
     }
 
-    private void Build(TextService texts, ReadOnlySpan<char> text, in ThemeText style, TextLayoutOptions options)
+    private void Build(TextService texts, in TextParts parts, TextLayoutOptions options)
     {
         if (_reusable is not null)
         {
-            texts.Build(text, style, options, _reusable);
+            texts.Build(parts, options, _reusable);
         }
         else
         {
-            _layout = texts.Build(text, style, options);
+            _layout = texts.Build(parts, options);
         }
     }
 
     /// <summary>Draws the lines.</summary>
     /// <param name="context">What draws them.</param>
     /// <param name="position">The upper left corner.</param>
-    /// <param name="color">The color.</param>
+    /// <param name="color">The color of what has no color of its own.</param>
     public void Draw(Rendering.DrawContext context, PointF64 position, ThemeColor color)
     {
-        if (_reusable is not null)
+        if (_colors is { } colors)
+        {
+            var place = context.PlaceText(Lines, position);
+            colors.Begin(context.Recorder, context.Theme, color.IsInherited ? context.Ink : color);
+            if (_reusable is not null)
+            {
+                _reusable.Draw(colors, place);
+            }
+            else
+            {
+                _layout!.Draw(colors, place);
+            }
+
+            colors.End();
+        }
+        else if (_reusable is not null)
         {
             context.Text(_reusable, position, color);
         }

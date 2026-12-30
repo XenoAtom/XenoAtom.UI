@@ -137,13 +137,13 @@ internal sealed partial class TextView : Visual
         }
 
         var look = Editor.Look;
-        if (last?.AreFor(text, look.Style, double.PositiveInfinity, default) == true)
+        if (last?.AreFor(text, new TextLook(look.Style), double.PositiveInfinity) == true)
         {
             return last;
         }
 
         var lines = new TextLines(isReusable: false);
-        lines.Fill(look.Texts, text, look.Style, double.PositiveInfinity, default, version: 0);
+        lines.Fill(look.Texts, text, new TextLook(look.Style), double.PositiveInfinity, version: 0);
         return lines;
     }
 

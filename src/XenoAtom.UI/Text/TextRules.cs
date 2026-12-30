@@ -26,6 +26,16 @@ internal readonly record struct TextRules
     public bool CanTrimMiddle => Trimming == TextTrimming.Middle && (MaxLines == 1 || Wrapping == TextWrapping.NoWrap);
 }
 
+/// <summary>How a text looks.</summary>
+/// <param name="Style">The style of what has no span.</param>
+internal readonly record struct TextLook(ThemeText Style)
+{
+    public TextRules Rules { get; init; }
+
+    /// <summary>Gets the parts with another style. Another list is another look, whatever is in it.</summary>
+    public IReadOnlyList<TextSpan>? Spans { get; init; }
+}
+
 /// <summary>The side at which lines meet.</summary>
 internal enum TextSide : byte
 {

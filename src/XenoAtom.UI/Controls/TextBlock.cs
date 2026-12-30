@@ -65,6 +65,16 @@ public sealed partial class TextBlock : Visual
     [Bindable(Kind = PropertyKind.Picture)]
     public partial ThemeColor Color { get; set; }
 
+    /// <summary>Gets or sets the parts with another look, in the order of the text, or <see langword="null"/>.</summary>
+    /// <remarks>
+    /// <code>
+    /// new TextBlock("Press Start first.") { Spans = [new TextSpan(6, 5) { Weight = 650, Color = ThemeColor.AccentInk }] }
+    /// </code>
+    /// What begins before the end of the span before it is cut, and so is what goes beyond the text. Set another list for a change: nobody sees one in the list.
+    /// </remarks>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial IReadOnlyList<TextSpan>? Spans { get; set; }
+
     /// <summary>Gets or sets what happens to a line that is longer than its place. By default it goes on in the next line.</summary>
     [Bindable(Kind = PropertyKind.Content)]
     public partial TextWrapping Wrapping { get; set; }
@@ -111,11 +121,10 @@ public sealed partial class TextBlock : Visual
     {
         // The newest lines have the text of now, because each change of it measures again. Only their style can be another one, when the answer for
         // this style was there from before. The function of the text runs only then a second time.
-        _ = IsRightToLeft;
         var style = GetStyle(context.TextKind, context.Sizes);
         var width = context.Bounds.Width;
         var lines = _lines is { } newest && newest.Style == style ? GetLines(newest, width) : ReadLines(style, width);
-        Layout = new ShownText(lines, lines.Version);
+        Layout = new ShownText(lines, lines.Version, GetSide(IsRightToLeft));
     }
 
     /// <inheritdoc/>
@@ -137,8 +146,7 @@ public sealed partial class TextBlock : Visual
     /// <summary>Gets where the lines start, from the left edge.</summary>
     private double GetLeft(TextLines lines)
     {
-        // One line can come from a time with another side.
-        var side = GetSide(IsRightToLeft);
+        var side = Layout.Side;
         if (side == TextSide.Left || lines.Lines is not [var line, ..])
         {
             return 0;
@@ -182,10 +190,14 @@ public sealed partial class TextBlock : Visual
         maxWidth += RoundingTolerance / Window!.Scale;
 
         // The side is only read when the text gets its place, which measures nothing again.
-        var rules = new TextRules { Side = GetSide(Bind.IsRightToLeft.Peek()), Wrapping = Wrapping, MaxLines = Math.Max(0, MaxLines), Trimming = Trimming };
+        var look = new TextLook(style)
+        {
+            Rules = new TextRules { Side = GetSide(Bind.IsRightToLeft.Peek()), Wrapping = Wrapping, MaxLines = Math.Max(0, MaxLines), Trimming = Trimming },
+            Spans = Spans,
+        };
         for (TextLines? before = null, lines = _lines; lines is not null; (before, lines) = (lines, lines.Next))
         {
-            if (lines.AreFor(text, style, maxWidth, rules))
+            if (lines.AreFor(text, look, maxWidth))
             {
                 MakeNewest(lines, before);
                 return lines;
@@ -205,7 +217,7 @@ public sealed partial class TextBlock : Visual
             free = new TextLines(isReusable: _changes == ChangesOfALiveText);
         }
 
-        free.Fill(application.Texts, text, style, maxWidth, rules, ++_version);
+        free.Fill(application.Texts, text, look, maxWidth, ++_version);
         (free.Next, _lines) = (_lines, free);
         return free;
     }
