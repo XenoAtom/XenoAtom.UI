@@ -5,6 +5,7 @@
 using Gallery.Shell;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Testing;
 
@@ -60,10 +61,40 @@ public sealed class GalleryLargeTextTests
         }
     }
 
+    /// <summary>The longest name of a page, with the largest density.</summary>
+    [TestMethod]
+    [DataRow(200)]
+    [DataRow(300)]
+    public void TheBar_IsNotCut(int size)
+    {
+        foreach (var skin in Enum.GetValues<SkinChoice>())
+        {
+            using var app = Create(new GalleryOptions { Page = "Segmented control", TextSize = size, Skin = skin, Density = Density.Touch }, s_widths[0]);
+            var look = app.Find(Role.ToggleButton, "Look");
+            Assert.IsTrue(app.Window.Bounds.Contains(look.Bounds), $"{skin}: {look.Bounds}");
+            Assert.IsLessThanOrEqualTo(look.Bounds.Left, app.Find(Role.Button, "Segmented control").Bounds.Right);
+        }
+    }
+
+    [TestMethod]
+    public void TheBar_KeepsTheKeyboard_WhenItGetsNarrow()
+    {
+        using var app = Create(new GalleryOptions { Page = "Button", TextSize = 200 }, 730);
+        app.Find(Role.ToggleButton, "Look").Focus();
+        var width = app.Find(Role.ToggleButton, "Look").Bounds.Width;
+        app.Resize(new SizeF64(700, Height));
+        app.FinishMotion();
+        Assert.IsTrue(app.Find(Role.ToggleButton, "Look").IsFocused);
+        Assert.IsLessThan(width, app.Find(Role.ToggleButton, "Look").Bounds.Width);
+        app.PressKey(Key.Space);
+        Assert.IsTrue(app.Exists(Role.RadioButton, "Touch"));
+    }
+
     /// <summary>The panel is beside the page, or takes its place.</summary>
     [TestMethod]
     [DataRow(420, 200)]
     [DataRow(420, 300)]
+    [DataRow(1180, 50)]
     [DataRow(1180, 200)]
     [DataRow(2000, 200)]
     public void TheLook_IsNotCut(double width, int size)
@@ -106,7 +137,9 @@ public sealed class GalleryLargeTextTests
         using var app = Create(new GalleryOptions { Page = "Segmented control", TextSize = 200 }, 420);
         app.Find(Role.Button, "Segmented control").Click();
         app.FinishMotion();
-        foreach (var row in app.FindAll(Role.ToggleButton, static node => node.Name != "Look"))
+        var rows = app.FindAll(Role.ToggleButton, static node => node.Name != "Look");
+        Assert.HasCount(PageList.All.Length, rows);
+        foreach (var row in rows)
         {
             Assert.IsTrue(app.Window.Bounds.Left <= row.Bounds.Left && row.Bounds.Right <= app.Window.Bounds.Right, $"{row}");
         }

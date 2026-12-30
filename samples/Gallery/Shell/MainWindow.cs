@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Looks;
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -113,25 +114,26 @@ internal static class MainWindow
     /// <summary>Creates the bar above the page. In a narrow window it has the list too, as a popup.</summary>
     private static Visual CreateBar(Window window, GalleryLook look, GalleryPage[] pages, State<GalleryPage> page, Computed<bool> showsList, Command toggleLook, Action<GalleryPage> open)
     {
+        // A long name of a page needs the room. It is one button in both forms, so it keeps the keyboard when the window gets narrower.
         var isNarrow = new Computed<bool>(() => window.Size.Width < RoomForNames * look.TextScale);
-        return new HStack(
-            new If(() => !showsList.Value, () =>
-            {
-                var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name)).Spacing(8)).Kind(ButtonKind.Quiet);
-                Popup? popup = null;
-                popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
+        var showLook = Button.IconOnly(toggleLook).Kind(ButtonKind.Quiet);
+        showLook.Content = new HStack(new Icon(Icons.Palette), new TextBlock(() => toggleLook.Text).IsVisible(() => !isNarrow.Value)) { Spacing = 6 };
+        return new DockLayout()
+            .Right(showLook)
+            .Center(new ZStack(
+                new TextBlock(() => page.Value.Group) { VerticalAlignment = VerticalAlignment.Center }.Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
+                new If(() => !showsList.Value, () =>
                 {
-                    popup!.Close();
-                    open(next);
-                })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 24)));
-                return button.Click(() => popup.Open(button));
-            }),
-            new TextBlock(() => page.Value.Group).Kind(TextKind.Overline).Color(ThemeColor.InkFaint).IsVisible(() => showsList.Value),
-            new ZStack().Grow(1),
-
-            // A long name of a page needs the room.
-            new If(() => isNarrow.Value, () => Button.IconOnly(toggleLook).Kind(ButtonKind.Quiet)),
-            new If(() => !isNarrow.Value, () => new Button(toggleLook).Kind(ButtonKind.Quiet))) { Spacing = 8, Padding = new InsetsF64(16, 8, 8, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+                    var button = new Button(new HStack(new Icon(Icons.Menu), new TextBlock(() => page.Value.Name) { Wrapping = TextWrapping.NoWrap }).Spacing(8)).Kind(ButtonKind.Quiet);
+                    Popup? popup = null;
+                    popup = new Popup(new ScrollViewer(CreateRows(pages, page, new State<string>(""), next =>
+                    {
+                        popup!.Close();
+                        open(next);
+                    })) { MaxHeight = 420 }.Width(() => Math.Min(208 * look.TextScale, window.Size.Width - 24)));
+                    return button.Click(() => popup.Open(button));
+                })))
+            .Padding(new InsetsF64(16, 8, 8, 0)).HorizontalAlignment(HorizontalAlignment.Stretch);
     }
 
     private static bool Matches(GalleryPage page, string filter)
