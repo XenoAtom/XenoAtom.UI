@@ -38,17 +38,23 @@ internal static class FunctionPlace
 
     [UnconditionalSuppressMessage("SingleFile", "IL3000", Justification = "In a single file the location is empty, and then the name of the method is told.")]
     private static string? Read(System.Reflection.Module module, int token)
+        => module.Assembly.Location is { Length: > 0 } path ? Read(path, module.ModuleVersionId, token) : null;
+
+    /// <summary>Gets the place of a method, or <see langword="null"/> when the file has none, or is from another build than the module that runs.</summary>
+    internal static string? Read(string path, Guid moduleVersionId, int token)
     {
         try
         {
-            var path = module.Assembly.Location;
-            if (path.Length == 0)
+            using var file = File.OpenRead(path);
+            using var assembly = new PEReader(file);
+
+            // Somebody can build again while the app runs. In the new file the same token is another method.
+            var metadata = assembly.GetMetadataReader();
+            if (metadata.GetGuid(metadata.GetModuleDefinition().Mvid) != moduleVersionId)
             {
                 return null;
             }
 
-            using var file = File.OpenRead(path);
-            using var assembly = new PEReader(file);
             if (!assembly.TryOpenAssociatedPortablePdb(path, static pdb => File.Exists(pdb) ? File.OpenRead(pdb) : null, out var provider, out _) || provider is null)
             {
                 return null;
