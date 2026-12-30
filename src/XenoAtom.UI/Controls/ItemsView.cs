@@ -23,7 +23,7 @@ namespace XenoAtom.UI.Controls;
 public abstract partial class ItemsView : Control, IItemList
 {
     // How many rows it wants to show without a reason for more.
-    private const int NaturalRows = 10;
+    internal const int NaturalRows = 10;
 
     private readonly ItemRows _rows;
     private readonly TypeToFind _typed = new();
@@ -46,7 +46,7 @@ public abstract partial class ItemsView : Control, IItemList
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         _rows = new ItemRows(this);
-        ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true };
+        ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true, TellsMinHeight = true };
         AddChild(ScrollPart);
         EmptyPart = new If(() => ItemCount == 0 && (EmptyContent is not null || HasEmptyState), CreateEmpty);
         AddChild(EmptyPart);
@@ -160,13 +160,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         _rows.Padding = padding;
         var hints = context.Measure(ScrollPart, context.Constraints);
-        var height = hints.Natural.Height;
-        if (_rows.Count > NaturalRows)
-        {
-            height = Math.Min(height, context.RoundUp(new SizeF64(0, _rows.GetPlace(NaturalRows).Top + padding.Bottom)).Height);
-        }
-
-        return hints with { Natural = new SizeF64(hints.Natural.Width, height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
+        return hints with { Min = new SizeF64(hints.Min.Width, 0), Natural = new SizeF64(hints.Natural.Width, hints.Min.Height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
     }
 
     int IItemList.ItemCount => RowCount;
@@ -618,6 +612,9 @@ public abstract partial class ItemsView : Control, IItemList
                 break;
         }
     }
+
+    /// <summary>Gets whether somebody is writing a text that finds an item. Then a space belongs to it.</summary>
+    private protected bool IsTyping(TimeSpan time) => _typed.IsTyping(time);
 
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }

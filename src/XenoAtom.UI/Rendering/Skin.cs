@@ -305,6 +305,26 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => TimbreTreeRow.Default;
 
+    /// <summary>Gets what draws a day in the month of a date picker.</summary>
+    /// <param name="day">The day.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day) => TimbreCalendarDay.Default;
+
+    /// <summary>Gets what draws a closed <see cref="ColorPicker"/>.</summary>
+    /// <param name="picker">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ColorPicker> GetColorPicker(ColorPicker picker) => TimbreColorPicker.Default;
+
+    /// <summary>Gets what draws a <see cref="ColorPanel"/>, and gives what is in it its place.</summary>
+    /// <param name="panel">The panel.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ColorPanel> GetColorPanel(ColorPanel panel) => TimbreColorPanel.Default;
+
+    /// <summary>Gets what draws a fader of a <see cref="ColorPanel"/>.</summary>
+    /// <param name="fader">The fader.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Slider> GetColorFader(ColorFader fader) => TimbreColorFader.Default;
+
     /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>

@@ -215,6 +215,11 @@ public sealed class ExploreControlsTests
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
+                new ColorPanel { Name = "Ground", Width = 220 }.HasAlpha(() => count.Value % 3 == 1),
+                new WrapStack(
+                    new DatePicker { Name = "Day", IsOptional = true }.Minimum(() => new DateOnly(2025, 12, 20).AddDays(count.Value)).Maximum(() => count.Value % 4 == 3 ? DateOnly.MaxValue : new DateOnly(2026, 2, 10)),
+                    new ColorPicker { Name = "Color" }.HasAlpha(() => count.Value % 2 == 1),
+                    new TimePicker { Name = "Time", Value = new TimeOnly(9, 30) }.Step(() => TimeSpan.FromMinutes(count.Value % 3 == 0 ? 30 : 95)).Maximum(() => count.Value % 5 == 4 ? new TimeOnly(9, 0) : TimeOnly.MaxValue)) { Spacing = 6 },
                 new TextBlock(() => $"Count {count.Value}") { IsSelectable = true },
                 log,
                 new WrapStack(new CheckBox("Check").IsOn(isOn), new CheckBox("Part").IsMixed(() => isOn.Value), new Switch("Switch", "Follows a function").IsOn(() => isOpen.Value).OnToggled(_ => isOpen.Value = !isOpen.Value), new ToggleButton("Toggle").IsOn(isOn)) { Spacing = 6 },

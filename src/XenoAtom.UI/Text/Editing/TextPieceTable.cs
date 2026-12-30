@@ -34,6 +34,17 @@ internal sealed class TextPieceTable
         }
     }
 
+    /// <summary>Begins again with a text that nobody has as a string. It allocates nothing once the buffer is large enough.</summary>
+    public void Load(ReadOnlySpan<char> text)
+    {
+        _pieces.Clear();
+        (_original, _addedLength, Length) = ("", 0, text.Length);
+        if (!text.IsEmpty)
+        {
+            _pieces.Add(Add(text));
+        }
+    }
+
     /// <summary>Writes a text into the buffer, not yet into the text.</summary>
     public TextPiece Add(ReadOnlySpan<char> text)
     {

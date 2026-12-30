@@ -183,7 +183,7 @@ var limits = new PropertyGrid(
     new ChoiceProperty<string>("Log level", level, "Error", "Info", "Debug") { Group = "Start" });
 ```
 
-- **Rows:** `NumberProperty<T>`, `TextProperty`, `SwitchProperty` and `ChoiceProperty<T>`. A `Property<T>` has any control: `new Property<double>("Share", share, static share => new Slider(share))`.
+- **Rows:** `NumberProperty<T>`, `TextProperty`, `SwitchProperty` and `ChoiceProperty<T>`. A `Property<T>` has any control, such as `new Property<double>("Share", share, static share => new Slider(share))` or a [picker](pickers.md): `new Property<Color>("Accent", accent, static accent => new ColorPicker(accent))`.
 - **Default:** a dot says that the value is another one than its `Default`. A press on the dot brings it back.
 - **Read-only:** a value that follows a function is shown as a text. `Format` makes it. No value is shown as "Not set".
 - **Groups** stand in the order of their first property, and what has no `Group` comes first. `ClosedGroups` has the names of the closed ones, so that an app can save it.
@@ -191,7 +191,7 @@ var limits = new PropertyGrid(
 - **Line:** the user moves the line between names and values. `NameShare` is its place.
 - **Another list:** `Properties` can be a `BindableList<Property>`. A row stays while its `Property` is in the list.
 
-`PropertyList.Of` has the public properties of a visual, in a group for each class:
+`PropertyList.Of` has the public properties of a visual, in a group for each class. Dates, times and colors have their pickers:
 
 ```csharp
 var button = new Button("Save");

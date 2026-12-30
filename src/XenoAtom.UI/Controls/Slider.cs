@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Controls;
 /// </code>
 /// <see cref="Value"/> changes while the cap moves, and <see cref="ValueCommitted"/> comes once at the end.
 /// </remarks>
-public sealed partial class Slider : Control
+public partial class Slider : Control
 {
     private const int LargeStep = 10;
 
@@ -117,9 +117,13 @@ public sealed partial class Slider : Control
     /// <remarks><see cref="IsPressed"/> has the bit 2.</remarks>
     protected override int FadingStates => base.FadingStates | (IsPressed ? 2 : 0);
 
-    private double KeyStep => Step > 0 ? Step : Math.Max(0, (Maximum / 100) - (Minimum / 100));
+    /// <summary>Gets how far an arrow goes.</summary>
+    private protected virtual double KeyStep => Step > 0 ? Step : Math.Max(0, (Maximum / 100) - (Minimum / 100));
 
-    private bool CanWrite => IsEffectivelyEnabled && ((Binding)Bind.Value).CanBeWritten();
+    /// <summary>Gets whether the value is one that a person can change.</summary>
+    private protected virtual bool CanChange => ((Binding)Bind.Value).CanBeWritten();
+
+    private bool CanWrite => IsEffectivelyEnabled && CanChange;
 
     /// <summary>Gets the place of a value on the way of the cap, from the left or from the top.</summary>
     /// <param name="value">The value. One outside of the range is at its end.</param>
@@ -150,7 +154,7 @@ public sealed partial class Slider : Control
             semantics.States |= SemanticStates.Pressed;
         }
 
-        if (((Binding)Bind.Value).CanBeWritten())
+        if (CanChange)
         {
             semantics.Actions |= SemanticActions.Increase | SemanticActions.Decrease | SemanticActions.SetValue;
         }
@@ -410,7 +414,7 @@ public sealed partial class Slider : Control
 
     private void Write(double value)
     {
-        if (((Binding)Bind.Value).CanBeWritten())
+        if (CanChange)
         {
             Value = value;
         }

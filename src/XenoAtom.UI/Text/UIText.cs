@@ -45,7 +45,7 @@ public ref struct UIText
 
     /// <summary>Adds characters.</summary>
     /// <param name="value">The characters.</param>
-    public void AppendFormatted(ReadOnlySpan<char> value)
+    public void AppendFormatted(scoped ReadOnlySpan<char> value)
     {
         while (!value.TryCopyTo(_buffer.Span[_length..]))
         {
@@ -130,6 +130,24 @@ public ref struct UIText
 
     /// <summary>Gives the memory back. The characters are not valid any more.</summary>
     internal void Dispose() => _buffer.Dispose();
+
+    /// <summary>Writes a value into words that have a place for it: <c>{0}</c>.</summary>
+    internal static UIText Fill<T>(string words, T value, string format)
+    {
+        const string Place = "{0}";
+        var index = words.IndexOf(Place, StringComparison.Ordinal);
+        if (index < 0)
+        {
+            return $"{words}";
+        }
+
+        // Not with "?:", which makes a string first.
+        var text = new UIText(words.Length, 1);
+        text.AppendFormatted(words.AsSpan(0, index));
+        text.AppendFormatted(value, format);
+        text.AppendFormatted(words.AsSpan(index + Place.Length));
+        return text;
+    }
 
     private void Grow() => _buffer.Grow(_buffer.Span[.._length], _buffer.Length * 2);
 }

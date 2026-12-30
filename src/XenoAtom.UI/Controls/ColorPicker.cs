@@ -1,0 +1,180 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Drawing.Text;
+using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+using XenoAtom.UI.Phases;
+using XenoAtom.UI.Rendering;
+using XenoAtom.UI.Text;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>A button with a color and its text. It opens a <see cref="ColorPanel"/> in which somebody chooses another one.</summary>
+/// <remarks>
+/// <code>
+/// new ColorPicker(accent) { Name = "Accent", HasAlpha = true }
+/// </code>
+/// The color changes at once with each move of a fader, and <see cref="ValueCommitted"/> comes when the move has ended. Enter, Space, Up and Down open the panel, and Escape or a press
+/// outside of it closes it. The color stays then: Escape takes a move back only while the hand holds the fader.
+/// </remarks>
+public sealed partial class ColorPicker : Pressable
+{
+    // It knows where the faders were, also while it is closed.
+    private readonly ColorPanel _panel;
+    private Popup? _popup;
+    private (ThemeText Style, bool HasAlpha, double Width) _widest;
+
+    /// <summary>Initializes a new instance of the <see cref="ColorPicker"/> class.</summary>
+    public ColorPicker()
+    {
+        _panel = new ColorPanel(Bind.Value).HasAlpha(Bind.HasAlpha).OnValueCommitted(_ => Raise(ValueCommittedEvent));
+        AddChild(Label = new TextBlock(() => _panel.WriteText()) { Kind = TextKind.Numeric, Wrapping = TextWrapping.NoWrap, MaxLines = 1 });
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="ColorPicker"/> class.</summary>
+    /// <param name="value">The color, such as a <see cref="State{T}"/>. The user writes it.</param>
+    public ColorPicker(Source<Color> value) : this() => this.Value(value);
+
+    /// <summary>Called when somebody has finished a change, see <see cref="ColorPanel.ValueCommitted"/>.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<RoutedEventArgs>? ValueCommitted;
+
+    /// <summary>Gets or sets the color, as <see cref="ColorPanel.Value"/>. By default black.</summary>
+    [Bindable]
+    public partial Color Value { get; set; } = Color.FromSrgb(0, 0, 0);
+
+    /// <summary>Gets or sets whether somebody can choose how much is seen through the color. By default <see langword="false"/>: the alpha stays as the app has set it.</summary>
+    [Bindable]
+    public partial bool HasAlpha { get; set; }
+
+    /// <summary>Gets whether its panel is open.</summary>
+    [Bindable]
+    public partial bool IsOpen { get; private set; }
+
+    /// <summary>For a renderer: gets the visual with the text of the color.</summary>
+    public Visual Label { get; }
+
+    /// <inheritdoc/>
+    protected override bool TakesEnter => true;
+
+    /// <summary>Opens the panel. It does nothing when it is open, or while the control is disabled.</summary>
+    /// <exception cref="InvalidOperationException">The control is not in a window, or this is not the UI thread.</exception>
+    public void Open()
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        if (IsOpen || !IsEffectivelyEnabled)
+        {
+            return;
+        }
+
+        if (_popup is null)
+        {
+            _popup = new Popup(_panel) { Kind = FloatKind.List };
+            _popup.Closed += (_, _) => IsOpen = false;
+        }
+
+        _popup.Open(this);
+        IsOpen = _popup.IsOpen;
+    }
+
+    /// <summary>Closes the panel. The color stays. It does nothing when the panel is closed.</summary>
+    /// <exception cref="InvalidOperationException">This is not the UI thread.</exception>
+    public void Close()
+    {
+        VerifyAccess();
+        _popup?.Close();
+    }
+
+    /// <summary>Gets how wide the text can become. So the button keeps its width, and the panel its place, while somebody changes the color.</summary>
+    internal double GetWidestText(MeasureContext context)
+    {
+        var (style, hasAlpha) = (context.Sizes.GetText(TextKind.Numeric), HasAlpha || Value.A < 1);
+        if (_widest.Style != style || _widest.HasAlpha != hasAlpha)
+        {
+            _widest = (style, hasAlpha, Window!.Application!.Texts.Measure(new TextParts(hasAlpha ? "#DDDDDDDD" : "#DDDDDD", style)));
+        }
+
+        return _widest.Width;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPress()
+    {
+        if (IsOpen)
+        {
+            Close();
+        }
+        else
+        {
+            Open();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override ControlRenderer GetRenderer(Skin skin)
+    {
+        ArgumentNullException.ThrowIfNull(skin);
+        return skin.GetColorPicker(this);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        base.Describe(ref semantics);
+        var text = _panel.WriteText();
+        semantics.Role = Role.ColorPicker;
+        semantics.Value = text.ToString();
+        text.Dispose();
+        semantics.States |= IsOpen ? SemanticStates.Expanded : SemanticStates.Collapsed;
+        semantics.Actions |= IsOpen ? SemanticActions.Collapse : SemanticActions.Expand;
+        if (_panel.CanChange)
+        {
+            semantics.Actions |= SemanticActions.SetValue;
+        }
+        else
+        {
+            semantics.States |= SemanticStates.ReadOnly;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        switch (request.Action)
+        {
+            case SemanticActions.Expand:
+                // A panel does not stay open while its control is out of sight.
+                ScrollIntoView(Motion.None);
+                Open();
+                return Bind.IsOpen.Peek();
+            case SemanticActions.Collapse:
+                Close();
+                return true;
+            case SemanticActions.SetValue:
+                return IsEffectivelyEnabled && _panel.TakeText(request.Value);
+            default:
+                return base.OnAction(request);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        if (e.Key is Key.Up or Key.Down && e.Modifiers is KeyModifiers.None or KeyModifiers.Alt)
+        {
+            e.IsHandled = true;
+            if (!e.IsRepeat)
+            {
+                Open();
+            }
+
+            return;
+        }
+
+        base.OnKeyDown(ref e);
+    }
+}
