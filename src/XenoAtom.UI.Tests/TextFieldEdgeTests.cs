@@ -164,4 +164,26 @@ public sealed class TextFieldEdgeTests
 
         public override void SetValue(object owner, int value) => ((State<int>)owner).Value = Math.Max(10, value);
     }
+
+    [TestMethod]
+    [DataRow("ar-SA")]
+    [DataRow("sv-SE")]
+    [DataRow("en-US")]
+    public void MinusOfTheKeyboard_IsOneInEachCulture(string culture)
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            var box = TextBox.For<int>();
+            using var app = TextFieldTests.Start(box);
+            app.PressKey(Key.Tab);
+            app.Type("-5");
+            Assert.AreEqual((-5, null), (box.Value, box.Error));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
 }

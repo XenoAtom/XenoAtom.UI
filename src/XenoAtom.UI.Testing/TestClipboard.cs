@@ -45,6 +45,18 @@ public sealed class TestClipboard : IPlatformClipboard
     /// <summary>Gets or sets whether the system refuses, as when another program holds the clipboard.</summary>
     public bool Fails { get; set; }
 
+    /// <summary>Gives up all answers that wait, as a system does when the application ends.</summary>
+    internal void Cancel()
+    {
+        foreach (var waiting in _waiting)
+        {
+            waiting.SetCanceled();
+        }
+
+        _waiting.Clear();
+        _app.Turn();
+    }
+
     /// <inheritdoc/>
     public async ValueTask<string?> GetTextAsync(CancellationToken cancellationToken = default)
     {

@@ -186,9 +186,9 @@ public abstract partial class TextField
         {
             text = await clipboard.GetTextAsync();
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
         {
-            // The system does not give it, for example because another program holds the clipboard.
+            // The system does not give it, for example because another program holds the clipboard, or the application ends.
         }
         finally
         {
@@ -201,9 +201,9 @@ public abstract partial class TextField
         _pastes?.Remove(request);
         try
         {
-            BeginEdit();
             if (text is { Length: > 0 } && CanEdit && IsEffectivelyEnabled)
             {
+                BeginEdit();
                 var time = GetTime();
                 Edit(Editor.Insert(request.Mark, text, time), time);
             }

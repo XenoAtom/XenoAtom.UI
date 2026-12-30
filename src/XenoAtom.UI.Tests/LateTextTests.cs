@@ -175,4 +175,38 @@ public sealed class LateTextTests
         });
         Assert.AreEqual(("", "", "x"), (first.Text, second.Text, third.Text));
     }
+
+    [TestMethod]
+    [DataRow(Key.V)]
+    [DataRow(Key.X)]
+    [DataRow(Key.C)]
+    public void ClipboardThatGivesUp_IsNoErrorOfTheApp(Key key)
+    {
+        // The window system does this when the application ends.
+        var box = new TextBox().Text("abc");
+        using var app = TextFieldTests.Start(box);
+        app.PressKey(Key.Tab);
+        app.System.Clipboard.IsBusy = true;
+        app.PressKey(key, KeyModifiers.Control);
+        app.System.Clipboard.Cancel();
+        Assert.AreEqual(key == Key.X ? "" : "abc", box.Text);
+    }
+
+    [TestMethod]
+    public void TextInWork_EndsWhenAWindowOpensThatMustBeClosedFirst()
+    {
+        var box = new TextBox().Text("ab");
+        using var app = TextFieldTests.Start(box);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.End);
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "に", Caret = 1 });
+        Assert.IsNotNull(app.TextInput);
+        var modal = new Window("Modal") { Owner = app.Window, IsModal = true };
+        app.Run(() => app.Application.Show(modal));
+        Assert.IsFalse(box.Editor.IsComposing);
+        Assert.IsNull(app.TextInput);
+        app.Run(modal.Close);
+        Assert.IsNotNull(app.TextInput);
+        Assert.AreEqual("ab", box.Text);
+    }
 }

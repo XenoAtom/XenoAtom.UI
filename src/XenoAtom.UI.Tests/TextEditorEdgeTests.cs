@@ -78,4 +78,19 @@ public sealed class TextEditorEdgeTests
             }
         }
     }
+
+    [TestMethod]
+    [DataRow("👨\u200D👩\u200D👧", 0, 0, 2, "")]
+    [DataRow("🇺🇸x", 0, 0, 1, "x")]
+    [DataRow("🇺🇸x", 4, 1, 0, "x")]
+    [DataRow("hello", 3, -1, 0, "hello")]
+    [DataRow("hello", 3, 0, -1, "hello")]
+    [DataRow("hello", 3, int.MaxValue, int.MaxValue, "")]
+    public void DeleteAround_TakesWholeCharacters_AndNoWrongNumbers(string text, int caret, int before, int after, string rest)
+    {
+        var editor = new TextEditor(new TextDocument(text));
+        editor.Select(caret, new TextPosition(caret));
+        editor.DeleteAround(before, after, default);
+        Assert.AreEqual(rest, editor.Text.ToString());
+    }
 }

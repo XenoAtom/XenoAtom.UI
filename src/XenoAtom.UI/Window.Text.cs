@@ -107,7 +107,7 @@ public partial class Window
             return;
         }
 
-        var request = _focused is { IsEffectivelyEnabled: true } focused ? focused.GetTextInput() : null;
+        var request = !_isBlocked && _focused is { IsEffectivelyEnabled: true } focused ? focused.GetTextInput() : null;
         if (request is null && _isComposing)
         {
             // It cannot be used any more, and keeps the keyboard.

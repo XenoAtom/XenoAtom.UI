@@ -163,8 +163,10 @@ internal sealed class TextEditor(EditorText text)
     public (TextRange Range, bool IsActive) GetPart(int index)
     {
         var part = _compositionEvent.Parts[index];
-        var first = SeenComposition.Start + GetSeenLength(_composition.AsSpan(0, part.Start));
-        return (new TextRange(first, first + GetSeenLength(_composition.AsSpan(part.Start, part.Length))), part.IsActive);
+        var start = SeenComposition.Start;
+
+        // Both ends are counted from the start: a part can begin with the accent of the letter before it, and a secret has one bullet for both.
+        return (new TextRange(start + GetSeenLength(_composition.AsSpan(0, part.Start)), start + GetSeenLength(_composition.AsSpan(0, part.Start + part.Length))), part.IsActive);
     }
 
     /// <summary>Gets the length of the document as a person sees it. Of a secret it is the number of bullets.</summary>
@@ -585,11 +587,11 @@ internal sealed class TextEditor(EditorText text)
     /// <returns>Whether the text has changed.</returns>
     public bool DeleteAround(int before, int after, TimeSpan time)
     {
-        var start = FindCharacterStart(_selection.Start - (int)Math.Min((uint)before, (uint)_selection.Start));
-        var end = _selection.End + (int)Math.Min((uint)after, (uint)(text.Length - _selection.End));
-        if (end > _selection.End && FindCharacterStart(end) != end)
+        var start = FindCharacterStart(_selection.Start - Math.Clamp(before, 0, _selection.Start));
+        var end = _selection.End + Math.Clamp(after, 0, text.Length - _selection.End);
+        if (end > _selection.End && FindCharacterStart(end) is var last && last != end)
         {
-            end = FindCharacterEnd(end);
+            end = FindCharacterEnd(last);
         }
 
         if (_selection.IsEmpty)
@@ -862,12 +864,8 @@ internal sealed class TextEditor(EditorText text)
 
         character = character[..(caret - start)];
         text.CopyTo(start, character);
-        if (Rune.DecodeFromUtf16(character, out var first, out _) != OperationStatus.Done || Rune.DecodeLastFromUtf16(character, out var last, out var length) != OperationStatus.Done)
-        {
-            return start;
-        }
-
-        var isSign = length < character.Length && first.Value is >= 0x0590 and not (>= 0x1E00 and < 0x2C00) and < 0xA000 && Rune.IsLetter(first)
+        var isValid = Rune.DecodeFromUtf16(character, out var first, out _) == OperationStatus.Done & Rune.DecodeLastFromUtf16(character, out var last, out var length) == OperationStatus.Done;
+        var isSign = isValid && length < character.Length && first.Value is >= 0x0590 and not (>= 0x1E00 and < 0x2C00) and < 0xA000 && Rune.IsLetter(first)
             && last.Value is not (>= 0xFE00 and <= 0xFE0F)
 
             // The vowel "am" of Thai and Lao is a letter for Unicode.

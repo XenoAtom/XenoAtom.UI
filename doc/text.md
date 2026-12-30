@@ -84,7 +84,7 @@ The last four are commands of the field, and stand in its menu for the right but
 await Application.Current.Clipboard!.SetTextAsync(address);
 ```
 
-It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, after an undo, and when the app sets or clears a password. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and a field does nothing.
+It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, after an undo, and when the app sets or clears a password. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and when the app ends, with an `OperationCanceledException`. A field does nothing then.
 
 On Linux, the text is gone when the app ends, except when the desktop keeps it.
 
@@ -93,7 +93,7 @@ On Linux, the text is gone when the app ends, except when the desktop keeps it.
 Somebody who writes Japanese, Chinese or Korean, or a letter with an accent, first makes a text in work. It stands in the line, with a line below it, and `Text` does not have it yet.
 
 - While there is a text in work, no key reaches a command or the field. Enter only confirms the text.
-- It ends without a result when the keyboard goes to another control or window, when the field is disabled or hidden, and when the user presses somewhere in it.
+- It ends without a result when the keyboard goes to another control or window, when a window opens that must be closed first, when the field is disabled or hidden, and when the user presses somewhere in it.
 - The list of candidates is a window of the system. It stands beside the caret.
 - On X11, a letter that comes while the caret moves can be seen only with the next key. No letter is lost. This is in Xlib: it keeps back what the input method says meanwhile.
 
@@ -106,7 +106,7 @@ password.Use(characters => client.SignIn(name.Text, characters));     // ReadOnl
 password.Clear();
 ```
 
-The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. After hot reload a `TextBox` still has what somebody has typed, and a `PasswordBox` is empty. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing.
+The text of a `PasswordBox` is never a `string`, because a `string` stays in memory until the garbage collector comes by, and nobody can wipe it. The box keeps it in memory of its own, and wipes it when it changes and when nobody has the box any more. Call `Clear` when you do not need it. After hot reload a `TextBox` still has what somebody has typed, and a `PasswordBox` is empty. There is no undo, and nothing can be cut or copied. A text that is pasted was in the clipboard before, where other programs can read it. Tools see a bullet for each character, and logs nothing. An error or a placeholder that has the password in it is `•••` for them as a whole, because the words around it could tell it.
 
 What the box cannot promise: each letter comes from the system as a text of its own, which stays in memory for a while. An input method of the system can remember what somebody writes: SDL 3.4 says only on Wayland that a field is for a password.
 
