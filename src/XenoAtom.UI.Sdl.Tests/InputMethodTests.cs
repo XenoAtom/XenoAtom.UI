@@ -134,7 +134,7 @@ public sealed class InputMethodTests
         session.Key(SDL.Keycode.Backspace).Expect("");
     }
 
-    // A recording: IBus 1.5.34 with Anthy 1.5.18 on Ubuntu 26.04 with X11, typed by the check "input-method" on 2026-12-30. SDL speaks XIM there, so no key of
+    // A recording: IBus 1.5.34 with Anthy 1.5.18 on Ubuntu 26.04 with X11, typed with xdotool on 2026-12-30. SDL speaks XIM there, so no key of
     // the input method comes, not even that it goes up. The first letters are "nihongo", then the space bar and Enter, and Enter again.
     [TestMethod]
     [Timeout(Timeout)]

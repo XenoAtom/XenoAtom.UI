@@ -84,6 +84,8 @@ public abstract partial class TextField : Control
 
     internal TextEditor Editor { get; }
 
+    internal TextView View => _view;
+
     /// <summary>Gets whether somebody can write now.</summary>
     internal bool CanEdit => !IsReadOnly && CanWriteText;
 

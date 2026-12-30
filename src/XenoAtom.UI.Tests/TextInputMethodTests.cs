@@ -260,4 +260,7 @@ internal static class TextTestExtensions
 {
     /// <summary>Gets what connects the only window with the platform.</summary>
     public static WindowView OnlyView(this TestApplication app) => app.Application.Windows[0].View!;
+
+    /// <summary>Gets where the caret is, from the left edge of the text.</summary>
+    public static double GetCaretInView(this TextField box) => box.View.GetCaretLine().Caret;
 }

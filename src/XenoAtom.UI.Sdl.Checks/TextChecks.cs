@@ -26,21 +26,21 @@ internal static class TextChecks
                 run.User.Type(key);
             }
 
-            await run.Until(() => first.Text == "ab d");
+            await Has(run, first, "ab d");
             await run.ShowsItsScene(window);
             run.User.Type(Key.Tab);
             run.User.Type(Key.E);
-            await run.Until(() => second.Text == "e");
+            await Has(run, second, "e");
             CheckRun.AreEqual("ab d", first.Text);
         });
     }
 
-    // eng/windows/with-ibus.sh runs this with Anthy, an input method for Japanese.
+    // eng/windows/with-ibus.sh runs this with an input method for Chinese.
     private static void InputMethodWrites(CheckOptions options)
     {
-        if (Environment.GetEnvironmentVariable("CHECK_INPUT_METHOD") != "anthy")
+        if (Environment.GetEnvironmentVariable("CHECK_INPUT_METHOD") != "pinyin")
         {
-            throw new CheckSkippedException("CHECK_INPUT_METHOD does not say that Anthy runs.");
+            throw new CheckSkippedException("CHECK_INPUT_METHOD does not say that Pinyin runs.");
         }
 
         var committed = 0;
@@ -51,7 +51,8 @@ internal static class TextChecks
             run.User.Click(first);
             await run.Until(() => first.IsFocused);
             await run.Settle();
-            // Anthy reads its dictionaries when the window gets the keyboard, and lets all keys through meanwhile.
+
+            // It reads its dictionaries when the window gets the keyboard, and lets all keys through meanwhile.
             for (var i = 0; !first.Editor.IsComposing; i++)
             {
                 CheckRun.IsTrue(i < 40);
@@ -61,38 +62,41 @@ internal static class TextChecks
 
             run.User.Type(Key.Escape);
             await run.Until(() => !first.Editor.IsComposing);
+            CheckRun.IsTrue(first.IsFocused);
             first.Text = "";
 
             // The text in work is in the field, and not in its value.
-            await Write(run, first, Key.N, Key.I, Key.H, Key.O, Key.N, Key.G, Key.O);
-            await run.Until(() => first.Editor.Composition == "にほんご");
+            await Write(run, first, Key.N, Key.I, Key.H, Key.A, Key.O);
+            CheckRun.IsTrue(first.Editor.IsComposing);
             CheckRun.AreEqual("", first.Text);
             await run.ShowsItsScene(window);
 
-            // The space bar chooses, and Enter confirms. The field does not get to know this Enter.
+            // The space bar takes the first candidate.
             run.User.Type(Key.Space);
-            await run.Until(() => first.Editor.Composition == "日本語");
-            await run.ShowsItsScene(window);
+            await Has(run, first, "\u4F60\u597D");
+            CheckRun.IsTrue(!first.Editor.IsComposing);
+
+            // Enter takes the letters as they are, and the field does not get to know this Enter. The next one is for the field.
+            first.Text = "";
+            await Write(run, first, Key.N, Key.I);
             run.User.Type(Key.Enter);
-            await run.Until(() => first.Text == "日本語");
+            await Has(run, first, "ni");
             await run.Settle();
             CheckRun.AreEqual(0, committed);
             run.User.Type(Key.Enter);
             await run.Until(() => committed == 1);
 
             // A press into the other field ends the text in work without a result. What the input method still says is for nobody.
-            await Write(run, first, Key.K, Key.A);
-            await run.Until(() => first.Editor.Composition == "か");
+            await Write(run, first, Key.H, Key.A, Key.O);
             run.User.Click(second);
             await run.Until(() => second.IsFocused);
             await run.Settle();
             CheckRun.IsTrue(!first.Editor.IsComposing);
-            CheckRun.AreEqual(("日本語", ""), (first.Text, second.Text));
-            await Write(run, second, Key.M, Key.I);
-            await run.Until(() => second.Editor.Composition == "み");
-            run.User.Type(Key.Enter);
-            await run.Until(() => second.Text == "み");
-            CheckRun.AreEqual("日本語", first.Text);
+            CheckRun.AreEqual(("ni", ""), (first.Text, second.Text));
+            await Write(run, second, Key.N, Key.I, Key.H, Key.A, Key.O);
+            run.User.Type(Key.Space);
+            await Has(run, second, "\u4F60\u597D");
+            CheckRun.AreEqual("ni", first.Text);
         });
     }
 
@@ -112,6 +116,19 @@ internal static class TextChecks
         window.Activate();
         await run.Until(() => window.IsActive);
         await run.Settle();
+    }
+
+    /// <summary>Waits for a text, and says what is there instead.</summary>
+    private static async Task Has(CheckRun run, TextBox box, string text)
+    {
+        try
+        {
+            await run.Until(() => box.Text == text);
+        }
+        catch (CheckFailedException)
+        {
+            throw new CheckFailedException($"The field has \"{box.Text}\" with \"{box.Editor.Composition}\" in work, and not \"{text}\".");
+        }
     }
 
     private static async Task Write(CheckRun run, TextBox box, params Key[] keys)
