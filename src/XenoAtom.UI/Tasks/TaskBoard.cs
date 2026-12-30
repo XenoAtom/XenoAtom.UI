@@ -119,7 +119,11 @@ internal sealed class TaskBoard
             if (task.IsWorking)
             {
                 task.CancelWork();
-                works.Add(task.Work);
+                task.LeaveApplication();
+                if (!task.HadItsTime)
+                {
+                    works.Add(task.Work);
+                }
             }
         }
 

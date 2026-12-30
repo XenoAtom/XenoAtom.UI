@@ -114,7 +114,12 @@ internal sealed class WindowTasks : Run
             }
             catch (TimeoutException)
             {
-                // Work that does not listen cannot hold the window.
+                // Work that does not listen cannot hold the window, and then the application neither.
+                foreach (var task in tasks)
+                {
+                    task.HadItsTime = true;
+                }
+
                 return;
             }
         }
