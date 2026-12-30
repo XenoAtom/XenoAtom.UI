@@ -320,7 +320,7 @@ public abstract partial class ItemsView : Control, IItemList
         }
         else if (hasGone)
         {
-            var next = count >= 0 || Bind.CurrentIndex.Peek() < 0 ? old : Bind.CurrentIndex.Peek();
+            var next = FindSuccessor(count >= 0 || Bind.CurrentIndex.Peek() < 0 ? old : Bind.CurrentIndex.Peek());
             CurrentIndex = FindUsable(Math.Min(next, Bind.RowCount.Peek() - 1));
         }
 
@@ -328,6 +328,10 @@ public abstract partial class ItemsView : Control, IItemList
         _rows.FinishChanges(found >= 0 && !double.IsNaN(top) ? (found, top) : null);
         OnCurrentChanged();
     }
+
+    /// <summary>Gets the row to which the keys go when the current item has gone. By default it is what comes at its place.</summary>
+    /// <param name="index">The row at its place. It can be behind the last one.</param>
+    private protected virtual int FindSuccessor(int index) => index;
 
     /// <summary>Makes an item the current one without scrolling to it.</summary>
     private protected void SetCurrentIndex(int index)
@@ -638,7 +642,8 @@ public abstract partial class ItemsView : Control, IItemList
         return IsItemSelected(index);
     }
 
-    private ItemRow? FindRow(Visual? visual)
+    /// <summary>Finds the row around a visual.</summary>
+    private protected ItemRow? FindRow(Visual? visual)
     {
         for (; visual is not null && !ReferenceEquals(visual, this); visual = visual.PlaceParent)
         {
@@ -684,7 +689,7 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Goes to an item with a key.</summary>
-    private void Go(int index, KeyModifiers modifiers)
+    private protected void Go(int index, KeyModifiers modifiers)
     {
         if (index < 0)
         {

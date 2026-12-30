@@ -8,6 +8,7 @@
 | [Values](values.md) | What a person changes: check boxes, switches, radio buttons, buttons that stay down, lists of choices, sliders and numbers |
 | [A new control](new-control.md) | For the authors of the library: from a control to its two renderers, its motion and its tests |
 | [Lists](lists.md) | Very many items in rows: `ListView`, the selection, groups, a filter with a `SearchBox`, rows that go from one item to the next |
+| [Trees](trees.md) | Items with others in them: `TreeView`, what is read when somebody opens an item, names that somebody writes |
 | [Data grids](grids.md) | Items in rows with a column for each value: `DataGrid`, its columns, sorting, filters, writing in a cell |
 | [Logs](logs.md) | `LogView` and `LogDocument`: lines from any thread, 100,000 each second, with a filter, a search and copy |
 | [Input](input.md) | Events, the way of the keyboard through a window, commands and shortcuts |

@@ -710,7 +710,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <summary>Lets a person or a program change the selection.</summary>
     /// <returns>The version of the selection after this change. The app hears of it before this returns, and can change it again.</returns>
-    private int Select<TState>(TState state, Action<ItemSelection<TKey>, TState> change)
+    private protected int Select<TState>(TState state, Action<ItemSelection<TKey>, TState> change)
     {
         var selection = Bind.Selection.Peek();
         var version = selection.Version;

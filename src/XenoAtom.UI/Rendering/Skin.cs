@@ -270,6 +270,16 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => TimbreNavigationRow.Default;
 
+    /// <summary>Gets what draws a row of a tree.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => TimbreTreeRow.Default;
+
+    /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => TimbreTreeFailureRow.Default;
+
     /// <summary>Gets what draws a command of a palette.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>

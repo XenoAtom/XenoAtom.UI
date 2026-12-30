@@ -61,6 +61,12 @@ public class DraftSkin : Skin
     public override ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => DraftNavigationRow.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => DraftTreeRow.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => DraftTreeFailureRow.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<CommandRow> GetCommandRow(CommandRow row) => DraftCommandRow.Default;
 
     /// <inheritdoc/>
