@@ -66,6 +66,7 @@ public sealed class TextFieldAllocationTests
             x += x < 90 ? 1 : -60;
             app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(x, 14), HeldButtons = PointerButtons.Left });
         }));
+        app.Send(new InputEvent { Kind = InputEventKind.PointerMoved, Position = new PointF64(90, 14), HeldButtons = PointerButtons.Left });
         Assert.IsGreaterThan(1, field.Editor.Selection.Length);
     }
 
