@@ -54,6 +54,12 @@ internal sealed class Scene
     public Scene? Covered { get; set; }
 
     /// <summary>
+    /// Gets or sets the numbers of the visuals that had to do with a secret in this scene: what is in one, and what is around one. It has also those whose
+    /// last picture is still there while it fades. It is <see langword="null"/> when nobody has looked. Only a copy for pictures has it.
+    /// </summary>
+    public HashSet<int>? AroundSecrets { get; set; }
+
+    /// <summary>
     /// Gets when a pulse changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
     /// </summary>
     public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
@@ -83,7 +89,7 @@ internal sealed class Scene
         _places.Clear();
         _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
-        Covered = null;
+        (Covered, AroundSecrets) = (null, null);
         _clips.Clear();
         _open.Clear();
         Background = background;
@@ -129,6 +135,19 @@ internal sealed class Scene
         foreach (ref readonly var scroll in other._scrolls.AsSpan())
         {
             _scrolls.Add(scroll);
+        }
+    }
+
+    /// <summary>Hides the last pictures of some visuals, which are only there until they have faded.</summary>
+    /// <param name="numbers">The numbers of the visuals.</param>
+    public void HideLeaving(HashSet<int> numbers)
+    {
+        foreach (ref var group in _groups.AsSpan())
+        {
+            if (group.IsLeaving && numbers.Contains(group.Number))
+            {
+                group.Opacity = 0;
+            }
         }
     }
 

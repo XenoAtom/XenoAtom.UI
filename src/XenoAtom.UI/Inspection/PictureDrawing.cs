@@ -15,6 +15,9 @@ internal sealed class PictureDrawing
     // The renderer adds a pattern to gradients, which repeats after so many pixels. A part begins at the same place of it as the window does.
     private const int PatternSize = 8;
 
+    // Nobody adds anything to it.
+    private static readonly HashSet<int> s_none = [];
+
     private readonly Picture? _picture;
     private readonly Point32 _start;
     private readonly Size32 _pixels;
@@ -144,29 +147,69 @@ internal sealed class PictureDrawing
         return recorder.Finish();
     }
 
-    /// <summary>Gives a scene that was just made a second one without what is in secrets, when the window has some.</summary>
+    /// <summary>Gives a scene that was just made a second one without what is in secrets, when it has some.</summary>
     /// <param name="scene">A copy of the scene.</param>
     /// <param name="window">The window.</param>
-    /// <param name="recordsAll">
-    /// Whether nothing of the scene can be used for it, because the app can have hidden or removed a secret since it was made.
+    /// <param name="before">
+    /// The <see cref="Scene.AroundSecrets"/> of the scene before. Nobody can ask what has left, so this tells whether there was a secret in its last picture.
+    /// With <see langword="null"/> nobody knows, and then such pictures are hidden.
     /// </param>
-    public static void CoverSecrets(Scene scene, Window window, bool recordsAll)
+    public static void CoverSecrets(Scene scene, Window window, HashSet<int>? before)
     {
         HashSet<RecordRun>? again = null;
-        if (!recordsAll)
+        HashSet<int>? numbers = null;
+        FindSecrets(window, ref numbers, ref again);
+        foreach (var layer in window.Layers)
         {
-            FindGroups(window, ref again);
-            foreach (var layer in window.Layers)
-            {
-                FindGroups(layer, ref again);
-            }
+            FindSecrets(layer, ref numbers, ref again);
+        }
 
-            if (again is null)
+        var hasLeaving = false;
+        foreach (ref readonly var group in scene.Groups)
+        {
+            if (group.IsLeaving && before?.Contains(group.Number) != false)
             {
-                return;
+                hasLeaving = true;
+                (numbers ??= []).Add(group.Number);
             }
         }
 
+        if (again is not null)
+        {
+            scene.Covered = Record(scene, window, again);
+        }
+        else if (hasLeaving)
+        {
+            scene.Covered = new Scene();
+            scene.Covered.CopyFrom(scene);
+        }
+
+        // Most windows have no secret, and then a copy needs no memory.
+        scene.AroundSecrets = numbers ?? s_none;
+        scene.Covered?.HideLeaving(scene.AroundSecrets);
+    }
+
+    /// <summary>
+    /// Does the same for a scene that was made some time ago. The app can have hidden or removed a secret since then, so nothing of it is used, and nobody
+    /// knows what is in the pictures of what leaves.
+    /// </summary>
+    public static void CoverSecretsAfterwards(Scene scene, Window window)
+    {
+        var leaving = new HashSet<int>();
+        foreach (ref readonly var group in scene.Groups)
+        {
+            if (group.IsLeaving)
+            {
+                leaving.Add(group.Number);
+            }
+        }
+
+        scene.Covered = Record(scene, window, again: null);
+        scene.Covered.HideLeaving(leaving);
+    }
+
+    private static Scene Record(Scene scene, Window window, HashSet<RecordRun>? again)
+    {
         var covered = new Scene();
         try
         {
@@ -174,41 +217,55 @@ internal sealed class PictureDrawing
             var cover = new SecretCover(IsCovered, again);
             window.AddTo(covered, cover);
             window.AddPopupsTo(covered, cover);
+            return covered;
         }
         catch
         {
             covered.Reset(default, default, 0, 0);
             throw;
         }
+    }
 
-        scene.Covered = covered;
+    private static bool IsCovered(Visual visual) => visual is Layer or LayerFrame ? SnapshotBuilder.IsSecret(visual) : SnapshotBuilder.Describe(visual).IsSecret;
 
-        static bool IsCovered(Visual visual) => visual is Layer or LayerFrame ? SnapshotBuilder.IsSecret(visual) : SnapshotBuilder.Describe(visual).IsSecret;
-
-        static void FindGroups(Visual visual, ref HashSet<RecordRun>? groups)
+    /// <summary>Finds the secrets in a visual.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="numbers">Gets the visuals in and around them.</param>
+    /// <param name="groups">Gets the groups that have to be recorded again without them.</param>
+    private static void FindSecrets(Visual visual, ref HashSet<int>? numbers, ref HashSet<RecordRun>? groups)
+    {
+        if (!IsCovered(visual))
         {
-            if (IsCovered(visual))
-            {
-                if (visual is Layer { Frame.Group: { } own })
-                {
-                    // In a window of its own the content has pictures that do not belong to those of the layer.
-                    (groups ??= []).Add(own);
-                }
-
-                for (var around = visual; around is not null; around = around is Layer ? null : around.Parent)
-                {
-                    if (around.Group is { } group)
-                    {
-                        (groups ??= []).Add(group);
-                    }
-                }
-
-                return;
-            }
-
             foreach (var child in visual.UntrackedChildren)
             {
-                FindGroups(child, ref groups);
+                FindSecrets(child, ref numbers, ref groups);
+            }
+
+            return;
+        }
+
+        if (visual is Layer { Frame.Group: { } own })
+        {
+            // In a window of its own the content has pictures that do not belong to those of the layer.
+            (groups ??= []).Add(own);
+        }
+
+        AddAll(visual, numbers ??= []);
+        for (var around = visual; around is not null; around = around is Layer ? null : around.Parent)
+        {
+            numbers.Add(around.Number);
+            if (around.Group is { } group)
+            {
+                (groups ??= []).Add(group);
+            }
+        }
+
+        static void AddAll(Visual visual, HashSet<int> numbers)
+        {
+            numbers.Add(visual.Number);
+            foreach (var child in visual.UntrackedChildren)
+            {
+                AddAll(child, numbers);
             }
         }
     }

@@ -38,6 +38,18 @@ internal sealed class ViewMotions
     /// <summary>Gets what has left and is still seen, and is in nothing else with effects.</summary>
     public List<LeavingPicture> Leaving { get; } = [];
 
+    /// <summary>
+    /// Takes the place of another window. The clock on the window thread goes on, also when the first frame of this window is not shown.
+    /// </summary>
+    public void GoOnFrom(ViewMotions other)
+    {
+        (Scenes, MetricsVersion) = (other.Scenes, other.MetricsVersion);
+        lock (other._lock)
+        {
+            _shared.CopyFrom(other._shared);
+        }
+    }
+
     /// <summary>The window closes. It can open again, and then nobody has seen it.</summary>
     public void Leave()
     {

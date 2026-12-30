@@ -49,10 +49,28 @@ public partial class Window
         finally
         {
             PersonActedAt = actedAt;
-        }
 
-        Frames?.EndInput();
-        application.Changes?.EndInput();
+            // Also after a handler that has failed: what comes later is not because of this input.
+            Frames?.EndInput();
+            application.Changes?.EndInput();
+        }
+    }
+
+    /// <summary>Handles a text of the window system, and tells the logs that there is one. They do not get to know the text.</summary>
+    internal void HandleText(in TextInputEvent input)
+    {
+        var application = Application!;
+        application.Changes?.BeginText(this);
+        Frames?.BeginInput(kind: null, input.Time);
+        try
+        {
+            Dispatch(input);
+        }
+        finally
+        {
+            Frames?.EndInput();
+            application.Changes?.EndInput();
+        }
     }
 
     /// <summary>Handles an event of the window system.</summary>

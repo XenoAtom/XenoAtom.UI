@@ -26,7 +26,7 @@ namespace XenoAtom.UI.Inspection;
 public sealed class FrameLog
 {
     private readonly Application _application;
-    private Recorder? _recorder;
+    private volatile Recorder? _recorder;
     private int _listeners;
 
     /// <summary>Creates the log of an application. There is one for each.</summary>
@@ -93,9 +93,6 @@ public sealed class FrameLog
         return _recorder is { } recorder ? recorder.GetWakes(span) : throw new InvalidOperationException($"Nobody listens. Call {nameof(Listen)} first.");
     }
 
-    /// <summary>Says that the turn that runs is one of a tool, so nobody counts it when nothing else happens in it.</summary>
-    internal void MarkOwnTurn() => _recorder?.MarkOwnTurn();
-
     /// <summary>Called on the UI thread when code has woken the app, and no tool.</summary>
     internal event Action? CodeRan;
 
@@ -151,10 +148,10 @@ public sealed class FrameLog
 
         // The input that has led to it.
         public bool HasInput { get; init; }
-        public InputEventKind Input { get; init; }
+        public InputEventKind? Input { get; init; }
         public TimeSpan InputTime { get; init; }
         public TimeSpan HandlerStart { get; init; }
-        public TimeSpan HandlerEnd { get; init; }
+        public TimeSpan HandlerTime { get; init; }
 
         // Since the start of the process.
         public int Collections { get; init; }
@@ -169,6 +166,9 @@ public sealed class FrameLog
         // When it will be seen, and whether another one should follow directly.
         public TimeSpan Time { get; init; }
         public bool IsMoving { get; init; }
+
+        // Whether nobody could see the window before it.
+        public bool IsAfterPause { get; init; }
     }
 
     /// <summary>When the display has shown a frame.</summary>
@@ -197,16 +197,13 @@ public sealed class FrameLog
 
         private readonly FrameRing<WakeEntry> _wakes = new();
         private readonly long _start = application.TimeProvider.GetTimestamp();
-        private bool _isOwnTurn;
 
         public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this, window.View!);
 
-        public void MarkOwnTurn() => _isOwnTurn = true;
-
         public override void EndTurn(WakeReasons reasons)
         {
-            // A tool posts something. An input in the same turn is one of the app.
-            if (!_isOwnTurn || reasons != WakeReasons.Code)
+            // Without a reason only a tool has done something.
+            if (reasons != WakeReasons.None)
             {
                 _wakes.Add(new WakeEntry(Clock.GetTimestamp(), reasons));
                 if ((reasons & WakeReasons.Code) != 0)
@@ -215,7 +212,6 @@ public sealed class FrameLog
                 }
             }
 
-            _isOwnTurn = false;
             var windows = application.Windows;
             for (var i = 0; i < windows.Count; i++)
             {
@@ -289,15 +285,22 @@ public sealed class FrameLog
 
         // The first input of this turn.
         private bool _hasInput;
-        private InputEventKind _input;
+        private InputEventKind? _input;
         private TimeSpan _inputTime;
         private TimeSpan _handlerStart;
-        private TimeSpan _handlerEnd;
+
+        // The time of all handlers of this turn, and since when one runs.
+        private TimeSpan _handlerTime;
+        private TimeSpan _currentStart;
 
         // Of the window thread, for the frame that it draws.
         private long _frame;
         private TimeSpan _time;
         private bool _isMoving;
+
+        // Whether nobody has seen the window since the last frame, and before the one that is drawn.
+        private bool _isAfterPause;
+        private bool _startsAfterPause;
         private long _scene;
         private long _drawStart;
         private long _presentStart;
@@ -309,17 +312,18 @@ public sealed class FrameLog
 
         public Action<Visual>? Watcher { get; set; }
 
-        public override void BeginInput(InputEventKind kind, TimeSpan time)
+        public override void BeginInput(InputEventKind? kind, TimeSpan time)
         {
+            _currentStart = Now();
             if (!_hasInput)
             {
-                _handlerStart = _handlerEnd = Now();
+                (_handlerStart, _handlerTime) = (_currentStart, default);
                 (_hasInput, _input) = (true, kind);
                 _inputTime = time > TimeSpan.Zero && time < _handlerStart ? time : _handlerStart;
             }
         }
 
-        public override void EndInput() => _handlerEnd = Now();
+        public override void EndInput() => _handlerTime += Now() - _currentStart;
 
         /// <summary>What comes later is not because of this input.</summary>
         public void ForgetInput() => _hasInput = false;
@@ -374,8 +378,14 @@ public sealed class FrameLog
 
         public override void EndGroup(Visual root, int visuals)
         {
+            if (visuals == 0)
+            {
+                // It is hidden, and was not counted.
+                return;
+            }
+
             var time = owner.Clock.GetElapsedTime(_groupStart);
-            if (visuals > 0 && (time > _slowestTime || _slowestRoot is null))
+            if ((time > _slowestTime || _slowestRoot is null))
             {
                 (_slowestRoot, _slowestVisuals, _slowestTime) = (root, visuals, time);
             }
@@ -385,7 +395,7 @@ public sealed class FrameLog
 
         public override void Added() => _groups++;
 
-        public override void Published(long scene)
+        public override void Finished(long scene)
         {
             if (!_hasUpdate)
             {
@@ -399,13 +409,13 @@ public sealed class FrameLog
             var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBeforeUpdate;
             _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated)
             {
-                // Its first number needs memory, which is not a cost of the app.
-                SlowestGroup = _slowestRoot is { } root ? new RecordedGroup(root.GetNodeRef(), _slowestVisuals, _slowestTime) : default,
+                // Its first number needs memory, which is not a cost of the app. A layer can have closed since it was recorded.
+                SlowestGroup = _slowestRoot is { Window: not null } root ? new RecordedGroup(root.GetNodeRef(), _slowestVisuals, _slowestTime) : default,
                 HasInput = _hasInput,
                 Input = _input,
                 InputTime = _inputTime,
                 HandlerStart = _handlerStart,
-                HandlerEnd = _handlerEnd,
+                HandlerTime = _handlerTime,
                 Collections = GC.CollectionCount(0),
                 PauseTime = GC.GetTotalPauseDuration(),
             });
@@ -416,6 +426,11 @@ public sealed class FrameLog
         public override void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval)
         {
             (_scene, _isOfOverlay, _interval) = (scene, isOfOverlay, interval);
+            if (!isOfOverlay)
+            {
+                (_startsAfterPause, _isAfterPause) = (_isAfterPause, false);
+            }
+
             _allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             _drawStart = owner.Clock.GetTimestamp();
         }
@@ -432,6 +447,8 @@ public sealed class FrameLog
             (_frame, _time, _isMoving) = (frame, time, isMoving);
             _presentStart = owner.Clock.GetTimestamp();
         }
+
+        public override void Pause() => _isAfterPause = true;
 
         public override void Shown(long frame, TimeSpan time) => _shown.Add(new ShownEntry(frame, time));
 
@@ -451,6 +468,7 @@ public sealed class FrameLog
                     Frame = _frame,
                     Time = _time,
                     IsMoving = _isMoving,
+                    IsAfterPause = _startsAfterPause,
                 });
                 if (Volatile.Read(ref _frameCame) is not null)
                 {
@@ -476,19 +494,29 @@ public sealed class FrameLog
             long allocatedByFrames = 0;
             long allocatedByUpdates = 0;
             var (shown, late, missed) = (0, 0, 0);
+            var isAfterPause = false;
             var interval = TimeSpan.Zero;
-            var last = default(FrameEntry);
+
+            // The display tells it later, and nobody says in which order.
+            using var shownBuffer = new PooledBuffer<ShownEntry>(FrameRing<ShownEntry>.Capacity);
+            var shownSpan = shownBuffer.Span[.._shown.CopyTo(shownBuffer.Span, out _).Length];
+            shownSpan.Sort(static (a, b) => a.Frame.CompareTo(b.Frame));
+            ReadOnlySpan<ShownEntry> shownFrames = shownSpan;
+            var (last, lastSeen) = (default(FrameEntry), default(TimeSpan?));
             foreach (ref readonly var frame in frames)
             {
+                isAfterPause |= frame.IsAfterPause;
                 if (frame.IsShown)
                 {
-                    // While something moves, each picture of the display should be another one.
-                    if (last.IsMoving && frame.Interval > TimeSpan.Zero)
+                    // While something moves, each picture of the display should be another one. What the display has told counts more than the plan.
+                    var seen = FindShown(shownFrames, frame.Frame);
+                    if (last.IsMoving && frame.Interval > TimeSpan.Zero && !isAfterPause)
                     {
-                        missed += Math.Max(0, (int)Math.Round((frame.Time - last.Time) / frame.Interval) - 1);
+                        var time = seen is { } to && lastSeen is { } from ? to - from : frame.Time - last.Time;
+                        missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1);
                     }
 
-                    last = frame;
+                    (last, lastSeen, isAfterPause) = (frame, seen, false);
                 }
 
                 allocatedByFrames += frame.AllocatedBytes;
@@ -505,16 +533,14 @@ public sealed class FrameLog
                 allocatedByUpdates += scene.AllocatedBytes;
             }
 
-            using var shownBuffer = new PooledBuffer<ShownEntry>(FrameRing<ShownEntry>.Capacity);
-            var shownFrames = _shown.CopyTo(shownBuffer.Span, out _);
-            var (inputs, nextFrame, nextShown) = (0, 0, 0);
+            var (inputs, nextFrame) = (0, 0);
             InputTiming? lastInput = null;
             var slowest = default(RecordedGroup);
             using var inputBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity);
             foreach (ref readonly var scene in scenes)
             {
                 slowest = scene.SlowestGroup.Time > slowest.Time || slowest.Target.IsNone ? scene.SlowestGroup : slowest;
-                if (GetTiming(scene, allFrames, shownFrames, ref nextFrame, ref nextShown) is { } timing)
+                if (GetTiming(scene, allFrames, hasLostFrames, shownFrames, ref nextFrame) is { } timing)
                 {
                     lastInput = timing;
                     inputBuffer.Span[inputs++] = timing.Total;
@@ -566,9 +592,10 @@ public sealed class FrameLog
 
         /// <summary>Puts together what the two threads and the display know about an input. The scenes come in their order, so nothing is searched twice.</summary>
         /// <returns>The way, or <see langword="null"/> without an input, or while its frame has not come yet.</returns>
-        private InputTiming? GetTiming(in SceneEntry scene, ReadOnlySpan<FrameEntry> frames, ReadOnlySpan<ShownEntry> shown, ref int nextFrame, ref int nextShown)
+        private InputTiming? GetTiming(in SceneEntry scene, ReadOnlySpan<FrameEntry> frames, bool hasLostFrames, ReadOnlySpan<ShownEntry> shown, ref int nextFrame)
         {
-            if (!scene.HasInput)
+            // When the oldest frame that is known has shown the scene, one before it can have been the first.
+            if (!scene.HasInput || (hasLostFrames && frames[0].Scene >= scene.Scene))
             {
                 return null;
             }
@@ -585,17 +612,8 @@ public sealed class FrameLog
             }
 
             ref readonly var frame = ref frames[nextFrame];
-            while (nextShown < shown.Length && shown[nextShown].Frame < frame.Frame)
-            {
-                nextShown++;
-            }
-
             var end = ToTime(frame.End);
-            TimeSpan? display = null;
-            if (nextShown < shown.Length && shown[nextShown].Frame == frame.Frame)
-            {
-                display = shown[nextShown].Time > end ? shown[nextShown].Time - end : TimeSpan.Zero;
-            }
+            TimeSpan? display = FindShown(shown, frame.Frame) is { } seen ? (seen > end ? seen - end : TimeSpan.Zero) : null;
 
             var published = ToTime(scene.End);
             var drawStart = end - frame.PresentTime - frame.DrawTime;
@@ -604,13 +622,26 @@ public sealed class FrameLog
                 Kind = scene.Input,
                 Scene = scene.Scene,
                 Queue = scene.HandlerStart - scene.InputTime,
-                Handler = scene.HandlerEnd - scene.HandlerStart,
-                Update = published - scene.HandlerEnd,
+                Handler = scene.HandlerTime,
+                Update = published - scene.HandlerStart - scene.HandlerTime,
                 Wait = drawStart > published ? drawStart - published : TimeSpan.Zero,
                 Draw = frame.DrawTime,
                 Present = frame.PresentTime,
                 Display = display,
             };
+        }
+
+        /// <summary>Finds when the display has shown a frame, or <see langword="null"/> when it has not told.</summary>
+        private static TimeSpan? FindShown(ReadOnlySpan<ShownEntry> shown, long frame)
+        {
+            var (start, end) = (0, shown.Length);
+            while (start < end)
+            {
+                var middle = (start + end) / 2;
+                (start, end) = shown[middle].Frame < frame ? (middle + 1, end) : (start, middle);
+            }
+
+            return start < shown.Length && shown[start].Frame == frame ? shown[start].Time : null;
         }
 
         /// <summary>Ends the step that ran. The runs come in the order of the steps, so the clock is read a few times for an update, and not for each run.</summary>

@@ -23,6 +23,9 @@ public sealed partial class Window : Visual
     private RunQueue? _queue;
     private WindowRequest _request;
     private bool _isSceneInvalid;
+
+    // Who counts the first layout already, when this window has come into the place of another one.
+    private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
     private volatile WindowFrameRecorder? _frames;
@@ -165,11 +168,17 @@ public sealed partial class Window : Visual
     {
         _groups?.Dispose();
         _requestRun?.Dispose();
-        (_groups, _requestRun) = (null, null);
+        (_groups, _requestRun, _begun) = (null, null, null);
         try
         {
-            Detach();
-            ForgetLost();
+            try
+            {
+                Detach();
+            }
+            finally
+            {
+                ForgetLost();
+            }
         }
         finally
         {
@@ -229,7 +238,12 @@ public sealed partial class Window : Visual
     private void Update()
     {
         var frames = Frames;
-        frames?.BeginUpdate();
+        if (!ReferenceEquals(frames, _begun))
+        {
+            frames?.BeginUpdate();
+        }
+
+        _begun = null;
         Application!.Changes?.BeginUpdate();
         ReleaseHidden();
         _isInFrame = true;
@@ -289,6 +303,8 @@ public sealed partial class Window : Visual
                 layer.MakeScene(SceneNumber);
             }
 
+            // From here on nothing is work of the app, and the window thread can draw the scene before this thread goes on.
+            Frames?.Finished(SceneNumber);
             Application!.SceneIsMade?.Invoke(this, scene);
         }
 
@@ -306,7 +322,6 @@ public sealed partial class Window : Visual
                 layer.PublishScene();
             }
 
-            Frames?.Published(SceneNumber);
             Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();
         }

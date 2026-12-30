@@ -10,8 +10,8 @@ namespace XenoAtom.UI.Inspection;
 /// <remarks>When several inputs were handled together, it is the way of the first one: the user has waited since then.</remarks>
 public readonly record struct InputTiming
 {
-    /// <summary>Gets what the user has done.</summary>
-    public InputEventKind Kind { get; init; }
+    /// <summary>Gets what the user has done, or <see langword="null"/> for a text that a keyboard or an input method has given.</summary>
+    public InputEventKind? Kind { get; init; }
 
     /// <summary>Gets the number of the scene that came of it.</summary>
     public long Scene { get; init; }
@@ -22,7 +22,7 @@ public readonly record struct InputTiming
     /// <summary>Gets the time of the handlers.</summary>
     public TimeSpan Handler { get; init; }
 
-    /// <summary>Gets the time from the end of the handlers until the scene was there: layout and recording.</summary>
+    /// <summary>Gets the rest of the time from the first handler until the scene was there: layout and recording.</summary>
     public TimeSpan Update { get; init; }
 
     /// <summary>Gets the time until the window thread began to draw the scene.</summary>
