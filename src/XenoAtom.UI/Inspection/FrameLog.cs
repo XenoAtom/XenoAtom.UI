@@ -2,9 +2,10 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.UI.Helpers;
 using System.Diagnostics;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Inspection;
 
@@ -40,7 +41,7 @@ public sealed class FrameLog
         if (_listeners++ == 0)
         {
             Debug.Assert(_application.Frames is null, "An application has one log.");
-            _recorder = new Recorder(_application);
+            _recorder = new Recorder(this, _application);
             _application.Frames = _recorder;
             foreach (var window in _application.Windows)
             {
@@ -58,7 +59,9 @@ public sealed class FrameLog
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="span"/> is not positive.</exception>
     /// <exception cref="InvalidOperationException">Nobody listens, or the window is not open in this application.</exception>
-    public FrameStatistics GetStatistics(Window window, TimeSpan span)
+    public FrameStatistics GetStatistics(Window window, TimeSpan span) => GetRecorder(window, span).GetStatistics(span);
+
+    private WindowRecorder GetRecorder(Window window, TimeSpan span)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(span, TimeSpan.Zero);
@@ -67,7 +70,42 @@ public sealed class FrameLog
             throw new InvalidOperationException($"There are no statistics of {window}. Call {nameof(Listen)} first, while the window is open.");
         }
 
-        return recorder.GetStatistics(span);
+        return recorder;
+    }
+
+    /// <summary>Gets each frame of a window that took longer than the display waits between two frames, the oldest one first. Any thread can call this.</summary>
+    /// <param name="window">The window.</param>
+    /// <param name="span">How far to look back from now.</param>
+    /// <returns>The frames. There are none while nobody knows how often the display shows one, see <see cref="FrameStatistics.RefreshInterval"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="span"/> is not positive.</exception>
+    /// <exception cref="InvalidOperationException">Nobody listens, or the window is not open in this application.</exception>
+    public LateFrame[] GetLateFrames(Window window, TimeSpan span) => GetRecorder(window, span).GetLateFrames(span);
+
+    /// <summary>Counts how often the UI thread has woken, and why. Any thread can call this.</summary>
+    /// <param name="span">How far to look back from now.</param>
+    /// <returns>The counts. They know at most the last 1,000 wakes since the start of the log. What the overlay does itself is not in them.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="span"/> is not positive.</exception>
+    /// <exception cref="InvalidOperationException">Nobody listens.</exception>
+    public WakeStatistics GetWakes(TimeSpan span)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(span, TimeSpan.Zero);
+        return _recorder is { } recorder ? recorder.GetWakes(span) : throw new InvalidOperationException($"Nobody listens. Call {nameof(Listen)} first.");
+    }
+
+    /// <summary>Says that the turn that runs is one of a tool, so nobody counts it when nothing else happens in it.</summary>
+    internal void MarkOwnTurn() => _recorder?.MarkOwnTurn();
+
+    /// <summary>Called on the UI thread when code has woken the app, and no tool.</summary>
+    internal event Action? CodeRan;
+
+    /// <summary>Says who hears of each group of a window that was recorded, or that nobody does any more.</summary>
+    internal void WatchGroups(Window window, Action<Visual>? watcher)
+    {
+        if (window.Frames is WindowRecorder recorder)
+        {
+            recorder.Watcher = watcher;
+        }
     }
 
     /// <summary>Copies the times of the last frames of a window that were shown.</summary>
@@ -107,10 +145,37 @@ public sealed class FrameLog
 
     /// <summary>What the UI thread did for a scene. Times are those of the clock.</summary>
     private readonly record struct SceneEntry(
-        long Scene, long End, TimeSpan Time, TimeSpan MeasureTime, TimeSpan ArrangeTime, TimeSpan RecordTime, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes);
+        long Scene, long End, TimeSpan Time, TimeSpan MeasureTime, TimeSpan ArrangeTime, TimeSpan RecordTime, int Rounds, int Measured, int Arranged, int RecordedGroups, int Groups, long AllocatedBytes)
+    {
+        public RecordedGroup SlowestGroup { get; init; }
+
+        // The input that has led to it.
+        public bool HasInput { get; init; }
+        public InputEventKind Input { get; init; }
+        public TimeSpan InputTime { get; init; }
+        public TimeSpan HandlerStart { get; init; }
+        public TimeSpan HandlerEnd { get; init; }
+
+        // Since the start of the process.
+        public int Collections { get; init; }
+        public TimeSpan PauseTime { get; init; }
+    }
 
     /// <summary>What the window thread did for a frame.</summary>
-    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown);
+    private readonly record struct FrameEntry(long Scene, long End, TimeSpan DrawTime, TimeSpan PresentTime, TimeSpan Interval, long AllocatedBytes, bool IsShown)
+    {
+        public long Frame { get; init; }
+
+        // When it will be seen, and whether another one should follow directly.
+        public TimeSpan Time { get; init; }
+        public bool IsMoving { get; init; }
+    }
+
+    /// <summary>When the display has shown a frame.</summary>
+    private readonly record struct ShownEntry(long Frame, TimeSpan Time);
+
+    /// <summary>A turn of the UI thread.</summary>
+    private readonly record struct WakeEntry(long End, WakeReasons Reasons);
 
     private sealed class Listener(FrameLog log) : IDisposable
     {
@@ -123,22 +188,72 @@ public sealed class FrameLog
         }
     }
 
-    private sealed class Recorder(Application application) : FrameRecorder
+    private sealed class Recorder(FrameLog log, Application application) : FrameRecorder
     {
         public Application Application => application;
 
         // One clock for the whole log, so that all its times can be compared.
         public TimeProvider Clock { get; } = application.TimeProvider;
 
+        private readonly FrameRing<WakeEntry> _wakes = new();
+        private readonly long _start = application.TimeProvider.GetTimestamp();
+        private bool _isOwnTurn;
+
         public override WindowFrameRecorder Open(Window window) => new WindowRecorder(this, window.View!);
+
+        public void MarkOwnTurn() => _isOwnTurn = true;
+
+        public override void EndTurn(WakeReasons reasons)
+        {
+            // A tool posts something. An input in the same turn is one of the app.
+            if (!_isOwnTurn || reasons != WakeReasons.Code)
+            {
+                _wakes.Add(new WakeEntry(Clock.GetTimestamp(), reasons));
+                if ((reasons & WakeReasons.Code) != 0)
+                {
+                    log.CodeRan?.Invoke();
+                }
+            }
+
+            _isOwnTurn = false;
+            var windows = application.Windows;
+            for (var i = 0; i < windows.Count; i++)
+            {
+                (windows[i].Frames as WindowRecorder)?.ForgetInput();
+            }
+        }
+
+        public WakeStatistics GetWakes(TimeSpan span)
+        {
+            using var buffer = new PooledBuffer<WakeEntry>(FrameRing<WakeEntry>.Capacity);
+            var now = Clock.GetTimestamp();
+            var wakes = _wakes.CopyTo(buffer.Span, out _);
+            var (count, input, window, code) = (0, 0, 0, 0);
+            for (var i = wakes.Length - 1; i >= 0 && Clock.GetElapsedTime(wakes[i].End, now) <= span; i--)
+            {
+                count++;
+                input += (wakes[i].Reasons & WakeReasons.Input) != 0 ? 1 : 0;
+                window += (wakes[i].Reasons & WakeReasons.Window) != 0 ? 1 : 0;
+                code += (wakes[i].Reasons & WakeReasons.Code) != 0 ? 1 : 0;
+            }
+
+            return new WakeStatistics
+            {
+                Wakes = count,
+                ByInput = input,
+                ByWindow = window,
+                ByCode = code,
+                Quiet = Clock.GetElapsedTime(wakes.IsEmpty ? _start : wakes[^1].End, now),
+            };
+        }
     }
 
     private sealed class WindowRecorder(Recorder owner, WindowView view) : WindowFrameRecorder(view)
     {
-        private Action? _frameCame;
-
         private readonly FrameRing<SceneEntry> _scenes = new();
         private readonly FrameRing<FrameEntry> _frames = new();
+        private readonly FrameRing<ShownEntry> _shown = new();
+        private Action? _frameCame;
 
         // Of the UI thread, for the scene that it makes.
         private int _rounds;
@@ -167,7 +282,22 @@ public sealed class FrameLog
         private long _allScenes;
         private long _lastScene;
 
+        private Visual? _slowestRoot;
+        private int _slowestVisuals;
+        private TimeSpan _slowestTime;
+        private long _groupStart;
+
+        // The first input of this turn.
+        private bool _hasInput;
+        private InputEventKind _input;
+        private TimeSpan _inputTime;
+        private TimeSpan _handlerStart;
+        private TimeSpan _handlerEnd;
+
         // Of the window thread, for the frame that it draws.
+        private long _frame;
+        private TimeSpan _time;
+        private bool _isMoving;
         private long _scene;
         private long _drawStart;
         private long _presentStart;
@@ -177,8 +307,26 @@ public sealed class FrameLog
 
         public Application Application => owner.Application;
 
+        public Action<Visual>? Watcher { get; set; }
+
+        public override void BeginInput(InputEventKind kind, TimeSpan time)
+        {
+            if (!_hasInput)
+            {
+                _handlerStart = _handlerEnd = Now();
+                (_hasInput, _input) = (true, kind);
+                _inputTime = time > TimeSpan.Zero && time < _handlerStart ? time : _handlerStart;
+            }
+        }
+
+        public override void EndInput() => _handlerEnd = Now();
+
+        /// <summary>What comes later is not because of this input.</summary>
+        public void ForgetInput() => _hasInput = false;
+
         public override void BeginUpdate()
         {
+            (_slowestRoot, _slowestVisuals, _slowestTime) = (null, 0, default);
             (_rounds, _measured, _arranged, _recorded, _groups) = (0, 0, 0, 0, 0);
             (_hasArranged, _hasUpdate) = (false, false);
             _allocatedBeforeUpdate = GC.GetAllocatedBytesForCurrentThread();
@@ -221,6 +369,18 @@ public sealed class FrameLog
         {
             Enter(Step.Record);
             _recorded++;
+            _groupStart = owner.Clock.GetTimestamp();
+        }
+
+        public override void EndGroup(Visual root, int visuals)
+        {
+            var time = owner.Clock.GetElapsedTime(_groupStart);
+            if (visuals > 0 && (time > _slowestTime || _slowestRoot is null))
+            {
+                (_slowestRoot, _slowestVisuals, _slowestTime) = (root, visuals, time);
+            }
+
+            Watcher?.Invoke(root);
         }
 
         public override void Added() => _groups++;
@@ -237,7 +397,20 @@ public sealed class FrameLog
             _lastScene = scene;
             AddToAll(new SceneEntry(scene, 0, default, default, default, default, 0, 0, 0, 0, Math.Max(0, _groups - _recorded), 0), scenes: 1);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - _allocatedBeforeUpdate;
-            _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated));
+            _scenes.Add(new SceneEntry(scene, owner.Clock.GetTimestamp(), _updateTime, _measureTime, _arrangeTime, _recordTime, _rounds, _measured, _arranged, _recorded, _groups, allocated)
+            {
+                // Its first number needs memory, which is not a cost of the app.
+                SlowestGroup = _slowestRoot is { } root ? new RecordedGroup(root.GetNodeRef(), _slowestVisuals, _slowestTime) : default,
+                HasInput = _hasInput,
+                Input = _input,
+                InputTime = _inputTime,
+                HandlerStart = _handlerStart,
+                HandlerEnd = _handlerEnd,
+                Collections = GC.CollectionCount(0),
+                PauseTime = GC.GetTotalPauseDuration(),
+            });
+            _hasInput = false;
+            _slowestRoot = null;
         }
 
         public override void BeginFrame(long scene, bool isOfOverlay, TimeSpan interval)
@@ -254,7 +427,17 @@ public sealed class FrameLog
 
         public long FrameCount => _frames.Count;
 
-        public override void BeginPresent() => _presentStart = owner.Clock.GetTimestamp();
+        public override void BeginPresent(long frame, TimeSpan time, bool isMoving)
+        {
+            (_frame, _time, _isMoving) = (frame, time, isMoving);
+            _presentStart = owner.Clock.GetTimestamp();
+        }
+
+        public override void Shown(long frame, TimeSpan time) => _shown.Add(new ShownEntry(frame, time));
+
+        private TimeSpan Now() => ToTime(owner.Clock.GetTimestamp());
+
+        private TimeSpan ToTime(long timestamp) => owner.Clock.GetElapsedTime(0, timestamp);
 
         public override void EndFrame(bool isShown)
         {
@@ -263,7 +446,12 @@ public sealed class FrameLog
             if (!_isOfOverlay)
             {
                 _frames.Add(new FrameEntry(
-                    _scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), _interval, allocated, isShown));
+                    _scene, end, owner.Clock.GetElapsedTime(_drawStart, _presentStart), owner.Clock.GetElapsedTime(_presentStart, end), _interval, allocated, isShown)
+                {
+                    Frame = _frame,
+                    Time = _time,
+                    IsMoving = _isMoving,
+                });
                 if (Volatile.Read(ref _frameCame) is not null)
                 {
                     Interlocked.Exchange(ref _frameCame, null)?.Invoke();
@@ -287,10 +475,22 @@ public sealed class FrameLog
             var all = GetAll();
             long allocatedByFrames = 0;
             long allocatedByUpdates = 0;
-            var (shown, late) = (0, 0);
+            var (shown, late, missed) = (0, 0, 0);
             var interval = TimeSpan.Zero;
+            var last = default(FrameEntry);
             foreach (ref readonly var frame in frames)
             {
+                if (frame.IsShown)
+                {
+                    // While something moves, each picture of the display should be another one.
+                    if (last.IsMoving && frame.Interval > TimeSpan.Zero)
+                    {
+                        missed += Math.Max(0, (int)Math.Round((frame.Time - last.Time) / frame.Interval) - 1);
+                    }
+
+                    last = frame;
+                }
+
                 allocatedByFrames += frame.AllocatedBytes;
                 shown += frame.IsShown ? 1 : 0;
                 if (frame.IsShown && frame.Interval > TimeSpan.Zero)
@@ -305,8 +505,30 @@ public sealed class FrameLog
                 allocatedByUpdates += scene.AllocatedBytes;
             }
 
+            using var shownBuffer = new PooledBuffer<ShownEntry>(FrameRing<ShownEntry>.Capacity);
+            var shownFrames = _shown.CopyTo(shownBuffer.Span, out _);
+            var (inputs, nextFrame, nextShown) = (0, 0, 0);
+            InputTiming? lastInput = null;
+            var slowest = default(RecordedGroup);
+            using var inputBuffer = new PooledBuffer<TimeSpan>(FrameRing<SceneEntry>.Capacity);
+            foreach (ref readonly var scene in scenes)
+            {
+                slowest = scene.SlowestGroup.Time > slowest.Time || slowest.Target.IsNone ? scene.SlowestGroup : slowest;
+                if (GetTiming(scene, allFrames, shownFrames, ref nextFrame, ref nextShown) is { } timing)
+                {
+                    lastInput = timing;
+                    inputBuffer.Span[inputs++] = timing.Total;
+                }
+            }
+
             return new FrameStatistics
             {
+                MissedFrames = interval > TimeSpan.Zero ? missed : null,
+                InputTime = TimeDistribution.Create(inputBuffer.Span[..inputs]),
+                LastInput = lastInput,
+                SlowestGroup = slowest.Target.IsNone ? null : slowest,
+                Collections = scenes.IsEmpty ? 0 : GC.CollectionCount(0) - scenes[0].Collections,
+                PauseTime = scenes.IsEmpty ? TimeSpan.Zero : GC.GetTotalPauseDuration() - scenes[0].PauseTime,
                 Frames = shown,
                 HiddenFrames = frames.Length - shown,
                 RefreshInterval = interval > TimeSpan.Zero ? interval : null,
@@ -322,6 +544,72 @@ public sealed class FrameLog
                 AllScenes = all.Scenes,
                 AllocatedByUpdates = allocatedByUpdates,
                 AllocatedByFrames = allocatedByFrames,
+            };
+        }
+
+        public LateFrame[] GetLateFrames(TimeSpan span)
+        {
+            using var buffer = new PooledBuffer<FrameEntry>(FrameRing<FrameEntry>.Capacity);
+            var now = owner.Clock.GetTimestamp();
+            var frames = _frames.CopyTo(buffer.Span, out _);
+            var late = new List<LateFrame>();
+            foreach (ref readonly var frame in frames[GetStart(frames, static (in FrameEntry entry) => entry.End, now, span)..])
+            {
+                if (frame.IsShown && frame.Interval > TimeSpan.Zero && frame.DrawTime + frame.PresentTime > frame.Interval)
+                {
+                    late.Add(new LateFrame(frame.Scene, owner.Clock.GetElapsedTime(frame.End, now), frame.DrawTime, frame.PresentTime, frame.Interval));
+                }
+            }
+
+            return [.. late];
+        }
+
+        /// <summary>Puts together what the two threads and the display know about an input. The scenes come in their order, so nothing is searched twice.</summary>
+        /// <returns>The way, or <see langword="null"/> without an input, or while its frame has not come yet.</returns>
+        private InputTiming? GetTiming(in SceneEntry scene, ReadOnlySpan<FrameEntry> frames, ReadOnlySpan<ShownEntry> shown, ref int nextFrame, ref int nextShown)
+        {
+            if (!scene.HasInput)
+            {
+                return null;
+            }
+
+            // A newer scene shows the change too, when this one was replaced.
+            while (nextFrame < frames.Length && (!frames[nextFrame].IsShown || frames[nextFrame].Scene < scene.Scene))
+            {
+                nextFrame++;
+            }
+
+            if (nextFrame == frames.Length)
+            {
+                return null;
+            }
+
+            ref readonly var frame = ref frames[nextFrame];
+            while (nextShown < shown.Length && shown[nextShown].Frame < frame.Frame)
+            {
+                nextShown++;
+            }
+
+            var end = ToTime(frame.End);
+            TimeSpan? display = null;
+            if (nextShown < shown.Length && shown[nextShown].Frame == frame.Frame)
+            {
+                display = shown[nextShown].Time > end ? shown[nextShown].Time - end : TimeSpan.Zero;
+            }
+
+            var published = ToTime(scene.End);
+            var drawStart = end - frame.PresentTime - frame.DrawTime;
+            return new InputTiming
+            {
+                Kind = scene.Input,
+                Scene = scene.Scene,
+                Queue = scene.HandlerStart - scene.InputTime,
+                Handler = scene.HandlerEnd - scene.HandlerStart,
+                Update = published - scene.HandlerEnd,
+                Wait = drawStart > published ? drawStart - published : TimeSpan.Zero,
+                Draw = frame.DrawTime,
+                Present = frame.PresentTime,
+                Display = display,
             };
         }
 
