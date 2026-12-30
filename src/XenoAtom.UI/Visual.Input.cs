@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
@@ -53,6 +54,16 @@ public partial class Visual
     /// draws reads it, so it can come from a bindable property.
     /// </summary>
     protected internal virtual double PointerRadius => 0;
+
+    /// <summary>
+    /// Gets where the pointer finds this visual when it is not one rectangle, such as a link that goes on in the next line, from the corner of the visual. By default there are none, and it is
+    /// found in its bounds.
+    /// </summary>
+    internal virtual PooledBuffer<RectF64> GetPointerPlaces(out int count)
+    {
+        count = 0;
+        return default;
+    }
 
     /// <summary>
     /// Gets what this visual is for the window system, in a window whose <see cref="Window.FrameKind"/> is <see cref="WindowFrameKind.Content"/>. The user moves the
@@ -128,6 +139,14 @@ public partial class Visual
 
     /// <summary>Gets whether the user does something else in this visual with a button held, such as selecting text. Then a drag of the application does not begin there.</summary>
     internal virtual bool UsesDrag => IsTextTarget || TouchDrag != DragDirections.None;
+
+    /// <summary>Gets what selects in the texts of this visual, or <see langword="null"/> when nobody can.</summary>
+    internal virtual Controls.TextSelector? TextSelector => null;
+
+    /// <summary>Finds the picture of the pointer for a place in this visual when nobody has set <see cref="Cursor"/> there.</summary>
+    /// <param name="hovered">What is under the pointer, or who has it while a button is down.</param>
+    /// <param name="position">The place of the pointer in the window.</param>
+    internal virtual CursorShape? FindCursor(Visual hovered, PointF64 position) => null;
 
     /// <summary>Gives the keyboard to this visual.</summary>
     /// <returns>Whether it has the keyboard now. It cannot when it is not in a window, not enabled or not made for it.</returns>

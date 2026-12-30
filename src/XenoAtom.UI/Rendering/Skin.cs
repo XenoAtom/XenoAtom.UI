@@ -200,6 +200,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<SelectItem> GetSelectItem(SelectItem item) => TimbreSelectItem.Default;
 
+    /// <summary>Gets what draws a row in the list of a <see cref="ComboBox"/> or a <see cref="ComboBox{T}"/>. The field itself is a <see cref="TextField"/>.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row) => TimbreComboRow.Default;
+
     /// <summary>Gets what draws a slider.</summary>
     /// <param name="slider">The slider.</param>
     /// <returns>The renderer.</returns>
@@ -269,6 +274,76 @@ public class Skin
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<NavigationRow> GetNavigationRow(NavigationRow row) => TimbreNavigationRow.Default;
+
+    /// <summary>Gets what draws a breadcrumb.</summary>
+    /// <param name="breadcrumb">The breadcrumb.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Breadcrumb> GetBreadcrumb(Breadcrumb breadcrumb) => TimbreBreadcrumb.Default;
+
+    /// <summary>Gets what draws a part of a breadcrumb.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part) => TimbreBreadcrumbPart.Default;
+
+    /// <summary>Gets what draws a paragraph.</summary>
+    /// <param name="paragraph">The paragraph.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Paragraph> GetParagraph(Paragraph paragraph) => TimbreParagraph.Default;
+
+    /// <summary>Gets what draws a link in a paragraph.</summary>
+    /// <param name="link">The link.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ParagraphLink> GetParagraphLink(ParagraphLink link) => TimbreParagraphLink.Default;
+
+    /// <summary>Gets what draws an area for selecting over several texts.</summary>
+    /// <param name="area">The area.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TextSelectionArea> GetTextSelectionArea(TextSelectionArea area) => TimbreTextSelectionArea.Default;
+
+    /// <summary>Gets what draws a row of a tree.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row) => TimbreTreeRow.Default;
+
+    /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => TimbreTreeFailureRow.Default;
+
+    /// <summary>Gets what draws a row of a grid of properties: a name with its value.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row) => TimbrePropertyRow.Default;
+
+    /// <summary>Gets what draws the dot of a property that is not the default.</summary>
+    /// <param name="reset">The dot.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<PropertyReset> GetPropertyReset(PropertyReset reset) => TimbrePropertyReset.Default;
+
+    /// <summary>Gets what draws a title that opens and closes what is below it.</summary>
+    /// <param name="collapsible">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Collapsible> GetCollapsible(Collapsible collapsible) => TimbreCollapsible.Default;
+
+    /// <summary>Gets what draws the title of a <see cref="Collapsible"/>.</summary>
+    /// <param name="header">The title.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CollapsibleHeader> GetCollapsibleHeader(CollapsibleHeader header) => TimbreCollapsibleHeader.Default;
+
+    /// <summary>Gets what draws a button with a menu beside it.</summary>
+    /// <param name="button">The button.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitButton> GetSplitButton(SplitButton button) => TimbreSplitButton.Default;
+
+    /// <summary>Gets what draws one of the two parts of a <see cref="SplitButton"/>.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SplitButtonPart> GetSplitButtonPart(SplitButtonPart part) => TimbreSplitButtonPart.Default;
+
+    /// <summary>Gets what draws a row of a <see cref="SelectionList{T, TKey}"/>.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CheckRow> GetCheckRow(CheckRow row) => TimbreCheckRow.Default;
 
     /// <summary>Gets what draws a command of a palette.</summary>
     /// <param name="row">The row.</param>

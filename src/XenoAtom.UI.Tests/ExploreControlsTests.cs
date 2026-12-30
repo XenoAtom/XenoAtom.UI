@@ -10,7 +10,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>A window with everything that the framework has, used at random. The variable <c>XAUI_RANDOM</c> makes the run longer.</summary>
+/// <summary>A window with everything that the framework has, used at random. The variable <c>XAUI_RANDOM</c> makes the run longer, and <c>XAUI_SEEDS</c> replays some seeds.</summary>
 [TestClass]
 public sealed class ExploreControlsTests
 {
@@ -21,7 +21,7 @@ public sealed class ExploreControlsTests
         get
         {
             var (actions, first) = RandomTests.Settings;
-            return Enumerable.Range(first * 10_000, Math.Max(1, actions / ActionsPerLife)).Select(static seed => new object[] { seed });
+            return (Environment.GetEnvironmentVariable("XAUI_SEEDS") is { } seeds ? seeds.Split(',').Select(static seed => int.Parse(seed, System.Globalization.CultureInfo.InvariantCulture)) : Enumerable.Range(first * 10_000, Math.Max(1, actions / ActionsPerLife))).Select(static seed => new object[] { seed });
         }
     }
 
@@ -89,6 +89,77 @@ public sealed class ExploreControlsTests
             UrgentWhen = _ => count.Value % 2 == 1,
             ItemLevel = static row => row % 2,
         }.ShowsNames(() => !isOpen.Value);
+        var twigs = new BindableList<Twig>([new Twig(1, count), new Twig(2, count), new Twig(3, count)]);
+        var tree = new TreeView<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
+        {
+            Name = "Twigs",
+            Width = 180,
+            Height = 110,
+            ItemText = static twig => $"Twig {twig.Key}",
+            ItemIcon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder,
+            Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Check = static (_, name) => name.Length > 9 ? "Too long" : null },
+        }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
+        tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
+        var folder = new State<string?>("one/two/three/four");
+        var breadcrumb = new Breadcrumb<string>(folder, static path => path.LastIndexOf('/') is > 0 and var end ? path[..end] : null, static path => path[(path.LastIndexOf('/') + 1)..])
+        {
+            Name = "Folder",
+            ItemIcon = path => count.Value % 2 == 0 && path.Length < 4 ? Icons.Storage : null,
+            GoToPath = path =>
+            {
+                if (count.Value % 3 == 2 || path.Length > 40)
+                {
+                    return Task.FromResult<string?>("Not there");
+                }
+
+                folder.Value = path.Length == 0 ? null : path;
+                return Task.FromResult<string?>(null);
+            },
+        }.OnChosen(_ => count.Value++);
+        var article = new TextSelectionArea(new VStack(
+            new Paragraph("Title") { Kind = TextKind.Heading },
+            new Paragraph().Runs(() =>
+            [
+                "Words ",
+                new TextRun($"and a link {count.Value} that is long") { Link = new Uri(count.Value % 3 == 0 ? "https://example.com" : "file:///nothing") },
+                new TextRun(" code ") { IsCode = true, IsStruck = count.Value % 2 == 1 },
+                .. count.Value % 4 == 1 ? new TextRun[] { "and ", new("another") { Link = new Uri("mailto:somebody@example.com"), IsStrong = true } } : [],
+            ]).OnLinkOpened(e => e.IsHandled = count.Value++ % 5 == 0),
+            new HStack(new Paragraph("One"), new Paragraph("Two").IsVisible(() => count.Value % 3 != 2)),
+            new Grid().Columns(Track.Auto, Track.Auto).Cell(0, 1, new TextBlock(() => $"Cell {count.Value}")).Cell(0, 0, new TextBlock("Row")),
+            new TextBlock("Alone") { IsSelectable = true },
+            new Paragraph("Alone too").IsSelectable(true)));
+        var picked = new ItemSelection<int>();
+        var checks = new SelectionList<int, int>(rows, static row => row) { Name = "Checks", Checked = picked, ItemText = static row => $"Check {row}", Width = 170, Height = 110 }
+            .ShowsAll(() => count.Value % 3 != 2).OnCheckedChanged(_ => count.Value++);
+        checks.Bind.ItemFilter.BindTo(new Computed<Func<int, bool>?>(() => count.Value % 4 == 1 ? static row => row % 2 == 0 : null));
+        var accordion = new Accordion(
+            new Collapsible("Parts", new TextBox { Name = "In the first part" }),
+            new If(() => count.Value % 3 != 1, () => new Collapsible("Checks", () => new CheckBox("In the second part").IsOn(isOn)).Summary(() => $"{count.Value} of them")),
+            new Collapsible("Around", new Accordion(new Collapsible("Inside", new TextBlock("Nothing")))).IsExpanded(isOpen)).AllowsSeveral(() => count.Value % 2 == 1);
+        var split = new SplitButton("Split", new Menu(new MenuItem("Other", () => count.Value++), new MenuItem(new Command("Off", static () => { }) { CanExecute = static () => false })))
+            .Kind(() => (ButtonKind)(count.Value % 4)).Click(() => log.Text = "Split");
+        var (memory, note, isShared) = (new State<int>(80), new State<string>("Note"), new State<bool>(false));
+        Property title = new TextProperty("Title", note) { Default = "Note" };
+        var some = new BindableList<Property>([title, new NumberProperty<int>("Memory", memory) { Group = "Limits", Unit = "MiB", Default = 64 }, new SwitchProperty("Shared", isShared) { Group = "Limits", Default = false }]);
+        var values = new WrapStack(
+            new PropertyGrid(some) { Name = "Some values", Height = 150 }.ShowsSearch(() => count.Value % 2 == 1).Width(() => 60 + (count.Value * 47 % 260)),
+            new PropertyGrid(PropertyList.Of(new Lamp())) { Name = "Of a lamp", Width = 240, Height = 130, ShowsSearch = true },
+            new Button("Another value").Click(() => some.Insert(count.Value % (some.Count + 1), new RemoteProperty($"Far {count.Value++}", () => note.Value, text => Task.FromResult(text is { Length: > 6 } ? "Too long" : Set(text))) { Group = count.Value % 2 == 0 ? "Limits" : "Far", Default = "" })),
+            new Button("Fewer values").IsEnabled(() => some.Count > 0).Click(() => some.RemoveAt(count.Value % some.Count))) { Spacing = 6 };
+        string? Set(string? text)
+        {
+            note.Value = text ?? "";
+            return null;
+        }
+
+        var words = new BindableList<string>(["One", "Only", "On", "None"]);
+        var any = new State<string>("");
+        var combos = new WrapStack(
+            new ComboBox(any) { Name = "Any text", Choices = words, IsClearable = true }.IsReadOnly(() => count.Value % 5 == 4),
+            new ComboBox<string>("One") { Name = "One of the words", Choices = words }.OnChosen(_ => count.Value++),
+            new Button("Another word").Click(() => words.Insert(0, $"One {count.Value++}")),
+            new Button("Fewer words").IsEnabled(() => words.Count > 0).Click(() => words.RemoveAt(count.Value % words.Count))) { Spacing = 6 };
         var tabs = new TabView(
             new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
             new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
@@ -111,6 +182,13 @@ public sealed class ExploreControlsTests
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                breadcrumb.Width(() => 30 + (count.Value * 61 % 240)),
+                new Button("Go in").Click(() => folder.Value = folder.Value is { Length: < 30 } path ? $"{path}/{count.Value}" : "one"),
+                article.Width(() => 60 + (count.Value * 43 % 180)),
+                accordion.Width(() => 60 + (count.Value * 43 % 280)),
+                new WrapStack(split, checks, new Button("Check none").Click(picked.Clear)) { Spacing = 6 },
+                combos,
+                values,
                 places.Width(() => 40 + (count.Value * 59 % 200)),
                 new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
                 new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
@@ -177,6 +255,11 @@ public sealed class ExploreControlsTests
                     },
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
+                    tree,
+                    new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
+                    new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
+                    new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
+                new WrapStack(
                     new Button("Write").Click(() => LogViewTests.AddLines(lines, 20, "\e[1mLine\e[0m")),
                     new Button("Clear the log").Click(lines.Clear),
                     new LogView(lines) { Name = "Lines", SearchText = "1", Width = 220, Height = 100 }.Wrapping(() => count.Value % 2 == 0 ? TextWrapping.NoWrap : TextWrapping.Wrap).Filter(() =>
@@ -195,5 +278,15 @@ public sealed class ExploreControlsTests
         };
         window.Commands.Add(toggle);
         return isAnimated ? window.WithAnimatedControls() : window;
+    }
+
+    /// <summary>An item of a tree with three others, which sometimes cannot be read.</summary>
+    private sealed class Twig(int key, State<int> count)
+    {
+        public int Key { get; } = key;
+
+        public LazyItems<Twig>? Children { get; } = key > 200 ? null : new LazyItems<Twig>(_ => count.Peek() % 5 == 4
+            ? Task.FromException<IReadOnlyList<Twig>>(new IOException("Not now"))
+            : Task.FromResult<IReadOnlyList<Twig>>([.. Enumerable.Range(0, key % 4).Select(i => new Twig((key * 5) + i, count))]));
     }
 }

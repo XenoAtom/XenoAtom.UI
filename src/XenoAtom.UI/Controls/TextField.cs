@@ -101,7 +101,7 @@ public abstract partial class TextField : Control
             VerifyAccess();
             if (value && _clear is null)
             {
-                AddChild(_clear = new ClearButton(this));
+                InsertChild(EndPart is { } end ? Children.IndexOf(end) : Children.Length, _clear = new ClearButton(this));
             }
             else if (!value && _clear is { } clear)
             {
@@ -132,6 +132,9 @@ public abstract partial class TextField : Control
 
     /// <summary>Gets the last visual that belongs to the text. The <see cref="Suffix"/> comes after it.</summary>
     private protected virtual Visual LastTextPart => _view;
+
+    /// <summary>Gets what stays at the very end of the field, or <see langword="null"/>.</summary>
+    private protected virtual Visual? EndPart => null;
 
     /// <summary>Gets whether the caret is shown. In a text that cannot be changed, it says where a selection begins.</summary>
     internal bool ShowsCaret => IsEffectivelyEnabled;

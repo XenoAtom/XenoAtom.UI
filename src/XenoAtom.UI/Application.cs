@@ -836,6 +836,24 @@ public sealed class Application
         return sent.Task;
     }
 
+    /// <summary>Waits until a window shows all that the UI thread has given to it until now. It does not wait for a window that is closed or that nobody can see.</summary>
+    internal Task WaitForFrameAsync(Window window)
+    {
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _windowLoop.Post(() =>
+        {
+            if (window.View is { } view)
+            {
+                _windowLoop.TellWhenShown(view, shown.SetResult);
+            }
+            else
+            {
+                shown.SetResult();
+            }
+        });
+        return shown.Task;
+    }
+
     /// <summary>Asks the window thread whether something moves in a window without the UI thread.</summary>
     internal Task<bool> IsMovingAsync()
     {

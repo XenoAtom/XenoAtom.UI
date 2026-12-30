@@ -28,6 +28,9 @@ public abstract class PropertyText<T>
     /// <summary>Gets whether <see cref="TryParse"/> can read a value. Otherwise a value is only shown.</summary>
     public virtual bool CanParse => true;
 
+    /// <summary>Gets the texts of all values, when there are only a few and each is one of them, or <see langword="null"/>.</summary>
+    internal virtual string[]? Names => null;
+
     /// <summary>Makes a text of a value.</summary>
     /// <param name="value">The value.</param>
     /// <returns>The text, or <see langword="null"/> when the value is <see langword="null"/>. An empty string has an empty text.</returns>
@@ -145,6 +148,8 @@ public static class PropertyText
     {
         private static readonly bool s_hasFlags = typeof(T).IsDefined(typeof(FlagsAttribute), inherit: false);
 
+        internal override string[]? Names => s_hasFlags ? null : System.Enum.GetNames<T>();
+
         public override string? Format(T value) => value.ToString();
 
         // A number is the text of a wrong value. Only 0 is there without a name, as the default of each enum. Several names are one value only in an enum of
@@ -170,6 +175,8 @@ public static class PropertyText
 
     private sealed class ParsableText<T>(string typeName) : PropertyText<T>(typeName) where T : IParsable<T>
     {
+        internal override string[]? Names => typeof(T) == typeof(bool) ? [bool.TrueString, bool.FalseString] : null;
+
         // Without a format the types for dates and times leave out parts of a second.
         private static string? RoundTripFormat
             => typeof(T) == typeof(DateTime) || typeof(T) == typeof(DateTimeOffset) || typeof(T) == typeof(DateOnly) || typeof(T) == typeof(TimeOnly) ? "O" : null;
@@ -216,6 +223,8 @@ public static class PropertyText
 
     private sealed class NullableValueText<T>(PropertyText<T> text) : PropertyText<T?>(text.TypeName + "?") where T : struct
     {
+        internal override string[]? Names => text.Names;
+
         public override bool CanParse => text.CanParse;
 
         public override string? Format(T? value) => value is { } some ? text.Format(some) : null;

@@ -18,7 +18,7 @@ namespace XenoAtom.UI.Controls;
 /// new Splitter(new Plate(files), new Plate(text)).Share(share)
 /// </code>
 /// </remarks>
-public sealed partial class Splitter : Visual
+public sealed partial class Splitter : Visual, ISplit
 {
     // So much more than the seam takes the pointer, at each side.
     private const double Reach = 3;
@@ -40,7 +40,7 @@ public sealed partial class Splitter : Visual
         AddChild(_second = new PartFrame().ClipToBounds(() => Room.IsTooSmall));
 
         // It is above both.
-        AddChild(_handle = new SplitterHandle(this));
+        AddChild(_handle = new SplitterHandle(this, this));
     }
 
     /// <summary>Initializes a new instance of the <see cref="Splitter"/> class.</summary>
@@ -87,15 +87,21 @@ public sealed partial class Splitter : Visual
     [Bindable]
     internal partial SplitterRoom Room { get; private set; }
 
-    /// <summary>Gets whether the user can move the seam.</summary>
-    internal bool CanMove => Room.CanMove && ((Binding)Bind.Share).CanBeWritten();
+    /// <inheritdoc/>
+    SplitterRoom ISplit.Room => Room;
 
-    /// <summary>Gets whether there are two parts, and a seam between them.</summary>
-    internal bool HasSeam => First is { IsCollapsed: false } && Second is { IsCollapsed: false };
+    /// <inheritdoc/>
+    bool ISplit.CanMove => CanMove;
 
-    /// <summary>Moves the seam as the user does.</summary>
-    /// <param name="length">How long the first part is then. It stops at what the parts need.</param>
-    internal void MoveTo(double length)
+    /// <inheritdoc/>
+    bool ISplit.HasSeam => HasSeam;
+
+    private bool CanMove => Room.CanMove && ((Binding)Bind.Share).CanBeWritten();
+
+    private bool HasSeam => First is { IsCollapsed: false } && Second is { IsCollapsed: false };
+
+    /// <inheritdoc/>
+    void ISplit.MoveTo(double length)
     {
         var room = Bind.Room.Peek();
         if (room.CanMove && !double.IsNaN(length) && ((Binding)Bind.Share).CanBeWritten())
@@ -105,13 +111,11 @@ public sealed partial class Splitter : Visual
         }
     }
 
-    /// <summary>Gets what a move changes, for <see cref="GoBack"/>.</summary>
-    internal (double Share, bool IsUsed) Peek() => (Bind.Share.Peek(), _isUsed);
+    /// <inheritdoc/>
+    (double Share, bool IsUsed) ISplit.Peek() => (Bind.Share.Peek(), _isUsed);
 
-    /// <summary>Undoes a move that was no one, such as the first bit of the way of a finger that scrolls.</summary>
-    /// <param name="before">What it was.</param>
-    /// <param name="moved">The share that the move has given it. What the app has written since then stays.</param>
-    internal void GoBack((double Share, bool IsUsed) before, double moved)
+    /// <inheritdoc/>
+    void ISplit.GoBack((double Share, bool IsUsed) before, double moved)
     {
         if (Bind.Share.Peek() == moved && ((Binding)Bind.Share).CanBeWritten())
         {

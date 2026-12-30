@@ -405,6 +405,7 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
             Toggle = ParseNames<SemanticToggle>(semantics.Toggle),
             Selection = semantics is { SelectionStart: { } start, SelectionLength: { } length } ? new SemanticSelection(start, length) : null,
             Position = semantics is { Position: { } index, PositionCount: { } count } ? new SemanticPosition(index, count) : null,
+            Level = semantics.Level,
             ItemCount = semantics.ItemCount,
             Help = semantics.Help,
             Error = semantics.Error,

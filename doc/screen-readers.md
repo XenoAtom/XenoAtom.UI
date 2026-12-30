@@ -38,7 +38,10 @@ The second one interrupts what the reader says now, so it is only for what canno
 | :--- | :--- |
 | Text in a field | Its characters, words and lines, the caret and the selection, both ways |
 | A password | Only the number of characters, as dots. A help text or an error that quotes it is hidden, also when the password is another one later |
-| A list, a tree, a table | The place of an item among all, also of those without a visual: "3 of 100,000" |
+| A list, a table | The place of an item among all, also of those without a visual: "3 of 100,000" |
+| A paragraph | Its whole text, and each link in it as a thing of its own |
+| A `TextSelectionArea` | A document with its texts. It is read as without the area |
+| A tree | The level of an item, its place among those beside it, and whether it is open. AccessKit has one size for a whole tree, so a reader does not hear how many are beside an item |
 | A popup, a menu, a dialog | They are in the tree of the window that has opened them, also when they have a window of their own |
 | A list that keeps the keyboard | The row to which the keys have gone, as if the row had the keyboard. A click of the reader selects a row, and Enter opens it |
 | An action | It comes to `OnAction` with the origin `ActionOrigin.ScreenReader`. For an app it is the act of a program, because any program can ask for it. So it does not answer a question that [a person must have seen](window-systems.md#a-question-that-matters), and a key that is pressed in the window does |

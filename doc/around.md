@@ -41,6 +41,24 @@ It has the places of an app, and one of them is open. `Value` is this place, and
 
 `ListView` is for things that somebody selects and works with, and `TabView` for documents that somebody closes.
 
+## Breadcrumb
+
+```csharp
+new Breadcrumb<Folder>(current, static f => f.Parent, static f => f.Name)
+{
+    ItemIcon = static f => f.Icon,
+    PathText = static f => f.Path,
+    GoToPath = async path => await disk.GoToAsync(path) ? null : "There is no such folder.",
+}
+```
+
+It shows where somebody is, with all places around. `Value` is this place, and a function gets the one around it. A press on a part writes the value and raises `Chosen`. So a [tree](trees.md) and a breadcrumb can share one `State`.
+
+- **Without room** the parts after the first one go into a menu, those next to it first. The last one stays the longest, and is cut off at the end.
+- **A path:** with `GoToPath`, F2 or a press beside the parts makes a field of them. Enter calls the function. It goes there itself, and returns what is wrong, or `null`. Escape and a press outside show the parts again. The breadcrumb is as wide as its parts: with `HorizontalAlignment.Stretch` there is something beside them.
+- **The keys:** it is one stop for Tab. The arrows, Home and End go through the parts, and Enter goes to a place.
+- **`DropOnItems`** lets the user drop something on a part, see [drag and drop](drag-and-drop.md).
+
 ## TabView
 
 ```csharp
@@ -57,6 +75,23 @@ One document is open, and the others are only names. `SelectedTab` is the open o
 - **Another order:** the user drags a tab with the pointer, and Escape brings it back. On a tab, Alt with an arrow moves it. `CanMoveTabs` turns it off, and `Tabs` has the order.
 - **No room:** the open tab stays the longest. A button at the end says how many are hidden, and opens a list of all tabs.
 - **The keys:** Ctrl+Tab and Ctrl+Page Down open the next tab from everywhere in the view, with Shift and Ctrl+Page Up the one before. On the tabs the arrows, Home and End open one, and Enter goes into its content.
+
+## Collapsible and Accordion
+
+```csharp
+new Plate(new Accordion(
+    new Collapsible("Restart", () => new RestartOptions(service)) { IsExpanded = true }.Summary(() => $"at most {service.Attempts} times"),
+    new Collapsible("Environment", CreateEnvironment) { Summary = "empty" }))
+```
+
+A `Collapsible` has a title that opens and closes what is below it. `Summary` says at the end of the title what is in it, so somebody need not open it to know.
+
+- **The content** is made when it opens for the first time. While it is closed it stays in memory with all that the user has done in it, but it is not in the tree: nothing in it runs, and a search by name does not find it. When the keyboard was in it, the title gets it.
+- **`Toggled`** tells when somebody has opened or closed it. When `IsExpanded` follows a function, a press does not change it, and the app does it there.
+- **An `Accordion`** has several below each other, with a line between them. When somebody opens one, the others close. What the app opens itself closes nothing. With `AllowsSeveral` they are independent.
+- **The keys:** Enter and Space open and close. In an accordion the arrows, Home and End go from title to title, and Tab also goes into the content.
+
+For a part of a page that is always open, use a [`Group`](display.md#plate-and-group).
 
 ## StatusBar
 
@@ -86,4 +121,4 @@ It shows <kbd>Ctrl</kbd> <kbd>K</kbd> then <kbd>S</kbd> on Windows and Linux, an
 
 ## How they look
 
-`Skin.GetToolBar`, `GetNavigationRow`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.
+`Skin.GetToolBar`, `GetNavigationRow`, `GetCollapsible`, `GetCollapsibleHeader`, `GetTabView`, `GetTab`, `GetStatusBar`, `GetStatusItem` and `GetKeyCap` give the renderers, see [Looks](looks.md). The buttons of a tool bar are quiet buttons, so `GetButton` draws them.

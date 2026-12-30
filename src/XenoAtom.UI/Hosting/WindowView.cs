@@ -181,6 +181,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Gets whether it has something to show and somebody can see it.</summary>
     public bool CanShowFrames => _hasScene && !_isHidden && !_isRefused;
 
+    /// <summary>Gets whether there is a scene that the user will see, but does not see yet. Only the window thread uses it, after <see cref="Draw"/>.</summary>
+    public bool HasUnseen => _platformWindow is not null && CanShowFrames && !ReferenceEquals(Scenes.Front, Scenes.Shown);
+
     /// <summary>
     /// Gets whether something moves without the UI thread. Then the window asks for one frame after the other. Only the window thread uses it.
     /// </summary>

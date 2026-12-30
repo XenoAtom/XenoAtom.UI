@@ -54,6 +54,21 @@ A `MenuItem` has a [command](input.md#commands) or a menu of its own. It shows w
 
 The letters come as text, so they work with each keyboard and input method. When a finger has opened the menu, no keyboard comes up on the screen.
 
+## A button with a menu
+
+```csharp
+new SplitButton("Install", new Menu(
+    new MenuItem("Install for all users", InstallForAll),
+    new MenuItem("Download only", Download))) { MenuName = "More ways to install" }.Primary().Click(Install)
+```
+
+A `SplitButton` does the usual thing with one press, and its arrow has a menu with others of the same kind. With a [command](input.md#commands) in the place of the text it is off while the command is. The menu still opens then.
+
+- **The keys:** it is one stop for Tab. Left and Right go from the action to the arrow and back. Down opens the menu from both, and Enter and Space press the part with the keyboard.
+- **`MenuName`** is what a screen reader says for the arrow. Without it, it says "Other actions".
+
+When no action is the usual one, use a `Button` that opens a menu.
+
 ## A bar with menus
 
 ```csharp
@@ -167,4 +182,4 @@ It stands in the lower corner of the window for eight beats of the theme, which 
 
 ## How they look
 
-`Skin.GetFloatPlate`, `GetMenuItem`, `GetMenuSeparator`, `GetMenuBar` and `GetMenuBarItem` give the renderers, see [Looks](looks.md). A renderer of an item places and draws `Label` and `Keys`, and shows `IsFocused` and `IsSubmenuOpen`. The one of a `MenuBarItem` draws a line below its `LetterArea`, which is `null` while no letter is shown. The large shadow is `Theme.FloatShadow`.
+`Skin.GetFloatPlate`, `GetSplitButton`, `GetSplitButtonPart`, `GetMenuItem`, `GetMenuSeparator`, `GetMenuBar` and `GetMenuBarItem` give the renderers, see [Looks](looks.md). A renderer of an item places and draws `Label` and `Keys`, and shows `IsFocused` and `IsSubmenuOpen`. The one of a `MenuBarItem` draws a line below its `LetterArea`, which is `null` while no letter is shown. The large shadow is `Theme.FloatShadow`.

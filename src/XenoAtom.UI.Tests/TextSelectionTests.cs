@@ -62,6 +62,30 @@ public sealed class TextSelectionTests
         Assert.AreEqual("one two three", Selected(text));
     }
 
+    /// <summary>Escape takes the selection away, and only the next one is for a dialog around.</summary>
+    [TestMethod]
+    public void Keys_Select_AndEscapeEnds()
+    {
+        var text = new Paragraph("one ", new TextRun("two") { IsStrong = true }, " three") { IsSelectable = true };
+        using var app = Show(text);
+        app.PressKey(Key.Tab);
+        Assert.IsTrue(text.IsFocused);
+        app.PressKey(Key.Right, KeyModifiers.Shift);
+        app.PressKey(Key.Right, KeyModifiers.Shift);
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual("on", app.System.Clipboard.Text);
+        app.PressKey(Key.End, KeyModifiers.Shift);
+        app.PressKey(Key.C, KeyModifiers.Control);
+        Assert.AreEqual(Words, app.System.Clipboard.Text);
+        var escapes = 0;
+        app.Window.Commands.Add(new Command("Stop", () => escapes++) { Gesture = new KeyGesture(Key.Escape) });
+        app.PressKey(Key.Escape);
+        Assert.AreEqual(0, text.Selection!.Range.Length);
+        Assert.AreEqual(0, escapes);
+        app.PressKey(Key.Escape);
+        Assert.AreEqual(1, escapes);
+    }
+
     [TestMethod]
     public void Menu_CopiesAndSelectsAll()
     {

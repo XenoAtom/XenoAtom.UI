@@ -72,8 +72,8 @@ internal sealed class PaletteEntry
 internal sealed class PaletteSearch
 {
     // For a part of the text at the start of the name, at the start of a word, in a word, and only in the name of the group.
-    private const int AtStart = 8;
-    private const int AtWord = 6;
+    internal const int AtStart = 8;
+    internal const int AtWord = 6;
     private const int Inside = 2;
     private const int InGroup = 1;
 
@@ -184,7 +184,8 @@ internal sealed class PaletteSearch
         return score;
     }
 
-    private static int GetScore(string text, string part)
+    /// <summary>Gets how well a folded text has some folded letters: <see cref="AtStart"/>, <see cref="AtWord"/>, a smaller number, or 0 when it does not have them.</summary>
+    internal static int GetScore(string text, string part)
     {
         var score = 0;
         for (var i = text.IndexOf(part, StringComparison.Ordinal); i >= 0; i = i + 1 < text.Length ? text.IndexOf(part, i + 1, StringComparison.Ordinal) : -1)

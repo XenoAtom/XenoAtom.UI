@@ -11,7 +11,66 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Text that a person writes into a field, through the window system and its input method.</summary>
 internal static class TextChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("text-held", AKeyThatIsHeldWrites), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("text", KeysWrite), ("text-early", KeysWriteWhileTheAppIsBusy), ("text-held", AKeyThatIsHeldWrites), ("clipboard", ClipboardIsShared), ("text-popup", KeysWriteIntoAPopup), ("input-method", InputMethodWrites), ("text-area", SelectsOverTexts)];
+
+    /// <summary>Drags from the middle of one text to the middle of another, and another program gets the copy.</summary>
+    private static void SelectsOverTexts(CheckOptions options)
+    {
+        var (title, last) = (new TextBlock("The title of the page"), new TextBlock("And the last line"));
+        var link = new Paragraph("Read ", new TextRun("the guide") { Link = new Uri("https://nobody.example/") }, " first");
+        var table = new Grid { ColumnSpacing = 24 }
+            .Columns(Track.Auto, Track.Auto)
+            .Cell(0, 0, new TextBlock("Bass"))
+            .Cell(0, 1, new TextBlock("80 Hz"))
+            .Cell(1, 0, new TextBlock("Treble"))
+            .Cell(1, 1, new TextBlock("8 kHz"));
+        var area = new TextSelectionArea(new VStack(title, link, new Button("Not this"), table, last) { Spacing = 12, Padding = new InsetsF64(20) });
+        CheckRun.Start(options, () => new Window("Texts") { Width = 400, Height = 300, Content = area }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            if (!run.User.CanActivate)
+            {
+                return;
+            }
+
+            window.Activate();
+            await run.Until(() => window.IsActive);
+            await Drag(run, window, title, last);
+            var text = area.GetSelectedText();
+            CheckRun.IsTrue(text.EndsWith("\nRead the guide first\nBass\t80 Hz\nTreble\t8 kHz\n" + text[(text.LastIndexOf('\n') + 1)..], StringComparison.Ordinal));
+            await run.ShowsItsScene(window);
+            run.User.Type(Key.C, KeyModifiers.Control);
+            await run.Settle();
+            CheckRun.AreEqual(text, run.User.Clipboard);
+
+            // The other way, and all of it with the keys.
+            run.User.Type(Key.Escape);
+            await run.Until(() => area.GetSelectedText().Length == 0);
+            await Drag(run, window, last, title);
+            CheckRun.AreEqual(text, area.GetSelectedText());
+            run.User.Type(Key.A, KeyModifiers.Control);
+            await run.Until(() => area.GetSelectedText().StartsWith("The title", StringComparison.Ordinal));
+            run.User.Type(Key.C, KeyModifiers.Control);
+            await run.Settle();
+            CheckRun.AreEqual("The title of the page\nRead the guide first\nBass\t80 Hz\nTreble\t8 kHz\nAnd the last line", run.User.Clipboard);
+        });
+
+        static async Task Drag(CheckRun run, Window window, Visual from, Visual to)
+        {
+            var (start, end) = (GetMiddle(from), GetMiddle(to));
+            run.User.Move(window, start);
+            run.User.Press(PointerButton.Left);
+            for (var i = 1; i <= 5; i++)
+            {
+                run.User.Move(window, new PointF64(start.X + ((end.X - start.X) * i / 5), start.Y + ((end.Y - start.Y) * i / 5)));
+            }
+
+            run.User.Release(PointerButton.Left);
+            await run.Settle();
+        }
+
+        static PointF64 GetMiddle(Visual visual) => visual.GetPositionInWindow() is var place ? new PointF64(place.X + (visual.Size.Width / 2), place.Y + (visual.Size.Height / 2)) : default;
+    }
 
     private static void KeysWrite(CheckOptions options)
     {

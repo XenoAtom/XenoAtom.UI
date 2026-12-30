@@ -19,7 +19,7 @@ namespace XenoAtom.UI.Mcp;
 /// sends it only when it needs it.
 /// </para>
 /// </remarks>
-[JsonRpcContract("xenoatom.ui.app", 1, Json = typeof(InspectedAppJson))]
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 1, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
 {
     /// <summary>Tells which application it is. It answers also when the UI thread hangs.</summary>
@@ -221,6 +221,7 @@ public sealed record NodeInfo(
 /// <param name="Help">Its help.</param>
 /// <param name="Error">What is wrong with its value.</param>
 /// <param name="LabeledBy">The node of its label.</param>
+/// <param name="Level">How deep it is in other items of a tree.</param>
 public sealed record NodeSemantics(
     string? States = null,
     string? Toggle = null,
@@ -234,7 +235,8 @@ public sealed record NodeSemantics(
     int? ItemCount = null,
     string? Help = null,
     string? Error = null,
-    string? LabeledBy = null);
+    string? LabeledBy = null,
+    int? Level = null);
 
 /// <summary>A number in a range, see <see cref="SemanticRange"/>. It is a class as all types here, because the JSON code is compiled again for each value type.</summary>
 /// <param name="Value">The number.</param>

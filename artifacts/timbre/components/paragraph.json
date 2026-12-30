@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "id": "paragraph",
+  "name": "Paragraph",
+  "category": "Show",
+  "description": "A text to read whose parts have different looks. Emphasis is weight: strong is 650, emphasized 550, and there are no italics. A name in code stands on a small well. A link has a line below in each line of the text, and with the keyboard a ring in each. A selection lies over the wells and below the letters, in the color of the accent. When it is off, all letters have one color.",
+  "states": [
+    "rest",
+    "hover of a link",
+    "focus of a link",
+    "selected",
+    "disabled"
+  ],
+  "variants": [
+    {
+      "id": "states",
+      "label": "States",
+      "root": {
+        "tag": "div",
+        "className": "rows",
+        "children": [
+          {
+            "tag": "p",
+            "className": "text",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Install the "
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "SDK"
+              },
+              {
+                "tag": "span",
+                "text": " and run "
+              },
+              {
+                "tag": "span",
+                "className": "code",
+                "text": "dotnet build"
+              },
+              {
+                "tag": "span",
+                "text": " once. The "
+              },
+              {
+                "tag": "span",
+                "className": "link",
+                "text": "guide"
+              },
+              {
+                "tag": "span",
+                "text": " says what to do when it "
+              },
+              {
+                "tag": "span",
+                "className": "fault",
+                "text": "fails"
+              },
+              {
+                "tag": "span",
+                "text": ". It takes "
+              },
+              {
+                "tag": "span",
+                "className": "struck",
+                "text": "ten"
+              },
+              {
+                "tag": "span",
+                "text": " four minutes."
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "text",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Install the "
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "SDK"
+              },
+              {
+                "tag": "span",
+                "text": " and run "
+              },
+              {
+                "tag": "span",
+                "className": "code",
+                "text": "dotnet build"
+              },
+              {
+                "tag": "span",
+                "text": " once. The "
+              },
+              {
+                "tag": "span",
+                "className": "link is-hover",
+                "text": "guide"
+              },
+              {
+                "tag": "span",
+                "text": " says what to do when it "
+              },
+              {
+                "tag": "span",
+                "className": "fault",
+                "text": "fails"
+              },
+              {
+                "tag": "span",
+                "text": ". It takes "
+              },
+              {
+                "tag": "span",
+                "className": "struck",
+                "text": "ten"
+              },
+              {
+                "tag": "span",
+                "text": " four minutes."
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "text",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Install the "
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "SDK"
+              },
+              {
+                "tag": "span",
+                "text": " and run "
+              },
+              {
+                "tag": "span",
+                "className": "code",
+                "text": "dotnet build"
+              },
+              {
+                "tag": "span",
+                "text": " once. The "
+              },
+              {
+                "tag": "span",
+                "className": "link is-focus",
+                "text": "guide"
+              },
+              {
+                "tag": "span",
+                "text": " says what to do when it "
+              },
+              {
+                "tag": "span",
+                "className": "fault",
+                "text": "fails"
+              },
+              {
+                "tag": "span",
+                "text": ". It takes "
+              },
+              {
+                "tag": "span",
+                "className": "struck",
+                "text": "ten"
+              },
+              {
+                "tag": "span",
+                "text": " four minutes."
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "text is-off",
+            "children": [
+              {
+                "tag": "span",
+                "text": "Install the "
+              },
+              {
+                "tag": "span",
+                "className": "strong",
+                "text": "SDK"
+              },
+              {
+                "tag": "span",
+                "text": " and run "
+              },
+              {
+                "tag": "span",
+                "className": "code",
+                "text": "dotnet build"
+              },
+              {
+                "tag": "span",
+                "text": " once. The "
+              },
+              {
+                "tag": "span",
+                "className": "link is-off",
+                "text": "guide"
+              },
+              {
+                "tag": "span",
+                "text": " says what to do when it "
+              },
+              {
+                "tag": "span",
+                "className": "fault",
+                "text": "fails"
+              },
+              {
+                "tag": "span",
+                "text": ". It takes "
+              },
+              {
+                "tag": "span",
+                "className": "struck",
+                "text": "ten"
+              },
+              {
+                "tag": "span",
+                "text": " four minutes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "selected",
+      "label": "Selected",
+      "root": {
+        "tag": "div",
+        "className": "rows is-focus",
+        "children": [
+          {
+            "tag": "p",
+            "className": "text",
+            "children": [
+              {
+                "tag": "span",
+                "text": "The first one "
+              },
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "ends here."
+              }
+            ]
+          },
+          {
+            "tag": "p",
+            "className": "text",
+            "children": [
+              {
+                "tag": "span",
+                "className": "chosen",
+                "text": "And the selection"
+              },
+              {
+                "tag": "span",
+                "text": " goes on."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "css": ":host{display:block;flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box;font:var(--ds-typography-body);color:var(--ds-color-ink);-webkit-font-smoothing:antialiased;} *,*::before,*::after{box-sizing:border-box;margin:0;} .rows{display:flex;flex-direction:column;gap:var(--ds-space-md);max-width:420px;} .rows.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;border-radius:2px;} .strong{font-weight:650;} .struck{text-decoration:line-through;} .fault{color:var(--ds-color-fault);} .code{font:var(--ds-typography-code);background:var(--ds-color-well);border-radius:3px;padding:0 2px;margin:0 -2px;} .link{color:var(--ds-color-accent-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;cursor:pointer;} .link:hover,.link.is-hover{text-decoration-thickness:2px;} .link.is-focus{outline:var(--ds-border-width-focus) solid var(--ds-color-focus-ring);outline-offset:1.5px;border-radius:2px;} .chosen{background:var(--ds-color-accent-soft);} .is-off,.is-off *{color:var(--ds-color-ink-off);} .link.is-off{text-decoration:none;cursor:default;}"
+}

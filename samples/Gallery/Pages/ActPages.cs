@@ -53,6 +53,31 @@ internal static class ActPages
             Keys = [("Enter, Space", "Presses the button"), ("Tab", "Goes to the next one")],
             Doc = "doc/controls.md",
         },
+        new("Split button", Group, Icons.ChevronDown, "A button with an action, and an arrow with others of the same kind.")
+        {
+            Stage = static () =>
+            {
+                var button = CreateSplit("Install");
+                return new Stage(
+                    button,
+                    Knob.Choice("Kind", button.Bind.Kind),
+                    Knob.Value("IsMenuOpen", () => button.IsMenuOpen),
+                    Knob.Switch("IsEnabled", button.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Kinds", "As with a button, the main one is there once in a view.", static () => new WrapStack(
+                    CreateSplit("Main").Kind(ButtonKind.Primary),
+                    CreateSplit("Standard"),
+                    CreateSplit("Quiet").Kind(ButtonKind.Quiet)) { Spacing = 8, LineSpacing = 8 }),
+                new("Off", null, static () => new WrapStack(
+                    CreateSplit("Main").Kind(ButtonKind.Primary).IsEnabled(false),
+                    CreateSplit("Standard").IsEnabled(false)) { Spacing = 8, LineSpacing = 8 }),
+            ],
+            Sample = ("SplitButtonSample.cs", SplitButtonSample.Create),
+            Keys = [("Enter, Space", "Does the action, or opens the menu on the arrow"), ("Left, Right", "Goes to the arrow and back"), ("Down", "Opens the menu")],
+            Doc = "doc/popups.md",
+        },
         new("Command", Group, Icons.Bolt, "An action with its name, its icon and its keys. Buttons and menus show it, and it is off everywhere at once.")
         {
             Examples =
@@ -102,6 +127,16 @@ internal static class ActPages
         {
             Examples =
             [
+                new("With the right button", "It opens at the pointer. Shift+F10 opens it too, and so does a finger that stays.", static () =>
+                {
+                    var said = new State<string>("Click here with the right button");
+                    return new Plate(new TextBlock(() => said.Value)) { Padding = new InsetsF64(16), MinHeight = 64 }.ContextMenu(new Menu(
+                        new MenuItem("Cut", () => said.Value = "Cut").Icon(Icons.Cut),
+                        new MenuItem("Copy", () => said.Value = "Copy").Icon(Icons.Copy),
+                        new MenuItem("Paste", () => said.Value = "Paste").Icon(Icons.Paste),
+                        new MenuSeparator(),
+                        new MenuItem("Remove", () => said.Value = "Remove") { IsDanger = true, Icon = Icons.Trash }));
+                }),
                 new("Icons, keys, marks", null, static () =>
                 {
                     var isShown = new State<bool>(true);
@@ -120,6 +155,8 @@ internal static class ActPages
             Doc = "doc/popups.md",
         },
     ];
+
+    private static SplitButton CreateSplit(string text) => new(text, new Menu(new MenuItem("For all users", static () => { }), new MenuItem("Download only", static () => { })));
 
     private static Visual Opener(string text, Menu menu)
     {

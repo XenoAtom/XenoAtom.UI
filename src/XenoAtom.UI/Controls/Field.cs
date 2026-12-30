@@ -22,7 +22,7 @@ namespace XenoAtom.UI.Controls;
 /// new Field("Port", TextBox.For&lt;int>().Value(port).Validate(IsPort)) { Help = "The server listens here" }
 /// </code>
 /// </remarks>
-public sealed partial class Field : Control
+public partial class Field : Control
 {
     private readonly TextBlock _label;
     private readonly TextBlock _note;

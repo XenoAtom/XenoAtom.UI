@@ -52,6 +52,28 @@ A `SearchBox` is a `TextBox` with a few things more:
 - **`ResultCount` and `TotalCount`** show "2 of 48" in the field. A screen reader says it.
 - **`Results`** gets the keyboard with Down, and with Escape when the field is empty. The first Escape empties it.
 
+## Check boxes
+
+```csharp
+var chosen = new ItemSelection<string>();
+new SelectionList<Folder, string>(folders, static f => f.Path)
+{
+    Name = "Folders to copy",
+    ItemText = static f => f.Name,
+    Checked = chosen,
+    ShowsAll = true,
+}
+```
+
+A `SelectionList` has a check box for each item. A press on a row or Space turns it on and off, and `CheckedChanged` tells of it. It is for a choice that stays there while somebody makes it, and that no other click takes away.
+
+- **`Checked`** has the keys, as `Selection` has in each list. So a check stays while a filter hides its item.
+- **`ShowsAll`** adds a line above the items. Its box checks all, or none when all are checked already, and it has a line in it when some are. It says how many: "3 of 12".
+- **With a filter** this line is only about the items that the list shows, and leaves the hidden ones as they are. Items that come later are not checked by themselves.
+- **Another visual** for an item is the third argument, as with a `ListView`. The check box stays before it.
+
+For a few choices that are always the same, some `CheckBox` in a `VStack` are simpler.
+
 ## Groups
 
 ```csharp

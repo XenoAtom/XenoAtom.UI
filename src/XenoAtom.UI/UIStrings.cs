@@ -83,6 +83,23 @@ public class UIStrings
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
 
+    /// <summary>Gets what a <see cref="Controls.ComboBox{T}"/> says while no choice has what somebody has written.</summary>
+    public virtual string NoSuchChoice => "No choice has this text.";
+
+    /// <summary>Gets what stands in the place of a value that there is not.</summary>
+    public virtual string NotSet => "Not set";
+
+    /// <summary>Gets what a <see cref="Controls.PropertyGrid"/> says of a value that nobody can change.</summary>
+    public virtual string ValueIsReadOnly => "This value cannot be changed here.";
+
+    /// <summary>Gets what a <see cref="Controls.PropertyGrid"/> says when no property has the text that somebody searches.</summary>
+    public virtual string NoPropertyFound => "No property has this name.";
+
+    /// <summary>Gets what brings the default of a property back.</summary>
+    /// <param name="name">The name of the property.</param>
+    /// <returns>The text.</returns>
+    public virtual string GetResetName(string name) => $"Reset {name}";
+
     /// <summary>Gets what a field for a number says while its text is none.</summary>
     public virtual string InvalidNumber => "Use a number.";
 
@@ -192,6 +209,12 @@ public class UIStrings
 
     /// <summary>Gets what the button is called that lists all tabs, when some have no room.</summary>
     public virtual string AllTabs => "All tabs";
+
+    /// <summary>Gets what the field of a <see cref="Controls.Breadcrumb"/> is called, in which somebody writes where to go.</summary>
+    public virtual string Path => "Path";
+
+    /// <summary>Gets what a screen reader says for the arrow of a <see cref="Controls.SplitButton"/> that has no name of its own.</summary>
+    public virtual string OtherActions => "Other actions";
 
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";

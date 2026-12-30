@@ -98,6 +98,18 @@ Most of these visuals are outside of the window, and a frame leaves them out. In
 | Grid: sorted by another number | 40 ms | 19 µs | 54 ms | |
 | Grid: sorted by its text | 131 ms | 19 µs | 166 ms | |
 
+**Trees** beside a list that shows the same, with `-- trees`. Both have 100,000 rows, and those of the tree are on 50 levels:
+
+| Change | Update | Frame | All |
+| :--- | ---: | ---: | ---: |
+| List: one row further | 49 µs | 4 µs | 55 µs |
+| Tree: one row further | 50 µs | 4 µs | 58 µs |
+| List: somewhere else | 308 µs | 4 µs | 354 µs |
+| Tree: somewhere else | 375 µs | 4 µs | 427 µs |
+| List: an item comes in the middle, or goes | 51 µs | 3 µs | 63 µs |
+| Tree: an item comes on level 25, or goes | 66 µs | 4 µs | 72 µs |
+| Tree: an item with 2,000 others opens or closes | 397 µs | 4 µs | 400 µs |
+
 **A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
 
 ```sh

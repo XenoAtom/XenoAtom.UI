@@ -276,7 +276,7 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         var key = s_keys[action.What % s_keys.Length];
         var modifiers = s_modifiers[action.Value % s_modifiers.Length];
         steps.Add($"press {(modifiers == KeyModifiers.None ? "" : $"{modifiers} and ")}{key}");
-        var (before, picture, isMoving) = (window.FocusedVisual, key == Key.Tab ? Draw(window) : null, app.Platform.IsMoving(window));
+        var (before, picture) = (window.FocusedVisual, key == Key.Tab ? Draw(window) : null);
         Send(window, new InputEvent { Kind = InputEventKind.KeyDown, Key = key, Modifiers = modifiers });
         var focused = key == Key.Tab && window.FocusedVisual is { } visual && visual != before ? visual : null;
         Send(window, new InputEvent { Kind = InputEventKind.KeyUp, Key = key, Modifiers = modifiers });
@@ -290,10 +290,10 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
             // It can have to scroll there first, or a popup still fades in around it or fades out over it.
             steps[^1] += ", and wait 1000 ms";
             app.Advance(TimeSpan.FromSeconds(1));
-            if ((isMoving || before is { Window: null }) && focused.IsFocused && IsSeen(focused) && !HasChanged(window, picture, focused, before))
+            if (focused.IsFocused && IsSeen(focused) && !HasChanged(window, picture, focused, before))
             {
                 // It can have had the keyboard a moment ago, and its mark was still there in the picture. Or it has come in the place of the last one and looks like it, such as
-                // the field in the next tab. So look at it without the keyboard.
+                // the field in the next tab, or in the row above after the list has scrolled. So look at it without the keyboard.
                 app.Run(() => window.SetFocus(null));
                 app.Advance(TimeSpan.FromSeconds(1));
                 (picture, before) = (Draw(window), null);
