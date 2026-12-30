@@ -71,10 +71,10 @@ internal sealed class SemanticReading : IDisposable
         Post(Stop);
     }
 
-    /// <summary>Finds the one that a click means, and otherwise the first one.</summary>
+    /// <summary>Finds the one that a click means, and otherwise the first one. A click on a row of a list selects it, and only a double click opens it.</summary>
     private static SemanticActions FindFirst(SemanticActions actions)
     {
-        foreach (var action in (ReadOnlySpan<SemanticActions>)[SemanticActions.Press, SemanticActions.Toggle, SemanticActions.Select, SemanticActions.Expand, SemanticActions.Collapse, SemanticActions.Focus])
+        foreach (var action in (ReadOnlySpan<SemanticActions>)[SemanticActions.Select, SemanticActions.Press, SemanticActions.Toggle, SemanticActions.Expand, SemanticActions.Collapse, SemanticActions.Focus])
         {
             if ((actions & action) != 0)
             {
