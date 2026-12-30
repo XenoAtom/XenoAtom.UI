@@ -103,6 +103,37 @@ public sealed class SegmentPoolTests
         Assert.AreEqual(0, pool.UsedSize + pool.FreeSize);
     }
 
+    [TestMethod]
+    public void TheSegmentOfAPictureThatIsMadeAgain_StaysToo()
+    {
+        var pool = new SegmentPool();
+        long all = 0;
+        for (var round = 0; round < 10; round++)
+        {
+            var segments = Enumerable.Range(0, 7).Select(_ => Create(pool)).ToArray();
+
+            // A group is recorded again, and one of its pictures is the same as before: for a moment there are eight.
+            pool.AddLast(segments[0]);
+            var again = pool.Rent();
+            Record(again);
+            Assert.AreSame(segments[0], pool.Share(again));
+            segments[0].Release();
+            pool.EndGroup();
+            if (round == 0)
+            {
+                all = pool.UsedSize + pool.FreeSize;
+            }
+
+            Assert.AreEqual(all, pool.UsedSize + pool.FreeSize, $"round {round}");
+            Array.ForEach(segments, static segment => segment.Release());
+            Assert.AreEqual(all, pool.UsedSize + pool.FreeSize, $"round {round}");
+            pool.EndScene();
+        }
+
+        EndScenes(pool);
+        Assert.AreEqual(0, pool.UsedSize + pool.FreeSize);
+    }
+
     /// <summary>Makes as many scenes as it takes until nobody counts what was before.</summary>
     internal static void EndScenes(SegmentPool pool)
     {
@@ -115,12 +146,16 @@ public sealed class SegmentPoolTests
     private static Segment Create(SegmentPool pool)
     {
         var segment = pool.Rent();
+        Record(segment);
+        return pool.Fit(segment);
+    }
+
+    private static void Record(Segment segment)
+    {
         for (var i = 0; i < 2000; i++)
         {
             segment.Recorder.FillRect(RectF64.FromSize(i, 0, 1, 1), Colors.Black);
         }
-
-        return pool.Fit(segment);
     }
 
     /// <summary>Shows 600 texts with a number, which are hidden when it is negative, and a text that changes alone.</summary>

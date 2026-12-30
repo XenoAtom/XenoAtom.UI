@@ -114,26 +114,35 @@ internal sealed class TextChunk
 
     /// <summary>Gets the line break that it has most.</summary>
     public LineBreak FindUsualLineBreak()
+        => _latin is { } latin ? FindUsualLineBreak<byte>(latin.AsSpan(0, Length), (byte)'\r', (byte)'\n') : FindUsualLineBreak(_characters.AsSpan(0, Length));
+
+    /// <summary>Gets the line break that a text has most.</summary>
+    public static LineBreak FindUsualLineBreak(ReadOnlySpan<char> text) => FindUsualLineBreak(text, '\r', '\n');
+
+    private static LineBreak FindUsualLineBreak<T>(ReadOnlySpan<T> text, T carriageReturn, T lineFeed) where T : unmanaged, IEquatable<T>
     {
         var (feeds, returns, both) = (0, 0, 0);
-        for (var i = 0; i < Length; i++)
+        for (var i = 0; i < text.Length; i++)
         {
-            switch (this[i])
+            if (text[i].Equals(lineFeed))
             {
-                case '\r' when i + 1 < Length && this[i + 1] == '\n':
+                feeds++;
+            }
+            else if (text[i].Equals(carriageReturn))
+            {
+                if (i + 1 < text.Length && text[i + 1].Equals(lineFeed))
+                {
                     both++;
                     i++;
-                    break;
-                case '\r':
+                }
+                else
+                {
                     returns++;
-                    break;
-                case '\n':
-                    feeds++;
-                    break;
+                }
             }
         }
 
-        return both >= feeds && both >= returns ? LineBreak.CarriageReturnLineFeed : feeds >= returns ? LineBreak.LineFeed : LineBreak.CarriageReturn;
+        return both > 0 && both >= feeds && both >= returns ? LineBreak.CarriageReturnLineFeed : feeds >= returns ? LineBreak.LineFeed : LineBreak.CarriageReturn;
     }
 
     private static int CountBreaks<T>(ReadOnlySpan<T> text, T carriageReturn, T lineFeed) where T : unmanaged, IEquatable<T>

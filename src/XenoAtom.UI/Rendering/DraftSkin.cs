@@ -43,6 +43,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row) => DraftDataGridRow.Default;
 
     /// <inheritdoc/>
+    public override EditorPartRenderer GetEditorPart(EditorPart part) => DraftEditorPart.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<ListHeader> GetListHeader(ListHeader header) => DraftListHeader.Default;
 
     /// <inheritdoc/>

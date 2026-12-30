@@ -63,6 +63,20 @@ if (document.TryGetChanges(snapshot.Version, out var changes)) { … }
 
 A `TextChange` has the characters and the lines that were replaced, and `Move` gives the new place of an old one. The document remembers some thousand changes. When it does not know them any more, `TryGetChanges` returns `false`, and the work begins again.
 
+## Find
+
+`TextSearch` finds a text or a pattern of .NET in a snapshot, on any thread:
+
+```csharp
+var search = new TextSearch("TODO", TextSearchOptions.MatchesCase | TextSearchOptions.WholeWords);
+var next = search.FindNext(document.CurrentSnapshot, start: 0);          // null when there is none
+
+var matches = new List<TextRange>();
+search.FindAll(snapshot, 0, snapshot.Length, matches, maxCount: 100_000, cancellationToken);
+```
+
+A word in 100 MB takes some ten milliseconds. A pattern takes longer, so look for it on another thread. It sees one line at a time, and a line that needs more than a second ends the search with a `RegexMatchTimeoutException`.
+
 ## Limits
 
 A text has up to 2,147,483,647 characters. All of it is in memory: one byte for a character in the parts that are Latin-1, otherwise two.

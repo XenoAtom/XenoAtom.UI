@@ -24,6 +24,9 @@ internal sealed class SegmentPool
     private const int MaxWaste = 2;
     private const long MinFreeSize = 64 * 1024;
 
+    // So many of the smallest ones always stay. They need little memory, and their number changes much from frame to frame.
+    private const int MinSmallCount = 16;
+
     // About a second of a window that changes in each frame.
     private const int ScenesOfPeak = 64;
 
@@ -70,7 +73,8 @@ internal sealed class SegmentPool
             return segment;
         }
 
-        var fitting = TakeAtMost(needed + MaxWaste, needed) ?? Create();
+        // One that was smaller grows, which takes less than a new one.
+        var fitting = TakeAtMost(needed + MaxWaste, 0) ?? Create();
         fitting.CopyFrom(segment);
         SetRoom(fitting, used);
         Keep(fitting);
@@ -167,16 +171,25 @@ internal sealed class SegmentPool
     /// <remarks>
     /// As much as is in use can always be needed again, such as for another theme. And so can what was in use together in the last scenes: the groups and several scenes have pictures at the
     /// same time. When all pictures change in some frames, there are three or four times as many as in a window at rest, and the next such frames need them again. This counts for each
-    /// size alone, so that the small pictures of the frames between do not take the place of large ones.
+    /// size alone, so that the small pictures of the frames between do not take the place of large ones. One more of the largest size stays for a recording, which finds out only at its
+    /// end that its picture is there already.
     /// </remarks>
     private void GiveBack()
     {
         var most = Math.Max(MinFreeSize, UsedSize);
+        var forRecording = 1;
         for (var i = ClassCount - 1; i >= 0 && FreeSize > most;)
         {
             ref var sizeClass = ref _classes[i];
-            if (sizeClass.Free.Count <= Math.Max(0, Math.Max(sizeClass.Peak, sizeClass.LastPeak) - sizeClass.Used))
+            var needed = Math.Max(sizeClass.Peak, sizeClass.LastPeak);
+            if (needed > 0)
             {
+                needed += forRecording;
+            }
+
+            if (sizeClass.Free.Count <= Math.Max(i == 0 ? MinSmallCount : 0, needed - sizeClass.Used))
+            {
+                forRecording = needed > 0 ? 0 : forRecording;
                 i--;
                 continue;
             }

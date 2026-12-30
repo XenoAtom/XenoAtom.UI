@@ -159,6 +159,12 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     {
         using var stage = Open();
         var app = stage.App;
+        if (options.WritesTab)
+        {
+            VerifyWayOut();
+            return;
+        }
+
         var forth = Go(stage.Before, stage.After, KeyModifiers.None);
         var back = Go(stage.After, stage.Before, KeyModifiers.Shift);
         back.Reverse();
@@ -191,6 +197,20 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             throw new TestFailedException($"Tab does not come out of it after {most} stops.");
         }
 
+        void VerifyWayOut()
+        {
+            Expect(stage.FocusByTab(), "Tab does not come to it.");
+            app.PressKey(Key.Tab);
+            Expect(stage.HasFocus, "Tab does not write in it, but goes on. Leave out ContractOptions.WritesTab.");
+            app.PressKey(Key.Escape);
+            app.PressKey(Key.Tab);
+            Expect(stage.After.IsFocused, "Esc and then Tab do not come out of it, so nobody without a pointer does.");
+            app.PressKey(Key.Tab, KeyModifiers.Shift);
+            Expect(stage.HasFocus, "Shift+Tab does not come back to it.");
+            var node = app.Inspector.Capture(new SnapshotOptions { Target = app.Inspector.GetNode(app.Window.FocusedVisual!) }).Nodes[0];
+            Expect(!string.IsNullOrEmpty(node.Help), "Its help does not say how to come out of it, and Tab does not.");
+        }
+
         static string Write(List<Visual> stops) => stops.Count == 0 ? "nothing in it" : string.Join(", ", stops);
     }
 
@@ -214,6 +234,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         ];
         foreach (var (key, modifiers, reason) in keys)
         {
+            if (key == Key.Tab && options.WritesTab)
+            {
+                continue;
+            }
+
             Expect(IsFree(key, modifiers), $"It uses {(modifiers == KeyModifiers.None ? "" : $"{modifiers}+")}{key}, so {reason}.");
         }
 
@@ -726,7 +751,15 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         ExpectNone("Tab through it", () =>
         {
             app.PressKey(Key.Tab);
-            app.PressKey(Key.Tab, KeyModifiers.Shift);
+            if (options.WritesTab)
+            {
+                // Shift+Tab would change its text.
+                stage.Before.Focus();
+            }
+            else
+            {
+                app.PressKey(Key.Tab, KeyModifiers.Shift);
+            }
         }, bytesPerReaderList);
         if (options.Change is { } change)
         {
@@ -997,13 +1030,16 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
         public PointF64 Center => new RectF64(Control.GetPositionInWindow(), Control.Size).Center;
 
+        /// <summary>Gets whether the keyboard is in the control.</summary>
+        public bool HasFocus => Holder.IsSelfOrAround(App.Window.FocusedVisual) && App.Window.FocusedVisual != Holder;
+
         /// <summary>Gives the keyboard to the control as a person does.</summary>
         /// <returns>Whether it is in the control now.</returns>
         public bool FocusByTab()
         {
             Before.Focus();
             App.PressKey(Key.Tab);
-            return Holder.IsSelfOrAround(App.Window.FocusedVisual) && App.Window.FocusedVisual != Holder;
+            return HasFocus;
         }
 
         /// <summary>Gets what can be chosen in the control now.</summary>

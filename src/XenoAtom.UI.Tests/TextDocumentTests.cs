@@ -14,6 +14,14 @@ public sealed class TextDocumentTests
 
     // The model is a string for each step.
     [TestMethod]
+    [DataRow("", LineBreak.LineFeed)]
+    [DataRow("one line", LineBreak.LineFeed)]
+    [DataRow("a\r\nb\r\nc\nd", LineBreak.CarriageReturnLineFeed)]
+    [DataRow("a\nb\nc\r\nd é 日本", LineBreak.LineFeed)]
+    [DataRow("a\rb", LineBreak.CarriageReturn)]
+    public void ADocumentMadeFromText_KeepsItsLineBreak(string text, LineBreak expected) => Assert.AreEqual(expected, new TextDocument(text).Format.LineBreak);
+
+    [TestMethod]
     [DataRow(1, 20_000, 400)]
     [DataRow(2, 20_000, 400)]
     [DataRow(3, 4_000, 20_000)]
