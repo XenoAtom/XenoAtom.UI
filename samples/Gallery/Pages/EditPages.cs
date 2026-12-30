@@ -45,6 +45,33 @@ internal static class EditPages
             Keys = [("Enter", "Takes the text"), ("Esc", "Brings the last one back"), ("Shift + arrows", "Selects"), ("Double click", "Selects a word"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Doc = "doc/text.md",
         },
+        new("Text area", Group, Icons.Message, "A text of several lines, such as a description or a message. It grows with its text up to a limit, and scrolls after that.")
+        {
+            Stage = static () =>
+            {
+                var area = new TextArea { Name = "Note", Text = "Water the plants on Monday.\nThe key is at the neighbours, on the second floor.", Placeholder = "What has to be known", Width = 320 };
+                return new Stage(
+                    area,
+                    Knob.Choice("MinRows", area.Bind.MinRows, ("1", 1), ("3", 3), ("6", 6)),
+                    Knob.Choice("MaxRows", area.Bind.MaxRows, ("4", 4), ("8", 8), ("20", 20)),
+                    Knob.Choice("MaxLength", area.Bind.MaxLength, (Knob.NotSet, 0), ("120", 120)),
+                    Knob.Switch("EnterCommits", area.Bind.EnterCommits),
+                    Knob.Switch("IsReadOnly", area.Bind.IsReadOnly),
+                    Knob.Switch("IsEnabled", area.Bind.IsEnabled),
+                    Knob.Number("Width", area.Bind.Width, 80, 600));
+            },
+            Examples =
+            [
+                new("Forms", null, static () => new WrapStack(
+                    new TextArea { Name = "Empty", Placeholder = "What the next person has to know", Width = 220 },
+                    new TextArea { Name = "Wrong", Text = "Call me", Width = 220 }.Validate(static text => text.Contains('@') ? null : "Add an address."),
+                    new TextArea { Name = "Fixed", Text = "Only to read.\nIt can be selected and copied.", IsReadOnly = true, Width = 220 },
+                    new TextArea { Name = "Off", Text = "Nobody can write here now.", IsEnabled = false, Width = 220 }) { Spacing = 12, LineSpacing = 12 }),
+            ],
+            Sample = ("TextAreaSample.cs", TextAreaSample.Create),
+            Keys = [("Enter", "Begins a new line"), ("Tab", "Goes to the next control"), ("Ctrl+Enter", "Takes the text"), ("Shift + arrows", "Selects"), ("Triple click", "Selects a line"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
+            Doc = "doc/text.md",
+        },
         new("Search box", Group, Icons.Search, "A field for what somebody searches. It waits a moment after the last key, and says how many results there are.")
         {
             Stage = static () =>
