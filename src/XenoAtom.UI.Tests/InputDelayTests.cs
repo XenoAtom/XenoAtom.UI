@@ -53,6 +53,18 @@ public sealed class InputDelayTests
     }
 
     [TestMethod]
+    public void TheTimeOfTheDisplay_IsKnownWhenTheWindowSystemTellsIt()
+    {
+        using var app = new Shown(new Area(new State<double>(0)));
+        app.Send(InputEventKind.PointerMoved, 10);
+        app.Run.Turn();
+        Assert.IsNull(app.Statistics.DisplayTime);
+        app.Tell(12);
+        Assert.AreEqual(Ms(12), app.Statistics.DisplayTime!.Value.Worst);
+        Assert.AreEqual(Ms(12), app.Statistics.LastInput!.Value.Display);
+    }
+
+    [TestMethod]
     public void ASeamThatIsDragged_NeedsOneSceneForEachPicture()
     {
         var splitter = new Splitter(new Probe(50, 50), new Probe(50, 50));
@@ -152,6 +164,13 @@ public sealed class InputDelayTests
                 Kind = kind, Position = new PointF64(x, y), Time = _clock.Now, HeldButtons = _isHeld ? PointerButtons.Left : 0,
                 Button = kind == InputEventKind.PointerPressed ? PointerButton.Left : PointerButton.None,
             });
+        }
+
+        /// <summary>The display shows the last frame some time later.</summary>
+        public void Tell(double milliseconds)
+        {
+            Wait(milliseconds);
+            Screen.Sink.FrameShown(Screen.Frames[^1].Id, new FrameTiming(_clock.Now, default));
         }
 
         public void Free()

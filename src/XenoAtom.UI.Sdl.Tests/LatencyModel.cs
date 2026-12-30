@@ -27,6 +27,9 @@ internal sealed class LatencyModel : TimeProvider
     private readonly Actor _windowThread = new("window");
     private readonly Actor _uiThread = new("UI");
     private readonly Queue<(int Place, TimeSpan Ready)> _queue = new();
+    private readonly Queue<(int? Place, long Frame)> _composed = new();
+    private readonly Queue<(long Frame, TimeSpan Time)> _shown = new();
+    private long _taken;
     private readonly List<double> _ages = [];
     private long _now = TimeSpan.FromSeconds(1).Ticks;
     private long _nextMove;
@@ -80,6 +83,22 @@ internal sealed class LatencyModel : TimeProvider
     /// <summary>Gets how long a frame waits for an image, as <c>VulkanPresenter.Patience</c>.</summary>
     public TimeSpan Patience { get; init; }
 
+    /// <summary>
+    /// Gets whether the driver always says that an image is free, and waits for it while it takes the frame. MoltenVK does so, and others do when their queue is full.
+    /// </summary>
+    public bool WaitsInPresent { get; init; }
+
+    private TimeSpan LastWait { get; set; }
+
+    /// <summary>Gets for how long the driver has done so, for all frames together.</summary>
+    public TimeSpan TimeInPresent { get; private set; }
+
+    /// <summary>Gets whether the display tells when it has shown a frame.</summary>
+    public bool TellsShown { get; init; }
+
+    /// <summary>Gets how many refreshes a compositor needs for a frame after it has taken it.</summary>
+    public int Compositor { get; init; }
+
     private TimeSpan Interval => TimeSpan.FromSeconds(1 / (RealRate ?? Rate));
 
     /// <summary>Gets when the display shows the next image. A variable rate changes twice in three seconds.</summary>
@@ -105,7 +124,7 @@ internal sealed class LatencyModel : TimeProvider
         {
             _nextMove = Moves == 0 ? long.MaxValue : MoveStart.Ticks;
             var surfaces = new SoftwareSurfaces();
-            var platform = new ModelPlatform(this, new SdlPlatform(new ModelSurfaces(surfaces, new DisplayImages(this)), static _ => null));
+            var platform = new ModelPlatform(this, new SdlPlatform(new ModelSurfaces(this, surfaces, new DisplayImages(this)), static _ => null));
             var windows = new WindowLoop(platform, new ApplicationInfo { TimeProvider = this }) { Waiting = (isReady, time) => Wait(_windowThread, isReady, Now + time) };
             var ui = new UILoop(windows, CreateWindow);
             var first = new Thread(() => Work(_windowThread, () => RunWindows(platform, windows))) { IsBackground = true };
@@ -255,7 +274,18 @@ internal sealed class LatencyModel : TimeProvider
         if (hasNew)
         {
             _queue.Dequeue();
-            (_place, _isShowing) = (image.Place, true);
+            _isShowing = true;
+        }
+
+        _composed.Enqueue(hasNew ? (image.Place, ++_taken) : (null, 0));
+        hasNew = false;
+        if (_composed.Count > Compositor && _composed.Dequeue() is { Place: { } place } frame)
+        {
+            (_place, hasNew) = (place, true);
+            if (TellsShown)
+            {
+                _shown.Enqueue((frame.Frame, Now));
+            }
         }
 
         var time = Now - MoveStart;
@@ -358,7 +388,7 @@ internal sealed class LatencyModel : TimeProvider
         public override bool TryGet(Size32 size, out WindowImage image)
         {
             image = new WindowImage(_pixels, size.Width * 4, BitmapFormat.Bgra8Srgb, IsTransparent: false, Age: 0);
-            if (IsFree())
+            if (IsFree() || model.WaitsInPresent)
             {
                 return true;
             }
@@ -379,6 +409,14 @@ internal sealed class LatencyModel : TimeProvider
             var end = row.IndexOfAnyExcept(row[0]);
             var isRed = (row[0] & 0xffffff) == 0xff0000;
             model.Spend(model._windowThread, model.DrawTime);
+            model.LastWait = TimeSpan.Zero;
+            if (!IsFree())
+            {
+                var start = model.Now;
+                model.Wait(model._windowThread, IsFree, TimeSpan.MaxValue);
+                model.TimeInPresent += model.LastWait = model.Now - start;
+            }
+
             model._queue.Enqueue((isRed ? end < 0 ? Width : end : 0, model.Now + model.GpuTime));
         }
 
@@ -387,11 +425,35 @@ internal sealed class LatencyModel : TimeProvider
         private bool IsFree() => model._queue.Count + (model._isShowing ? 1 : 0) < model.Images;
     }
 
-    private sealed class ModelSurfaces(SoftwareSurfaces inner, WindowPixels pixels) : WindowSurfaces
+    private sealed class ModelSurfaces(LatencyModel model, SoftwareSurfaces inner, WindowPixels pixels) : WindowSurfaces
     {
         public override SDL.WindowFlags WindowFlags => 0;
 
-        public override WindowSurface Create(nint window, bool isTransparent) => inner.Create(pixels);
+        public override WindowSurface Create(nint window, bool isTransparent) => new ModelSurface(model, inner.Create(pixels));
+
+        public override void Dispose() => inner.Dispose();
+    }
+
+    private sealed class ModelSurface(LatencyModel model, WindowSurface inner) : WindowSurface
+    {
+        public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics) => inner.Present(frame, metrics);
+
+        public override long FrameCount => inner.FrameCount;
+
+        public override bool? IsTransparent => inner.IsTransparent;
+
+        public override IFrameMeter Meter => inner.Meter;
+
+        public override TimeSpan LastWait => model.LastWait;
+
+        public override bool TryReadShown(out long frame, out TimeSpan age)
+        {
+            var isRead = model._shown.TryDequeue(out var shown);
+            (frame, age) = (shown.Frame, isRead ? model.Now - shown.Time : default);
+            return isRead;
+        }
+
+        public override void Invalidate() => inner.Invalidate();
 
         public override void Dispose() => inner.Dispose();
     }

@@ -489,6 +489,16 @@ public sealed partial class FrameLog
             }
 
             var gpuDistribution = TimeDistribution.Create(timeBuffer.Span[..gpuCount]);
+            var displayCount = 0;
+            foreach (ref readonly var frame in frames)
+            {
+                if (frame.IsShown && FindTime(shownFrames, frame.Frame) is { } seen)
+                {
+                    timeBuffer.Span[displayCount++] = seen - ToTime(frame.End) is var time && time > TimeSpan.Zero ? time : TimeSpan.Zero;
+                }
+            }
+
+            var displayDistribution = TimeDistribution.Create(timeBuffer.Span[..displayCount]);
 
             foreach (ref readonly var scene in scenes)
             {
@@ -525,6 +535,7 @@ public sealed partial class FrameLog
                 MissedFrames = interval > TimeSpan.Zero ? CountMissed(frames, shownFrames) : null,
                 FramesWithoutRows = CountWithoutRows(frames),
                 GpuTime = gpuCount > 0 ? gpuDistribution : null,
+                DisplayTime = displayCount > 0 ? displayDistribution : null,
                 Drawings = drawings,
                 LastDrawing = lastDrawing,
                 AllDrawings = GetAllDrawings(),

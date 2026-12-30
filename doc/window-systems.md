@@ -210,9 +210,17 @@ A display shows its images one after the other. A frame that is drawn while othe
 
 After a rest, the first frame comes without a delay.
 
-SDL does not tell when the display takes an image. So its windows follow the clock, in the rhythm that the system says. The clock is never quite the one of the display. While something is dragged, the frames therefore come 2 % slower than the display shows them, so that a second one that waits is gone soon. A hand does not notice that one refresh of 50 shows no new place. When no image is free although it should be, the display is slower than the system says. Then the window measures its rate for the next second. With four images, a second frame can still wait then.
+SDL does not tell when the display takes an image. So its windows follow the clock, in the rhythm that the system says. The clock is never quite the one of the display. While something is dragged, the frames therefore come 2 % slower than the display shows them, so that a second one that waits is gone soon. A hand does not notice that one refresh of 50 shows no new place.
 
-This is how old the place of the pointer on the screen is while something is dragged, in milliseconds. It is a model with a display on a clock of its own and a queue of images, 3 of them, and an app and a renderer that need 2 ms. `LatencyTests` keeps the limit: one refresh, the time between two moves, and this work.
+The system can tell a wrong rate, for example for a window that lies on two displays, and then all images wait. The window finds this in three ways, and follows the rate that it has measured for the next second:
+
+- **No image is free** although one should be.
+- **The driver waits.** Some drivers say that an image is free, or are asked not to wait, and wait all the same. When leaving out one refresh does not end this, it is how the driver works, and the frames go on as before.
+- **The driver tells when a frame was shown.** This finds it first. A thread of its own waits for it (`DisplayWatch`), because a driver only answers who waits, and some versions have hung there. Vulkan has `VK_KHR_present_wait` and `VK_KHR_present_wait2` for this. In the reports of [gpuinfo.org](https://vulkan.gpuinfo.org/listextensions.php) of December 2026, 44 % of those for Windows have the first one, and 83 % of those for Linux. With MoltenVK, whose wait does not follow the display, the times come from `VK_GOOGLE_display_timing`.
+
+What the driver tells does not limit the frames: a compositor can need two refreshes for a frame that waits for no other one, and waiting for it would halve their number.
+
+This is how old the place of the pointer on the screen is while something is dragged, in milliseconds. It is a model with a display on a clock of its own and a queue of images, 3 of them, and an app and a renderer that need 2 ms. `LatencyTests` and `DisplayLatencyTests` keep the limit: one refresh, the time between two moves, and this work.
 
 | Display | Moves a second | Before, median | Now, median | Now, worst |
 | :--- | ---: | ---: | ---: | ---: |
@@ -223,8 +231,10 @@ This is how old the place of the pointer on the screen is while something is dra
 | 144 Hz | 500 | 28.2 | 6.2 | 10.6 |
 | 144 Hz | 1,000 | 27.7 | 5.7 | 10.0 |
 
+On a display with 60 Hz of which the system says 144, with 1,000 moves a second and a motion beside it, the clock alone gives a median of 14.6 ms with 3 images and 22.6 ms with 4. With a driver that tells when a frame was shown, it is 12.3 and 18.0 ms.
+
 A real display and the compositor of the system add their own time. [`Delay` in the overlay](diagnostics.md) has the number of your app.
 
 #### What a platform tells
 
-A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. SDL does not have it yet.
+A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. The windows of SDL do not have the feature, because not each driver knows it. Where one does, they call `FrameShown` all the same, for the [numbers of the frames](diagnostics.md).

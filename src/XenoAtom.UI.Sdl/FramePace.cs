@@ -6,7 +6,7 @@ namespace XenoAtom.UI.Sdl;
 
 /// <summary>
 /// Says when it is time for the next frame of a window, so that at most one waits for the display. SDL does not tell when the display takes an image, so this follows the
-/// clock in the rhythm of the display. After a rest the next frame is due at once.
+/// clock in the rhythm of the display. Some drivers tell when a frame was shown, which is later: then this finds the frames that wait. After a rest the next frame is due at once.
 /// </summary>
 internal struct FramePace
 {
@@ -23,7 +23,8 @@ internal struct FramePace
     private static readonly TimeSpan s_blocked = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_blockedRetry = TimeSpan.FromMilliseconds(100);
 
-    // A display that is slower than this part of what the system says is none that shows the window.
+    // A display that is a little slower than the system says needs no other rate. One that is much slower is none that shows the window.
+    private const double MinSlowness = 1.25;
     private const int MaxSlowness = 8;
 
     // For how long the frames follow the measured rate. Nothing tells when the display gets faster again.
@@ -44,6 +45,27 @@ internal struct FramePace
     private TimeSpan? _lastWaited;
     private TimeSpan _slowInterval;
     private TimeSpan _slowUntil;
+
+    // So many frames in a row have to say that the display is slower than the system says. The GPU can also need long for one or two.
+    private const int MinSlowFrames = 3;
+
+    // When the display has shown the last frame that somebody has told about, and the frames that said that it is slow, with the shortest time of them.
+    private TimeSpan? _shown;
+    private int _slowFrames;
+    private TimeSpan _slowest;
+
+    // What a frame needs that waits for no other one. With a compositor this can be more than one refresh.
+    private TimeSpan _usual;
+
+    // A driver that takes this part of an interval for a frame has waited for an image.
+    private const double LongWait = .25;
+
+    // When the next refresh can be left out because the driver waits. Some drivers wait as long after it: then it comes less and less often, because a motion shows it.
+    private const int MinFramesWithoutWait = 5;
+    private static readonly TimeSpan s_maxCatchUpPause = TimeSpan.FromSeconds(64);
+    private TimeSpan _nextCatchUp;
+    private TimeSpan _catchUpPause = s_slowTime;
+    private int _framesSinceCatchUp = MinFramesWithoutWait;
 
     public FramePace()
     {
@@ -72,12 +94,40 @@ internal struct FramePace
     public void OnPointerMoved() => _isFollowingPointer = true;
 
     /// <summary>The window system has got a frame.</summary>
-    public void OnPresented(TimeSpan now)
+    /// <param name="now">The time now.</param>
+    /// <param name="wait">How long the frame has waited in the driver.</param>
+    public void OnPresented(TimeSpan now, TimeSpan wait)
     {
+        var hasWaited = wait > Interval * LongWait;
         var start = _last is { } last && now >= last && now - last < Interval ? last : now;
-        var interval = now < _slowUntil ? _slowInterval : Interval;
+        var interval = GetInterval(now);
         var next = _isFollowingPointer ? interval * (1 + Slack) : interval;
-        if (_lateSince is not null)
+        if (_lateSince is null && hasWaited)
+        {
+            // The driver has waited for an image itself. It came with a refresh, as below, but some drivers wait each time, whatever this does. So the rhythm stays until a refresh is
+            // left out.
+            if (_framesSinceCatchUp < MinFramesWithoutWait)
+            {
+                _catchUpPause = _catchUpPause * 2 < s_maxCatchUpPause ? _catchUpPause * 2 : s_maxCatchUpPause;
+                (_nextCatchUp, _framesSinceCatchUp) = (now + _catchUpPause, MinFramesWithoutWait);
+            }
+
+            if (_lastWaited is { } waited && now - waited is var time && time > Interval * (2 - MinSlowness) && time < Interval * MaxSlowness && now >= _nextCatchUp)
+            {
+                if (time > Interval * MinSlowness)
+                {
+                    (_slowInterval, _slowUntil) = (time, now + s_slowTime);
+                }
+
+                (_lastWaited, _nextCatchUp, _framesSinceCatchUp) = (null, now + s_slowTime, 0);
+                (start, next) = (now, time * 2);
+            }
+            else
+            {
+                _lastWaited = now;
+            }
+        }
+        else if (_lateSince is not null)
         {
             // The image came with a refresh of the display, and the one of the last frame too.
             start = now;
@@ -95,6 +145,10 @@ internal struct FramePace
         else
         {
             _lastWaited = null;
+            if (_framesSinceCatchUp < MinFramesWithoutWait && ++_framesSinceCatchUp == MinFramesWithoutWait)
+            {
+                _catchUpPause = s_slowTime;
+            }
         }
 
         _last = start;
@@ -109,6 +163,50 @@ internal struct FramePace
         var time = now - _lateSince.Value;
         _retryAt = now + (time < Interval * 2 ? s_retry : time < s_blocked ? Interval : s_blockedRetry);
     }
+
+    /// <summary>
+    /// The display has shown a frame. Nobody has to tell this, and it can come some frames later. When the display is slower than the system says, this finds it before all images
+    /// wait.
+    /// </summary>
+    /// <param name="presented">When the window system got the frame.</param>
+    /// <param name="shown">When the display showed it.</param>
+    /// <param name="now">The time now.</param>
+    public void OnShown(TimeSpan presented, TimeSpan shown, TimeSpan now)
+    {
+        var (last, delay) = (_shown, shown - presented);
+        _shown = shown;
+        if (last is not { } before || presented - before > Interval * 1.5)
+        {
+            // After a rest nothing waits.
+            (_usual, _slowFrames) = (delay, 0);
+            return;
+        }
+
+        _usual = delay < _usual ? delay : _usual;
+        var time = shown - before;
+        if (presented >= before || time < Interval * MinSlowness || time > Interval * MaxSlowness)
+        {
+            _slowFrames = 0;
+            return;
+        }
+
+        // This one was there when the display showed the one before. So the time between them is the one of the display.
+        _slowest = _slowFrames++ == 0 || time < _slowest ? time : _slowest;
+        if (_slowFrames < MinSlowFrames)
+        {
+            return;
+        }
+
+        if (now >= _slowUntil)
+        {
+            // It was not known. Some refreshes without a new frame, and nothing waits any more.
+            _next = Max(_next, (_last ?? now) + (_slowest * (1 + Math.Clamp((int)Math.Round((delay - _usual) / _slowest), 0, 3))));
+        }
+
+        (_slowInterval, _slowUntil, _slowFrames) = (_slowest, now + s_slowTime, 0);
+    }
+
+    private readonly TimeSpan GetInterval(TimeSpan now) => now < _slowUntil ? _slowInterval : Interval;
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 }
