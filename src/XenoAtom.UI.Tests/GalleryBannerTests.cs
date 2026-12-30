@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Gallery.Looks;
 using Gallery.Shell;
@@ -14,86 +15,84 @@ namespace XenoAtom.UI.Tests;
 
 /// <summary>The logo and the name at the top of the gallery.</summary>
 [TestClass]
-public sealed class GalleryBannerTests
+public sealed partial class GalleryBannerTests
 {
     /// <summary>The code has the shapes and the colors of the logo once more. Who changes the file changes the code too.</summary>
     [TestMethod]
     public void Logo_IsTheOneOfTheFile() => VerifyLogo();
 
+    /// <summary>The files in <c>img</c> show the banner with the shapes and the colors of the code. With <c>UPDATE_BANNER=1</c> this test writes them.</summary>
     [TestMethod]
-    [DataRow("Wide", 1100, "", false)]
-    [DataRow("Narrow", 420, "--theme Aubade", false)]
-    [DataRow("Contrast", 1100, "--theme Marcato --rtl", false)]
-    [DataRow("Draft", 900, "--skin Draft --accent Rose", false)]
-    [DataRow("Pointer", 1100, "", true)]
-    public void Banner_LooksRight(string name, double width, string args, bool hasPointer)
+    [DataRow("XenoAtom.UI.banner.svg", false)]
+    [DataRow("XenoAtom.UI.banner.dark.svg", true)]
+    public void Banner_IsTheOneOfTheFile(string name, bool isDark)
     {
-        using var app = Show(width, args);
-        var banner = app.Find(Role.Image, "XenoAtom.UI");
-        if (hasPointer)
+        var file = Path.Combine(FindImages(), name);
+        var expected = BannerSvg.Create(isDark ? BannerColors.Dark : BannerColors.Light);
+        if (Environment.GetEnvironmentVariable("UPDATE_BANNER") == "1")
         {
-            banner.Hover();
-            app.Advance(TimeSpan.FromMilliseconds(300));
+            File.WriteAllText(file, expected);
         }
 
-        app.Capture(banner.Bounds).Verify(name);
-    }
-
-    [TestMethod]
-    public void ItMoves_OnlyWhileThePointerIsOverIt()
-    {
-        using var app = Show(1100, "");
-        Assert.IsNull(app.Platform.NextFrame);
-        app.Find(Role.Image, "XenoAtom.UI").Hover();
-        app.Turn();
-        Assert.IsNotNull(app.Platform.NextFrame);
-        app.MovePointer(new PointF64(1, 1));
-        app.FinishMotion();
-        Assert.IsNull(app.Platform.NextFrame);
-    }
-
-    [TestMethod]
-    public void WithLessMotion_ItNeverMoves()
-    {
-        using var app = Show(1100, "");
-        app.Run(() => app.Application.ReducesMotion = true);
-        app.Find(Role.Image, "XenoAtom.UI").Hover();
-        app.FinishMotion();
-        Assert.IsNull(app.Platform.NextFrame);
-    }
-
-    /// <summary>At each width and scale everything is inside, nothing covers the name, and its pixels are whole ones of the screen.</summary>
-    [TestMethod]
-    [DataRow(1)]
-    [DataRow(1.25)]
-    [DataRow(1.5)]
-    [DataRow(2)]
-    public void Places_FitAtEachWidth(double scale)
-    {
-        foreach (var isRightToLeft in new[] { false, true })
+        // Another processor can round the last digit in another way.
+        var actual = File.ReadAllText(file).ReplaceLineEndings("\n");
+        Assert.AreEqual(Value.Replace(expected, "?"), Value.Replace(actual, "?"));
+        foreach (var (a, b) in Value.Matches(expected).Zip(Value.Matches(actual)))
         {
-            for (var width = 200d; width <= 2000; width += 3 / scale)
-            {
-                var places = Banner.Places.Find(width, scale, isRightToLeft);
-                var message = string.Create(CultureInfo.InvariantCulture, $"{width} units, {places}");
-                var all = RectF64.FromSize(0, 0, width, places.Height);
-                var logo = RectF64.FromSize(places.Logo.X, places.Logo.Y, places.LogoSize, places.LogoSize);
-                var name = RectF64.FromSize(places.Name.X, places.Name.Y, places.NameWidth, places.Pixel * PixelText.Rows);
-                var prompt = RectF64.FromSize(places.Prompt.X, places.Prompt.Y, places.PromptWidth, places.SmallPixel * PixelText.Rows);
-                foreach (var part in new[] { logo, name, prompt })
-                {
-                    Assert.IsTrue(part.Left >= all.Left && part.Top >= all.Top && part.Right <= all.Right && part.Bottom <= all.Bottom, message);
-                }
+            var isSame = a.Value[0] == '#'
+                ? Enumerable.Range(0, 3).All(i => Math.Abs(ReadHex(a.Value, i) - ReadHex(b.Value, i)) <= 1)
+                : Math.Abs(double.Parse(a.Value, CultureInfo.InvariantCulture) - double.Parse(b.Value, CultureInfo.InvariantCulture)) < .02;
+            Assert.IsTrue(isSame, $"{a.Value} in the code is {b.Value} in {name}, at {b.Index}.");
+        }
 
-                Assert.IsFalse(Overlap(logo, name) || Overlap(logo, prompt) || Overlap(name, prompt), message);
-                foreach (var value in new[] { places.Pixel, places.SmallPixel, places.Stripe, places.Stripes, places.Name.Y, places.Prompt.Y, places.Height })
+        static int ReadHex(string color, int part) => int.Parse(color.AsSpan(1 + (part * 2), 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+    }
+
+    [TestMethod]
+    [DataRow("Wide", 1100, "")]
+    [DataRow("Light", 1100, "--theme Aubade")]
+    [DataRow("Narrow", 420, "")]
+    [DataRow("Contrast", 1100, "--theme Marcato --rtl")]
+    [DataRow("Draft", 900, "--skin Draft --accent Rose")]
+    public void Banner_LooksRight(string name, double width, string args)
+    {
+        using var app = Show(width, args);
+        app.Capture(app.Find(Role.Image, "XenoAtom.UI").Bounds).Verify(name);
+    }
+
+    [TestMethod]
+    public void ItStandsStill_AlsoUnderThePointer()
+    {
+        using var app = Show(1100, "");
+        Assert.IsNull(app.Platform.NextFrame);
+        app.Find(Role.Image, "XenoAtom.UI").Hover();
+        app.FinishMotion();
+        Assert.IsNull(app.Platform.NextFrame);
+    }
+
+    /// <summary>At each width everything is inside, and no band goes over the letters.</summary>
+    [TestMethod]
+    public void Shapes_FitAtEachWidth()
+    {
+        for (var width = 100d; width <= 2400; width += 3)
+        {
+            var shape = BannerShape.Find(width);
+            var message = string.Create(CultureInfo.InvariantCulture, $"{width} units, {shape}");
+            Assert.AreEqual(width, shape.Width * shape.Scale, 1e-6, message);
+            var bands = shape.CreateLine(BannerShape.Bands.Length * shape.Band / 2).Build();
+            var stroke = new Stroke(BannerShape.Bands.Length * shape.Band);
+            foreach (var (path, start, at, size) in new[] { (Logo.Name, 0, shape.Name, shape.NameSize), (Logo.Suffix, Logo.NameLength, shape.Name, shape.NameSize), (Logo.Tagline, 0, shape.Tagline, shape.TaglineSize) })
+            {
+                var bounds = path.Bounds;
+                var letters = RectF64.FromSize(at.X + ((start + bounds.Left) * size / 100), at.Y + (bounds.Top * size / 100), bounds.Width * size / 100, bounds.Height * size / 100);
+                Assert.IsTrue(letters.Left >= 20 && letters.Top >= 20 && letters.Right <= shape.Width - 20 && letters.Bottom <= shape.Height - 10, message);
+                for (var share = 0d; share <= 1; share += 1d / 32)
                 {
-                    Assert.AreEqual(Math.Round(value * scale), value * scale, 1e-6, message);
+                    var x = letters.Left + (letters.Width * share);
+                    Assert.IsFalse(bands.StrokeContains(new(x, letters.Top), stroke) || bands.StrokeContains(new(x, letters.Bottom), stroke), message);
                 }
             }
         }
-
-        static bool Overlap(RectF64 a, RectF64 b) => a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom;
     }
 
     private static TestApplication Show(double width, string args)
@@ -111,9 +110,15 @@ public sealed class GalleryBannerTests
         return app;
     }
 
-    private static void VerifyLogo([CallerFilePath] string file = "")
+    /// <summary>A number or a color.</summary>
+    [GeneratedRegex(@"#[0-9A-F]{6}|-?[0-9]+(\.[0-9]+)?")]
+    private static partial Regex Value { get; }
+
+    private static string FindImages([CallerFilePath] string file = "") => Path.Combine(Path.GetDirectoryName(file)!, "..", "..", "img");
+
+    private static void VerifyLogo()
     {
-        var image = XDocument.Load(Path.Combine(Path.GetDirectoryName(file)!, "..", "..", "img", "XenoAtom.UI.svg"));
+        var image = XDocument.Load(Path.Combine(FindImages(), "XenoAtom.UI.svg"));
         var name = image.Root!.Name.Namespace;
         var gradients = image.Descendants(name + "linearGradient").ToDictionary(static gradient => $"url(#{gradient.Attribute("id")!.Value})");
         var paths = image.Descendants(name + "path").ToArray();
