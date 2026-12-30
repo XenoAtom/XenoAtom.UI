@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using Gallery.Looks;
 using Gallery.Samples;
 using Gallery.Shell;
@@ -71,6 +72,66 @@ internal static class ChartPages
             Sample = ("LineChartSample.cs", LineChartSample.Create),
             Doc = Doc,
         },
+        new("Bar chart", Group, Icons.ChartBar, "Which one is the largest, and how much larger. Upwards for a few short names, to the side for long ones, grouped or stacked for several values.")
+        {
+            Stage = static () =>
+            {
+                BindableList<Quarter> quarters = [new("Q1 2025", 412, 188, 96), new("Q2 2025", 455, 214, 118), new("Q3 2025", 438, 262, 131), new("Q4 2025", 520, 305, 164), new("Q1 2026", 498, 341, 187), new("Q2 2026", 547, 392, 209), new("Q3 2026", 561, 438, 246), new("Q4 2026", 634, 507, 291)];
+                var chart = new BarChart<Quarter>(quarters, static quarter => quarter.Name)
+                {
+                    Name = "Revenue",
+                    ValueAxis = { Unit = "k\u20ac" },
+                    Height = 320,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Series =
+                    {
+                        new BarSeries<Quarter>("Europe", static quarter => quarter.Europe),
+                        new BarSeries<Quarter>("Americas", static quarter => quarter.Americas),
+                        new BarSeries<Quarter>("Asia", static quarter => quarter.Asia),
+                    },
+                };
+                return new Stage(
+                    chart,
+                    Knob.Switch("IsStacked", chart.Bind.IsStacked),
+                    Knob.Switch("IsHorizontal", chart.Bind.IsHorizontal),
+                    Knob.Choice("Values", chart.Bind.Values),
+                    Knob.Switch("HasPatterns", chart.Bind.HasPatterns),
+                    Knob.Choice("Legend", chart.Bind.Legend, ("Auto", ChartLegend.Auto), ("None", ChartLegend.None)),
+                    Knob.Switch("ShowsTable", chart.Bind.ShowsTable)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("Above and below zero", "Bars always begin at zero. Those below it go the other way.", static () => new BarChart<Month>(
+                    [new("Jan", -2.4), new("Feb", -.8), new("Mar", 3.1), new("Apr", 7.6), new("May", 12.4), new("Jun", 16.2), new("Jul", 18.3), new("Aug", 17.5), new("Sep", 13.2), new("Oct", 8.1), new("Nov", 2.7), new("Dec", -1.6)],
+                    static month => month.Name)
+                {
+                    Name = "Mean temperature",
+                    Height = 220,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    ValueAxis = { Unit = "\u00b0C" },
+                    Series = { new BarSeries<Month>("temperature", static month => month.Value) { Color = ThemeColor.Chart2 } },
+                    Values = BarValues.Bars,
+                }),
+                new("More items than room", "A wheel, a drag and the arrows move the bars.", static () => new BarChart<Month>([.. CreateHours()], static hour => hour.Name)
+                {
+                    Name = "Visitors in each hour",
+                    Height = 260,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    IsHorizontal = true,
+                    Limits = { new ChartLimit("One guide is enough", 180) { Color = ThemeColor.InkFaint } },
+                    Series = { new BarSeries<Month>("visitors", static hour => hour.Value) { Color = ThemeColor.Chart6 } },
+                }),
+            ],
+            Keys =
+            [
+                ("Left, Right", "The next item. With bars to the side: up and down"),
+                ("Up, Down", "Another series"),
+                ("Home, End", "The first and the last item"),
+                ("T", "The values as a table"),
+            ],
+            Sample = ("BarChartSample.cs", BarChartSample.Create),
+            Doc = Doc,
+        },
     ];
 
     /// <summary>The memory of a service for six hours, which nobody has measured: it grows, and is freed again.</summary>
@@ -109,6 +170,18 @@ internal static class ChartPages
         return data;
     }
 
+    /// <summary>A museum: from ten to eighteen, more in the afternoon and at the weekend.</summary>
+    private static IEnumerable<Month> CreateHours()
+    {
+        foreach (var (day, share) in new[] { ("Thu", .8), ("Fri", 1), ("Sat", 1.7), ("Sun", 1.9) })
+        {
+            for (var hour = 10; hour < 18; hour++)
+            {
+                yield return new Month(string.Create(CultureInfo.InvariantCulture, $"{day} {hour}:00"), Math.Round(140 * share * Math.Exp(-Math.Pow((hour - 14.4) / 2.6, 2))));
+            }
+        }
+    }
+
     private static Visual CreateLive()
     {
         var (down, up) = (new ChartData(capacity: 300), new ChartData(capacity: 300));
@@ -137,4 +210,8 @@ internal static class ChartPages
             step++;
         }
     }
+
+    private sealed record Quarter(string Name, double Europe, double Americas, double Asia);
+
+    private sealed record Month(string Name, double Value);
 }

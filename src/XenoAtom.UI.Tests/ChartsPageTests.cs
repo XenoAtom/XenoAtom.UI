@@ -40,6 +40,33 @@ public sealed class ChartsPageTests
         StringAssert.EndsWith(app.Find(Role.Chart, "Memory").Value, ", packages 24.3 MiB, display 11.8 MiB");
     }
 
+    private sealed record Service(string Name, double Code, double Data);
+
+    [TestMethod]
+    public void Bars()
+    {
+        BindableList<Service> services = [new("database", 60, 320), new("web server", 45, 80)];
+
+        var bars = new BarChart<Service>(services, static service => service.Name)
+        {
+            Name = "Memory of the services",
+            ValueAxis = { Unit = "MiB" },
+            Series =
+            {
+                new BarSeries<Service>("code", static service => service.Code),
+                new BarSeries<Service>("data", static service => service.Data),
+            },
+            IsHorizontal = true,
+            IsStacked = true,
+        };
+
+        using var app = TestApplication.Show(bars);
+        Assert.AreEqual("database, code 60 MiB, data 320 MiB", app.Find(Role.Chart, "Memory of the services").Value);
+        services.Add(new Service("backup", 12, 900));
+        app.Turn();
+        Assert.AreEqual("backup, code 12 MiB, data 900 MiB", app.Find(Role.Chart, "Memory of the services").Value);
+    }
+
     [TestMethod]
     public void TwoCharts()
     {
