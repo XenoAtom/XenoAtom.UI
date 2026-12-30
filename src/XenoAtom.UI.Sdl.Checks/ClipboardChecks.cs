@@ -26,6 +26,13 @@ internal static class ClipboardChecks
         var box = new TextBox();
         CheckRun.Start(options, () => new Window("Checks") { Content = box }, async (run, window) =>
         {
+            // The clipboard of Wayland takes data only from a window with the keyboard.
+            if (!run.User.CanActivate)
+            {
+                throw new CheckSkippedException($"No program can play the user with {run.Platform.Driver}.");
+            }
+
+            window.Activate();
             await run.Until(() => window.IsActive);
             run.User.Click(box);
             await run.Until(() => box.IsFocused);
