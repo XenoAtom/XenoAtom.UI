@@ -123,6 +123,65 @@ public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
         return this;
     }
 
+    /// <summary>Lets the user drag rows: all selected ones when the pressed row is one of them, and otherwise this one.</summary>
+    /// <param name="create">Gets the items in their order when a drag begins, and returns what is dragged, or <see langword="null"/> for nothing.</param>
+    /// <returns>The list.</returns>
+    /// <remarks>With <see cref="PagedItems{T}"/> no drag begins while a selected item is not here, because the app would not hear of it.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">There is such a function already.</exception>
+    public ListView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        Drags.SetSource(create);
+        return this;
+    }
+
+    /// <summary>Lets the user drop something on a row.</summary>
+    /// <typeparam name="TData">What a row takes, as with <see cref="DragDropFluent"/>.</typeparam>
+    /// <param name="over">Called for each move over the row of an item. It sets <see cref="DropEvent.Effect"/> to <see cref="DropEffect.None"/> where the item takes nothing. The data is <see langword="null"/> as long as nobody knows it.</param>
+    /// <param name="drop">Called when it was dropped on the row of an item.</param>
+    /// <returns>The list.</returns>
+    /// <remarks>What no row takes goes to the <c>Drop</c> of the list.</remarks>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public ListView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop)
+        where TData : class
+    {
+        ArgumentNullException.ThrowIfNull(over);
+        ArgumentNullException.ThrowIfNull(drop);
+        Drags.AddTarget(over, drop);
+        return this;
+    }
+
+    /// <summary>Lets the user drop something between two rows.</summary>
+    /// <typeparam name="TData">What the list takes, as with <see cref="DragDropFluent"/>.</typeparam>
+    /// <param name="drop">Called when it was dropped, with the index at which it belongs into the <see cref="BindableList{T}"/>.</param>
+    /// <returns>The list.</returns>
+    /// <remarks>While the list filters, sorts or groups its items, or loads them later, a place between two rows says nothing, and it takes nothing there.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="drop"/> is <see langword="null"/>.</exception>
+    public ListView<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop)
+        where TData : class
+    {
+        ArgumentNullException.ThrowIfNull(drop);
+        Drags.AddTarget(drop);
+        return this;
+    }
+
+    /// <summary>Lets the user move the rows to another place, with the pointer, and with Alt and the arrows. The list moves the items in its <see cref="BindableList{T}"/>.</summary>
+    /// <returns>The list.</returns>
+    /// <remarks>It is not possible while the list filters, sorts or groups its items, or loads them later.</remarks>
+    public ListView<T, TKey> CanMoveItems() => CanMoveItems(static () => true);
+
+    /// <summary>Lets the user move the rows to another place while a function says so. See <see cref="CanMoveItems()"/>.</summary>
+    /// <param name="canMove">Called when the user begins, and for each move.</param>
+    /// <returns>The list.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="canMove"/> is <see langword="null"/>.</exception>
+    public ListView<T, TKey> CanMoveItems(Func<bool> canMove)
+    {
+        ArgumentNullException.ThrowIfNull(canMove);
+        Drags.SetMove(canMove);
+        return this;
+    }
+
     /// <inheritdoc/>
     private protected override ItemRow CreateRow(State<T> item)
     {

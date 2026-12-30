@@ -147,6 +147,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
     internal TestPlatform Platform => _platform;
 
+    internal TimeSpan Now => _clock.Now;
+
     /// <summary>Gets when the next timer runs, or <see langword="null"/> when there is none.</summary>
     internal TimeSpan? NextTimer => _clock.NextTimer;
 
@@ -766,6 +768,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         SendPointer(window, InputEventKind.PointerReleased, end, PointerButton.Left, PointerButtons.None);
     }
 
+    PointF64 ITestDriver.GetPlace(NodeRef window, NodeRef other, PointF64 place)
+        => new(FindPlatformWindow(other).Left - FindPlatformWindow(window).Left + place.X, place.Y);
+
     void ITestDriver.Wheel(NodeRef window, PointF64 place, double x, double y)
         => Send(window, new InputEvent { Kind = InputEventKind.PointerScrolled, Position = place, Scroll = new ScrollDelta(x, y) { Source = ScrollSource.Wheel } });
 
@@ -990,7 +995,7 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         }
     }
 
-    private TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)
+    internal TestPlatform.PlatformWindow FindPlatformWindow(NodeRef target)
         => TryFindPlatformWindow(target) ?? throw new TestFailedException($"The window {target} is closed.");
 
     /// <summary>Both sides have the same windows in the same order: the platform creates and closes them in the order in which the application asks.</summary>

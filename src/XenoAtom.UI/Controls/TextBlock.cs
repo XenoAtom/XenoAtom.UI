@@ -99,6 +99,9 @@ public sealed partial class TextBlock : Visual
     [Bindable(Kind = PropertyKind.Content)]
     public partial TextAlign TextAlign { get; set; }
 
+    /// <inheritdoc/>
+    internal override bool UsesDrag => IsSelectable;
+
     /// <summary>
     /// Gets or sets whether the user can select the text with the pointer, and copy it with the keys of the system or a menu. The keyboard does not stop at such a text.
     /// </summary>

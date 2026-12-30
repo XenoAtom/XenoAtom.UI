@@ -30,6 +30,13 @@ internal static class ShowPages
             Sample = ("ImageSample.cs", ImageSample.Create),
             Doc = Doc,
         },
+        new("SVG", Group, Icons.Brush, "A drawing from an SVG file. It is made of shapes and not of pixels, so it is sharp at each size.")
+        {
+            Stage = SvgPage.CreateStage,
+            Examples = SvgPage.Examples,
+            Sample = ("SvgSample.cs", SvgSample.Create),
+            Doc = Doc,
+        },
         new("Lamp", Group, Icons.Power, "A small light with a word that says the state. The color is never alone.")
         {
             Stage = static () =>
@@ -107,6 +114,26 @@ internal static class ShowPages
             ],
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Doc = Doc,
+        },
+        new("Task list", Group, Icons.List, "Work of the app that takes long, with how far it is and a button that cancels it. Without a list, each one shows a message.")
+        {
+            Examples =
+            [
+                new("It fails", "The error stays until the person has read it, and they can try again.", static () =>
+                {
+                    var button = new Button("Copy to a full disk");
+                    return new VStack(
+                        button.Click(() => BackgroundTask.Start(button, "Copy 40 takes", static async task =>
+                        {
+                            task.Report(.4, "Take 17.wav");
+                            await Task.Delay(1000, task.CancellationToken);
+                            throw new IOException("The disk is full.");
+                        })),
+                        new TextBlock("It is in the list of this page.") { Kind = TextKind.Caption }) { Spacing = 4 };
+                }),
+            ],
+            Sample = ("TaskListSample.cs", TaskListSample.Create),
+            Doc = "doc/long-work.md",
         },
         new("Scope", Group, Icons.Wave, "A curve that moves evenly with the display while the values come from another thread.")
         {

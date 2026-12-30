@@ -120,6 +120,7 @@ With `RowHeight` all rows have the same height. Then the bar is exact, and a con
 | Ctrl or ⌘ with a click | Selects one more, or one less |
 | Ctrl+A, ⌘A | Selects all, with `SelectionMode.Several` |
 | Enter, double click | Raises `Activated` |
+| Alt with Up or Down | Moves the row, or the selected ones, with [`CanMoveItems`](drag-and-drop.md#the-rows-of-a-list). The pointer does it too |
 | Tab | Goes to the controls in the current row, and then out of the list |
 | The right button | Selects the row when it was not selected, so a `ContextMenu` is about the selection |
 

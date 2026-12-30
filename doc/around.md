@@ -54,7 +54,7 @@ One document is open, and the others are only names. `SelectedTab` is the open o
 - **The content** of a tab is made when it opens for the first time. Then it stays in memory with all that the user has done in it, and nothing in it runs or draws while it is hidden. `KeepsContent = false` makes it again each time. When a tab opens, the keyboard goes to the control that had it last.
 - **Closing:** the cross, the middle button, Delete on the tab and Ctrl+W ask `Closing`, which can say no, also after an `await`. `Closed` comes after it. `Remove(tab)` closes without a question. `CanCloseTabs` and `Tab.CanClose` turn it off.
 - **Something is not saved:** `IsChanged` puts a dot in the place of the cross. The cross is back while the pointer is on the tab.
-- **Another order:** the user drags a tab with the pointer, and Escape brings it back. `CanMoveTabs` turns it off, and `Tabs` has the order.
+- **Another order:** the user drags a tab with the pointer, and Escape brings it back. On a tab, Alt with an arrow moves it. `CanMoveTabs` turns it off, and `Tabs` has the order.
 - **No room:** the open tab stays the longest. A button at the end says how many are hidden, and opens a list of all tabs.
 - **The keys:** Ctrl+Tab and Ctrl+Page Down open the next tab from everywhere in the view, with Shift and Ctrl+Page Up the one before. On the tabs the arrows, Home and End open one, and Enter goes into its content.
 

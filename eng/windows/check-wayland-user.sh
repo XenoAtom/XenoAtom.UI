@@ -15,6 +15,7 @@ cat > "$XDG_RUNTIME_DIR/labwc/rc.xml" << END
 <labwc_config>
   <windowRules>
     <windowRule title="*"><action name="MoveTo" x="$x" y="$y" /></windowRule>
+    <windowRule title="drag-source"><action name="MoveTo" x="$((x + 800))" y="$y" /></windowRule>
   </windowRules>
 </labwc_config>
 END

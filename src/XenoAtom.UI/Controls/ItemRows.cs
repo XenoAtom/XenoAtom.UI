@@ -348,6 +348,9 @@ internal sealed partial class ItemRows : Visual
     private double GetCover(int header)
         => _owner.HeaderLook <= ListHeaderKind.Float && GetPlace(header).Height is var height && Fits(height * 2, Viewer.Bind.Viewport.Peek().Height) ? height : 0;
 
+    /// <summary>Gets how much of the viewport a header that stays at the top covers now.</summary>
+    public double CoveredTop => Count > 0 && _owner.FindGroup(FindIndex(Viewer.Bind.Offset.Peek().Y)) is var (header, _) ? GetCover(header) : 0;
+
     /// <inheritdoc/>
     internal override double GetCovered(Visual child)
     {

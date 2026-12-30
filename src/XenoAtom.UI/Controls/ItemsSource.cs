@@ -74,6 +74,9 @@ internal abstract class ItemsSource<T>
 /// <summary>The items of a list of the app.</summary>
 internal sealed class ListItems<T>(BindableList<T> items) : ItemsSource<T>
 {
+    /// <summary>Gets the list of the app.</summary>
+    public BindableList<T> Items => items;
+
     /// <inheritdoc/>
     public override int Count => items.Count;
 

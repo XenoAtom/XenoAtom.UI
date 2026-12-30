@@ -104,7 +104,30 @@ await Application.Current.Clipboard!.SetTextAsync(address);
 
 It never blocks. On Linux another program gives the text itself, so the answer can take a while. A paste keeps its place meanwhile: what somebody writes after it stays behind it. The paste is dropped when the keyboard leaves the field, after an undo, and when the app sets or clears a password. When the system refuses, because another program holds the clipboard, the task fails with an `InvalidOperationException`, and when the app ends, with an `OperationCanceledException`. A field does nothing then.
 
-On Linux, the text is gone when the app ends, except when the desktop keeps it.
+On Linux, what an app has copied is gone when it ends, except when the desktop keeps it.
+
+### More than a text
+
+`SetAsync` takes one thing in several forms, and who pastes takes the form that it knows:
+
+```csharp
+await clipboard.SetAsync(new ClipboardData
+{
+    Text = "3 takes",                                              // for a field
+    Files = files,                                                 // for the Finder or the Explorer
+    [ClipboardData.Png] = picture.Encode(new PngEncodeOptions()),  // for a program that draws
+    ["application/x-my-takes"] = bytes,                            // for this app
+});
+
+if (await clipboard.GetAsync("application/x-my-takes") is { } takes) { … }
+```
+
+- **A format** has the name of a type of MIME. Give one of your own a name that no other app has, and expect any bytes in it: every program can write them. Windows can add some zeros at the end, so a format says itself how long it is.
+- **A picture** is a PNG on all systems. On Windows, programs that know only the older form get it too, on white where the picture is transparent, and a picture that comes in the older form is read as a PNG.
+- **The data is made before `SetAsync`,** not when somebody pastes. So it stays on Windows and macOS after the app has ended.
+- A platform that knows only texts takes the text, and throws a `NotSupportedException` for data without one.
+
+[Files](files.md#copy-and-paste-files) that were cut have a sign for it.
 
 ## Input methods
 
@@ -138,7 +161,7 @@ app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "と
 app.Send(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = "東" });
 ```
 
-`app.System.Clipboard` is a clipboard for this test alone. `IsBusy` lets the answers wait, and `Fails` lets the system refuse.
+`app.System.Clipboard` is a clipboard for this test alone. `Text` and `Data` are what is in it. `IsBusy` lets the answers wait, and `Fails` lets the system refuse.
 
 `app.TextInput` is what the control with the keyboard has told the system: where the caret is, and what kind of text it wants.
 
