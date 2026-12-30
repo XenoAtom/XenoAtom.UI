@@ -27,7 +27,7 @@ public sealed class DataGridRow : ItemRow
     public DataGridCells ScrolledPart { get; }
 
     /// <summary>Gets whether the cell of the current column shows where the keys go. Then the row does not.</summary>
-    public bool ShowsCurrentCell => IsCurrent && Owner.HasKeyboard && Window is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0;
+    public bool ShowsCurrentCell => Owner.HasKeyboard && IsCurrent && Window is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0;
 
     internal IDataGrid Grid { get; }
 
