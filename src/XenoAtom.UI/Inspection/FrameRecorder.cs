@@ -101,6 +101,11 @@ internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
     /// <summary>Called when the display has shown a frame.</summary>
     public abstract void Shown(long frame, TimeSpan time);
 
+    /// <summary>Gets what can have changed on the screen with the last frame of the app. Any thread can call this.</summary>
+    /// <param name="size">The size of the window in this frame, in pixels.</param>
+    /// <returns>The pixels, or <see langword="null"/> when nobody knows them.</returns>
+    public abstract PixelArea? GetLastChanges(out Size32 size);
+
     /// <summary>Called when nobody listens any more, or before the window goes.</summary>
     public abstract void End();
 }

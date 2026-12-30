@@ -41,8 +41,8 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : IWind
     /// <summary>Gets the windows in the order in which they were created.</summary>
     public IReadOnlyList<PlatformWindow> Windows => _windows;
 
-    /// <summary>Gets how many popups have a window of their own.</summary>
-    public int PopupCount => _popups.Count;
+    /// <summary>Gets the popups that have a window of their own.</summary>
+    public IReadOnlyList<PlatformWindow> Popups => _popups;
 
     /// <summary>Gets whether the next turn has something to do. A frame that comes later is not work for now.</summary>
     public bool HasWork

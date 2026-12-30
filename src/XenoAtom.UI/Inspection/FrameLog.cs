@@ -112,6 +112,16 @@ public sealed partial class FrameLog
     /// <returns>How many there are. The newest one is the last.</returns>
     internal int CopyFrameTimes(Window window, TimeSpan span, Span<TimeSpan> times) => window.Frames is WindowRecorder recorder ? recorder.CopyFrameTimes(span, times) : 0;
 
+    /// <summary>Gets what can have changed on the screen with the last frame of the app in a window of the system.</summary>
+    /// <param name="view">The window.</param>
+    /// <param name="size">The size of the window in this frame, in pixels.</param>
+    /// <returns>The pixels, or <see langword="null"/> when nobody knows them.</returns>
+    internal static PixelArea? GetLastChanges(WindowView view, out Size32 size)
+    {
+        size = default;
+        return view.Recorder?.GetLastChanges(out size);
+    }
+
     /// <summary>Gets the number of frames of a window since the start of the log.</summary>
     internal long GetFrameCount(Window window) => window.Frames is WindowRecorder recorder ? recorder.FrameCount : 0;
 

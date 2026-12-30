@@ -208,7 +208,12 @@ The overlay, tests, agents and the inspector window read the same log, so they n
 - [x] Measure, arrange and record are timed as a whole. The clock is read only when the step changes.
 - [x] A group is timed when it is recorded, and `SlowestGroup` has the name of the slowest one. The time of each visual is only measured on request, because the clock then costs more than the work.
 - [x] The refresh rate also without motion, the step that made a frame late, missed frames of a motion, and an input until its picture. The log asks for one `FrameDue` when somebody listens, and again after another size, because only its answer has the interval.
-- [ ] The part of the GPU in the time of a frame. It needs XenoAtom.Drawing (G9).
+- [x] What each frame drew, and the time of the GPU, with XenoAtom.Drawing 0.4.0: changed and drawn pixels, draw calls, layers, new glyphs and shapes, the memory of the three caches. Decisions:
+  - A window has one `Render` for each picture today. One that is made again because its picture was not shown is a drawing of its own, and all of them are added up.
+  - Each window of the system has a meter (`IPlatformWindow.Meter`). It is on only while somebody listens. Software drawing and tests have one too, without a time of the GPU.
+  - The time of the GPU comes some frames later. It is fetched at the next frame, or at the `FrameDue` that the log asks for, at most ten times. There is no timer.
+  - Where the GPU cannot be measured, the time is `null` and the line is left out.
+- [x] The frames of a popup with a window of its own are in the log of its owner.
 - [x] "Is it quiet?" and "What is there?" of the table: `GetWakes` with the reasons, and `CountTree`. A turn of the overlay is no wake.
 - [x] An app that its users run can read `Frames` too. It then contains the log, but nothing else of the inspector. The docs show how to give the numbers to a `Meter` of .NET.
 
@@ -231,7 +236,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] F12 again adds the control under the pointer: its type, id and number, its bounds, margin and padding. The third time closes both.
 - [x] What the control under the pointer reads: the values of the app, and not its own dozen properties. A secret has no value there.
 - [x] From an input to its picture, what there is, and code that wakes an app at rest.
-- [ ] The lines that wait for G9: the share of the pixels, GPU memory and caches. They are left out until they are measured.
+- [x] The lines `GPU`, `Pixels` and `Caches`. A line without a measured number is left out.
 - [x] The own cost of the overlay, shown apart: time and memory of its last picture on the UI thread.
 - [x] A frame without a scene, such as one of the motion of plan 5, wakes the overlay. It says "at rest" only when neither the app nor the window has done something.
 - [x] A review of the overlay by two models, on 2026-12-30: 22 and 17 findings, many of them the same. Not taken, with the reason:
@@ -241,11 +246,11 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] `OverlayContent.Redraws` outlines each group that was recorded, with a count, so needless work is seen without reading a number. Shift with the key of the overlay switches it. Decisions:
   - It is a part of the overlay and no property `ShowRedraws`, so it follows the same rules: four times a second, not counted, nothing at rest.
   - It counts from the last rest of the app, and stays at rest. A color that goes after a moment would be over before somebody has looked.
-- [ ] It colors the pixels that the last frame drew. Needs G9.
+- [x] It colors the pixels that the last frame of the app has changed, with the redraws. Not all that was drawn: a window has several images, an older one gets the changes of the frames between again, and these can be the pixels of the overlay itself.
 - [x] F12 twice, Shift+F12 and a click in `samples/Counter` with Vulkan on macOS, driven through the MCP tool: no key reaches the app, the numbers do not count the overlay, and the app comes to rest.
 - [x] The visual under the pointer and the redraws in a real window: seen on 2026-12-30 on Linux with Lavapipe at scale 1 and 2, in Xvfb with `eng/windows/check-x11.sh`. The text is sharp and in its place, the marks are around the right visuals, and F12 takes all away. In these pictures the mark did not go to another visual, because the window stood still in `Present` for seconds (task `6tkj`).
 - [ ] A person looks at the same on macOS, and with a GPU. The user has seen the first part there. macOS gives no picture of a window while the screen is locked.
-- [ ] In a popup with a window of its own (plan 3) there are no marks and no outlines, because the overlay is in the window of its owner. Its frames are not in the log either.
+- [x] Marks and outlines are also in a popup with a window of its own. The panel stays in the window of the owner.
 
 ## 6. Hot reload
 
@@ -255,7 +260,7 @@ It follows `inspector`, `meter` and `scope` in Timbre. The framework draws it wi
 - [x] The focus finds its visual by `Id`, else by its type and its place among the visuals of this type. The overlay and the frame log go on.
 - [x] Tried on 2026-12-30 with `dotnet watch` and a copy of `samples/Counter` in a window with Vulkan on macOS, driven through the MCP tool: another text, another title, a new visual, code that throws, a compile error, a click and F12 after it. Found on the way: MinVer gave a debug build another version than the design-time build, so Roslyn refused each change in this repository. A debug build has no MinVer now. Tried again the same day with the fixes of the review and a list that was scrolled: the focus and the scroll offset stay, and new code that throws leaves the old window. Tried again after the fixes of both reviews: focus and scroll offset stay, a `ScrollViewer` with another `Id` begins at 0, and code that throws at once or while it is laid out leaves the old window as it was, also when the new one wanted to be hidden.
 - [x] The offset of a `ScrollViewer`. A control says with `Visual.OnReloaded` what it takes over.
-- [ ] The other properties that input changes: plans 7 (text, except a secret) and 10. Skip those that follow a source.
+- [x] The other properties that input changes: text (except a secret), choices, switches, sliders, splitters. `ControlContract` works with each control and compares it before and after a reload, so a new control cannot forget it. Not kept, on purpose: the selection in a text that can only be read. It also goes when the keyboard leaves the text.
 - [x] A popup closes with the old visuals, also one with a window of its own.
 - [ ] Not tried: Visual Studio, Rider, Windows and Linux.
 

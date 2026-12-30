@@ -161,7 +161,21 @@ internal sealed partial class Layer
         }
 
         window.Motions.EndScene(scene);
+        HasMarks = window.Overlay?.AddTo(scene, this) == true;
+        scene.OverlayVersion = HasMarks ? window.Overlay!.Version : 0;
         _hasScene = true;
+    }
+
+    /// <summary>Gets whether the window of the content shows something of the <see cref="Window.Overlay"/>.</summary>
+    internal bool HasMarks { get; private set; }
+
+    /// <summary>Makes the scene again when the overlay has marks in it, or had some. For the app it is the same scene.</summary>
+    internal void MakeMarks(long number)
+    {
+        if (HasMarks || Window!.Overlay?.HasMarksIn(this) == true)
+        {
+            MakeScene(number);
+        }
     }
 
     /// <summary>Gives the scene to the window thread.</summary>

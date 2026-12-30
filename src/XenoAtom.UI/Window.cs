@@ -377,16 +377,23 @@ public sealed partial class Window : Visual
         {
             WatchScene(view);
         }
-
-        view.Publish();
-        _hasPublished = true;
-        if (isNew)
+        else
         {
             foreach (var layer in _layers)
             {
-                layer.PublishScene();
+                layer.MakeMarks(SceneNumber);
             }
+        }
 
+        view.Publish();
+        _hasPublished = true;
+        foreach (var layer in _layers)
+        {
+            layer.PublishScene();
+        }
+
+        if (isNew)
+        {
             Application!.Changes?.Published(this, SceneNumber);
             Overlay?.OnSceneMade();
         }

@@ -419,6 +419,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         return recorder;
     }
 
+    /// <summary>Gets what writes the frames into the log, or <see langword="null"/>. The window thread changes it.</summary>
+    public ViewFrameRecorder? Recorder => _recorder;
+
     /// <summary>Called on the UI thread when nobody listens any more.</summary>
     public void EndRecording() => windows.Post(() =>
     {

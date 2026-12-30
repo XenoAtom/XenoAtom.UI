@@ -7,6 +7,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Text;
 
@@ -89,6 +90,9 @@ internal sealed class SourceReader(SecretValues secrets)
     {
         ReactiveValue value => !StyleScope.IsStyle(value),
         Visual => read.Accessor.Name != nameof(TextBlock.Layout) && !IsOfLayout(read.Accessor.Name),
+
+        // A visual keeps some of its own properties there.
+        VisualInput or VisualEffects => false,
         _ => true,
     };
 

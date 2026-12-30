@@ -150,6 +150,10 @@ partial class FrameLog
 
         private sealed class ViewRecorder(WindowRecorder owner, long number) : ViewFrameRecorder(owner)
         {
+            private readonly Lock _changesLock = new();
+            private PixelArea? _lastChanges;
+            private Size32 _lastSize;
+
             // The GPU is done after two or three frames. When it says nothing for longer, there is no time to wait for.
             private const int MaxTries = 10;
 
@@ -248,6 +252,15 @@ partial class FrameLog
                 (_meter, _window) = (null, null);
             }
 
+            public override PixelArea? GetLastChanges(out Size32 size)
+            {
+                lock (_changesLock)
+                {
+                    size = _lastSize;
+                    return _lastChanges;
+                }
+            }
+
             private long GetKey(long frame) => (number << FrameEntry.ViewShift) | frame;
 
             private void ReadGpuTimes()
@@ -288,6 +301,14 @@ partial class FrameLog
                     NewGlyphs = frame.NewGlyphs,
                     NewShapes = frame.NewShapes,
                 };
+                if (_overlay == OverlayPart.None)
+                {
+                    lock (_changesLock)
+                    {
+                        (_lastChanges, _lastSize) = (meter.LastChanges, frame.TargetSize);
+                    }
+                }
+
                 owner.AddDrawing(drawing, new RendererMemory(frame.ImageCache, frame.ShapeCache, frame.LayerCache));
                 return drawing;
             }

@@ -54,13 +54,14 @@ public sealed class OverlayContentTests
     {
         var count = new State<int>(3) { Name = "count" };
         var text = new TextBlock(() => $"Clicked {count.Value} times");
-        using var app = Create(text);
+        using var app = Create(new VStack(text, new Button("Click")) { Spacing = 0 });
         app.Inspector.ShowOverlay(app.Window, OverlayContent.Visual);
         app.MovePointer(new PointF64(5, 5));
         app.Advance(s_second);
         var lines = Overlay(app).Lines.ToArray();
         Assert.IsTrue(lines.Any(static line => line.StartsWith("Reads ", StringComparison.Ordinal) && line.Contains("\"count\" = 3", StringComparison.Ordinal)), string.Join('\n', lines));
         Assert.IsNull(Line(app, "App"), "Only the visual was asked for.");
+        Assert.IsFalse(lines.Any(static line => line.Contains("VisualInput", StringComparison.Ordinal)), string.Join('\n', lines));
     }
 
     [TestMethod]

@@ -16,21 +16,26 @@ AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 | :--- | :--- |
 | `Frame` | The time of a frame on the window thread as p50, p95 and p99 of the last 2 seconds, with a bar for each of the last frames |
 | `Late` | Frames that took longer than the display waits, the step that took the time, and pictures that a motion has missed. It is only there when the interval is known, and then the bars have a line for it |
+| `GPU` | How long the GPU took for a frame, as p50, p95 and p99. It works while the window thread goes on, so this is not in `Frame` |
+| `Pixels` | How much of the window the last frame that has drawn something has changed, how much was drawn for it when this is more, and the draw calls, layers, new glyphs and new shapes. Without a GPU, each shape, image and glyph is a draw call |
 | `Input` | From the last input that changed something to its picture, step by step |
 | `Update` | The time of an update on the UI thread |
 | `Last` | What the last update did: rounds of layout, visuals measured, groups recorded |
 | `Memory` | Managed memory for each update and for each frame, and garbage collections with their pauses |
+| `Caches` | The memory that the renderer keeps for shapes and glyphs, images and layers, for all windows together |
 | `Tree` | Visuals, groups and runs of the app, counted when it comes to rest |
 | `Panel` | What the last picture of the overlay itself has cost on the UI thread. It is in no other line. To draw the panel is a part of the frames of the app while both change |
 | `App` | Whether the app is at rest, and how many frames it has drawn. "At rest, but woken 3 × by code" is an app that does something again and again without a change on the screen |
 
 The second press of the key also shows the innermost visual under the pointer, with a frame around it, its margin in one color and its padding in another. More lines tell its type, `Id` and number, its size and place, its margin and padding, and the values of the app that it reads. The third press hides both. In code it is `ShowOverlay(window, OverlayContent.Statistics | OverlayContent.Visual)`.
 
-Shift with the key shows the **redraws**, and hides them again: a frame around each group that was recorded since the app was last at rest, with how many times. The frame has a strong color when the group was recorded since the last picture. At rest it stays, so that you can look at it. In code it is `OverlayContent.Redraws`.
+Shift with the key shows the **redraws**, and hides them again: a frame around each group that was recorded since the app was last at rest, with how many times. The frame has a strong color when the group was recorded since the last picture. At rest it stays, so that you can look at it. The pixels that the last frame of the app has changed have a color. In code it is `OverlayContent.Redraws`.
 
 - **It is no part of the app:** it takes no pointer and no focus, and is in no tree and in no picture of `Render`.
 - **It does not count itself.** A frame in which only the overlay is new is not in the statistics.
 - **It leaves the app alone:** it changes at most four times a second, once more when the app comes to rest, and then nothing runs. The next frame wakes it, also one that something draws which moves without the app, and so does code of the app that runs without a frame. When a visual fails while the overlay asks it, the panel says so and the app goes on.
+- **In a popup with a window of its own** are the marks of what is in it. The panel stays in the window of the app.
+- **What nobody can measure is left out:** `GPU` without a GPU that tells its time, and `Pixels` with a window system that has no `Meter`.
 - **In a small window** it shows less, the most useful lines first.
 
 ## Why did this happen?
