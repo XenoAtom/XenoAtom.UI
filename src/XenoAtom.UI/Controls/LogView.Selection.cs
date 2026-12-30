@@ -409,7 +409,8 @@ public sealed partial class LogView
             (index, active) = (count, active with { Column = LogPlace.Head });
         }
 
-        var page = Math.Max(1, (int)(ScrollPart.Bind.Viewport.Peek().Height / Rows.GetPlace(Math.Min(index, count - 1)).Height) - 1);
+        var height = Rows.GetPlace(Math.Min(index, count - 1)).Height;
+        var page = height > 0 ? Math.Max(1, (int)(ScrollPart.Bind.Viewport.Peek().Height / height) - 1) : 1;
         var place = key switch
         {
             Key.Up => Move(-1),
@@ -431,7 +432,14 @@ public sealed partial class LogView
             var next = index + by;
             return next < 0 ? new LogPlace(GetKey(0), LogPlace.Head)
                 : next >= count ? GetEnd(count - 1)
-                : new LogPlace(GetKey(next), Math.Min(active.Column, GetLength(GetItem(next))));
+                : new LogPlace(GetKey(next), FindColumn(GetItem(next), active.Column));
+        }
+
+        // The column can lie within a character of the other line.
+        int FindColumn(LogLine line, int column)
+        {
+            column = Math.Min(column, GetLength(line));
+            return column > 0 && column < line.Text.Length && char.IsSurrogatePair(line.Text[column - 1], line.Text[column]) ? column - 1 : column;
         }
 
         LogPlace Step(bool isBack)
@@ -467,7 +475,13 @@ public sealed partial class LogView
         var (offset, viewport) = (ScrollPart.Offset.Y, ScrollPart.Viewport.Height);
         var from = !selected.IsEmpty ? (way > 0 ? selected.End : selected.Start)
             : new LogPlace(GetKey(Math.Max(0, Rows.FindIndex(way > 0 ? offset : offset + viewport - 1))), way > 0 ? 0 : int.MaxValue);
-        var first = Math.Min(FindIndex(from.Number), count - 1);
+        var first = FindIndex(from.Number);
+        if (first == count || (way < 0 && GetKey(first) != from.Number))
+        {
+            // The line has gone or is hidden, and this is the one after it.
+            first = way < 0 ? (first + count - 1) % count : 0;
+        }
+
         for (var step = 0; step <= count; step++)
         {
             var index = (int)((first + ((long)way * step) + count) % count);

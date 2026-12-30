@@ -213,13 +213,14 @@ public sealed partial class LogView : ItemsView<LogLine, long>
         }
         else if (count > 0)
         {
-            var bottom = offset + viewport;
+            // When the oldest lines have gone, the offset goes with the others as soon as the rows have their places.
+            var bottom = offset + Rows.ComingShift + viewport;
             var last = Rows.FindIndex(bottom);
             var (top, height) = Rows.GetPlace(Math.Max(0, last));
 
             // A line is seen when its lower edge is.
             last -= top + height > bottom + 1 ? 1 : 0;
-            _seen = last >= 0 ? Math.Max(_seen, GetKey(last)) : _seen;
+            _seen = last >= 0 && Rows.HasHeights ? Math.Max(_seen, GetKey(last)) : _seen;
             NewLineCount = count - FindIndex(_seen + 1);
         }
         else

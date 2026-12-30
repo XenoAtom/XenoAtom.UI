@@ -35,6 +35,9 @@ public abstract partial class ItemsView : Control, IItemList
     // The row on which a press has begun with a finger. It is selected when the finger goes up, because it can scroll too. Until then no other item gets the row.
     private ItemRow? _touched;
 
+    /// <summary>Gets or sets a row that changes move with its item, also when the item has another key after them. It is -1 when the item has gone.</summary>
+    private protected int FollowedRow { get; set; } = -1;
+
     private protected ItemsView()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -260,6 +263,7 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         _rangeStart = ItemRows.MoveIndex(_rangeStart, change);
+        FollowedRow = ItemRows.MoveIndex(FollowedRow, change);
         var current = Bind.CurrentIndex.Peek();
         if (current >= 0)
         {

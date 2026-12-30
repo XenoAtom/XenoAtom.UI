@@ -348,6 +348,30 @@ internal sealed partial class ItemRows : Visual
         return (top, length, Math.Clamp(Viewer.Bind.Offset.Peek().Y - top, 0, length));
     }
 
+    /// <summary>Gets whether somebody knows how high the rows are, about.</summary>
+    internal bool HasHeights => _heights.Items.HasEstimate;
+
+    /// <summary>Gets how much further the offset goes when the rows have their places, because the items above have changed.</summary>
+    internal double ComingShift => _anchor is var (index, top) ? GetPlace(Math.Min(index, Count)).Top - top : 0;
+
+    /// <summary>The headers of the groups look different from now on. Each one is made again.</summary>
+    internal void ForgetHeaders()
+    {
+        for (var i = _rows.Count - 1; i >= 0; i--)
+        {
+            if (_rows[i].IsHeader)
+            {
+                Release(i);
+                _isOrderOld = true;
+            }
+        }
+
+        while ((TakeFrom(_free, RowKind.Header) ?? TakeFrom(_spare, RowKind.Header)) is { } header)
+        {
+            RemoveChild(header);
+        }
+    }
+
     /// <summary>Brings the headers to where they stay for the new offset. The window thread does the same while the content is on its way.</summary>
     private void PlaceHeaders()
     {
@@ -455,8 +479,10 @@ internal sealed partial class ItemRows : Visual
         using (Run.Untracked())
         {
             _made = KeepNumber(FindRange(seen, target, viewport));
-            _header = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (header, _) ? header : -1;
-            Viewer.CoveredTop = _header >= 0 ? GetPlace(_header).Height : 0;
+            Viewer.CoveredTop = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (covering, _) ? GetPlace(covering).Height : 0;
+
+            // The user can be back at the first of the rows before the app hears of it.
+            _header = Count > 0 && _owner.FindGroup(_made.First) is var (header, _) ? header : -1;
             SetRows(window, _made.First, _made.Last);
             PlaceHeaders();
         }

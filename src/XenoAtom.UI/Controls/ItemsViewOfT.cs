@@ -37,7 +37,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private int _currentRow = -1;
 
     // A row that was selected before its item was there, or -1, and what gets the keys of a range.
-    private int _selectsLater = -1;
+    private (int Index, ItemSelection<TKey> Selection, int Version)? _selectsLater;
+    private Func<State<ListGroup>, Visual>? _groupHeader;
     private CancellationTokenSource? _rangeWork;
 
     // The keys that are looked for after a change, and where they are. It is used again and again.
@@ -215,6 +216,17 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         FindAgain(first, end, isReset: !isKnown, old, range, top);
     }
 
+    /// <inheritdoc/>
+    internal override void UpdateItems()
+    {
+        SyncItems();
+        if (GroupHeader is var create && create != _groupHeader)
+        {
+            _groupHeader = create;
+            Rows.ForgetHeaders();
+        }
+    }
+
     /// <summary>Lets the list show the items of the query.</summary>
     /// <returns>Whether it takes them from the same place as before.</returns>
     private bool UseView()
@@ -270,12 +282,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         {
             // What was meant is not at this place any more.
             EndLater();
+            FollowedRow = -1;
         }
 
         var hasLostCurrent = _isCurrentMissing || (old >= 0 && _isCurrentKnown && (isReset || !CanHave(Bind.CurrentIndex.Peek(), _currentKey)));
         var hasLostRange = range >= 0 && _isRangeKnown && (isReset || !CanHave(RangeStart, _rangeKey));
         var comparer = Bind.Selection.Peek().Comparer;
         var wanted = _wanted is { } last && ReferenceEquals(last.Comparer, comparer) ? last : _wanted = new Dictionary<TKey, int>(comparer);
+        ItemRow? followed = null;
         try
         {
             if (hasLostCurrent)
@@ -313,6 +327,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 }
                 else
                 {
+                    followed = !isReset && index >= 0 && index == FollowedRow && GetKind(index) == RowKind.Item ? row : followed;
                     row.Index = -1;
                     wanted[slot.Key] = -1;
                 }
@@ -348,6 +363,13 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                     row.Index = index;
                     slot.Item.Value = _items[index];
                 }
+            }
+
+            if (followed is { Slot: Slot edited } && followed.Bind.Index.Peek() < 0 && Rows.Find(FollowedRow) is null)
+            {
+                // Somebody has given the item another key.
+                (edited.Key, edited.Item.Value) = (GetKey(FollowedRow), _items[FollowedRow]);
+                followed.Index = FollowedRow;
             }
 
             // It can be among those that are not here. Until it comes there is no current one.
@@ -496,7 +518,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         }
         else
         {
-            _selectsLater = index;
+            _selectsLater = (index, Bind.Selection.Peek(), Bind.Selection.Peek().Version);
         }
     }
 
@@ -521,18 +543,19 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     {
         EndLater();
         (from, to) = (Math.Min(from, to), Math.Max(from, to));
-        SelectKeys(GetKeys(from, to), keepsOthers);
+        var selection = Bind.Selection.Peek();
+        var version = SelectKeys(GetKeys(from, to), keepsOthers);
         for (var i = from; _source.IsPaged && i <= to; i++)
         {
             if (!_items.IsLoaded(i))
             {
-                SelectLater(from, to, keepsOthers);
+                SelectLater(from, to, keepsOthers, selection, version);
                 return;
             }
         }
     }
 
-    private void SelectKeys(IEnumerable<TKey> keys, bool keepsOthers) => Select((Keys: keys, Keeps: keepsOthers), static (selection, range) =>
+    private int SelectKeys(IEnumerable<TKey> keys, bool keepsOthers) => Select((Keys: keys, Keeps: keepsOthers), static (selection, range) =>
     {
         if (range.Keeps)
         {
@@ -553,12 +576,16 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <summary>Selects a range of which some items are not here. Their keys are asked for with one request.</summary>
     /// <remarks>Like a handler of an event: nobody waits for the end.</remarks>
-    private async void SelectLater(int from, int to, bool keepsOthers)
+    private async void SelectLater(int from, int to, bool keepsOthers, ItemSelection<TKey> selection, int version)
     {
+        if (!IsStill(selection, version))
+        {
+            // Who has heard of the items that are here has selected something else.
+            return;
+        }
+
         using var work = new CancellationTokenSource();
         _rangeWork = work;
-        var selection = Bind.Selection.Peek();
-        var version = selection.Version;
         var items = await _source.LoadRangeAsync(from, to - from + 1, work.Token);
         if (!ReferenceEquals(_rangeWork, work))
         {
@@ -567,16 +594,26 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
         // The app or somebody else can have selected something meanwhile.
         _rangeWork = null;
-        if (items is not null && ReferenceEquals(selection, Bind.Selection.Peek()) && selection.Version == version)
+        if (items is not null && IsStill(selection, version))
         {
             SelectKeys(items.Select(GetKey), keepsOthers);
         }
     }
 
+    /// <summary>Gets whether nobody has changed the selection since it had a version.</summary>
+    private bool IsStill(ItemSelection<TKey> selection, int version) => ReferenceEquals(selection, Bind.Selection.Peek()) && selection.Version == version;
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        base.OnDetached();
+        EndLater();
+    }
+
     /// <summary>Forgets what waits for items to select them, because somebody has selected something else.</summary>
     private void EndLater()
     {
-        _selectsLater = -1;
+        _selectsLater = null;
         _rangeWork?.Cancel();
         _rangeWork = null;
     }
@@ -585,11 +622,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private void OnSourceChanged()
     {
         Sync();
-        if (_selectsLater >= 0 && (_selectsLater != Bind.CurrentIndex.Peek() || _items.IsLoaded(_selectsLater)))
+        if (_selectsLater is var (index, selection, version) && (index != Bind.CurrentIndex.Peek() || _items.IsLoaded(index)))
         {
-            var index = _selectsLater;
-            _selectsLater = -1;
-            if (index == Bind.CurrentIndex.Peek())
+            _selectsLater = null;
+            if (index == Bind.CurrentIndex.Peek() && IsStill(selection, version))
             {
                 SelectOnly(index);
             }
@@ -597,16 +633,20 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     }
 
     /// <summary>Lets a person or a program change the selection.</summary>
-    private void Select<TState>(TState state, Action<ItemSelection<TKey>, TState> change)
+    /// <returns>The version of the selection after this change. The app hears of it before this returns, and can change it again.</returns>
+    private int Select<TState>(TState state, Action<ItemSelection<TKey>, TState> change)
     {
         var selection = Bind.Selection.Peek();
         var version = selection.Version;
         change(selection, state);
-        if (selection.Version != version)
+        var next = selection.Version;
+        if (next != version)
         {
             _isUsed = true;
             Raise(SelectionChangedEvent);
         }
+
+        return next;
     }
 
     /// <inheritdoc/>
