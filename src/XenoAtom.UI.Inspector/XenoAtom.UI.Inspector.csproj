@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>xenoatom-ui-inspector</ToolCommandName>
+    <Description>A window that shows an application of XenoAtom.UI while it runs: its tree, its properties, its frames and what has caused them. XenoAtom.UI.Mcp.Tool starts it with "inspect".</Description>
+    <PackageTags>ui;gui;desktop;inspection;profiler</PackageTags>
+    <!-- Nobody calls it from code. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+    <Using Include="XenoAtom.UI.Mcp.Recordings" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Inspector.Tests" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="..\Tool.targets" />
+</Project>

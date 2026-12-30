@@ -144,7 +144,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
 
     /// <summary>Copies one of them.</summary>
     /// <returns>Where it is, or <see langword="null"/> when the user leaves it out.</returns>
-    private string? Add(string from, FileStamp stamp, string folder, string name)
+    private string? Add(string from, EntryStamp stamp, string folder, string name)
     {
         var (wanted, detail, isFirst) = (name, Path.GetFileName(from), _parts.Count == 0);
         advance(0, detail);
@@ -193,7 +193,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
         }
     }
 
-    private void Make(string from, FileStamp stamp, string to, string detail)
+    private void Make(string from, EntryStamp stamp, string to, string detail)
     {
         try
         {
@@ -295,7 +295,7 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
     /// <param name="kind">What it is.</param>
     /// <param name="top">The path of the first one.</param>
     /// <returns>Whether it is not there any more.</returns>
-    private bool TryDelete(string path, FileStamp? stamp, FileKind kind, string top)
+    private bool TryDelete(string path, EntryStamp? stamp, FileKind kind, string top)
     {
         try
         {
@@ -320,5 +320,5 @@ internal sealed class FileCopy(WorkRun run, bool isMove, Action<long, string> ad
     }
 
     /// <summary>One file, link or folder. The copy is <see langword="null"/> until somebody has looked at it.</summary>
-    private readonly record struct Part(string From, string To, FileStamp Source, FileStamp? Copy);
+    private readonly record struct Part(string From, string To, EntryStamp Source, EntryStamp? Copy);
 }

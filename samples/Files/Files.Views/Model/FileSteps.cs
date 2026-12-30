@@ -29,7 +29,7 @@ internal static class FileSteps
     }
 
     /// <summary>Renames something also when the disk sees no difference between the two names, such as <c>a</c> and <c>A</c>.</summary>
-    public static void Move(WorkRun run, string from, string to, FileStamp stamp)
+    public static void Move(WorkRun run, string from, string to, EntryStamp stamp)
     {
         var folder = Path.GetDirectoryName(to);
         if (run.Source.Look(to) is { } there && there.Number.IsSameFile(stamp.Number) && Path.GetDirectoryName(from) == folder)

@@ -107,7 +107,7 @@ public sealed class ComputerFiles : IFileSource
     }
 
     /// <inheritdoc/>
-    public FileStamp? Look(string path) => NativeFiles.Look(path);
+    public EntryStamp? Look(string path) => NativeFiles.Look(path);
 
     /// <inheritdoc/>
     public Stream OpenRead(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

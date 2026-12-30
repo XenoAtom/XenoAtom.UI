@@ -8,7 +8,7 @@ namespace Files.Model;
 internal abstract record UndoStep
 {
     /// <summary>Something has another name, or is in another folder of the same disk.</summary>
-    public sealed record Renamed(string From, string To, FileStamp Stamp) : UndoStep;
+    public sealed record Renamed(string From, string To, EntryStamp Stamp) : UndoStep;
 
     /// <summary>Something is new: a copy, or a folder.</summary>
     public sealed record Created(FileTree Tree) : UndoStep;
@@ -17,7 +17,7 @@ internal abstract record UndoStep
     public sealed record MovedAcross(string From, FileTree Tree) : UndoStep;
 
     /// <summary>Something is in the trash.</summary>
-    public sealed record Trashed(string Path, FileStamp Stamp, TrashedFile File) : UndoStep;
+    public sealed record Trashed(string Path, EntryStamp Stamp, TrashedFile File) : UndoStep;
 
     /// <summary>An empty folder has gone, after all in it has moved.</summary>
     public sealed record RemovedFolder(string Path) : UndoStep;
@@ -29,7 +29,7 @@ internal abstract record UndoStep
 /// <summary>Something that a work has made, with all that was in it at the end.</summary>
 /// <param name="Path">Where it is.</param>
 /// <param name="Parts">What it consists of, by the path from there on. The first one is itself, with an empty path.</param>
-internal sealed record FileTree(string Path, IReadOnlyList<(string Path, FileStamp Stamp)> Parts)
+internal sealed record FileTree(string Path, IReadOnlyList<(string Path, EntryStamp Stamp)> Parts)
 {
     /// <summary>Gets whether all of it is still there, unchanged, and nothing else.</summary>
     public bool IsSame(IFileSource source, CancellationToken cancellationToken)

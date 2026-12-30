@@ -10,6 +10,7 @@
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
     <InternalsVisibleTo Include="SystemApp.Tests" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Inspector.Tests" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />
   </ItemGroup>
 </Project>

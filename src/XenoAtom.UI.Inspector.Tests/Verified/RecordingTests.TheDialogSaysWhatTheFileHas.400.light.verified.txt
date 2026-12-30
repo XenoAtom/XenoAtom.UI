@@ -1,0 +1,61 @@
+﻿Window "Inspector"
+  TitleBar
+    Text ""
+    Button "App and recordings"
+      Status
+    RadioGroup "Places"
+      RadioButton "Tree", 1 of 2 (Selected)
+      RadioButton "Time line", 2 of 2
+    Button "Run a command"
+    ToggleButton "Record frames and changes" = off
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  Group
+    Status "Connected"
+      Status
+    Status "Process 4711"
+    Status "Window 420 × 300"
+  RadioGroup "Tree of"
+    RadioButton "Visuals", 1 of 2 (Selected)
+    RadioButton "Semantics", 2 of 2
+  ToggleButton "Pick with the pointer in the app" = off
+  Button "Details" (Disabled)
+  SearchBox "Find a node" = "" help "Find"
+  Tree "Tree", 8 items
+    ScrollArea
+      TreeItem "Window Shop", 1 of 1, level 1 (Expanded)
+      TreeItem "VStack", 1 of 1, level 2 (Expanded)
+      TreeItem "TextBlock Your basket", 1 of 6, level 3
+      TreeItem "TextBlock #total 12 pieces", 2 of 6, level 3
+      TreeItem "TextBlock #price 39 €", 3 of 6, level 3
+      TreeItem "PasswordBox #code Code", 4 of 6, level 3
+      TreeItem "Button #save", 5 of 6, level 3 (Collapsed)
+      TreeItem "Button #empty", 6 of 6, level 3 (Collapsed)
+  Dialog "Save a recording" (Modal)
+    ScrollArea
+      Text "Save a recording"
+      Text "The file has the name of the app, the times of 3 frames, 17 changes, and the type and the place of 10 visuals. It has no secret, no picture and no text of the tree."
+      Text "It can also have these texts. Look whether somebody else may read them:"
+      CheckBox "Ids of visuals and names of values (5)" = on
+      List "Ids of visuals and names of values", 5 items
+        ScrollArea
+          ListItem "code", 1 of 5
+          ListItem "empty", 2 of 5
+          ListItem "price", 3 of 5
+          ListItem "save", 4 of 5
+          ListItem "total", 5 of 5
+          ScrollBar = 0 in 0..36
+      CheckBox "Values and pressed keys (6)" = on (Focused)
+      List "Values and pressed keys", 6 items
+        ScrollArea
+          ListItem "Button #save [8].IsHovered: False → True", 1 of 6
+          ListItem "Button #save [8].IsFocused: False → True", 2 of 6
+          ListItem "Button #save [8].IsPressed: False → True", 3 of 6
+          ListItem "Button #save [8].IsPressed: True → False", 4 of 6
+          ListItem "State<Int32>.Value: 12 → 13", 5 of 6
+          ListItem "TextBlock #price [5].Layout: \"36 €\" → \"39 €\", by the arrange of [5]", 6 of 6
+          ScrollBar = 0 in 0..78
+      CheckBox "Exceptions and warnings (0)" = off (Disabled)
+    Button "Save"
+    Button "Cancel"

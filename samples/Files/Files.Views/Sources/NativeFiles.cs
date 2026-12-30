@@ -23,7 +23,7 @@ internal static unsafe partial class NativeFiles
     private const int NoFolderInPath = 20;
 
     /// <summary>Looks at a path, and not through a link at its end.</summary>
-    public static FileStamp? Look(string path)
+    public static EntryStamp? Look(string path)
         => OperatingSystem.IsWindows() ? LookOnWindows(path) : OperatingSystem.IsMacOS() ? LookOnMac(path) : OperatingSystem.IsLinux() ? LookOnLinux(path) : throw new PlatformNotSupportedException();
 
     /// <summary>Makes the exception for an error of the system.</summary>
@@ -35,7 +35,7 @@ internal static unsafe partial class NativeFiles
         return !OperatingSystem.IsWindows() && error is NotAllowed or NoAccess ? new UnauthorizedAccessException(text) : new IOException(text);
     }
 
-    private static FileStamp? CheckMissing(string path) => Marshal.GetLastPInvokeError() is NoSuchFile or NoFolderInPath ? null : throw CreateError(Marshal.GetLastPInvokeError(), path);
+    private static EntryStamp? CheckMissing(string path) => Marshal.GetLastPInvokeError() is NoSuchFile or NoFolderInPath ? null : throw CreateError(Marshal.GetLastPInvokeError(), path);
 
     private static FileKind GetKind(int mode) => (mode & KindMask) switch { IsFolder => FileKind.Folder, IsFile => FileKind.File, IsLink => FileKind.Link, _ => FileKind.Other };
 
@@ -44,7 +44,7 @@ internal static unsafe partial class NativeFiles
     private static DateTime GetDate(long seconds, long nanoseconds) => DateTime.UnixEpoch.AddTicks((seconds * TimeSpan.TicksPerSecond) + (nanoseconds / 100));
 
     [SupportedOSPlatform("macos")]
-    private static FileStamp? LookOnMac(string path)
+    private static EntryStamp? LookOnMac(string path)
     {
         const uint HiddenFlag = 0x8000;
         const uint DatalessFlag = 0x40000000;
@@ -59,11 +59,11 @@ internal static unsafe partial class NativeFiles
 
         var marks = GetMarks(path, stat.Mode) | ((stat.Flags & HiddenFlag) != 0 ? FileMarks.Hidden : 0) | ((stat.Flags & DatalessFlag) != 0 ? FileMarks.Remote : 0);
         var kind = GetKind(stat.Mode);
-        return new FileStamp(new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks);
+        return new EntryStamp(new FileNumber((uint)stat.Device, stat.Number >= FirstMadeUp ? 0 : stat.Number), kind, kind == FileKind.Folder ? 0 : stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), marks);
     }
 
     [SupportedOSPlatform("linux")]
-    private static FileStamp? LookOnLinux(string path)
+    private static EntryStamp? LookOnLinux(string path)
     {
         const int ThisFolder = -100;
         const int DoesNotFollow = 0x100;
@@ -75,11 +75,11 @@ internal static unsafe partial class NativeFiles
         }
 
         var kind = GetKind(stat.Mode);
-        return new FileStamp(new FileNumber(((ulong)stat.DeviceMajor << 32) | stat.DeviceMinor, stat.Number), kind, kind == FileKind.Folder ? 0 : (long)stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), GetMarks(path, stat.Mode));
+        return new EntryStamp(new FileNumber(((ulong)stat.DeviceMajor << 32) | stat.DeviceMinor, stat.Number), kind, kind == FileKind.Folder ? 0 : (long)stat.Size, GetDate(stat.ModifiedSeconds, stat.ModifiedNanoseconds), GetMarks(path, stat.Mode));
     }
 
     [SupportedOSPlatform("windows")]
-    private static FileStamp? LookOnWindows(string path)
+    private static EntryStamp? LookOnWindows(string path)
     {
         const uint ReadsMarks = 0x80;
         const uint OpensLinkItself = 0x00200000;
@@ -101,7 +101,7 @@ internal static unsafe partial class NativeFiles
 
         var attributes = File.GetAttributes(handle);
         var kind = ComputerFiles.GetKind(attributes, (attributes & FileAttributes.Directory) != 0);
-        return new FileStamp(new FileNumber(id.Disk, id.File), kind is FileKind.FolderLink ? FileKind.Link : kind, kind == FileKind.File ? RandomAccess.GetLength(handle) : 0, File.GetLastWriteTimeUtc(handle), ComputerFiles.GetMarks(attributes));
+        return new EntryStamp(new FileNumber(id.Disk, id.File), kind is FileKind.FolderLink ? FileKind.Link : kind, kind == FileKind.File ? RandomAccess.GetLength(handle) : 0, File.GetLastWriteTimeUtc(handle), ComputerFiles.GetMarks(attributes));
     }
 
     /// <summary>Without this, the functions of Windows take at most 260 letters.</summary>

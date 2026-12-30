@@ -48,7 +48,7 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
         var source = run.Source;
 
         // What the steps before have changed by then.
-        var played = new Dictionary<string, FileStamp?>(StringComparer.Ordinal);
+        var played = new Dictionary<string, EntryStamp?>(StringComparer.Ordinal);
         for (var i = steps.Count - 1; i >= 0; i--)
         {
             run.CancellationToken.ThrowIfCancellationRequested();
@@ -118,14 +118,14 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                         return full;
                     }
 
-                    played[removed.Path] = new FileStamp(default, FileKind.Folder, 0, default);
+                    played[removed.Path] = new EntryStamp(default, FileKind.Folder, 0, default);
                     break;
             }
         }
 
         return null;
 
-        FileStamp? Look(string path) => played.TryGetValue(path, out var stamp) ? stamp : source.Look(path);
+        EntryStamp? Look(string path) => played.TryGetValue(path, out var stamp) ? stamp : source.Look(path);
 
         // Nothing may be at the old place, and the folder around it has to be there.
         string? CheckPlace(string path)
@@ -133,7 +133,7 @@ internal sealed class UndoEntry(string name, List<UndoStep> steps)
                 : Path.GetDirectoryName(path) is { } folder && Look(folder) is { Kind: FileKind.Folder or FileKind.Link } ? null
                 : $"The folder with {Path.GetFileName(path)} is not there any more.";
 
-        bool IsInTrash(string place, FileStamp stamp)
+        bool IsInTrash(string place, EntryStamp stamp)
         {
             try
             {

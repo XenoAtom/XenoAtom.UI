@@ -10,6 +10,8 @@ flowchart LR
 
 The MCP server is a program beside the app. So the agent keeps its connection when the app ends and starts again.
 
+The same endpoint also serves a person, who looks at the app with the [inspector](inspector.md).
+
 ## In the app
 
 ```xml
@@ -49,7 +51,7 @@ There is no release yet, so use a build of this repository:
 | `app_list` | The running apps with their windows, and the projects below the current folder that can be started |
 | `app_start`, `app_stop` | Starts a project or a program and waits for its first picture. Stops only what it has started |
 | `ui_tree` | What is there, as text |
-| `ui_find` | Nodes by role, name, id, type or text |
+| `ui_find` | Nodes by role, name, id, type or text, the node at a place, and the one at which the user points |
 | `ui_get` | All about one node: its properties and where each value comes from, what its layout reads, what turns it off or lies over it. For a window also its commands |
 | `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
 | `ui_act` | Press, focus, fill and more, as a screen reader does |
@@ -57,7 +59,8 @@ There is no release yet, so use a build of this repository:
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
 | `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion, and the size of a window. Without a change it tells the look now |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
-| `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads |
+| `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads. `frames` lists the late frames or all, and `frame` tells all about one |
+| `ui_record` | Keeps all that an app does from now on, saves it as a file, and opens such a file as an app |
 | `ui_messages` | What went wrong: exceptions with their place in the code, warnings of the framework, and the last output of an app that `app_start` has started, also after it has ended |
 | `ui_test` | What the agent has done, as a test in C# |
 
@@ -88,6 +91,8 @@ ui_act { node: 12, action: "press" }
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.
 - **`ui_explain` tells the newest frames, and first the slowest one** when it took more than twice as long and not all have a place. The first frame of a window does not count, because it makes everything. While a list scrolls, the last frames are often those of the pointer that goes over a row.
 - **`ui_explain` counts the frames of the last 10 seconds**, and when the last input or action in the window was longer ago, all since 10 seconds before it. An agent can think as long as it wants before it asks.
+- **A number of a frame** is in the answer of each action. `ui_explain` with `frame` tells what this one has cost in each thread and on the GPU, which groups were drawn again, and what has led to it. The app knows its last 1,000 frames and changes, and more only while `ui_record` runs.
+- **"This one"** of a user is `ui_find` with `under_pointer`. With a `timeout` it waits until the pointer rests on a node of the app for 0.4 seconds.
 - **`ui_get` marks where a value comes from** with `←`. A property without it follows nothing, and stays as it is until code sets it. A text from a function has its `←` at `Source`. It also says when a text is cut off, which the tree does not show.
 - **When the app has an older `XenoAtom.UI.Mcp`** than the tool, all works that both know. A call that the app does not know says so.
 - **When the UI thread hangs**, the answer says so after 5 seconds, which input or action the thread works on, and whether something was done. Work without an input, such as what follows an `await`, has no name.
@@ -96,6 +101,33 @@ ui_act { node: 12, action: "press" }
 - **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.
 - **What an agent has done becomes a test** with `ui_test`, for [XenoAtom.UI.Testing](testing.md). It finds nodes by role and name. By default it starts the [program that runs now](testing.md#an-app-that-runs-elsewhere). With `window: "new MainWindow()"` it runs the app in the test, without a window and without waiting. `expect` names the nodes that must be there at the end with their value as it is now. What cannot be written as code is a comment, and so is the text for a secret. The steps stand in the order in which they ended, so two calls at the same time come one after the other.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
+
+## Record an app
+
+An agent can do all that a person can do in the [inspector](inspector.md), and both read the same [files](inspector.md#a-recording).
+
+```text
+ui_record { action: "start" }
+  … ui_input, ui_act: what is slow
+ui_record { action: "texts" }
+→ 212 frames, 1034 changes, 0 messages and 96 nodes are there.
+  4 names, the ids of nodes and the names of states:
+    save
+    …
+ui_record { action: "save", path: "slow.xaui-recording" }
+→ Saved 212 frames, … into /work/slow.xaui-recording, 41 KB.
+  Texts of the app in it: 4 names. Left out: 24 values. include takes them.
+  The recording has ended.
+
+ui_record { action: "open", path: "slow.xaui-recording" }
+→ Shop, app: "recording-1". It has 212 frames, …
+ui_explain { app: "recording-1", frames: "late" }
+```
+
+- **A file is written where the agent says,** and its folder must be there. One that is there already stays, unless the call has `overwrite`.
+- **The texts of the app** are only in the file as `include` says: `names`, `values` and `messages`. Without it these are the names. A secret never is.
+- **An open recording** answers `ui_tree`, `ui_find`, `ui_get`, `ui_explain` and `ui_messages`. It has no picture, and nothing in it can be changed. A call has to name it, unless no app runs.
+- **When the app ends** while it is recorded, `save` still works. The file has no values and no messages then.
 
 ## Try it
 

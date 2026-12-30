@@ -20,9 +20,9 @@ public readonly record struct FileNumber(ulong Disk, UInt128 File)
 /// <param name="Size">The number of bytes of a file. For a folder it is 0.</param>
 /// <param name="Modified">When it was written, in UTC. For a folder: when a name has come or gone.</param>
 /// <param name="Marks">What else is known.</param>
-public readonly record struct FileStamp(FileNumber Number, FileKind Kind, long Size, DateTime Modified, FileMarks Marks = FileMarks.None)
+public readonly record struct EntryStamp(FileNumber Number, FileKind Kind, long Size, DateTime Modified, FileMarks Marks = FileMarks.None)
 {
     /// <summary>Gets whether this is the same file as at another moment, and nobody has changed it. For a folder, what is in it does not count.</summary>
     /// <param name="other">What was seen at the other moment.</param>
-    public bool IsSame(FileStamp other) => Number == other.Number && Kind == other.Kind && (Kind == FileKind.Folder || (Size == other.Size && Modified == other.Modified));
+    public bool IsSame(EntryStamp other) => Number == other.Number && Kind == other.Kind && (Kind == FileKind.Folder || (Size == other.Size && Modified == other.Modified));
 }

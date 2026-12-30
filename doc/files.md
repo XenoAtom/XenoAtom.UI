@@ -10,6 +10,8 @@ await using var stream = await file.OpenReadAsync();  // or OpenWriteAsync, whic
 file.Path                                             // null where the system gives only access
 ```
 
+`ReplaceAsync` gives a file a new content without a moment in which it has only a part of it, and `GetStampAsync` tells whether somebody else has changed it. [Large texts](documents.md) use both.
+
 Read `Path` only when nothing else helps. Some systems give an app access to a file and no path. `FileList` has several files.
 
 ## Ask for a file

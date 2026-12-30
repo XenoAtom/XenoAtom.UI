@@ -147,7 +147,7 @@ public sealed partial class PracticeFiles : IFileSource
     }
 
     /// <inheritdoc/>
-    public FileStamp? Look(string path)
+    public EntryStamp? Look(string path)
     {
         Wait(path: path);
         lock (_lock)
@@ -349,7 +349,7 @@ public sealed partial class PracticeFiles : IFileSource
         }
     }
 
-    private static FileStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Number), node.Kind, node.Length, node.Modified, node.Marks);
+    private static EntryStamp GetStamp(Node node) => new(new FileNumber(node.Disk.Number, node.Number), node.Kind, node.Length, node.Modified, node.Marks);
 
     /// <summary>Waits as the disk does, and fails when it is away or a test wants it.</summary>
     /// <param name="step">What somebody does.</param>

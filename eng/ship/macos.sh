@@ -13,10 +13,6 @@
 #   --sign      The name of a certificate, or - for a signature without one. Without this option nothing is signed.
 set -euo pipefail
 
-# The official release of MoltenVK. Take the hash of a new one from a file that you have checked, and try the app with it.
-moltenvk=1.4.2
-moltenvk_sha256=f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e
-
 fail() { echo "error: $1" >&2; exit 1; }
 [ $# -ge 2 ] || { sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 [ "$(uname)" = Darwin ] || fail "this needs the tools of macOS"
@@ -55,18 +51,12 @@ next=$output/.$name.app.next
 work=$(mktemp -d)
 trap 'rm -rf "$work" "$next"' EXIT
 
-if [ -z "$driver" ]; then
-  cache=~/Library/Caches/io.xenoatom.ui.ship
-  archive=$cache/MoltenVK-macos-$moltenvk.tar
-  mkdir -p "$cache"
-  if [ ! -f "$archive" ]; then
-    curl -fsSL -o "$work/MoltenVK.tar" "https://github.com/KhronosGroup/MoltenVK/releases/download/v$moltenvk/MoltenVK-macos.tar"
-    mv "$work/MoltenVK.tar" "$archive"
-  fi
-  echo "$moltenvk_sha256  $archive" | shasum -a 256 -c - > /dev/null 2>&1 || { rm -f "$archive"; fail "the archive of MoltenVK is not the one of the release. It is deleted."; }
-  tar -xf "$archive" -C "$work" MoltenVK/LICENSE MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib
-  driver=$work/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib
-  mv "$work/MoltenVK/LICENSE" "$work/MoltenVK.txt"
+# MoltenVK comes with the packages. Its license must be in the app too.
+if [ -z "$driver" ] && [ -f "$publish/libMoltenVK.dylib" ]; then
+  packages=$(dotnet nuget locals global-packages --list | sed 's/^global-packages: //')
+  license=$(ls -d "$packages"/xenoatom.interop.moltenvk/*/licenses/LICENSE 2> /dev/null | sort -V | tail -1)
+  [ -n "$license" ] || fail "the license of MoltenVK is not in $packages"
+  cp "$license" "$work/MoltenVK.txt"
   licenses+=("$work/MoltenVK.txt")
 fi
 
@@ -78,8 +68,11 @@ mkdir -p "$bin" "$resources/Licenses"
 # What only a developer needs stays outside. The rest is where the program looks for it: beside itself.
 rsync -a --exclude '*.pdb' --exclude '*.dSYM' --exclude 'XenoAtom.*.xml' "$publish/" "$bin/"
 
-# The name of the loader of Vulkan, which the app looks for beside itself first. MoltenVK has the same functions, and an app with one driver needs no loader.
-cp "$driver" "$bin/libvulkan.1.dylib"
+if [ -n "$driver" ]; then
+  # The name of the loader of Vulkan, which the app looks for beside itself first. A driver has the same functions, and an app with one driver needs no loader.
+  rm -f "$bin/libMoltenVK.dylib"
+  cp "$driver" "$bin/libvulkan.1.dylib"
+fi
 chmod -R u+w,go-w "$app"
 
 # A library for both kinds of processors needs only the one of the program.

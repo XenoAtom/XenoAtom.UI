@@ -40,6 +40,8 @@
   <Project Path="XenoAtom.UI.Checked.Tests/XenoAtom.UI.Checked.Tests.csproj" />
   <Project Path="XenoAtom.UI.Generators.Tests/XenoAtom.UI.Generators.Tests.csproj" />
   <Project Path="XenoAtom.UI.Generators/XenoAtom.UI.Generators.csproj" />
+  <Project Path="XenoAtom.UI.Inspector.Tests/XenoAtom.UI.Inspector.Tests.csproj" />
+  <Project Path="XenoAtom.UI.Inspector/XenoAtom.UI.Inspector.csproj" />
   <Project Path="XenoAtom.UI.Mcp.Server/XenoAtom.UI.Mcp.Server.csproj" />
   <Project Path="XenoAtom.UI.Mcp.TestApp/XenoAtom.UI.Mcp.TestApp.csproj" />
   <Project Path="XenoAtom.UI.Mcp.Tests/XenoAtom.UI.Mcp.Tests.csproj" />

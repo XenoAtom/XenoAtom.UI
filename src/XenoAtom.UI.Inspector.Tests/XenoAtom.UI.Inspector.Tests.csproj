@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests of the inspector. The app that it looks at runs in the same process, on a thread of its own. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A test that fails leaves a record there, and CI keeps it. -->
+    <RuntimeHostConfigurationOption Include="XenoAtom.UI.Testing.RecordFolder" Value="TestRecords" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <PackageReference Include="Verify" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+    <Using Include="XenoAtom.UI.Mcp.Recordings" />
+    <Compile Include="..\XenoAtom.UI.Tests\Snapshots.cs" Link="Snapshots.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Inspector\XenoAtom.UI.Inspector.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

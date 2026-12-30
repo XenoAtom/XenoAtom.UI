@@ -60,7 +60,7 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
     }
 
     /// <summary>Looks at something that has to be there.</summary>
-    public FileStamp Look(string path) => source.Look(path) ?? throw new FileException($"{Path.GetFileName(path)} is not there any more.");
+    public EntryStamp Look(string path) => source.Look(path) ?? throw new FileException($"{Path.GetFileName(path)} is not there any more.");
 
     /// <summary>Finds a name that nobody has in a folder.</summary>
     public string GetFreeName(string folder, string name, bool isFolder) => FileNames.GetFree(name, isFolder, next => source.Look(Path.Join(folder, next)) is null);
@@ -77,7 +77,7 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
     /// <summary>Deletes something for good, with all that is in it. It never goes through a link.</summary>
     /// <param name="path">The path.</param>
     /// <param name="stamp">What the user has seen there.</param>
-    public void DeleteForGood(string path, FileStamp stamp)
+    public void DeleteForGood(string path, EntryStamp stamp)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Check(path, stamp);
@@ -104,7 +104,7 @@ internal sealed class WorkRun(IFileSource source, IFileQuestions questions, Acti
         source.Delete(path, stamp.Kind);
     }
 
-    private void Check(string path, FileStamp stamp)
+    private void Check(string path, EntryStamp stamp)
     {
         if (!Look(path).IsSame(stamp))
         {

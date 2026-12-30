@@ -32,7 +32,7 @@ public interface IFileSource
     /// <summary>Looks at one name. It does not follow a link at the end of the path.</summary>
     /// <param name="path">The path.</param>
     /// <returns>What is there, or <see langword="null"/> for nothing.</returns>
-    FileStamp? Look(string path);
+    EntryStamp? Look(string path);
 
     /// <summary>Opens a file for reading.</summary>
     /// <param name="path">The path.</param>

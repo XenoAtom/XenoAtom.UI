@@ -32,7 +32,7 @@ public partial class TextBox : TextField
     private bool _isDocument;
 
     /// <summary>Initializes a new instance of the <see cref="TextBox"/> class.</summary>
-    public TextBox() : base(new TextDocument(), isSecret: false) => Text = "";
+    public TextBox() : base(new FieldDocument(), isSecret: false) => Text = "";
 
     /// <summary>Gets or sets the text.</summary>
     /// <remarks>
@@ -53,7 +53,7 @@ public partial class TextBox : TextField
     /// <inheritdoc/>
     public override string? Error => _check?.Invoke(Text);
 
-    private TextDocument Document => (TextDocument)Editor.Text;
+    private FieldDocument Document => (FieldDocument)Editor.Text;
 
     /// <inheritdoc/>
     private protected override bool CanWriteText

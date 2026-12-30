@@ -13,7 +13,7 @@ internal sealed class FileRemoval(IEnumerable<string> paths)
     /// <exception cref="FileException">Something could not be deleted. The others are.</exception>
     public void Run(WorkRun run)
     {
-        var refused = new List<(string Path, FileStamp Stamp)>();
+        var refused = new List<(string Path, EntryStamp Stamp)>();
         string? reason = null;
         for (var i = 0; i < _paths.Count; i++)
         {

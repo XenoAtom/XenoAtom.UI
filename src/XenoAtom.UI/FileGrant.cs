@@ -79,16 +79,50 @@ public class FileGrant
     public virtual ValueTask<Stream> OpenWriteAsync(CancellationToken cancellationToken = default)
         => OpenAsync(static path => new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous), cancellationToken);
 
+    /// <summary>
+    /// Gives the file a new content. The old one is there until the new one is complete, so an error, or an application that ends, loses nothing. The file keeps its rights, and a link stays a link.
+    /// </summary>
+    /// <param name="write">Writes the new content. It can be called on any thread.</param>
+    /// <param name="cancellationToken">Ends it. The file stays as it was.</param>
+    /// <returns>A task that ends when the file has its new content.</returns>
+    /// <remarks>
+    /// The new content comes into a file beside the old one, which then takes its place. Where an application can change the file and not its folder, all of the new content is made before the first
+    /// byte of the file changes.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="write"/> is <see langword="null"/>.</exception>
+    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The application is not allowed to write it, or it is a folder.</exception>
+    public virtual ValueTask ReplaceAsync(Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        return new ValueTask(FileReplacement.RunAsync(GetPath(), write, cancellationToken));
+    }
+
+    /// <summary>Gets what tells whether the file has changed: compare it with the one from before.</summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>The stamp, or <see langword="null"/> when there is no file.</returns>
+    /// <exception cref="IOException">The system does not tell it.</exception>
+    public virtual async ValueTask<FileStamp?> GetStampAsync(CancellationToken cancellationToken = default)
+    {
+        var path = GetPath();
+        return await Task.Run(
+            () =>
+            {
+                var file = new FileInfo(FileReplacement.FindTarget(path));
+                return file.Exists ? new FileStamp(file.Length, file.LastWriteTimeUtc) : (FileStamp?)null;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Returns <see cref="Name"/>.</summary>
     /// <returns>The name.</returns>
     public override string ToString() => Name;
 
+    private string GetPath() => Path ?? throw new NotSupportedException($"{GetType().Name} gives no path, so it has to open {Name} itself.");
+
     private async ValueTask<Stream> OpenAsync(Func<string, FileStream> open, CancellationToken cancellationToken)
     {
-        if (Path is not { } path)
-        {
-            throw new NotSupportedException($"{GetType().Name} gives no path, so it has to open {Name} itself.");
-        }
+        var path = GetPath();
 
         // A disk of the network can need seconds only to open a file. No WaitAsync: a file that opens after it would stay open.
         return await Task.Run(() => open(path), cancellationToken).ConfigureAwait(false);

@@ -45,7 +45,7 @@ internal sealed class FolderReader : IDisposable
     private bool _isReading;
     private bool _isChecking;
     private bool _readsAgain;
-    private FileStamp? _stamp;
+    private EntryStamp? _stamp;
 
     public FolderReader(IFileSource source, TimeProvider time, CompareInfo language, string path)
     {
@@ -241,7 +241,7 @@ internal sealed class FolderReader : IDisposable
     /// <summary>Reads the folder on a thread of its own.</summary>
     private FolderReading ReadAll(string path)
     {
-        FileStamp? stamp = null;
+        EntryStamp? stamp = null;
         try
         {
             // The watch comes before the reading, so nothing is lost between them. The date too: what changes while it reads makes another one.
@@ -309,7 +309,7 @@ internal sealed class FolderReader : IDisposable
         return folders.DrainToImmutable();
     }
 
-    private FileStamp? Look(string path)
+    private EntryStamp? Look(string path)
     {
         try
         {
@@ -371,7 +371,7 @@ internal sealed record FolderReading
     public Exception? Error { get; init; }
 
     /// <summary>Gets what the folder was before.</summary>
-    public FileStamp? Stamp { get; init; }
+    public EntryStamp? Stamp { get; init; }
 
     /// <summary>Gets whether the folder has changed just before, so that its date can stay the same after one more change.</summary>
     public bool IsYoung { get; init; }

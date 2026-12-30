@@ -62,7 +62,7 @@ internal sealed class FileQuestions(Window window, TimeZoneInfo zone, Background
 
     private static TextBlock CreateText(string text) => new(text) { Color = ThemeColor.InkSoft, MaxWidth = WidestText, Wrapping = TextWrapping.Wrap };
 
-    private string GetDetails(FileStamp stamp, FileStamp other)
+    private string GetDetails(EntryStamp stamp, EntryStamp other)
         => stamp.Kind == FileKind.File
             ? $"{FileTexts.GetSize(stamp.Size)}, changed {FileTexts.GetWholeDate(stamp.Modified, zone)}{(other.Kind == FileKind.File && stamp.Modified > other.Modified ? ", newer" : "")}"
             : stamp.Kind == FileKind.Folder ? "a folder" : "a link";

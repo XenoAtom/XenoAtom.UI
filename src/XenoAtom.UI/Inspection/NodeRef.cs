@@ -22,4 +22,27 @@ public readonly record struct NodeRef(int Number, int Version)
     public override string ToString() => Version == 0
         ? Number.ToString(CultureInfo.InvariantCulture)
         : string.Create(CultureInfo.InvariantCulture, $"{Number}.{Version}");
+
+    /// <summary>Reads what <see cref="ToString"/> has written. The visual can be gone.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="node">The visual, or the default when the text is none.</param>
+    /// <returns>Whether it is one.</returns>
+    public static bool TryParse(string? text, out NodeRef node)
+    {
+        var digits = text.AsSpan();
+        var version = 0;
+        if (digits.IndexOf('.') is >= 0 and var dot)
+        {
+            if (!int.TryParse(digits[(dot + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out version))
+            {
+                node = default;
+                return false;
+            }
+
+            digits = digits[..dot];
+        }
+
+        node = int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? new NodeRef(number, version) : default;
+        return !node.IsNone;
+    }
 }

@@ -37,7 +37,7 @@ public interface IFileQuestions
 /// <param name="Old">What is there.</param>
 /// <param name="CanReplace">Whether the old one can go. It cannot when the file itself is in it.</param>
 /// <param name="HasMore">Whether there are others after it.</param>
-public sealed record FileConflict(string From, FileStamp New, string Target, FileStamp Old, bool CanReplace, bool HasMore)
+public sealed record FileConflict(string From, EntryStamp New, string Target, EntryStamp Old, bool CanReplace, bool HasMore)
 {
     /// <summary>Gets whether both are folders, so that what is in them can come together.</summary>
     public bool AreFolders => New.Kind == FileKind.Folder && Old.Kind == FileKind.Folder;

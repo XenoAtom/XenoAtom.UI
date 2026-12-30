@@ -210,7 +210,7 @@ internal sealed class FileTransfer
     /// <param name="ready">Where it is now, on the same disk.</param>
     /// <param name="stamp">What it was at its old place.</param>
     /// <returns>Its new path, or <see langword="null"/> when it does not go there.</returns>
-    private string? Put(WorkRun run, Item item, string ready, FileStamp stamp)
+    private string? Put(WorkRun run, Item item, string ready, EntryStamp stamp)
     {
         const int MostTries = 100;
         for (var i = 0; ; i++)
@@ -258,7 +258,7 @@ internal sealed class FileTransfer
 
     /// <summary>Puts a file in the place of an old one, which goes into the trash.</summary>
     /// <returns><see langword="false"/> when the user wants to keep the old one.</returns>
-    private static bool Replace(WorkRun run, Item item, string ready, string target, FileStamp old)
+    private static bool Replace(WorkRun run, Item item, string ready, string target, EntryStamp old)
     {
         TrashedFile trashed;
         try
@@ -300,7 +300,7 @@ internal sealed class FileTransfer
         return true;
     }
 
-    private static bool ReplaceForGood(WorkRun run, Item item, string ready, string target, FileStamp old)
+    private static bool ReplaceForGood(WorkRun run, Item item, string ready, string target, EntryStamp old)
     {
         // The old one goes only when the new one has its name.
         var aside = Path.Join(item.Folder, FileNames.GetPart());
@@ -350,7 +350,7 @@ internal sealed class FileTransfer
 
     /// <summary>Asks the user when something has the name already.</summary>
     /// <returns>Whether the file goes there.</returns>
-    private bool Resolve(WorkRun run, Item item, FileStamp stamp)
+    private bool Resolve(WorkRun run, Item item, EntryStamp stamp)
     {
         while (run.Source.Look(item.Target) is { } there)
         {
@@ -401,7 +401,7 @@ internal sealed class FileTransfer
     }
 
     /// <summary>What is in a folder goes into another one, each for itself.</summary>
-    private void PutTogether(WorkRun run, Item item, FileStamp stamp)
+    private void PutTogether(WorkRun run, Item item, EntryStamp stamp)
     {
         var (target, count) = (item.Target, _items.Count);
         foreach (var entry in run.Source.Read(item.From, new EntryTable(item.From)))
@@ -525,7 +525,7 @@ internal sealed class FileTransfer
         public bool KeepsBoth { get; set; }
 
         /// <summary>Gets or sets what the user wants to replace, as they have seen it.</summary>
-        public FileStamp? Replaced { get; set; }
+        public EntryStamp? Replaced { get; set; }
 
         public bool HasMore { get; set; }
 
@@ -533,6 +533,6 @@ internal sealed class FileTransfer
         public int Left { get; set; }
 
         /// <summary>Gets or sets what the folder was then.</summary>
-        public FileStamp Stamp { get; set; }
+        public EntryStamp Stamp { get; set; }
     }
 }
