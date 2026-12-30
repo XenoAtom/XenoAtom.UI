@@ -24,9 +24,15 @@ public interface IWindowSemantics
     /// What counts as an answer. The first one that the visual has now is done, in this order: press, toggle, choose, expand, collapse, give the keyboard, and
     /// then the others.
     /// </param>
-    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>. A number is written in the invariant culture.</param>
+    /// <param name="value">The value for <see cref="SemanticActions.SetValue"/>, otherwise <see langword="null"/>.</param>
     /// <param name="origin">Who asks.</param>
     void Perform(NodeRef target, SemanticActions actions, string? value, ActionOrigin origin);
+
+    /// <summary>Gives a visual with a number another one, later on the UI thread.</summary>
+    /// <param name="target">The visual. When it does not take a value, or has left the window, nothing happens.</param>
+    /// <param name="value">The number.</param>
+    /// <param name="origin">Who asks.</param>
+    void SetNumber(NodeRef target, double value, ActionOrigin origin);
 
     /// <summary>Selects a part of the text of a field, or puts the caret there, later on the UI thread.</summary>
     /// <param name="target">The field. When it is no field, or has left the window, nothing happens.</param>

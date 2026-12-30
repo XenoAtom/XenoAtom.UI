@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace XenoAtom.UI.Sdl.Checks;
@@ -63,25 +62,6 @@ internal sealed class LinuxReader : RealReader
         _process.Dispose();
     }
 
-    /// <summary>Ends the reader so that Python writes where it waits, also inside of a library.</summary>
-    private async Task ShowStack()
-    {
-        using (var kill = Process.Start("kill", ["-ABRT", _process.Id.ToString(CultureInfo.InvariantCulture)]))
-        {
-            await kill.WaitForExitAsync();
-        }
-
-        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        try
-        {
-            await _process.WaitForExitAsync(patience.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            _process.Kill();
-        }
-    }
-
     private async Task<JsonNode?> Ask(string what, Window? window, string? name = null, params (string Name, JsonNode Value)[] more)
     {
         var request = new JsonObject { ["do"] = what, ["pid"] = Environment.ProcessId, ["window"] = window?.Title, ["name"] = name };
@@ -92,25 +72,7 @@ internal sealed class LinuxReader : RealReader
 
         await _process.StandardInput.WriteLineAsync(request.ToJsonString());
         await _process.StandardInput.FlushAsync();
-        string? line;
-        using (var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
-        {
-            try
-            {
-                line = await _process.StandardOutput.ReadLineAsync(patience.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                await ShowStack();
-                throw new CheckFailedException($"The screen reader has no answer after 15 seconds: {request.ToJsonString()}");
-            }
-        }
-
-        if (line is null)
-        {
-            throw new CheckFailedException($"The screen reader has ended: {request.ToJsonString()}");
-        }
-
+        var line = await _process.StandardOutput.ReadLineAsync() ?? throw new CheckFailedException("The screen reader has ended.");
         var answer = JsonNode.Parse(line)!;
         return answer["error"] is { } error
             ? what is "read" ? new JsonArray() : what is "focus" or "selection" ? null : throw new CheckFailedException($"{what} {name}: {error}")

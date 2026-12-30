@@ -85,7 +85,14 @@ internal sealed class AccessTree(bool isForLinux)
         {
             var isKnown = _tree.TryGet(node.Number, out var before);
             var isSame = isKnown && before.Target == node.Target;
+            var told = _notes.TryGetValue(node.Number, out var notes) ? notes.Error : before.Error;
             KeepNotes(node, isSame ? before : default);
+            if (!IsField(node.Role))
+            {
+                // AccessKit forgets the parts of the text with the field. When it is one again, all of them have to go there.
+                _texts.TryRemove(node.Number, out _);
+            }
+
             if (isKnown)
             {
                 if (!isSame)
@@ -93,10 +100,21 @@ internal sealed class AccessTree(bool isForLinux)
                     // It has another number for AccessKit, so the node around it names another one.
                     _changed.Add(node.Parent);
                 }
-                else if (node.Error is { } error && error != before.Error && !IsHidden(error) && !(isForLinux && node.Target == update.Window.Focus))
+                else if (node.Error is { } error && error != told && !IsHidden(error) && !(isForLinux && node.Target == update.Window.Focus))
                 {
                     // The user hears of it although the keyboard can be elsewhere already.
                     Announce(update, new SemanticAnnouncement(node.Name is { } name ? $"{name}: {error}" : error, IsUrgent: false), time);
+                }
+
+                if (IsNothing(before) != IsNothing(node))
+                {
+                    _changed.Add(node.Parent);
+                }
+
+                if (GetMessageKind(before) != GetMessageKind(node))
+                {
+                    // What is in a message says whether it is a part of it.
+                    _changed.UnionWith(_tree.GetChildren(node.Number));
                 }
             }
         }
@@ -117,6 +135,11 @@ internal sealed class AccessTree(bool isForLinux)
         foreach (var (parent, _) in update.Children)
         {
             _changed.Add(parent);
+            if (_tree.TryGet(parent, out var around) && (_setSizes.ContainsKey(parent) ? around : FindSet(around)) is { } set && _setSizes.ContainsKey(set.Number) && !HasItems(set.Number))
+            {
+                _setSizes.Remove(set.Number);
+                _changed.Add(set.Number);
+            }
         }
 
         foreach (var node in update.Nodes)
@@ -163,7 +186,7 @@ internal sealed class AccessTree(bool isForLinux)
         var nodes = new List<AccessNode>(_changed.Count);
         foreach (var number in _changed)
         {
-            if (_tree.TryGet(number, out var node))
+            if (_tree.TryGet(number, out var node) && !IsNothing(node))
             {
                 Add(nodes, node, isWhole);
             }
@@ -190,7 +213,7 @@ internal sealed class AccessTree(bool isForLinux)
 
         _changed.Clear();
         var root = AccessId.Get(window.Target);
-        return new AccessUpdate(root, _tree.TryGet(window.Focus.Number, out var focus) ? AccessId.Get(focus.Target) : root, isWhole, nodes);
+        return new AccessUpdate(root, _tree.TryGet(window.Focus.Number, out var focus) && !IsNothing(focus) ? AccessId.Get(focus.Target) : root, isWhole, nodes);
     }
 
     /// <summary>Gets the part of the text of a field that a reader has named. Any thread can ask.</summary>
@@ -245,6 +268,30 @@ internal sealed class AccessTree(bool isForLinux)
         static bool IsSet(Role role) => role is Role.List or Role.RadioGroup or Role.Menu or Role.MenuBar or Role.TabList or Role.Tree or Role.Grid;
     }
 
+    private bool HasItems(int number)
+    {
+        foreach (var child in _tree.GetChildren(number))
+        {
+            if ((_tree.TryGet(child, out var node) && node.Position is not null && node.Role != Role.Row) || HasItems(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets whether a node only keeps the place of a secret, such as the hint below a password while it quotes it. A tool covers it in a picture. A reader does not
+    /// get it, because a node that comes and goes with the letters would tell that they are a part of the hint.
+    /// </summary>
+    private static bool IsNothing(in UINode node)
+        => node is { IsSecret: true, Role: Role.Group, Name: null, Value: null, Actions: SemanticActions.None } && (node.States & ~SemanticStates.Disabled) == 0;
+
+    private static (bool IsMessage, bool HasName) GetMessageKind(in UINode node) => (IsMessage(node), node.Name is not null);
+
+    private static bool IsMessage(in UINode node) => node.Role == Role.Alert || (node.States & SemanticStates.Live) != 0;
+
     private static bool IsCell(Role role) => role is Role.Cell or Role.ColumnHeader or Role.RowHeader;
 
     private void Add(List<AccessNode> nodes, in UINode node, bool isWhole)
@@ -254,6 +301,8 @@ internal sealed class AccessTree(bool isForLinux)
         var text = IsField(node.Role) ? AddText(nodes, children, node, id, isWhole) : null;
         if (isForLinux && node is { Role: Role.ComboBox, Value: { } choice })
         {
+            // Orca then calls it an editable combo box, but its value is right. It says a chosen item twice, and keeps a description for up to two seconds, so that one is the old
+            // choice when the list closes.
             var (field, run) = (AccessId.GetRun(id, 0), AccessId.GetRun(id, 1));
             children.Add(field);
             nodes.Add(new AccessNode { Id = field, Role = accesskit_role.ACCESSKIT_ROLE_TEXT_INPUT, Children = [run], IsReadOnly = true });
@@ -262,7 +311,7 @@ internal sealed class AccessTree(bool isForLinux)
 
         foreach (var child in _tree.GetChildren(node.Number))
         {
-            if (_tree.TryGet(child, out var inside))
+            if (_tree.TryGet(child, out var inside) && !IsNothing(inside))
             {
                 children.Add(AccessId.Get(inside.Target));
             }
@@ -318,7 +367,7 @@ internal sealed class AccessTree(bool isForLinux)
             IsBusy = (states & SemanticStates.Busy) != 0,
             IsModal = (states & SemanticStates.Modal) != 0,
             ClipsChildren = node.Role == Role.ScrollArea,
-            Range = node.Range is { } range ? Round(range) : null,
+            Range = node.Range is not { } range ? null : node.Role == Role.NumberBox ? range : Round(range),
             PositionInSet = isRow || isCell ? null : node.Position?.Index,
             SizeOfSet = node.Role == Role.Grid ? null : node.ItemCount ?? setSize,
             Level = node.Role == Role.TreeItem ? GetLevel(node) : null,
@@ -370,9 +419,10 @@ internal sealed class AccessTree(bool isForLinux)
         return node.IsSecret && (node.States & SemanticStates.Focused) != 0 ? text.Find(new SemanticSelection(node.Value?.Length ?? 0, 0)) : null;
     }
 
+    /// <summary>Gets how many items are around one. AccessKit counts from 0, and adds one for Windows.</summary>
     private int GetLevel(in UINode item)
     {
-        var level = 1;
+        var level = 0;
         var around = item.Parent;
         while (_tree.TryGet(around, out var node) && node.Role != Role.Tree)
         {
@@ -383,7 +433,7 @@ internal sealed class AccessTree(bool isForLinux)
         return level;
     }
 
-    /// <summary>A reader says all digits of a number. A person needs about a thousandth of the range, or as many digits as a step has.</summary>
+    /// <summary>A reader says all digits of a number. For one that is only a place on a line, a person needs about a thousandth of the range, or as many digits as a step has.</summary>
     private static SemanticRange Round(in SemanticRange range)
     {
         var width = range.Maximum - range.Minimum;
@@ -416,7 +466,7 @@ internal sealed class AccessTree(bool isForLinux)
             return node.IsSecret ? null : accesskit_live.ACCESSKIT_LIVE_POLITE;
         }
 
-        if (!_tree.TryGet(node.Parent, out var around) || (around.Role != Role.Alert && (around.States & SemanticStates.Live) == 0))
+        if (!_tree.TryGet(node.Parent, out var around) || !IsMessage(around))
         {
             return null;
         }

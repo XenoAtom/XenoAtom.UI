@@ -299,9 +299,9 @@ public class ReaderTests
         Assert.AreEqual(1, model.Find("Address").ColumnIndex);
         Assert.AreEqual(1, model.Find("10.0.0.1").ColumnIndex);
         Assert.AreEqual(4000, model.Nodes.Single(static node => node.RowIndex is not null).RowIndex);
-        Assert.AreEqual((1, true), (model.Find("src").Level!.Value, model.Find("src").IsExpanded!.Value));
+        Assert.AreEqual((0, true), (model.Find("src").Level!.Value, model.Find("src").IsExpanded!.Value));
         Assert.IsTrue(model.Find("src").Has(accesskit_action.ACCESSKIT_ACTION_CLICK) && model.Find("src").Has(accesskit_action.ACCESSKIT_ACTION_COLLAPSE));
-        Assert.AreEqual(2, model.Find("main").Level);
+        Assert.AreEqual(1, model.Find("main").Level);
     }
 
     [TestMethod]
@@ -337,7 +337,7 @@ public class ReaderTests
         request.data.has_value = true;
         request.data.value.tag = accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_NUMERIC_VALUE;
         request.data.value.accesskit_action_data__field_1.accesskit_action_data__union_0__field_2.numeric_value = 1.5;
-        Assert.AreEqual("1.5", ReaderAction.Create(request).Value);
+        Assert.AreEqual(1.5, ReaderAction.Create(request).Number);
         var text = Marshal.StringToCoTaskMemUTF8("Zoë");
         request.data.value.tag = accesskit_action_data_Tag.ACCESSKIT_ACTION_DATA_VALUE;
         request.data.value.accesskit_action_data__field_1.accesskit_action_data__union_0__field_1.value = (byte*)text;

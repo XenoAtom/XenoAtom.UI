@@ -152,6 +152,12 @@ public sealed partial class NumberBox<T> : ValueField<T>, IStepped where T : str
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request)
     {
+        if (request.Number is { } number)
+        {
+            // The text of the request is not in the culture of this field, and its format could leave digits out.
+            return double.IsFinite(number) && base.OnAction(request with { Value = T.CreateSaturating(number).ToString(null, CultureInfo.CurrentCulture) });
+        }
+
         if (request.Action is not (SemanticActions.Increase or SemanticActions.Decrease))
         {
             return base.OnAction(request);
