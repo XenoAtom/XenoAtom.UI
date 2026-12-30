@@ -104,6 +104,10 @@ internal sealed partial class ItemRows : Visual
     [Bindable(Kind = PropertyKind.Content, IsCorrected = true)]
     private partial int Version { get; set; }
 
+    /// <summary>Gets a number that changes when a header begins to stay at the top, or no longer does.</summary>
+    [Bindable]
+    private partial int StuckVersion { get; set; }
+
     /// <inheritdoc/>
     internal override bool StartsPictures => true;
 
@@ -307,6 +311,7 @@ internal sealed partial class ItemRows : Visual
     protected override void OnRender(DrawContext context)
     {
         _ = Version;
+        _ = StuckVersion;
         var hasHeaders = false;
         foreach (var child in Children)
         {
@@ -334,12 +339,16 @@ internal sealed partial class ItemRows : Visual
         }
     }
 
+    /// <summary>Gets how much a header covers while it stays at the top. It is 0 for one that scrolls with its rows, as each one does that would leave them less than half of the list.</summary>
+    private double GetCover(int header)
+        => _owner.HeaderLook <= ListHeaderKind.Float && GetPlace(header).Height is var height && height * 2 <= Viewer.Bind.Viewport.Peek().Height ? height : 0;
+
     /// <summary>Gets from which offset on a header stays at the top, how far it goes until the next one pushes it away, and where it is now.</summary>
     private (double From, double Length, double Shift) GetStuck(ItemRow header)
     {
         var index = header.Bind.Index.Peek();
         var (top, height) = GetPlace(index);
-        if (_owner.HeaderLook > ListHeaderKind.Float || _owner.FindGroup(index) is not var (_, end))
+        if (GetCover(index) == 0 || _owner.FindGroup(index) is not var (_, end))
         {
             return (top, 0, 0);
         }
@@ -380,13 +389,21 @@ internal sealed partial class ItemRows : Visual
             return;
         }
 
+        var hasChanged = false;
         foreach (var row in _rows)
         {
             if (row.IsHeader && row.Bind.Size.Peek().Height > 0)
             {
-                var (from, _, shift) = GetStuck(row);
+                var (from, length, shift) = GetStuck(row);
                 row.Position = new PointF64(row.Bind.Position.Peek().X, from + shift);
+                hasChanged |= row.StaysAtTop != length > 0;
+                row.StaysAtTop = length > 0;
             }
+        }
+
+        if (hasChanged)
+        {
+            StuckVersion = Bind.StuckVersion.Peek() + 1;
         }
     }
 
@@ -479,7 +496,7 @@ internal sealed partial class ItemRows : Visual
         using (Run.Untracked())
         {
             _made = KeepNumber(FindRange(seen, target, viewport));
-            Viewer.CoveredTop = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (covering, _) ? GetPlace(covering).Height : 0;
+            Viewer.CoveredTop = Count > 0 && _owner.FindGroup(FindIndex(seen)) is var (covering, _) ? GetCover(covering) : 0;
 
             // The user can be back at the first of the rows before the app hears of it.
             _header = Count > 0 && _owner.FindGroup(_made.First) is var (header, _) ? header : -1;
@@ -981,10 +998,16 @@ internal sealed partial class ItemRows : Visual
         (start, end) = end - start > viewport ? (top, top + height) : (start, end);
         if (_owner.FindGroup(index) is var (header, _) && header != index)
         {
-            // With the first item the header comes into view, and nothing is seen below a header that stays at the top. The item comes first when both do not fit, as in a
-            // narrow list with large texts.
-            var shown = index == header + 1 ? header == 0 ? 0 : GetPlace(header).Top : _owner.HeaderLook <= ListHeaderKind.Float ? start - GetPlace(header).Height : start;
-            start = end - shown <= viewport ? shown : start;
+            var cover = GetCover(header);
+            if (cover > 0)
+            {
+                // Nothing is seen below it. With the first item the header itself comes into view.
+                start = index == header + 1 && header == 0 ? 0 : start - cover;
+            }
+            else if (index == header + 1 && (header == 0 ? 0 : GetPlace(header).Top) is var both && end - both <= viewport)
+            {
+                start = both;
+            }
         }
 
         var wanted = Math.Max(0, double.IsNaN(last) ? Math.Min(start, Math.Max(offset.Y, end - viewport)) : last);
