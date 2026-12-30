@@ -51,6 +51,51 @@ public class UIStrings
     /// <summary>Gets the command that selects the whole text.</summary>
     public virtual string SelectAll => "Select all";
 
+    /// <summary>Gets the command of a code editor that makes lines a comment, or takes the comment away.</summary>
+    public virtual string ToggleComment => "Comment or uncomment lines";
+
+    /// <summary>Gets the command of a code editor that moves lines over the one above them.</summary>
+    public virtual string MoveLinesUp => "Move lines up";
+
+    /// <summary>Gets the command of a code editor that moves lines over the one below them.</summary>
+    public virtual string MoveLinesDown => "Move lines down";
+
+    /// <summary>Gets the command of a code editor that writes lines once more, with the carets in the upper ones.</summary>
+    public virtual string CopyLinesUp => "Copy lines up";
+
+    /// <summary>Gets the command of a code editor that writes lines once more, with the carets in the lower ones.</summary>
+    public virtual string CopyLinesDown => "Copy lines down";
+
+    /// <summary>Gets the command of a code editor that deletes lines.</summary>
+    public virtual string DeleteLines => "Delete lines";
+
+    /// <summary>Gets the command of a code editor that begins a line below the one of the caret.</summary>
+    public virtual string InsertLineBelow => "Insert line below";
+
+    /// <summary>Gets the command of a code editor that begins a line above the one of the caret.</summary>
+    public virtual string InsertLineAbove => "Insert line above";
+
+    /// <summary>Gets the command of a code editor that selects whole lines.</summary>
+    public virtual string SelectLines => "Select lines";
+
+    /// <summary>Gets the command of a code editor that adds a caret in the row above.</summary>
+    public virtual string AddCaretAbove => "Add caret above";
+
+    /// <summary>Gets the command of a code editor that adds a caret in the row below.</summary>
+    public virtual string AddCaretBelow => "Add caret below";
+
+    /// <summary>Gets the command of a code editor that selects the word at the caret, and then the next place with the same text.</summary>
+    public virtual string SelectNextMatch => "Select next match";
+
+    /// <summary>Gets the command of a code editor that selects each place with the same text.</summary>
+    public virtual string SelectAllMatches => "Select all matches";
+
+    /// <summary>Gets the command of a code editor that goes from a bracket to its partner.</summary>
+    public virtual string GoToBracket => "Go to bracket";
+
+    /// <summary>Gets what a screen reader says about an editor in which the Tab key writes. Without it, nobody would find the way out.</summary>
+    public virtual string LeaveWithTab => "Press Esc and then Tab to leave the editor";
+
     /// <summary>Gets the name of the button that empties a field. A screen reader says it.</summary>
     public virtual string Clear => "Clear";
 
@@ -397,6 +442,12 @@ public class UIStrings
 
     /// <summary>Gets the text of <see cref="DialogButton.Close"/>, and the name of the button of a <see cref="Controls.TitleBar"/> that closes the window.</summary>
     public virtual string Close => "Close";
+
+    /// <summary>Gets the name of the button of a <see cref="Controls.LineChart"/> that shows all points again.</summary>
+    public virtual string ShowAll => "Show all";
+
+    /// <summary>Gets what a chart shows while it has no points.</summary>
+    public virtual string NoData => "No data yet";
 
     /// <summary>Gets what takes a log to its newest line, beside <see cref="GetNewLines"/>.</summary>
     public virtual string ToTheEnd => "to the end";

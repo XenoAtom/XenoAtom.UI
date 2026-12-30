@@ -486,6 +486,7 @@ public partial class Window
         for (; old is not null && !IsInPlace(old, visual); old = old.PlaceParent)
         {
             old.IsHovered = false;
+            old.OnPointerLeft();
         }
 
         for (; visual is not null; visual = visual.PlaceParent)

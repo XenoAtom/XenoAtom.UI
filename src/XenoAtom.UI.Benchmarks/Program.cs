@@ -39,11 +39,17 @@ switch (args)
     case ["texts"]:
         Texts.Run();
         return;
+    case ["editor"]:
+        Editors.Run();
+        return;
     case ["trees"]:
         Trees.Run();
         return;
     case ["colors"]:
         ColorPanels.Run();
+        return;
+    case ["charts"]:
+        Charts.Run();
         return;
 }
 
@@ -254,6 +260,9 @@ namespace XenoAtom.UI.Benchmarks
             }
             while (_platform.HasWork);
         }
+
+        /// <summary>One turn of the app, also when another thread wants the next one already.</summary>
+        public void TurnOnce() => _runner.Turn();
 
         public void Dispose() => _runner.Dispose();
     }
