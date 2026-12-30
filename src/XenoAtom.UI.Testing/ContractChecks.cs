@@ -109,7 +109,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             Role.ToggleButton or Role.CheckBox or Role.Switch => (SemanticActions.Toggle, true, false),
             Role.RadioButton or Role.Tab => (SemanticActions.Select, false, false),
             Role.TextBox or Role.PasswordBox or Role.SearchBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.SetValue : SemanticActions.None, false, false),
-            Role.Slider or Role.NumberBox => (SemanticActions.Increase | SemanticActions.Decrease, false, true),
+            Role.Slider or Role.NumberBox => ((node.States & SemanticStates.ReadOnly) == 0 ? SemanticActions.Increase | SemanticActions.Decrease : SemanticActions.None, false, true),
             Role.Meter => (SemanticActions.None, false, true),
             _ => (SemanticActions.None, false, false),
         };
@@ -339,6 +339,11 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
             return;
         }
 
+        foreach (var choice in stage.GetChoices())
+        {
+            Expect(!string.IsNullOrWhiteSpace(choice.Name), $"{choice} can be chosen and has no name, so nobody who hears it knows what it is.");
+        }
+
         // Each begins at another one, because what is chosen already does not have to act.
         Choose(first);
         ExpectChoice("Select of a screen reader", () => Choose(second), second.Target);
@@ -542,10 +547,13 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         using var stage = Open();
         var size = stage.Control.Size;
         var wasSeen = !stage.IsBlank();
+
+        // Each of several choices goes to whole pixels for itself.
+        var parts = Math.Max(1, stage.GetChoices().Count);
         foreach (var scale in s_scales)
         {
             stage.App.SetScale(scale);
-            Expect(IsNear(stage.Control.Size, size), Invariant($"It is {size} large at the scale 1, and {stage.Control.Size} at {scale}."));
+            Expect(IsNear(stage.Control.Size, size, parts), Invariant($"It is {size} large at the scale 1, and {stage.Control.Size} at {scale}."));
             if (stage.CanSee)
             {
                 Expect(!wasSeen || !stage.IsBlank(), Invariant($"There is nothing to see of it at the scale {scale}."));
@@ -812,7 +820,7 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
     /// <summary>Gets the node of the control, which is the first one in its place.</summary>
     private static TestNode GetSubject(TestApplication app) => app.Find<Visual>(static visual => visual.Parent is { Id: HolderId });
 
-    private static bool IsNear(SizeF64 one, SizeF64 other) => Math.Abs(one.Width - other.Width) <= 1.01 && Math.Abs(one.Height - other.Height) <= 1.01;
+    private static bool IsNear(SizeF64 one, SizeF64 other, int parts = 1) => Math.Abs(one.Width - other.Width) <= 1.01 * parts && Math.Abs(one.Height - other.Height) <= 1.01 * parts;
 
     private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
 

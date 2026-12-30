@@ -43,6 +43,9 @@ internal sealed partial class TextView : Visual
 
     private TextEditor Editor => _field.Editor;
 
+    /// <summary>Gets whether a short text stands at the right. A number does, unless the window goes from right to left.</summary>
+    private bool IsAtRight => IsRightToLeft != _field.IsNumeric;
+
     private double Room => Math.Max(0, Bind.Size.Peek().Width - (2 * Inset));
 
     /// <summary>Shows what the editor has now, with the caret in the view.</summary>
@@ -103,7 +106,7 @@ internal sealed partial class TextView : Visual
         var origin = new PointF64(Inset + shown.Left, top);
         if (layout.Text.IsEmpty && shown.Placeholder is { } placeholder)
         {
-            placeholder.Draw(context, new PointF64(IsRightToLeft ? Size.Width - Inset - placeholder.Width : Inset, top), ThemeColor.InkFaint);
+            placeholder.Draw(context, new PointF64(IsAtRight ? Size.Width - Inset - placeholder.Width : Inset, top), ThemeColor.InkFaint);
         }
 
         var isUsed = _field.IsFocused;
@@ -139,7 +142,7 @@ internal sealed partial class TextView : Visual
     /// <param name="shown">A visual in the window: this one, or the field when nothing shows the text.</param>
     /// <param name="sizes">The sizes of the theme.</param>
     internal void SetLook(Visual shown, ThemeSizes sizes)
-        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(TextKind.Body), double.PositiveInfinity);
+        => Editor.Look = new EditorLook(shown.Window!.Application!.Texts, sizes.GetText(_field.IsNumeric ? TextKind.Numeric : TextKind.Body), double.PositiveInfinity);
 
     /// <summary>The line is in the middle, on a whole pixel.</summary>
     private double GetTop() => Round(Math.Max(0, Bind.Size.Peek().Height - Editor.Layout.Height) / 2, Window?.Scale ?? 1);
@@ -168,14 +171,14 @@ internal sealed partial class TextView : Visual
     private double FindLeft(double last)
     {
         var (layout, room) = (Editor.Layout, Room);
-        var isAtRight = Bind.IsRightToLeft.Peek();
+        using var untracked = Run.Untracked();
 
         // The width of a line does not count the spaces at its end, and somebody who writes one wants to see it.
         var width = Math.Max(layout.Width, layout.GetCaret(new TextPosition(layout.Text.Length) { IsAfterPrevious = true }).Left);
         if (width <= room || !_field.IsUsed)
         {
-            // While nobody writes, the start is what tells the most.
-            return isAtRight ? room - width : 0;
+            // While nobody writes, the start is what tells the most. That of a number is at the left in each window, with its minus.
+            return IsAtRight && (width <= room || !_field.IsNumeric) ? room - width : 0;
         }
 
         var caret = layout.GetCaret(Editor.SeenCaret ?? new TextPosition(Editor.SeenComposition.Start)).Left;

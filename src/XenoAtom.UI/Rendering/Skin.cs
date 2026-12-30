@@ -100,6 +100,21 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Rule> GetRule(Rule rule) => TimbreRule.Default;
 
+    /// <summary>Gets what draws a segment of a <see cref="SegmentedControl"/>.</summary>
+    /// <param name="segment">The segment.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SegmentButton> GetSegmentButton(SegmentButton segment) => TimbreSegmentButton.Default;
+
+    /// <summary>Gets what draws a segmented control, below its segments.</summary>
+    /// <param name="control">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SegmentedControl> GetSegmentedControl(SegmentedControl control) => TimbreSegmentedControl.Default;
+
+    /// <summary>Gets what draws a slider.</summary>
+    /// <param name="slider">The slider.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<Slider> GetSlider(Slider slider) => TimbreSlider.Default;
+
     /// <summary>Gets what draws a spinner.</summary>
     /// <param name="spinner">The spinner.</param>
     /// <returns>The renderer.</returns>

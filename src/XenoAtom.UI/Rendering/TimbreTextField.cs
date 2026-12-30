@@ -13,8 +13,9 @@ public class TimbreTextField : ControlRenderer<TextField>
     private const double Padding = 8;
     private const double Gap = 7;
 
-    // A usual line, such as a name or an address. A form gives a field the width that it wants.
+    // A usual line, such as a name or an address, and a usual number. A form gives a field the width that it wants.
     private const double UsualWidth = 200;
+    private const double NumberWidth = 112;
 
     /// <summary>Gets the renderer that all fields share.</summary>
     public static TimbreTextField Default { get; } = new();
@@ -45,7 +46,7 @@ public class TimbreTextField : ControlRenderer<TextField>
         return new SizeHints
         {
             Min = new SizeF64(min, height),
-            Natural = new SizeF64(Math.Max(UsualWidth, min), height),
+            Natural = new SizeF64(Math.Max(control.IsNumeric ? context.RoundUp(new SizeF64(NumberWidth * context.Sizes.TextScale, 0)).Width : UsualWidth, min), height),
             ShrinkX = 1,
             Baseline = text.Baseline + ((height - text.Natural.Height) / 2),
         };

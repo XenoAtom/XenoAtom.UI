@@ -84,5 +84,43 @@ internal static class ChoosePages
             Keys = [("Arrows", "Choose the next one"), ("Tab", "Goes to the one that is chosen"), ("Space", "Chooses, when none is chosen yet")],
             Doc = Doc,
         },
+        new("Segmented control", Group, Icons.Columns, "One of two to five words or icons, such as the view of a list. It counts at once.")
+        {
+            Stage = static () =>
+            {
+                var control = new SegmentedControl<string>("Day", "Day", "Week", "Month") { Name = "Range" };
+                return new Stage(control, Knob.Value("Value", () => control.Value), Knob.Value("ChosenIndex", () => $"{control.ChosenIndex}"), Knob.Switch("IsEnabled", control.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Only icons", "Each one needs a name for a screen reader.", static () => new SegmentedControl<int>(1, static view => view == 1 ? new Icon(Icons.List) { Name = "List" } : new Icon(Icons.Grid) { Name = "Grid" }, 1, 2) { Name = "View" }),
+            ],
+            Sample = ("SegmentedSample.cs", SegmentedSample.Create),
+            Keys = [("Arrows", "Choose the next one"), ("Home, End", "Choose the first and the last one")],
+            Doc = Doc,
+        },
+        new("Slider", Group, Icons.Faders, "A number that is set by its place, when the hand and the ear or the eye find it, and not its digits.")
+        {
+            Stage = static () =>
+            {
+                var slider = new Slider { Name = "Mix", Value = .62, DefaultValue = .5, Width = 240 };
+                return new Stage(
+                    slider,
+                    Knob.Number("Value", slider.Bind.Value, 0, 1),
+                    Knob.Number("Step", slider.Bind.Step, 0, 1),
+                    Knob.Number("MarkDistance", slider.Bind.MarkDistance, 0, 1),
+                    Knob.Switch("IsEnabled", slider.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("Upright", "The largest value is at the top. A longer mark is the usual one.", static () => new HStack(
+                    new Slider { Name = "Bass", Value = .4, IsVertical = true, DefaultValue = .5, Height = 104 },
+                    new Slider { Name = "Middle", Value = .5, IsVertical = true, DefaultValue = .5, Height = 104 },
+                    new Slider { Name = "Treble", Value = .7, IsVertical = true, MarkDistance = .25, Height = 104 }).Spacing(16)),
+            ],
+            Sample = ("SliderSample.cs", SliderSample.Create),
+            Keys = [("Arrows", "One step"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
+            Doc = Doc,
+        },
     ];
 }

@@ -17,6 +17,9 @@ internal sealed partial class SdlWindow
     private bool _isTransparent;
     private PointF64 _placeInOwner;
 
+    // How often it was put back since it got its place. A limit, so that it never fights with another program for ever.
+    private int _returns;
+
     public bool IsPopup => _owner is not null;
 
     /// <summary>Gets the window that has the keyboard for a popup, also over other popups.</summary>
@@ -86,6 +89,7 @@ internal sealed partial class SdlWindow
     {
         _request = request;
         var place = FindPlace();
+        _returns = 0;
         SDL.SetWindowSize(_handle, place.W, place.H);
         SDL.SetWindowPosition(_handle, place.X, place.Y);
         UpdateMetrics();
@@ -96,9 +100,16 @@ internal sealed partial class SdlWindow
     {
         if (IsPopup)
         {
-            var units = Root.UnitsPerPoint;
-            SDL.SetWindowPosition(_handle, (int)Math.Round(_placeInOwner.X / units), (int)Math.Round(_placeInOwner.Y / units));
+            var (x, y) = GetPoints();
+            SDL.SetWindowPosition(_handle, x, y);
         }
+    }
+
+    /// <summary>Gets the place in the owner in the coordinates of SDL.</summary>
+    private (int X, int Y) GetPoints()
+    {
+        var units = Root.UnitsPerPoint;
+        return ((int)Math.Round(_placeInOwner.X / units), (int)Math.Round(_placeInOwner.Y / units));
     }
 
     /// <summary>The driver decides only with the first frame whether the window can be transparent. When it cannot, there is no room for a shadow.</summary>
@@ -115,12 +126,24 @@ internal sealed partial class SdlWindow
 
     private void OnPopupMoved()
     {
-        // Only the compositor of Wayland moves a popup by itself.
-        if (_platform.IsWayland && SDL.GetWindowPosition(_handle, out var x, out var y))
+        if (!SDL.GetWindowPosition(_handle, out var x, out var y))
         {
+            return;
+        }
+
+        if (_platform.IsWayland)
+        {
+            // The compositor moves a popup by itself.
             var units = Root.UnitsPerPoint;
             _placeInOwner = new PointF64(x * units, y * units);
             UpdateMetrics();
+        }
+        else if (_platform.IsX11 && GetPoints() is var place && place != (x, y) && _returns < 8)
+        {
+            // When the owner moves, SDL moves its popups to the last place that the X server has told. While a new one is on its way, this is the old one,
+            // and the popup would stay there.
+            _returns++;
+            SDL.SetWindowPosition(_handle, place.X, place.Y);
         }
     }
 

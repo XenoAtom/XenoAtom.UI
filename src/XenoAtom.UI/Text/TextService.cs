@@ -27,6 +27,8 @@ internal sealed class TextService : IDisposable
     // The numbers of the colors come from the text, so all texts share these.
     private readonly Dictionary<(ThemeText Style, TextDecorations Decorations, int Color), TextStyle> _spanStyles = [];
 
+    private readonly Dictionary<ThemeText, double> _baselines = [];
+
     /// <summary>What stands for a part that is not shown.</summary>
     public const string Ellipsis = "\u2026";
 
@@ -71,6 +73,18 @@ internal sealed class TextService : IDisposable
 
     /// <summary>Gets how wide a text is in one line.</summary>
     public double Measure(in TextParts parts) => Append(GetBuilders(parts.Style.Fonts).OfChanges, parts).Measure(GetStyle(parts.Style).Options).Width;
+
+    /// <summary>Gets where the letters stand in a line, from its top.</summary>
+    public double GetBaseline(in ThemeText style)
+    {
+        if (!_baselines.TryGetValue(style, out var baseline))
+        {
+            baseline = Create("x", style).Lines[0].Baseline;
+            _baselines.Add(style, baseline);
+        }
+
+        return baseline;
+    }
 
     /// <summary>Makes the glyphs of a text that stays, with options that are there already.</summary>
     public TextLayout Build(in TextParts parts, TextLayoutOptions options) => Append(GetBuilders(parts.Style.Fonts).OfTexts, parts).Build(options);

@@ -56,6 +56,21 @@ public class UIStrings
     /// <summary>Gets what a field says while its text is no value. <see cref="Controls.TextBox{T}.InvalidText"/> can say more, because it knows the value.</summary>
     public virtual string InvalidValue => "This is not a valid value.";
 
+    /// <summary>Gets what a field for a number says while its text is none.</summary>
+    public virtual string InvalidNumber => "Use a number.";
+
+    /// <summary>Gets what a field for a number says while the number is too small or too large.</summary>
+    /// <param name="minimum">The smallest number, as it is written, or <see langword="null"/> when there is none.</param>
+    /// <param name="maximum">The largest one, or <see langword="null"/>.</param>
+    /// <returns>What works.</returns>
+    public virtual string GetNumberRange(string? minimum, string? maximum) => (minimum, maximum) switch
+    {
+        (null, null) => InvalidNumber,
+        (null, _) => $"Use {maximum} or less.",
+        (_, null) => $"Use {minimum} or more.",
+        _ => $"Use a number from {minimum} to {maximum}.",
+    };
+
     /// <summary>Gets the title of what stands in the place of a component that has failed.</summary>
     public virtual string PartHasFailed => "This part has failed";
 
