@@ -61,7 +61,7 @@ public partial class Window
             if (inner.ScrolledBy is { } scroller)
             {
                 // The one around it scrolls to where the visual is then.
-                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion ?? scroller.Viewer.GetControlMotion(Motion.Eighth)));
+                bounds = bounds.Offset(scroller.ScrollTo(bounds, ScrollRoom, motion ?? scroller.Scroller.Viewer.GetControlMotion(Motion.Eighth)));
 
                 // What the viewport cuts off cannot be seen in any case.
                 var seen = RectF64.Intersect(bounds, scroller.Viewport);

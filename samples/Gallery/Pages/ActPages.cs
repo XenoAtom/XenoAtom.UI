@@ -27,9 +27,9 @@ internal static class ActPages
                     button,
                     Knob.Text("Content", text),
                     Knob.Choice("Kind", button.Bind.Kind),
-                    Knob.Choice("IsChecked", button.Bind.IsChecked, ("null", null), ("false", false), ("true", true)),
+                    Knob.Choice("IsChecked", button.Bind.IsChecked, (Knob.NotSet, null), ("No", false), ("Yes", true)),
                     Knob.Switch("IsEnabled", button.Bind.IsEnabled),
-                    Knob.Value("IsPressed", () => button.IsPressed ? "true" : "false"));
+                    Knob.Value("IsPressed", () => button.IsPressed));
             },
             Examples =
             [
@@ -74,7 +74,7 @@ internal static class ActPages
             Stage = static () =>
             {
                 var link = new Link("Read the guide", new Uri("https://xenoatom.github.io"));
-                return new Stage(link, Knob.Choice("Text", link.Bind.Text, ("null", null), ("Read the guide", "Read the guide")), Knob.Switch("IsEnabled", link.Bind.IsEnabled));
+                return new Stage(link, Knob.Choice("Text", link.Bind.Text, (Knob.NotSet, null), ("Read the guide", "Read the guide")), Knob.Switch("IsEnabled", link.Bind.IsEnabled));
             },
             Examples = [new("Nothing opens it", "A link opens pages and mails, and nothing else. Of another address it only shows the text, which can be copied.", static () => new Link("A file", new Uri("file:///notes.txt")))],
             Sample = ("LinkSample.cs", LinkSample.Create),

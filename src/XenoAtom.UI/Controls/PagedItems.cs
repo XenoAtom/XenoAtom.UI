@@ -38,6 +38,11 @@ public sealed class PagedItems<T>
     private readonly List<PagedSource<T>> _sources = [];
     private readonly List<Request> _requests = [];
 
+    // The requests of LoadRangeAsync that run, and those that wait for room. Each has a task of its own: of several that wait for the same one, only the first goes on at once.
+    private int _ranges;
+    private readonly Queue<TaskCompletionSource> _waiting = new();
+    private Exception? _rangeError;
+
     // The pages that somebody needs now, without one twice, the first one first.
     private readonly SortedSet<int> _needed = [];
 
@@ -109,7 +114,9 @@ public sealed class PagedItems<T>
         _error.VerifyAccess();
         _shown?.Failed.Clear();
         _next?.Failed.Clear();
+        _rangeError = null;
         _error.Value = null;
+        Tell();
         Post();
     }
 
@@ -127,7 +134,7 @@ public sealed class PagedItems<T>
 
     internal bool IsLoaded(int index) => _shown is { } shown && shown.Pages.ContainsKey(index / PageSize);
 
-    internal bool HasFailed(int index) => _shown is { } shown && shown.Failed.Contains(index / PageSize);
+    internal bool HasFailed(int index) => _shown is { } shown && shown.Failed.ContainsKey(index / PageSize);
 
     /// <summary>Finds the first item from an index on that is here.</summary>
     internal int FindLoaded(int index)
@@ -197,21 +204,59 @@ public sealed class PagedItems<T>
             return null;
         }
 
+        while (!HasRoom)
+        {
+            var room = new TaskCompletionSource();
+            _waiting.Enqueue(room);
+            await room.Task;
+            if (cancellationToken.IsCancellationRequested || !ReferenceEquals(answer, _shown))
+            {
+                return null;
+            }
+        }
+
+        _ranges++;
         try
         {
             var page = await answer.Loader(new PageRequest(start, count), cancellationToken);
             Verify(page, start, count);
-            return ReferenceEquals(answer, _shown) && !cancellationToken.IsCancellationRequested ? page.Items : null;
+            if (!ReferenceEquals(answer, _shown) || cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            // There can be fewer by now than when it was asked.
+            _rangeError = null;
+            var rest = Math.Max(0, ShownCount - start);
+            return page.Items.Count <= rest ? page.Items : [.. page.Items.Take(rest)];
         }
         catch (Exception exception)
         {
-            if (!cancellationToken.IsCancellationRequested)
+            if (ReferenceEquals(answer, _shown) && !cancellationToken.IsCancellationRequested)
             {
-                _error.Value = exception;
+                _rangeError = exception;
             }
 
             return null;
         }
+        finally
+        {
+            _ranges--;
+            OnRequestEnded();
+        }
+    }
+
+    private bool HasRoom => _requests.Count + _ranges < MostRequests;
+
+    /// <summary>There is room for another request. A range that waits comes before the pages.</summary>
+    private void OnRequestEnded()
+    {
+        while (HasRoom && _waiting.TryDequeue(out var room))
+        {
+            room.SetResult();
+        }
+
+        Post();
     }
 
     // It runs after the frame or the input that needs something, because the code of the app has no place in the middle of a layout.
@@ -251,7 +296,7 @@ public sealed class PagedItems<T>
         {
             _isOld = false;
             _next = new Answer(loader);
-            _error.Value = null;
+            _rangeError = null;
         }
 
         Load();
@@ -272,17 +317,21 @@ public sealed class PagedItems<T>
             Tell();
         }
 
-        var isMissing = false;
+        var (isMissing, error) = (false, _rangeError);
         foreach (var page in _needed)
         {
             if (answer.Pages.TryGetValue(page, out var loaded))
             {
                 loaded.LastUse = ++_uses;
             }
-            else if (!answer.Failed.Contains(page))
+            else if (answer.Failed.TryGetValue(page, out var failure))
+            {
+                error ??= failure;
+            }
+            else
             {
                 isMissing = true;
-                if (_requests.Count < MostRequests && !IsRequested(answer, page))
+                if (HasRoom && !IsRequested(answer, page))
                 {
                     var request = new Request(answer, page);
                     _requests.Add(request);
@@ -292,6 +341,7 @@ public sealed class PagedItems<T>
         }
 
         _isLoading.Value = isMissing;
+        _error.Value = error;
         Forget(answer);
     }
 
@@ -375,21 +425,21 @@ public sealed class PagedItems<T>
 
         _requests.Remove(request);
         request.Work.Dispose();
-        if (ReferenceEquals(answer, _next) || (ReferenceEquals(answer, _shown) && _next is null))
+        if (!request.IsCanceled && (ReferenceEquals(answer, _next) || (ReferenceEquals(answer, _shown) && _next is null)))
         {
+            // A canceled one can have an answer too. It can be older than what is here by now.
             if (error is null)
             {
                 Take(answer, request.Page, page);
             }
-            else if (!request.IsCanceled)
+            else
             {
-                answer.Failed.Add(request.Page);
-                _error.Value = error;
+                answer.Failed[request.Page] = error;
                 Tell();
             }
         }
 
-        Post();
+        OnRequestEnded();
     }
 
     private void Take(Answer answer, int number, in Page<T> page)
@@ -486,7 +536,7 @@ public sealed class PagedItems<T>
 
         public Dictionary<int, Loaded> Pages { get; } = [];
 
-        public HashSet<int> Failed { get; } = [];
+        public Dictionary<int, Exception> Failed { get; } = [];
     }
 
     private sealed class Loaded(IReadOnlyList<T> items)

@@ -1,0 +1,29 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>What the parts of a grid ask it, whatever its items are.</summary>
+internal interface IDataGrid
+{
+    /// <summary>Gets what the grid knows of its columns.</summary>
+    GridColumns Columns { get; }
+
+    /// <summary>Gets how many of the first columns stay.</summary>
+    int FrozenColumns { get; }
+
+    /// <summary>Gets whether there are fields for the filters.</summary>
+    bool ShowsFilters { get; }
+
+    /// <summary>Gets or sets the column to which the keys have gone.</summary>
+    DataGridColumn? CurrentColumn { get; set; }
+
+    /// <summary>Gets the title and the text of the cell to which the keys have gone, or <see langword="null"/>.</summary>
+    string? GetCurrentCellText(DataGridRow row);
+
+    /// <summary>The keyboard has left something in these cells.</summary>
+    /// <param name="cells">The cells.</param>
+    /// <param name="next">What has the keyboard now.</param>
+    void OnFocusLeft(DataGridCells cells, Visual? next);
+}

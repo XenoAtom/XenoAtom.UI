@@ -64,8 +64,8 @@ internal static class ShowPages
                 return new Stage(
                     meter,
                     Knob.Number("Value", meter.Bind.Value, 0, 32),
-                    Knob.Choice("CautionFrom", meter.Bind.CautionFrom, ("NaN", double.NaN), ("16", 16), ("24", 24)),
-                    Knob.Choice("FaultFrom", meter.Bind.FaultFrom, ("NaN", double.NaN), ("20", 20), ("29", 29)),
+                    Knob.Choice("CautionFrom", meter.Bind.CautionFrom, (Knob.NotSet, double.NaN), ("16", 16), ("24", 24)),
+                    Knob.Choice("FaultFrom", meter.Bind.FaultFrom, (Knob.NotSet, double.NaN), ("20", 20), ("29", 29)),
                     Knob.Switch("HoldsPeak", meter.Bind.HoldsPeak),
                     Knob.Choice("Trend", meter.Bind.Trend));
             },
@@ -95,7 +95,7 @@ internal static class ShowPages
                 var bar = new ProgressBar { Name = "Copying files", Value = .64, Width = 200 };
                 return new Stage(
                     bar,
-                    Knob.Choice("Value", bar.Bind.Value, ("null", null), ("0", 0), ("0.3", .3), ("0.64", .64), ("1", 1)),
+                    Knob.Choice("Value", bar.Bind.Value, ("Unknown", null), ("0", 0), ("0.3", .3), ("0.64", .64), ("1", 1)),
                     Knob.Switch("IsFailed", bar.Bind.IsFailed));
             },
             Examples =
@@ -120,7 +120,7 @@ internal static class ShowPages
                     Knob.Number("Minimum", scope.Bind.Minimum, 0, 40),
                     Knob.Number("Maximum", scope.Bind.Maximum, 60, 200),
                     Knob.Number("Width", scope.Bind.Width, 80, 300),
-                    Knob.Value("HasSignal", () => $"{scope.HasSignal}"));
+                    Knob.Value("HasSignal", () => scope.HasSignal));
             },
             Examples = [new("No signal", "After four intervals without a value the curve goes out, and then the words come.", static () => new Scope { Name = "Microphone", Width = 200, Height = 64 })],
             Sample = ("ScopeSample.cs", ScopeSample.Create),
@@ -134,8 +134,8 @@ internal static class ShowPages
                 return new Stage(
                     sparkline,
                     Knob.Switch("IsLive", sparkline.Bind.IsLive),
-                    Knob.Choice("Minimum", sparkline.Bind.Minimum, ("NaN", double.NaN), ("0", 0)),
-                    Knob.Choice("Maximum", sparkline.Bind.Maximum, ("NaN", double.NaN), ("100", 100), ("200", 200)));
+                    Knob.Choice("Minimum", sparkline.Bind.Minimum, ("Automatic", double.NaN), ("0", 0)),
+                    Knob.Choice("Maximum", sparkline.Bind.Maximum, ("Automatic", double.NaN), ("100", 100), ("200", 200)));
             },
             Examples =
             [
