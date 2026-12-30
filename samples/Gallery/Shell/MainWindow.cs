@@ -12,7 +12,7 @@ namespace Gallery.Shell;
 /// <summary>The window: the list of the pages, one page, and the look of the whole app.</summary>
 internal static class MainWindow
 {
-    // In units with texts of 100 %. Below, the panel at the right goes first, then the list.
+    // In units with texts of 100 %. Below, the panel at the right goes first, then the list. Whoever wants the panel in less room has it in the place of the page.
     private const double RoomForLook = 940;
     private const double RoomForList = 620;
 
@@ -28,7 +28,8 @@ internal static class MainWindow
 
         // What the person has asked for counts more than the room.
         var wantsLook = new State<bool?>(null);
-        var showsLook = new Computed<bool>(() => wantsLook.Value ?? window.Size.Width >= RoomForLook * GetScale());
+        var hasRoomForLook = new Computed<bool>(() => window.Size.Width >= RoomForLook * GetScale());
+        var showsLook = new Computed<bool>(() => wantsLook.Value ?? hasRoomForLook.Value);
         var showsList = new Computed<bool>(() => window.Size.Width >= RoomForList * GetScale());
 
         ScrollViewer? body = null;
@@ -39,11 +40,13 @@ internal static class MainWindow
         window.Commands.Add(toggleLook);
         window.Commands.Add(find);
 
-        body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf)).Transition(Transition.Fade, Motion.Eighth)) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        body = new ScrollViewer(new ComputedVisual(() => PageView.Create(page.Value, shelf)).Transition(Transition.Fade, Motion.Eighth)) { HorizontalAlignment = HorizontalAlignment.Stretch }
+            .IsVisible(() => hasRoomForLook.Value || !showsLook.Value);
+        var lookInstead = new If(() => showsLook.Value && !hasRoomForLook.Value, () => new ScrollViewer(LookPanel.Create(look)));
         window.Content = new DockLayout()
             .Left(new If(() => showsList.Value, () => new Plate(CreateList(pages, page, filter, search, Open)) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 208, Margin = new InsetsF64(0, 0, 3, 0) }) { KeepsContent = true })
-            .Right(new If(() => showsLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 276, Margin = new InsetsF64(3, 0, 0, 0) }))
-            .Center(new Plate(new DockLayout().Top(CreateBar(pages, page, showsList, toggleLook, Open)).Center(body)) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
+            .Right(new If(() => showsLook.Value && hasRoomForLook.Value, () => new Plate(new ScrollViewer(LookPanel.Create(look))) { IsQuiet = true, Padding = default, VerticalAlignment = VerticalAlignment.Stretch, Width = 276, Margin = new InsetsF64(3, 0, 0, 0) }))
+            .Center(new Plate(new DockLayout().Top(CreateBar(pages, page, showsList, toggleLook, Open)).Center(new ZStack(body, lookInstead))) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch })
             .Padding(3).VerticalAlignment(VerticalAlignment.Stretch).HorizontalAlignment(HorizontalAlignment.Stretch);
         return window;
 
@@ -51,6 +54,11 @@ internal static class MainWindow
         {
             page.Value = next;
             body!.Offset = default;
+            if (!hasRoomForLook.Value)
+            {
+                // The look would hide the page.
+                wantsLook.Value = null;
+            }
         }
 
         double GetScale() => look.TextSize.Value / 100d;

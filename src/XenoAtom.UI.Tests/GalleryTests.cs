@@ -201,6 +201,26 @@ public sealed class GalleryTests
         Assert.AreEqual(default, body.Offset);
     }
 
+    /// <summary>Beside the page, the look would leave it no room in a narrow window. The page is there again when the look has gone.</summary>
+    [TestMethod]
+    public void TheLook_TakesThePlaceOfThePage_InANarrowWindow()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Button" }));
+        app.Resize(new SizeF64(420, 360));
+        Assert.IsTrue(app.Exists(Role.Text, "In code"));
+        Assert.IsFalse(app.Exists(Role.ToggleButton, "Aubade"));
+
+        app.Find(Role.ToggleButton, "Look").Click();
+        app.FinishMotion();
+        Assert.IsFalse(app.Exists(Role.Text, "In code"));
+        Assert.IsGreaterThan(400, app.Find<ScrollViewer>(static viewer => viewer.IsEffectivelyVisible && viewer.Content is not ComputedVisual).Bounds.Width);
+
+        app.Find(Role.ToggleButton, "Look").Click();
+        app.FinishMotion();
+        Assert.IsTrue(app.Exists(Role.Text, "In code"));
+        Assert.IsFalse(app.Exists(Role.ToggleButton, "Aubade"));
+    }
+
     /// <summary>What cannot be a size is not given to the control. The field says what works.</summary>
     [TestMethod]
     [DataRow("Text box", "Width")]
