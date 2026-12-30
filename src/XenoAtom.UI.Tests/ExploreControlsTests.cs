@@ -48,6 +48,7 @@ public sealed class ExploreControlsTests
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
         var load = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+        var (points, otherPoints) = (new ChartData(50), new ChartData([new(0, 3), new(20, 6), new(45, 2)]));
         load.Fill([3, 1, 4, 1, 5]);
         var log = new TextBlock();
         var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
@@ -202,7 +203,18 @@ public sealed class ExploreControlsTests
                     new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
                     new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
                     new Sparkline { Name = "Small load", History = load }.IsLive(() => count.Value % 2 == 0),
-                    new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value)) { Spacing = 6 },
+                    new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value),
+                    new Button("Add points").Click(() => points.Add(count.Value * 5, count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
+                    new LineChart { Name = "Lines", ValueAxis = { Unit = "W" }, Limits = { new ChartLimit("Limit", 8) }, Series = { new LineSeries("one", points) { IsFilled = true }, new LineSeries("other", otherPoints) } }
+                        // Never wider than the window: nobody could scroll to the names at its right side.
+                        .MaxWidth(() => 40 + (count.Value * 67 % 600)).Height(() => 60 + (count.Value * 31 % 200)),
+                    new BarChart<int>(rows, static row => $"Row {row}")
+                    {
+                        Name = "Bars",
+                        Limits = { new ChartLimit("Most", 5) },
+                        Series = { new BarSeries<int>("up", row => (row * 7 % 9) - (count.Value % 3)), new BarSeries<int>("down", static row => row % 4 == 3 ? double.NaN : -row) },
+                    }
+                        .IsHorizontal(() => count.Value % 2 == 1).IsStacked(() => isOn.Value).Values(() => (BarValues)(count.Value % 3)).HasPatterns(() => isOpen.Value).MaxWidth(() => 40 + (count.Value * 53 % 500)).Height(() => 60 + (count.Value * 41 % 200))) { Spacing = 6 },
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
