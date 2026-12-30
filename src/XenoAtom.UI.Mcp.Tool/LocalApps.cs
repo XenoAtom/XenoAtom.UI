@@ -24,7 +24,7 @@ internal sealed class LocalApps(string folder) : IInspectedApps, IAsyncDisposabl
         try
         {
             var running = await FindRunningAsync(cancellationToken).ConfigureAwait(false);
-            return running.Select(static app => new InspectedAppEntry(GetKey(app), app.Name, app.Program)).ToArray();
+            return running.Select(static app => new InspectedAppEntry(GetKey(app), app.Name, Program: app.Program)).ToArray();
         }
         finally
         {

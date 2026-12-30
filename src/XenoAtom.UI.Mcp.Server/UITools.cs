@@ -24,6 +24,8 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const int MaxMatches = 50;
     private const int MaxRegions = 10;
     private const int MaxKept = 20;
+    private const int MaxLogs = 10;
+    private const string AfterTheEnd = "The app has ended after this.";
 
     private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
 
@@ -35,6 +37,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     // Two pictures of the same place, also before and after a restart of the application
     private readonly Dictionary<string, (byte[] Data, CaptureInfo Info)> _kept = [];
     private readonly Lock _lock = new();
+    private readonly List<StepLog> _logs = [];
     private int _lastPicture;
 
     /// <summary>Gets the tools, always in the same order.</summary>
@@ -102,6 +105,11 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             "Tells what went wrong in an app: its last exceptions with the place in the code, the warnings of the framework, and for an app that app_start has started also the last lines that it has written, even after it has ended. Use it when an app does nothing, looks broken or is gone.",
             isReadOnly: true,
             $$"""{ {{App}} }"""),
+        Create(
+            "ui_test",
+            "Writes what you have done with ui_act, ui_input, ui_set and ui_wait as a test in C#, with roles and names instead of numbers. Use it when you have found a fault or have checked a feature: the test shows it again, also after the app has crashed. The answer is code to put into a test project that references XenoAtom.UI.Testing.",
+            isReadOnly: true,
+            $$"""{ {{App}}, "name": { "type": "string", "description": "What is tested, as a name in C#, such as SavesTheHostName." }, "window": { "type": "string", "description": "The C# expression that creates the window, such as new MainWindow(). Then the test runs the app without a window and without waiting. Otherwise it starts the program that runs now." }, "expect": { "type": "array", "items": { "type": "string" }, "description": "Nodes, by number or id, that must be there at the end with their name and value as they are now." }, "last": { "type": "integer", "description": "Only so many of the last steps. The default is all since the app was seen first." } }"""),
     ];
 
     /// <summary>Creates a tool. A server uses this for its own tools beside <see cref="Tools"/>.</summary>
@@ -158,6 +166,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 "ui_explain" => CreateAnswer(await ExplainAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_look" => CreateAnswer(await LookAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_messages" => CreateAnswer(await GetMessagesAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_test" => CreateAnswer(await WriteTestAsync(values, cancellationToken).ConfigureAwait(false)),
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
             };
         }
@@ -211,7 +220,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     /// <summary>Tells what an app is, with its windows. One that hangs is there too, and the others do not wait for it.</summary>
     private async Task<string> DescribeAsync(InspectedAppEntry entry, CancellationToken cancellationToken)
     {
-        var text = $"{entry.Name}, app: \"{entry.Key}\"{(entry.Description is null ? "" : $", {entry.Description}")}";
+        var text = $"{entry.Name}, app: \"{entry.Key}\"{((entry.Description ?? entry.Program) is { } description ? $", {description}" : "")}";
         using var end = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         end.CancelAfter(s_timeToList);
         try
@@ -238,8 +247,14 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetText("direction"),
             arguments.GetText("reduced_motion") is null ? null : arguments.GetFlag("reduced_motion"),
             arguments.GetFlag("reset"));
-        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        return string.Join('\n', (await app.LookAsync(request, cancellationToken).ConfigureAwait(false)).Lines);
+        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var lines = (await app.LookAsync(request, cancellationToken).ConfigureAwait(false)).Lines;
+        if (request with { Node = null } != new LookRequest())
+        {
+            Record(entry, TestWriter.CreateNote("Here a tool has changed the look of the app. When it matters, show the app with this theme."));
+        }
+
+        return string.Join('\n', lines);
     }
 
     private async Task<string> GetMessagesAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -424,8 +439,13 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             action = nameof(SemanticActions.SetValue);
         }
 
-        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var result = await app.ActAsync(new ActRequest(node, action, arguments.GetText("value")), cancellationToken).ConfigureAwait(false);
+        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var value = arguments.GetText("value");
+        var locator = await LocateAsync(app, new ProbeRequest(node, HasLocator: true), cancellationToken).ConfigureAwait(false);
+        var result = await RecordAsync(
+            entry,
+            () => app.ActAsync(new ActRequest(node, action, value), cancellationToken),
+            () => TestWriter.WriteAction(locator, Enum.Parse<SemanticActions>(action, ignoreCase: true), value)).ConfigureAwait(false);
         return Write(result, "Done.", "It was not done: the node is disabled or hidden, or it refuses. ui_get tells which.");
     }
 
@@ -444,8 +464,9 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             throw new UIToolException("A reset has no value.");
         }
 
-        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var result = await app.SetPropertyAsync(request, cancellationToken).ConfigureAwait(false);
+        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var locator = await LocateAsync(app, new ProbeRequest(request.Node, HasLocator: true), cancellationToken).ConfigureAwait(false);
+        var result = await RecordAsync(entry, () => app.SetPropertyAsync(request, cancellationToken), () => TestWriter.WriteProperty(locator, request)).ConfigureAwait(false);
         return change switch
         {
             PropertyChange.Set => Write(result, "Set.", "It was not set: the node is gone."),
@@ -476,8 +497,124 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
             arguments.GetText("modifiers"),
             arguments.GetText("button"),
             arguments.GetText("text"));
-        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        return Write(await app.InputAsync(request, cancellationToken).ConfigureAwait(false), "Sent.", "It was not sent: the window has closed.");
+        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var isForKeyboard = request.Kind is InputKind.Key or InputKind.Text;
+        var place = !isForKeyboard && request is { X: { } x, Y: { } y } ? new Place(x, y) : (Place?)null;
+        var locator = await LocateAsync(app, new ProbeRequest(request.Node, place, HasLocator: true), cancellationToken).ConfigureAwait(false);
+        var isSecret = false;
+        if (isForKeyboard)
+        {
+            // The keyboard is in a named node, or wherever it is in a window. When nobody knows where, it can be a secret.
+            var field = locator?.Role == nameof(Accessibility.Role.Window)
+                ? await LocateAsync(app, new ProbeRequest(request.Node, IsFocused: true, HasLocator: true), cancellationToken).ConfigureAwait(false)
+                : locator;
+            isSecret = field is not { IsSecret: false };
+        }
+
+        var result = await RecordAsync(entry, () => app.InputAsync(request, cancellationToken), () => TestWriter.WriteInput(request, locator, isSecret)).ConfigureAwait(false);
+        return Write(result, "Sent.", "It was not sent: the window has closed.");
+    }
+
+    /// <summary>Finds out how a test finds what a step is about, before the step changes it. A step does not fail because of this.</summary>
+    private static async Task<NodeLocator?> LocateAsync(IInspectedApp app, ProbeRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await app.ProbeAsync(request, cancellationToken).ConfigureAwait(false)).Locator;
+        }
+        catch (JsonRpcException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Does a step and writes it down for ui_test, also when the code of the app fails in it. One that was refused is no step.</summary>
+    private async Task<ActResult> RecordAsync(InspectedAppEntry entry, Func<Task<ActResult>> act, Func<TestStep> write)
+    {
+        try
+        {
+            var result = await act().ConfigureAwait(false);
+            if (result.IsDone)
+            {
+                Record(entry, result.HasEnded ? TestWriter.AddNote(write(), AfterTheEnd) : write());
+            }
+
+            return result;
+        }
+        catch (JsonRpcException exception) when (exception.Code is InspectedAppErrors.Failed or InspectedAppErrors.Unknown or JsonRpcErrorCodes.Unavailable)
+        {
+            Record(entry, TestWriter.AddNote(write(), exception.Code == JsonRpcErrorCodes.Unavailable ? AfterTheEnd : exception.Message));
+            throw;
+        }
+    }
+
+    private void Record(InspectedAppEntry entry, TestStep step)
+    {
+        lock (_lock)
+        {
+            // The last one is the one that was used last.
+            var log = _logs.Find(log => log.App.Key == entry.Key && log.App.Program == entry.Program) ?? new StepLog(entry);
+            _logs.Remove(log);
+            if (_logs.Count == MaxLogs)
+            {
+                _logs.RemoveAt(0);
+            }
+
+            _logs.Add(log);
+            log.Add(step);
+        }
+    }
+
+    private async Task<string> WriteTestAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var name = arguments.GetText("name") ?? "ShowsWhatTheAgentDid";
+        if (!TestWriter.IsName(name))
+        {
+            throw new UIToolException($"\"{name}\" is no name of a method. Use letters and digits, and begin with a capital one, such as SavesTheHostName.");
+        }
+
+        var app = arguments.GetText("app");
+        InspectedAppEntry entry;
+        TestStep[] steps;
+        int forgotten;
+        lock (_lock)
+        {
+            var log = _logs.FindLast(log => app is null || log.App.Key == app || log.App.Name.Equals(app, StringComparison.OrdinalIgnoreCase))
+                ?? throw new UIToolException("There is no step yet. Do something with ui_act or ui_input first, and then ask for the test.");
+            (entry, forgotten) = (log.App, log.Forgotten);
+            steps = [.. log.Steps.TakeLast(arguments.GetCount("last", int.MaxValue, int.MaxValue))];
+            forgotten = steps.Length < log.Steps.Count ? 0 : forgotten;
+        }
+
+        var window = arguments.GetText("window");
+        if (window is null && entry.Program is null)
+        {
+            throw new UIToolException("Nobody knows the program of this app. Give the C# expression that creates its window, as \"window\".");
+        }
+
+        var expectations = new List<string>();
+        if (arguments.GetTexts("expect") is { Count: > 0 } nodes)
+        {
+            var running = await apps.ConnectAsync(entry.Key, cancellationToken).ConfigureAwait(false);
+            foreach (var node in nodes)
+            {
+                var locator = (await running.ProbeAsync(new ProbeRequest(node, HasLocator: true), cancellationToken).ConfigureAwait(false)).Locator;
+
+                // What nobody perceives has no node in the semantic tree.
+                var isVisual = locator?.Role == nameof(Accessibility.Role.None);
+                var page = await running.GetTreeAsync(new TreeQuery(node, isVisual, MaxNodes: 1, HasSemantics: true), cancellationToken).ConfigureAwait(false);
+                expectations.Add(TestWriter.WriteExpectation(locator, page.Nodes[0]));
+            }
+        }
+
+        var text = new StringBuilder();
+        if (forgotten > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"The first {forgotten} steps are not kept any more, so the test starts in the middle.\n");
+        }
+
+        text.Append(CultureInfo.InvariantCulture, $"{steps.Length} steps in {entry.Name} (\"{entry.Key}\"). Run it once, and see that it fails while the fault is there.\n```csharp\n");
+        return text.Append(TestWriter.Write(name, window, entry.Program, steps, expectations)).Append("```").ToString();
     }
 
     private async Task<string> WaitAsync(UIToolArguments arguments, CancellationToken cancellationToken)
@@ -490,8 +627,13 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         var query = new WaitQuery(filter.IsEmpty ? null : filter, isGone, arguments.GetCount("timeout", 10, (int)WaitQuery.MaxSeconds));
-        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var (entry, app) = await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false);
         var result = await app.WaitAsync(query, cancellationToken).ConfigureAwait(false);
+        if (result.IsMet)
+        {
+            Record(entry, TestWriter.WriteWait(filter, isGone, result.Node));
+        }
+
         var text = (result.IsMet, filter.IsEmpty, isGone) switch
         {
             (true, true, _) => "The app is at rest.",
@@ -631,11 +773,14 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     }
 
     private async Task<IInspectedApp> ConnectAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+        => (await ConnectToAsync(arguments, cancellationToken).ConfigureAwait(false)).App;
+
+    private async Task<(InspectedAppEntry Entry, IInspectedApp App)> ConnectToAsync(UIToolArguments arguments, CancellationToken cancellationToken)
     {
         var name = arguments.GetText("app");
         var found = await FindAsync(name, cancellationToken).ConfigureAwait(false);
         return found.Count == 1
-            ? await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false)
+            ? (found[0], await apps.ConnectAsync(found[0].Key, cancellationToken).ConfigureAwait(false))
             : throw new UIToolException(found.Count == 0
                 ? $"{(name is null ? "" : $"No app \"{name}\" runs. ")}{await ListAsync(cancellationToken).ConfigureAwait(false)}"
                 : $"Several apps fit. Say which one with \"app\": {string.Join(", ", found.Select(static entry => $"\"{entry.Key}\" ({entry.Name})"))}.");

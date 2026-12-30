@@ -226,11 +226,12 @@ public sealed record NodeSemantics(
     string? Error = null,
     string? LabeledBy = null);
 
-/// <summary>Asks about one visual: a node, what is at a place, or without both the one with the keyboard.</summary>
-/// <param name="Node">The node. With a place it only says which window is meant.</param>
+/// <summary>Asks about one visual: a node, what is at a place, or the one with the keyboard.</summary>
+/// <param name="Node">The node. With a place, or for the keyboard, it only says which window is meant, and is not needed for the only one.</param>
 /// <param name="Place">The place in the window, or <see langword="null"/>.</param>
+/// <param name="IsFocused">Whether the one with the keyboard is meant. It is without a node and a place, too.</param>
 /// <param name="HasLocator">Whether the answer has the <see cref="ProbeResult.Locator"/>.</param>
-public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool HasLocator = false);
+public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool IsFocused = false, bool HasLocator = false);
 
 /// <summary>What only the running visual knows.</summary>
 /// <param name="Node">Its node, or <see langword="null"/> when there is none.</param>

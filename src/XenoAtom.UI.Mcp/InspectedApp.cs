@@ -97,7 +97,7 @@ internal sealed class InspectedApp(Application application, McpEndpointOptions o
         {
             var window = FindWindow(inspector, request.Node);
             var visual = request.Place is { } place ? SnapshotBuilder.FindVisual(window, new PointF64(place.X, place.Y))
-                : request.Node is { } node ? inspector.GetVisual(Resolve(inspector, node))
+                : request is { Node: { } node, IsFocused: false } ? inspector.GetVisual(Resolve(inspector, node))
                 : window.FocusedVisual;
             if (visual is null)
             {

@@ -141,6 +141,22 @@ public class TestNode : TestScope
     /// <exception cref="TestFailedException">It cannot be closed now, or it is not there.</exception>
     public void Collapse() => Perform(SemanticActions.Collapse);
 
+    /// <summary>Makes its number one step larger.</summary>
+    /// <exception cref="TestFailedException">It has no number or is disabled, or it is not there.</exception>
+    public void Increase() => Perform(SemanticActions.Increase);
+
+    /// <summary>Makes its number one step smaller.</summary>
+    /// <exception cref="TestFailedException">It has no number or is disabled, or it is not there.</exception>
+    public void Decrease() => Perform(SemanticActions.Decrease);
+
+    /// <summary>Opens its menu.</summary>
+    /// <exception cref="TestFailedException">It has none or is disabled, or it is not there.</exception>
+    public void ShowMenu() => Perform(SemanticActions.ShowMenu);
+
+    /// <summary>Closes it, such as a dialog or a menu, without a choice.</summary>
+    /// <exception cref="TestFailedException">It cannot be closed so, or it is not there.</exception>
+    public void Dismiss() => Perform(SemanticActions.Dismiss);
+
     /// <summary>Scrolls what is around it, until it can be seen.</summary>
     /// <exception cref="TestFailedException">Nothing around it scrolls, or it is not there.</exception>
     public void ScrollIntoView() => Perform(SemanticActions.ScrollIntoView);
