@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Text;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -207,6 +208,7 @@ internal sealed class SdlInput(SdlPlatform platform, SdlWindow window, SDL_Windo
             Modifiers = SdlKeys.GetModifiers(SdlKeys.FindAltGr(e)),
             Locks = SdlKeys.GetLocks(e.mod),
             IsRepeat = e.repeat,
+            MissedCharacter = e.down && Rune.TryCreate(e.reserved, out var character) ? character : default,
         };
         if (platform.IsX11 && e.down && input.Modifiers == KeyModifiers.None && input.Key != Key.None)
         {

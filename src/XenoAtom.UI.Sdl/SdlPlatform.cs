@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -615,10 +616,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
+    /// <summary>Gets the character of a key for which SDL gives no text, because the window does not take any yet.</summary>
+    private Rune FindMissedCharacter(in SDL_KeyboardEvent e)
+        => Environment.CurrentManagedThreadId == _threadId && SDL_GetWindowFromID(e.windowID) is var window && window != default && !SDL_TextInputActive(window)
+            ? SdlKeys.GetCharacter(e, IsCocoa) : default;
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static unsafe byte Watch(void* data, SDL_Event* e)
     {
-        GCHandle<SdlPlatform>.FromIntPtr((nint)data).Target.Watch(*e);
+        var platform = GCHandle<SdlPlatform>.FromIntPtr((nint)data).Target;
+        if (e->type == SDL_EventType.SDL_EVENT_KEY_DOWN)
+        {
+            // SDL decides now whether a text follows, and by the time that the event is handled, the window can take texts or not take them any more. So the event
+            // carries the answer itself, in a field that SDL does not use and does not clear.
+            e->key.reserved = (uint)platform.FindMissedCharacter(e->key).Value;
+        }
+
+        platform.Watch(*e);
 
         // SDL ignores the answer of a watch.
         return 1;

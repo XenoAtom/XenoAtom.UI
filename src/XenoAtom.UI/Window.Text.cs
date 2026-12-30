@@ -85,6 +85,9 @@ public partial class Window
         }
     }
 
+    /// <summary>Gets the visual that takes a letter now, or <see langword="null"/>. A field that has just come has no place yet, and so no request.</summary>
+    private Visual? FindWriter() => !_isComposing && _focused is { } focused && (focused.IsTextTarget || focused.GetTextInput() is not null) ? focused : null;
+
     /// <summary>Gets whether a text that comes now can be the result of a text in work. Otherwise it is a letter of the keyboard.</summary>
     internal bool HasComposed => _hasComposed;
 

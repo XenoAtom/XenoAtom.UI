@@ -113,6 +113,7 @@ Somebody who writes Japanese, Chinese or Korean, or a letter with an accent, fir
 - While there is a text in work, no key reaches a command or the field. Enter only confirms the text.
 - It ends without a result when the keyboard goes to another control or window, when a window opens that must be closed first, when the field is disabled or hidden, and when the user presses somewhere in it.
 - The list of candidates is a window of the system. It stands beside the caret.
+- Somebody can write at once after the key or the click that moves the keyboard to a field, also while the app is busy. No letter is lost. The system hears only a moment later that the field takes text, so the letters until then come from the layout of the keyboard and not from the input method: with Pinyin the first ones stay Latin, and an accent that is made with two keys stands before its letter or is missing.
 - On X11, a letter that comes while the caret moves can be seen only with the next key. No letter is lost. This is in Xlib: it keeps back what the input method says meanwhile.
 
 A visual of your own that takes text overrides `GetTextInput` and `OnTextInput`, and `IsTextTarget`. The window looks after the rules above.

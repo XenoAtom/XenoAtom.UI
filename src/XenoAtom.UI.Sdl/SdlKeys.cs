@@ -129,6 +129,35 @@ internal static class SdlKeys
         _ => PhysicalKey.None,
     };
 
+    /// <summary>Gets the character that a key writes, as far as the layout alone says it, or 0. An accent that waits for its letter is not known here.</summary>
+    /// <param name="e">The key.</param>
+    /// <param name="isMacOS">On macOS, Option writes characters too, and the number pad always writes digits.</param>
+    public static Rune GetCharacter(in SDL_KeyboardEvent e, bool isMacOS)
+    {
+        var modifiers = FindAltGr(e);
+        var none = KeyModifiers.Control | KeyModifiers.System | (isMacOS ? 0 : KeyModifiers.Alt);
+        if ((GetModifiers(modifiers) & none) != 0)
+        {
+            return default;
+        }
+
+        var key = SDL_GetKeyFromScancode(e.scancode, modifiers, false);
+        return GetCharacter(key switch
+        {
+            >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_PERIOD when !isMacOS && (modifiers & SDL_Keymod.SDL_KMOD_NUM) == 0 => 0,
+            >= SDL_Keycode.SDLK_KP_1 and <= SDL_Keycode.SDLK_KP_9 => '1' + (int)(key - SDL_Keycode.SDLK_KP_1),
+            SDL_Keycode.SDLK_KP_0 => '0',
+            SDL_Keycode.SDLK_KP_PERIOD => '.',
+            SDL_Keycode.SDLK_KP_COMMA => ',',
+            SDL_Keycode.SDLK_KP_PLUS => '+',
+            SDL_Keycode.SDLK_KP_MINUS => '-',
+            SDL_Keycode.SDLK_KP_MULTIPLY => '*',
+            SDL_Keycode.SDLK_KP_DIVIDE => '/',
+            SDL_Keycode.SDLK_KP_EQUALS => '=',
+            _ => (int)key,
+        });
+    }
+
     // A key without a character has a number beyond Unicode, and one that writes several of them the replacement character.
     private static Rune GetCharacter(int code) => Rune.TryCreate(code, out var rune) && !Rune.IsControl(rune) && rune != Rune.ReplacementChar ? rune : default;
 
