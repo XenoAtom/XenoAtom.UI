@@ -49,13 +49,15 @@ internal sealed class FramePace
     // So many frames in a row have to say that the display is slower than the system says. The GPU can also need long for one or two.
     private const int MinSlowFrames = 3;
 
+    // When the frame that comes next was due, and from when the time to it counts.
+    private TimeSpan? _due;
+    private TimeSpan _from;
+
     // When the display has shown the last frame that somebody has told about, and the frames that said that it is slow, with the shortest time of them.
     private TimeSpan? _shown;
+    private long _shownFrame;
     private int _slowFrames;
     private TimeSpan _slowest;
-
-    // How many refreshes have come since the last frame. With something slow this can be more than one, because the window leaves out what nobody needs.
-    private int _refreshes;
 
     // What a frame needs that waits for no other one. With a compositor this can be more than one refresh.
     private TimeSpan _usual;
@@ -93,7 +95,10 @@ internal sealed class FramePace
     public TimeSpan GetNext(TimeSpan requested)
         => _lateSince is not null ? Max(_retryAt, _next) : Max(Max(requested, _next), _last is { } last ? last + Interval : requested);
 
-    /// <summary>Gets how many refreshes the last frame that was presented came after the one before.</summary>
+    /// <summary>
+    /// Gets how many refreshes the last frame was after the one before. This can be more than one, because the window leaves out what nobody needs. Such frames say
+    /// nothing about how fast the display is. What moves in each refresh finds out.
+    /// </summary>
     public int Refreshes { get; private set; } = 1;
 
     /// <summary>Begins a frame that was due at a time, also when the window then needs none. After a long pause the rhythm starts again.</summary>
@@ -103,8 +108,8 @@ internal sealed class FramePace
         var start = now - due < Interval ? due : now;
         _last = start;
 
-        // A new try for a frame that got no image belongs to the same refresh.
-        _refreshes += _lateSince is null ? 1 : 0;
+        // A new try for a frame that got no image is still the same frame.
+        _due = _lateSince is null ? start : _due;
         return start;
     }
 
@@ -117,11 +122,20 @@ internal sealed class FramePace
     public void OnPresented(TimeSpan now, TimeSpan wait)
     {
         var hasWaited = wait > Interval * LongWait;
-        (Refreshes, _refreshes) = (Math.Max(1, _refreshes), 0);
+
+        // A frame can also come without having been due, some time after a refresh that was left out.
+        var due = _due is { } begun && (_lateSince is not null || now - wait - begun < Interval / 2) ? begun : now - wait;
+        Refreshes = Math.Max(1, (int)Math.Round((due - _from) / GetInterval(_from)));
+        _due = null;
         var start = _last is { } last && now >= last && now - last < Interval ? last : now;
         var interval = GetInterval(now);
         var next = _isFollowingPointer ? interval * (1 + Slack) : interval;
-        if (_lateSince is null && hasWaited)
+        if (Refreshes > 1)
+        {
+            // An image that was free later came with a refresh of the display.
+            (start, _lastWaited) = (_lateSince is null ? start : now, null);
+        }
+        else if (_lateSince is null && hasWaited)
         {
             // The driver has waited for an image itself. It came with a refresh, as below, but some drivers wait each time, whatever this does. So the rhythm stays until a refresh is
             // left out.
@@ -133,7 +147,7 @@ internal sealed class FramePace
 
             if (_lastWaited is { } waited && now - waited is var time && time > Interval * (2 - MinSlowness) && time < Interval * MaxSlowness && now >= _nextCatchUp)
             {
-                if (time > Interval * (Refreshes * MinSlowness))
+                if (time > Interval * MinSlowness)
                 {
                     (_slowInterval, _slowUntil) = (time, now + s_slowTime);
                 }
@@ -170,7 +184,7 @@ internal sealed class FramePace
             }
         }
 
-        _last = start;
+        (_last, _from) = (start, start);
         _next = start + next;
         (_lateSince, _isFollowingPointer) = (null, false);
     }
@@ -181,7 +195,12 @@ internal sealed class FramePace
     /// <summary>There was no image for a frame. One gets free with a refresh of the display, and nobody tells when that is.</summary>
     public void OnLate(TimeSpan now)
     {
-        _lateSince ??= now;
+        if (_lateSince is null)
+        {
+            _lateSince = now;
+            _due = _due is { } due && now - due < Interval / 2 ? due : now;
+        }
+
         var time = now - _lateSince.Value;
         _retryAt = now + (time < Interval * 2 ? s_retry : time < s_blocked ? Interval : s_blockedRetry);
     }
@@ -190,14 +209,15 @@ internal sealed class FramePace
     /// The display has shown a frame. Nobody has to tell this, and it can come some frames later. When the display is slower than the system says, this finds it before all images
     /// wait.
     /// </summary>
-    /// <param name="presented">When the window system got the frame.</param>
+    /// <param name="frame">The number of the frame. One can be missing, because no driver has to tell about each.</param>
     /// <param name="refreshes">The <see cref="Refreshes"/> of the frame.</param>
+    /// <param name="presented">When the window system got the frame.</param>
     /// <param name="shown">When the display showed it.</param>
     /// <param name="now">The time now.</param>
-    public void OnShown(TimeSpan presented, int refreshes, TimeSpan shown, TimeSpan now)
+    public void OnShown(long frame, int refreshes, TimeSpan presented, TimeSpan shown, TimeSpan now)
     {
-        var (last, delay) = (_shown, shown - presented);
-        _shown = shown;
+        var (last, delay, isNext) = (_shown, shown - presented, frame == _shownFrame + 1);
+        (_shown, _shownFrame) = (shown, frame);
         if (last is not { } before || presented - before > Interval * 1.5)
         {
             // After a rest nothing waits.
@@ -207,7 +227,7 @@ internal sealed class FramePace
 
         _usual = delay < _usual ? delay : _usual;
         var time = shown - before;
-        if (presented >= before || time < Interval * (refreshes * MinSlowness) || time > Interval * MaxSlowness)
+        if (!isNext || refreshes > 1 || presented >= before || time < Interval * MinSlowness || time > Interval * MaxSlowness)
         {
             _slowFrames = 0;
             return;

@@ -63,7 +63,8 @@ public sealed class SlowWayLatencyTests
     {
         // The frames of something slow are far apart, and still too many for a display that is slower than the system says. They must not hide that from the drag.
         // At its beginning, one image more can wait.
-        foreach (var (waits, tells) in new[] { (false, false), (true, false), (false, true), (true, true) })
+        // The curve goes for three seconds, or for so long that the pace has given up to try some things again soon.
+        foreach (var (waits, tells, rest) in new[] { (false, false, 3), (true, false, 3), (false, true, 3), (true, true, 3), (true, false, 10) })
         {
             foreach (var (skipped, end, limit) in new[] { (50, 150, 1), (200, 1200, .5) })
             {
@@ -73,10 +74,33 @@ public sealed class SlowWayLatencyTests
                 // The drag begins at different times between two refreshes.
                 double GetMiddle(bool hasSlowWay) => new[] { .1, .5, .9 }.Average(phase => Run(new LatencyModel
                 {
-                    Rate = rate, RealRate = realRate, HasSlowWay = hasSlowWay, WaitsInPresent = waits, TellsShown = tells, Rest = TimeSpan.FromSeconds(3 + phase), Phase = phase,
+                    Rate = rate, RealRate = realRate, HasSlowWay = hasSlowWay, WaitsInPresent = waits, TellsShown = tells, Rest = TimeSpan.FromSeconds(rest + phase), Phase = phase,
                     Skipped = TimeSpan.FromMilliseconds(skipped), Length = TimeSpan.FromMilliseconds(end),
                 }).Middle);
             }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(120)]
+    [DataRow(144)]
+    [DataRow(240)]
+    public void WhatGoesWrongOnce_DoesNotSlowTheDrag(int rate)
+    {
+        // The display has the right rate. Each of these has made it look slow while the frames were far apart.
+        int[] some = [11, 12, 13, 15];
+        foreach (var compositor in new[] { 0, 2, 4 })
+        {
+            var good = Run(Create()).Repeats;
+            Assert.IsLessThanOrEqualTo(good + 4, Run(Create(refused: [11, 12])).Repeats, "There was no image.");
+            Assert.IsLessThanOrEqualTo(good + 4, Run(Create(untold: some)).Repeats, "The display did not tell about some frames.");
+            Assert.IsLessThanOrEqualTo(good + 4, Run(Create(lateAfter: some)).Repeats, "The thread came too late.");
+
+            LatencyModel Create(int[]? refused = null, int[]? untold = null, int[]? lateAfter = null) => new()
+            {
+                Rate = rate, HasSlowWay = true, TellsShown = true, Compositor = compositor, Images = 3 + compositor, Refused = refused ?? [], Untold = untold ?? [], LateAfter = lateAfter ?? [],
+                Rest = TimeSpan.FromSeconds(16.0 / Math.Min(rate, 72)), Skipped = TimeSpan.Zero, Length = TimeSpan.FromMilliseconds(750),
+            };
         }
     }
 

@@ -15,9 +15,10 @@ internal static class SceneWay
     // What needs longer for a step waits for it. A faster one goes with the refreshes of the display, because a timer would not be in step with it.
     private static readonly TimeSpan s_shortestWait = TimeSpan.FromMilliseconds(30);
 
-    // What goes with the refreshes can leave some of them out: it goes this far at most, in pixels, and has 60 pictures in a second at least. So a display with 60 Hz shows all.
+    // What goes with the refreshes can leave some of them out: it goes this far at most, in pixels, and has 60 pictures in a second. So a display with 60 Hz shows all. One with "120 Hz"
+    // can have 119.88, which counts too.
     private const double MostStep = .6;
-    private static readonly TimeSpan s_longestPicture = TimeSpan.FromSeconds(1d / 60);
+    private static readonly TimeSpan s_longestPicture = TimeSpan.FromSeconds(1d / 59);
 
     /// <summary>Gets the place at a moment.</summary>
     /// <param name="points">The places, at least one.</param>

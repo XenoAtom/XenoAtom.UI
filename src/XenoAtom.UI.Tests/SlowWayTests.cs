@@ -178,6 +178,45 @@ public sealed class SlowWayTests
     }
 
     [TestMethod]
+    public void AChangeAtARefreshThatIsLeftOut_IsMissedWithoutAnImage()
+    {
+        var track = new Track(24);
+        using var display = new Display(120, track);
+        display.Refresh(10);
+        for (var frames = display.Frames; display.Frames == frames;)
+        {
+            display.Refresh();
+        }
+
+        // The window leaves this refresh out, and in the same moment the app has something new.
+        display.Screen.Answers.Enqueue(PresentResult.Later);
+        track.Look.Value++;
+        display.Refresh(6);
+        Assert.AreEqual(1, display.MissedFrames);
+    }
+
+    [TestMethod]
+    public void ARefreshThatNobodyTells_IsNotMissedWhenNobodyNeedsIt()
+    {
+        using var display = new Display(120, new Track(24));
+        display.Refresh(10);
+        for (var frames = display.Frames; display.Frames == frames;)
+        {
+            display.Refresh();
+        }
+
+        for (var i = 0; i < 20; i++)
+        {
+            var frames = display.Frames;
+            display.Skip(1);
+            display.Refresh();
+            Assert.AreEqual(frames + 1, display.Frames);
+        }
+
+        Assert.AreEqual(0, display.MissedFrames);
+    }
+
+    [TestMethod]
     [DataRow(.2)]
     [DataRow(.9)]
     public void AnOverlayWithAFrameOfItsOwn_MissesNothing(double part)
@@ -210,27 +249,31 @@ public sealed class SlowWayTests
             display.Refresh();
             display.Interval *= 2;
             display.Refresh(5);
-            display.Interval /= 2;
+            display.Interval /= 4;
             display.Refresh(5 + i);
+            display.Interval *= 2;
+            display.Refresh(4);
         }
 
         Assert.AreEqual(0, display.MissedFrames);
     }
 
     [TestMethod]
-    [DataRow(10)]
-    [DataRow(11)]
-    public void AWayThatGetsFaster_HasShortSteps(int refreshes)
+    [DataRow(10, 1115, 24, 150)]
+    [DataRow(11, 1115, 24, 150)]
+    [DataRow(10, 1116.51, 34, 2000)]
+    [DataRow(11, 1116.51, 34, 2000)]
+    public void AWayThatGetsFaster_HasShortSteps(int refreshes, double turnTime, double speed, double nextSpeed)
     {
-        // From 24 to 150 units in a second, between two refreshes. The picture after it has more of the slow speed than of the fast one.
-        var turn = TimeSpan.FromMilliseconds(1115);
-        using var display = new Display(120, new Track(24) { Turn = turn, NextSpeed = 150 });
+        // It gets faster between two refreshes. The picture after it has more of the slow speed than of the fast one.
+        var turn = TimeSpan.FromMilliseconds(turnTime);
+        using var display = new Display(120, new Track(speed) { Turn = turn, NextSpeed = nextSpeed });
         display.Refresh(refreshes);
         while (display.Now < turn)
         {
             var place = display.Place;
             display.Refresh();
-            Assert.IsLessThan(.5, display.Place - place);
+            Assert.IsLessThan(.62, display.Place - place);
         }
     }
 

@@ -88,9 +88,10 @@ internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
     /// <summary>Called before the frame is given to the window system.</summary>
     /// <param name="frame">The number of the frame.</param>
     /// <param name="time">When it will be seen, as far as anybody knows.</param>
+    /// <param name="leftOut">How many refreshes of the display between this frame and the one before needed none, because all that moved was slow.</param>
     /// <param name="isMoving">Whether something moves after it, so that the next frame should come directly.</param>
     /// <param name="missesRows">Whether a list is scrolled to where its rows are not made yet.</param>
-    public abstract void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows);
+    public abstract void BeginPresent(long frame, TimeSpan time, int leftOut, bool isMoving, bool missesRows);
 
     /// <summary>Called after this.</summary>
     /// <returns>Whether it wants a call of <see cref="FrameDue"/>, because the GPU still works.</returns>
@@ -99,9 +100,6 @@ internal abstract class ViewFrameRecorder(WindowFrameRecorder owner)
     /// <summary>Called when it is time for another frame, also when there is nothing to draw.</summary>
     /// <returns>Whether it wants the next call too.</returns>
     public abstract bool FrameDue();
-
-    /// <summary>Called instead of drawing when a refresh of the display needs no frame, because all that moves is slow.</summary>
-    public abstract void LeaveOut();
 
     /// <summary>Called when nobody sees the window any more. Until the next frame nothing is missed.</summary>
     public abstract void Pause();

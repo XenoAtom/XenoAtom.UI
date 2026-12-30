@@ -96,9 +96,9 @@ Most of the work is done for each frame and not for each value, so the number of
 
 | Driver of macOS | Each refresh | Each second one |
 | :--- | ---: | ---: |
-| KosmicKrisp | 14.1 % of a core | 7.7 % of a core |
-| MoltenVK | 13.6 % | 7.4 % |
+| KosmicKrisp | 10.8 % of a core | 7.0 % of a core |
+| MoltenVK | 10.9 % | 6.7 % |
 
-The computer was busy with other work, on 2026-12-30, so compare the columns and do not take one number alone.
+These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone.
 
 While nobody sees them, because the window or a part of it is hidden, they draw nothing and wake nobody. When they are shown again, they have the values of now.

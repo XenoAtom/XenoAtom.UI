@@ -101,6 +101,18 @@ internal sealed class LatencyModel : TimeProvider
     /// </summary>
     public bool WaitsInPresent { get; init; }
 
+    /// <summary>Gets the frames for which there is no image at the first try, counted from 1.</summary>
+    public int[] Refused { get; init; } = [];
+
+    /// <summary>Gets the frames that the display does not tell about. No driver has to.</summary>
+    public int[] Untold { get; init; } = [];
+
+    /// <summary>Gets the frames after which the window thread wakes one refresh too late.</summary>
+    public int[] LateAfter { get; init; } = [];
+
+    private int _lastRefused;
+    private long _lastLate;
+
     private TimeSpan LastWait { get; set; }
 
     /// <summary>Gets for how long the driver has done so, for all frames together.</summary>
@@ -192,6 +204,12 @@ internal sealed class LatencyModel : TimeProvider
                 if (!windows.HasWork())
                 {
                     var due = _window?.FrameDueAt ?? TimeSpan.MaxValue;
+                    if (due < TimeSpan.MaxValue && _window!.FrameCount is var count && count != _lastLate && LateAfter.Contains((int)count))
+                    {
+                        _lastLate = count;
+                        due += TimeSpan.FromSeconds(1 / Rate);
+                    }
+
                     Wait(_windowThread, static () => SDL_HasEvents(SDL_EventType.SDL_EVENT_FIRST, SDL_EventType.SDL_EVENT_LAST), due);
                 }
             }
@@ -301,7 +319,7 @@ internal sealed class LatencyModel : TimeProvider
         if (_composed.Count > Compositor && _composed.Dequeue() is { Place: { } place } frame)
         {
             (_place, hasNew) = (place, true);
-            if (TellsShown)
+            if (TellsShown && !Untold.Contains((int)frame.Frame))
             {
                 _shown.Enqueue((frame.Frame, Now));
             }
@@ -425,6 +443,13 @@ internal sealed class LatencyModel : TimeProvider
         public override bool TryGet(Size32 size, out WindowImage image)
         {
             image = new WindowImage(_pixels, size.Width * 4, BitmapFormat.Bgra8Srgb, IsTransparent: false, Age: 0);
+            var frame = (int)model._window!.FrameCount + 1;
+            if (model._lastRefused != frame && model.Refused.Contains(frame))
+            {
+                model._lastRefused = frame;
+                return false;
+            }
+
             if (IsFree() || model.WaitsInPresent)
             {
                 return true;

@@ -477,7 +477,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             if (number > 0 && _presented[number % _presented.Length] is var frame && frame.Frame == number)
             {
                 var now = Now;
-                _pace.OnShown(frame.Time, frame.Refreshes, now - age, now);
+                _pace.OnShown(number, frame.Refreshes, frame.Time, now - age, now);
                 Sink.FrameShown(frame.Id, new FrameTiming(now - age, _pace.Interval));
             }
         }

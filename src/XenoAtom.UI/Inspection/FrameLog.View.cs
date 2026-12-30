@@ -113,7 +113,7 @@ partial class FrameLog
 
         /// <summary>
         /// Counts the pictures of the display that came again while something moved. What the display has told counts more than the plan. Each window has frames
-        /// of its own.
+        /// of its own. When the display has changed between two frames, nobody knows which of its pictures needed one.
         /// </summary>
         private static int CountMissed(ReadOnlySpan<FrameEntry> frames, ReadOnlySpan<TimeEntry> shown)
         {
@@ -132,7 +132,7 @@ partial class FrameLog
                     if (frame.IsShown)
                     {
                         var seen = FindTime(shown, frame.Frame);
-                        if (last.IsMoving && frame.Interval > TimeSpan.Zero && !isAfterPause)
+                        if (last.IsMoving && frame.Interval > TimeSpan.Zero && frame.Interval == last.Interval && !isAfterPause)
                         {
                             var time = seen is { } to && lastSeen is { } from ? to - from : frame.Time - last.Time;
                             missed += Math.Max(0, (int)Math.Round(time / frame.Interval) - 1 - frame.LeftOut);
@@ -190,8 +190,10 @@ partial class FrameLog
             private TimeSpan _time;
             private bool _isMoving;
 
-            // The refreshes that needed no frame, since the last one that was shown.
+            // The refreshes before the frame that needed none, and the ones up to the last frame that was only for the overlay.
             private int _leftOut;
+            private int _overlayRefreshes;
+            private TimeSpan _shownTime;
             private bool _missesRows;
 
             // Whether nobody has seen the window since the last frame, and before the one that is drawn.
@@ -227,11 +229,11 @@ partial class FrameLog
 
             public override void AddInput(in FrameInput input) => _input = input;
 
-            public override void BeginPresent(long frame, TimeSpan time, bool isMoving, bool missesRows)
+            public override void BeginPresent(long frame, TimeSpan time, int leftOut, bool isMoving, bool missesRows)
             {
                 var passed = frame - _frame;
                 _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
-                (_frame, _time, _isMoving, _missesRows) = (frame, time, isMoving, missesRows);
+                (_frame, _time, _leftOut, _isMoving, _missesRows) = (frame, time, leftOut, isMoving, missesRows);
                 _presentStart = _clock.GetTimestamp();
             }
 
@@ -247,7 +249,7 @@ partial class FrameLog
                         Frame = GetKey(_frame),
                         Time = _time,
                         IsMoving = _isMoving,
-                        LeftOut = _leftOut,
+                        LeftOut = _leftOut + _overlayRefreshes,
                         MissesRows = _missesRows,
                         IsAfterPause = _startsAfterPause,
                         IsFirstOfScene = _scene != _shownScene,
@@ -256,7 +258,7 @@ partial class FrameLog
                         HasNewOverlay = _overlay != OverlayPart.None,
                         Input = _input,
                     });
-                    (_shownScene, _leftOut) = isShown ? (_scene, 0) : (_shownScene, _leftOut);
+                    _shownScene = isShown ? _scene : _shownScene;
                     if (Volatile.Read(ref owner._frameCame) is not null)
                     {
                         Interlocked.Exchange(ref owner._frameCame, null)?.Invoke();
@@ -265,8 +267,20 @@ partial class FrameLog
 
                 if (_overlay == OverlayPart.All)
                 {
+                    if (isShown && _interval > TimeSpan.Zero)
+                    {
+                        // What moves has gone on in this one too.
+                        _overlayRefreshes += (int)Math.Round((_time - _shownTime) / _interval);
+                        _shownTime = _time;
+                    }
+
                     // Nobody wants its time. The call for a frame of the app before it still comes.
                     return false;
+                }
+
+                if (isShown)
+                {
+                    (_overlayRefreshes, _shownTime) = (0, _time);
                 }
 
                 _tries = 0;
@@ -283,8 +297,6 @@ partial class FrameLog
                 ReadGpuTimes();
                 return meter.AwaitsGpuTimes && ++_tries < MaxTries;
             }
-
-            public override void LeaveOut() => _leftOut++;
 
             public override void Pause() => _isAfterPause = true;
 
