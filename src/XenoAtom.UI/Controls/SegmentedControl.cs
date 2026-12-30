@@ -9,6 +9,7 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>One choice out of a few, all visible beside each other. <see cref="SegmentedControl{T}"/> has the value.</summary>
+/// <remarks>Segments that do not fit into the width go into further rows, so each choice can always be seen.</remarks>
 public abstract partial class SegmentedControl : ChoiceControl
 {
     private protected SegmentedControl()
