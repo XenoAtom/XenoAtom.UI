@@ -17,13 +17,27 @@ namespace XenoAtom.UI.Controls;
 public abstract partial class ItemsView<T, TKey> : ItemsView
     where TKey : notnull
 {
-    private readonly BindableList<T> _items;
+    private readonly ItemsSource<T> _source;
     private readonly Func<T, TKey> _getKey;
+
+    // What the list shows: the source, or a view of it.
+    private ItemsSource<T> _items;
+    private ViewedItems<T>? _view;
 
     // Where the rows are in the history of the list.
     private long _position;
     private TKey? _currentKey;
     private TKey? _rangeKey;
+
+    // With items that are loaded later: whether the two keys are known, the row that had the current one, and whether that item has not come again since all items were other ones.
+    private bool _isCurrentKnown;
+    private bool _isRangeKnown;
+    private bool _isCurrentMissing;
+    private int _currentRow = -1;
+
+    // A row that was selected before its item was there, or -1, and what gets the keys of a range.
+    private int _selectsLater = -1;
+    private CancellationTokenSource? _rangeWork;
 
     // The keys that are looked for after a change, and where they are. It is used again and again.
     private Dictionary<TKey, int>? _wanted;
@@ -31,11 +45,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     // Somebody has selected something, so the selection outlives a hot reload.
     private bool _isUsed;
 
-    private protected ItemsView(BindableList<T> items, Func<T, TKey> getKey)
+    private protected ItemsView(ItemsSource<T> source, Func<T, TKey> getKey)
     {
-        ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(getKey);
-        (_items, _getKey) = (items, getKey);
+        (_source, _items, _getKey) = (source, source, getKey);
+        if (source.IsPaged)
+        {
+            source.Changed = OnSourceChanged;
+        }
     }
 
     /// <summary>Called when somebody wants to use an item: with a double click, with Enter, or with a screen reader.</summary>
@@ -51,32 +68,37 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     [Bindable]
     public partial Func<T, string?>? ItemText { get; set; }
 
+    /// <summary>Gets which items the list shows. A run that reads it runs again when it is another one.</summary>
+    private protected virtual ItemsQuery<T> Query => default;
+
     /// <inheritdoc/>
     private protected override bool HasActivation => HasListener(ActivatedEvent);
 
+    /// <summary>Gets the current item as the list has seen it last. The items can have changed since.</summary>
+    [Bindable]
+    private partial (bool IsHere, T? Item) CurrentItem { get; set; }
+
     /// <summary>Gets the item to which the keys have gone.</summary>
     /// <param name="item">The item.</param>
-    /// <returns>Whether there is one.</returns>
+    /// <returns>Whether there is one. One that is still on its way does not count.</returns>
     public bool TryGetCurrent([MaybeNullWhen(false)] out T item)
     {
-        if (CurrentIndex is >= 0 and var index && index < _items.Count)
-        {
-            item = _items[index];
-            return true;
-        }
-
-        item = default;
-        return false;
+        (var isHere, item) = CurrentItem;
+        return isHere;
     }
 
     /// <summary>Finds an item by its key, with the comparer of the <see cref="Selection"/>. It looks at one after the other.</summary>
     /// <param name="key">The key.</param>
-    /// <returns>The index, or -1.</returns>
+    /// <returns>The index of its row, or -1.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    /// <remarks>It takes the last changes of the items first, so what has just been added is found. Of <see cref="PagedItems{T}"/> it knows only those that are here.</remarks>
     public int IndexOf(TKey key)
     {
-        for (var i = 0; i < _items.Count; i++)
+        VerifyAccess();
+        Sync();
+        for (var i = _items.FindLoaded(0); i < _items.Count; i = _items.FindLoaded(i + 1))
         {
-            if (IsSameKey(GetKey(i), key))
+            if (Has(i, key))
             {
                 return i;
             }
@@ -108,10 +130,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             Bind.Selection.Peek().CopyFrom(list.Bind.Selection.Peek());
         }
 
-        if (list.Bind.CurrentIndex.Peek() is >= 0 and var current)
+        if (list._isCurrentKnown && list.Bind.CurrentIndex.Peek() is >= 0 and var current)
         {
             SyncItems();
-            var hasMoved = current >= _items.Count || !IsSameKey(GetKey(current), list._currentKey);
+            var hasMoved = current >= _items.Count || !_items.IsLoaded(current) || !IsSameKey(GetKey(current), list._currentKey);
             SetCurrentIndex(hasMoved ? IndexOf(list._currentKey!) : current);
         }
     }
@@ -119,9 +141,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <inheritdoc/>
     internal sealed override void SyncItems()
     {
+        var isSame = UseView();
         var last = _position;
-        var isKnown = _items.TryGetChanges(ref _position, out var changes);
-        if (last == _position)
+        var isKnown = _items.TryGetChanges(ref _position, out var changes) && isSame;
+        if (isSame && last == _position)
         {
             return;
         }
@@ -141,6 +164,29 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         }
 
         FindAgain(first, end, isReset: !isKnown, old, range, top);
+    }
+
+    /// <summary>Lets the list show the items of the query.</summary>
+    /// <returns>Whether it takes them from the same place as before.</returns>
+    private bool UseView()
+    {
+        var query = Query;
+        var last = _items;
+        if (query.IsEmpty)
+        {
+            (_items, _view) = (_source, null);
+        }
+        else if (_source.IsPaged)
+        {
+            throw new InvalidOperationException($"{this} loads its items when somebody looks at them, so it cannot filter, sort or group them. Do this where they come from, with the function of {nameof(PagedItems<>)}.");
+        }
+        else
+        {
+            _items = _view ??= new ViewedItems<T>(_source);
+            _view.Set(query);
+        }
+
+        return ReferenceEquals(last, _items);
     }
 
     /// <summary>Widens a range, so that it has each item that a change has written, brought or moved, and still those from before.</summary>
@@ -171,8 +217,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// </summary>
     private void FindAgain(int first, int end, bool isReset, int old, int range, double top)
     {
-        var hasLostCurrent = old >= 0 && (isReset || !Has(Bind.CurrentIndex.Peek(), _currentKey));
-        var hasLostRange = range >= 0 && (isReset || !Has(RangeStart, _rangeKey));
+        if (isReset)
+        {
+            // What was meant is not at this place any more.
+            EndLater();
+        }
+
+        var hasLostCurrent = _isCurrentMissing || (old >= 0 && _isCurrentKnown && (isReset || !CanHave(Bind.CurrentIndex.Peek(), _currentKey)));
+        var hasLostRange = range >= 0 && _isRangeKnown && (isReset || !CanHave(RangeStart, _rangeKey));
         var comparer = Bind.Selection.Peek().Comparer;
         var wanted = _wanted is { } last && ReferenceEquals(last.Comparer, comparer) ? last : _wanted = new Dictionary<TKey, int>(comparer);
         try
@@ -189,10 +241,26 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
             foreach (var row in Rows.Rows)
             {
-                var (slot, index) = ((Slot)row.Slot!, row.Bind.Index.Peek());
-                if (!isReset && Has(index, slot.Key))
+                if (row.IsHeader)
                 {
-                    slot.Item.Value = _items[index];
+                    FindGroupAgain(row, isReset);
+                    continue;
+                }
+
+                var index = row.Bind.Index.Peek();
+                if (row.Kind == RowKind.Waiting)
+                {
+                    row.Index = isReset || GetKind(index) != RowKind.Waiting ? -1 : index;
+                    continue;
+                }
+
+                var slot = (Slot)row.Slot!;
+                if (!isReset && CanHave(index, slot.Key))
+                {
+                    if (_items.IsLoaded(index))
+                    {
+                        slot.Item.Value = _items[index];
+                    }
                 }
                 else
                 {
@@ -201,8 +269,13 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 }
             }
 
-            for (var (i, missing) = (first, wanted.Count); i < end && missing > 0; i++)
+            for (var (i, missing) = (_items.FindLoaded(first), wanted.Count); i < end && missing > 0; i = _items.FindLoaded(i + 1))
             {
+                if (_items.IsHeader(i))
+                {
+                    continue;
+                }
+
                 var key = GetKey(i);
                 if (wanted.TryGetValue(key, out var place) && place < 0)
                 {
@@ -219,8 +292,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
             foreach (var row in Rows.Rows)
             {
-                var slot = (Slot)row.Slot!;
-                if (row.Bind.Index.Peek() < 0 && wanted[slot.Key] is >= 0 and var index)
+                if (row.Slot is Slot slot && row.Bind.Index.Peek() < 0 && wanted[slot.Key] is >= 0 and var index)
                 {
                     // The first of two rows with the same key gets the item.
                     wanted[slot.Key] = -1;
@@ -229,7 +301,23 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 }
             }
 
-            FinishChanges(isReset ? _items.Count : -1, old, found, hasLostCurrent && found < 0, top);
+            // It can be among those that are not here. Until it comes there is no current one.
+            _isCurrentMissing = _source.IsPaged && hasLostCurrent && found < 0;
+            if (_isCurrentMissing)
+            {
+                CurrentIndex = -1;
+            }
+
+            var hasGone = !_isCurrentMissing && found < 0 && (hasLostCurrent || (isReset && old >= 0));
+            FinishChanges(_items.ItemCount, isReset ? _items.Count : -1, old, found, hasGone, top);
+            if (isReset && !hasLostRange)
+            {
+                RangeStart = -1;
+            }
+            else if (!_isRangeKnown)
+            {
+                OnRangeStarted();
+            }
         }
         finally
         {
@@ -237,12 +325,42 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         }
     }
 
-    private bool Has(int index, TKey? key) => (uint)index < (uint)_items.Count && IsSameKey(GetKey(index), key);
+    /// <summary>The headers that can be seen show their group as it is now.</summary>
+    private void FindGroupAgain(ItemRow row, bool isReset)
+    {
+        var index = row.Bind.Index.Peek();
+        if (!isReset && (uint)index < (uint)_items.Count && _items.IsHeader(index))
+        {
+            ((State<ListGroup>)row.Slot!).Value = _items.FindGroup(index)!.Value.Group;
+        }
+        else
+        {
+            row.Index = -1;
+        }
+    }
+
+    /// <summary>Gets whether a row has the item with a key, as far as somebody knows. An item that is not here has not changed.</summary>
+    private bool CanHave(int index, TKey? key) => Has(index, key) || GetKind(index) == RowKind.Waiting;
+
+    private bool Has(int index, TKey? key) => GetKind(index) == RowKind.Item && (uint)index < (uint)_items.Count && IsSameKey(GetKey(index), key);
 
     /// <inheritdoc/>
     internal sealed override ItemRow CreateRow(int index)
     {
         using var untracked = Run.Untracked();
+        if (_items.IsHeader(index))
+        {
+            var group = new State<ListGroup>(_items.FindGroup(index)!.Value.Group);
+            var header = CreateHeader(group);
+            header.Slot = group;
+            return header;
+        }
+
+        if (!_items.IsLoaded(index))
+        {
+            return _items.CreateWaitingRow(this);
+        }
+
         var item = _items[index];
         var slot = new Slot(new State<T>(item), GetKey(item));
         var row = CreateRow(slot.Item);
@@ -254,7 +372,17 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     internal sealed override void SetItem(ItemRow row, int index)
     {
         using var untracked = Run.Untracked();
-        var slot = (Slot)row.Slot!;
+        if (row.Slot is State<ListGroup> group)
+        {
+            group.Value = _items.FindGroup(index)!.Value.Group;
+            return;
+        }
+
+        if (row.Slot is not Slot slot)
+        {
+            return;
+        }
+
         var item = _items[index];
         slot.Key = GetKey(item);
         slot.Item.Value = item;
@@ -262,41 +390,152 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     private protected abstract ItemRow CreateRow(State<T> item);
 
-    /// <inheritdoc/>
-    private protected sealed override string? GetItemText(int index) => ItemText is { } get ? get(_items[index]) : _items[index] as string;
+    /// <summary>Makes the row for the header of a group.</summary>
+    private protected virtual ItemRow CreateHeader(State<ListGroup> group) => throw new NotSupportedException();
 
     /// <inheritdoc/>
-    private protected sealed override bool IsItemSelected(int index) => Selection.Contains(GetKey(index));
+    internal sealed override bool IsHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index);
 
     /// <inheritdoc/>
-    private protected sealed override void SelectOnly(int index) => Select(GetKey(index), static (selection, key) => selection.Set(key));
+    internal sealed override RowKind GetKind(int index)
+        => (uint)index >= (uint)_items.Count ? RowKind.Item : _items.IsHeader(index) ? RowKind.Header : _items.IsLoaded(index) ? RowKind.Item : RowKind.Waiting;
 
     /// <inheritdoc/>
-    private protected sealed override void Toggle(int index) => Select(GetKey(index), static (selection, key) =>
+    internal sealed override void TellNeed(ReadOnlySpan<ItemRow> rows, bool isShown) => _source.Need(rows, isShown);
+
+    /// <inheritdoc/>
+    private protected sealed override bool HasFailed(int index) => _items.HasFailed(index);
+
+    /// <inheritdoc/>
+    private protected sealed override bool HasEmptyState => _source.HasState;
+
+    /// <inheritdoc/>
+    private protected sealed override Visual CreateEmpty() => _source.IsPaged ? _source.CreateState(() => EmptyContent) : EmptyContent!();
+
+    /// <inheritdoc/>
+    internal sealed override (int First, int End)? FindGroup(int index) => _items.FindGroup(index) is var (_, first, end) ? (first, end) : null;
+
+    /// <inheritdoc/>
+    private protected sealed override int GetItemsBefore(int index) => _items.GetItemsBefore(index);
+
+    /// <inheritdoc/>
+    private protected sealed override int GetRow(int item) => _items.GetRow(item);
+
+    /// <inheritdoc/>
+    private protected sealed override string? GetItemText(int index) => !_items.IsLoaded(index) ? null : ItemText is { } get ? get(_items[index]) : _items[index] as string;
+
+    /// <inheritdoc/>
+    private protected sealed override bool IsItemSelected(int index) => _items.IsLoaded(index) ? Selection.Contains(GetKey(index)) : Selection.HasAll;
+
+    /// <inheritdoc/>
+    private protected sealed override void SelectOnly(int index)
     {
-        if (!selection.Remove(key))
+        EndLater();
+        if (_items.IsLoaded(index))
         {
-            selection.Add(key);
+            Select(GetKey(index), static (selection, key) => selection.Set(key));
+        }
+        else
+        {
+            _selectsLater = index;
+        }
+    }
+
+    /// <inheritdoc/>
+    private protected sealed override void Toggle(int index)
+    {
+        EndLater();
+        if (_items.IsLoaded(index))
+        {
+            Select(GetKey(index), static (selection, key) =>
+            {
+                if (!selection.Remove(key))
+                {
+                    selection.Add(key);
+                }
+            });
+        }
+    }
+
+    /// <inheritdoc/>
+    private protected sealed override void SelectRange(int from, int to, bool keepsOthers)
+    {
+        EndLater();
+        (from, to) = (Math.Min(from, to), Math.Max(from, to));
+        SelectKeys(GetKeys(from, to), keepsOthers);
+        for (var i = from; _source.IsPaged && i <= to; i++)
+        {
+            if (!_items.IsLoaded(i))
+            {
+                SelectLater(from, to, keepsOthers);
+                return;
+            }
+        }
+    }
+
+    private void SelectKeys(IEnumerable<TKey> keys, bool keepsOthers) => Select((Keys: keys, Keeps: keepsOthers), static (selection, range) =>
+    {
+        if (range.Keeps)
+        {
+            selection.Add(range.Keys);
+        }
+        else
+        {
+            selection.Replace(range.Keys);
         }
     });
 
     /// <inheritdoc/>
-    private protected sealed override void SelectRange(int from, int to, bool keepsOthers)
-        => Select((List: this, From: Math.Min(from, to), To: Math.Max(from, to), Keeps: keepsOthers), static (selection, range) =>
-        {
-            var keys = range.List.GetKeys(range.From, range.To);
-            if (range.Keeps)
-            {
-                selection.Add(keys);
-            }
-            else
-            {
-                selection.Replace(keys);
-            }
-        });
+    private protected sealed override void SelectAll()
+    {
+        EndLater();
+        Select(0, static (selection, _) => selection.SetAll());
+    }
 
-    /// <inheritdoc/>
-    private protected sealed override void SelectAll() => Select(0, static (selection, _) => selection.SetAll());
+    /// <summary>Selects a range of which some items are not here. Their keys are asked for with one request.</summary>
+    /// <remarks>Like a handler of an event: nobody waits for the end.</remarks>
+    private async void SelectLater(int from, int to, bool keepsOthers)
+    {
+        using var work = new CancellationTokenSource();
+        _rangeWork = work;
+        var selection = Bind.Selection.Peek();
+        var version = selection.Version;
+        var items = await _source.LoadRangeAsync(from, to - from + 1, work.Token);
+        if (!ReferenceEquals(_rangeWork, work))
+        {
+            return;
+        }
+
+        // The app or somebody else can have selected something meanwhile.
+        _rangeWork = null;
+        if (items is not null && ReferenceEquals(selection, Bind.Selection.Peek()) && selection.Version == version)
+        {
+            SelectKeys(items.Select(GetKey), keepsOthers);
+        }
+    }
+
+    /// <summary>Forgets what waits for items to select them, because somebody has selected something else.</summary>
+    private void EndLater()
+    {
+        _selectsLater = -1;
+        _rangeWork?.Cancel();
+        _rangeWork = null;
+    }
+
+    /// <summary>Other items are here. This is outside of a layout, so the app can hear of the selection.</summary>
+    private void OnSourceChanged()
+    {
+        Sync();
+        if (_selectsLater >= 0 && (_selectsLater != Bind.CurrentIndex.Peek() || _items.IsLoaded(_selectsLater)))
+        {
+            var index = _selectsLater;
+            _selectsLater = -1;
+            if (index == Bind.CurrentIndex.Peek())
+            {
+                SelectOnly(index);
+            }
+        }
+    }
 
     /// <summary>Lets a person or a program change the selection.</summary>
     private void Select<TState>(TState state, Action<ItemSelection<TKey>, TState> change)
@@ -312,22 +551,43 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     }
 
     /// <inheritdoc/>
-    private protected sealed override RoutedEventArgs? CreateActivation(int index) => HasListener(ActivatedEvent) ? new ChosenEventArgs<T>(_items[index]) : null;
+    private protected sealed override RoutedEventArgs? CreateActivation(int index) => HasListener(ActivatedEvent) && _items.IsLoaded(index) ? new ChosenEventArgs<T>(_items[index]) : null;
 
     /// <inheritdoc/>
     private protected sealed override void Activate(RoutedEventArgs activation) => Raise(ActivatedEvent, (ChosenEventArgs<T>)activation);
 
     /// <inheritdoc/>
-    private protected sealed override void OnCurrentChanged() => _currentKey = Bind.CurrentIndex.Peek() is >= 0 and var index && index < _items.Count ? GetKey(index) : default;
+    private protected sealed override void OnCurrentChanged()
+    {
+        var index = Bind.CurrentIndex.Peek();
+        var isThere = index >= 0 && index < _items.Count;
+        if (isThere && _items.IsLoaded(index))
+        {
+            (CurrentItem, _currentKey) = ((true, _items[index]), GetKey(index));
+            (_isCurrentKnown, _isCurrentMissing, _currentRow) = (true, false, index);
+        }
+        else if (!isThere || !_isCurrentKnown || index != _currentRow)
+        {
+            // Otherwise its page has only been forgotten.
+            CurrentItem = default;
+            _isCurrentKnown = false;
+            _isCurrentMissing &= !isThere;
+            _currentKey = _isCurrentMissing ? _currentKey : default;
+        }
+    }
 
     /// <inheritdoc/>
-    private protected sealed override void OnRangeStarted() => _rangeKey = RangeStart is >= 0 and var index && index < _items.Count ? GetKey(index) : default;
+    private protected sealed override void OnRangeStarted()
+    {
+        _isRangeKnown = GetKind(RangeStart) == RowKind.Item && (uint)RangeStart < (uint)_items.Count;
+        _rangeKey = _isRangeKnown ? GetKey(RangeStart) : default;
+    }
 
     private IEnumerable<TKey> GetKeys(int first, int last)
     {
         for (var i = first; i <= last; i++)
         {
-            if (CanUse(i))
+            if (GetKind(i) == RowKind.Item)
             {
                 yield return GetKey(i);
             }

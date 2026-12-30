@@ -42,7 +42,7 @@ public abstract partial class ItemsView : Control, IItemList
         _rows = new ItemRows(this);
         ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true };
         AddChild(ScrollPart);
-        EmptyPart = new If(() => ItemCount == 0 && EmptyContent is not null, () => EmptyContent!());
+        EmptyPart = new If(() => ItemCount == 0 && (EmptyContent is not null || HasEmptyState), CreateEmpty);
         AddChild(EmptyPart);
     }
 
@@ -76,11 +76,16 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Gets the index of the item to which the keys have gone, or -1.</summary>
     [Bindable]
-    public partial int CurrentIndex { get; private set; } = -1;
+    public partial int CurrentIndex { get; private protected set; } = -1;
 
-    /// <summary>Gets the number of items that the list shows, also of those without a row.</summary>
+    /// <summary>Gets the number of items that the list shows, also of those without a visual.</summary>
     [Bindable]
     public partial int ItemCount { get; private set; }
+
+    /// <summary>Gets the number of rows. An index of the list is one of a row: with groups each header is a row too.</summary>
+    /// <remarks>After a change of the items it is another one from the next frame on, or as soon as the list is asked for a row, such as with <see cref="GoTo"/>.</remarks>
+    [Bindable]
+    public partial int RowCount { get; private set; }
 
     /// <summary>Gets what scrolls the rows. A renderer gives it its place.</summary>
     public ScrollViewer ScrollPart { get; }
@@ -88,7 +93,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
     public Visual EmptyPart { get; }
 
-    /// <summary>Gets whether the list has the keyboard, or something in it.</summary>
+    /// <summary>Gets whether the list itself has the keyboard, and not a control in a row. It keeps it while a menu of it is open.</summary>
     [Bindable]
     internal partial bool HasKeyboard { get; private set; }
 
@@ -110,15 +115,15 @@ public abstract partial class ItemsView : Control, IItemList
     CultureInfo IItemList.Language => UIStrings.Of(this).Language;
 
     /// <summary>Makes an item the current one, and scrolls to it. It is not selected by this.</summary>
-    /// <param name="index">The index.</param>
+    /// <param name="index">The index of its row. For the header of a group, the first item of the group is taken.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in the list.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void GoTo(int index)
     {
         VerifyAccess();
         Sync();
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)ItemCount, nameof(index));
-        SetCurrent(index, Motion.None);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)RowCount, nameof(index));
+        SetCurrent(FindUsable(index), Motion.None);
     }
 
     /// <summary>Scrolls as little as necessary to show an item. The current item stays the same.</summary>
@@ -130,7 +135,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         VerifyAccess();
         Sync();
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)ItemCount, nameof(index));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)RowCount, nameof(index));
         _rows.GoTo(index, motion);
     }
 
@@ -151,6 +156,8 @@ public abstract partial class ItemsView : Control, IItemList
         return hints with { Natural = new SizeF64(hints.Natural.Width, height), GrowX = 1, GrowY = 1, ShrinkX = 1, ShrinkY = 1 };
     }
 
+    int IItemList.ItemCount => RowCount;
+
     bool IItemList.CanUse(int index) => CanUse(index);
 
     string IItemList.GetText(int index) => GetItemText(index) ?? "";
@@ -167,8 +174,35 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets the text by which somebody finds an item.</summary>
     private protected abstract string? GetItemText(int index);
 
-    /// <summary>Gets whether an item can be the current one.</summary>
-    private protected virtual bool CanUse(int index) => true;
+    /// <summary>Gets whether a row can be the current one. The header of a group cannot.</summary>
+    private bool CanUse(int index) => !IsHeader(index);
+
+    /// <summary>Gets whether a row is the header of a group.</summary>
+    internal abstract bool IsHeader(int index);
+
+    /// <summary>Gets what a row has to be for what it shows.</summary>
+    internal abstract RowKind GetKind(int index);
+
+    /// <summary>Tells where the items come from which ones are needed.</summary>
+    internal abstract void TellNeed(ReadOnlySpan<ItemRow> rows, bool isShown);
+
+    /// <summary>Gets whether there is something to say about a list without items, such as that they are on their way.</summary>
+    private protected abstract bool HasEmptyState { get; }
+
+    /// <summary>Makes what stands in a list without items.</summary>
+    private protected abstract Visual CreateEmpty();
+
+    /// <summary>Gets whether the item of a row could not be loaded.</summary>
+    private protected abstract bool HasFailed(int index);
+
+    /// <summary>Gets the rows of a group with its header, or <see langword="null"/> without groups.</summary>
+    internal abstract (int First, int End)? FindGroup(int index);
+
+    /// <summary>Gets how many items are before a row.</summary>
+    private protected abstract int GetItemsBefore(int index);
+
+    /// <summary>Gets the row of an item by its number.</summary>
+    private protected abstract int GetRow(int item);
 
     private protected abstract bool IsItemSelected(int index);
 
@@ -201,7 +235,7 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Takes one change of the items, in the order in which they have happened.</summary>
     private protected void ApplyChange(in ListChange change)
     {
-        ItemCount = Bind.ItemCount.Peek() + change.Kind switch
+        RowCount = Bind.RowCount.Peek() + change.Kind switch
         {
             ListChangeKind.Insert => change.Count,
             ListChangeKind.Remove => -change.Count,
@@ -219,8 +253,8 @@ public abstract partial class ItemsView : Control, IItemList
         {
             var next = ItemRows.MoveIndex(current, change);
 
-            // After an item that has gone comes the next one, or the last one.
-            CurrentIndex = next >= 0 ? next : FindUsable(Math.Min(change.Index, ItemCount - 1));
+            // After an item that has gone comes the next one, or the last one. Whether that is a header is only known after the last change.
+            CurrentIndex = next >= 0 ? next : Math.Min(change.Index, RowCount - 1);
         }
     }
 
@@ -240,16 +274,18 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>All changes are known, and the rows have the indices of their items, or -1 when these have gone.</summary>
-    /// <param name="count">The number of items when all can be other ones, or -1.</param>
+    /// <param name="items">The number of items.</param>
+    /// <param name="count">The number of rows when all can be other ones, or -1.</param>
     /// <param name="old">The index of the current item before.</param>
     /// <param name="found">The index at which it was found by its key, or -1 when it was not looked for or has gone.</param>
     /// <param name="hasGone">Whether it was looked for, and has gone.</param>
     /// <param name="top">Where the user has seen it, or <see cref="double.NaN"/>.</param>
-    private protected void FinishChanges(int count, int old, int found, bool hasGone, double top)
+    private protected void FinishChanges(int items, int count, int old, int found, bool hasGone, double top)
     {
+        ItemCount = items;
         if (count >= 0)
         {
-            ItemCount = count;
+            RowCount = count;
             _rows.Reset(count);
         }
 
@@ -257,9 +293,10 @@ public abstract partial class ItemsView : Control, IItemList
         {
             CurrentIndex = found;
         }
-        else if (hasGone && (count >= 0 || Bind.CurrentIndex.Peek() < 0))
+        else if (hasGone)
         {
-            CurrentIndex = FindUsable(Math.Min(old, Bind.ItemCount.Peek() - 1));
+            var next = count >= 0 || Bind.CurrentIndex.Peek() < 0 ? old : Bind.CurrentIndex.Peek();
+            CurrentIndex = FindUsable(Math.Min(next, Bind.RowCount.Peek() - 1));
         }
 
         // Who works with a row that can be seen finds it at the same place.
@@ -291,13 +328,15 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Goes to the row in which somebody works. The keys go on from there.</summary>
     internal void FollowFocus()
     {
-        // The visual with the keyboard is in the list, or in a menu of it.
+        // The visual with the keyboard is the list, in a row, or in a menu of one of them. A control in a row shows by itself that it has the keyboard, and the color of the list would hide when
+        // the list gets it back. A menu changes nothing.
         var focused = Window!.FocusedVisual;
-        HasKeyboard = focused is not null && IsSelfOrAround(focused);
+        var isInside = focused is not null && IsSelfOrAround(focused);
+        HasKeyboard = ReferenceEquals(focused, this) || (isInside && Bind.HasKeyboard.Peek() && !Window.IsInPlace(this, focused));
         if (!ReferenceEquals(focused, _lastFocused))
         {
             _lastFocused = focused;
-            if (Bind.HasKeyboard.Peek() && FindRow(focused)?.Bind.Index.Peek() is >= 0 and var index)
+            if (isInside && FindRow(focused)?.Bind.Index.Peek() is >= 0 and var index)
             {
                 SetCurrent(index, motion: null);
             }
@@ -312,7 +351,13 @@ public abstract partial class ItemsView : Control, IItemList
         {
             var index = row.Bind.Index.Peek();
             row.IsCurrent = index == current;
-            row.IsSelected = SelectionMode != SelectionMode.None && IsItemSelected(index);
+            row.ItemNumber = GetItemsBefore(index);
+            if (row is WaitingRow waiting)
+            {
+                waiting.HasFailed = HasFailed(index);
+            }
+
+            row.IsSelected = !row.IsHeader && SelectionMode != SelectionMode.None && IsItemSelected(index);
         }
 
         CurrentRow = current >= 0 ? _rows.Find(current) : null;
@@ -329,7 +374,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         Sync();
         var index = row.Bind.Index.Peek();
-        if (SelectionMode == SelectionMode.None || (uint)index >= (uint)ItemCount || !CanUse(index))
+        if (SelectionMode == SelectionMode.None || (uint)index >= (uint)RowCount || !CanUse(index))
         {
             return false;
         }
@@ -344,7 +389,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         Sync();
         var index = row.Bind.Index.Peek();
-        if ((uint)index >= (uint)ItemCount || !CanUse(index))
+        if ((uint)index >= (uint)RowCount || !CanUse(index))
         {
             return false;
         }
@@ -379,12 +424,12 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         Sync();
-        if (!int.TryParse(request.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= ItemCount || !CanUse(index))
+        if (!int.TryParse(request.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var item) || item >= ItemCount)
         {
             return false;
         }
 
-        SetCurrent(index, Motion.None);
+        SetCurrent(GetRow(item), Motion.None);
         return true;
     }
 
@@ -403,7 +448,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         _typed.Start(Window!);
         Sync();
-        if (ItemCount > 0 && Window!.IsFocusVisible)
+        if (RowCount > 0 && Window!.IsFocusVisible)
         {
             // Who comes with the keyboard sees where the keys go: to the row where they were, or to the first one in view.
             var current = Bind.CurrentIndex.Peek();
@@ -537,7 +582,7 @@ public abstract partial class ItemsView : Control, IItemList
     private KeyModifiers PrimaryKey => Window?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
-    private void Sync()
+    private protected void Sync()
     {
         using var untracked = Run.Untracked();
         SyncItems();
@@ -566,7 +611,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         // A page is as long as the rows at this place are high. One of them stays in view.
         var page = 1;
-        if (key is Key.PageDown or Key.PageUp && ItemCount > 0)
+        if (key is Key.PageDown or Key.PageUp && RowCount > 0)
         {
             var (from, viewport) = (Math.Max(current, 0), ScrollPart.Bind.Viewport.Peek().Height);
             var (top, height) = _rows.GetPlace(from);

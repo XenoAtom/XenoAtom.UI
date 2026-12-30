@@ -139,6 +139,9 @@ public sealed partial class ScrollViewer : Control
     [Bindable(Kind = PropertyKind.Content)]
     internal partial double NeededWidth { get; set; }
 
+    /// <summary>Gets or sets how much of the viewport is covered at the top by something that stays there. What is scrolled into view comes below it.</summary>
+    internal double CoveredTop { get; set; }
+
     /// <summary>Gets or sets from which offset to which one the content has something to show, for the same list. It is empty for all others.</summary>
     [Bindable]
     internal partial (double Start, double End) MadeRows { get; set; }

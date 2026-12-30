@@ -27,7 +27,7 @@ var form = new VStack(
     new PasswordBox().Name("Password").OnCommitted(_ => Connect()));
 ```
 
-A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees.
+A `TextBox` is one line of text, and a `PasswordBox` one that nobody sees. For what somebody searches there is a [`SearchBox`](lists.md#only-some-items-in-another-order).
 
 - **`Text`** changes with each key. A `State<string>` gets a new `string` each time. Without a source, the `string` is only made when somebody reads it. A text from a function, such as `.Text(() => $"{count.Value}")`, cannot be changed by the user.
 - **`Committed`** comes with Enter, and when the keyboard goes to another control after a change. Another window in front does not count.

@@ -18,11 +18,74 @@ new ListView<Service, string>(services, static s => s.Name, static s => new HSta
 
 A list has rows only for what can be seen, and for half of its height above and below. So a million items cost no more than a few hundred, and a scroll makes nothing new.
 
-- **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together.
+- **The key** says which item is which: a name or a number that no other item has. The selection and the current row belong to it, so they stay with the item when the list is sorted or gets all items again. With the same key twice both rows are there and are selected together, and what somebody has written into one of them can go to the other after a change.
 - **The app changes the `BindableList`**, and the list follows. The first row in view keeps its place when something changes above it. Only at the very start new items push the others down, so that they can be seen.
 - **Items that come, go or move** are at their place at once. With `RowMotion = Motion.Eighth` the rows glide there. After more than eight changes at once nobody could follow, so they are just there.
 - **`EmptyContent`** is what the list shows without items: say what is missing, and what to do about it.
 - **The list has no background.** Put it on a `Plate` when it needs one.
+
+## Only some items, in another order
+
+```csharp
+var search = new SearchBox { Name = "Search" };
+var list = new ListView<Service, string>(services, static s => s.Name, CreateRow)
+    .Filter(() =>
+    {
+        var term = search.Term;
+        return s => s.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+    })
+    .Order(static (a, b) => b.Memory.CompareTo(a.Memory));
+
+search.ResultCount(() => list.ItemCount).TotalCount(() => services.Count).Results = list;
+```
+
+- **Read what somebody searches for outside of the filter**, as above. The function runs again when the term changes, and the list looks at all items with the new filter.
+- **What the filter and the order read of an item is no dependency.** A list of 100,000 items would have as many. Write the item again (`services[i] = changed`), and the list looks at this one only. When something in many items has changed, such as the memory of all services, call `Refresh()`.
+- **The selection and the current row stay with their items**, also with those that the filter takes out.
+- `ItemCount` and all indices of the list are about what it shows.
+
+A `SearchBox` is a `TextBox` with a few things more:
+
+- **`Term`** is the text a sixteenth (125 ms) after the last key, so that the list does not look at all items for each letter. `Delay` changes this. After Enter, and when the field is empty, it is there at once.
+- **`ResultCount` and `TotalCount`** show "2 of 48" in the field. A screen reader says it.
+- **`Results`** gets the keyboard with Down, and with Escape when the field is empty. The first Escape empties it.
+
+## Groups
+
+```csharp
+new ListView<Service, string>(services, static s => s.Name, CreateRow)
+    .GroupBy(static s => s.Machine)
+```
+
+Items with the same name of a group come together under a header. The header of the first group in view stays at the top, until the next one pushes it away.
+
+- **The groups are in the order of their names**, in the language of the app. `GroupOrder` puts them in another one. `Order` counts within a group.
+- **An item that changes goes to its new group** when the app writes it again, as with the filter.
+- **`GroupHeader`** makes another header than the name and the number of the items. It gets a `ListGroup` that changes, as a row gets its item: read it in functions. A button in a header can be used.
+- **A header is a row, and no item.** The keys go past it, and it cannot be selected. `CurrentIndex`, `IndexOf`, `GoTo` and `ScrollTo` count it. `RowCount` is the number of rows, and `ItemCount` the one of the items.
+- With `RowHeight` the headers have the same height as the rows.
+
+## Items that are not here
+
+```csharp
+var customers = new PagedItems<Customer>(() =>
+{
+    var term = search.Term;                     // Runs again when it changes
+    return (request, token) => server.FindAsync(term, request.Start, request.Count, token);
+});
+
+new ListView<Customer, int>(customers, static c => c.Id, CreateRow);
+```
+
+`PagedItems<T>` is for very many items of a server or a database. The function gets a `PageRequest` and gives back a `Page<T>`: the items, and how many there are at all. The list asks for a page when somebody looks at it, and shows an empty row for each item until then.
+
+- **The function filters and sorts**, because the list does not have all items. So `Filter`, `Order` and `GroupBy` cannot be used with it. When something that it reads has changed, it is another question.
+- **After another question** the list shows the former items until the new ones for the same place are there. What still comes for the former question is thrown away. `Reload()` asks the same question again.
+- **`Count`, `IsLoading` and `Error`** tell the app what goes on. A list without items shows by itself that it waits, or what went wrong with "Try again". What has failed is asked for again after `Retry()`, `Reload()` or another question, and not by itself.
+- **At most three requests** run at once, and one that nobody needs any more is canceled. `PageSize` is 100, and `KeptPages` says how many pages stay after somebody has looked at them, 50 by default.
+- **The current row and the selection** belong to the keys, as in each list. When the current item is not among those that are here after another question, there is no current one until its page comes.
+- **A range** over items that are not here asks for all of them with one request, to know their keys. After ⌘A no key is needed, see `HasAll` below.
+- **Letters and `IndexOf`** find only what is here.
 
 ## The row goes to another item
 

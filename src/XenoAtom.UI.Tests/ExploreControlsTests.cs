@@ -29,6 +29,15 @@ public sealed class ExploreControlsTests
     public void EveryControl_IsRightAfterEachAction(int seed)
         => TestApplication.Explore(() => CreateWindow(isAnimated: seed / 2 % 2 == 1), seed, ActionsPerLife, new TestOptions { Features = new TestOptions().Features & ~(seed % 2 == 0 ? PlatformFeatures.None : PlatformFeatures.Popups) });
 
+    /// <summary>Another number is another question: other items, those from before in the other direction, none, or some that cannot be loaded.</summary>
+    private static PageLoader<int> LoadNumbers(int question) => (request, _) =>
+    {
+        var total = question == 2 ? 0 : 300 - (question * 20);
+        return question == 3 && request.Start % 12 == 0
+            ? Task.FromException<Page<int>>(new IOException("Not there"))
+            : Task.FromResult(new Page<int>([.. Enumerable.Range(request.Start, Math.Clamp(total - request.Start, 0, request.Count)).Select(i => question == 1 ? total - i : i + question)], total));
+    };
+
     private static Window CreateWindow(bool isAnimated)
     {
         var count = new State<int>(0);
@@ -37,6 +46,7 @@ public sealed class ExploreControlsTests
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
         var log = new TextBlock();
+        var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
         var isOn = new State<bool>(false);
         var level = new State<double>(.2);
         var owner = new Button("Popup").Tooltip("Opens something");
@@ -73,6 +83,7 @@ public sealed class ExploreControlsTests
                     new Field("Own", new TextBox().Validate(static text => text.Length > 1 ? "Too long" : null)) { Help = "One letter" },
                     new If(() => count.Value % 3 == 1, static () => new Field("Comes and goes", new CheckBox("In a field")))),
                 new TextBox { Name = "Host", IsClearable = true },
+                new SearchBox { Name = "Search", Width = 160 }.ResultCount(() => count.Value),
                 TextBox.For<int>().Name("Port").Value(port).InvalidText("Use a number."),
                 new NumberBox<int>(count) { Name = "Number", Unit = "s", Minimum = 0, Maximum = 5 },
                 new PasswordBox { Name = "Password" },
@@ -99,7 +110,8 @@ public sealed class ExploreControlsTests
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                         RowMotion = isAnimated ? Motion.Eighth : Motion.None,
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, Width = 80, Height = 100, SelectionMode = SelectionMode.Several }),
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
+                    new ListView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
                 new ScrollViewer(new VStack(new ForEach<int, int>(rows, static row => row, row => new Button($"Row {row.Value}").Click(() => count.Value++).Animate(Motion.Sixteenth)).Transition(Transition.Fade, Motion.Eighth))) { Height = 110 })
             {
                 Spacing = 6,
