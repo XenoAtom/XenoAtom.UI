@@ -528,6 +528,13 @@ public sealed class AppInspector
         return result;
     }
 
+    /// <summary>Gets whether a text that the application has made, such as the message of an exception, has the text of a secret in it as it is now.</summary>
+    internal bool QuotesSecret(string text)
+    {
+        FindSecrets();
+        return _secrets.IsQuotedIn(text);
+    }
+
     private void FindSecrets()
     {
         if (_secrets.Find(_application))

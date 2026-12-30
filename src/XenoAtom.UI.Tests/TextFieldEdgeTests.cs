@@ -187,4 +187,31 @@ public sealed class TextFieldEdgeTests
             CultureInfo.CurrentCulture = before;
         }
     }
+
+    [TestMethod]
+    public void TextAroundTheCaret_HasTheCaret_InTheMiddleOfALongCharacter()
+    {
+        var box = new TextBox().Text(new string('\u0301', 80));
+        using var app = TextFieldTests.Start(box);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.Home);
+        app.Type("a");
+        var request = app.TextInput!.Value;
+        Assert.AreEqual((1, 0), (request.SelectionStart, request.SelectionLength));
+        Assert.IsGreaterThanOrEqualTo(1, request.TextAround!.Length);
+    }
+
+    [TestMethod]
+    public void TypingAfterATextInWorkWithoutAResult_IsOneStepOfUndo()
+    {
+        var box = new TextBox();
+        using var app = TextFieldTests.Start(box);
+        app.PressKey(Key.Tab);
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "か", Caret = 1 });
+        app.Send(new TextInputEvent { Kind = TextInputEventKind.Composition, Text = "" });
+        app.Send(new InputEvent { Kind = InputEventKind.KeyUp, Key = Key.Escape });
+        app.Type("abc");
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("", box.Text);
+    }
 }

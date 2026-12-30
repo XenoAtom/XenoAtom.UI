@@ -46,17 +46,20 @@ There is no release yet, so use a build of this repository:
 
 | Tool | Does |
 | :--- | :--- |
-| `app_list` | Lists the running apps |
+| `app_list` | The running apps with their windows, and the projects below the current folder that can be started |
 | `app_start`, `app_stop` | Starts a project or a program and waits for its first picture. Stops only what it has started |
 | `ui_tree` | What is there, as text |
 | `ui_find` | Nodes by role, name, id, type or text |
 | `ui_get` | All about one node: its properties and where each value comes from, what its layout reads, what turns it off or lies over it. For a window also its commands |
 | `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
 | `ui_act` | Press, focus, fill and more, as a screen reader does |
-| `ui_input` | The pointer, the wheel and keys, as a person does |
+| `ui_input` | The pointer, the wheel, keys and text, as a person does. A text goes key by key, and `ui_act` with `fill` sets it at once |
 | `ui_set` | Sets a property while the app runs, as code does. `override` gives it another value whatever it follows, and `reset` ends this |
+| `ui_look` | Shows the app or a node in another look for a while: theme, accent, density, text scale, tempo, direction, reduced motion. Without a change it tells the look now |
 | `ui_wait` | Waits for a node, until one is gone, or until the app is at rest |
 | `ui_explain` | What the last frames have cost, and what has led to them. For a node: why it was measured or drawn, and what it reads |
+| `ui_messages` | What went wrong: exceptions with their place in the code, warnings of the framework, and the last output of an app that `app_start` has started, also after it has ended |
+| `ui_test` | What the agent has done, as a test in C# |
 
 ```text
 ui_tree { }
@@ -68,17 +71,19 @@ ui_tree { }
 ui_act { node: 4, action: "press" }
 → Done.
     ~ Text "Clicked 1 times" [3]
-  frame 2
+  frame 2, before it 1
 ```
 
 - **A node** is a number, or the `Id` of a visual with `#`, such as `#save`. A number holds as long as the visual is there, and an old one is refused. An `Id` is the same after a restart.
 - **After an action** the answer tells what has changed in the tree: `+` is new, `-` is gone, `~` is different. The app had up to one second to come to rest. For longer work there is `ui_wait`.
 - **`ui_set` writes to the state** when the property follows one. A `reset` does not undo this, only an `override`.
+- **`ui_look` waits until the old look has faded away**, so the next picture has the new one. Its `reset` gives back what was there before. What the app has changed itself since then stays.
 - **`ui_explain` knows what has happened since the tool has connected.** The [log of changes](diagnostics.md#why-did-this-happen) needs about 4 KB for each update, and its numbers contain this. Measure memory without a tool.
 - **When the UI thread hangs**, the answer says so after 5 seconds, and whether something was done.
 - **When the code of the app throws** in an action, the answer has the exception, and says that a part can be done.
 - **Limits:** a tree has 200 nodes and a picture 1.5 million pixels, unless the agent asks for more.
-- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer.
+- **A secret** shows only the number of its characters, and a picture covers it. Its text is in no answer, also when the agent has written it, and neither are the keys. The message of an exception that quotes it is left out, but what the app itself writes to its output is shown as it is.
+- **What an agent has done becomes a test** with `ui_test`, for [XenoAtom.UI.Testing](testing.md). It finds nodes by role and name. By default it starts the [program that runs now](testing.md#an-app-that-runs-elsewhere). With `window: "new MainWindow()"` it runs the app in the test, without a window and without waiting. `expect` names the nodes that must be there at the end with their value as it is now. What cannot be written as code is a comment, and so is the text for a secret.
 - **`ActionOrigin.IsFromProgram` and `PointerEvent.IsFromProgram`** are true for all that an agent does. An app can refuse it where a person must decide.
 
 ## Another MCP server

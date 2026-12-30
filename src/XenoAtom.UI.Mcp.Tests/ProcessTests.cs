@@ -32,7 +32,7 @@ public class ProcessTests
             await using (client)
             {
                 var tools = await client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set, ui_input, ui_wait, ui_explain", string.Join(", ", tools.Select(static tool => tool.Name)));
+                Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_screenshot, ui_act, ui_set, ui_input, ui_look, ui_wait, ui_explain, ui_messages, ui_test", string.Join(", ", tools.Select(static tool => tool.Name)));
 
                 Assert.Contains("XenoAtom.UI.Mcp.TestApp runs, app:", await CallAsync(client, "app_start", new() { ["path"] = s_app }));
                 Assert.Contains("Clicked 0 times", await CallAsync(client, "ui_tree", []));
@@ -51,7 +51,12 @@ public class ProcessTests
                 // An app that ends during a call, and one that does not start
                 var crash = ToolTests.GetNumber(await CallAsync(client, "ui_find", new() { ["name"] = "Crash" }));
                 await client.CallToolAsync("ui_act", new Dictionary<string, object?> { ["node"] = crash, ["action"] = "press" }, cancellationToken: TestContext.CancellationToken);
-                Assert.Contains("No app runs", await CallAsync(client, "app_list", []));
+                var list = await CallAsync(client, "app_list", []);
+                Assert.Contains("No app runs", list);
+                Assert.Contains("has ended with the code", list);
+                var last = await CallAsync(client, "ui_messages", []);
+                Assert.Contains("has ended with the code", last);
+                Assert.Contains("This app has crashed.", last);
                 var result = await client.CallToolAsync("app_start", new Dictionary<string, object?> { ["path"] = s_app, ["arguments"] = new[] { "fail" } }, cancellationToken: TestContext.CancellationToken);
                 Assert.AreEqual(true, result.IsError);
                 Assert.Contains("the code 3", ToolScope.GetText(result));

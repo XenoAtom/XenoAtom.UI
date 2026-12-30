@@ -115,6 +115,9 @@ public sealed partial class PasswordBox : TextField
         semantics.Help = SecretText.HideQuote(semantics.Help, Secret.Characters);
     }
 
+    /// <inheritdoc/>
+    internal override bool IsQuotedIn(string text) => !Secret.Characters.IsEmpty && text.AsSpan().Contains(Secret.Characters, StringComparison.OrdinalIgnoreCase);
+
     private protected override TextInputKind GetKind() => TextInputKind.Secret;
 
     /// <inheritdoc/>

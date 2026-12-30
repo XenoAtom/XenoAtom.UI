@@ -54,15 +54,20 @@ using var app = new TestApplication(() =>
         Content = new VStack(
             new TextBlock(() => $"Clicked {count.Value} times"),
             new Button("Click").Id("click").Click(() => count.Value++),
-            new Button("Crash").Click(() => Crash(endpoint))).Spacing(12).Padding(16),
+            new Button("Crash").Click(() => Crash(endpoint)),
+            new Button("Leave").Click(Application.Current.Shutdown)).Spacing(12).Padding(16),
     };
 });
 
 // A test that fails must not leave it behind.
 var start = Stopwatch.GetTimestamp();
-while (app.IsRunning && Stopwatch.GetElapsedTime(start) < TimeSpan.FromMinutes(2))
+var time = TimeSpan.Zero;
+while (app.IsRunning && time < TimeSpan.FromMinutes(2))
 {
-    app.Turn();
+    // The clock of the app goes with the real one, so what moves comes to its end.
+    var now = Stopwatch.GetElapsedTime(start);
+    app.Advance(now - time);
+    time = now;
     Thread.Sleep(2);
 }
 
@@ -80,5 +85,6 @@ void Crash(McpEndpoint endpoint)
         Thread.Sleep(700);
     }
 
+    Console.Error.WriteLine("This app has crashed.");
     Environment.Exit(4);
 }

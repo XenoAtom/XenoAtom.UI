@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
@@ -394,7 +393,7 @@ public partial class Window
             else
             {
                 _refusedSize = _contentSize;
-                Trace.TraceWarning($"XenoAtom.UI: the content of {this} wants another size with each size that it gets.");
+                Application!.Warn($"the content of {this} wants another size with each size that it gets.");
             }
         }
 

@@ -68,7 +68,7 @@ var isOpen = app.Exists(Role.Dialog);
 | :--- | :--- | :--- |
 | The pointer | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo`, `Wheel` | A person with a mouse. It fails when the control does not get the pointer, and says why: it is cut off, something covers it, another control or a dialog holds the pointer, or nobody can see the window. A control that is scrolled away is scrolled into view first |
 | Keys | `app.PressKey(Key.Enter)` | A person with a keyboard. With several windows the active one gets it |
-| An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Expand`, `Collapse`, `ScrollIntoView` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
+| An action | `Press`, `Focus`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `Dismiss`, `ScrollIntoView` | A screen reader. It fails when the control does not have the action, is disabled, or refuses |
 
 After each of them the app runs until it is quiet: nothing is posted, no timer is due, and layout and frame are done. Call `Turn` after a change of a value in the test itself.
 
@@ -188,6 +188,28 @@ var mask = Rect32.FromSize((int)bounds.Left, (int)bounds.Top, (int)bounds.Width,
 Assert.IsTrue(BitmapComparison.Compare(before, app.Capture(), tolerance: 0, mask).IsEqual);
 ```
 
+## An app that runs elsewhere
+
+The same test can run against the real program with its real window, for example the published one:
+
+```csharp
+using var app = RemoteApplication.Start("bin/publish/Settings");
+app.Find(Role.TextBox, "Host name").Fill("melody");
+app.Find(Role.Button, "Save").Click();
+app.WaitUntil(() => app.Exists(Role.Status, "Saved"));
+```
+
+The program has to start the [endpoint for agents](agents.md#in-the-app), through which the test talks to it. `RemoteApplication.Connect` takes a connection that somebody else has opened.
+
+- **What is the same:** `Find` and all that a `TestNode` does, `ExpectTree`, `FindWindow`, `PressKey`, `Type`, `MovePointer`, `Capture`, `WaitUntil` and `FinishMotion`. A failure has the same message.
+- **Time is real.** Each action waits until the app is at rest, at most for a second. There is no `Advance`.
+- **Nobody gets the visuals**, so `Find<Button>()` is not possible, and neither are the counts of allocations and work.
+- **The window belongs to the system**, so a test does not change its size, scale or state.
+- **A picture always covers secrets.** A text of more than about 45,000 bytes is cut.
+- **A crash fails the test**, with the exit code and the last lines that the program has written. `Dispose` ends the program.
+
+An agent can [write such a test](agents.md) from what it has just done.
+
 ## Explore an app
 
 `Explore` uses an app as somebody does who tries everything. It clicks, drags, scrolls, writes, presses keys, acts as a screen reader, changes the window, and lets time go by:
@@ -221,7 +243,7 @@ ControlContract.Verify(probe => new Button("Save").OnClicked(probe.Acted));     
 | `Meaning` | has a role, a name, and the states and actions of its role |
 | `Tab`, `FocusIsSeen` | is one stop for Tab, forth and back, and shows that it has the keyboard |
 | `FreeKeys` | leaves Tab, F6, Shift+F10, unknown keys with Ctrl and, when nothing is open, Escape to those around it. Enter too, unless it is a button |
-| `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was |
+| `Actions`, `WhoActs` | does with a key and for a screen reader what it does for the pointer, each once, and says who it was. That is a press, a turn on or off, a step of a number, or a choice of one of several |
 | `CanceledPress`, `Disabled` | does nothing after a press that something has ended, or while it is disabled |
 | `RightToLeft`, `Scales` | has mirrored places for what is in it, and the same size on each display. For what it draws itself, look at a `StateSheet` of one with `FlowDirection.RightToLeft` |
 | `Looks` | can be read and used in a high contrast, with texts of 200 % and in the skin Draft |
