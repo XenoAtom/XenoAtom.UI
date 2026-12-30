@@ -154,8 +154,9 @@ internal interface IHearsOutside
 
     /// <summary>The user presses beside the content.</summary>
     /// <param name="position">The place in the window.</param>
-    /// <returns>Whether the content has used it. Otherwise the layer closes.</returns>
-    bool OnPressedOutside(PointF64 position);
+    /// <param name="target">The visual that gets the press now, or <see langword="null"/> when the content has used it.</param>
+    /// <returns>Whether the content knows what to do with it. Otherwise the layer closes.</returns>
+    bool OnPressedOutside(PointF64 position, out Visual? target);
 }
 
 /// <summary>Where something floats.</summary>

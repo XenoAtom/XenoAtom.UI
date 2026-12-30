@@ -45,6 +45,8 @@ public sealed class ExploreControlsTests
         var isOpen = new State<bool>(false);
         var rows = new BindableList<int>(Enumerable.Range(0, 12));
         var next = 12;
+        var load = new LiveHistory(TimeSpan.FromMilliseconds(100), 40);
+        load.Fill([3, 1, 4, 1, 5]);
         var log = new TextBlock();
         var pages = new PagedItems<int>(() => LoadNumbers(count.Value % 5)) { PageSize = 4, KeptPages = 3 };
         var isOn = new State<bool>(false);
@@ -71,6 +73,15 @@ public sealed class ExploreControlsTests
         tools.Add(new TextBox { Name = "Of the tools", Width = 40 });
         var status = new StatusBar(new StatusItem("Count").Value(() => $"{count.Value}").Lamp(() => count.Value % 2 == 0 ? null : LampState.Ok), new StatusItem(new Command("Again", () => count.Value++))).End(new StatusItem("MEM") { Unit = "MiB" }.Value(() => count.Value % 3 == 0 ? null : "4"), new KeyCap(KeyGesture.Primary(Key.K).Then(new KeyGesture(Key.S))));
         status.ShowsKeys = true;
+        var tabs = new TabView(
+            new Tab("One", new TextBox { Name = "Of the first tab" }).IsChanged(() => count.Value % 2 == 1),
+            new Tab("", static () => new Button("Of the second tab")) { KeepsContent = false }.Text(() => $"Tab {count.Value}"),
+            new Tab("Three", new TextBlock("Nothing")) { CanClose = false }.IsVisible(() => count.Value % 4 != 3)) { Height = 90 }.CanMoveTabs(() => !isOpen.Value);
+        tabs.Tabs[0].Closing += async e =>
+        {
+            await Task.Yield();
+            e.IsCanceled = count.Value % 3 == 0;
+        };
         var ask = new Button("Ask");
         ask.Click(async () => log.Text = $"{(await new Dialog("Really?", "It cannot be undone.").ShowAsync(ask))?.GetType().Name}");
         var window = new Window("Everything")
@@ -84,9 +95,17 @@ public sealed class ExploreControlsTests
                 new HStack(menuBar).Width(() => 60 + (count.Value * 37 % 200)),
                 new HStack(tools).Width(() => 30 + (count.Value * 53 % 260)),
                 new HStack(status.Grow(1)).Width(() => 20 + (count.Value * 71 % 380)),
+                new HStack(tabs.Grow(1)).Width(() => 40 + (count.Value * 67 % 330)),
+                new Button("New tab").Click(() => tabs.Add(new Tab($"New {tabs.Tabs.Count}", static () => new TextBox { Name = "Of a new tab" }))).IsEnabled(() => tabs.Tabs.Count < 6),
                 new WrapStack(owner, menuOwner, ask, new Button("Toast").Click(() => Toast.Show(owner, $"Toast {count.Value}")), new Button(toggle), new Button("More") { IsRepeating = true }.Click(() => count.Value++)) { Spacing = 6 }.FocusScope(FocusScope.Group),
                 new If(() => isOpen.Value, static () => new Plate(new TextBox { Name = "In the panel" })).Transition(Transition.Fade.And(Transition.Slide(0, -8)), Motion.Eighth),
                 new Group(null, new VStack(new HStack(new Lamp().Text(() => $"Lamp {count.Value}").State(() => (LampState)(count.Value % 5)), new Rule { IsVertical = true }, new If(() => count.Value % 2 == 1, static () => new Spinner())) { Spacing = 6 }, new Rule(), new ProgressBar { Name = "Progress" }.Value(() => count.Value % 4 == 3 ? null : count.Value / 12d).IsFailed(() => isOpen.Value)) { Spacing = 6 }).Title(() => count.Value % 3 == 0 ? null : "Group"),
+
+                new WrapStack(
+                    new Button("Measure").Click(() => load.Add(count.Value % 6 == 5 ? double.NaN : count.Value * 7 % 10)),
+                    new Meter { Name = "Load", Maximum = 10, CautionFrom = 6, FaultFrom = 8, HoldsPeak = true, Width = 80 }.Value(() => load.Value),
+                    new Sparkline { Name = "Small load", History = load }.IsLive(() => count.Value % 2 == 0),
+                    new Scope { Name = "Large load", History = load, Maximum = 10, Unit = "W", Width = 140, Height = 60 }.IsPaused(() => isOpen.Value)) { Spacing = 6 },
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),

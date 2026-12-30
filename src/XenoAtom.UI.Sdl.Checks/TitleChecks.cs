@@ -42,6 +42,10 @@ internal static class TitleChecks
 
             run.User.Click(button);
             await run.Until(() => clicks == 1);
+            if (run.Platform.Driver == "wayland")
+            {
+                throw new CheckSkippedException("Nobody knows with Wayland where a window is, so title-presses and size drag it there.");
+            }
 
             // The window follows the pointer at its title.
             var before = await GetPlace();
@@ -125,7 +129,7 @@ internal static class TitleChecks
             if (run.User.CanRestore)
             {
                 window.State = WindowState.None;
-                await run.Until(() => (window.State & WindowState.Hidden) == 0);
+                await run.Until(() => run.Platform.Do(() => (SDL_GetWindowFlags(run.Platform.Get(window).Inner.NativeWindow) & SDL_WindowFlags.SDL_WINDOW_MINIMIZED) == 0).Result);
                 await run.ShowsItsScene(window);
                 run.User.Click(close);
                 await run.Until(() => closing == 1);

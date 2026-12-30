@@ -14,6 +14,7 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class MenuItem : Control
 {
     private readonly string? _text;
+    private readonly Func<string>? _getText;
     private readonly TextBlock _label;
     private readonly TextBlock? _keys;
 
@@ -65,11 +66,11 @@ public sealed partial class MenuItem : Control
     }
 
     /// <summary>Initializes a new instance of the <see cref="MenuItem"/> class for a menu that is also somewhere else.</summary>
-    internal MenuItem(string text, Menu submenu)
+    internal MenuItem(Func<string> getText, Menu submenu)
     {
-        _text = text;
+        _getText = getText;
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_label = new TextBlock(text));
+        AddChild(_label = new TextBlock().Text(getText));
         Submenu = submenu;
     }
 
@@ -80,7 +81,7 @@ public sealed partial class MenuItem : Control
     public Menu? Submenu { get; }
 
     /// <summary>Gets what a user reads.</summary>
-    public string Text => Command?.Text ?? _text!;
+    public string Text => Command?.Text ?? _getText?.Invoke() ?? _text!;
 
     /// <summary>Gets whether what the command turns on and off is on, or <see langword="null"/> when it turns nothing on.</summary>
     public bool? IsChecked => Command?.IsChecked;
@@ -155,6 +156,10 @@ public sealed partial class MenuItem : Control
     {
         Menu?.OnItemRemoved(this);
         Menu = null;
+        if (ReferenceEquals(Submenu?.Parent, this))
+        {
+            RemoveChild(Submenu);
+        }
     }
 
     /// <inheritdoc/>

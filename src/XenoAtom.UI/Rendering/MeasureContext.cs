@@ -48,7 +48,7 @@ public readonly ref struct MeasureContext
     /// <exception cref="ArgumentException"><paramref name="child"/> is not in this visual.</exception>
     public SizeHints Measure(Visual child, in LayoutConstraints constraints) => Measure(child, constraints, TextKind);
 
-    /// <summary>Asks a visual for its size, and gives it a kind of text.</summary>
+    /// <summary>Asks a visual for its size, and gives it a kind of text. Ask it with one kind only: an answer for another kind does not hear of changes any more.</summary>
     /// <param name="child">A visual in this one.</param>
     /// <param name="constraints">The room for it.</param>
     /// <param name="textKind">The kind for a text that has none of its own.</param>

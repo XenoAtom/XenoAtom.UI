@@ -6,6 +6,7 @@ using System.Numerics;
 using XenoAtom.Collections;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Scenes;
 
@@ -24,6 +25,7 @@ internal sealed class Scene
     private UnsafeList<SceneCurve> _curves = new();
     private UnsafeList<(Pulse Pulse, double Tempo)> _pulses = new();
     private UnsafeList<SceneLoop> _loops = new();
+    private UnsafeList<WayPoint> _points = new();
     private UnsafeList<SceneOpening> _openings = new();
     private UnsafeList<SceneScroll> _scrolls = new();
 
@@ -78,9 +80,12 @@ internal sealed class Scene
     public bool HasSecret { get; set; }
 
     /// <summary>
-    /// Gets when a pulse or a loop changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
+    /// Gets when a pulse, a loop or a way changes after the frame for which <see cref="ResolveFrame"/> was called. A time that is not after the frame means the next one.
     /// </summary>
     public TimeSpan NextPulse { get; private set; } = TimeSpan.MaxValue;
+
+    /// <summary>Gets whether something passes places at their moments.</summary>
+    public bool HasWays => _points.Count > 0;
 
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
@@ -104,6 +109,7 @@ internal sealed class Scene
         _curves.Clear();
         _pulses.Clear();
         _loops.Clear();
+        _points.Clear();
         _openings.Clear();
         _scrolls.Clear();
         _places.Clear();
@@ -156,6 +162,11 @@ internal sealed class Scene
         foreach (ref readonly var loop in other._loops.AsSpan())
         {
             _loops.Add(loop);
+        }
+
+        foreach (ref readonly var point in other._points.AsSpan())
+        {
+            _points.Add(point);
         }
 
         foreach (ref readonly var opening in other._openings.AsSpan())
@@ -222,6 +233,26 @@ internal sealed class Scene
     {
         _loops.Add(loop);
         _groups.UnsafeGetRefAt(_groups.Count - 1).Loop = _loops.Count;
+    }
+
+    /// <summary>Lets the group that has just begun pass through places.</summary>
+    /// <param name="points">The places, the first one first.</param>
+    /// <param name="inSteps">Whether it stays at each place until it is time for the next one, and does not glide.</param>
+    public void AddWay(ReadOnlySpan<WayPoint> points, bool inSteps)
+    {
+        ref var group = ref _groups.UnsafeGetRefAt(_groups.Count - 1);
+        group.FirstPoint = _points.Count;
+        foreach (ref readonly var point in points)
+        {
+            if (inSteps && _points.Count > group.FirstPoint)
+            {
+                _points.Add(_points.Peek() with { Time = point.Time });
+            }
+
+            _points.Add(point);
+        }
+
+        group.PointCount = _points.Count - group.FirstPoint;
     }
 
     /// <summary>Lets the group that has just begun be seen only through an opening that leans.</summary>
@@ -303,6 +334,7 @@ internal sealed class Scene
                 FirstCurve = _curves.Count,
                 Pulse = nested.Pulse == 0 ? 0 : _pulses.Count + 1,
                 Loop = nested.Loop == 0 ? 0 : _loops.Count + 1,
+                FirstPoint = _points.Count,
                 Opening = nested.Opening == 0 ? 0 : _openings.Count + 1,
                 Scroll = nested.Scroll == 0 ? 0 : AddScroll(other._scrolls.AsSpan()[nested.Scroll - 1]),
             });
@@ -314,6 +346,11 @@ internal sealed class Scene
             if (nested.Loop != 0)
             {
                 _loops.Add(other._loops.AsSpan()[nested.Loop - 1]);
+            }
+
+            foreach (ref readonly var point in other.GetPoints(nested))
+            {
+                _points.Add(point);
             }
 
             if (nested.Opening != 0)
@@ -628,6 +665,11 @@ internal sealed class Scene
                 offset = _loops.AsSpan()[group.Loop - 1].GetOffset(clock.Time);
             }
 
+            if (group.PointCount != 0)
+            {
+                offset = SceneWay.GetOffset(GetPoints(group), clock.Time);
+            }
+
             isMoving |= moves;
             if (group.Scroll != 0)
             {
@@ -662,7 +704,7 @@ internal sealed class Scene
             _places.Add(place);
         }
 
-        if (_pulses.Count > 0 || _loops.Count > 0)
+        if (_pulses.Count > 0 || _loops.Count > 0 || _points.Count > 0)
         {
             FindNextPulse(clock.Time);
         }
@@ -692,7 +734,9 @@ internal sealed class Scene
         }
     }
 
-    /// <summary>Finds when the next pulse or loop changes that the user can see. One that is scrolled away wakes nobody, and a scroll that brings it back draws anyway.</summary>
+    private ReadOnlySpan<WayPoint> GetPoints(in SceneGroup group) => _points.AsSpan().Slice(group.FirstPoint, group.PointCount);
+
+    /// <summary>Finds when the next pulse, loop or way changes that the user can see. One that is scrolled away wakes nobody, and a scroll that brings it back draws anyway.</summary>
     private void FindNextPulse(TimeSpan time)
     {
         var groups = _groups.AsSpan();
@@ -701,7 +745,7 @@ internal sealed class Scene
             ref readonly var group = ref groups[i];
 
             // It can be dark itself now, so only what is around it says whether it is seen.
-            if ((group.Pulse == 0 && group.Loop == 0) || (group.Parent >= 0 && !_places.AsSpan()[group.Parent].IsVisible))
+            if ((group.Pulse == 0 && group.Loop == 0 && group.PointCount == 0) || (group.Parent >= 0 && !_places.AsSpan()[group.Parent].IsVisible))
             {
                 continue;
             }
@@ -709,6 +753,16 @@ internal sealed class Scene
             if (group.Loop != 0 && time < NextPulse && IsWayInView(i, time))
             {
                 NextPulse = time;
+            }
+
+            if (group.PointCount != 0)
+            {
+                var pixels = Metrics.Scale * (group.Parent < 0 ? 1 : _places.AsSpan()[group.Parent].Scale);
+                var change = SceneWay.GetNextChange(GetPoints(group), time, pixels);
+                if (change < NextPulse && IsWayInView(i, time))
+                {
+                    NextPulse = change;
+                }
             }
 
             if (group.Pulse == 0)
@@ -739,8 +793,8 @@ internal sealed class Scene
     }
 
     /// <summary>
-    /// Gets whether something of a group that goes the same way again and again can be seen anywhere on this way. It can be out of sight now, and it has to come back.
-    /// For one in another one, the outer one answers.
+    /// Gets whether something of a group with a loop or a way can be seen anywhere on it. It can be out of sight now, and it has to come back.
+    /// For one in a loop, the loop answers.
     /// </summary>
     private bool IsWayInView(int index, TimeSpan time)
     {
@@ -778,17 +832,15 @@ internal sealed class Scene
             var bounds = places[node.Group].Transform(node.Bounds);
             for (var i = node.Group; i >= index; i = groups[i].Parent)
             {
-                if (groups[i].Loop == 0)
+                if (groups[i].Loop == 0 && groups[i].PointCount == 0)
                 {
                     continue;
                 }
 
-                var loop = _loops.AsSpan()[groups[i].Loop - 1];
-                var (now, scale) = (loop.GetOffset(time), groups[i].Parent < 0 ? 1 : places[groups[i].Parent].Scale);
-                var (left, top) = (scale * (loop.From.X - now.X), scale * (loop.From.Y - now.Y));
-                var (right, bottom) = (left + (scale * loop.Way.X), top + (scale * loop.Way.Y));
+                var reach = groups[i].Loop != 0 ? _loops.AsSpan()[groups[i].Loop - 1].GetReach(time) : SceneWay.GetReach(GetPoints(groups[i]), time);
+                var scale = groups[i].Parent < 0 ? 1 : places[groups[i].Parent].Scale;
                 bounds = new RectF64(
-                    bounds.Left + Math.Min(left, right), bounds.Top + Math.Min(top, bottom), bounds.Right + Math.Max(left, right), bounds.Bottom + Math.Max(top, bottom));
+                    bounds.Left + (scale * reach.Left), bounds.Top + (scale * reach.Top), bounds.Right + (scale * reach.Right), bounds.Bottom + (scale * reach.Bottom));
             }
 
             if (bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top)

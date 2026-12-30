@@ -69,6 +69,12 @@ internal struct SceneGroup
     /// <summary>The number of its loop in the scene, from 1 on, or 0. It takes the place of <see cref="Offset"/>, which is the middle of its way.</summary>
     public int Loop;
 
+    /// <summary>The first place of its way in the scene. The way takes the place of <see cref="Offset"/>.</summary>
+    public int FirstPoint;
+
+    /// <summary>The number of places on its way, or 0.</summary>
+    public int PointCount;
+
     /// <summary>The number of the opening in the scene through which it is seen, from 1 on, or 0. The opening leans, so <see cref="Clip"/> is a little larger.</summary>
     public int Opening;
 
@@ -126,6 +132,15 @@ internal readonly record struct SceneLoop(PointF64 From, PointF64 Way, TimeSpan 
 
     /// <summary>Gets the place after a part of the way, from 0 to 1.</summary>
     public PointF64 GetOffset(double part) => new(From.X + (part * Way.X), From.Y + (part * Way.Y));
+
+    /// <summary>Gets how far it goes from its place at a moment, to each side.</summary>
+    public RectF64 GetReach(TimeSpan time)
+    {
+        var now = GetOffset(time);
+        var (left, top) = (From.X - now.X, From.Y - now.Y);
+        var (right, bottom) = (left + Way.X, top + Way.Y);
+        return new RectF64(Math.Min(left, right), Math.Min(top, bottom), Math.Max(left, right), Math.Max(top, bottom));
+    }
 }
 
 /// <summary>A rectangle with sides that lean, through which something is seen.</summary>

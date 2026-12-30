@@ -22,6 +22,9 @@ public partial class Window
     // How often the content can change its mind when it gets the size that it wants.
     private const int MaxSizeRounds = 8;
 
+    // How long the content has to rest until the size that was refused is asked for once more.
+    private static readonly TimeSpan s_sizeRest = TimeSpan.FromMilliseconds(100);
+
     // What the content needs, and which question to the platform has no answer yet.
     private SizeF64 _contentSize;
     private int _sizeQuestions;
@@ -31,6 +34,8 @@ public partial class Window
     private SizeF64 _askedAt;
     private int _sizeRounds;
     private SizeF64 _refusedSize;
+    private bool _hasAskedAgain;
+    private UITimer? _sizeTimer;
 
     // Whether somebody could see the window since it is open.
     private bool _hasPublished;
@@ -313,6 +318,7 @@ public partial class Window
         if (_isBlocked != isBlocked)
         {
             _isBlocked = isBlocked;
+            MenuOwner?.Invalidate();
             InvalidateScene();
         }
     }
@@ -442,7 +448,7 @@ public partial class Window
         if (_contentSize == _request.Size && !_awaitsSize && Math.Abs(size.Width - _contentSize.Width) <= 1 && Math.Abs(size.Height - _contentSize.Height) <= 1)
         {
             // It fits, up to a pixel of the display. What the content wants later is a change of its own.
-            _sizeRounds = 0;
+            (_sizeRounds, _hasAskedAgain) = (0, false);
         }
 
         if (_contentSize != _request.Size && (size != _askedAt || _contentSize != _refusedSize))
@@ -458,14 +464,31 @@ public partial class Window
             else
             {
                 _refusedSize = _contentSize;
-                Application!.Warn($"the content of {this} wants another size with each size that it gets.");
+                if (_hasAskedAgain)
+                {
+                    Application!.Warn($"the content of {this} wants another size with each size that it gets.");
+                }
+                else
+                {
+                    // It can also be content that changes by itself, such as one that grows, while the window is a step behind. That one ends.
+                    (_sizeTimer ??= new UITimer(s_sizeRest, AskAgainForSize)).Start();
+                }
             }
         }
 
         return !_awaitsSize || _hasPublished;
     }
 
-    // Not in the method above, because the function in it would allocate for each frame.
+    private void AskAgainForSize()
+    {
+        if (_refusedSize == _contentSize && View is { } view)
+        {
+            (_hasAskedAgain, _refusedSize) = (true, default);
+            AskForSize(view, _contentSize);
+        }
+    }
+
+    // Not in FitContent, because the function in it would allocate for each frame.
     private void AskForSize(WindowView view, SizeF64 size)
     {
         _request = _request with { Size = size };
@@ -505,7 +528,8 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
-        (_contentSize, _askedAt, _refusedSize, _sizeRounds) = (default, default, default, 0);
+        (_contentSize, _askedAt, _refusedSize, _sizeRounds, _hasAskedAgain) = (default, default, default, 0, false);
+        _sizeTimer?.Stop();
         (_awaitsSize, _hasPublished) = (false, false);
         Motions.Leave();
         LeaveWatches();

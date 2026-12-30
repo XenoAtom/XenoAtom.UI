@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Buffers;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
@@ -19,6 +21,9 @@ internal sealed partial class OverflowRow : Panel
     private bool[] _isShown = [];
     private bool _hasLeftOut;
 
+    // Whether also one that stays the longest has no room.
+    private bool _isTooNarrow;
+
     /// <param name="more">What stands for the visuals that are left out, or <see langword="null"/>. It is only there when there are some.</param>
     public OverflowRow(Visual? more = null)
     {
@@ -32,17 +37,51 @@ internal sealed partial class OverflowRow : Panel
     [Bindable(Kind = PropertyKind.Content)]
     public partial double Spacing { get; set; }
 
-    /// <summary>Gets what tells how much a visual is needed. The one with the smallest number goes first, and among the same ones the last. Without it the last one goes first.</summary>
+    /// <summary>
+    /// Gets what tells how much a visual is needed. The one with the smallest number goes first, and among the same ones the last. One with <see cref="int.MaxValue"/> gets narrower
+    /// first, and only goes when it has less room than its smallest size. Without this the last one goes first.
+    /// </summary>
     public Func<Visual, int>? GetImportance { get; init; }
 
     /// <summary>Gets all visuals, also those that are left out.</summary>
     public ReadOnlySpan<Visual> Items => _more is null ? Children : Children[..^1];
+
+    /// <summary>Gets <see cref="Items"/>, and nobody hears of a change.</summary>
+    public ReadOnlySpan<Visual> UntrackedItems => _more is null ? UntrackedChildren : UntrackedChildren[..^1];
+
+    /// <summary>Gets what the row is for a screen reader. By default it is nothing itself.</summary>
+    public Role Role { get; init; }
+
+    /// <summary>Gets or sets the visual that the pointer moves, or <see langword="null"/>. It is above the others, at <see cref="HeldLeft"/>, and they leave its place empty.</summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial Visual? Held { get; set; }
+
+    /// <summary>Gets how many visuals are left out. Lines do not count.</summary>
+    public int LeftOutCount
+    {
+        get
+        {
+            _ = ShownVersion;
+            var items = Items;
+            var count = 0;
+            for (var i = 0; i < items.Length && i < _isShown.Length; i++)
+            {
+                count += _isShown[i] || items[i] is Rule || items[i].IsCollapsed ? 0 : 1;
+            }
+
+            return count;
+        }
+    }
 
     /// <summary>Gets whether some visuals are left out. A function that asks runs again when this changes.</summary>
     public bool HasLeftOut => ShownVersion >= 0 && _hasLeftOut;
 
     [Bindable(Kind = PropertyKind.Picture)]
     private partial int ShownVersion { get; set; }
+
+    // Where the held visual is, from the start of the line.
+    [Bindable(Kind = PropertyKind.Content)]
+    private partial double HeldLeft { get; set; }
 
     /// <summary>Adds a visual before the one that stands for the others.</summary>
     public new void Add(Visual item) => InsertChild(UntrackedChildren.Length - (_more is null ? 0 : 1), item);
@@ -56,10 +95,102 @@ internal sealed partial class OverflowRow : Panel
             return _hasLeftOut;
         }
 
-        // One that was added since the last layout gets its place with the next one.
+        // One that was added since the last layout, or that has to stay from now on, gets its place with the next one.
         var index = UntrackedChildren.IndexOf(child);
-        return index < 0 || index >= _isShown.Length || _isShown[index];
+        return index < 0 || index >= _isShown.Length || _isShown[index] || (!_isTooNarrow && GetImportance?.Invoke(child) == int.MaxValue);
     }
+
+    /// <summary>Moves a visual to another place among the others.</summary>
+    public void Move(int from, int to)
+    {
+        if (from == to)
+        {
+            return;
+        }
+
+        var children = UntrackedChildren;
+        var copy = ArrayPool<Visual>.Shared.Rent(children.Length);
+        var next = copy.AsSpan(0, children.Length);
+        children.CopyTo(next);
+        Shift(next, from, to);
+        if (_isShown.Length > Math.Max(from, to))
+        {
+            Shift(_isShown, from, to);
+        }
+
+        ReorderChildren(next);
+        next.Clear();
+        ArrayPool<Visual>.Shared.Return(copy);
+
+        static void Shift<T>(Span<T> items, int from, int to)
+        {
+            var item = items[from];
+            if (from < to)
+            {
+                items[(from + 1)..(to + 1)].CopyTo(items[from..]);
+            }
+            else
+            {
+                items[to..from].CopyTo(items[(to + 1)..]);
+            }
+
+            items[to] = item;
+        }
+    }
+
+    /// <summary>Holds a visual at a place. When it covers more than the half of its neighbor, the two change their places.</summary>
+    /// <param name="item">The visual.</param>
+    /// <param name="left">Where it begins, from the start of the line.</param>
+    public void MoveHeld(Visual item, double left)
+    {
+        // The places come from the widths, because more than one move can come before the next layout.
+        var spacing = Visual.Round(Bind.Spacing.Peek(), Window!.Scale);
+        var width = item.Bind.Size.Peek().Width;
+        var place = 0d;
+        var items = UntrackedItems;
+        var index = items.IndexOf(item);
+        for (var i = 0; i < index; i++)
+        {
+            place += IsInLine(i) ? GetWidth(i) + spacing : 0;
+        }
+
+        for (var next = Find(index, 1); next >= 0 && left + width > place + width + spacing + (GetWidth(next) / 2); next = Find(index, 1))
+        {
+            place += GetWidth(next) + spacing;
+            Move(index, next);
+            index = next;
+        }
+
+        for (var next = Find(index, -1); next >= 0 && left < place - spacing - (GetWidth(next) / 2); next = Find(index, -1))
+        {
+            place -= GetWidth(next) + spacing;
+            Move(index, next);
+            index = next;
+        }
+
+        (Held, HeldLeft) = (item, left);
+
+        double GetWidth(int i) => UntrackedChildren[i].Bind.Size.Peek().Width;
+
+        bool IsInLine(int i) => (i >= _isShown.Length || _isShown[i]) && UntrackedChildren[i].Bind.IsVisible.Peek();
+
+        int Find(int from, int step)
+        {
+            var count = UntrackedItems.Length;
+            for (var i = from + step; i >= 0 && i < count; i += step)
+            {
+                if (IsInLine(i))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role;
 
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
@@ -83,11 +214,13 @@ internal sealed partial class OverflowRow : Panel
         }
 
         SetRules(items, isShown);
+        var hasBefore = false;
         for (var i = 0; i < items.Length; i++)
         {
             if (isShown[i] && !items[i].IsCollapsed)
             {
-                width += context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Constraints.MaxHeight)).Natural.Width + (width > 0 ? spacing : 0);
+                width += context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Constraints.MaxHeight)).Natural.Width + (hasBefore ? spacing : 0);
+                hasBefore = true;
             }
         }
 
@@ -122,15 +255,23 @@ internal sealed partial class OverflowRow : Panel
             width = GetWidth(context, items, next, spacing);
         }
 
-        if (hasLeftOut != _hasLeftOut || !next.SequenceEqual(_isShown))
+        var isTooNarrow = hasLeftOut && _more is not null && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
+        if (isTooNarrow)
+        {
+            next.Clear();
+        }
+
+        if (hasLeftOut != _hasLeftOut || isTooNarrow != _isTooNarrow || !next.SequenceEqual(_isShown))
         {
             _isShown = _isShown.Length == items.Length ? _isShown : new bool[items.Length];
             next.CopyTo(_isShown);
-            _hasLeftOut = hasLeftOut;
+            (_hasLeftOut, _isTooNarrow) = (hasLeftOut, isTooNarrow);
             ShownVersion = Bind.ShownVersion.Peek() + 1;
         }
 
+        // One that stays the longest gets narrower, and what stands for the others keeps its room.
         double left = 0;
+        var (held, end) = (Held, hasLeftOut ? room : bounds.Width);
         for (var i = 0; i < items.Length; i++)
         {
             if (!next[i] || items[i].IsCollapsed)
@@ -139,7 +280,13 @@ internal sealed partial class OverflowRow : Panel
                 continue;
             }
 
-            Place(context, items[i], ref left, spacing);
+            var start = left;
+            Place(context, items[i], ref left, end, spacing);
+            if (ReferenceEquals(items[i], held))
+            {
+                var length = Math.Min(left - spacing, end) - start;
+                Arrange(context, held, Math.Clamp(context.Round(HeldLeft), 0, Math.Max(0, end - length)), length);
+            }
         }
 
         if (_more is null)
@@ -149,7 +296,7 @@ internal sealed partial class OverflowRow : Panel
 
         if (hasLeftOut)
         {
-            Place(context, _more, ref left, spacing);
+            Place(context, _more, ref left, bounds.Width, spacing);
         }
         else
         {
@@ -162,12 +309,18 @@ internal sealed partial class OverflowRow : Panel
     {
         _ = ShownVersion;
         var items = Items;
+        var held = Held;
         for (var i = 0; i < items.Length; i++)
         {
-            if (i >= _isShown.Length || _isShown[i])
+            if ((i >= _isShown.Length || _isShown[i]) && !ReferenceEquals(items[i], held))
             {
                 context.Draw(items[i]);
             }
+        }
+
+        if (held is not null)
+        {
+            context.Draw(held);
         }
 
         if (_hasLeftOut && _more is not null)
@@ -176,12 +329,16 @@ internal sealed partial class OverflowRow : Panel
         }
     }
 
-    private static void Place(ArrangeContext context, Visual child, ref double left, double spacing)
+    private static void Place(ArrangeContext context, Visual child, ref double left, double end, double spacing)
     {
         var width = context.Measure(child, new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width;
-        context.Arrange(child, RectF64.FromSize(left, 0, Math.Min(width, Math.Max(0, context.Bounds.Width - left)), context.Bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+        width = Math.Min(width, Math.Max(0, end - left));
+        Arrange(context, child, left, width);
         left += width + spacing;
     }
+
+    private static void Arrange(ArrangeContext context, Visual child, double left, double width)
+        => context.Arrange(child, RectF64.FromSize(left, 0, width, context.Bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Center);
 
     /// <summary>Takes out each line that has nothing before it or nothing after it, and the second of two that come together.</summary>
     private static void SetRules(ReadOnlySpan<Visual> items, Span<bool> isShown)
@@ -207,14 +364,16 @@ internal sealed partial class OverflowRow : Panel
         }
     }
 
-    private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing)
+    private static double GetWidth(ArrangeContext context, ReadOnlySpan<Visual> items, ReadOnlySpan<bool> isShown, double spacing, bool ofMin = false)
     {
-        double width = 0;
+        var (width, hasBefore) = (0d, false);
         for (var i = 0; i < items.Length; i++)
         {
             if (isShown[i] && !items[i].IsCollapsed)
             {
-                width += context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Natural.Width + (width > 0 ? spacing : 0);
+                var hints = context.Measure(items[i], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height));
+                width += (ofMin ? hints.Min : hints.Natural).Width + (hasBefore ? spacing : 0);
+                hasBefore = true;
             }
         }
 

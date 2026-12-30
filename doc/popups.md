@@ -74,11 +74,11 @@ window.TitleBar = new TitleBar { Content = bar };          // or on the title
 | Escape | Closes the menu, and then gives the keyboard back |
 
 - **The pointer** opens a menu with a press. While one is open, the pointer goes to the next one without a press. A button that is held chooses the item where it is let go.
-- **Tab** never goes to the bar, and a press on it takes the keyboard from nobody. A command gets what had the keyboard before as its `Source`.
-- **The letters** are found by themselves: the first one of each name that no other name has. `MenuBarItem.Letter` chooses another one. They are only in the bar, because in a menu each letter goes to the next item that begins with it. A letter that is not Latin works after Alt or F10, not together with Alt. A shortcut of the app with Alt comes before a letter.
+- **Tab** never goes to the bar, and a press on it takes the keyboard from nobody. A command gets what had the keyboard before as its `Source`. A popup that is open closes when the bar gets the keyboard.
+- **The letters** are found by themselves: the first one of each name that no other name has. `MenuBarItem.Letter` chooses another one, and one that is chosen twice goes from one name to the next. They are only in the bar, because in a menu each letter goes to the next item that begins with it. A letter that is not Latin works after Alt or F10, not together with Alt. A shortcut with Alt comes before a letter, also one of `Application.Commands`.
 - **In less room** the last menus are in one at the end of the bar.
 
-**On macOS** the menus are in the menu bar of the system while the user works with the window, between the menu of the app and "Window". The bar itself is not there and takes no room. The menus follow their values as always. The keys still go to the window first, so a control can use them. A window without a bar leaves the menus of the last one. Set `UsesSystemMenu` to `false` for menus that belong to a part of a window.
+**On macOS** the menus are in the menu bar of the system while the user works with the window, between the menu of the app and "Window". The bar itself is not there and takes no room. The menus follow their values as always. The keys still go to the window first, so a control can use them. While no window is active, a shortcut runs from the menu bar. The windows go on while a menu is open, and the menus change after it has closed. A window without a bar leaves the menus of the last one. Behind a dialog all items are off, and a bar that is hidden has no menus there. A key without Command, Control or Option is not shown, because the menu bar would take it. Set `UsesSystemMenu` to `false` for menus that belong to a part of a window.
 
 ## Dialogs
 
