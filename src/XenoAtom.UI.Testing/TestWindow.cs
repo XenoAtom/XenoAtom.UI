@@ -77,6 +77,7 @@ public sealed class TestWindow : TestScope
     public void RequestClose() => _driver.RequestClose(GetTarget());
 
     /// <summary>Draws what the window shows now, without a GPU. A secret is covered, see <see cref="CaptureOptions.ShowSecrets"/>.</summary>
+    /// <remarks>A secret that has left can still be seen while its last picture fades. Before a picture that you keep, call <see cref="TestApplication.FinishMotion"/>.</remarks>
     /// <returns>The picture, in pixels of the display.</returns>
     /// <exception cref="TestFailedException">There is no match, or more than one.</exception>
     public Bitmap Capture()
