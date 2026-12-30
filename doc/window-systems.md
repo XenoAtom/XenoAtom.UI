@@ -111,7 +111,7 @@ An app names one of them, and a program with NativeAOT contains only what this o
 
 `Desktop.Default` is for an app that runs on computers of other people. It takes the CPU when no driver is there, when the only driver draws with the CPU itself, and when the driver fails while the app runs. Then all windows get their last frame again. It does not go back to the GPU until the next start. `Application.Graphics` tells what draws, and `FallbackReason` why it is not the GPU.
 
-On Wayland, SDL shows the pixels of the CPU with OpenGL. The Mesa of a desktop has it also without a GPU. Where it is missing, no window opens, and `SDL_VIDEO_DRIVER=x11` in the environment of the app is the way out.
+On Wayland, the pixels of the CPU go to the compositor in memory that both share, so no OpenGL is needed. It takes `libwayland-client` 1.20 or later, which is from 2021.
 
 ### Input
 
