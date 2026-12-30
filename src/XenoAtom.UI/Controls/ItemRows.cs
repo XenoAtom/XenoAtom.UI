@@ -81,8 +81,11 @@ internal sealed partial class ItemRows : Visual
     // The largest offset for which the rows were found, when the app wants to go further, and otherwise infinity.
     private double _cutAt = double.PositiveInfinity;
 
-    // Where somebody wants to go, until the list is there and the rows have their heights. The offset is the one to which it goes, or NaN until the rows there are found.
+    // Where somebody wants to go, until the list is there. The offset is the one to which it goes, or NaN until the rows there are found.
     private (int Index, Motion Motion, double Offset)? _way;
+
+    // Ends the way after the layout, when the list is there.
+    private Run? _arrival;
 
     public ItemRows(ItemsView owner)
     {
@@ -341,7 +344,7 @@ internal sealed partial class ItemRows : Visual
 
     /// <summary>Gets how much a header covers while it stays at the top. It is 0 for one that scrolls with its rows, as each one does that would leave them less than half of the list.</summary>
     private double GetCover(int header)
-        => _owner.HeaderLook <= ListHeaderKind.Float && GetPlace(header).Height is var height && Math.Round(height * _scale) * 2 <= Math.Round(Viewer.Bind.Viewport.Peek().Height * _scale) ? height : 0;
+        => _owner.HeaderLook <= ListHeaderKind.Float && GetPlace(header).Height is var height && Fits(height * 2, Viewer.Bind.Viewport.Peek().Height) ? height : 0;
 
     /// <inheritdoc/>
     internal override double GetCovered(Visual child)
@@ -352,7 +355,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         // A header covers its rows. It is at the top itself unless the next one pushes it away.
-        var isAtTop = row is { IsHeader: true, StaysAtTop: true } && row.Bind.Position.Peek().Y is var y && y > GetPlace(header).Top && y >= Viewer.Bind.Offset.Peek().Y;
+        var isAtTop = row is { IsHeader: true, StaysAtTop: true } && row.Bind.Position.Peek().Y is var y && y > GetPlace(header).Top && (y >= Viewer.Bind.Offset.Peek().Y || IsSame(y, Viewer.Bind.Offset.Peek().Y));
         return isAtTop ? double.NegativeInfinity : row.IsHeader ? 0 : GetCover(header);
     }
 
@@ -425,6 +428,7 @@ internal sealed partial class ItemRows : Visual
     {
         _run = new RealizeRun(this);
         window.Queue.Enqueue(_run);
+        _arrival = window.Queue.Add(EndWay, Phase.Group.GetOrder(0));
     }
 
     /// <inheritdoc/>
@@ -432,6 +436,8 @@ internal sealed partial class ItemRows : Visual
     {
         _run?.Dispose();
         _run = null;
+        _arrival?.Dispose();
+        _arrival = null;
         (_anchor, _way) = (null, null);
         _owner.TellNeed([], isShown: false);
     }
@@ -518,9 +524,13 @@ internal sealed partial class ItemRows : Visual
 
         if (viewport > 0 && version == Bind.Version.Peek())
         {
-            // The rows there were there before. Until it has arrived, another height of the list or of a header can still change where they are seen.
-            var isThere = Math.Abs(seen - target) * scale < .5 && _way is var (index, _, _) && IsKnown(index) && (_owner.FindGroup(index) is not var (above, _) || IsKnown(above));
-            _way = isThere || StaysAtEnd || _way is not { } way ? null : way with { Offset = viewer.Bind.Offset.Peek().Y };
+            // The rows there were there before, so their heights are known. Until the list has arrived, another height of it or of a header can still change where they are seen.
+            _way = StaysAtEnd || _way is not { } way ? null : way with { Offset = viewer.Bind.Offset.Peek().Y };
+            if (_way is not null && IsSame(seen, target))
+            {
+                _arrival!.Invalidate();
+            }
+
             if (_changes >= 0)
             {
                 Glide(viewport);
@@ -992,6 +1002,22 @@ internal sealed partial class ItemRows : Visual
         Invalidate();
     }
 
+    /// <summary>The list is where it wanted to go. What has changed in the same turn has its place now, and has asked for the rows again if it was necessary.</summary>
+    private void EndWay()
+    {
+        using var untracked = Run.Untracked();
+        if (_way is { Offset: not double.NaN } && Viewer.Scroller is { } scroller && IsSame(scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y))
+        {
+            _way = null;
+        }
+    }
+
+    /// <summary>Gets whether two places are on the same pixel. What was calculated in two ways differs by a very small part of one.</summary>
+    private bool IsSame(double a, double b) => Math.Abs(a - b) * _scale < .5;
+
+    /// <summary>Gets whether there is room for a height.</summary>
+    private bool Fits(double height, double room) => (height - room) * _scale < .5;
+
     /// <summary>Goes on to the item that somebody wants to see. When the rows there have other heights than expected, this takes more than one step.</summary>
     private void GoOnWay(double viewport)
     {
@@ -1008,7 +1034,7 @@ internal sealed partial class ItemRows : Visual
 
         var viewer = Viewer;
         var ((top, height), offset) = (GetPlace(index), viewer.Bind.Offset.Peek());
-        if (offset.Y != goal && !double.IsNaN(goal) && offset.Y != Math.Min(goal, viewer.PeekMaxOffset().Y))
+        if (!double.IsNaN(goal) && !IsSame(offset.Y, goal) && !IsSame(offset.Y, Math.Min(goal, viewer.PeekMaxOffset().Y)))
         {
             // Somebody has scrolled meanwhile.
             _way = null;
@@ -1018,18 +1044,18 @@ internal sealed partial class ItemRows : Visual
         // Before the first item and after the last one is the space around all, when there is room for it.
         var (start, end) = (index == 0 ? 0 : top, index == Count - 1 ? top + height + Padding.Bottom : top + height);
         var last = StaysAtEnd && index == Count - 1 ? end - viewport : double.NaN;
-        (start, end) = end - start > viewport ? (top, top + height) : (start, end);
+        (start, end) = Fits(end - start, viewport) ? (start, end) : (top, top + height);
         if (_owner.FindGroup(index) is var (header, _) && header != index)
         {
             // With the first item the header comes into view when there is room for both, and nothing is seen below a header that stays at the top.
             var cover = GetCover(header);
             var above = index == header + 1 ? GetPlace(header).Height : cover;
-            start -= cover > 0 || top + height - start + above <= viewport ? above : 0;
-            start = index == 1 && end <= viewport ? 0 : start;
+            start -= cover > 0 || Fits(top + height - start + above, viewport) ? above : 0;
+            start = index == 1 && Fits(end, viewport) ? 0 : start;
         }
 
         var wanted = Math.Max(0, double.IsNaN(last) ? Math.Min(start, Math.Max(offset.Y, end - viewport)) : last);
-        if (Math.Abs(wanted - offset.Y) * _scale < .5)
+        if (IsSame(wanted, offset.Y))
         {
             return;
         }

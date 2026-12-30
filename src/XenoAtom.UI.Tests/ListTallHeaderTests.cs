@@ -313,6 +313,112 @@ public sealed class ListTallHeaderTests
         }
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AListWithAnotherHeight_GoesToARowInTheSameTurn(bool changesHeader)
+    {
+        var header = new State<double>(changesHeader ? 60 : 40);
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new TextBlock(() => $"Row {i.Value}"))
+        {
+            Width = 200,
+            Height = changesHeader ? 112 : 82,
+            ItemGroup = GetGroup,
+            GroupHeader = _ => new TextBlock("Group").Height(() => header.Value),
+        };
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, list.Rows.GetPlace(3).Top));
+        app.FinishMotion();
+        app.Run(() =>
+        {
+            header.Value = 40;
+            list.Height = 112;
+            list.GoTo(3);
+        });
+        app.FinishMotion();
+        AssertSeen(list, 3);
+    }
+
+    [TestMethod]
+    public void AListThatGetsHigher_WhileItGoesToARow_StillShowsIt_AtAScaleWithoutWholePixels()
+    {
+        var list = Create(false, 20);
+        (((ListView<int, int>)list).RowHeight, list.Height) = (31, 54);
+        using var app = Show(list, new TestOptions { Scale = 1.5 });
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 286 / 3d));
+        app.FinishMotion();
+        app.Run(() => list.ScrollTo(2, Motion.Quarter));
+        app.Advance(TimeSpan.FromMilliseconds(20));
+        app.Run(() => list.Height = 78);
+        app.FinishMotion();
+        AssertSeen(list, 2);
+    }
+
+    /// <summary>The list was there, also when the item never comes. So it does not go to it again much later.</summary>
+    [TestMethod]
+    public void ARowThatIsNeverLoaded_HoldsNoList()
+    {
+        var never = new TaskCompletionSource<Page<int>>();
+        var isFirst = true;
+        var items = new PagedItems<int>((request, _) =>
+        {
+            var answer = isFirst ? Task.FromResult(new Page<int>([.. Enumerable.Range(request.Start, request.Count)], 1000)) : never.Task;
+            isFirst = false;
+            return answer;
+        });
+        var list = new ListView<int, int>(items, static i => i, static i => new TextBlock(() => $"Row {i.Value}")) { Width = 200, Height = 224, RowHeight = 28 };
+        using var app = Show(list);
+        app.Run(() => list.ScrollPart.Offset = new PointF64(0, 13808));
+        app.FinishMotion();
+        app.Run(() => list.ScrollTo(500, Motion.None));
+        app.FinishMotion();
+        Assert.AreEqual(13808, list.ScrollPart.Offset.Y);
+        app.Run(() => list.Height = 84);
+        app.FinishMotion();
+        Assert.AreEqual(13808, list.ScrollPart.Offset.Y);
+    }
+
+    [TestMethod]
+    public void AButtonInAHeaderThatStays_LeavesTheListWhereItIs_AtEachOffset()
+    {
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static i => i, static i => new TextBlock(() => $"Row {i.Value}"))
+        {
+            Width = 200,
+            Height = 200,
+            RowHeight = 42.4,
+            ItemGroup = GetGroup,
+            GroupHeader = static _ => new Button("All"),
+        };
+        using var app = Show(list, new TestOptions { Scale = 1.25 });
+        for (var pixels = 400; pixels < 1100; pixels += 7)
+        {
+            var offset = pixels / 1.25;
+            app.Run(() =>
+            {
+                app.Window.SetFocus(null);
+                list.ScrollPart.Offset = new PointF64(0, offset);
+            });
+            app.FinishMotion();
+            app.Run(() => list.Rows.Find(7)!.Content!.Focus());
+            app.FinishMotion();
+            Assert.AreEqual(offset, list.ScrollPart.Offset.Y, .01);
+        }
+    }
+
+    [TestMethod]
+    public void AHeaderAndItsFirstRow_AreSeen_WhenTheyFitExactly()
+    {
+        var list = new NavigationList<int>(new State<int>(0), new BindableList<int>(Enumerable.Range(0, 12))) { Width = 200, Height = 62.4, RowHeight = 31.2, ItemGroup = GetGroup };
+        using var app = Show(list, new TestOptions { Scale = 1.25 });
+        app.Run(() => list.Focus());
+        app.PressKey(Key.End);
+        app.FinishMotion();
+        app.PressKey(Key.Home);
+        app.FinishMotion();
+        AssertSeen(list, 1);
+        Assert.AreEqual(31.2, SnapshotBuilder.GetVisibleBounds(list.Rows.Find(0)!).Height, .5);
+    }
+
     private static string GetGroup(int item) => item < 6 ? "a" : "b";
 
     private static ItemsView Create(bool isGrid, double header, int count = 12)
