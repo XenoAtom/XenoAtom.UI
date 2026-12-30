@@ -1,0 +1,81 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Runtime.CompilerServices;
+
+namespace XenoAtom.UI;
+
+public partial class Visual
+{
+    // Few visuals have effects, so the others do not even have a field for them.
+    private static readonly ConditionalWeakTable<Visual, VisualEffects> s_effects = [];
+
+    private bool _hasEffects;
+
+    /// <summary>
+    /// Gets or sets how this visual goes to another place that the layout gives it. By default it is there at once.
+    /// </summary>
+    /// <remarks>
+    /// Only the picture takes time. <see cref="Position"/> is the new place at once, and the pointer finds the visual where it is seen. When the size of the window changes, the visual
+    /// follows without a motion.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public Motion Animation
+    {
+        get => GetEffects().Animation;
+        set => GetEffects().Animation = value;
+    }
+
+    /// <summary>
+    /// Gets or sets how visible this visual and everything in it is, from 0 to 1. By default 1. It fades as one picture, so its parts do not show through each other. With 0
+    /// it is not seen, but it keeps its room and still gets the pointer: see <see cref="IsVisible"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public double Opacity
+    {
+        get => GetEffects().Opacity;
+        set => GetEffects().Opacity = value;
+    }
+
+    /// <summary>Gets the effects, or <see langword="null"/> when nobody has asked for them.</summary>
+    internal VisualEffects? Effects => _hasEffects && s_effects.TryGetValue(this, out var effects) ? effects : null;
+
+    /// <summary>Gets the effects, and creates them when there are none.</summary>
+    internal VisualEffects GetEffects()
+    {
+        VerifyAccess();
+        if (Effects is { } effects)
+        {
+            return effects;
+        }
+
+        effects = new VisualEffects();
+        s_effects.Add(this, effects);
+        _hasEffects = true;
+
+        // Nobody could read them until now. The visual around says where this one is.
+        PlaceParent?.Group?.Invalidate();
+        return effects;
+    }
+
+    /// <summary>Gets where this visual is in the last frame that the user has seen. Something that moves is not at its place in the layout yet.</summary>
+    internal RectF64 GetSeenBounds()
+    {
+        if (Window is not { Motions: { IsEmpty: false } motions })
+        {
+            return new RectF64(GetPositionInWindow(), Size);
+        }
+
+        motions.Refresh();
+        var bounds = new RectF64(default, Bind.Size.Peek());
+        for (var visual = this; visual is not null; visual = visual.PlaceParent)
+        {
+            bounds = motions.Find(visual.Number)?.Move(bounds) ?? bounds;
+            var position = visual.Bind.Position.Peek();
+            bounds = bounds.Offset(new SizeF64(position.X, position.Y));
+        }
+
+        return bounds;
+    }
+}

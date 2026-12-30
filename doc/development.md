@@ -46,18 +46,20 @@ A new panel, structure or property belongs into `RandomWorld.cs`.
 dotnet run --project XenoAtom.UI.Benchmarks -c Release
 ```
 
-*Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-29, while other programs were busy.
+*Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-30, while other programs were busy.
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
 | :--- | ---: | ---: | ---: | ---: |
-| One text, same size | 3 µs | 137 µs | 155 µs | 1,016 bytes |
-| One text, another height | 423 µs | 148 µs | 585 µs | 0 |
-| Another width of the window | 432 µs | 188 µs | 819 µs | 0 |
-| Another theme | 5.6 ms | 0.2 ms | 6.7 ms | 0 |
-| 1,000 rows of 4 visuals come and go, in two frames | | | 17.4 ms | 30 MB |
-| One row of 1,000 moves | 1.0 ms | 0.2 ms | 1.3 ms | 221 bytes |
+| One text, same size | 3 µs | 8 µs | 35 µs | 872 bytes |
+| One text, another height | 435 µs | 8 µs | 485 µs | 0 |
+| Another width of the window | 449 µs | 8 µs | 451 µs | 0 |
+| Another theme | 4.4 ms | 9 µs | 4.4 ms | 0 |
+| 1,000 rows of 4 visuals come and go, in two frames | | | 15.8 ms | 29 MB |
+| One row of 1,000 moves | 1.1 ms | 7 µs | 1.1 ms | 221 bytes |
 
-The 1,016 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
+Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 226 µs, and then 19 µs for each frame.
+
+The 872 bytes are the glyphs of the new text. XenoAtom.Drawing makes a new layout for them, see G2 in the [plans](../.alta/plans/2026-12-29-ui-00-overview.md#what-other-projects-must-add).
 
 ## NativeAOT
 

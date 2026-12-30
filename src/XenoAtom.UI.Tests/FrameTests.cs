@@ -12,6 +12,7 @@ namespace XenoAtom.UI.Tests;
 public sealed class FrameTests
 {
     private readonly State<string> _text = new("a");
+    private readonly Probe _room = new(0, 10);
 
     [TestMethod]
     public void Again_IsTriedOnceAndThenWaits()
@@ -113,8 +114,8 @@ public sealed class FrameTests
     public void Motion_AsksForOneFrameAtATime()
     {
         using var test = Start();
+        StartMotion(test, _room);
         var frames = test.Window.Frames.Count;
-        View.IsMoving = true;
         TurnTwice(test);
         Assert.HasCount(frames, test.Window.Frames, "Nothing is drawn before it is time.");
         for (var i = 1; i <= 10; i++)
@@ -126,10 +127,9 @@ public sealed class FrameTests
             Assert.AreEqual(TimeSpan.FromMilliseconds(i * 8), View.Timing.Time);
         }
 
-        View.IsMoving = false;
-        test.Window.TellFrame(88);
+        test.Window.TellFrame(60_000);
         TurnTwice(test);
-        Assert.HasCount(frames + 10, test.Window.Frames);
+        Assert.HasCount(frames + 11, test.Window.Frames);
         Assert.IsFalse(test.Window.IsFrameWanted, "Nothing moves, so nobody asks.");
     }
 
@@ -137,7 +137,7 @@ public sealed class FrameTests
     public void Motion_StopsWhileTheWindowIsHidden()
     {
         using var test = Start();
-        View.IsMoving = true;
+        StartMotion(test, _room);
         test.Window.Sink.StateChanged(WindowState.Hidden);
         var (frames, requests) = (test.Window.Frames.Count, test.Window.Requests);
         for (var i = 0; i < 10; i++)
@@ -158,7 +158,7 @@ public sealed class FrameTests
     public void ChangeOfAValue_DoesNotWaitForTheFrame()
     {
         using var test = Start();
-        View.IsMoving = true;
+        StartMotion(test, _room);
         var frames = test.Window.Frames.Count;
         _text.Value = "b";
         test.Turn();
@@ -189,10 +189,12 @@ public sealed class FrameTests
     public void ClosedBeforeTheFrame_DrawsNothing()
     {
         using var test = Start();
-        var second = new Window("Second") { Content = "text" };
+        var room = new Probe(0, 10);
+        var second = new Window("Second") { Content = CreateContent(room) };
         Application.Current.Show(second);
         test.Turn();
-        second.View!.IsMoving = true;
+        StartMotion(test, room);
+        Assert.IsTrue(second.View!.IsMoving);
         var platformWindow = test.Platform.Windows[1];
         var frames = platformWindow.Frames.Count;
         second.Close();
@@ -291,9 +293,18 @@ public sealed class FrameTests
 
     private ScriptedRun Start()
     {
-        var run = HostingTests.Start(new ScriptedPlatform(), new Window("Test") { Content = new TextBlock(() => _text.Value) });
+        var run = new ScriptedRun(new ScriptedPlatform(), new Window("Test") { Content = CreateContent(_room) }, new ManualTime());
         run.Turn();
         return run;
+    }
+
+    private Visual CreateContent(Probe room) => new HStack(room, new TextBlock(() => _text.Value).Animate(new Motion(TimeSpan.FromSeconds(10))));
+
+    /// <summary>Makes room before the text, so it glides there for a long time.</summary>
+    private static void StartMotion(ScriptedRun run, Probe room)
+    {
+        room.Wanted = new SizeF64(50, 10);
+        run.Turn();
     }
 
     private static void TurnTwice(ScriptedRun run)

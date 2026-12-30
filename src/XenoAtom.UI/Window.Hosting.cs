@@ -216,6 +216,7 @@ public partial class Window
         var wasHidden = _isHidden;
         ShownState = state;
         _isHidden = (state & WindowState.Hidden) != 0;
+        Motions.IsUnseen |= _isHidden;
         if (wasHidden && !_isHidden)
         {
             // What has changed meanwhile has asked for a frame only once, and got none.
@@ -275,6 +276,7 @@ public partial class Window
     private void LeaveHosting()
     {
         _isAsking = _isHidden = HasToClose = false;
+        Motions.Leave();
 
         // A window that opens again is seen, also when it was minimized.
         _wantedState = Bind.ShownState.Peek() & Choices & ~WindowState.Hidden;

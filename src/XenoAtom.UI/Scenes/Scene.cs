@@ -11,12 +11,25 @@ namespace XenoAtom.UI.Scenes;
 /// All that the window thread needs to draw a window, and to find what is under the pointer. It has no reference to a visual: the app can go on
 /// and change everything while the window thread draws it.
 /// </summary>
+/// <remarks>
+/// What moves is in it as a formula of the time. So one scene gives many frames: <see cref="Resolve(MotionClock)"/> finds the places for one moment, and
+/// <see cref="DrawTo"/> and <see cref="HitTest"/> use them.
+/// </remarks>
 internal sealed class Scene
 {
     private UnsafeList<SceneNode> _nodes = new();
+    private UnsafeList<SceneGroup> _groups = new();
+    private UnsafeList<SceneCurve> _curves = new();
+
+    // The groups for one frame, and for the last one that the user has seen.
+    private UnsafeList<ScenePlace> _places = new();
+    private UnsafeList<ScenePlace> _shownPlaces = new();
 
     // The clips that are open while the scene is filled, each one within the one before.
     private UnsafeList<RectF64> _clips = new();
+
+    // The groups that are open, each one with the number of clips that were open before.
+    private UnsafeList<(int Group, int FirstClip)> _open = new();
 
     /// <summary>Gets or sets whether the window thread has not taken this scene yet.</summary>
     public bool IsFresh { get; set; }
@@ -40,6 +53,9 @@ internal sealed class Scene
     /// <summary>Gets the pictures in the order in which they are drawn.</summary>
     public ReadOnlySpan<SceneNode> Nodes => _nodes.AsSpan();
 
+    /// <summary>Gets the groups that can move, those around first.</summary>
+    public ReadOnlySpan<SceneGroup> Groups => _groups.AsSpan();
+
     /// <summary>Starts a new scene in the memory of an old one.</summary>
     public void Reset(Color background, in WindowMetrics metrics, long metricsVersion, long number)
     {
@@ -49,19 +65,27 @@ internal sealed class Scene
         }
 
         _nodes.Clear();
+        _groups.Clear();
+        _curves.Clear();
+        _places.Clear();
+        _shownPlaces.Clear();
         Covered?.Reset(default, default, 0, 0);
         Covered = null;
         _clips.Clear();
+        _open.Clear();
         Background = background;
         Metrics = metrics;
         MetricsVersion = metricsVersion;
         Number = number;
     }
 
+    /// <summary>Adds a picture.</summary>
+    /// <param name="segment">The picture.</param>
+    /// <param name="offset">Its place in the group that is open, or in the window.</param>
     public void Add(Segment segment, PointF64 offset)
     {
         segment.AddUse();
-        _nodes.Add(new SceneNode(segment, offset, _clips.Count > 0 ? _clips.Peek() : null));
+        _nodes.Add(new SceneNode(segment, offset, GetClip(), segment.GetBounds().Offset(new SizeF64(offset.X, offset.Y)), _open.Count > 0 ? _open.Peek().Group : -1));
     }
 
     /// <summary>Makes this the same scene as another one. Both use the same pictures.</summary>
@@ -73,48 +97,105 @@ internal sealed class Scene
             node.Segment.AddUse();
             _nodes.Add(node);
         }
+
+        foreach (ref readonly var group in other.Groups)
+        {
+            _groups.Add(group);
+        }
+
+        foreach (ref readonly var curve in other._curves.AsSpan())
+        {
+            _curves.Add(curve);
+        }
     }
 
     /// <summary>Cuts off what is added until <see cref="PopClip"/>.</summary>
-    /// <param name="clip">The place in the window. What is outside of the clips around it is cut off too.</param>
-    public void PushClip(RectF64 clip) => _clips.Push(_clips.Count > 0 ? Intersect(_clips.Peek(), clip) : clip);
+    /// <param name="clip">The place in the open group, or in the window. What is outside of the clips around it is cut off too.</param>
+    public void PushClip(RectF64 clip) => _clips.Push(GetClip() is { } around ? Intersect(around, clip) : clip);
 
     public void PopClip() => _clips.Pop();
+
+    /// <summary>Begins a group. What is added until <see cref="EndGroup"/> has its place in it.</summary>
+    /// <param name="group">What the caller knows of it: its number, where it goes, and how it looks.</param>
+    public void BeginGroup(in SceneGroup group)
+    {
+        _groups.Add(group with
+        {
+            Parent = _open.Count > 0 ? _open.Peek().Group : -1,
+            Start = _nodes.Count,
+            Clip = GetClip(),
+            Moving = MovingParts.None,
+            FirstCurve = _curves.Count,
+        });
+        _open.Push((_groups.Count - 1, _clips.Count));
+    }
+
+    /// <summary>Lets a number of the group that has just begun move. Call it in the order of <see cref="MovingParts"/>.</summary>
+    public void AddCurve(MovingParts part, in SceneCurve curve)
+    {
+        _groups.UnsafeGetRefAt(_groups.Count - 1).Moving |= part;
+        _curves.Add(curve);
+    }
+
+    public void EndGroup()
+    {
+        ref var group = ref _groups.UnsafeGetRefAt(_open.Pop().Group);
+        (group.End, group.NextGroup) = (_nodes.Count, _groups.Count);
+    }
+
+    /// <summary>Finds where everything is in one frame.</summary>
+    /// <param name="clock">The time of the frame.</param>
+    /// <returns>Whether something moves after it.</returns>
+    public bool Resolve(MotionClock clock) => Resolve(clock, latestStart: null);
+
+    /// <summary>Finds where everything is in a frame that is drawn now, and starts the motions that no frame had yet.</summary>
+    /// <param name="clock">The time of the frame.</param>
+    /// <param name="latestStart">The latest time at which they start.</param>
+    /// <returns>Whether something moves after it.</returns>
+    public bool ResolveFrame(MotionClock clock, TimeSpan latestStart)
+    {
+        var isMoving = Resolve(clock, latestStart);
+        clock.EndFrame();
+        return isMoving;
+    }
+
+    /// <summary>The user sees the frame for which <see cref="ResolveFrame"/> was called last.</summary>
+    public void MarkShown() => (_places, _shownPlaces) = (_shownPlaces, _places);
 
     /// <summary>Copies all pictures to their places, without what is cut off.</summary>
     public void DrawTo(PictureRecorder recorder)
     {
-        foreach (ref readonly var node in _nodes.AsSpan())
-        {
-            var place = Matrix3x2F64.CreateTranslation(node.Offset.X, node.Offset.Y);
-            if (node.Clip is { } clip)
-            {
-                using (recorder.Clip(clip))
-                {
-                    recorder.Draw(node.Segment.Recorder, place);
-                }
-            }
-            else
-            {
-                recorder.Draw(node.Segment.Recorder, place);
-            }
-        }
+        var group = 0;
+        Draw(recorder, 0, _nodes.Count, GetWindowPlace(), ref group);
     }
 
-    /// <summary>Finds the visual at a place of the window.</summary>
+    /// <summary>Finds the visual at a place of the window, in the last frame that the user has seen.</summary>
     /// <returns>The number of the visual on top, or 0.</returns>
     public int HitTest(PointF64 position)
     {
         var nodes = _nodes.AsSpan();
+        var places = _shownPlaces.AsSpan();
         for (var i = nodes.Length - 1; i >= 0; i--)
         {
             ref readonly var node = ref nodes[i];
-            if (node.Clip is { } clip && !clip.Contains(position))
+            var local = position;
+            if (node.Group >= 0)
+            {
+                ref readonly var place = ref places[node.Group];
+                if (!place.TakesPointer || (place.IsClipped && !place.Clip.Contains(position)))
+                {
+                    continue;
+                }
+
+                local = new PointF64((position.X - place.Offset.X) / place.Scale, (position.Y - place.Offset.Y) / place.Scale);
+            }
+
+            if (node.Clip is { } clip && !clip.Contains(local))
             {
                 continue;
             }
 
-            var local = new PointF64(position.X - node.Offset.X, position.Y - node.Offset.Y);
+            local = new PointF64(local.X - node.Offset.X, local.Y - node.Offset.Y);
             var areas = node.Segment.Areas.AsSpan();
             for (var j = areas.Length - 1; j >= 0; j--)
             {
@@ -128,6 +209,162 @@ internal sealed class Scene
         return 0;
     }
 
+    /// <summary>Gets where something is in the last frame that the user has seen.</summary>
+    /// <returns>The place without what is cut off, which can be empty.</returns>
+    public RectF64 GetShownBounds(in SceneArea area)
+    {
+        if (area.Group < 0)
+        {
+            return area.Bounds;
+        }
+
+        ref readonly var place = ref _shownPlaces.AsSpan()[area.Group];
+        return !place.IsVisible ? default : place.IsClipped ? Intersect(place.Transform(area.Bounds), place.Clip) : place.Transform(area.Bounds);
+    }
+
+    /// <summary>Finds the group of a visual.</summary>
+    /// <returns>Its index, or -1.</returns>
+    public int FindGroup(int number)
+    {
+        var groups = _groups.AsSpan();
+        for (var i = 0; i < groups.Length; i++)
+        {
+            if (groups[i] is { Part: 0, IsLeaving: false } group && group.Number == number)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private RectF64? GetClip() => _clips.Count > (_open.Count > 0 ? _open.Peek().FirstClip : 0) ? _clips.Peek() : null;
+
+    private ScenePlace GetWindowPlace() => new()
+    {
+        Scale = 1,
+        Opacity = 1,
+        Clip = RectF64.FromSize(0, 0, Metrics.Size.Width, Metrics.Size.Height),
+        IsVisible = true,
+        TakesPointer = true,
+    };
+
+    private bool Resolve(MotionClock clock, TimeSpan? latestStart)
+    {
+        _places.Clear();
+        var isMoving = false;
+        var window = GetWindowPlace();
+        foreach (ref readonly var group in _groups.AsSpan())
+        {
+            var around = group.Parent < 0 ? window : _places.AsSpan()[group.Parent];
+            var (offset, opacity, scale, moves) = (group.Offset, group.Opacity, 1d, false);
+            if (group.Moving != MovingParts.None)
+            {
+                var index = group.FirstCurve;
+                offset = new PointF64(Get(group, MovingParts.X, offset.X, ref index, ref moves), Get(group, MovingParts.Y, offset.Y, ref index, ref moves));
+                opacity *= Get(group, MovingParts.Opacity, 1, ref index, ref moves);
+                scale = Get(group, MovingParts.Scale, scale, ref index, ref moves);
+            }
+
+            isMoving |= moves;
+            var place = new ScenePlace
+            {
+                Scale = around.Scale * scale,
+                Offset = around.Transform(new PointF64(offset.X + (group.Origin.X * (1 - scale)), offset.Y + (group.Origin.Y * (1 - scale)))),
+                Opacity = opacity,
+                Clip = around.Clip,
+                IsClipped = around.IsClipped,
+                IsVisible = around.IsVisible && opacity > 0 && scale > 0 && (moves || !group.IsLeaving),
+                TakesPointer = around.TakesPointer && scale > 0 && !group.IsLeaving,
+            };
+            if (group.Clip is { } clip)
+            {
+                (place.Clip, place.IsClipped) = (Intersect(place.Clip, around.Transform(clip)), true);
+            }
+
+            _places.Add(place);
+        }
+
+        return isMoving;
+
+        double Get(in SceneGroup group, MovingParts part, double target, ref int index, ref bool moves)
+        {
+            if ((group.Moving & part) == 0)
+            {
+                return target;
+            }
+
+            ref readonly var curve = ref _curves.AsSpan()[index++];
+            var time = latestStart is { } latest ? clock.Use(curve.Batch, curve.Curve.Start, latest) : clock.GetTime(curve.Batch);
+            moves |= time < curve.Curve.End;
+            return curve.Curve.GetPoint(time).Position;
+        }
+    }
+
+    /// <summary>Draws the pictures of a group, and the groups between them.</summary>
+    /// <param name="recorder">Where they are drawn.</param>
+    /// <param name="start">The first picture.</param>
+    /// <param name="end">The picture after the last one.</param>
+    /// <param name="place">The place of the group.</param>
+    /// <param name="next">The next group in the scene.</param>
+    private void Draw(PictureRecorder recorder, int start, int end, in ScenePlace place, ref int next)
+    {
+        var nodes = _nodes.AsSpan();
+        for (var i = start; i < end;)
+        {
+            if (next < _groups.Count && _groups.AsSpan()[next].Start == i)
+            {
+                ref readonly var group = ref _groups.AsSpan()[next];
+                ref readonly var groupPlace = ref _places.AsSpan()[next];
+                next++;
+                if (groupPlace is { IsVisible: true, Opacity: < 1 })
+                {
+                    using (recorder.Layer(groupPlace.Opacity))
+                    {
+                        Draw(recorder, group.Start, group.End, groupPlace, ref next);
+                    }
+                }
+                else if (groupPlace.IsVisible)
+                {
+                    Draw(recorder, group.Start, group.End, groupPlace, ref next);
+                }
+
+                (i, next) = (group.End, group.NextGroup);
+                continue;
+            }
+
+            Draw(recorder, nodes[i], place);
+            i++;
+        }
+    }
+
+    private static void Draw(PictureRecorder recorder, in SceneNode node, in ScenePlace place)
+    {
+        var visible = node.Clip is { } nodeClip ? Intersect(place.Clip, place.Transform(nodeClip)) : place.Clip;
+        var bounds = place.Transform(node.Bounds);
+        if (!(bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Top < visible.Bottom && bounds.Bottom > visible.Top))
+        {
+            // Outside of what is seen, or empty.
+            return;
+        }
+
+        var offset = place.Transform(node.Offset);
+        var matrix = place.Scale == 1
+            ? Matrix3x2F64.CreateTranslation(offset.X, offset.Y)
+            : Matrix3x2F64.CreateScale(place.Scale) * Matrix3x2F64.CreateTranslation(offset.X, offset.Y);
+        if ((place.IsClipped || node.Clip is not null) && !visible.Contains(bounds))
+        {
+            using (recorder.Clip(visible))
+            {
+                recorder.Draw(node.Segment.Recorder, matrix);
+            }
+        }
+        else
+        {
+            recorder.Draw(node.Segment.Recorder, matrix);
+        }
+    }
+
     /// <summary>Two that do not touch give one without a size. It must not be the empty one, which stands at 0, 0 and could be drawn there.</summary>
     private static RectF64 Intersect(RectF64 a, RectF64 b)
     {
@@ -136,8 +373,15 @@ internal sealed class Scene
     }
 }
 
-/// <summary>A picture and its place in the window.</summary>
+/// <summary>A picture and its place.</summary>
 /// <param name="Segment">The picture.</param>
-/// <param name="Offset">Its place.</param>
-/// <param name="Clip">The part of the window in which it is drawn, or <see langword="null"/> for the whole one.</param>
-internal readonly record struct SceneNode(Segment Segment, PointF64 Offset, RectF64? Clip);
+/// <param name="Offset">Its place in the group, or in the window.</param>
+/// <param name="Clip">The part of the group or of the window in which it is drawn, or <see langword="null"/> for the whole one.</param>
+/// <param name="Bounds">Outside of this place in the group or in the window it draws nothing.</param>
+/// <param name="Group">The group in which it is, or -1.</param>
+internal readonly record struct SceneNode(Segment Segment, PointF64 Offset, RectF64? Clip, RectF64 Bounds, int Group);
+
+/// <summary>A place in a scene that moves with its group.</summary>
+/// <param name="Group">The group, or -1 for the window.</param>
+/// <param name="Bounds">The place in the group, or in the window.</param>
+internal readonly record struct SceneArea(int Group, RectF64 Bounds);
