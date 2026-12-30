@@ -107,30 +107,49 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     /// <summary>Chooses an item in the menu bar, as AppKit does when the user lets the button go over it.</summary>
     public void Choose(params string[] path) => Do(() =>
     {
+        var (menu, index) = FindItem(path);
+        Send(menu, "performActionForItemAtIndex:", index);
+    });
+
+    /// <summary>Holds an item of the menu bar, as AppKit does with the one that the user has chosen in an open menu.</summary>
+    public nint Hold(params string[] path) => Ask(() =>
+    {
+        var (menu, index) = FindItem(path);
+        return SendPointer(SendPointer(menu, "itemAtIndex:", index), "retain", 0);
+    });
+
+    /// <summary>Does what AppKit does with an item that the user has chosen, also when it is in no menu any more, and lets it go.</summary>
+    public void ChooseHeld(nint item) => Do(() =>
+    {
+        objc_msgSend(SendPointer(item, "target", 0), SendPointer(item, "action", 0), item);
+        Send(item, "release", 0);
+    });
+
+    /// <summary>Presses Command with a key. The menu bar hears of it also while no window is active.</summary>
+    public void TypeShortcut(Window window, string key, ushort code, bool withShift = false) => Do(() =>
+    {
+        var modifiers = (nuint)(withShift ? 9 : 8) << 17;
+        var characters = GetText(key);
+        var e = SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
+            10, default, modifiers, GetUptime(), GetNumber(window), 0, characters, characters, 0, code);
+        Post(e);
+    });
+
+    private static (nint Menu, nint Index) FindItem(string[] path)
+    {
         var menu = SendPointer(GetApplication(), "mainMenu", 0);
-        for (var i = 0; i < path.Length; i++)
+        for (var i = 0; ; i++)
         {
             var index = SendPointer(menu, "indexOfItemWithTitle:", GetText(path[i]));
             CheckRun.IsTrue(index >= 0, $"There is a menu item {path[i]}");
             if (i == path.Length - 1)
             {
-                Send(menu, "performActionForItemAtIndex:", index);
-                return;
+                return (menu, index);
             }
 
             menu = SendPointer(SendPointer(menu, "itemAtIndex:", index), "submenu", 0);
         }
-    });
-
-    /// <summary>Presses Command with a key. The menu bar hears of it also while no window is active.</summary>
-    public void TypeShortcut(Window window, string key, ushort code) => Do(() =>
-    {
-        const nuint Command = 1 << 20;
-        var characters = GetText(key);
-        var e = SendKey(objc_getClass("NSEvent"), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
-            10, default, Command, GetUptime(), GetNumber(window), 0, characters, characters, 0, code);
-        Post(e);
-    });
+    }
 
     private static nint GetApplication() => SendPointer(objc_getClass("NSApplication"), "sharedApplication", 0);
 

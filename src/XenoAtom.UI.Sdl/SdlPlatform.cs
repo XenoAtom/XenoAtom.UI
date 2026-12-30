@@ -18,7 +18,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     // SDL keeps only a pointer to it.
     private readonly SDL.EventFilter _watch;
-    private ExceptionDispatchInfo? _watchFailure;
+    private ExceptionDispatchInfo? _nativeFailure;
     private uint _wakeEvent;
     private int _threadId;
     private volatile bool _isStarted;
@@ -71,13 +71,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     public IScreenReaderBridge? ScreenReaders { get; private set; }
 
     /// <summary>Gets or sets the menu bar of macOS, or <see langword="null"/> while no window has menus for it.</summary>
-    public MacMenu? Menu { get; set; }
-
-    /// <summary>
-    /// Gets or sets what hears that the user works with a window now, or that the window has gone. It is there with the <see cref="Menu"/>, which a native app without menus
-    /// does not contain: a direct call would bring it in.
-    /// </summary>
-    public Action<IWindowSink, bool>? MenuOwnerChanged { get; set; }
+    public IAppMenus? Menus { get; set; }
 
     /// <summary>Gets what is remembered of the windows of earlier runs.</summary>
     public SdlPlacements Placements { get; set; } = new(null);
@@ -203,9 +197,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             window.TellFrameDue();
         }
 
-        if (_watchFailure is { } failure)
+        if (_nativeFailure is { } failure)
         {
-            _watchFailure = null;
+            _nativeFailure = null;
             failure.Throw();
         }
     }
@@ -239,6 +233,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
 
         _settings?.Dispose();
+        Menus?.Dispose();
         Surfaces.Dispose();
         if (_isStarted)
         {
@@ -437,7 +432,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// </summary>
     private bool Watch(nint data, ref SDL.Event e)
     {
-        if (e.Type == (uint)SDL.EventType.WindowExposed && e.Window.Data1 == 1 && _watchFailure is null && Environment.CurrentManagedThreadId == _threadId)
+        if (e.Type == (uint)SDL.EventType.WindowExposed && e.Window.Data1 == 1 && _nativeFailure is null && Environment.CurrentManagedThreadId == _threadId)
         {
             try
             {
@@ -445,13 +440,15 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             }
             catch (Exception exception)
             {
-                // It must not go through the code of SDL.
-                _watchFailure = ExceptionDispatchInfo.Capture(exception);
+                FailLater(exception);
             }
         }
 
         return true;
     }
+
+    /// <summary>Keeps an exception that must not go through the code of the system. <see cref="Wait"/> throws the first one.</summary>
+    public void FailLater(Exception exception) => _nativeFailure ??= ExceptionDispatchInfo.Capture(exception);
 
     private static bool IsMainThreadOfMacOS() => pthread_main_np() != 0;
 

@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A menu with a menu in it, each in a window of its own.</summary>
 internal static class MenuChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("menu bar", GoesThroughTheMenusOfABar)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("system menu changes", RunsOnlyTheItemThatWasChosen), ("menu bar", GoesThroughTheMenusOfABar)];
 
     private static void OpensAMenuInAMenu(CheckOptions options)
     {
@@ -221,6 +221,50 @@ internal static class MenuChecks
             await run.Until(() => user.ReadMenuBar().Contains("Other(Go)", StringComparison.Ordinal) || !run.User.CanActivate);
             other.Close();
             await run.Until(() => !user.ReadMenuBar().Contains("Other(", StringComparison.Ordinal));
+        });
+    }
+
+    private static void RunsOnlyTheItemThatWasChosen(CheckOptions options)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            throw new CheckSkippedException("Only macOS has a menu bar for all apps.");
+        }
+
+        var log = new List<string>();
+        var hasFirst = new State<bool>(true);
+        var larger = new Command("Larger", () => log.Add("larger")) { Gesture = KeyGesture.Primary(Key.Plus) };
+        var bar = new MenuBar(
+            new MenuBarItem("First", new MenuItem("Go", () => log.Add("go"))).IsVisible(() => hasFirst.Value),
+            new MenuBarItem("Second", new MenuItem("Open", () => log.Add("open")), new MenuItem("Close", () => log.Add("close")), new MenuItem(larger), new MenuItem(new Command("Remove", () => log.Add("remove")) { Gesture = new KeyGesture(Key.Delete) })));
+        CheckRun.Start(options, () => new Window("Menus") { Width = 200, Height = 100, Content = new VStack(bar, new Button("Go")).Padding(8) }, async (run, window) =>
+        {
+            window.Commands.Add(larger);
+            var user = (MacUser)run.User;
+
+            await run.Until(() => user.ReadMenuBar().Contains("First(Go), Second(Open, Close, Larger 8+", StringComparison.Ordinal));
+
+            // The menus change while AppKit still has the item that the user has chosen.
+            var old = user.Hold("Second", "Open");
+            hasFirst.Value = false;
+            await run.Until(() => !user.ReadMenuBar().Contains("First(", StringComparison.Ordinal));
+            user.ChooseHeld(old);
+            await run.Settle();
+            CheckRun.AreEqual("", string.Join(", ", log));
+            user.Choose("Second", "Open");
+            await run.Until(() => log.Count == 1);
+            CheckRun.AreEqual("open", log[0]);
+
+            // The sign is on a key with Shift. The window has got it, so the menu does not do it a second time.
+            var keys = 0;
+            window.PreviewKeyDown += (Visual _, ref KeyEvent e) => keys += e.Key is Key.Plus ? 1 : 0;
+            user.TypeShortcut(window, "+", 24, withShift: true);
+            await run.Settle();
+            CheckRun.AreEqual(1 + keys, log.Count);
+
+            // A key without Command writes or goes somewhere, and the menu bar does not listen to it.
+            var all = user.ReadMenuBar();
+            CheckRun.IsTrue(all.Contains("Larger 8+, Remove)", StringComparison.Ordinal), all);
         });
     }
 
