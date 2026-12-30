@@ -164,6 +164,9 @@ internal static class ListChecks
             await run.Until(() => window.IsActive);
             run.User.Click(search);
             await run.Until(() => search.IsFocused);
+
+            // The window thread turns the input of text on a moment after the focus.
+            await run.Settle();
             foreach (var key in new[] { Key.C, Key.E, Key.D })
             {
                 run.User.Type(key);
