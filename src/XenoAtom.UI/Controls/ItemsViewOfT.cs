@@ -279,6 +279,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             return;
         }
 
+        // The list has got the focus before, and wanted to show its first row then.
+        Rows.Stay();
         if (list._isUsed && !Bind.Selection.IsBound && !ReferenceEquals(Bind.Selection.Peek(), list.Bind.Selection.Peek()))
         {
             _isUsed = true;
