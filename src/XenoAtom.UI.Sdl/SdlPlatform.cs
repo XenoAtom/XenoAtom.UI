@@ -494,13 +494,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
             var id = info.AppId ?? throw new InvalidOperationException("An application with a single process needs an AppId, by which the second start finds the first one.");
 
             // Without a folder of the user nobody can find the other one.
-            return SdlFolders.GetIdentity(id).CacheFolder is { } folder && process.GiveAway(folder, request => Requests.Ask(
+            return SdlFolders.GetIdentity(id).CacheFolder is { } folder && process.GiveAway(folder, (request, cancellationToken) => Requests.Ask(
                 () =>
                 {
                     _sink!.Activated(request);
                     return true;
                 },
-                CancellationToken.None));
+                cancellationToken));
         };
     }
 
