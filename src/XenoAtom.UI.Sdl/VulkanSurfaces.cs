@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Vulkan;
@@ -151,6 +152,15 @@ internal sealed class VulkanSurfaces(bool acceptsCpu) : WindowSurfaces
         public override bool? IsTransparent => _presenter.IsTransparent;
 
         public override long FrameCount => _presenter.FrameCount;
+
+        public override TimeSpan LastWait => _presenter.LastWait;
+
+        public override bool TryReadShown(out long frame, out TimeSpan age)
+        {
+            var isRead = _presenter.TryReadShown(out frame, out var timestamp);
+            age = isRead ? Stopwatch.GetElapsedTime(timestamp) : default;
+            return isRead;
+        }
 
         public override bool IsUrgent
         {

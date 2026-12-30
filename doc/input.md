@@ -25,7 +25,7 @@ var form = new VStack(new Button("Save"), new Button("Cancel"))
 | `KeyDown`, `KeyUp`, `PreviewKeyDown` | A key, at the visual with the keyboard |
 
 - **Way:** it is fixed when the event begins. A visual that a handler removes does not hear of the event any more, and those around it still do.
-- **Moves:** a mouse can move 1,000 times a second, and the display shows 60 places. While a frame waits for the display, a move replaces the one before it, so `PointerMoved` comes about once for each picture, with the newest place. A button, a key or a wheel comes after the last move before it. Each point of a pen arrives, for a drawing, and each move of a test or a tool.
+- **Moves:** a mouse can move 1,000 times a second, and the display shows 60 places. While a frame waits for the display, a move replaces the one before it, so `PointerMoved` comes about once for each picture, with the newest place. A button, a key or a wheel comes after the last move before it. Each point of a pen arrives, for a drawing, and each move of a test or a tool. `PointerHeld` and `Closing` come after the last move too.
 - **Popups:** the pointer in a menu is not over the button that has opened it, so its events stay in the menu. Keys go on to the button, but not out of a dialog.
 - **Order:** at each visual, its own method such as `OnPointerPressed` comes first, and then the handlers from outside. A preview is for what has to come before the control.
 - **`await`:** the events of the pointer and the keyboard are only valid during the call, and the compiler refuses an `async` handler. An event of a control, such as `Clicked`, can be kept.

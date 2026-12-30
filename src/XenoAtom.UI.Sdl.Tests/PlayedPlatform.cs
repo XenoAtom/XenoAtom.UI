@@ -111,7 +111,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
         var window = new PlayedWindow(this, _inner.Create(request with { Owner = (request.Owner as PlayedWindow)?.Inner }, sink));
-        Windows = SDL_GetWindows();
+        Windows = SDL_GetWindows()!;
         return window;
     }
 
@@ -182,7 +182,7 @@ internal sealed class PlayedPlatform : IWindowPlatform
         public void Dispose()
         {
             inner.Dispose();
-            platform.Windows = SDL_GetWindows();
+            platform.Windows = SDL_GetWindows()!;
         }
     }
 }

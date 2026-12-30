@@ -279,7 +279,7 @@ public sealed class SdlFrameTests
             Platform = Desktop.Software;
             Platform.Start(this);
             Window = Platform.Create(request, this);
-            Handle = SDL_GetWindows()[0];
+            Handle = ((SdlWindow)Window).NativeWindow;
             Platform.Wait(false);
             Frames.Clear();
             States.Clear();

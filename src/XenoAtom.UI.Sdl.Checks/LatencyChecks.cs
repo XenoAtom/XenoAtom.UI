@@ -68,7 +68,23 @@ internal static class LatencyChecks
             var units = inner.UnitsPerPoint;
             var number = inner.Id;
             await run.Settle();
-            bar?.Value = null;
+
+            // What is new on the screen, such as a pressed slider, can take longer than the whole drag when it is drawn for the first time. This is not what the drag measures.
+            var before = inner.FrameCount;
+            Send(SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN, 0);
+            Send(SDL_EventType.SDL_EVENT_MOUSE_MOTION, way / 2);
+            await run.UntilFirstDrawn(() => inner.FrameCount > before);
+            await run.Settle();
+            Send(SDL_EventType.SDL_EVENT_MOUSE_MOTION, 0);
+            Send(SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP, 0);
+            await run.Settle();
+            if (bar is not null)
+            {
+                before = inner.FrameCount;
+                bar.Value = null;
+                await run.UntilFirstDrawn(() => inner.FrameCount > before + 2);
+            }
+
             var frames = inner.FrameCount;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             await Task.Run(() =>
@@ -95,7 +111,7 @@ internal static class LatencyChecks
             var drawn = inner.FrameCount - frames;
             Console.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"         {options.Name}: {drawn} frames, newest input {Write(statistics.NewestInputTime)}, oldest {Write(statistics.InputTime)}, update {Write(statistics.UpdateTime)}, draw {Write(statistics.DrawTime)}, present {Write(statistics.PresentTime)} ms, {statistics.RefreshInterval?.TotalMilliseconds:0.0} ms each, {statistics.AllocatedByUpdates / Math.Max(1, statistics.Scenes)} B an update"));
+                $"         {options.Name}: {drawn} frames, newest input {Write(statistics.NewestInputTime)}, oldest {Write(statistics.InputTime)}, update {Write(statistics.UpdateTime)}, draw {Write(statistics.DrawTime)}, present {Write(statistics.PresentTime)}, display {(statistics.DisplayTime is { } display ? Write(display) : "unknown")} ms, {statistics.RefreshInterval?.TotalMilliseconds:0.0} ms each, {statistics.AllocatedByUpdates / Math.Max(1, statistics.Scenes)} B an update"));
             CheckRun.IsTrue(drawn > 5, $"There are only {drawn} frames.");
             if (statistics.RefreshInterval is { } interval)
             {

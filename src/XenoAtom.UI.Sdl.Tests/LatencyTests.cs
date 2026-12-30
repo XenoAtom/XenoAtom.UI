@@ -60,6 +60,18 @@ public sealed class LatencyTests
     }
 
     [TestMethod]
+    [DataRow(60, 3)]
+    [DataRow(144, 3)]
+    [DataRow(144, 4)]
+    public void ThreadsThatWakeLate_LoseFewFrames(int rate, int images)
+    {
+        // With two images it is one of 12 at 144 Hz, because none is spare. The desktop drivers give at least three.
+        var result = Run(new LatencyModel { Rate = rate, Images = images, HasMotion = true, Length = TimeSpan.FromSeconds(12), Lateness = TimeSpan.FromMilliseconds(1) });
+        Assert.IsLessThanOrEqualTo((1000.0 / rate) + 1 + Work + 3, result.Worst);
+        Assert.IsLessThanOrEqualTo(result.Refreshes * Repeats, result.Repeats);
+    }
+
+    [TestMethod]
     public void ADisplayThatIsSlowerThanTheSystemSays_IsMeasured()
     {
         var result = Run(new LatencyModel { Rate = 144, RealRate = 60, Length = TimeSpan.FromSeconds(10) });

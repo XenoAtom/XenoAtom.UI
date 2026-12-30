@@ -479,7 +479,7 @@ public sealed class SdlInputTests
             Platform = Desktop.Software;
             Platform.Start(this);
             Window = Platform.Create(new WindowRequest { Title = "Test", Size = new SizeF64(200, 100) }, Sink);
-            Handle = SDL_GetWindows().Single();
+            Handle = ((SdlWindow)Window).NativeWindow;
             Id = SDL_GetWindowID(Handle);
             Take();
         }

@@ -17,7 +17,7 @@
     <PackageVersion Include="XenoAtom.Drawing.Vulkan" Version="0.4.0" />
     <PackageVersion Include="XenoAtom.Graphics" Version="1.6.0" />
     <PackageVersion Include="XenoAtom.Interop.accesskit" Version="1.1.0" />
-    <PackageVersion Include="XenoAtom.Interop.sdl3" Version="0.0.0-alpha.0.187" />
+    <PackageVersion Include="XenoAtom.Interop.sdl3" Version="0.0.0-alpha.0.188" />
     <PackageVersion Include="XenoAtom.JsonRpc" Version="1.5.0" />
     <PackageVersion Include="XenoAtom.Reactive" Version="0.7.0" />
   </ItemGroup>

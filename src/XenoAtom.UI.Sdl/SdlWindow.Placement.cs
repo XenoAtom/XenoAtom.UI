@@ -50,7 +50,7 @@ internal sealed partial class SdlWindow
 
     private static bool IsOnADisplay(SdlPlacement placement)
     {
-        foreach (var display in SDL_GetDisplays())
+        foreach (var display in SDL_GetDisplays() ?? [])
         {
             if (SDL_GetDisplayUsableBounds(display, out var bounds) && IsTitleOn(placement, bounds, SDL_GetDisplayContentScale(display)))
             {
