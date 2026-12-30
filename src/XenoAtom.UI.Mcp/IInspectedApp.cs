@@ -4,6 +4,7 @@
 
 using System.Text.Json.Serialization;
 using XenoAtom.JsonRpc;
+using XenoAtom.UI.Accessibility;
 
 namespace XenoAtom.UI.Mcp;
 
@@ -91,6 +92,14 @@ public interface IInspectedApp
     /// <returns>Each message with its time. One that quotes a secret is without its text.</returns>
     [Idempotent]
     Task<Explanation> GetMessagesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Tells what only the running visual knows, and how a test finds it again.</summary>
+    /// <param name="request">Which visual.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The answer. Without a visual, such as when nobody has the keyboard, it has no node.</returns>
+    /// <exception cref="JsonRpcException">There is no such node or window.</exception>
+    [Idempotent]
+    Task<ProbeResult> ProbeAsync(ProbeRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The codes of the errors of <see cref="IInspectedApp"/>, beside those of <see cref="JsonRpcErrorCodes"/>.</summary>
@@ -119,6 +128,9 @@ public static class InspectedAppErrors
 
     /// <summary>Code of the application has thrown while it did this. A part can be done, so do not repeat it without a look.</summary>
     public const int Failed = 8;
+
+    /// <summary>Nothing of a node can be seen, so there is no picture of it.</summary>
+    public const int NotVisible = 9;
 }
 
 /// <summary>An application.</summary>
@@ -135,7 +147,11 @@ public sealed record AppInfo(string Instance, string Name, int ProcessId, bool I
 /// <param name="Skip">The number of nodes in the pages before.</param>
 /// <param name="MaxNodes">The largest number of nodes of the snapshot, or 0 for the default. With a filter it is the largest number that is searched.</param>
 /// <param name="Filter">Which nodes to get, or <see langword="null"/> for all. It searches the whole texts, and not only what the answer has of them.</param>
-public sealed record TreeQuery(string? Root = null, bool IsVisual = false, long Snapshot = 0, int Skip = 0, int MaxNodes = 0, NodeFilter? Filter = null);
+/// <param name="HasSemantics">
+/// Whether each node has its <see cref="NodeInfo.Semantics"/> instead of its line, and the first page the windows. This is for programs: the texts are only
+/// cut when a message could not hold them.
+/// </param>
+public sealed record TreeQuery(string? Root = null, bool IsVisual = false, long Snapshot = 0, int Skip = 0, int MaxNodes = 0, NodeFilter? Filter = null, bool HasSemantics = false);
 
 /// <summary>A page of a tree.</summary>
 /// <param name="Snapshot">The snapshot of all pages, or 0 when this is the only one.</param>
@@ -143,7 +159,18 @@ public sealed record TreeQuery(string? Root = null, bool IsVisual = false, long 
 /// <param name="Nodes">The nodes of this page, each one before those in it.</param>
 /// <param name="Total">The number of nodes in all pages.</param>
 /// <param name="Omitted">The number of visuals that the limit of the snapshot has left out, so they are not searched either.</param>
-public sealed record NodePage(long Snapshot, string Scene, IReadOnlyList<NodeInfo> Nodes, int Total, int Omitted);
+/// <param name="Windows">The windows, in the first page of a query with <see cref="TreeQuery.HasSemantics"/>.</param>
+public sealed record NodePage(long Snapshot, string Scene, IReadOnlyList<NodeInfo> Nodes, int Total, int Omitted, IReadOnlyList<WindowInfo>? Windows = null);
+
+/// <summary>A window.</summary>
+/// <param name="Window">Its node.</param>
+/// <param name="Scene">The number of its newest scene.</param>
+/// <param name="Width">Its width, in its units.</param>
+/// <param name="Height">Its height.</param>
+/// <param name="Scale">The pixels in one unit.</param>
+/// <param name="IsActive">Whether it gets the keys.</param>
+/// <param name="Focus">The node with the keyboard, or <see langword="null"/>.</param>
+public sealed record WindowInfo(string Window, long Scene, double Width, double Height, double Scale, bool IsActive, string? Focus = null);
 
 /// <summary>A node.</summary>
 /// <param name="Node">What names it in a call.</param>
@@ -157,7 +184,79 @@ public sealed record NodePage(long Snapshot, string Scene, IReadOnlyList<NodeInf
 /// <param name="Id">Its <see cref="Visual.Id"/>.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Value">Its value. A secret has a dot for each character.</param>
-public sealed record NodeInfo(string Node, int Parent, int Number, string Type, string Role, Box Bounds, string Line, string Actions, string? Id = null, string? Name = null, string? Value = null);
+/// <param name="Semantics">The rest of what <see cref="Inspection.UINode"/> has, when <see cref="TreeQuery.HasSemantics"/> asks for it. The line is empty then.</param>
+public sealed record NodeInfo(
+    string Node,
+    int Parent,
+    int Number,
+    string Type,
+    string Role,
+    Box Bounds,
+    string Line,
+    string Actions,
+    string? Id = null,
+    string? Name = null,
+    string? Value = null,
+    NodeSemantics? Semantics = null);
+
+/// <summary>What a program needs of a node and its line does not say in fields. The names are those of <see cref="Inspection.UINode"/>.</summary>
+/// <param name="States">Names of <see cref="Accessibility.SemanticStates"/>.</param>
+/// <param name="Toggle">A name of <see cref="Accessibility.SemanticToggle"/>.</param>
+/// <param name="IsVisible">Whether a part of it can be seen.</param>
+/// <param name="IsSecret">Whether its value is a secret.</param>
+/// <param name="IsCut">Whether the limit of the snapshot has left out something in it.</param>
+/// <param name="Range">Its number.</param>
+/// <param name="Selection">The part of its text that is selected.</param>
+/// <param name="Position">Its place in a list.</param>
+/// <param name="ItemCount">The number of its items.</param>
+/// <param name="Help">Its help.</param>
+/// <param name="Error">What is wrong with its value.</param>
+/// <param name="LabeledBy">The node of its label.</param>
+public sealed record NodeSemantics(
+    string? States = null,
+    string? Toggle = null,
+    bool IsVisible = false,
+    bool IsSecret = false,
+    bool IsCut = false,
+    SemanticRange? Range = null,
+    SemanticSelection? Selection = null,
+    SemanticPosition? Position = null,
+    int? ItemCount = null,
+    string? Help = null,
+    string? Error = null,
+    string? LabeledBy = null);
+
+/// <summary>Asks about one visual: a node, what is at a place, or without both the one with the keyboard.</summary>
+/// <param name="Node">The node. With a place it only says which window is meant.</param>
+/// <param name="Place">The place in the window, or <see langword="null"/>.</param>
+/// <param name="HasLocator">Whether the answer has the <see cref="ProbeResult.Locator"/>.</param>
+public sealed record ProbeRequest(string? Node = null, Place? Place = null, bool HasLocator = false);
+
+/// <summary>What only the running visual knows.</summary>
+/// <param name="Node">Its node, or <see langword="null"/> when there is none.</param>
+/// <param name="IsShown">Whether neither it nor something around it is hidden.</param>
+/// <param name="IsEnabled">Whether neither it nor something around it is disabled.</param>
+/// <param name="HasPointer">Whether the pointer is over it or something in it.</param>
+/// <param name="PointerTarget">The innermost node under the pointer in its window, or <see langword="null"/>.</param>
+/// <param name="WindowState">The state of its window, names of <see cref="Hosting.WindowState"/>.</param>
+/// <param name="Locator">How a test finds it.</param>
+public sealed record ProbeResult(
+    string? Node = null,
+    bool IsShown = false,
+    bool IsEnabled = false,
+    bool HasPointer = false,
+    string? PointerTarget = null,
+    string? WindowState = null,
+    NodeLocator? Locator = null);
+
+/// <summary>How a test finds a node: by its role and name, by its id, or as one of several.</summary>
+/// <param name="Role">Its role, or <c>None</c> when a person does not perceive it.</param>
+/// <param name="Name">Its whole name, or <see langword="null"/> when it has none or a very long one.</param>
+/// <param name="Id">Its id, when no other visual has the same.</param>
+/// <param name="Index">Its place among those with the same role and name, or with the same role when it has no name.</param>
+/// <param name="Count">The number of these.</param>
+/// <param name="IsSecret">Whether it is a secret, so nobody writes down what goes into it.</param>
+public sealed record NodeLocator(string Role, string? Name, string? Id, int Index, int Count, bool IsSecret);
 
 /// <summary>A place in a window, in its units.</summary>
 /// <param name="X">The left side.</param>
@@ -256,7 +355,8 @@ public sealed record PropertyInfo(
 /// <param name="Scale">The pixels in one unit, or 0 for those of the window.</param>
 /// <param name="ShowNumbers">Whether each node has a frame with its number.</param>
 /// <param name="MaxPixels">The largest number of pixels, or 0 for <see cref="DefaultMaxPixels"/>. A larger picture gets a smaller scale.</param>
-public sealed record CaptureRequest(string? Node = null, Box? Region = null, double Scale = 0, bool ShowNumbers = false, int MaxPixels = 0)
+/// <param name="Padding">The space around a node, or <see langword="null"/> for <see cref="Inspection.PictureRequest.DefaultPadding"/>.</param>
+public sealed record CaptureRequest(string? Node = null, Box? Region = null, double Scale = 0, bool ShowNumbers = false, int MaxPixels = 0, double? Padding = null)
 {
     /// <summary>The largest number of pixels when nobody asks for more.</summary>
     public const int DefaultMaxPixels = 1_500_000;
@@ -466,7 +566,8 @@ public sealed record LookRequest(
 /// <param name="FirstScene">The scene from before. What came of the action are those after it.</param>
 /// <param name="Changes">What has changed in the semantic tree: <c>+</c> is new, <c>-</c> is gone, <c>~</c> is different.</param>
 /// <param name="OmittedChanges">The number of changes that are left out.</param>
-public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges);
+/// <param name="HasEnded">Whether the application has ended because of it, for example with its last window.</param>
+public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string FirstScene, IReadOnlyList<string> Changes, int OmittedChanges, bool HasEnded = false);
 
 /// <summary>The JSON of <see cref="IInspectedApp"/>, without reflection.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
@@ -488,4 +589,6 @@ public sealed record ActResult(bool IsDone, bool IsQuiet, string Scene, string F
 [JsonSerializable(typeof(Explanation))]
 [JsonSerializable(typeof(LookRequest))]
 [JsonSerializable(typeof(ActResult))]
+[JsonSerializable(typeof(ProbeRequest))]
+[JsonSerializable(typeof(ProbeResult))]
 public sealed partial class InspectedAppJson : JsonSerializerContext;

@@ -23,7 +23,6 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     private const int MaxSearchedNodes = 10_000;
     private const int MaxMatches = 50;
     private const int MaxRegions = 10;
-    private const int MaxPictureBytes = 32 * 1024 * 1024;
     private const int MaxKept = 20;
 
     private static readonly TimeSpan s_timeToList = TimeSpan.FromSeconds(2);
@@ -162,7 +161,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
                 _ => CreateAnswer(await SetAsync(values, cancellationToken).ConfigureAwait(false)),
             };
         }
-        catch (Exception exception) when (exception is UIToolException or JsonRpcException)
+        catch (Exception exception) when (exception is UIToolException or JsonRpcException or InvalidDataException)
         {
             return CreateError(exception.Message);
         }
@@ -276,7 +275,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     {
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         var query = new TreeQuery(arguments.GetText("node"), arguments.GetFlag("visual"), MaxNodes: arguments.GetCount("limit", DefaultNodes, MaxNodes));
-        var (page, nodes) = await ReadTreeAsync(app, query, cancellationToken).ConfigureAwait(false);
+        var (page, nodes) = await app.ReadTreeAsync(query, cancellationToken).ConfigureAwait(false);
         var text = new StringBuilder();
         var around = new Stack<int>();
         foreach (var node in nodes)
@@ -307,7 +306,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var (page, found) = await ReadTreeAsync(app, new TreeQuery(MaxNodes: MaxSearchedNodes, Filter: filter), cancellationToken).ConfigureAwait(false);
+        var (page, found) = await app.ReadTreeAsync(new TreeQuery(MaxNodes: MaxSearchedNodes, Filter: filter), cancellationToken).ConfigureAwait(false);
 
         var answer = new StringBuilder();
         foreach (var node in found.Take(MaxMatches))
@@ -347,7 +346,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
     {
         var node = arguments.GetRequiredText("node");
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
-        var (page, properties) = await ReadPagesAsync(async () =>
+        var (page, properties) = await InspectedAppReader.ReadPagesAsync(async () =>
         {
             var first = await app.GetDetailsAsync(new DetailQuery(node), cancellationToken).ConfigureAwait(false);
             var properties = new List<PropertyInfo>(first.Properties);
@@ -533,7 +532,7 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
 
         var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
         var request = new CaptureRequest(arguments.GetText("node"), GetRegion(arguments), arguments.GetNumber("scale") ?? 0, hasMarks, arguments.GetCount("max_pixels", CaptureRequest.DefaultMaxPixels, PictureRequest.MaxPixels));
-        var (data, info) = await CaptureAsync(app, request, cancellationToken).ConfigureAwait(false);
+        var (data, info) = await app.ReadPictureAsync(request, cancellationToken).ConfigureAwait(false);
         if (keep is not null)
         {
             lock (_lock)
@@ -618,69 +617,6 @@ public sealed class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         return comparison.CreateMarkedBitmap()?.Encode(new PngEncodeOptions());
-    }
-
-    private static async Task<(byte[] Data, CaptureInfo Info)> CaptureAsync(IInspectedApp app, CaptureRequest request, CancellationToken cancellationToken)
-    {
-        CaptureInfo? info = null;
-        byte[] data = [];
-        var length = 0;
-        await foreach (var part in app.CaptureAsync(request, cancellationToken).ConfigureAwait(false))
-        {
-            if (part.Info is not null)
-            {
-                info = part.Info;
-                data = info.Length is >= 0 and <= MaxPictureBytes ? new byte[info.Length] : throw new UIToolException("The picture is too large. Ask for a node, a region or a smaller scale.");
-            }
-
-            if (part.Data.Length > data.Length - length)
-            {
-                throw new UIToolException("The app has sent more than it said. Try again.");
-            }
-
-            part.Data.CopyTo(data.AsMemory(length));
-            length += part.Data.Length;
-        }
-
-        return info is not null && length == data.Length ? (data, info) : throw new UIToolException("The app has sent only a part of the picture. Try again.");
-    }
-
-    private static Task<(NodePage First, List<NodeInfo> Nodes)> ReadTreeAsync(IInspectedApp app, TreeQuery query, CancellationToken cancellationToken)
-    {
-        return ReadPagesAsync(async () =>
-        {
-            var first = await app.GetTreeAsync(query, cancellationToken).ConfigureAwait(false);
-            var nodes = new List<NodeInfo>(first.Nodes);
-            while (nodes.Count < first.Total)
-            {
-                var next = await app.GetTreeAsync(query with { Snapshot = first.Snapshot, Skip = nodes.Count }, cancellationToken).ConfigureAwait(false);
-                if (next.Nodes.Count == 0)
-                {
-                    break;
-                }
-
-                nodes.AddRange(next.Nodes);
-            }
-
-            return (first, nodes);
-        });
-    }
-
-    /// <summary>An app keeps only a few snapshots. When other calls at the same time push out the one that is read, it is read again.</summary>
-    private static async Task<T> ReadPagesAsync<T>(Func<Task<T>> read)
-    {
-        const int Attempts = 5;
-        for (var i = 1; ; i++)
-        {
-            try
-            {
-                return await read().ConfigureAwait(false);
-            }
-            catch (JsonRpcException exception) when (exception.Code == InspectedAppErrors.Expired && i < Attempts)
-            {
-                // Again from the start.
-            }
-        }
     }
 
     private static Box? GetRegion(UIToolArguments arguments)
