@@ -98,6 +98,21 @@ public sealed class LineChartTests
         Assert.IsNull(chart.CurrentX);
     }
 
+    /// <summary>The names and the labels of a very small chart leave nothing for the lines, and still everybody sees where the keyboard is.</summary>
+    [TestMethod]
+    public void AChartWithoutRoom_ShowsThatItHasTheKeyboard()
+    {
+        using var app = TestApplication.Show(new VStack(Create().Width(40).Height(60)) { Padding = new InsetsF64(12) }.Use(Theme.Aubade with { TextScale = 2 }));
+        var node = app.Find(Role.Chart, "Load");
+        var side = RectF64.FromSize(node.Bounds.Left - 4, node.Bounds.Top, 3, node.Bounds.Height);
+        var before = app.Capture(side).Pixels.ToArray();
+
+        // The ring is only there for who uses the keyboard.
+        app.PressKey(Key.Tab);
+        Assert.IsTrue(node.IsFocused);
+        CollectionAssert.AreNotEqual(before, app.Capture(side).Pixels.ToArray());
+    }
+
     [TestMethod]
     public void Zoom_KeepsThePlaceOfThePointer()
     {

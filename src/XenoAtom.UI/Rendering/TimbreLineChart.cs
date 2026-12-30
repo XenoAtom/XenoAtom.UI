@@ -69,11 +69,13 @@ public class TimbreLineChart : ControlRenderer<LineChart>
     }
 
     /// <inheritdoc/>
-    /// <remarks>The ring is around the lines, without the axes.</remarks>
+    /// <remarks>The ring is around the lines, without the axes, and around all of the chart when there is no room for them.</remarks>
     protected override void DrawFocus(LineChart control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
+        const double least = 24;
         _ = control.FrameVersion;
-        context.FocusRing(control.ShowsTable ? control.PlaceOfTable : control.Frame.Plot, context.Theme.Sizes.CapRadius);
+        var place = control.ShowsTable ? control.PlaceOfTable : control.Frame.Plot;
+        context.FocusRing(place.Width >= least && place.Height >= least && place.Bottom <= context.Bounds.Bottom + 1 ? place : context.Bounds, context.Theme.Sizes.CapRadius);
     }
 }
