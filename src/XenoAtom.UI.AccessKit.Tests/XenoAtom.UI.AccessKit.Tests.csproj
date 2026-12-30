@@ -16,6 +16,9 @@
     <!-- Each control has a page in the gallery, so a screen reader is tried with each control. -->
     <Compile Include="..\..\samples\Gallery\*\*.cs" Exclude="..\..\samples\Gallery\bin\**;..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\Gallery\Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
   </ItemGroup>
 
   <ItemGroup>

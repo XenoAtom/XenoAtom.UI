@@ -30,6 +30,13 @@ internal static class ShowPages
             Sample = ("ImageSample.cs", ImageSample.Create),
             Doc = Doc,
         },
+        new("SVG", Group, Icons.Brush, "A drawing from an SVG file. It is made of shapes and not of pixels, so it is sharp at each size.")
+        {
+            Stage = SvgPage.CreateStage,
+            Examples = SvgPage.Examples,
+            Sample = ("SvgSample.cs", SvgSample.Create),
+            Doc = Doc,
+        },
         new("Lamp", Group, Icons.Power, "A small light with a word that says the state. The color is never alone.")
         {
             Stage = static () =>
