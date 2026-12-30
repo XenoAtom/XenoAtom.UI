@@ -28,6 +28,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
 
     // The last scene that it was in, the one around it there, and its group. A place in another group cannot be compared.
     private long _scene = -1;
+    private ViewMotions? _view;
     private Mover? _around;
     private int _group;
     private MovingPlace? _last;
@@ -65,11 +66,18 @@ internal sealed class Mover(Window window, Visual visual) : Run
         if (_motions.IsComposing)
         {
             Move(offset, around);
-            (_scene, _around, _group) = (_motions.Scene, around, scene.Groups.Length);
+            (_view, _scene, _around, _group) = (_motions.View, _motions.Scenes.Last, around, scene.Groups.Length);
         }
 
         var size = visual.Bind.Size.Peek();
-        scene.BeginGroup(new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) });
+        var group = new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) };
+        if (visual.ScrolledBy is { } scroller)
+        {
+            ref readonly var scroll = ref scroller.Scroll;
+            (group.Scroll, group.IsScrolled, group.ScrollFactor) = (scene.AddScroll(scroll), true, new SizeF64(scroll.IsRightToLeft ? 1 : -1, -1));
+        }
+
+        scene.BeginGroup(group);
         _place.AddTo(scene, _motions.Clock);
         LeavingPicture.HandBack(_motions, Leaving);
         LeavingPicture.AddTo(scene, Leaving);
@@ -94,7 +102,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
     /// <summary>The visual leaves the window. Its last picture stays until it is gone, unless the user has not seen it.</summary>
     public void Leave()
     {
-        if (_owner is null || _transition == Transition.None || _scene != _motions.Scene || _around is { IsDisposed: true })
+        if (_owner is null || _transition == Transition.None || _view is null || _scene != _view.Scenes.Last || _around is { IsDisposed: true })
         {
             return;
         }
@@ -102,7 +110,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
         var picture = new LeavingPicture(_motions, visual.Number, _group, _place, _transition, _leaving, _tempo);
         if (_around is null)
         {
-            _motions.Leaving.Add(picture);
+            _view.Leaving.Add(picture);
         }
         else
         {
@@ -141,7 +149,7 @@ internal sealed class Mover(Window window, Visual visual) : Run
 
     private void Move(PointF64 offset, Mover? around)
     {
-        IsNew = _scene != _motions.Scene - 1 || _motions.HasNoWays || !ReferenceEquals(_around, around);
+        IsNew = _scene != _motions.Scenes.Before || _motions.HasNoWays || !ReferenceEquals(_around, around);
         var size = visual.Bind.Size.Peek();
         var edges = (Right: new MovingValue(size.Width), Bottom: new MovingValue(size.Height));
         if (!IsNew)

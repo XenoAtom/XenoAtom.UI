@@ -114,7 +114,25 @@ internal sealed class SnapshotBuilder
             semantics.Actions |= SemanticActions.Focus;
         }
 
+        if (semantics.Role != Role.None && IsScrolled(visual))
+        {
+            semantics.Actions |= SemanticActions.ScrollIntoView;
+        }
+
         return semantics;
+    }
+
+    private static bool IsScrolled(Visual visual)
+    {
+        for (var around = visual; around is not null; around = around.PlaceParent)
+        {
+            if (around.ScrolledBy is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Gets what is left of a visual when all that is around it has cut something off. It has no width or no height when nothing is.</summary>
@@ -132,6 +150,12 @@ internal sealed class SnapshotBuilder
             if ((around.ClipToBounds && !isInLayer) || around is Window)
             {
                 bounds = RectF64.Intersect(bounds, GetBounds(around));
+            }
+
+            if (!isInLayer && around.ScrolledBy is { } scroller)
+            {
+                var viewer = GetBounds(around.Parent!);
+                bounds = RectF64.Intersect(bounds, scroller.Viewport.Offset(new SizeF64(viewer.Left, viewer.Top)));
             }
 
             if (around is Layer { WindowPlace: { } place })

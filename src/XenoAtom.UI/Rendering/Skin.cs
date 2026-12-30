@@ -30,4 +30,14 @@ public class Skin
     /// <param name="plate">The plate.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Plate> GetPlate(Plate plate) => TimbrePlate.Default;
+
+    /// <summary>Gets what draws a scroll viewer.</summary>
+    /// <param name="viewer">The scroll viewer.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ScrollViewer> GetScrollViewer(ScrollViewer viewer) => TimbreScrollViewer.Default;
+
+    /// <summary>Gets what draws a scroll bar.</summary>
+    /// <param name="bar">The scroll bar.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar) => TimbreScrollBar.Default;
 }

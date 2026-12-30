@@ -38,4 +38,5 @@ internal enum UIMessageKind
     Tick,
     SceneSeen,
     Answered,
+    Scrolled,
 }
