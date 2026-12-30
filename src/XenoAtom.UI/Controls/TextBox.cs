@@ -139,7 +139,9 @@ public sealed partial class TextBox : TextField
             _isAsking = false;
         }
 
-        if (!_isDocument && !ReferenceEquals(text, _known))
+        // The content counts and not the object: a source can make a new string each time. The document can be ahead of the source here, because a letter goes to
+        // the screen before the source gets it.
+        if (!_isDocument && text != _known)
         {
             _known = text;
             if (!text.AsSpan().SequenceEqual(Document.ToString()))

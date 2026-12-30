@@ -247,3 +247,11 @@ dotnet run --project samples/Gallery -- --page Button --theme Aubade --density C
 | `--software` | Without the GPU |
 
 <kbd>Ctrl</kbd>+<kbd>F</kbd> finds a page, and <kbd>Ctrl</kbd>+<kbd>L</kbd> shows or hides the bar. On a Mac it is <kbd>Cmd</kbd>.
+
+## An app with forms
+
+[`samples/Settings`](../samples/Settings) is a complete app: pages of fields made from JSON Schema, a search that leads to the field, errors, saves that fail or conflict, undo, and a second language from right to left. Its page "Gallery" chooses with which look the gallery opens, and an option of the command line wins over it.
+
+```sh
+dotnet run --project samples/Settings/Settings.Desktop
+```

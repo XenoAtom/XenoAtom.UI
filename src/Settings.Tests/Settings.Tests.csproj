@@ -20,6 +20,8 @@
     <Compile Include="..\XenoAtom.UI.Tests\Snapshots.cs" Link="Snapshots.cs" />
     <!-- The font of the framework has no Hebrew. With this one, the pictures are the same on each computer. -->
     <EmbeddedResource Include="..\XenoAtom.UI.Tests\Fonts\NotoSansHebrew.ttf" LogicalName="NotoSansHebrew.ttf" />
+    <EmbeddedResource Include="..\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <EmbeddedResource Include="..\..\samples\Settings\Settings.Views\Words\*.cs" LogicalName="Words/%(Filename)" />
   </ItemGroup>
 
   <ItemGroup>
