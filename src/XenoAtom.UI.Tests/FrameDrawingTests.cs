@@ -236,6 +236,113 @@ public sealed class FrameDrawingTests
         Assert.AreEqual(1, app.Inspector.Frames.GetStatistics(app.Window, s_ever).AllDrawings.Frames);
     }
 
+    [TestMethod]
+    public void FramesOfTheOverlayAlone_PushNoTimeOutOfTheLog()
+    {
+        using var app = new MeteredRun(features: PlatformFeatures.FrameShown);
+        using var listening = app.Log.Listen();
+        app.Meter.MeasuresGpu = true;
+        app.Change();
+        var frame = app.Screen.Frames[^1].Id;
+        app.Meter.Tell(frame, 25);
+        var inspector = AppInspector.Get(app.Window.Application!);
+        for (var i = 0; i < 1100; i++)
+        {
+            if (i % 2 == 0)
+            {
+                inspector.ShowOverlay(app.Window);
+            }
+            else
+            {
+                inspector.HideOverlay(app.Window);
+            }
+
+            app.Run.Turn();
+            app.Meter.Tell(app.Screen.Frames[^1].Id, 1);
+        }
+
+        Assert.IsGreaterThan(1000, app.Screen.Frames.Count);
+        var statistics = app.Log.GetStatistics(app.Window, s_ever);
+        Assert.AreEqual((1, TimeSpan.FromMilliseconds(25)), (statistics.Frames, statistics.GpuTime?.Worst));
+    }
+
+    [TestMethod]
+    public void AnotherOverlay_IsNoDrawingOfTheApp()
+    {
+        var probe = new Probe(30, 20);
+        using var app = TestApplication.Show(probe);
+        using var listening = app.Inspector.Frames.Listen();
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Redraws);
+        app.Turn();
+        app.Inspector.HideOverlay(app.Window);
+        app.Inspector.ShowOverlay(app.Window);
+        probe.Fill = ThemeColor.Signal;
+        app.Turn();
+        var statistics = app.Inspector.Frames.GetStatistics(app.Window, s_ever);
+        Assert.AreEqual(1, statistics.Frames);
+        Assert.IsNull(statistics.LastDrawing, "It has the pixels of the new panel too.");
+    }
+
+    [TestMethod]
+    public void ANewLog_KnowsNothingOfTheChangesInTheOldOne()
+    {
+        var probe = new Probe(30, 20);
+        using var app = TestApplication.Show(probe);
+        var plain = app.Platform.Windows[0].Capture();
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Redraws);
+        app.Turn();
+        var before = app.Platform.Windows[0].Capture();
+        app.Inspector.HideOverlay(app.Window);
+        app.Turn();
+        using (app.Inspector.Frames.Listen())
+        {
+            probe.Fill = ThemeColor.Ink;
+            app.Turn();
+            probe.Fill = ThemeColor.Signal;
+            app.Turn();
+        }
+
+        app.Inspector.ShowOverlay(app.Window, OverlayContent.Redraws);
+        app.Turn();
+        app.Advance(TimeSpan.FromSeconds(1));
+        var picture = app.Inspector.Render(default).Bitmap!;
+        var shown = app.Platform.Windows[0].Capture();
+        var row = (int)(probe.GetPositionInWindow().Y + 10);
+        Assert.IsTrue(shown.GetRow(row)[..(20 * 4)].SequenceEqual(picture.GetRow(row)[..(20 * 4)]), "Nothing has changed since the overlay is there.");
+    }
+
+    [TestMethod]
+    public void AWindowThatAsksForAnotherFrameInOne_GetsBothIntoTheLog()
+    {
+        using var app = new MeteredRun();
+        using var listening = app.Log.Listen();
+        app.Meter.Next = Create(pixels: 100, drawCalls: 1);
+        app.Screen.Presenting = () =>
+        {
+            app.Screen.Presenting = null;
+            app.Screen.Sink.Exposed();
+        };
+        var before = app.Screen.Frames.Count;
+        app.Change();
+        Assert.AreEqual(before + 2, app.Screen.Frames.Count);
+        var statistics = app.Log.GetStatistics(app.Window, s_ever);
+        Assert.AreEqual((2, 200L), (statistics.Frames, statistics.AllDrawings.DrawnPixels));
+    }
+
+    [TestMethod]
+    public void CountWork_CountsNothingTwiceAfterAReload()
+    {
+        var color = ThemeColor.Accent;
+        var probe = new Probe(30, 20);
+        using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = probe = new Probe(30, 20) { Fill = color } });
+        using var listening = app.Inspector.Frames.Listen();
+        color = probe.Fill = ThemeColor.Ink;
+        app.Turn();
+        var before = app.Platform.Windows[0].FrameCount;
+        var work = app.CountWork(() => app.Run(() => HotReload.Reload(app.Application)));
+        Assert.AreEqual((0L, app.Platform.Windows[0].FrameCount - before), (work.DrawnPixels, work.Frames), "It looks the same.");
+    }
+
     private static RenderStatistics Create(int pixels, int drawCalls) => new()
     {
         Area = new Rect32(0, 0, pixels, 1),
@@ -250,12 +357,13 @@ public sealed class FrameDrawingTests
     {
         private readonly Probe _probe = new(10, 10);
 
-        public MeteredRun(bool hasMeter = true)
+        public MeteredRun(bool hasMeter = true, PlatformFeatures features = PlatformFeatures.SeveralWindows)
         {
             Clock.MoveTo(TimeSpan.FromSeconds(1));
             Window = new Window("Test") { Width = 200, Height = 100, Content = _probe };
             Run = new ScriptedRun(new ScriptedPlatform
             {
+                Features = features,
                 Created = window =>
                 {
                     window.Meter = hasMeter ? Meter : null;

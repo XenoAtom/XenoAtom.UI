@@ -370,7 +370,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         _segment?.Release();
         Release(_marks);
         (_segment, _marks) = (segment, marks);
-        Version++;
+        Version = _window.TakeOverlayVersion();
         _wakes = 0;
         _window.InvalidateOverlay();
         (_ownTime, _ownBytes) = (_application.TimeProvider.GetElapsedTime(start), GC.GetAllocatedBytesForCurrentThread() - allocated);
@@ -393,7 +393,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
         // Colors what the last frame of the app has changed on the screen.
         void DrawChanges(WindowView view, Layer? popup, RectF64 place)
         {
-            if (FrameLog.GetLastChanges(view, out var size) is not { } area || size != view.Metrics.Pixels)
+            if (FrameLog.GetLastChanges(_window, view, out var size) is not { } area || size != view.Metrics.Pixels)
             {
                 return;
             }
@@ -689,7 +689,7 @@ internal sealed class StatisticsOverlay : SceneOverlay
                 Add("Tree", dropsFirst: false, Count(tree.Visuals, "visual"), Count(tree.Groups, "group"), Count(tree.Runs, "run"));
             }
 
-            if (Version > 0)
+            if (_segment is not null)
             {
                 Add("Panel", dropsFirst: false, $"{Ms(_ownTime)} ms", Text($"{_ownBytes / 1024.0:N0} KB for this picture"));
             }

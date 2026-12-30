@@ -14,6 +14,9 @@ internal sealed class VulkanMeter
     // The renderer has room for 16 frames that the GPU still draws. One that is so much older than another one with a time gets none any more.
     private const int MaxDelay = 16;
 
+    // When the frames of other windows keep all this room, no time comes at all.
+    private const int MaxPending = 4 * MaxDelay;
+
     private readonly List<WindowMeter> _windows = [];
 
     // The frames that the GPU draws, the oldest one first.
@@ -21,6 +24,9 @@ internal sealed class VulkanMeter
 
     // The one that measures now. After the loss of a device there is another one.
     private VulkanRenderer? _renderer;
+
+    /// <summary>Gets for how many frames it waits for the time.</summary>
+    internal int PendingCount => _pending.Count;
 
     private void Add(WindowMeter window) => _windows.Add(window);
 
@@ -198,6 +204,11 @@ internal sealed class VulkanMeter
             (LastFrame, LastChanges) = (renderer.LastStatistics, changes);
             if (renderer.MeasuresGpuTime && LastFrame is { DrawnPixels: > 0 })
             {
+                if (_shared._pending.Count == MaxPending)
+                {
+                    _shared._pending.RemoveAt(0);
+                }
+
                 _shared._pending.Add((renderer.FrameNumber, this, frameId));
             }
         }

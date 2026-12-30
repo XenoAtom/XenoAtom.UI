@@ -113,13 +113,16 @@ public sealed partial class FrameLog
     internal int CopyFrameTimes(Window window, TimeSpan span, Span<TimeSpan> times) => window.Frames is WindowRecorder recorder ? recorder.CopyFrameTimes(span, times) : 0;
 
     /// <summary>Gets what can have changed on the screen with the last frame of the app in a window of the system.</summary>
-    /// <param name="view">The window.</param>
+    /// <param name="window">The window of the application.</param>
+    /// <param name="view">The one of the system: its own, or the one of a popup.</param>
     /// <param name="size">The size of the window in this frame, in pixels.</param>
     /// <returns>The pixels, or <see langword="null"/> when nobody knows them.</returns>
-    internal static PixelArea? GetLastChanges(WindowView view, out Size32 size)
+    internal static PixelArea? GetLastChanges(Window window, WindowView view, out Size32 size)
     {
         size = default;
-        return view.Recorder?.GetLastChanges(out size);
+
+        // Until the next frame, the view can still have the recorder of a log that has ended.
+        return view.Recorder is { } recorder && ReferenceEquals(recorder.Owner, window.Frames) ? recorder.GetLastChanges(out size) : null;
     }
 
     /// <summary>Gets the number of frames of a window since the start of the log.</summary>
@@ -558,10 +561,10 @@ public sealed partial class FrameLog
             ref readonly var last = ref first;
             var (draw, present, gpu) = (first.DrawTime, first.PresentTime, FindTime(gpuTimes, first.Frame));
 
-            // The change can be in a popup with a window of its own, whose frame comes directly after this one.
-            for (var i = nextFrame + 1; i < frames.Length && frames[i].IsOfPopup && frames[i].Scene == first.Scene; i++)
+            // The change can be in a popup with a window of its own, whose frame comes after this one, and later when it had to wait.
+            for (var i = nextFrame + 1; i < frames.Length && frames[i].Scene == first.Scene; i++)
             {
-                if (frames[i].IsShown && frames[i].IsFirstOfScene)
+                if (frames[i] is { IsOfPopup: true, IsShown: true, IsFirstOfScene: true })
                 {
                     last = ref frames[i];
                     (draw, present) = (draw + last.DrawTime, present + last.PresentTime);
@@ -573,7 +576,9 @@ public sealed partial class FrameLog
             TimeSpan? display = FindTime(shown, last.Frame) is { } seen ? (seen > end ? seen - end : TimeSpan.Zero) : null;
 
             var published = ToTime(scene.End);
-            var drawStart = ToTime(first.End) - first.PresentTime - first.DrawTime;
+
+            // All that is not drawing, also between the frames of two windows.
+            var wait = end - published - draw - present;
             return new InputTiming
             {
                 Kind = scene.Input,
@@ -581,7 +586,7 @@ public sealed partial class FrameLog
                 Queue = scene.HandlerStart - scene.InputTime,
                 Handler = scene.HandlerTime,
                 Update = published - scene.HandlerStart - scene.HandlerTime,
-                Wait = drawStart > published ? drawStart - published : TimeSpan.Zero,
+                Wait = wait > TimeSpan.Zero ? wait : TimeSpan.Zero,
                 Draw = draw,
                 Present = present,
                 Display = display,

@@ -163,6 +163,9 @@ partial class FrameLog
             private int _tries;
 
             private long _frame;
+
+            // For each of the last 64 frames, the newest one in the lowest bit, whether it was only for the overlay. The times of these do not count.
+            private ulong _framesOfOverlay;
             private TimeSpan _time;
             private bool _isMoving;
 
@@ -198,6 +201,8 @@ partial class FrameLog
 
             public override void BeginPresent(long frame, TimeSpan time, bool isMoving)
             {
+                var passed = frame - _frame;
+                _framesOfOverlay = (passed < 64 ? _framesOfOverlay << (int)passed : 0) | (_overlay == OverlayPart.All ? 1UL : 0);
                 (_frame, _time, _isMoving) = (frame, time, isMoving);
                 _presentStart = _clock.GetTimestamp();
             }
@@ -244,7 +249,7 @@ partial class FrameLog
 
             public override void Pause() => _isAfterPause = true;
 
-            public override void Shown(long frame, TimeSpan time) => owner._shown.Add(new TimeEntry(GetKey(frame), time));
+            public override void Shown(long frame, TimeSpan time) => AddTime(owner._shown, frame, time);
 
             public override void End()
             {
@@ -258,6 +263,14 @@ partial class FrameLog
                 {
                     size = _lastSize;
                     return _lastChanges;
+                }
+            }
+
+            private void AddTime(FrameRing<TimeEntry> ring, long frame, TimeSpan time)
+            {
+                if (_frame - frame is not (>= 0 and < 64 and var age) || (_framesOfOverlay >> (int)age & 1) == 0)
+                {
+                    ring.Add(new TimeEntry(GetKey(frame), time));
                 }
             }
 
@@ -277,7 +290,7 @@ partial class FrameLog
                     count = meter.ReadGpuTimes(times);
                     foreach (var time in times[..count])
                     {
-                        owner._gpuTimes.Add(new TimeEntry(GetKey(time.FrameId), time.Time));
+                        AddTime(owner._gpuTimes, time.FrameId, time.Time);
                     }
                 }
                 while (count == times.Length);

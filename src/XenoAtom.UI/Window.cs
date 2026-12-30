@@ -29,6 +29,7 @@ public sealed partial class Window : Visual
     private WindowFrameRecorder? _begun;
     private bool _isInFrame;
     private bool _isOverlayInvalid;
+    private long _overlayVersion;
 
     // The one of the last scene, for the same scene with another picture of the overlay.
     private bool _hasSecretInScene;
@@ -407,6 +408,9 @@ public sealed partial class Window : Visual
             Overlay?.OnSceneMade();
         }
     }
+
+    /// <summary>Gives the next <see cref="SceneOverlay.Version"/>.</summary>
+    internal long TakeOverlayVersion() => ++_overlayVersion;
 
     /// <summary>Makes this frame show another picture of the overlay, or none.</summary>
     internal void InvalidateOverlay()
