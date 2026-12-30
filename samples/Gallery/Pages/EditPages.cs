@@ -84,6 +84,57 @@ internal static class EditPages
             Keys = [("Up, Down", "One step"), ("Page Up, Page Down", "Ten steps"), ("Drag", "Changes the number, with Shift ten times as fast"), ("Wheel", "Changes the number that has the keyboard"), ("Esc", "Goes back while the hand holds it")],
             Doc = Doc,
         },
+        new("Date picker", Group, Icons.Calendar, "A date that is written, changed by steps, or chosen in a month. The culture gives the order, the names and the calendar.")
+        {
+            Stage = static () =>
+            {
+                var picker = new DatePicker { Name = "Start", Value = new DateOnly(2027, 1, 7) };
+                return new Stage(
+                    picker,
+                    Knob.Value("Value", () => picker.Value is { } date ? $"{date:yyyy-MM-dd}" : "None"),
+                    Knob.Choice("Minimum", picker.Bind.Minimum, (Knob.NotSet, DateOnly.MinValue), ("2027-01-04", new DateOnly(2027, 1, 4))),
+                    Knob.Choice("Maximum", picker.Bind.Maximum, (Knob.NotSet, DateOnly.MaxValue), ("2027-01-22", new DateOnly(2027, 1, 22))),
+                    Knob.Switch("IsOptional", picker.Bind.IsOptional),
+                    Knob.Switch("IsReadOnly", picker.Bind.IsReadOnly),
+                    Knob.Switch("IsEnabled", picker.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("States", null, static () => new WrapStack(
+                    new DatePicker { Name = "None", IsOptional = true, Placeholder = "No end" },
+                    new DatePicker { Name = "Too early", Value = new DateOnly(2026, 12, 31), Minimum = new DateOnly(2027, 1, 1) },
+                    new DatePicker { Name = "Off", Value = new DateOnly(2027, 1, 7), IsEnabled = false }) { Spacing = 12, LineSpacing = 12 }),
+            ],
+            Sample = ("DateSample.cs", DateSample.Create),
+            Keys = [("Up, Down", "Changes the day, the month or the year with the caret"), ("Alt+Down", "Opens the month"), ("Arrows", "Another day in the month"), ("Page Up, Page Down", "Another month, with Shift another year"), ("Home, End", "The ends of the week"), ("Enter", "Chooses the day"), ("Esc", "Closes the month")],
+            Doc = "doc/pickers.md",
+        },
+        new("Time picker", Group, Icons.Clock, "A time that is written, changed by steps, or chosen in a list. Short forms such as 9 and 905 are times too.")
+        {
+            Stage = static () =>
+            {
+                var picker = new TimePicker { Name = "Start", Value = new TimeOnly(9, 30) };
+                return new Stage(
+                    picker,
+                    Knob.Value("Value", () => picker.Value is { } time ? $"{time:HH:mm:ss}" : "None"),
+                    Knob.Choice("Step", picker.Bind.Step, ("5 minutes", TimeSpan.FromMinutes(5)), ("15 minutes", TimeSpan.FromMinutes(15)), ("30 minutes", TimeSpan.FromMinutes(30))),
+                    Knob.Choice("Minimum", picker.Bind.Minimum, (Knob.NotSet, TimeOnly.MinValue), ("08:00", new TimeOnly(8, 0))),
+                    Knob.Choice("Maximum", picker.Bind.Maximum, (Knob.NotSet, TimeOnly.MaxValue), ("18:00", new TimeOnly(18, 0))),
+                    Knob.Switch("IsOptional", picker.Bind.IsOptional),
+                    Knob.Switch("IsEnabled", picker.Bind.IsEnabled));
+            },
+            Examples =
+            [
+                new("States", null, static () => new WrapStack(
+                    new TimePicker { Name = "None", IsOptional = true, Placeholder = "All day" },
+                    new TimePicker { Name = "Seconds", Value = new TimeOnly(23, 59, 30) },
+                    new TimePicker { Name = "Too late", Value = new TimeOnly(19, 0), Maximum = new TimeOnly(18, 0) },
+                    new TimePicker { Name = "Off", Value = new TimeOnly(9, 30), IsEnabled = false }) { Spacing = 12, LineSpacing = 12 }),
+            ],
+            Sample = ("TimeSample.cs", TimeSample.Create),
+            Keys = [("Up, Down", "Changes the hour or the minute with the caret"), ("Alt+Down", "Opens the list"), ("Digits", "Go to a time in the list"), ("Enter", "Chooses the time"), ("Esc", "Closes the list")],
+            Doc = "doc/pickers.md",
+        },
         new("Field", Group, Icons.List, "A label, a control, and below it what helps or what is wrong. In a form all labels have one width.")
         {
             Stage = static () =>
